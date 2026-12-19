@@ -288,7 +288,7 @@ If that takes too long, use the first of these that your platform allows. They a
         [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md),
         [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md),
         [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md)).
-        XR and SR Linux are not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection is refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
+        XR and SR Linux are not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
 
 Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
 `docker compose start port49d`, or the second block of the Kubernetes tab, and then turn the GitOps sync on again as the Velero steps' step 11 says), or put the device back in the inventory and lower the 10% limit again if you

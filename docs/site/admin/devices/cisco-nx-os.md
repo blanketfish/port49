@@ -55,7 +55,7 @@ What to expect after the last line:
 - `end` does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at `(config)#`. That is expected. It doesn't mean the paste failed.
 - Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
 - If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.
-- On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records from the switch itself, with the user `admin` and no address. The lab does not show where they come from. Don't count them as changes of yours.
+- On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user `admin` and no address. Don't count them as changes of yours.
 
 The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
 
@@ -64,7 +64,7 @@ The TLS file has the same order, for the same reason, but pasting the TLS file w
 Your switch may lack `aaa accounting default group port49`. port49 still decided every command and logged each decision; what is missing are the switch's own accounting records. The line is there if you pasted with port49d stopped, or before the switch was in the inventory.
 
 1. Search your configuration backups for switches that have `aaa authorization config-commands default group port49 local` and not `aaa accounting default group port49`. On one switch: `show running-config aaa`.
-2. Log in over SSH as a port49 user who may configure the switch. Break-glass is refused while port49d is healthy.
+2. Log in over SSH as a port49 user who may configure the switch. Break-glass is refused while port49d is healthy. If you have no such user, stop every port49d the switch uses and log in with break-glass.
 3. Type `configure terminal`, `aaa accounting default group port49`, `end`, `copy running-config startup-config`.
 4. Check with `show running-config aaa`.
 
@@ -86,7 +86,7 @@ The file sets no list of its own for the console, so the console follows `aaa au
 | Answers `ERROR` | Login and commands work |
 | Stopped | Login and commands work |
 
-With port49d answering `ERROR` and with port49d stopped, break-glass on the console typed `show version`, `configure`, a change and its undo, `end` and `copy running-config startup-config`, and each was accepted, on both versions. Over SSH with `ERROR`, the login works. Once the file's `commands` authorization is in, `show version` is refused there; with only the login list in, it was accepted.
+With the shipped file, break-glass on the console typed `show version` with port49d answering `ERROR` and with port49d stopped, and it was accepted, on both versions. `configure`, a change and its undo, `end` and `copy running-config startup-config` were accepted there too, but the lab typed them only with the console list described below in the file. Over SSH with `ERROR`, the login works. Once the file's `commands` authorization is in, `show version` is refused there; with only the login list in, it was accepted.
 
 Don't count on a console list of your own. The lab put `aaa authentication login console local` into the file after the login list. The switch accepted it, and went on asking port49 for the console: it refused break-glass there while port49d was healthy, on both versions. The shipped file does not have this line. A port49 user's token on the console logged in and the commands above were accepted, with that line in the file.
 
