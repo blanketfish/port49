@@ -92,6 +92,8 @@ Put them under `PORT49_COMPOSE_LOCAL`, in the layout `compose-pki` writes: `etcd
    example policy's `secret_ref` points at. Use a new name for each version and never overwrite one that is in
    use.
 
+Run these commands from `deploy/compose/`. git ignores `local/` there, and nowhere else:
+
 ```sh
 docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
   key sealing --dir /s --daemon-user 0 --broker-user 0

@@ -22,14 +22,14 @@ repository key protects the volumes and nothing else. Protect the bucket like th
    a file, never from a value on the command line:
 
     ```sh
-    umask 077
-    head -c 32 /dev/urandom | base64 > repository-password
+    mkdir -p -m 0700 ~/port49-secrets
+    (umask 077; head -c 32 /dev/urandom | base64 > ~/port49-secrets/repository-password)
     kubectl create namespace velero
-    kubectl -n velero create secret generic velero-repo-credentials --from-file=repository-password=./repository-password
+    kubectl -n velero create secret generic velero-repo-credentials --from-file=repository-password="$HOME/port49-secrets/repository-password"
     velero install ...
     ```
 
-    Keep a copy outside the cluster: a restore into a new cluster needs it. If Velero already runs and
+    Keep a copy outside the cluster, and outside any repository: a restore into a new cluster needs it. If Velero already runs and
     has made no backup, delete the Secret Velero made, create yours, and restart the Velero deployment.
 
 2. Apply `schedule.yaml` only after step 1.

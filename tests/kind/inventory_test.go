@@ -3,10 +3,8 @@
 package kind
 
 import (
-	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -58,7 +56,8 @@ func (s *smoke) cellInventory(t *testing.T) {
 	// From here on, the commands are the page's. The NetBox's token sees two devices only.
 	nb := shapetest.NewNetBox(t, s.gateway, "18443")
 	nb.Serve(2, s.gateway)
-	page := s.newPageCommands(t)
+	page := s.newPageCommands(t, readFile(t, filepath.Join(s.root, "docs/site/operate/first-sync.md"))+
+		readFile(t, filepath.Join(s.root, "docs/site/operate/inventory-keys.md")))
 	home := func(name string) string { return filepath.Join(page.home, "port49-inventory", name) }
 	page.run("mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing ~/port49-inventory-tls\n")
 	for name, body := range map[string]string{"netbox-token": shapetest.NetBoxToken, "netbox-ca.pem": string(nb.CA),
@@ -192,73 +191,4 @@ func (s *smoke) cellInventory(t *testing.T) {
 	page.run(back)
 	rollout("port49d", "broker")
 	login("back on the file", "smoke1")
-}
-
-// pageCommands runs the shell commands of the Helm tabs of First sync and "A lost or leaked inventory key" on the test's cluster. The release there is port49, and t here.
-type pageCommands struct {
-	t         *testing.T
-	s         *smoke
-	home, bin string
-	blocks    []string
-}
-
-var pageRelease = []struct {
-	from *regexp.Regexp
-	to   string
-}{
-	{regexp.MustCompile(`helm upgrade port49 `), "helm upgrade t "},
-	{regexp.MustCompile(`port49-((?:port49d|broker|inventory)-\d)`), "t-$1"},
-	{regexp.MustCompile(`(statefulset/|configmap |https://)port49-`), "${1}t-"},
-}
-
-func (s *smoke) newPageCommands(t *testing.T) pageCommands {
-	t.Helper()
-	p := pageCommands{t: t, s: s, home: t.TempDir(), bin: t.TempDir()}
-	for name, run := range map[string]string{
-		"kubectl": kindtest.Bin(t, "KUBECTL_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --context '" + s.c.Context(),
-		"helm":    kindtest.Bin(t, "HELM_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --kube-context '" + s.c.Context(),
-		"port49d": filepath.Join(s.root, "bin", "port49d"),
-	} {
-		if err := os.WriteFile(filepath.Join(p.bin, name), []byte("#!/bin/sh\nexec '"+run+"' \"$@\"\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	pages := readFile(t, filepath.Join(s.root, "docs/site/operate/first-sync.md")) + readFile(t, filepath.Join(s.root, "docs/site/operate/inventory-keys.md"))
-	for _, m := range regexp.MustCompile("(?s)( *)```sh\n(.*?)```").FindAllStringSubmatch(pages, -1) {
-		b := strings.ReplaceAll("\n"+m[2], "\n"+m[1], "\n")[1:]
-		for _, r := range pageRelease {
-			b = r.from.ReplaceAllString(b, r.to)
-		}
-		p.blocks = append(p.blocks, b)
-	}
-	return p
-}
-
-// try runs the one block of the page that contains text, from the repository root as the page says. inventory.yaml and policy.yaml are the
-// test's. replace is pairs of old and new text, for a command that a message asks to change.
-func (p pageCommands) try(text string, replace ...string) (string, error) {
-	p.t.Helper()
-	var found []string
-	for _, b := range p.blocks {
-		if strings.Contains(b, text) {
-			found = append(found, b)
-		}
-	}
-	if len(found) != 1 {
-		p.t.Fatalf("the two pages have %d blocks of commands with %q, want one", len(found), text)
-	}
-	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
-	block = strings.NewReplacer(replace...).Replace(block)
-	cmd := exec.Command("sh", "-ec", block)
-	cmd.Dir = p.s.root
-	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
-	out, err := cmd.CombinedOutput()
-	return string(out), err
-}
-
-func (p pageCommands) run(text string) {
-	p.t.Helper()
-	if out, err := p.try(text); err != nil {
-		p.t.Fatalf("the page's commands with %q: %v: %s", text, err, kindtest.Filter(out))
-	}
 }

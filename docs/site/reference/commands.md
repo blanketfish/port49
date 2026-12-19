@@ -236,7 +236,7 @@ Example:
 
 ```sh
 port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \
-  --cert backup.pem --key backup-key.pem --out tokens.tsv leaf1 leaf2
+  --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2
 ```
 
 Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.
@@ -603,7 +603,7 @@ Without --write it changes nothing. Read the report first: a new set can change 
 Example:
 
 ```sh
-port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0
+port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
 ### port49 devices check-config {#port49-devices-check-config}
