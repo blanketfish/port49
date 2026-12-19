@@ -9,11 +9,9 @@ import (
 )
 
 // The profiles: one per product and the releases whose answers L27 and L30
-// recorded as alike.
+// recorded as alike (decision 71: NetBox 4.x, Nautobot 2.x and 3.x).
 const (
-	NetBox37   = "netbox_3_7"
-	NetBox4    = "netbox_4"
-	Nautobot16 = "nautobot_1_6"
+	NetBox4 = "netbox_4"
 	// Nautobot2 is 2.x and 3.x: 3.2.6 answered every L27 question as 2.4.43
 	// did, less the device fields cluster and software_image_files, which no
 	// profile reads (L30).
@@ -24,9 +22,8 @@ const (
 type paging int
 
 const (
-	pageNone   paging = iota // NetBox 3.7.8: no shape tried; the whole list in one answer
-	pageNested               // NetBox 4.7.1: pagination: {offset, limit}
-	pageArgs                 // every Nautobot: limit, offset
+	pageNested paging = iota // NetBox 4.7.1: pagination: {offset, limit}
+	pageArgs                 // Nautobot 2.4.43 and 3.2.6: limit, offset
 )
 
 // field is where one fact sits in a device, as a path of object keys, over
@@ -61,7 +58,7 @@ type Profile struct {
 	fields       map[string]field
 	defaultMap   map[string]string
 	// hides is what a token without the permission gets no value for, and no
-	// error, over the API (L99); nil on a release that hides nothing.
+	// error, over the API (L99).
 	hides []related
 	// idsPerRequest is how many ?id= one REST request may carry.
 	idsPerRequest int
@@ -106,7 +103,7 @@ var netboxFields = map[string]field{
 	"tenant.slug":   both("tenant", "slug"),
 }
 
-// netboxHides is L99's, on 3.7.8 and 4.7.1; the filters are limits/netbox-4's.
+// netboxHides is L99's, on 4.7.1; the filters are limits/netbox-4's.
 var netboxHides = []related{
 	{key: "platform", value: "slug", label: "platform", permission: "dcim.platform", empty: "platform_id=null"},
 	{key: "role", value: "slug", label: "role", permission: "dcim.devicerole"},
@@ -131,38 +128,17 @@ var nautobotHides = []related{
 }
 
 var profiles = map[string]Profile{
-	// L27, L30: NetBox 3.7.8 takes role over GraphQL (REST reads device_role
-	// beside it), custom_fields as an object, status as the upper-case enum
-	// name over GraphQL ("ACTIVE") and {value, label} over REST; its GraphQL
-	// list took no paging shape tried and returned all 120.
-	NetBox37: {Name: NetBox37, Product: "netbox", graphqlPath: "/graphql/", list: "device_list", paging: pageNone,
-		tagKey: "slug", status: field{[]string{"status"}, []string{"status", "value"}},
-		customFields: both("custom_fields"), fields: netboxFields,
-		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
-		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag"},
-	// L27, L30: NetBox 4.7.1 as 3.7.8, status "active" over GraphQL, paged
-	// by pagination: {offset, limit}.
+	// L27, L30: NetBox 4.7.1 takes role, custom_fields as an object, status
+	// "active" over GraphQL and {value, label} over REST; its GraphQL list is
+	// paged by pagination: {offset, limit}.
 	NetBox4: {Name: NetBox4, Product: "netbox", graphqlPath: "/graphql/", list: "device_list", paging: pageNested,
 		tagKey: "slug", status: field{[]string{"status"}, []string{"status", "value"}},
 		customFields: both("custom_fields"), fields: netboxFields,
 		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
 		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag"},
-	// L27, L30: Nautobot 1.6.32 takes device_role and site; network_driver
-	// over GraphQL only; _custom_field_data over GraphQL, custom_fields over
-	// REST; status {name} over GraphQL, {value, label} over REST.
-	Nautobot16: {Name: Nautobot16, Product: "nautobot", graphqlPath: "/api/graphql/", list: "devices", paging: pageArgs,
-		tagKey: "slug", status: field{[]string{"status", "name"}, []string{"status", "value"}},
-		customFields: field{[]string{"_custom_field_data"}, []string{"custom_fields"}},
-		fields: map[string]field{
-			"site.slug":               both("site", "slug"),
-			"role.slug":               both("device_role", "slug"),
-			"platform.slug":           both("platform", "slug"),
-			"tenant.slug":             both("tenant", "slug"),
-			"platform.network_driver": graphqlOnly("platform", "network_driver"),
-		},
-		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "site.slug", "role": "role.slug"}},
 	// L27, L30: Nautobot 2.4.43 and 3.2.6 take role and location, no slug;
-	// REST names a related object only at ?depth=1; status {name} both ways.
+	// _custom_field_data over GraphQL, custom_fields over REST; REST names a
+	// related object only at ?depth=1; status {name} both ways.
 	Nautobot2: {Name: Nautobot2, Product: "nautobot", graphqlPath: "/api/graphql/", list: "devices", paging: pageArgs,
 		depthOne: true, tagKey: "name", status: both("status", "name"),
 		customFields: field{[]string{"_custom_field_data"}, []string{"custom_fields"}},
@@ -249,7 +225,8 @@ func productName(product string) string {
 }
 
 // versionOf is the release in /api/status/'s body: netbox-version or
-// nautobot-version, never Api-Version, which Nautobot 1.6 sets to 1.2 (L27).
+// nautobot-version, never the Api-Version header, which need not be the
+// release (L27).
 func versionOf(status map[string]any, product string) (Version, error) {
 	other := "nautobot"
 	if product == "nautobot" {
@@ -275,7 +252,18 @@ func versionOf(status map[string]any, product string) (Version, error) {
 }
 
 // measured is the minor releases L27 and L30 recorded, by product.
-var measured = map[string][]string{"netbox": {"3.7", "4.7"}, "nautobot": {"1.6", "2.4", "3.2"}}
+var measured = map[string][]string{"netbox": {"4.7"}, "nautobot": {"2.4", "3.2"}}
+
+// oldest is the first major release port49 supports, by product (decision 71).
+var oldest = map[string]int{"netbox": 4, "nautobot": 2}
+
+// tooOld is the refusal of a release before oldest: what was found, what
+// port49 supports, and what to do.
+func tooOld(v Version) error {
+	product := productName(v.Product)
+	return fmt.Errorf("%s %s is too old. port49 supports NetBox 4.x and Nautobot 2.x and 3.x. Upgrade %s, or keep its "+
+		"devices in an inventory file (a source of type: file) until then", product, v.Text, product)
+}
 
 func isMeasured(v Version) bool {
 	for _, m := range measured[v.Product] {
@@ -298,12 +286,8 @@ func measuredList(product string) string {
 // for a major no lab run measured.
 func pick(v Version) (string, bool) {
 	switch {
-	case v.Product == "netbox" && v.Major == 3 && v.Minor == 7:
-		return NetBox37, true
 	case v.Product == "netbox" && v.Major == 4:
 		return NetBox4, true
-	case v.Product == "nautobot" && v.Major == 1 && v.Minor == 6:
-		return Nautobot16, true
 	case v.Product == "nautobot" && (v.Major == 2 || v.Major == 3):
 		return Nautobot2, true
 	}
@@ -313,8 +297,12 @@ func pick(v Version) (string, bool) {
 // Detect picks v's profile and says whether a lab run measured that minor
 // with that profile. override, a profile name, is taken as given (spec §10:
 // "an explicit override available"); it is measured only when it is the
-// profile detection would pick.
+// profile detection would pick. A release older than the ones port49 supports
+// is refused, whatever override says (decision 71).
 func Detect(v Version, override string) (Profile, bool, error) {
+	if v.Major < oldest[v.Product] {
+		return Profile{}, false, tooOld(v)
+	}
 	auto, ok := pick(v)
 	if override != "" {
 		if !KnownProfile(v.Product, override) {

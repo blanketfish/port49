@@ -49,9 +49,6 @@ type wanted struct {
 
 // inUse is what m reads of p that a token may be forbidden to view, what the filter reads first.
 func (m Mapping) inUse(p Profile) []wanted {
-	if p.hides == nil {
-		return nil
-	}
 	var first, rest []wanted
 	for _, tag := range m.Filter.Tags {
 		first = append(first, wanted{related: related{key: "tags", value: p.tagKey, label: "tag " + strconv.Quote(tag),
@@ -237,10 +234,6 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		}
 		return nil, err
 	}
-	if p.hides == nil {
-		return raws, nil
-	}
-
 	type doubt struct {
 		w      wanted
 		unsure bool // the counts differ and the time ran out before a device was found
