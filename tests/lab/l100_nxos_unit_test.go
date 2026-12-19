@@ -282,7 +282,7 @@ func TestL100NXCellDReloadsAndFindsTheLinesOnAFakeNX(t *testing.T) {
 func TestL100NXCellDDoesNotReloadWhatWasNotSaved(t *testing.T) {
 	v, r := fakeNXEnv(t)
 	d, _ := l100NXOrderD(v.lines)
-	r.localRefuse = true
+	r.saveFails = true
 	v.nxD(d)
 	o := v.cell100("D")
 	if o == nil {

@@ -6,17 +6,19 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 )
 
 // XRd's console. XRd has no serial port: the container's own terminal is the console, and `docker attach` is the documented way to
-// reach it. The harness attaches with a detach key and without signal proxying, so that closing the attach (Ctrl-] and then the
-// pipe) leaves the container running. It never uses `docker exec` into the CLI: that would bypass the login, which is the thing
-// L100's console cell measures.
+// reach it. The harness attaches with detach keys and without signal proxying, so that closing the attach leaves the container
+// running. It never uses `docker exec` into the CLI: that would bypass the login, which is what L100's console cells measure.
+// (By hand, 2026-12-19, XRd 26.1.1: the container has a tty and open stdin, Enter gives "User Access Verification" and
+// "Username:", break-glass logs in, `show users` names the line con0/RP0/CPU0.)
 //
-// `docker attach` wants a terminal on its own side; `script` gives it one. Nothing the harness types is echoed into the note
-// unredacted: the transcript goes through the same redaction as every other session.
+// `docker attach` wants a terminal on its own side; `script` gives it one. Everything read from the console passes through
+// l100Redact and the note's mask before it is kept, the error texts and the router's log messages included.
 
 // l100XRContainer is the name of the XRd container of the running lab, found by its containerlab label and node name.
 var l100XRContainer = func(node string) (string, error) {
@@ -36,13 +38,14 @@ var l100XRContainer = func(node string) (string, error) {
 	return found[0], nil
 }
 
-// xrConsole attaches to XRd's console. The session is a cliConn that types into the attach and reads from it.
+// xrConsole attaches to XRd's console. The session is a cliConn that types into the attach, with the line ending a console
+// takes (a carriage return), and reads from it.
 func (l *lab) xrConsole() (*cliConn, error) {
 	name, err := l100XRContainer(l.p.node)
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command("script", "-qfec", "docker attach --detach-keys=ctrl-] --sig-proxy=false "+name, "/dev/null")
+	cmd := exec.Command("script", "-qfec", "docker attach --sig-proxy=false --detach-keys ctrl-p,ctrl-q "+name, "/dev/null")
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -54,9 +57,9 @@ func (l *lab) xrConsole() (*cliConn, error) {
 	}
 	done := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(done) }()
-	c := &cliConn{name: "XRd console (docker attach " + name + ")", in: in, out: buf, done: done}
+	c := &cliConn{name: "XRd console (docker attach " + name + ")", in: l100NLWriter{w: in, nl: "\r"}, out: buf, done: done}
 	c.close = func() {
-		_, _ = io.WriteString(in, "\x1d") // the detach key: the container keeps running
+		_, _ = io.WriteString(in, "\x10\x11") // the detach keys: the container keeps running
 		_ = in.Close()
 		select {
 		case <-done:
@@ -69,7 +72,7 @@ func (l *lab) xrConsole() (*cliConn, error) {
 	return c, nil
 }
 
-// l100NLWriter writes what the cell types with the line ending the console took.
+// l100NLWriter writes what the cell types with the line ending the console takes.
 type l100NLWriter struct {
 	w  io.Writer
 	nl string
@@ -82,65 +85,230 @@ func (n l100NLWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// consoleStep logs break-glass in on the console, runs the commands, and logs out. what says how the login ended:
-// "session", "refused" (the device's own words and a new login prompt), or the harness's own reason ("console_unreachable",
-// "prompt_timeout").
-func (v *l100Env) consoleStep(o *l100Obs, label string, cmds ...string) string {
-	con, arrival, session, missing := v.x.consoleLogin(breakglassUser, breakglassPassword, nil)
-	what := "session"
-	switch {
-	case missing != "":
-		what = missing
-	case !session:
-		what = "refused"
+// l100XRLogLine is a message the router prints on its own, with the card and a date where a prompt has the node's name:
+// `RP/0/RP0/CPU0:Dec 19 05:40:56.623 UTC: exec[66198]: %SECURITY-LOGIN-4-AUTHEN_FAILED : ...`. One can arrive at any time, after
+// a prompt, between a command and its answer, or after `Username:`. A prompt ends in `#` and has the node's name after the colon.
+var l100XRLogLine = regexp.MustCompile(`^RP/\d+/[A-Za-z0-9]+/CPU\d+:[A-Z][a-z]{2} +\d+ \d\d:\d\d:\d\d(?:\.\d+)? [A-Za-z]{2,5}:`)
+
+// l100StripLog is text with the router's own log lines taken out: what a command's answer or a prompt is read from.
+func l100StripLog(s string) string {
+	var out []string
+	for _, ln := range strings.Split(s, "\n") {
+		if l100XRLogLine.MatchString(strings.TrimSpace(strings.TrimRight(ln, "\r"))) {
+			continue
+		}
+		out = append(out, ln)
 	}
-	o.Steps = append(o.Steps, l100Step{Label: label + ": break-glass on the console", Said: what + map[bool]string{true: " (arrived at " + arrival + ")"}[session], Answered: missing == ""})
-	if what != "session" {
-		return what
-	}
-	cc := *con.cliConn // the console's own line ending, whichever one worked
-	cc.in = l100NLWriter{w: con.in, nl: con.nl}
-	for _, cmd := range cmds {
-		v.say(&cc, o, label+": on the console", cmd, 60*time.Second)
-	}
-	v.x.logout(con)
-	return what
+	return strings.Join(out, "\n")
 }
 
-// cellConsole is S: break-glass on the console of a router that is in the inventory, port49d running, before and after the
-// shipped file is committed, and after it with port49d stopped. The router starts with no AAA. It runs alone (TestL100Console).
-func (v *l100Env) cellConsole() {
-	c, o := v.begin("S", true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
+// l100ConsoleKind reads where a console stands from the end of what it printed, log lines left out: "username", "password",
+// "return" (Press RETURN to get started), "prompt", "config" (a configuration prompt) or "".
+func (v *l100Env) l100ConsoleKind(tail string) string {
+	lines := strings.Split(strings.ReplaceAll(l96Clean(l100StripLog(tail)), "\r", ""), "\n")
+	last := ""
+	for i := len(lines) - 1; i >= 0; i-- {
+		if t := strings.TrimSpace(lines[i]); t != "" {
+			last = t
+			break
+		}
 	}
-	before := v.consoleStep(o, "before the commit", "show clock")
-	o.Facts = append(o.Facts, "before the commit, break-glass on the console: "+before)
-	if before != "session" {
-		o.Missing = "console_not_reached: " + before + " (a console that cannot be logged in to with no AAA says nothing about the lists)"
-		v.finishCell(c, o)
-		return
+	switch {
+	case strings.HasSuffix(last, "Username:"):
+		return "username"
+	case strings.HasSuffix(last, "Password:"):
+		return "password"
+	case strings.Contains(last, "Press RETURN to get started"):
+		return "return"
+	case l100XRPrompt(v.node).MatchString(last):
+		if strings.Contains(last, "(config") {
+			return "config"
+		}
+		return "prompt"
 	}
-	if !v.commitFile(c, o, v.lines) {
-		v.finishCell(c, o)
-		return
+	return ""
+}
+
+// l100ConWake is how long a console that has just been attached is given to show something before an Enter is typed.
+var l100ConWake = 3 * time.Second
+
+// l100ConQuiet is how long what the console printed must stand still before its end is believed.
+var l100ConQuiet = 400 * time.Millisecond
+
+// conWait waits until the console stands at one of the wanted kinds (any kind when none is given) and has been still for
+// l100ConQuiet; it returns the kind, and the text since from.
+func (v *l100Env) conWait(c *cliConn, from int, within time.Duration, want ...string) (kind, tail string) {
+	end := time.Now().Add(within)
+	var last string
+	var since time.Time
+	for time.Now().Before(end) {
+		t := c.transcript()
+		tail = t[min(from, len(t)):]
+		k := v.l100ConsoleKind(tail)
+		ok := k != ""
+		if len(want) > 0 {
+			ok = false
+			for _, w := range want {
+				ok = ok || w == k
+			}
+		}
+		if ok {
+			if tail != last {
+				last, since = tail, time.Now()
+			} else if time.Since(since) >= l100ConQuiet {
+				return k, tail
+			}
+		} else {
+			last = ""
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	v.xrEnd(c, o)
-	after := v.consoleStep(o, "after the commit, port49d running", "show clock", "configure")
-	o.Facts = append(o.Facts, "after the commit, port49d running, router in the inventory, break-glass on the console: "+after)
-	if err := v.l.stopDaemon(); err != nil {
-		o.Facts = append(o.Facts, "port49d could not be stopped: "+v.x.say(err.Error()))
+	return "", tail
+}
+
+// words is what the console printed since from, as the note may keep it: log lines out, redacted, masked, in one line.
+func (v *l100Env) words(c *cliConn, from int) string {
+	t := c.transcript()
+	return strings.Join(strings.Fields(v.n.mask(l100Redact(l96Clean(l100StripLog(t[min(from, len(t)):]))))), " ")
+}
+
+// conLogin takes a fresh console attach to a login prompt, types break-glass's name and password, and says how it ended:
+// "session", "refused" (a new login prompt, or the device's own refusal words) or the harness's reason ("console_unreachable",
+// "console_no_prompt", "prompt_timeout"). recs are port49's records from before the password, settled.
+func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
+	c, err := v.l.consoleCLI()
+	if err != nil {
+		return nil, "console_unreachable", v.x.say(err.Error()), nil
+	}
+	from := 0
+	kind, _ := v.conWait(c, from, l100ConWake)
+	if kind == "" {
+		// An idle console shows nothing until something is typed, and the first Enter may have gone before the attach was ready.
+		from = len(c.transcript())
+		_ = c.send("")
+		kind, _ = v.conWait(c, from, 25*time.Second)
+	}
+	for step := 0; kind != "username"; step++ {
+		var serr error
+		switch {
+		case kind == "" || step >= 4:
+			return c, "console_no_prompt", v.words(c, 0), nil
+		case kind == "prompt" || kind == "config":
+			serr = c.send("end")
+			if serr == nil {
+				_, _ = v.conWait(c, len(c.transcript()), 10*time.Second)
+				serr = c.send("exit") // left logged in: the next result would inherit its session
+			}
+		default: // "return" or "password": an empty line moves on
+			serr = c.send("")
+		}
+		if serr != nil {
+			return c, "console_no_prompt", "the console was closed", nil
+		}
+		from = len(c.transcript())
+		kind, _ = v.conWait(c, from, 25*time.Second)
+	}
+	mark := v.l.mark()
+	from = len(c.transcript())
+	if c.send(breakglassUser) != nil {
+		return c, "prompt_timeout", "the console was closed", nil
+	}
+	if k, _ := v.conWait(c, from, 30*time.Second, "password"); k != "password" {
+		return c, "prompt_timeout", v.words(c, from), nil
+	}
+	from = len(c.transcript())
+	if c.send(breakglassPassword) != nil {
+		return c, "prompt_timeout", "the console was closed", nil
+	}
+	kind, tail := v.conWait(c, from, 90*time.Second, "prompt", "config", "username", "return")
+	said = v.words(c, from)
+	switch {
+	case kind == "prompt" || kind == "config":
+		outcome = "session"
+	case kind == "username" || kind == "return" || strings.Contains(l96Clean(tail), "% Authentication failed") || strings.Contains(l96Clean(tail), "is now available"):
+		outcome = "refused"
+	default:
+		outcome = "prompt_timeout"
+	}
+	if v.l.daemon != nil || v.l.simStop != nil {
+		time.Sleep(l98Settle)
+		recs = v.records(mark)
+	}
+	return c, outcome, said, recs
+}
+
+// conLogout ends a console session and proves it: `end` if the session is in configuration mode, then `exit`, then the login
+// prompt (or "Press RETURN") seen again. The result is a step. When it cannot be proved the console may still be logged in, and
+// every later console result is NOT MEASURED.
+func (v *l100Env) conLogout(c *cliConn, o *l100Obs, cc *cliConn) bool {
+	if v.inConfig(cc) {
+		v.xrEnd(cc, o)
+	}
+	from := len(c.transcript())
+	st := l100Step{Label: "console: logout", Cmd: "exit"}
+	if c.send("exit") != nil {
+		st.Said = "the console was closed"
+	} else if kind, _ := v.conWait(c, from, 30*time.Second, "username", "return"); kind != "" {
+		st.Answered, st.Said = true, "the login prompt came back ("+kind+")"
 	} else {
-		o.Port49d = "stopped"
-		down := v.consoleStep(o, "after the commit, port49d stopped", "show clock")
-		o.Facts = append(o.Facts, "after the commit, port49d stopped, break-glass on the console: "+down)
+		st.Said = "the login prompt did not come back: " + v.words(c, from)
 	}
-	v.finishCell(c, o)
+	o.Steps = append(o.Steps, st)
+	if !st.Answered {
+		v.conUnproved = true
+	}
+	return st.Answered
+}
+
+// consoleStep logs break-glass in on the console, runs the commands, and logs out. what says how the login ended. With
+// wantRecord (port49d running, the lists in) a result with no port49 record may be the router answering by itself, so the login
+// is repeated until a record comes or l100RefusalWithin passes; the step then says which it was.
+func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ...string) string {
+	if v.conUnproved {
+		o.Steps = append(o.Steps, l100Step{Label: label + ": break-glass on the console", Said: "not tried: an earlier console session was not proved logged out"})
+		return "not_measured_after_an_unproved_logout"
+	}
+	end := time.Now().Add(l100RefusalWithin)
+	for {
+		c, outcome, said, recs := v.conLogin()
+		st := l100Step{Label: label + ": break-glass on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
+		hasRecord := false
+		for _, r := range recs {
+			hasRecord = hasRecord || strings.HasPrefix(r, "redeem")
+		}
+		if !wantRecord || o.Port49d != "running" || hasRecord || time.Now().After(end) {
+			if wantRecord && o.Port49d == "running" && !hasRecord && st.Answered {
+				st.Said += " [no record from port49 within " + l100RefusalWithin.String() + ": the router may have answered by itself]"
+				outcome += "_without_record"
+			}
+			o.Steps = append(o.Steps, st)
+			if c == nil {
+				return outcome
+			}
+			if strings.HasPrefix(outcome, "session") {
+				cc := *c
+				for _, cmd := range cmds {
+					v.say(&cc, o, label+": on the console", cmd, 60*time.Second)
+				}
+				v.conLogout(c, o, &cc)
+			}
+			c.Close()
+			return outcome
+		}
+		o.Steps = append(o.Steps, st)
+		if c != nil {
+			if strings.HasPrefix(outcome, "session") {
+				cc := *c
+				v.conLogout(c, o, &cc)
+			}
+			c.Close()
+		}
+		time.Sleep(l100ProbeEvery)
+	}
 }
 
 // finishConsole is the note of the console test alone: its cells, and what it does not cover.
 func (v *l100Env) finishConsole() {
 	v.noteCells()
-	v.n.fact("This note is the XRd console cell of L100 (TestL100Console), run alone. The console is reached with `docker attach` (a detach key, no signal proxying), never with `docker exec` into the CLI, which would skip the login. A hardware router's console, the SSH cells, TLS and a second port49d are not covered.")
+	v.n.fact("This note is the XRd console part of L100 (TestL100Console), run alone. The console is reached with `docker attach` (detach keys, no signal proxying), never with `docker exec` into the CLI, which would skip the login. A hardware router's console, the SSH cells, TLS and a second port49d are not covered.")
 }

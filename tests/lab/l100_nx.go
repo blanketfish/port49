@@ -89,21 +89,14 @@ func (v *l100Env) save(c *cliConn, o *l100Obs, label string) l100Step {
 	return v.say(c, o, label, "copy running-config startup-config", 180*time.Second)
 }
 
-// readAny reads the running config with the session, and when that session is refused with a port49 user's. It returns what
-// readConfig returns, and who read.
+// readAny reads the running config by the pasting session, a new break-glass login or a port49 user, and returns what stateOf
+// says of it and who read.
 func (v *l100Env) readAny(c *cliConn, o *l100Obs, label string) (state, who string) {
-	if c != nil {
-		if state = v.readConfig(c, o, label); state != "unknown" {
-			return state, "the pasting session"
-		}
+	raw, who, ok := v.readAnyRaw(c, o, label)
+	if !ok {
+		return "unknown", who
 	}
-	pc, user, missing := v.portUser(l100PortUserWithin)
-	if pc == nil {
-		o.Steps = append(o.Steps, l100Step{Label: label + " by a port49 user", Said: "no session: " + missing})
-		return "unknown", "nobody"
-	}
-	defer pc.Close()
-	return v.readConfig(pc, o, label+" by a port49 user ("+user+")"), "a port49 user"
+	return v.stateOf(raw), who
 }
 
 // pasteFile pastes lines in configuration mode and leaves it.
@@ -146,9 +139,15 @@ func (v *l100Env) nxC() {
 	}
 	if v.pasteFile(c, o, v.lines) {
 		v.linesFact(o)
-		o.Facts = append(o.Facts, "the config read back: "+v.readConfig(c, o, "read back"))
+		state := v.readConfig(c, o, "read back")
+		o.Facts = append(o.Facts, "the config read back: "+state)
 		st := v.save(c, o, "save")
 		o.Facts = append(o.Facts, "the save was answered: "+v.stepVerdict(st))
+		r, a, n := o.notAccepted()
+		o.OK = r+a+n == 0 && state == "all" && v.stepVerdict(st) == "accepted"
+		if !o.OK {
+			o.Facts = append(o.Facts, "the control did not pass: every other cell is NOT MEASURED")
+		}
 	}
 	v.finishCell(c, o)
 }
@@ -181,7 +180,7 @@ func (v *l100Env) nxA() {
 	st = v.save(c, o, "the pasting session: save")
 	o.Facts = append(o.Facts, "break-glass's try at saving in the pasting session was answered: "+v.stepVerdict(st)+map[bool]string{true: " (port49 recorded a denial)"}[st.denied()])
 	if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
-		v.say(pc, o, "port49 user ("+user+")", "show clock", 60*time.Second)
+		v.say(pc, o, "port49 user ("+user+")", l100Probe, 60*time.Second)
 		st := v.save(pc, o, "port49 user: save")
 		o.Facts = append(o.Facts, "a port49 user's save was answered: "+v.stepVerdict(st))
 		pc.Close()
@@ -189,14 +188,14 @@ func (v *l100Env) nxA() {
 		o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
 	}
 	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "new break-glass login over SSH", "show clock", 60*time.Second)
+		v.say(nc, o, "new break-glass login over SSH", l100Probe, 60*time.Second)
 		st := v.save(nc, o, "break-glass: save")
 		o.Facts = append(o.Facts, "break-glass's try at saving was answered: "+v.stepVerdict(st)+map[bool]string{true: " (port49 recorded a denial)"}[st.denied()])
 		nc.Close()
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
 	}
-	o.Facts = append(o.Facts, "break-glass on the console: "+v.consoleStep(o, "after the file, router in the inventory", "show clock"))
+	o.Facts = append(o.Facts, "break-glass on the console: "+v.consoleStep(o, "after the file, router in the inventory", true, l100Probe))
 	v.finishCell(c, o)
 }
 
@@ -322,12 +321,13 @@ func (v *l100Env) nxD(d []string) {
 		return
 	}
 	defer pc.Close()
-	v.say(pc, o, "port49 user ("+user+")", "show clock", 60*time.Second)
+	v.say(pc, o, "port49 user ("+user+")", l100Probe, 60*time.Second)
 	st = v.save(pc, o, "port49 user: save")
 	saved := v.stepVerdict(st) == "accepted" && st.Answered
 	o.Facts = append(o.Facts, "a port49 user's save was answered: "+v.stepVerdict(st))
 	if v.sel == "nxos106" && saved {
-		o.Facts = append(o.Facts, v.reloadCheck(pc, o))
+		pc.Close()
+		o.Facts = append(o.Facts, v.reloadCheck(o))
 	} else if v.sel != "nxos106" {
 		o.Facts = append(o.Facts, "the reload check is made once, on 10.6; this image's claim is \"saved\"")
 	}
@@ -350,10 +350,20 @@ var (
 	}
 )
 
-// reloadCheck reloads the switch from a port49 user's session once the config is saved, waits for it, and then looks at what
-// came back: the lines, a port49 user's login, and break-glass with port49d stopped. If the switch cannot be reloaded this way
-// the sentence says so and the claim stays "saved".
-func (v *l100Env) reloadCheck(pc *cliConn, o *l100Obs) string {
+// reloadCheck reloads the switch once the config is saved, waits for it, and then looks at what came back: the lines, with
+// port49d stopped, and a port49 user's login. The reload is typed by break-glass with port49d stopped: the lab's authorizer
+// denies `reload` to every user (deny_prefixes in tests/lab/port49d-lab.yaml), so a port49 user could not type it. If the switch
+// cannot be reloaded this way the sentence says so and the claim stays "saved".
+func (v *l100Env) reloadCheck(o *l100Obs) string {
+	if err := v.l.stopDaemon(); err != nil {
+		return "port49d could not be stopped for the reload: " + v.x.say(err.Error()) + "; the claim stays \"saved\""
+	}
+	o.Port49d = "stopped"
+	pc, err := v.open()
+	if err != nil {
+		return "no break-glass session with port49d stopped to type `reload` in: " + v.x.say(err.Error()) + "; the claim stays \"saved\""
+	}
+	defer pc.Close()
 	from := len(pc.transcript())
 	if pc.send("reload") != nil {
 		return "the reload could not be typed: the session was closed; the claim stays \"saved\""
@@ -383,13 +393,8 @@ func (v *l100Env) reloadCheck(pc *cliConn, o *l100Obs) string {
 		return "the switch did not answer on SSH again within " + l100ReloadUp.String() + " of the reload: the claim stays \"saved\""
 	}
 	time.Sleep(l100ReloadSettle)
-	if err := v.l.stopDaemon(); err != nil {
-		return "after the reload port49d could not be stopped: " + v.x.say(err.Error())
-	}
-	o.Port49d = "stopped"
-	nc, err := v.open()
 	var read string
-	if err != nil {
+	if nc, err := v.open(); err != nil {
 		read = "break-glass could not log in with port49d stopped: " + v.x.say(err.Error())
 	} else {
 		read = "after the reload, with port49d stopped, break-glass read the config: " + v.readConfig(nc, o, "read back after the reload")
@@ -401,7 +406,7 @@ func (v *l100Env) reloadCheck(pc *cliConn, o *l100Obs) string {
 	o.Port49d = "running"
 	login := "no port49 user could log in after the reload"
 	if pc2, user, _ := v.portUser(l100PortUserWithin); pc2 != nil {
-		v.say(pc2, o, "after the reload: port49 user ("+user+")", "show clock", 60*time.Second)
+		v.say(pc2, o, "after the reload: port49 user ("+user+")", l100Probe, 60*time.Second)
 		pc2.Close()
 		login = "a port49 user logged in after the reload"
 	}
@@ -458,19 +463,19 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 		return
 	}
 	v.linesFact(o)
-	st := v.say(c, o, "the pasting session goes on", "show clock", 60*time.Second)
+	st := v.say(c, o, "the pasting session goes on", l100Probe, 60*time.Second)
 	o.Facts = append(o.Facts, "the pasting session, a command after the stop: "+v.stepVerdict(st)+map[bool]string{true: " (port49 recorded a denial)"}[st.denied()])
 	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "port49d up: a new break-glass login over SSH", "show clock", 60*time.Second)
+		v.say(nc, o, "port49d up: a new break-glass login over SSH", l100Probe, 60*time.Second)
 		nc.Close()
 		o.Facts = append(o.Facts, "port49d up: a new break-glass SSH login was let in")
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "port49d up: a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
 		o.Facts = append(o.Facts, "port49d up: a new break-glass SSH login was refused")
 	}
-	o.Facts = append(o.Facts, "port49d up: break-glass on the console: "+v.consoleStep(o, "port49d up", "show clock"))
+	o.Facts = append(o.Facts, "port49d up: break-glass on the console: "+v.consoleStep(o, "port49d up", true, l100Probe))
 	if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
-		v.say(pc, o, "port49d up: port49 user ("+user+")", "show clock", 60*time.Second)
+		v.say(pc, o, "port49d up: port49 user ("+user+")", l100Probe, 60*time.Second)
 		pc.Close()
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "port49d up: port49 user", Said: "no session: " + missing})
@@ -482,14 +487,14 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 	}
 	o.Port49d = "stopped"
 	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "port49d stopped: a new break-glass login over SSH", "show clock", 60*time.Second)
+		v.say(nc, o, "port49d stopped: a new break-glass login over SSH", l100Probe, 60*time.Second)
 		nc.Close()
 		o.Facts = append(o.Facts, "port49d stopped: a new break-glass SSH login was let in")
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "port49d stopped: a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
 		o.Facts = append(o.Facts, "port49d stopped: a new break-glass SSH login was refused")
 	}
-	o.Facts = append(o.Facts, "port49d stopped: break-glass on the console: "+v.consoleStep(o, "port49d stopped", "show clock"))
+	o.Facts = append(o.Facts, "port49d stopped: break-glass on the console: "+v.consoleStep(o, "port49d stopped", false, l100Probe))
 	o.Facts = append(o.Facts, "answering ERROR (the lab's fault switch) is not run in this cell")
 	v.finishCell(c, o)
 }
@@ -501,7 +506,7 @@ func (v *l100Env) nxS() {
 		v.finishCell(nil, o)
 		return
 	}
-	got := v.consoleStep(o, "no AAA yet", "show clock")
+	got := v.consoleStep(o, "no AAA yet", false, l100Probe)
 	o.Facts = append(o.Facts, "break-glass on the console, no AAA: "+got+"; whether it can run commands there with the lists in is shown by A and the stops")
 	if got != "session" {
 		o.Missing = "console_not_reached: " + got
@@ -525,8 +530,8 @@ func (v *l100Env) runNX() {
 	}
 	v.nxS()
 	v.nxC()
-	if c := v.cell100("C"); c == nil || c.Missing != "" {
-		v.halt("control_did_not_run", fmt.Errorf("cell C did not run"))
+	if c := v.cell100("C"); c == nil || !c.OK {
+		v.halt("control_did_not_pass", fmt.Errorf("cell C did not pass (every line accepted, every line read back, the save accepted)"))
 	}
 	v.nxA()
 	v.nxB()

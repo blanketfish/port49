@@ -20,7 +20,11 @@ func l100XRPrompt(node string) *regexp.Regexp {
 // l100XRPromptOf is l98PromptOf for XR: the words between the echoed line and a prompt of the node, and the prompt. ok is
 // false until the last line is a prompt of this node.
 func l100XRPromptOf(seg, node string) (said, prompt string, ok bool) {
+	seg = l100StripLog(seg) // a message the router prints by itself is neither a prompt nor an answer
 	parts := strings.Split(strings.ReplaceAll(l96Clean(seg), "\r", ""), "\n")
+	for len(parts) > 0 && strings.TrimSpace(parts[len(parts)-1]) == "" && len(parts) > 2 {
+		parts = parts[:len(parts)-1] // blank lines a taken-out log message leaves after the prompt
+	}
 	if len(parts) < 2 {
 		return "", "", false
 	}
@@ -61,7 +65,7 @@ func l100Classify(family string) func(said string) string {
 // l100SecretRE is a secret as a device prints it: a keyword, the encryption type, then the value. XR writes `secret 10 $6$...`
 // and a type 7 key; NX-OS writes `password 5 $5$...` and a type 7 key. Type 0 is plain text and goes too: the lab's own
 // words are constants, but a note never shows a value that follows one of these keywords.
-var l100SecretRE = regexp.MustCompile(`(?i)\b(secret|key|password)(\s+)(0|5|7|8|9|10)(\s+)\S+`)
+var l100SecretRE = regexp.MustCompile(`(?i)\b(secret|key|password)(\s+)(0|5|6|7|8|9|10)(\s+)\S+`)
 
 // l100Redact is what every line of device output passes through before the harness keeps it: the value after a secret keyword
 // goes, and so does any crypt hash.

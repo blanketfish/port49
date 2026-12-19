@@ -132,6 +132,7 @@ func TestL100RedactsEverySecretFormXRAndNXOSPrint(t *testing.T) {
 	add("username u password 5 @ role network-admin", "$5$"+rnd(5)+"$"+rnd(20))
 	add("tacacs-server host 10.0.0.1 key 7 @", rnd(12))
 	add(" key 0 @", rnd(6))
+	add(" key 6 @", rnd(14))
 	add("username x secret @", "$8$"+rnd(10))
 	for _, c := range cases {
 		out := l100Redact(c.line)
@@ -195,5 +196,9 @@ func TestTheConsoleHelpersFindAnXRPrompt(t *testing.T) {
 	}
 	if got := l96LastPrompt("xrd1", "RP/0/RP0/CPU0:myxrd1#"); got != "" {
 		t.Errorf("a longer name: %q", got)
+	}
+	// Only the whole card counts before the colon, so L96 and L98 read nothing differently: any other colon is not a prompt.
+	if got := l96LastPrompt("xrd1", "something:xrd1#"); got != "" {
+		t.Errorf("a colon after anything but the card: %q", got)
 	}
 }

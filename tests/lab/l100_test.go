@@ -93,8 +93,8 @@ func TestL100(t *testing.T) {
 	v.finish()
 }
 
-// TestL100Console is XRd's console, alone: break-glass on it with the router in the inventory, before and after the shipped file
-// is committed, and after it with port49d stopped (about 10 minutes). Run by the lab owner: make lab-l100-console.
+// TestL100Console is XRd's console, alone (cells S and B of TestL100, with their other steps): break-glass on it with no AAA, then with
+// the router in the inventory after the shipped file is committed, and with port49d stopped (about 15 minutes). Run by the lab owner: make lab-l100-console.
 func TestL100Console(t *testing.T) {
 	v := l100Start(t, "TestL100Console")
 	if v.fam != "xr" {
@@ -111,7 +111,8 @@ func TestL100Console(t *testing.T) {
 	stopCap := l.capture(t, "L100-"+l.p.sel+"-console")
 	v.n.capture(l.evidencePath)
 	defer stopCap()
-	v.cellConsole()
+	v.cellS() // the console of a router with no AAA
+	v.cellB() // and after the commit: port49d answering, then stopped, then the undo on the console
 	v.finishConsole()
 	v.finish()
 }

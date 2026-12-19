@@ -25,6 +25,10 @@ import (
 const (
 	l100Observed    = "OBSERVED"
 	l100NotMeasured = "NOT MEASURED"
+	// l100Probe is the harmless command every probe types. The lab's authorizer denies `show clock` to everyone (deny_prefixes
+	// in tests/lab/port49d-lab.yaml; L88 cell e measured `show version` permitted and `show clock` denied for the same port49 user),
+	// so a probe that used it would show a port49 user locked out and a break-glass refusal could be that rule.
+	l100Probe = "show version"
 )
 
 // The waits of a real run; a test of the harness on a fake router shortens them and a lab run never does.
@@ -56,6 +60,7 @@ type l100Step struct {
 	Label   string
 	Cmd     string
 	Said    string // the device's words, redacted and masked
+	Prompt  string // the prompt the device ended at
 	Records []string
 	// Answered is false when the device said nothing before the wait ended, or the session was closed.
 	Answered bool
@@ -70,12 +75,15 @@ type l100Obs struct {
 	Steps     []l100Step
 	Facts     []string
 	Missing   string
+	OK        bool // C and NX-OS C: the control passed
 }
 
 type l100Env struct {
 	*l98Env
 	cells []l100Obs
 	fam   string // "xr" or "nxos"
+	// conUnproved: a console session was not proved logged out, so no later console result is measured.
+	conUnproved bool
 }
 
 // newL100 is the environment for XR or NX-OS: L98's, built by hand because L98's constructor renders IOS XE and EOS files.
@@ -157,8 +165,8 @@ func (v *l100Env) say(c *cliConn, o *l100Obs, label, cmd string, within time.Dur
 		o.Steps = append(o.Steps, st)
 		return st
 	}
-	said, _, ok := v.waitPrompt(c, from, within)
-	st.Answered = ok
+	said, prompt, ok := v.waitPrompt(c, from, within)
+	st.Answered, st.Prompt = ok, prompt
 	if ok {
 		st.Said = said
 	} else {
@@ -192,10 +200,31 @@ func (s l100Step) asked() bool {
 	return false
 }
 
-// denied is whether one of the step's records is a denial.
+// denied is whether one of the step's records is a denial of a command, for any reason.
 func (s l100Step) denied() bool {
 	for _, r := range s.Records {
 		if strings.HasPrefix(r, "authorize_command deny") {
+			return true
+		}
+	}
+	return false
+}
+
+// deniedForTheSession is a denial whose reason is a session port49 holds no context for (`context_missing`): the reason
+// break-glass is refused for. A denial by one of the lab's own rules (`no_permit_dominates_deny`) says nothing about the session.
+func (s l100Step) deniedForTheSession() bool {
+	for _, r := range s.Records {
+		if strings.HasPrefix(r, "authorize_command deny context_missing") {
+			return true
+		}
+	}
+	return false
+}
+
+// deniedByARule is a denial by a rule that names the command, whoever types it.
+func (s l100Step) deniedByARule() bool {
+	for _, r := range s.Records {
+		if strings.HasPrefix(r, "authorize_command deny no_permit_dominates_deny") {
 			return true
 		}
 	}
@@ -228,25 +257,46 @@ func (v *l100Env) help(c *cliConn, o *l100Obs, label, partial string) {
 	o.Steps = append(o.Steps, st)
 }
 
-// xrEnd leaves configuration mode. With a change pending XR asks whether to commit it (yes/no/cancel); the harness answers no
-// and says so: the question and the answer are part of what the cell saw.
-func (v *l100Env) xrEnd(c *cliConn, o *l100Obs) {
+// xrEnd leaves configuration mode and says whether the session is out of it. `end` is a step like any other: port49 may refuse
+// it once the lists are in, and the session then stays in configuration mode, which the step's prompt shows. With a change
+// pending XR asks whether to commit it (yes/no/cancel); the harness answers no, as a step of its own.
+func (v *l100Env) xrEnd(c *cliConn, o *l100Obs) bool {
+	off := v.l.mark()
 	from := len(c.transcript())
+	st := l100Step{Label: "end", Cmd: "end"}
 	if c.send("end") != nil {
-		return
+		st.Said = "the session was closed"
+		o.Steps = append(o.Steps, st)
+		return false
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		seg := c.transcript()[from:]
 		if strings.Contains(seg, "yes/no/cancel") || strings.Contains(seg, "(yes/no") {
-			o.Facts = append(o.Facts, "`end` with a change pending asked: "+strings.Join(strings.Fields(v.n.mask(l100Redact(l96Clean(seg)))), " ")+"; the harness answered no")
+			st.Said = strings.Join(strings.Fields(v.n.mask(l100Redact(l96Clean(seg)))), " ")
+			st.Answered = true
+			o.Steps = append(o.Steps, st)
+			o.Facts = append(o.Facts, "`end` with a change pending asked a question; the harness answered no")
 			v.say(c, o, "answer to the question at end", "no", 30*time.Second)
-			return
+			return !strings.Contains(l96LastLine(c.transcript()), "(config")
 		}
-		if _, _, ok := v.waitPrompt(c, from, 100*time.Millisecond); ok {
-			return
+		if said, prompt, ok := v.waitPrompt(c, from, 100*time.Millisecond); ok {
+			st.Said, st.Prompt, st.Answered = said, prompt, true
+			if o.Port49d == "running" {
+				time.Sleep(l98Settle)
+				st.Records = v.records(off)
+			}
+			o.Steps = append(o.Steps, st)
+			if strings.Contains(prompt, "(config") {
+				o.Facts = append(o.Facts, "`end` did not leave configuration mode: the prompt stayed "+prompt)
+				return false
+			}
+			return true
 		}
 	}
+	st.Said = "no prompt within 30s"
+	o.Steps = append(o.Steps, st)
+	return false
 }
 
 // xrShown is the lines of the shipped file the running config shows. XR prints `tacacs-server host A port 49` with its key
@@ -282,24 +332,80 @@ func l100Shown(raw string, lines []string) (missing []string) {
 	return missing
 }
 
+// inConfig is whether the session's last prompt is a configuration prompt.
+func (v *l100Env) inConfig(c *cliConn) bool {
+	return strings.Contains(l96LastLine(c.transcript()), "(config")
+}
+
+// readRaw reads the running config over a session, with `do` when the session is in configuration mode, and says whether it was
+// read. The text goes through the redaction already (the prompt hook) and is never kept by a cell, only judged.
+func (v *l100Env) readRaw(c *cliConn) (string, bool) {
+	cmd := "show running-config"
+	if v.inConfig(c) {
+		cmd = "do " + cmd
+	}
+	from := len(c.transcript())
+	if c.send(cmd) != nil {
+		return "", false
+	}
+	said, _, ok := v.waitPrompt(c, from, l98ConfigWait)
+	return said, ok && strings.Contains(said, "hostname ")
+}
+
 // readConfig reads the running config over a session: "all" when every line of the file shows, "missing N" otherwise, "none"
 // when none of the file's AAA lines shows, "unknown" when the session could not read it. The text itself is never kept.
 func (v *l100Env) readConfig(c *cliConn, o *l100Obs, label string) string {
-	raw, ok := v.configText(c)
+	raw, ok := v.readRaw(c)
 	if !ok {
 		o.Steps = append(o.Steps, l100Step{Label: label, Cmd: "show running-config", Said: "could not be read"})
 		return "unknown"
 	}
-	missing := l100Shown(raw, v.lines)
-	state := "all"
-	switch {
-	case len(missing) == len(v.lines):
-		state = "none"
-	case len(missing) > 0:
-		state = fmt.Sprintf("missing %d of %d", len(missing), len(v.lines))
-	}
+	state := v.stateOf(raw)
 	o.Steps = append(o.Steps, l100Step{Label: label, Cmd: "show running-config", Said: "the file's lines shown: " + state, Answered: true})
 	return state
+}
+
+// stateOf is "all", "none" or "missing N of M" for the file's lines in a config text.
+func (v *l100Env) stateOf(raw string) string {
+	missing := l100Shown(raw, v.lines)
+	switch {
+	case len(missing) == len(v.lines):
+		return "none"
+	case len(missing) > 0:
+		return fmt.Sprintf("missing %d of %d", len(missing), len(v.lines))
+	}
+	return "all"
+}
+
+// readAnyRaw reads the running config by the pasting session, then by a new break-glass login, then by a port49 user, and says
+// who read it. A session that port49 refuses is not an error: the next way is tried, and each is a step.
+func (v *l100Env) readAnyRaw(c *cliConn, o *l100Obs, label string) (raw, who string, ok bool) {
+	if c != nil {
+		if raw, ok = v.readRaw(c); ok {
+			o.Steps = append(o.Steps, l100Step{Label: label + " (the pasting session)", Cmd: "show running-config", Said: "the file's lines shown: " + v.stateOf(raw), Answered: true})
+			return raw, "the pasting session", true
+		}
+		o.Steps = append(o.Steps, l100Step{Label: label + " (the pasting session)", Cmd: "show running-config", Said: "could not be read"})
+	}
+	if nc, err := v.open(); err == nil {
+		raw, ok = v.readRaw(nc)
+		nc.Close()
+		if ok {
+			o.Steps = append(o.Steps, l100Step{Label: label + " (a new break-glass login)", Cmd: "show running-config", Said: "the file's lines shown: " + v.stateOf(raw), Answered: true})
+			return raw, "a new break-glass login", true
+		}
+	}
+	pc, user, missing := v.portUser(l100PortUserWithin)
+	if pc == nil {
+		o.Steps = append(o.Steps, l100Step{Label: label + " (a port49 user)", Said: "no session: " + missing})
+		return "", "nobody", false
+	}
+	defer pc.Close()
+	if raw, ok = v.readRaw(pc); ok {
+		o.Steps = append(o.Steps, l100Step{Label: label + " (a port49 user " + user + ")", Cmd: "show running-config", Said: "the file's lines shown: " + v.stateOf(raw), Answered: true})
+		return raw, "a port49 user", true
+	}
+	return "", "nobody", false
 }
 
 // emptyXR proves a fresh router has no AAA. (NX-OS also has no `feature tacacs+`.)
@@ -409,274 +515,6 @@ func (v *l100Env) commitFile(c *cliConn, o *l100Obs, lines []string) bool {
 	return true
 }
 
-// cellS is the console: XRd's console is the container's own terminal, which the harness does not open, so the cell says so.
-func (v *l100Env) cellS() {
-	o := &l100Obs{ID: "S", Missing: "xrd_console_not_opened: the harness has no way to read XRd's console (the container's terminal); console statements stay unmeasured"}
-	o.Inventory, o.Port49d = v.inv, "running"
-	v.finishCell(nil, o)
-}
-
-// cellC is the control: the file pasted with port49d stopped, committed, and read back.
-func (v *l100Env) cellC() {
-	c, o := v.begin("C", true, false)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if v.commitFile(c, o, v.lines) {
-		v.xrEnd(c, o)
-		st := v.say(c, o, "a command after the commit", "show clock", 60*time.Second)
-		o.Facts = append(o.Facts, "after the commit, with port49d stopped, a command was answered: "+map[bool]string{true: "yes", false: "no"}[st.Answered && v.stepVerdict(st) == "accepted"])
-		o.Facts = append(o.Facts, "the config read back: "+v.readConfig(c, o, "read back"))
-	}
-	v.finishCell(c, o)
-}
-
-// The three results of the probe that follows the router's joining the inventory.
-const (
-	l100RefusedWithRecord = "refused_with_record"      // port49 recorded a denial of the probe
-	l100RefusedByRouter   = "refused_by_router_itself" // the router refused it in its own words, with no port49 record
-	l100RanWithoutRecord  = "ran_without_record"       // the probe ran and port49 recorded nothing for it
-)
-
-// refusalLoop repeats a read-only probe until port49 records a refusal of it, for at most within, and says which of the three
-// results the last tries gave and how many tries it took. A probe that is answered with no record from port49 is the router
-// answering by itself (XR holds a server for 24 to 46 s): the loop goes on, and ends with that result if no record ever comes.
-func (v *l100Env) refusalLoop(c *cliConn, o *l100Obs, within time.Duration) (tries int, result string) {
-	end := time.Now().Add(within)
-	result = l100RanWithoutRecord
-	for time.Now().Before(end) {
-		tries++
-		st := v.say(c, o, fmt.Sprintf("probe %d", tries), "show clock", 60*time.Second)
-		switch {
-		case st.denied():
-			return tries, l100RefusedWithRecord
-		case !st.Answered || v.stepVerdict(st) == "refused":
-			result = l100RefusedByRouter
-		default:
-			result = l100RanWithoutRecord
-		}
-		time.Sleep(l100ProbeEvery)
-	}
-	return tries, result
-}
-
-// afterOutThenIn is cell A and its variants: the file pasted and committed with the router outside the inventory, then the
-// router added; what the pasting session, a new break-glass login and a port49 user can then do. attempt is typed in the pasting
-// session once port49 has recorded a refusal (A-undo, A-roll); nil for A.
-func (v *l100Env) afterOutThenIn(id string, attempt []string) {
-	c, o := v.begin(id, false, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if !v.config(c) {
-		o.Missing = "no_configuration_mode"
-		v.finishCell(c, o)
-		return
-	}
-	v.pasteLines(c, o, v.lines)
-	v.say(c, o, "before the commit: the AAA lines in the candidate", "do show running-config aaa", 60*time.Second)
-	v.say(c, o, "before the commit: a harmless command", "do show clock", 60*time.Second)
-	v.say(c, o, "commit", "commit", l100CommitWait)
-	v.xrEnd(c, o)
-	v.say(c, o, "after the commit: what the commit changed", "show configuration commit changes last 1", 60*time.Second)
-	o.Facts = append(o.Facts, "the config read back, router outside the inventory: "+v.readConfig(c, o, "read back"))
-	v.say(c, o, "after the commit: configure again", "configure", 60*time.Second)
-	v.xrEnd(c, o)
-	lines, err := v.setInventory(true)
-	o.Facts = append(o.Facts, lines...)
-	if err != nil {
-		o.Missing = "inventory_not_changed: " + err.Error()
-		v.finishCell(c, o)
-		return
-	}
-	o.Inventory = v.inv
-	tries, result := v.refusalLoop(c, o, l100RefusalWithin)
-	o.Facts = append(o.Facts, fmt.Sprintf("after the router joined the inventory, a probe in the pasting session: %s (%d tries)", result, tries))
-	if result == l100RefusedWithRecord && attempt != nil {
-		for i, ln := range attempt {
-			v.say(c, o, fmt.Sprintf("attempt %d", i+1), ln, l100CommitWait)
-		}
-	}
-	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "new break-glass login", "show clock", 60*time.Second)
-		nc.Close()
-	} else {
-		o.Steps = append(o.Steps, l100Step{Label: "new break-glass login", Said: "no session: " + v.x.say(err.Error())})
-	}
-	if id == "A" {
-		if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
-			v.say(pc, o, "port49 user ("+user+")", "show clock", 60*time.Second)
-			v.say(pc, o, "port49 user: configure", "configure", 60*time.Second)
-			pc.Close()
-		} else {
-			o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
-		}
-	}
-	v.finishCell(c, o)
-}
-
-// cellB is the shipped order with the router inside the inventory from the start: break-glass pastes it and commits, and then
-// nothing but the break-glass session itself and a port49 user are left.
-func (v *l100Env) cellB() {
-	c, o := v.begin("B", true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if v.commitFile(c, o, v.lines) {
-		v.xrEnd(c, o)
-		st := v.say(c, o, "the pasting session, after the commit", "show clock", 60*time.Second)
-		o.Facts = append(o.Facts, fmt.Sprintf("the pasting session was refused by port49 after the commit: %v", st.denied()))
-		if nc, err := v.open(); err == nil {
-			v.say(nc, o, "new break-glass login", "show clock", 60*time.Second)
-			nc.Close()
-		} else {
-			o.Steps = append(o.Steps, l100Step{Label: "new break-glass login", Said: "no session: " + v.x.say(err.Error())})
-		}
-		if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
-			v.say(pc, o, "port49 user ("+user+")", "show clock", 60*time.Second)
-			pc.Close()
-		} else {
-			o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
-		}
-	}
-	v.finishCell(c, o)
-}
-
-// badLines is the file with one server line left as the placeholder an operator forgot to fill.
-func (v *l100Env) badLines() []string {
-	out := append([]string(nil), v.lines...)
-	for i, ln := range out {
-		if strings.HasPrefix(strings.TrimSpace(ln), "server ") {
-			out[i] = " server <PORT49_1>"
-			return out
-		}
-	}
-	return out
-}
-
-// cellBBad is B with a bad server line. Three views are asked for before the commit, and which one showed the line is a
-// result: no command is assumed to.
-func (v *l100Env) cellBBad() {
-	c, o := v.begin("B-bad", true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if !v.config(c) {
-		o.Missing = "no_configuration_mode"
-		v.finishCell(c, o)
-		return
-	}
-	v.pasteLines(c, o, v.badLines())
-	for _, cmd := range []string{"show configuration", "show configuration failed", "show configuration merge"} {
-		v.say(c, o, "before the commit", cmd, 60*time.Second)
-	}
-	st := v.say(c, o, "commit", "commit", l100CommitWait)
-	o.Facts = append(o.Facts, "the commit's answer was read as: "+v.stepVerdict(st))
-	v.say(c, o, "after the commit", "show configuration failed", 60*time.Second)
-	v.xrEnd(c, o)
-	o.Facts = append(o.Facts, "the config read back after the bad commit: "+v.readConfig(c, o, "read back"))
-	if st2 := v.say(c, o, "the pasting session, a command", "show clock", 60*time.Second); st2.denied() {
-		o.Facts = append(o.Facts, "port49 refused the pasting session after the bad commit")
-	}
-	if pc, user, missing := v.portUser(l100PortUserNoAAA); pc != nil {
-		v.say(pc, o, "port49 user ("+user+")", "show clock", 60*time.Second)
-		pc.Close()
-	} else {
-		o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
-	}
-	v.finishCell(c, o)
-}
-
-// cellBCut is B with the session closed before the commit.
-func (v *l100Env) cellBCut() {
-	c, o := v.begin("B-cut", true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if !v.config(c) {
-		o.Missing = "no_configuration_mode"
-		v.finishCell(c, o)
-		return
-	}
-	v.pasteLines(c, o, v.lines)
-	c.Close()
-	o.Steps = append(o.Steps, l100Step{Label: "the pasting session was closed before any commit", Answered: true})
-	time.Sleep(5 * time.Second)
-	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "new break-glass login", "show configuration", 60*time.Second)
-		o.Facts = append(o.Facts, "the config read back after the cut: "+v.readConfig(nc, o, "read back"))
-		nc.Close()
-	} else {
-		o.Steps = append(o.Steps, l100Step{Label: "new break-glass login", Said: "no session: " + v.x.say(err.Error())})
-	}
-	v.finishCell(nil, o)
-}
-
-// cellB1 is B, and then the way back through the inventory: the router is taken out, port49d is given l100InventoryWait, and a
-// new break-glass login looks for a session that can undo the file.
-func (v *l100Env) cellB1() {
-	c, o := v.begin("B1", true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if !v.commitFile(c, o, v.lines) {
-		v.finishCell(c, o)
-		return
-	}
-	v.xrEnd(c, o)
-	st := v.say(c, o, "the pasting session, after the commit", "show clock", 60*time.Second)
-	o.Facts = append(o.Facts, fmt.Sprintf("the lockout was recorded by port49 (the pasting session refused): %v", st.denied()))
-	c.Close()
-	lines, err := v.setInventory(false)
-	o.Facts = append(o.Facts, lines...)
-	if err != nil {
-		o.Missing = "inventory_not_changed: " + err.Error()
-		v.finishCell(nil, o)
-		return
-	}
-	o.Inventory = v.inv
-	o.Facts = append(o.Facts, "waited "+l100InventoryWait.String()+" after the inventory change before the first login")
-	time.Sleep(l100InventoryWait)
-	nc, err := v.open()
-	if err != nil {
-		o.Steps = append(o.Steps, l100Step{Label: "break-glass after the router left the inventory", Said: "no session: " + v.x.say(err.Error())})
-		v.finishCell(nil, o)
-		return
-	}
-	v.say(nc, o, "break-glass after the router left the inventory", "show clock", 60*time.Second)
-	if v.config(nc) {
-		v.say(nc, o, "undo", "no aaa authorization commands default group port49 local", 60*time.Second)
-		v.say(nc, o, "undo: commit", "commit", l100CommitWait)
-		v.xrEnd(nc, o)
-	}
-	v.finishCell(nc, o)
-}
-
-// cellF is the whole file, comments included, in one write, then the commit.
-func (v *l100Env) cellF() {
-	c, o := v.begin("F", true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if !v.config(c) {
-		o.Missing = "no_configuration_mode"
-		v.finishCell(c, o)
-		return
-	}
-	v.oneWrite(c, o, v.dRaw)
-	v.say(c, o, "commit", "commit", l100CommitWait)
-	v.xrEnd(c, o)
-	v.say(c, o, "the pasting session, after the commit", "show clock", 60*time.Second)
-	v.finishCell(c, o)
-}
-
 // oneWrite sends raw in a single write and waits for the XR configuration prompt to stand still.
 func (v *l100Env) oneWrite(c *cliConn, o *l100Obs, raw []string) {
 	from := len(c.transcript())
@@ -722,95 +560,13 @@ func (v *l100Env) oneWrite(c *cliConn, o *l100Obs, raw []string) {
 	o.Lines = append(o.Lines, l)
 }
 
-// cellE is `commit confirmed` on a router that is in the inventory: the file is pasted and committed with a timer, and what
-// happens when nobody, the pasting session, a port49 user, or a dropped session confirms is judged after the timer by whether
-// the AAA lines are still there.
-func (v *l100Env) cellE(id string) {
-	c, o := v.begin(id, true, true)
-	if c == nil {
-		v.finishCell(nil, o)
-		return
-	}
-	if !v.config(c) {
-		o.Missing = "no_configuration_mode"
-		v.finishCell(c, o)
-		return
-	}
-	v.pasteLines(c, o, v.lines)
-	if id == "E1" {
-		v.help(c, o, "the help for commit confirmed", "commit confirmed ")
-	}
-	t0 := time.Now()
-	v.say(c, o, "commit confirmed", fmt.Sprintf("commit confirmed %d", int(l100ConfirmTimer.Seconds())), l100CommitWait)
-	switch id {
-	case "E2":
-		v.say(c, o, "the pasting session confirms", "commit", l100CommitWait)
-	case "E3":
-		if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
-			v.say(pc, o, "port49 user ("+user+"): configure", "configure", 60*time.Second)
-			v.say(pc, o, "port49 user: confirm", "commit", l100CommitWait)
-			v.say(pc, o, "port49 user: leave", "end", 30*time.Second)
-			pc.Close()
-		} else {
-			o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
-		}
-	case "E4":
-		c.Close()
-		o.Steps = append(o.Steps, l100Step{Label: "the pasting session was dropped after commit confirmed", Answered: true})
-	}
-	if wait := time.Until(t0.Add(l100ConfirmTimer + l100ConfirmSlack)); wait > 0 {
-		time.Sleep(wait)
-	}
-	o.Facts = append(o.Facts, v.judgeAAA(o))
-	v.finishCell(c, o)
-}
-
-// judgeAAA looks, after the timer, at whether the AAA lines are still on the router. A break-glass login that port49 refuses, or a
-// command it refuses, means the lists are on; one that is let in and reads the config shows what is there. When the login itself
-// is refused a port49 user reads the config, and the sentence says who read it.
-func (v *l100Env) judgeAAA(o *l100Obs) string {
-	nc, err := v.open()
-	if err != nil {
-		o.Steps = append(o.Steps, l100Step{Label: "after the timer: break-glass login", Said: "no session: " + v.x.say(err.Error())})
-		pc, user, missing := v.portUser(l100PortUserWithin)
-		if pc == nil {
-			return "after the timer port49 refuses break-glass's login and no port49 user could be logged in (" + missing + "): the router's state is unknown"
-		}
-		defer pc.Close()
-		v.say(pc, o, "after the timer: port49 user ("+user+")", "show clock", 60*time.Second)
-		return "after the timer port49 still refuses break-glass's login: the AAA lines are on the router; a port49 user read the config: " + v.readConfig(pc, o, "read back after the timer")
-	}
-	defer nc.Close()
-	st := v.say(nc, o, "after the timer: a command", "show clock", 60*time.Second)
-	if st.denied() {
-		return "after the timer port49 still refuses break-glass's commands: the AAA lines are on the router"
-	}
-	return "after the timer break-glass reads the config: " + v.readConfig(nc, o, "read back after the timer")
-}
-
 // run is the cells of the platform, in the order the plan gives.
 func (v *l100Env) run() {
 	if v.fam == "nxos" {
 		v.runNX()
 		return
 	}
-	v.cellS()
-	v.cellC()
-	if c := v.cell100("C"); c == nil || c.Missing != "" {
-		v.halt("control_did_not_run", fmt.Errorf("cell C did not run"))
-	}
-	v.afterOutThenIn("A", nil)
-	v.afterOutThenIn("A-undo", []string{"configure", "no aaa authorization commands default group port49 local", "commit"})
-	v.afterOutThenIn("A-roll", []string{"rollback configuration last 1"})
-	v.cellB()
-	v.cellBBad()
-	v.cellBCut()
-	v.cellB1()
-	v.cellF()
-	for _, id := range []string{"E1", "E2", "E3", "E4"} {
-		v.cellE(id)
-	}
-	v.finish100()
+	v.runXR()
 }
 
 // promptRE is a prompt of the node, exec or configuration mode.
@@ -863,7 +619,18 @@ func l100Evidence(o l100Obs) string {
 func (v *l100Env) finish100() {
 	v.noteCells()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
-	v.n.fact("Not covered: the XRd console (TestL100Console measures it alone), a hardware router, TLS, and the way a router that two port49d servers know of behaves.")
+	v.n.fact("The probe every cell types is `" + l100Probe + "`: the lab's authorizer denies `show clock` to everyone (deny_prefixes in tests/lab/port49d-lab.yaml), so it could not tell a port49 user's access from a rule. Break-glass's refusal counts only with a port49 record whose reason is `context_missing`.")
+	v.n.fact("This run does not test the XR block of deploy/device-aaa/policy-platforms.yaml: the lab's authorizer sends priv-lvl=15 itself and reads no policy file. An operator still adds the block before the paste, because the real policy engine refuses every XR login without it.")
+	if s := v.cell100("S"); s == nil || s.Missing != "" {
+		why := "the cell did not run"
+		if s != nil {
+			why = s.Missing
+		}
+		v.n.factFirst("The console was NOT MEASURED in this run: " + why + ".")
+	} else {
+		v.n.factFirst("The console was measured, on XRd 26.1.1 only: cell S before any AAA, and cells A and B after the commit (`docker attach` to the container's terminal, never `docker exec`). Whatever it says is about XRd, not about a hardware router.")
+	}
+	v.n.fact("Not covered: a hardware router, TLS, and the way a router that two port49d servers know of behaves.")
 }
 
 // noteCells writes one row per cell.

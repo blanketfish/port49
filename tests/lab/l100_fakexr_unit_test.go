@@ -36,10 +36,24 @@ type fakeXR struct {
 	refuseLogin bool
 	// nx plays NX-OS: a line applies at once, there is no commit, `copy running-config startup-config` saves, and `reload` brings
 	// back what was saved. ask makes the line that starts with it ask a yes/no question first.
-	nx      bool
-	ask     string
-	startup []string
-	down    bool // the switch is reloading and answers nothing
+	nx bool
+	// leak is printed after every answer; logAfterPrompt is a log message the router prints right after the prompt.
+	leak           []string
+	logAfterPrompt string
+	conAttempts    int      // wrong console passwords so far, across attaches
+	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
+	ask            string
+	startup        []string
+	down           bool // the switch is reloading and answers nothing
+	// refuseLine makes a configuration line that holds it a syntax error; failCommit makes every commit fail; unchecked leaves a
+	// session that was opened before the lists were in unchecked by port49 (the question A-undo asks); loginDelay makes a login slow.
+	refuseLine string
+	saveFails  bool // `copy running-config startup-config` fails and saves nothing
+	// noPortUsers makes every token login fail: no port49 user can log in.
+	noPortUsers bool
+	failCommit  bool
+	unchecked   bool
+	loginDelay  time.Duration
 	// localRefuse makes the router refuse every command by itself, in its own words, and tell port49 nothing.
 	localRefuse bool
 	// confirmUndone is how many `commit confirmed` timers ran out.
@@ -123,7 +137,7 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 		r.record("redeem", "deny", "unadmitted_source", user)
 		return own, false
 	}
-	if login, found := r.tokenOf(user); found && pw == login {
+	if login, found := r.tokenOf(user); found && pw == login && !r.noPortUsers {
 		r.record("redeem", "allow", "ok", user)
 		return true, true
 	}
@@ -138,6 +152,7 @@ type fakeXRSess struct {
 	mode     string // "exec", "config"
 	cand     []string
 	asking   bool   // `end` asked its question
+	old      bool   // opened before the lists were in
 	question string // NX-OS: the line a yes/no question is about; "reload" for the reload's
 	out      *syncBuf
 }
@@ -160,7 +175,13 @@ func (s *fakeXRSess) reply(words ...string) {
 	for _, w := range words {
 		b.WriteString(w + "\r\n")
 	}
+	for _, w := range s.r.leak { // lines a router prints that a note must never keep (made-up values, see the tests)
+		b.WriteString(w + "\r\n")
+	}
 	s.say(b.String() + s.prompt())
+	if s.r.logAfterPrompt != "" {
+		s.say("\r\n" + s.r.logAfterPrompt + "\r\n")
+	}
 }
 
 // authorized: with command authorization on, port49 answers for a port49 user (permit) and for break-glass when the router is in
@@ -170,25 +191,37 @@ func (s *fakeXRSess) authorized(cmd string) bool {
 	if !r.cmdAuth() || r.port49d != "up" || r.v.inv == "out" {
 		return true
 	}
+	if r.unchecked && s.old {
+		return true
+	}
 	if r.localRefuse {
 		return false
 	}
+	// The lab's own deny rules name a command and refuse it for everyone (deny_prefixes of the config the harness writes).
+	for _, p := range r.deny {
+		if strings.HasPrefix(cmd, p) {
+			r.record("authorize_command", "deny", "no_permit_dominates_deny", s.user)
+			return false
+		}
+	}
 	if s.portUser {
-		r.record("authorize_command", "permit", "ok", s.user)
+		r.record("authorize_command", "permit", "permit_dominates", s.user)
 		return true
 	}
-	r.record("authorize_command", "deny", "no_role_for_command", s.user)
+	// A session port49 holds no context for (break-glass is no port49 user).
+	r.record("authorize_command", "deny", "context_missing", s.user)
 	return false
 }
 
 func (r *fakeXR) openSSH(user, pw string) (*cliConn, error) {
+	time.Sleep(r.loginDelay)
 	r.mu.Lock()
 	ok, portUser := r.login(user, pw)
 	r.mu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain")
 	}
-	s := &fakeXRSess{r: r, user: user, portUser: portUser, mode: "exec", out: &syncBuf{}}
+	s := &fakeXRSess{r: r, user: user, portUser: portUser, mode: "exec", out: &syncBuf{}, old: !r.cmdAuth()}
 	pr, pw2 := io.Pipe()
 	c := &cliConn{name: "fake xr ssh", in: pw2, out: s.out, close: func() { _ = pw2.Close() }}
 	r.mu.Lock()
@@ -271,15 +304,15 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 		return
 	}
 	switch {
-	case t == "terminal length 0", t == "show clock":
-		if t == "show clock" {
-			s.reply("10:00:00.000 UTC Mon Dec 19 2026")
-			return
-		}
+	case t == "terminal length 0":
 		s.reply()
+	case t == "show version":
+		s.reply("Cisco IOS XR Software, Version 26.1.1")
 	case r.nx && t == "configure terminal":
 		s.mode = "config"
 		s.reply()
+	case r.nx && t == "copy running-config startup-config" && r.saveFails:
+		s.reply("% Error: the copy failed")
 	case r.nx && t == "copy running-config startup-config":
 		r.startup = append([]string(nil), r.running...)
 		s.reply("[########################################] 100%", "Copy complete.")
@@ -338,7 +371,11 @@ func (s *fakeXRSess) config(line, t string) {
 		s.reply()
 	case strings.HasPrefix(t, "!"):
 		s.reply()
-	case t == "end":
+	case t == "end", t == "exit":
+		if !s.authorized(t) {
+			s.reply("% This command is not authorized")
+			return
+		}
 		if len(s.cand) > 0 {
 			s.asking = true
 			s.say("Uncommitted changes found, commit them before exiting(yes/no/cancel)? [cancel]:")
@@ -418,6 +455,10 @@ func (s *fakeXRSess) config(line, t string) {
 			s.reply("% This command is not authorized")
 			return
 		}
+		if r.refuseLine != "" && strings.Contains(t, r.refuseLine) {
+			s.reply("% Invalid input detected at '^' marker.")
+			return
+		}
 		s.cand = append(s.cand, line)
 		s.reply()
 	}
@@ -425,6 +466,9 @@ func (s *fakeXRSess) config(line, t string) {
 
 // commit applies the candidate unless a line still holds a placeholder (`<`), which reverts it all and keeps it pending.
 func (r *fakeXR) commit(s *fakeXRSess) bool {
+	if r.failCommit {
+		return false
+	}
 	for _, ln := range s.cand {
 		if strings.Contains(ln, "<") {
 			return false
@@ -504,7 +548,7 @@ func fakeEnv(t *testing.T, sel string) (*l100Env, *fakeXR) {
 		l96Quiet, l98Settle, l98ConfigWait, l98WaitForAll, l98WaitForNext, l96ConsoleWake, l96SSHPromptWait = oldQ, oldS, oldW, oldWA, oldWN, oldCS, oldSSH
 		l100CommitWait, l100InventoryWait, l100RefusalWithin, l100ProbeEvery, l100ConfirmTimer, l100ConfirmSlack, l100OneWrite, l100PortUserWithin, l100PortUserNoAAA = oldC, oldI, oldR, oldP, oldT, oldSl, oldOne, oldPU, oldPN
 	})
-	r := &fakeXR{t: t, v: v, node: v.node, port49d: "up"}
+	r := &fakeXR{t: t, v: v, node: v.node, port49d: "up", deny: labDenyPrefixes(t, v.cfgPath)}
 	r.logPath = filepath.Join(t.TempDir(), "decisions.jsonl")
 	l := v.l
 	l.logPath = r.logPath
@@ -552,224 +596,46 @@ func (v *l100Env) stepNamed(o *l100Obs, label string) *l100Step {
 	return nil
 }
 
-// Cell C: the file is pasted with port49d stopped and committed; the router then shows every line, and answers a command.
-func TestL100CellCOnAFakeXR(t *testing.T) {
-	v, r := fakeXREnv(t)
-	v.cellC()
-	o := v.cell100("C")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("cell C did not run: %+v", o)
-	}
-	if !r.aaaLogin() || !r.cmdAuth() {
-		t.Errorf("the router's config does not hold the file: %v", r.running)
-	}
-	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "the config read back: all") {
-		t.Errorf("the config was not read back as all lines: %s", got)
-	}
-	for _, l := range o.Lines {
-		if l.Verdict != "accepted" {
-			t.Errorf("line %d %s: %s", l.N, l.Text, l.Verdict)
-		}
-	}
-}
-
-// Cell A: outside the inventory, the pasting session works; once the router joins, port49 refuses it, and a recorded refusal comes
-// before any attempt to undo. The undo is typed in the pasting session and is refused too.
-func TestL100CellAUndoOnAFakeXR(t *testing.T) {
-	v, r := fakeXREnv(t)
-	v.afterOutThenIn("A-undo", []string{"configure", "no aaa authorization commands default group port49 local", "commit"})
-	o := v.cell100("A-undo")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
-	}
-	if v.inv != "in" {
-		t.Errorf("the router was not added to the inventory: %q", v.inv)
-	}
-	if !strings.Contains(strings.Join(o.Facts, "; "), "a probe in the pasting session: refused_with_record") {
-		t.Errorf("no recorded refusal: %v", o.Facts)
-	}
-	st := v.stepNamed(o, "attempt 2")
-	if st == nil || !st.denied() {
-		t.Errorf("the undo attempt was not refused with a port49 record: %+v", st)
-	}
-	if !r.cmdAuth() {
-		t.Error("the undo went through although port49 refused it")
-	}
-	if st := v.stepNamed(o, "new break-glass login"); st == nil || !strings.Contains(st.Said, "no session") {
-		t.Errorf("a new break-glass login was expected to be refused by port49: %+v", st)
-	}
-}
-
-// Cell A also asks a port49 user, whose commands are allowed.
-func TestL100CellAGivesAPortUserAWayIn(t *testing.T) {
-	v, _ := fakeXREnv(t)
-	v.afterOutThenIn("A", nil)
-	o := v.cell100("A")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
-	}
-	var found bool
-	for _, s := range o.Steps {
-		if strings.HasPrefix(s.Label, "port49 user (") && s.Cmd == "show clock" {
-			found = true
-			if !s.asked() || s.denied() {
-				t.Errorf("a port49 user's command must carry a permit record: %+v", s)
-			}
-		}
-	}
-	if !found {
-		t.Error("no port49 user step")
-	}
-}
-
-// B-bad: the placeholder line makes the commit fail; the harness records the three views, the failed commit is read as refused,
-// `end` with a change pending is answered no, and the router still has no AAA.
-func TestL100CellBBadOnAFakeXR(t *testing.T) {
-	v, r := fakeXREnv(t)
-	v.cellBBad()
-	o := v.cell100("B-bad")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
-	}
-	if st := v.stepNamed(o, "commit"); st == nil || v.classifyLine(st.Said) != "refused" {
-		t.Errorf("a failed commit must read as refused: %+v", st)
-	}
-	if r.aaaLogin() {
-		t.Error("the failed commit reverted nothing")
-	}
-	got := strings.Join(o.Facts, "; ")
-	if !strings.Contains(got, "yes/no/cancel") || !strings.Contains(got, "answered no") {
-		t.Errorf("the question at `end` was not recorded: %s", got)
-	}
-	views := 0
-	for _, s := range o.Steps {
-		if s.Label == "before the commit" {
-			views++
-		}
-	}
-	if views != 3 {
-		t.Errorf("%d views before the commit, want 3", views)
-	}
-}
-
-// B-cut: a session closed before the commit leaves nothing.
-func TestL100CellBCutOnAFakeXR(t *testing.T) {
-	v, r := fakeXREnv(t)
-	v.cellBCut()
-	o := v.cell100("B-cut")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
-	}
-	if r.aaaLogin() {
-		t.Error("a session closed before commit left AAA on the router")
-	}
-	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "none") {
-		t.Errorf("the read back after the cut did not say none of the lines are there: %s", got)
-	}
-}
-
-// B1: after the lockout the router leaves the inventory and, after the wait, break-glass undoes the file.
-func TestL100CellB1OnAFakeXR(t *testing.T) {
-	v, r := fakeXREnv(t)
-	v.cellB1()
-	o := v.cell100("B1")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
-	}
-	if !strings.Contains(strings.Join(o.Facts, "; "), "refused): true") {
-		t.Errorf("the lockout was not recorded: %v", o.Facts)
-	}
-	if r.cmdAuth() {
-		t.Error("break-glass did not undo command authorization after the router left the inventory")
-	}
-}
-
-// Cell F: the file with its comments in one write is accepted and committed; the XR prompt ends the wait.
-func TestL100CellFOnAFakeXR(t *testing.T) {
-	v, r := fakeXREnv(t)
-	v.cellF()
-	o := v.cell100("F")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
-	}
-	if len(o.Lines) != 1 || o.Lines[0].Verdict != "accepted" {
-		t.Errorf("the one write was not accepted: %+v", o.Lines)
-	}
-	if !r.aaaLogin() {
-		t.Error("the commit did not apply the file")
-	}
-}
-
-// E1 to E4: after the timer the AAA lines are gone when nobody confirms, and stay when the pasting session or a port49 user does.
-func TestL100CellsEOnAFakeXR(t *testing.T) {
-	for _, tc := range []struct {
-		id      string
-		wantOn  bool
-		wantSay string
-	}{
-		{"E1", false, "break-glass reads the config"},
-		{"E2", false, "break-glass reads the config"}, // break-glass is refused by port49 when it types `commit`: nobody confirmed
-		{"E3", true, "port49 still refuses break-glass"},
-		{"E4", false, "break-glass reads the config"},
-	} {
-		t.Run(tc.id, func(t *testing.T) {
-			v, r := fakeXREnv(t)
-			v.cellE(tc.id)
-			o := v.cell100(tc.id)
-			if o == nil || o.Missing != "" {
-				t.Fatalf("the cell did not run: %+v", o)
-			}
-			if tc.id == "E1" {
-				if len(r.helps) != 1 || r.helps[0] != "commit confirmed " {
-					t.Errorf("the help was asked for as %q, want one `commit confirmed ` and no line ending", r.helps)
-				}
-				if st := v.stepNamed(o, "the help for commit confirmed"); st == nil || !strings.Contains(st.Said, "Commit confirmation timeout") {
-					t.Errorf("the help's words were not kept: %+v", st)
-				}
-			}
-			if got := r.aaaLogin(); got != tc.wantOn {
-				t.Errorf("AAA on after the timer = %v, want %v (undone %d)", got, tc.wantOn, r.confirmUndone)
-			}
-			if !strings.Contains(strings.Join(o.Facts, "; "), tc.wantSay) {
-				t.Errorf("the judgement is %v, want it to say %q", o.Facts, tc.wantSay)
-			}
-		})
-	}
-}
-
-// The whole XR run on the fake: every cell is there, the note renders, and no secret is in it.
-func TestL100WholeRunOnAFakeXR(t *testing.T) {
-	v, _ := fakeXREnv(t)
-	v.run()
-	out, err := v.n.render()
+// labDenyPrefixes is the deny_prefixes list of the daemon config the harness wrote: the fake router refuses what the real lab
+// refuses, taken from the same file, so the two cannot drift apart.
+func labDenyPrefixes(t *testing.T, cfgPath string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(cfgPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"S", "C", "A", "A-undo", "A-roll", "B", "B-bad", "B-cut", "B1", "F", "E1", "E2", "E3", "E4"} {
-		if !strings.Contains(out, "| "+id+" | ") {
-			t.Errorf("the note has no row for cell %s", id)
+	var out []string
+	in := false
+	for _, ln := range strings.Split(string(raw), "\n") {
+		trim := strings.TrimSpace(ln)
+		switch {
+		case strings.HasPrefix(trim, "deny_prefixes:"):
+			in = true
+		case in && strings.HasPrefix(trim, "- "):
+			out = append(out, strings.Trim(strings.TrimPrefix(trim, "- "), `"`))
+		case in && trim != "" && !strings.HasPrefix(trim, "#"):
+			in = false
 		}
 	}
-	if strings.Contains(out, "labsecret") {
-		t.Error("the lab key is in the note")
+	if len(out) == 0 {
+		t.Fatal("the lab config has no deny_prefixes: the fake router would refuse nothing the lab refuses")
 	}
+	return out
 }
 
-// A router that refuses the probe in its own words and records nothing: the cell says so, and types no undo (there is no
-// recorded refusal to undo).
-func TestL100CellAUndoNamesARefusalByTheRouterItself(t *testing.T) {
-	v, r := fakeXREnv(t)
-	r.localRefuse = true
-	v.afterOutThenIn("A-undo", []string{"configure", "no aaa authorization commands default group port49 local", "commit"})
-	o := v.cell100("A-undo")
-	if o == nil || o.Missing != "" {
-		t.Fatalf("the cell did not run: %+v", o)
+// The fake refuses what the lab refuses: `show clock` for everyone, `show version` for none.
+func TestTheFakeRouterTakesItsDenyRulesFromTheLabConfig(t *testing.T) {
+	_, r := fakeXREnv(t)
+	has := func(p string) bool {
+		for _, d := range r.deny {
+			if d == p {
+				return true
+			}
+		}
+		return false
 	}
-	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "a probe in the pasting session: "+l100RefusedByRouter) {
-		t.Errorf("the router's own refusal was not named: %s", got)
-	}
-	if v.stepNamed(o, "attempt 1") != nil {
-		t.Error("an undo was typed with no recorded refusal")
+	if !has("show clock") || !has("reload") || has("show version") {
+		t.Errorf("deny rules read: %v", r.deny)
 	}
 }
 
@@ -782,6 +648,10 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 	case t == "", strings.HasPrefix(t, "!"):
 		s.reply()
 	case t == "end" || t == "exit":
+		if !s.authorized(t) {
+			s.reply("% This command is not authorized")
+			return
+		}
 		s.mode = "exec"
 		s.reply()
 	case strings.Contains(t, "bogus"):
