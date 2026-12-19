@@ -2274,6 +2274,78 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#move-junos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move Junos devices that are in use
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Move Junos devices that are in use">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-happens-to-people-during-the-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens to people during the move
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#junos-classes-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why the classes go first
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#junos-go-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go back
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#junos-reply-size" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3759,6 +3831,78 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#move-junos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Move Junos devices that are in use
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Move Junos devices that are in use">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-happens-to-people-during-the-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens to people during the move
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#junos-classes-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why the classes go first
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#junos-go-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go back
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#junos-reply-size" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3861,9 +4005,12 @@ and <code>show</code> print the newest set unless you pass <code>--set</code> or
 <p>port49d and the broker print a notice at start and at each reload while the policy names no set. <code>check-config</code> and
 <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> print it too. It refuses nothing. To choose a set, follow <a href="#move-to-a-newer-set">Move to a newer set</a>.
 With Junos devices, read <a href="#junos-from-1-0-0">Junos and the platform set</a> first: in the wrong order, the change can lock
-people out of those devices.</p>
+people out of those devices or give them more rights than before.</p>
 <h2 id="what-was-measured">What was measured<a class="headerlink" href="#what-was-measured" title="Permanent link">&para;</a></h2>
-<p>The <a href="../devices/juniper-junos/">Junos page</a> lists the two images these were measured on and links each note.</p>
+<p>The <a href="../devices/juniper-junos/">Junos page</a> lists the two images these were measured on and links each note.
+<a href="#move-junos">Moving Junos devices</a> to <code>1.4.0</code> and back was measured on the same two, the steps in the right and in the
+wrong order (<a href="../../reference/lab-register/#l101">L101</a>, closed). There, on <code>1.0.0</code>, someone whose role denies <code>show snmp **</code>
+could run <code>show snmp statistics</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Measured</p>
 <p>Under set 1.2.0's reply, REST, the XML API (<code>xnm-clear-text</code>, <code>xnm-ssl</code>) and <code>outbound-ssh</code> were closed. A user
@@ -3931,12 +4078,110 @@ add <code>--write</code>, which rewrites the pin and nothing else. Then:</p>
 <h2 id="junos-from-1-0-0">Junos and the platform set<a class="headerlink" href="#junos-from-1-0-0" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A new deployment:</strong> put <code>platform_set: 1.4.0</code> in the policy from the start, before you add Junos devices.</li>
-<li><strong>Junos devices already in use, on a policy that names no set or names <code>1.0.0</code>:</strong> don't change it on the live policy
-  yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
-  with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working
-  local account. The <a href="../../operate/containers/trial/">container trial</a> has its own broker and store. It listens only on
-  its own host: set <code>PORT49_TACACS_PUBLISH</code> to an address the device can reach, with the port, such as <code>192.0.2.10:49</code>.</li>
+<li><strong>Junos devices already in use, on a policy that names no set or names <code>1.0.0</code>:</strong> <a href="#move-junos">move them</a> with the
+  login classes first and the policy second.</li>
 </ul>
+<h3 id="move-junos">Move Junos devices that are in use<a class="headerlink" href="#move-junos" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Do you need this?</strong> Only if port49 handles logins on your Junos devices and your policy names no <a href="../../reference/config/policy/#platform_set"><code>platform_set</code></a>, or
+  <code>1.0.0</code>. Nothing breaks if you stay there. But port49 sends Junos none of your rules, so a <code>deny</code> in a role does nothing.
+  What people can do depends on the login class on the device and on any <code>attributes:</code> in the policy. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a>
+  reports them as <code>unenforced_rules</code>. On the newer sets your rules count.</li>
+<li><strong>The order: first the login classes on every device, then the policy.</strong> The other way round, a person who could only
+  read may be able to open configuration mode. <a href="#junos-classes-first">Why</a>.</li>
+<li><strong>The way back: first the old policy, then the old classes.</strong> Keep the old policy file. Each device still has its old
+  classes under <code>rollback</code>, until later commits push them out. <a href="#junos-go-back">The steps</a>.</li>
+</ul>
+<p>All Junos devices on one policy move together. We tested the steps on virtual Junos devices, not on hardware.</p>
+<div class="admonition warning">
+<p class="admonition-title">Between steps 5 and 6, some people can do nothing</p>
+<p>From the moment a device has the new classes until the new policy is in force, people without a <code>local-user-name</code>
+can still log in there, but every command is refused. With many devices, this lasts from the first device's commit
+to the policy. So prepare every device first (step 4), and then do steps 5 and 6 in one go, at an announced time.
+Pause backup jobs such as Oxidized for that time: their commands are refused too.</p>
+</div>
+<h4 id="what-happens-to-people-during-the-move">What happens to people during the move<a class="headerlink" href="#what-happens-to-people-during-the-move" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Open sessions keep the rights they had at login. Someone who gets fewer rights on the newer set keeps the old ones
+  until they log out. On a device with <code>authorization-time-interval</code> this may differ, because Junos asks port49 again.</li>
+<li>People whose grant sets <code>local-user-name</code> keep working as before until step 6.</li>
+<li>People whose role is limited, such as <code>show **</code> alone, have no NETCONF on the newer set. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> names them.</li>
+<li>An <a href="../workloads-oxidized/">Oxidized</a> backup no longer has the two lines for the TACACS+ keys, so the first new backup
+  shows them as removed. They are still on the device. The keys were never in the backup: before, Junos showed
+  <code>/* SECRET-DATA */</code> in their place. Keep them somewhere else, because a device you restore needs them.</li>
+</ul>
+<h4 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h4>
+<ul>
+<li>Try the steps first with one device of your own, apart from the live system, with its own broker and store.</li>
+<li>Read what each role permits. On <code>1.0.0</code> the class on the device was the limit, so nobody may have noticed that a role
+  permits everything.</li>
+<li>On each device, keep a session open that may change the configuration, and don't close it until you're done.
+  <a href="../../concepts/#glossary">Break-glass</a> won't help while port49 is running: with <code>authentication-order tacplus</code>
+  alone, Junos refuses the local account as long as it reaches port49.</li>
+<li>Leave the old template users, such as <code>netops</code>, on the devices until the end.</li>
+</ul>
+<h4 id="the-steps">The steps<a class="headerlink" href="#the-steps" title="Permanent link">&para;</a></h4>
+<ol>
+<li><strong>Write the new policy as a copy.</strong> On a workstation, set <code>platform_set: 1.4.0</code> in <code>copy.yaml</code> and take the Junos
+   attributes out: <code>local-user-name</code>, <code>user-permissions</code>, <code>allow-commands</code> and <code>deny-commands</code>. port49 refuses the copy
+   while one is left, and names the first it finds.</li>
+<li>
+<p><strong>See what changes for whom.</strong> On the workstation:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w"> </span>--old<span class="w"> </span>policy.yaml<span class="w"> </span>--new<span class="w"> </span>copy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
+</code></pre></div>
+<p>Each <code>RAISES:</code> line shows a person's old reply and the new one. Where the old reply is <code>[]</code>, the class of the device's
+<code>remote</code> user was the limit until now. If a line is right, add the test it prints. For each <code>ADAPTER:</code> line, add the
+<a href="../policy-review/#acknowledge"><code>acknowledge:</code></a> entry. Run it again until it passes.</p>
+<p>Then look at the size of the replies, which the diff doesn't show:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>copy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
+</code></pre></div>
+<p>If it reports a reply over 255 bytes, <a href="#junos-reply-size">shorten that role first</a>: on Junos hardware, that person may
+be locked out. When the diff passes and no reply is too long, have the copy reviewed.
+3. <strong>Print the classes.</strong> On the workstation, with your <code>port49d.yaml</code>:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--config<span class="w"> </span>port49d.yaml<span class="w"> </span>--policy<span class="w"> </span>copy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>juniper_junos
+</code></pre></div>
+<p>It prints <code>set</code> and <code>delete</code> lines for the class <code>p49-remote</code>, the user <code>remote</code> and <code>strict-authorization</code>.
+4. <strong>Try the classes on every Junos device without committing.</strong> In the session you kept open, type <code>configure exclusive</code>
+   and <code>load set terminal</code>, paste the lines and end with Ctrl-D. <code>commit check</code> must say <code>configuration check succeeds</code>.
+   Then type <code>rollback 0</code> and <code>exit</code>, so that nobody commits the lines by accident. Nothing has changed for anyone yet.
+5. <strong>Commit on all devices, shortly after each other.</strong> Load the same lines again and type <code>commit confirmed 10</code>. Within the
+   10 minutes, log in to that device from another window as someone with a <code>local-user-name</code> and run a command. If it works,
+   type <code>commit</code>. If you don't, Junos puts the old configuration back.</p>
+<p>If nobody has a <code>local-user-name</code>, log in as anyone. The login must work, and every command is refused until step 6.
+Then type <code>commit</code> in the session you kept open.</p>
+<p>A tool such as Ansible can do steps 4 and 5 on many devices at once, if its account has a <code>local-user-name</code> with full
+rights: without one, it can't log in again to confirm the commit.
+6. <strong>Deploy the copy</strong> to every broker and every port49d as soon as the last device is committed.
+7. <strong>Check.</strong> Run <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> again, because a token made before the change may be refused. Log in as someone with full
+   access and as someone with a limited role. Try a command each may run and one the second may not.
+8. <strong>Tidy up</strong> after a few days: remove the old template users from the devices, but keep the user <code>remote</code>. Without it,
+   the device ends every new login of a port49 user, and its log says <code>User remote is authenticated successfully but no
+   logical login-id configured</code>.</p>
+</li>
+</ol>
+<h4 id="junos-classes-first">Why the classes go first<a class="headerlink" href="#junos-classes-first" title="Permanent link">&para;</a></h4>
+<p>The new replies no longer name a template user, so everybody lands in the class of <code>remote</code>, and Junos adds port49's
+rights to that class. Loading the classes first makes it a class without rights.</p>
+<p>If the policy comes first and <code>remote</code> has a broad class, only the deny rules in the reply hold people back. They are
+made for <code>p49-remote</code>, so they don't cover everything a broader class allows. In a test with <code>remote</code> in <code>super-user</code>:</p>
+<ul>
+<li>Someone whose role permits <code>show **</code> and denies <code>show snmp **</code>, and whose old template user had a smaller class, could
+  open configuration mode. Before, they could only read.</li>
+<li>Someone with a read-only role that permits <code>**</code> could do everything.</li>
+</ul>
+<p>If the device has no user <code>remote</code>, every new login of a port49 user ends at once.</p>
+<h4 id="junos-go-back">Go back<a class="headerlink" href="#junos-go-back" title="Permanent link">&para;</a></h4>
+<p>Put the old policy back first, and then the old classes on all devices, shortly after each other. Until a device has its
+old classes, people without a <code>local-user-name</code> can do nothing there in a new login. If you removed the old template
+users, put those back before the policy.</p>
+<ol>
+<li>Deploy the old policy to every broker and every port49d.</li>
+<li>On each device, type <code>show system rollback compare 2 0</code>. If nothing was committed since the move, <code>rollback 2</code> has the old
+   classes, shown in lines that start with <code>-</code>. <code>rollback 1</code> is the same as now, because the move took two commits. If
+   something was committed since, look for a higher number.
+   In configuration mode, load it with <code>rollback 2</code>, read <code>show | compare</code>, and commit. This also takes back every other
+   change made since.</li>
+</ol>
 <h3 id="junos-reply-size">A reply over 255 bytes<a class="headerlink" href="#junos-reply-size" title="Permanent link">&para;</a></h3>
 <p>On Junos hardware, a login reply over 255 bytes may lock the user out. <a href="../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> prints the size of each reply
 to a device that gets its rules at login, such as <code>the reply is 272 bytes</code>, and warns over 255.</p>
@@ -3957,6 +4202,10 @@ whole body of the reply: 6 bytes, 1 for each attribute, and the attributes. The 
 </ul>
 <p><code>the reply is at least</code> means that a name is sent which <code>policy test</code> can't know, such as the user name of someone in a
 directory group. Add its length yourself.</p>
+<p>If your <code>port49d.yaml</code> lists <code>juniper_junos</code> or a Junos platform of your own under
+<a href="../../reference/config/port49d/#session-ceiling_warning_platforms"><code>session.ceiling_warning_platforms</code></a>, <strong>stay at 203 bytes
+or less</strong>. In a login shortly before the session ends, port49 then adds a warning of up to 52 bytes, which <code>policy test</code>
+doesn't count. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that list.</p>
 <p>Someone who matches several subjects gets one reply made from all of them, and <code>policy test</code> can't add it up. To see its
 size, work on a scratch copy of the policy. Add one made-up subject with an <code>identity:</code> and a <code>username:</code> as long as that
 person's, copy every grant of those subjects to it, and run <code>policy test</code>. Don't deploy that copy.</p>
