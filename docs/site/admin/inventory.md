@@ -506,7 +506,8 @@ A fleet that is all on TLS needs only `transport: tls`, with no custom field.
 
 ##### Move one device {#move-one-device}
 
-Logins to the device can fail during the move, so keep a local account and the console at hand. What a device does when
+Logins to the device can fail during the move, so keep a local account and the console at hand. On IOS XR the console
+[refuses that account too](devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers. What a device does when
 one of its two servers declines it, and whether it tries the other, has not been measured for this move.
 
 1. Give the device its certificate, start the TLS listener, and add the TLS server on the device beside the old one, as in
