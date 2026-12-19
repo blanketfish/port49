@@ -70,12 +70,23 @@ port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4
 It prints what the move changes:
 
 - each adapter key that differs, even on a platform your inventory lacks, and how many devices and subjects it reaches;
-- the `acknowledge:` entry each gated key needs;
+- the `acknowledge:` entry each key marked `gated` needs;
+- how many devices of each platform the inventory has, when something needs no entry because no device has the platform;
 - each key a `platforms:` block keeps its own value for;
 - what the move would quarantine, or turn into a reply that refuses (a projection refusal).
 
-Moving to `1.4.0` always asks you to acknowledge two keys, `config_checks` of `arista_eos` and of `cisco_iosxe`, even if you
-have none of these devices. They change what `check-config` reports, and no reply.
+Moving to `1.4.0` asks you to acknowledge `config_checks` of `arista_eos` and of `cisco_iosxe`, each only if you have such
+devices. It changes what `check-config` reports, and no reply.
+
+A platform that no device in the inventory has needs no entry when you move to a newer set. So use the inventory that port49d
+has now: an old file can lack devices that are really there. You are still asked
+
+- if the policy has a `platforms:` block for that platform, in the old or the new version;
+- if the inventory has no devices at all;
+- if you move back to an older set, also for platforms you don't have. `policy diff` prints the entries ready to paste.
+
+Before you add the first device of a platform, read [its page](devices/index.md) and run `port49 devices check-config` on
+the device's configuration.
 
 For a policy pinned to `1.1.0` with one Junos device, moved to `1.3.0` to keep the example short:
 

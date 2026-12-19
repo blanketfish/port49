@@ -6961,6 +6961,15 @@ moved pin that changes it is gated key by key like any platform's, and acknowled
 `{platform: generic, field: ..., sha256: ..., reason: ...}`. `generic` is therefore reserved as a
 block name (owner's ruling 2026-09-24).
 
+**A newer shipped set asks nothing of a platform nobody has** (#178). Where `platform_set` moves to a later set, a gated key
+is reported and needs no entry if no device in the inventory has the platform, both sets ship it, and neither version has a
+`platforms:` block for it: a new installation starts on the newest set unasked, and this is no different. Still asked are a
+platform with a block on any key, since nobody has seen its mix with the new set; `generic`; a move to an older set; and every
+platform where the inventory has no devices, since an empty file is most likely the wrong one. An entry written for such a
+platform still counts as used. Both commands print how many devices of each platform the inventory has, and, where the move
+starts sending command rules to such a platform, say to stop if devices of it are in use, since the wrong order can lock
+people out of them.
+
 **Every adapter key is gated, fail closed, unless it is on a closed list of report-only keys.**
 A gated key fails unless an `acknowledge:` entry names the platform, the key and the sha256 of
 the key's new value with a reason, `{platform: arista_eos, field: entity_classes, sha256: <64 hex
