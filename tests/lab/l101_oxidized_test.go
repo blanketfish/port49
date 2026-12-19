@@ -101,6 +101,15 @@ func (r *l101Run) oxidized() {
 				}
 				cfg, fault, form = c, l101BackupFault(c, base), o.form
 			}
+			// A login of the account's own, after the backup, so neither disturbs the other.
+			rights := l101NotObserved
+			if user, token, err := o.mintLogin(t, r.l.p.node, "rights for L101"); err != nil {
+				rights += ": no token"
+			} else if outs, err := r.l.loginWithin(user, token, 60*time.Second, "show cli authorization"); err != nil || len(outs) != 1 {
+				rights += ": the login or the command failed"
+			} else {
+				rights = l101OxRights(outs[0])
+			}
 			said := "has nothing missing compared with O0"
 			if base == "" {
 				said = "is the one the others are compared with"
@@ -116,9 +125,9 @@ func (r *l101Run) oxidized() {
 			if platform == l101Trial {
 				said += "; the backup script had the line `" + strings.TrimSpace(l101ModelLine) + "` added, without which it skips the device"
 			}
-			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes in %d lines (the answer was %s), %s. Lines in each top-level block: %s. port49d's record: %s.", id, what,
-				endedWord(ended, 5*time.Minute), status, said, len(cfg), strings.Count(cfg, "\n"), form, l101BackupHidden(cfg), l101Outline(cfg), reply)
-			x.ev.add(strings.ToLower(id), map[string]any{"status": status, "ended": ended, "config_bytes": len(cfg), "config_lines": strings.Count(cfg, "\n"), "answer_form": form, "hidden": l101BackupHidden(cfg), "outline": l101Outline(cfg), "fault": fault, "reply": reply})
+			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes in %d lines (the answer was %s), %s. Lines in each top-level block: %s. Its secrets: %s. The account's `show cli authorization`: %s. port49d's record: %s.", id, what,
+				endedWord(ended, 5*time.Minute), status, said, len(cfg), strings.Count(cfg, "\n"), form, l101BackupHidden(cfg), l101Outline(cfg), l101BackupSecrets(cfg), rights, reply)
+			x.ev.add(strings.ToLower(id), map[string]any{"status": status, "ended": ended, "config_bytes": len(cfg), "config_lines": strings.Count(cfg, "\n"), "answer_form": form, "hidden": l101BackupHidden(cfg), "outline": l101Outline(cfg), "secrets": l101BackupSecrets(cfg), "rights": rights, "fault": fault, "reply": reply})
 			x.finish(o, id)
 		})
 		if r.t.Failed() {

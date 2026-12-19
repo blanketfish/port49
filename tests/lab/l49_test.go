@@ -568,6 +568,26 @@ func (r *l49Run) finish(o *oxidized, stack string) {
 		"compact JWS.", stack, len(out), len(r.secrets)))
 }
 
+// mintLogin is a login of the workload's own on the node, from a fresh token.
+func (o *oxidized) mintLogin(t *testing.T, node, purpose string) (user, token string, err error) {
+	out := filepath.Join(t.TempDir(), "login.tsv")
+	cmd := exec.Command(filepath.Join(o.repo, "bin", "port49"), "workload", "token", "--broker", brokerPublished,
+		"--broker-ca", filepath.Join(o.c.local, "broker", testpki.LabCA), "--cert", filepath.Join(o.workload, testpki.WorkloadCert),
+		"--key", filepath.Join(o.workload, testpki.WorkloadKey), "--ttl", "5m", "--purpose", purpose, "--format", "tsv",
+		"--out", out, node)
+	var errb bytes.Buffer
+	cmd.Stderr = &errb
+	if err := cmd.Run(); err != nil {
+		return "", "", fmt.Errorf("%v: %s", err, oneLineMax(errb.String(), 400))
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		return "", "", err
+	}
+	o.secrets = append(o.secrets, routerDBSecrets(string(raw))...)
+	return parseMintedLogin(string(raw))
+}
+
 // deviceHostname is the hostname line of the device's own configuration, read
 // through a login with a token the workload mints for itself (the compose
 // stack has no seeded logins, and port49d refuses the breakglass account on
@@ -577,24 +597,9 @@ func (r *l49Run) finish(o *oxidized, stack string) {
 // stood in for it.
 func (r *l49Run) deviceHostname(t *testing.T, o *oxidized) string {
 	t.Helper()
-	out := filepath.Join(t.TempDir(), "login.tsv")
-	cmd := exec.Command(filepath.Join(o.repo, "bin", "port49"), "workload", "token", "--broker", brokerPublished,
-		"--broker-ca", filepath.Join(o.c.local, "broker", testpki.LabCA), "--cert", filepath.Join(o.workload, testpki.WorkloadCert),
-		"--key", filepath.Join(o.workload, testpki.WorkloadKey), "--ttl", "5m", "--purpose", "hostname for L49", "--format", "tsv",
-		"--out", out, r.l.p.node)
-	var errb bytes.Buffer
-	cmd.Stderr = &errb
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("minting a login to read the hostname (INVALID, not a measured no): %v: %s", err, oneLineMax(errb.String(), 400))
-	}
-	raw, err := os.ReadFile(out)
+	user, token, err := o.mintLogin(t, r.l.p.node, "hostname for L49")
 	if err != nil {
-		t.Fatal(err)
-	}
-	o.secrets = append(o.secrets, routerDBSecrets(string(raw))...)
-	user, token, err := parseMintedLogin(string(raw))
-	if err != nil {
-		t.Fatalf("the minted login (INVALID): %v", err)
+		t.Fatalf("minting a login to read the hostname (INVALID, not a measured no): %v", err)
 	}
 	show := "show running-config"
 	if strings.HasPrefix(r.l.p.name, "juniper") {

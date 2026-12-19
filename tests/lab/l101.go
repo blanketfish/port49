@@ -777,9 +777,8 @@ func l101Config(cfg string) (lines []string, depth int) {
 // export's other lines only add.
 const l101OnPurpose = "system { login { user remote { class " + l101OldClass + ";"
 
-// l101Missing is the lines of base that cfg lacks, without l101OnPurpose:
-// those that hold a secret, and the others.
-func l101Missing(cfg, base string) (secrets, others []string) {
+// l101Missing is the lines of base that cfg lacks, without l101OnPurpose.
+func l101Missing(cfg, base string) (missing []string) {
 	have := map[string]int{}
 	now, _ := l101Config(cfg)
 	for _, ln := range now {
@@ -787,86 +786,143 @@ func l101Missing(cfg, base string) (secrets, others []string) {
 	}
 	was, _ := l101Config(base)
 	for _, ln := range was {
-		if have[ln]--; have[ln] >= 0 || ln == l101OnPurpose {
-			continue
-		}
-		if strings.Contains(ln, l101SecretMark) {
-			secrets = append(secrets, ln)
-		} else {
-			others = append(others, ln)
+		if have[ln]--; have[ln] < 0 && ln != l101OnPurpose {
+			missing = append(missing, ln)
 		}
 	}
-	return secrets, others
-}
-
-// l101Blocks are the top-level blocks the lines are in.
-func l101Blocks(lines []string) string {
-	var blocks []string
-	for _, ln := range lines {
-		if block := strings.Fields(ln)[0]; !slices.Contains(blocks, block) {
-			blocks = append(blocks, block)
-		}
-	}
-	return "`" + strings.Join(blocks, "`, `") + "`"
+	return missing
 }
 
 const l101SecretMark = "SECRET-DATA"
 
-// l101SecretPlaces are the statements with a secret that the note may name.
-// Any other is "another statement", so no name from the device gets there.
-var l101SecretPlaces = []struct{ in, word, name string }{
-	{"system { tacplus-server {", "secret", "`tacplus-server ... secret`"},
-	{"system { accounting {", "secret", "`accounting ... secret`"},
-	{"system { root-authentication {", "encrypted-password", "`root-authentication encrypted-password`"},
-	{"system { login { user ", "encrypted-password", "`login user ... encrypted-password`"},
+// l101SecretWords are the statements whose value is a secret.
+var l101SecretWords = []string{"secret", "encrypted-password", "plain-text-password-value"}
+
+// l101Words are the words of a configuration the note may repeat. Anything
+// else could be a name, an address or a value from the device.
+var l101Words = append([]string{"accounting", "address", "authentication", "authentication-order", "chassis", "class", "destination",
+	"events", "family", "file", "host-name", "idle-timeout", "inet", "inet6", "interfaces", "login", "management-instance", "netconf",
+	"permissions", "port", "root-authentication", "root-login", "routing-instance", "routing-instances", "routing-options", "server",
+	"services", "ssh", "static", "strict-authorization", "syslog", "system", "tacplus", "tacplus-options", "tacplus-server", "timeout",
+	"uid", "unit", "user", "version"}, l101SecretWords...)
+
+// l101Split is a line's blocks, with the last "{ ", the first word of its
+// statement, and the rest.
+func l101Split(ln string) (in, word, value string) {
+	if at := strings.LastIndex(ln, "{ "); at >= 0 {
+		in, ln = ln[:at+2], ln[at+2:]
+	}
+	word, value, _ = strings.Cut(ln, " ")
+	return in, strings.TrimSuffix(word, ";"), value
 }
 
-// l101SecretForm says how a line shows its secret, and never the secret.
-func l101SecretForm(value string) string {
-	mark := ", marked as a secret"
-	bare, _, marked := strings.Cut(value, "## "+l101SecretMark)
-	if !marked {
-		mark = ", without the mark"
+// l101Statement is a line's path in words of l101Words, `*` for any other, and
+// without its value.
+func l101Statement(ln string) string {
+	in, word, _ := l101Split(ln)
+	var path []string
+	for _, w := range strings.Fields(strings.ReplaceAll(in, "{", " ")) {
+		if !slices.Contains(l101Words, w) {
+			w = "*"
+		}
+		path = append(path, w)
 	}
-	bare = strings.TrimSuffix(strings.TrimSpace(bare), ";")
+	if !slices.Contains(l101Words, word) {
+		// A top-level block's name is always Junos's own, as in l101Outline.
+		block := l101Word.FindString(in)
+		if in == "" && strings.HasSuffix(ln, "{") {
+			block = l101Word.FindString(word)
+		}
+		if block != "" {
+			return "another line in `" + block + "`"
+		}
+		return "another line"
+	}
+	return "`" + strings.Join(append(path, word), " ") + "`"
+}
+
+// l101SecretShown says whether a secret's line shows its value, and never the value.
+// "" is a line without a secret.
+func l101SecretShown(ln string) string {
+	_, word, value := l101Split(ln)
+	marked := strings.Contains(value, "## "+l101SecretMark)
+	if !marked && !strings.Contains(value, l101SecretMark) && !slices.Contains(l101SecretWords, word) {
+		return ""
+	}
+	value, _, _ = strings.Cut(value, "## "+l101SecretMark)
+	shown := "not masked"
 	switch {
-	case strings.Contains(bare, "/* "+l101SecretMark+" */"):
-		return "hidden" + mark
-	case regexp.MustCompile(`^"?\$[0-9]\$`).MatchString(bare):
-		return "as a hash" + mark
-	case bare == "":
-		return "empty" + mark
+	case strings.Contains(value, "/* "+l101SecretMark+" */"):
+		shown = "masked"
+	case strings.Trim(value, " ;\"") == "":
+		shown = "without a value"
 	}
-	return "as text that is no hash" + mark
+	if !marked {
+		shown += " and without Junos's mark for a secret"
+	}
+	return shown
 }
 
-// l101SecretChanges says, for each secret's line that the backup no longer has
-// as it was, which statement it is and how each backup shows it.
-func l101SecretChanges(secrets []string, cfg string) string {
+// l101Gone names each missing line and says whether the statement is gone or
+// is there in another form.
+func l101Gone(missing []string, cfg, base string) string {
+	const most = 12
 	now, _ := l101Config(cfg)
+	was, _ := l101Config(base)
 	var out []string
-	for _, ln := range secrets {
-		// The block a statement is in ends with the last "{ ".
-		at := strings.LastIndex(ln, "{ ") + len("{ ")
-		if at < len("{ ") {
-			at = 0
+	for i, ln := range missing {
+		if i == most {
+			out = append(out, fmt.Sprintf("and %d more", len(missing)-most))
+			break
 		}
-		word, value, _ := strings.Cut(ln[at:], " ")
-		name := "another statement"
-		for _, p := range l101SecretPlaces {
-			if strings.HasPrefix(ln, p.in) && word == p.word {
-				name = p.name
+		in, word, _ := l101Split(ln)
+		is, n := "gone", slices.IndexFunc(now, func(n string) bool {
+			nin, nword, _ := l101Split(n)
+			return nin == in && nword == word && !slices.Contains(was, n)
+		})
+		if n >= 0 {
+			is = "there in another form"
+		}
+		if shown := l101SecretShown(ln); shown != "" {
+			is += " (it was " + shown
+			if n >= 0 {
+				if is += " and is " + l101SecretShown(now[n]); l101SecretShown(now[n]) == "" {
+					is += "no secret"
+				}
 			}
+			is += ")"
 		}
-		is := "gone"
-		for _, n := range now {
-			if rest, ok := strings.CutPrefix(n, ln[:at]+word); ok && !strings.Contains(rest, "{") {
-				is = l101SecretForm(rest)
-			}
-		}
-		out = append(out, fmt.Sprintf("%s was %s and is %s", name, l101SecretForm(value), is))
+		out = append(out, l101Statement(ln)+" is "+is)
 	}
 	return strings.Join(out, ", ")
+}
+
+// l101BackupSecrets names the secrets' lines in a backup and says of each
+// whether the value is there.
+func l101BackupSecrets(cfg string) string {
+	lines, _ := l101Config(cfg)
+	var out []string
+	for _, ln := range lines {
+		if shown := l101SecretShown(ln); shown != "" {
+			out = append(out, l101Statement(ln)+" "+shown)
+		}
+	}
+	if len(out) == 0 {
+		return "none"
+	}
+	return strings.Join(out, ", ")
+}
+
+// l101OxRights is what `show cli authorization` said of Oxidized's account.
+func l101OxRights(out string) string {
+	class, permissions := l101Authorization(out)
+	if class == "" {
+		return l101NotObserved
+	}
+	if !slices.Contains([]string{"remote", "p49-remote", l101OldClass, "super-user"}, class) {
+		class = "another"
+	}
+	return fmt.Sprintf("class `%s`, permissions %s", class, strings.Join(permissions, " "))
 }
 
 // l101BackupExpected names the line that is gone on purpose, or says nothing
@@ -959,12 +1015,8 @@ func l101BackupFault(cfg, base string) string {
 		if was, is := strings.Count(base, l101AccessDenied), strings.Count(cfg, l101AccessDenied); is > was {
 			faults = append(faults, fmt.Sprintf("the device hides %d part(s) as ACCESS-DENIED, %d in the first backup", is, was))
 		}
-		secrets, others := l101Missing(cfg, base)
-		if len(others) > 0 {
-			faults = append(faults, fmt.Sprintf("%d line(s) of the first backup are missing, in %s", len(others), l101Blocks(others)))
-		}
-		if len(secrets) > 0 {
-			faults = append(faults, fmt.Sprintf("%d line(s) with a secret aren't as in the first backup: %s", len(secrets), l101SecretChanges(secrets, cfg)))
+		if missing := l101Missing(cfg, base); len(missing) > 0 {
+			faults = append(faults, fmt.Sprintf("%d line(s) aren't as in the first backup: %s", len(missing), l101Gone(missing, cfg, base)))
 		}
 		if l101BackupExpected(cfg) == "" {
 			faults = append(faults, "`remote` still has its old class, so the backup is from before the step")

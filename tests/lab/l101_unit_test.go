@@ -2,6 +2,7 @@ package lab
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -338,18 +339,23 @@ func TestL101BackupFault(t *testing.T) {
 	const services = "    services {\n        ssh;\n        netconf {\n            ssh;\n        }\n    }\n"
 	for _, c := range []struct{ name, cfg, want string }{
 		{"only remote's class", moved, ""},
-		{"another class in login", strings.Replace(moved, "            x;\n", "", 1), "1 line(s) of the first backup are missing, in `system`"},
+		{"another class in login", strings.Replace(moved, "            x;\n", "", 1), "1 line(s) aren't as in the first backup: another line in `system` is gone"},
 		{"a backup from before the step", first, "`remote` still has its old class, so the backup is from before the step"},
 		{"a new line", strings.Replace(moved, "    ssh;\n        netconf", "    ssh;\n        new;\n        netconf", 1), ""},
-		{"a block inside system", strings.Replace(moved, services, "", 1), "4 line(s) of the first backup are missing, in `system`"},
-		{"one line", strings.Replace(moved, "    y;\n", "", 1), "1 line(s) of the first backup are missing, in `snmp`"},
+		{"a block inside system", strings.Replace(moved, services, "", 1), "4 line(s) aren't as in the first backup: `system services` is gone, `system services ssh` is gone, " +
+			"`system services netconf` is gone, `system services netconf ssh` is gone"},
+		{"one line", strings.Replace(moved, "    y;\n", "", 1), "1 line(s) aren't as in the first backup: another line in `snmp` is gone"},
 		{"a line that is elsewhere too", strings.Replace(moved, "        ssh;\n        netconf", "        netconf", 1),
-			"1 line(s) of the first backup are missing, in `system`"},
+			"1 line(s) aren't as in the first backup: `system services ssh` is gone"},
 		{"hidden", moved[:strings.Index(moved, "snmp {")] + "snmp { /* ACCESS-DENIED */ };\n",
-			"the device hides 1 part(s) as ACCESS-DENIED, 0 in the first backup; 3 line(s) of the first backup are missing, in `snmp`"},
-		{"cut off", moved[:strings.Index(moved, "    y;")], "it ends inside 1 open block(s); 1 line(s) of the first backup are missing, in `snmp`"},
+			"the device hides 1 part(s) as ACCESS-DENIED, 0 in the first backup; 3 line(s) aren't as in the first backup: " +
+				"another line in `snmp` is gone, another line in `snmp` is gone, another line in `snmp` is gone"},
+		{"cut off", moved[:strings.Index(moved, "    y;")], "it ends inside 1 open block(s); 1 line(s) aren't as in the first backup: another line in `snmp` is gone"},
 		{"a pager", moved + "---(more)---\n", "a pager's ---(more)---"},
-		{"nothing but comments", "# unknown command.\n", "no host-name line; 14 line(s) of the first backup are missing, in `version`, `system`, `snmp`"},
+		{"nothing but comments", "# unknown command.\n", "no host-name line; 14 line(s) aren't as in the first backup: `version` is gone, `system` is gone, " +
+			"`system host-name` is gone, `system login` is gone, `system login class` is gone, another line in `system` is gone, `system login user` is gone, " +
+			"`system services` is gone, `system services ssh` is gone, `system services netconf` is gone, `system services netconf ssh` is gone, " +
+			"another line in `snmp` is gone, and 2 more"},
 	} {
 		for _, crlf := range []bool{false, true} {
 			cfg := c.cfg
@@ -374,32 +380,74 @@ func TestL101BackupFault(t *testing.T) {
 	}
 }
 
-// A secret's line that changed is named by its statement and by how it is
-// shown. Neither the secret nor a name from the device gets into the note.
-func TestL101BackupFaultNamesASecretsLineWithoutTheSecret(t *testing.T) {
+// A line that changed is named by its statement, with what became of it. No
+// value and no name from the device gets into the note.
+func TestL101BackupFaultNamesTheLineWithoutItsValue(t *testing.T) {
+	const line = "            secret \"$9$ab\"; ## SECRET-DATA\n"
 	const first = "system {\n    host-name srx1;\n    login {\n        user remote {\n            class p49-l101-old;\n        }\n    }\n" +
-		"    tacplus-server {\n        192.0.2.7 {\n            secret \"$9$ab\"; ## SECRET-DATA\n            timeout 5;\n        }\n    }\n}\n" +
-		"snmp {\n    community hush; ## SECRET-DATA\n}\n"
+		"    tacplus-server {\n        192.0.2.7 {\n" + line + "            timeout 5;\n        }\n    }\n" +
+		"    accounting {\n        destination {\n            tacplus {\n                server {\n                    192.0.2.7 {\n" +
+		"                        secret /* SECRET-DATA */; ## SECRET-DATA\n                    }\n                }\n            }\n        }\n    }\n}\n" +
+		"snmp {\n    community hush; ## SECRET-DATA\n}\nprotocols {\n    hush;\n}\n"
 	moved := strings.Replace(first, "class p49-l101-old;", "class p49-remote;", 1)
-	const was = "`tacplus-server ... secret` was as a hash, marked as a secret and is "
+	const one = "1 line(s) aren't as in the first backup: "
+	const secret = one + "`system tacplus-server * secret` is "
 	for _, c := range []struct{ name, from, to, want string }{
 		{"as it was", "", "", ""},
-		{"gone", "            secret \"$9$ab\"; ## SECRET-DATA\n", "", "1 line(s) with a secret aren't as in the first backup: " + was + "gone"},
-		{"hidden", "\"$9$ab\";", "/* SECRET-DATA */;", "1 line(s) with a secret aren't as in the first backup: " + was + "hidden, marked as a secret"},
-		{"hidden, no mark", "\"$9$ab\"; ## SECRET-DATA", "/* SECRET-DATA */;", "1 line(s) with a secret aren't as in the first backup: " + was + "hidden, without the mark"},
-		{"readable", "\"$9$ab\"; ## SECRET-DATA", "hunter;", "1 line(s) with a secret aren't as in the first backup: " + was + "as text that is no hash, without the mark"},
-		{"a statement we don't name", "    community hush; ## SECRET-DATA\n", "",
-			"1 line(s) with a secret aren't as in the first backup: another statement was as text that is no hash, marked as a secret and is gone"},
+		{"gone", line, "", secret + "gone (it was not masked)"},
+		{"masked", "\"$9$ab\";", "/* SECRET-DATA */;", secret + "there in another form (it was not masked and is masked)"},
+		{"masked, no mark", "\"$9$ab\"; ## SECRET-DATA", "/* SECRET-DATA */;",
+			secret + "there in another form (it was not masked and is masked and without Junos's mark for a secret)"},
+		{"readable", "\"$9$ab\"; ## SECRET-DATA", "hunter;",
+			secret + "there in another form (it was not masked and is not masked and without Junos's mark for a secret)"},
+		{"no value", "secret \"$9$ab\"; ## SECRET-DATA", "secret;",
+			secret + "there in another form (it was not masked and is without a value and without Junos's mark for a secret)"},
+		{"it was masked before", "secret /* SECRET-DATA */; ## SECRET-DATA", "", one + "`system accounting destination tacplus server * secret` is gone (it was masked)"},
+		{"another value", "timeout 5", "timeout 6", one + "`system tacplus-server * timeout` is there in another form"},
+		{"a statement we don't know", "    community hush; ## SECRET-DATA\n", "", one + "another line in `snmp` is gone (it was not masked)"},
+		{"a block we don't know", "    hush;\n", "", one + "another line in `protocols` is gone"},
 	} {
-		got := l101BackupFault(strings.Replace(moved, c.from, c.to, 1), first)
+		if c.from != "" && !strings.Contains(moved, c.from) {
+			t.Fatalf("%s: nothing to change", c.name)
+		}
+		cfg := strings.Replace(moved, c.from, c.to, 1)
+		got := l101BackupFault(cfg, first)
 		if got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 		for _, never := range []string{"$9$", "hunter", "hush", "192.0.2.7"} {
-			if strings.Contains(got, never) {
+			if strings.Contains(got+l101BackupSecrets(cfg), never) {
 				t.Errorf("%s: the note holds %q", c.name, never)
 			}
 		}
+	}
+	if got, want := l101BackupSecrets(first), "`system tacplus-server * secret` not masked, `system accounting destination tacplus server * secret` masked, "+
+		"another line in `snmp` not masked"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got := l101BackupSecrets("system {\n    host-name x;\n}\n"); got != "none" {
+		t.Error(got)
+	}
+	var b strings.Builder
+	for i := range 20 {
+		fmt.Fprintf(&b, "a%d;\n", i)
+	}
+	if got := l101BackupFault(moved, first+b.String()); !strings.HasSuffix(got, ", and 8 more") {
+		t.Errorf("a long list: %q", got)
+	}
+}
+
+func TestL101OxRights(t *testing.T) {
+	const said = "Current user: 'remote      ' login: 'svc' class '%s'\nPermissions:\n    view        -- Can view current values and statistics\n" +
+		"    view-configuration-- Can view all configuration\n"
+	if got := l101OxRights(fmt.Sprintf(said, "p49-remote")); got != "class `p49-remote`, permissions view view-configuration" {
+		t.Error(got)
+	}
+	if got := l101OxRights(fmt.Sprintf(said, "site")); !strings.HasPrefix(got, "class `another`") {
+		t.Error(got)
+	}
+	if got := l101OxRights("error: permission denied"); got != l101NotObserved {
+		t.Error(got)
 	}
 }
 
