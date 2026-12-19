@@ -133,16 +133,21 @@ and all are true.
   [Junos and the platform set](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0)
   before you change the set.
 
-**A Junos backup on set 1.3.0 hasn't been tried.** One has run only under set 1.0.0 ([L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49), vJunos-router
-23.4R2-S2.1 and vSRX), where port49 was asked about no command.
+**A Junos backup on set 1.4.0** was tested with this role on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15
+([L101](https://blanketfish.github.io/port49/latest/reference/lab-register/#l101)). It was whole, except for two lines:
 
-- **A long backup may be cut short.** The newer set refuses `set cli screen-length 0`, the command that
-  turns off paging, with this role. Whether Oxidized sends it isn't known. Compare the first backup with
-  the configuration on the device, to its last line.
-- **Passwords may be missing from it**, since port49 does not send Junos's `secret` permission for this
-  role.
-- Which commands Oxidized's `junos` model sends isn't measured either. Once you know them, you can
-  replace `show **` with them.
+- **The two lines for the TACACS+ keys are gone**, one under `tacplus-server` and one under `accounting`. The
+  first backup after the move from set 1.0.0 shows them as removed. They are still on the device. The keys were
+  never in the backup: before, Junos showed `/* SECRET-DATA */` in their place. Keep them somewhere else,
+  because a device you restore needs them.
+- **Passwords in the backup are hidden** on both sets: Junos shows `/* SECRET-DATA */` in their place.
+- **Paging doesn't cut a backup short.** The role doesn't permit `set cli screen-length 0`, but Oxidized runs
+  each command in an SSH channel of its own, where Junos doesn't page.
+- **What Oxidized's `junos` model sends:** `show version`, `show chassis fabric reachability`,
+  `show virtual-chassis`, `show chassis cluster status`, `show chassis hardware`, `show system license`,
+  `show system license keys` and `show configuration | display omit`. **Keep `show **` in the role all the
+  same.** With only these commands permitted, port49 doesn't send the right to read the configuration, and the
+  backup would lack it.
 
 ## 5b. A platform of your own
 
