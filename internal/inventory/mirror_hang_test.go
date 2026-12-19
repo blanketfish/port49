@@ -127,7 +127,12 @@ func TestAHungMirrorShowsAndHoldsUpNoSync(t *testing.T) {
 	if !strings.Contains(rig.out.String(), "did not answer in 200ms") {
 		t.Fatalf("not said: %s", rig.out)
 	}
-	returnsWithin(t, 100*time.Millisecond, "a sync after the mirror was abandoned", func() {
+	// Each read takes the deadline anew. A sync that waited for this one would never return in time, however fast the
+	// machine is, and one that doesn't wait has plenty, however slow.
+	rig.s.mirrorMu.Lock()
+	rig.s.mirrorDeadline = time.Hour
+	rig.s.mirrorMu.Unlock()
+	returnsWithin(t, 5*time.Second, "a sync after the mirror was abandoned", func() {
 		if res := rig.s.Sync(context.Background(), "api"); res.Outcome != OutcomeUnchanged {
 			t.Errorf("%+v", res)
 		}
