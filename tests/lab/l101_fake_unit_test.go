@@ -211,6 +211,18 @@ func (s *l101Session) line(cmd string, once bool) {
 				s.say("    " + l[i:] + ";")
 			}
 		}
+	case base == "show snmp statistics":
+		if !s.may(base, "view") {
+			s.refuse()
+			return
+		}
+		s.say("SNMP statistics:", "  Input:")
+	case cmd == "clear" || cmd == "restart":
+		if !s.may(cmd, map[string]string{"clear": "clear", "restart": "reset"}[cmd]) {
+			s.refuse()
+			return
+		}
+		s.say("         ^", "syntax error, expecting <command>.")
 	case cmd == "configure":
 		if !s.may(cmd, "configure") {
 			s.refuse()
@@ -686,7 +698,7 @@ func TestL101FakeAClosedSessionIsSaidOnce(t *testing.T) {
 func TestL101FakeTheNoteNamesWhatWasNotRun(t *testing.T) {
 	r, _ := newL101Fake(t)
 	l101Walk(r, true)
-	if _, text := r.noteText(); !strings.Contains(text, "**This was a short run. Not run: B2c, W2a, T1s, T1w, B3c, B3d, W2, T2, T2s, T3, T5, T5n, T4, T6, R2.**") {
+	if _, text := r.noteText(); !strings.Contains(text, "**This was a short run. Not run: B2c, W2a, T1s, T1w, T0d, T0n, T1d, B3c, B3d, W2, T2, T2s, T3, T5, T5n, T4, T6, R2.**") {
 		t.Errorf("the short run:\n%s", text)
 	}
 	r, _ = newL101Fake(t)
@@ -839,6 +851,38 @@ func TestL101FakeSaysThatTheCompareWasRefused(t *testing.T) {
 		}
 		if _, text := r.noteText(); !strings.Contains(text, c.want) {
 			t.Errorf("%q: the note lacks %q:\n%s", c.says, c.want, text)
+		}
+	}
+}
+
+// The reader of the order warning: more than with the template user, and less than in remote's class.
+func TestL101FakeComparesTheReaderBeforeAndAfter(t *testing.T) {
+	r, _ := newL101Fake(t)
+	pick, err := l101Pick("T0d T0n T1d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l101WalkSteps(r, pick, "x")
+	if r.stoppedAt != "" {
+		t.Fatal(r.stoppedAt)
+	}
+	for step, want := range map[string]string{
+		"T0d": "| both shows and `configure`, `show snmp statistics` ran, `clear` not denied, `restart` not denied |",
+		"T0n": "| both shows, `configure` refused, `show snmp statistics` ran, `clear` refused, `restart` refused |",
+		"T1d": "| both shows and `configure`, `show snmp statistics` refused, `clear` not denied, `restart` not denied |",
+	} {
+		if row := l101Row(r.rows, step, l101RO); !strings.Contains(row, want) {
+			t.Errorf("want %s: %s", want, row)
+		}
+	}
+	_, text := r.noteText()
+	for _, want := range []string{
+		"a smaller class (T0n), `l101ro` gained `configure`, `clear`, `restart`; lost `show snmp statistics`.",
+		"class super-user (T0d), `l101ro` gained nothing; lost `show snmp statistics`.",
+		"typed alone, so nothing was cleared or restarted",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the note lacks %q:\n%s", want, strings.Join(r.facts, "\n"))
 		}
 	}
 }

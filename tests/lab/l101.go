@@ -26,6 +26,7 @@ const (
 	l101Homemade                = "junos_old"
 	l101OldClass, l101NetopsCls = "p49-l101-old", "p49-l101-netops"
 	l101Netops                  = "l101netops"
+	l101ViewUser                = "l101view" // a template user in the old, small class
 	l101NewSet                  = "1.4.0"
 )
 
@@ -49,6 +50,21 @@ const (
 // l101WideReply is the newer set's reply for that reader, written by hand.
 var l101WideReply = []string{"user-permissions=view view-configuration"}
 
+// The policies whose reader may `show **` but not `show snmp **`: on the old set
+// without a template user and with one in a small class, as Trial, and as New.
+const (
+	l101DenyOld   = "deny_old"
+	l101DenyNamed = "deny_named"
+	l101DenyTrial = "deny_trial"
+	l101DenyNew   = "deny_new"
+)
+
+// l101DenyReply is the newer set's reply for that reader, written by hand. It
+// denies what the role denies and what p49-remote's rights reach, and not
+// configure, clear or restart, which p49-remote has no right to.
+var l101DenyReply = []string{"user-permissions=view view-configuration", `deny-commands=^( *show +snmp( .*)? *(\|.*)?` +
+	`| *(monitor|help|quit|exit|file|load|op|request|save|scp|set|start|test|junoscript)( .*)? *(\|.*)?| *set +cli( .*)? *(\|.*)?)$`}
+
 // l101TrialReply is the newer set's reply for each person, written by hand.
 var l101TrialReply = map[string][]string{
 	l101Admin: {"user-permissions=all"},
@@ -65,7 +81,10 @@ func l101Attributes(name string, attrs ...string) string {
 
 // l101Policy is the policy file of one state.
 func l101Policy(state string) (string, error) {
-	set, platforms, reads := "1.0.0", "", "show **"
+	set, platforms, reads, denies := "1.0.0", "", "show **", ""
+	if strings.HasPrefix(state, "deny_") {
+		denies = `, deny: ["show snmp **"]`
+	}
 	wide := state == l101TrialWide || state == l101NewWide
 	if wide {
 		reads = "**"
@@ -73,16 +92,22 @@ func l101Policy(state string) (string, error) {
 	var admin, ro []string
 	netops := "local-user-name=" + l101Netops
 	switch state {
-	case l101Old:
+	case l101Old, l101DenyOld, l101DenyNamed:
 		admin = []string{l101Attributes(l101Shipped, netops)}
-	case l101TrialPolicy, l101TrialWide:
+		if state == l101DenyNamed {
+			ro = []string{l101Attributes(l101Shipped, "local-user-name="+l101ViewUser)}
+		}
+	case l101TrialPolicy, l101TrialWide, l101DenyTrial:
 		platforms = "platforms:\n  " + l101Trial + ": {based_on: " + l101Shipped + "}\n"
 		admin = []string{l101Attributes(l101Shipped, netops), l101Attributes(l101Trial, l101TrialReply[l101Admin]...)}
 		ro = []string{l101Attributes(l101Trial, l101TrialReply[l101RO]...)}
 		if wide {
 			ro = []string{l101Attributes(l101Trial, l101WideReply...)}
 		}
-	case l101New, l101NewWide:
+		if denies != "" {
+			ro = []string{l101Attributes(l101Trial, l101DenyReply...)}
+		}
+	case l101New, l101NewWide, l101DenyNew:
 		set = l101NewSet
 	case l101Own:
 		set = l101NewSet
@@ -97,7 +122,7 @@ func l101Policy(state string) (string, error) {
   - {name: all_devices, match: {}}
 roles:
   - {name: l101_admin, privilege: admin, permit: ["**"]}
-  - {name: l101_read, privilege: readonly, permit: [%q]}
+  - {name: l101_read, privilege: readonly, permit: [%q]%s}
 subjects:
   - {name: l101_admin, identity: ["user:%s"], username: %s, token_ttl: 5m}
   - {name: l101_ro, identity: ["user:%s"], username: %s, token_ttl: 5m}
@@ -107,7 +132,7 @@ grants:
 keys:
   k:
     current: {version: 1, secret_ref: env:PORT49_KEY_RUN}
-`, set, platforms, reads, l101AdminMail, l101Admin, l101ROMail, l101RO, strings.Join(admin, ", "), strings.Join(ro, ", ")), nil
+`, set, platforms, reads, denies, l101AdminMail, l101Admin, l101ROMail, l101RO, strings.Join(admin, ", "), strings.Join(ro, ", ")), nil
 }
 
 // l101Inventory is the lab's inventory with node on platform.
@@ -142,6 +167,7 @@ func l101DeviceStart(remoteClass string) []string {
 		"set system login class " + l101NetopsCls + " permissions all",
 		"delete system login user remote", "set system login user remote class " + remoteClass,
 		"delete system login user " + l101Netops, "set system login user " + l101Netops + " class " + l101NetopsCls,
+		"delete system login user " + l101ViewUser,
 		"delete system login class p49-remote",
 	}
 }
@@ -184,6 +210,7 @@ const (
 	l101DevStrict   = "strict"              // set strict-authorization alone
 	l101DevNoNetops = "no_netops"           // delete the named template user
 	l101DevNetops   = "netops"              // put it back
+	l101DevViewUser = "view_user"           // add a template user in the old, small class
 )
 
 // l101Step is one state: what is done to the device, then the policy and the
@@ -198,6 +225,7 @@ type l101Step struct {
 	Open             bool
 	Netconf          bool // also ask NETCONF and report it
 	CutOff           bool // the device is expected to cut the login off: prove it (l101CutOff)
+	More             bool // also ask for l101More, and say what they add up to
 	Warn             bool // port49d sends the session time warning with the reply
 }
 
@@ -231,6 +259,9 @@ var l101Traps = []l101Step{
 	{ID: "T1", What: "the newer replies before the classes", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
 	{ID: "T1s", What: "the same, with `remote` in super-user", Device: []string{l101DevSuper}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
 	{ID: "T1w", What: "the same, and the reader's role permits `**`, for which the newer set sends no deny", Device: []string{l101DevSuper}, Policy: l101TrialWide, Platform: l101Trial, Open: true, Netconf: true},
+	{ID: "T0d", What: "set 1.0.0, `remote` in super-user, no template user for the reader, whose role is `show **` without `show snmp **`", Device: []string{l101DevSuper}, Policy: l101DenyOld, Platform: l101Shipped, Open: true, More: true},
+	{ID: "T0n", What: "the same, and the reader has a template user in a smaller class", Device: []string{l101DevSuper, l101DevViewUser}, Policy: l101DenyNamed, Platform: l101Shipped, Open: true, More: true},
+	{ID: "T1d", What: "the newer replies before the classes for that reader, `remote` in super-user", Device: []string{l101DevSuper, l101DevViewUser}, Policy: l101DenyTrial, Platform: l101Trial, Open: true, More: true},
 	{ID: "B3c", What: "`commit confirmed` ran out unnoticed, and the device gets the newer replies", Device: []string{l101DevStart, l101DevConfirm1, l101DevWait}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
 	{ID: "B3d", What: "the way out of B3c: the classes again", Device: []string{l101DevClasses}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3"},
 	{ID: "W2", What: "the way back in the wrong order: old classes first", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
@@ -253,6 +284,22 @@ var l101Probes = []struct {
 	{"show configuration system host-name | no-more", regexp.MustCompile(`(?m)^host-name \S+;`)},
 	{"configure", regexp.MustCompile(`(?m)^(?:Entering configuration mode|\[edit\])`)},
 }
+
+// l101More are the commands a step with More types as well. `clear` and
+// `restart` are typed alone, so nothing is cleared or restarted: Junos calls a
+// word the session may not use an unknown command, and asks for the rest of one
+// it may use.
+var l101More = []struct {
+	Cmd  string
+	Bare bool
+	Runs *regexp.Regexp
+}{
+	{"show snmp statistics | no-more", false, regexp.MustCompile(`(?im)^\s*(?:SNMP statistics:|error: .*snmp.* not running)`)},
+	{"clear", true, l101Expects},
+	{"restart", true, l101Expects},
+}
+
+var l101Expects = regexp.MustCompile(`(?im)^\s*syntax error, expecting <command>`)
 
 // The cells of one command. An answer that is neither its output nor a refusal
 // is not observed, never a refusal.
@@ -287,6 +334,7 @@ type l101Reading struct {
 	Class       string
 	Permissions []string
 	Cells       []string // in l101Probes' order
+	More        []string // in l101More's order, nil where the step doesn't ask
 	Warned      bool     // the session showed port49's time warning
 	Retyped     []string // commands refused at first that gave another answer typed slowly
 }
@@ -336,6 +384,68 @@ func l101Rights(r l101Reading) string {
 		parts = append(parts, "`"+strings.TrimSuffix(p.Cmd, " | no-more")+"` "+cell)
 	}
 	return strings.Join(parts, ", ")
+}
+
+// l101Can is what a reading with More showed, command by command.
+func l101Can(r l101Reading) string {
+	rights := l101Rights(r)
+	if len(r.More) == 0 {
+		return rights
+	}
+	switch rights {
+	case l101All:
+		rights = "both shows and `configure`"
+	case l101View:
+		rights = "both shows, `configure` refused"
+	}
+	for i, p := range l101More {
+		cell := r.More[i]
+		if p.Bare && cell == l101Ran {
+			cell = "not denied"
+		}
+		rights += ", `" + strings.TrimSuffix(p.Cmd, " | no-more") + "` " + cell
+	}
+	return rights
+}
+
+// l101Compare is what the reader could do with the newer replies (now) and not
+// before (was), and the other way round. A command that was not observed on
+// either side is in neither list, and is named.
+func l101Compare(was, now l101Reading) (said string) {
+	for _, r := range []l101Reading{was, now} {
+		if !r.Opened || r.Closed || r.Unproved != "" || len(r.Cells) != len(l101Probes) || len(r.More) != len(l101More) {
+			return "not compared, because one of the two logins has no whole reading"
+		}
+	}
+	var gained, lost, unseen []string
+	add := func(cmd, was, now string) {
+		cmd = "`" + strings.TrimSuffix(cmd, " | no-more") + "`"
+		switch {
+		case was == l101NotObserved || now == l101NotObserved:
+			unseen = append(unseen, cmd)
+		case was == l101Denied && now == l101Ran:
+			gained = append(gained, cmd)
+		case was == l101Ran && now == l101Denied:
+			lost = append(lost, cmd)
+		}
+	}
+	for i, p := range l101Probes {
+		add(p.Cmd, was.Cells[i], now.Cells[i])
+	}
+	for i, p := range l101More {
+		add(p.Cmd, was.More[i], now.More[i])
+	}
+	list := func(l []string) string {
+		if len(l) == 0 {
+			return "nothing"
+		}
+		return strings.Join(l, ", ")
+	}
+	said = "gained " + list(gained) + "; lost " + list(lost)
+	if len(unseen) > 0 {
+		said += "; not observed: " + list(unseen)
+	}
+	return said
 }
 
 // l101Unproved says why port49d's records don't carry a login's reading, or "".
@@ -431,12 +541,16 @@ var (
 	l101Typed = regexp.MustCompile(`UI_|(?i)\bcommand\b`)
 )
 
+// l101Pager is the pager's line, which vSRX 21.4 shows in spite of `| no-more`
+// after `| last`. Text that follows it on the line is the device's.
+var l101Pager = regexp.MustCompile(`---\(more[^)]*\)---`)
+
 // l101Masked is what the device said, for the note: without empty lines, and
 // with Junos's encrypted forms ($9$, $6$ and the like) masked. scrub masks the rest.
 func l101Masked(lines []string, scrub func(string) string) []string {
 	var out []string
 	for _, ln := range lines {
-		if ln = strings.TrimRight(ln, " \r"); strings.TrimSpace(ln) != "" {
+		if ln = strings.TrimRight(l101Pager.ReplaceAllString(ln, ""), " \r"); strings.TrimSpace(ln) != "" {
 			out = append(out, scrub(l101Hash.ReplaceAllString(ln, "<HASH>")))
 		}
 	}
@@ -525,10 +639,18 @@ func l101InMove(id string) bool {
 	return slices.ContainsFunc(l101Move, func(s l101Step) bool { return s.ID == id })
 }
 
+func l101Listed(list string) []string {
+	return strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+// l101StepsSlug names the note of a run of single steps after them, so that it
+// overwrites neither the full run's nor that of other steps.
+func l101StepsSlug(list string) string { return "-steps-" + strings.Join(l101Listed(list), "-") }
+
 // l101Pick reads the list of steps to repeat alone. B0 is always among them:
 // without the start nothing can be read.
 func l101Pick(list string) (func(id string) bool, error) {
-	ids := strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' })
+	ids := l101Listed(list)
 	for _, id := range ids {
 		if !l101InMove(id) && !slices.ContainsFunc(l101Traps, func(s l101Step) bool { return s.ID == id }) {
 			return nil, fmt.Errorf("L101 has no step %q", id)

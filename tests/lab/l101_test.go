@@ -28,6 +28,8 @@ type l101Run struct {
 	agents                    map[string]*l101Person
 	open                      map[string]*cliConn // the sessions held since B0
 	got                       map[string][2]string
+	reader                    map[string]l101Reading // l101ro's reading of each step with More
+	more                      bool                   // the step asks for l101More too
 	rows, openRows, bgRows    []string
 	facts                     []string
 	partial                   string // why steps were left out, "" in a full run
@@ -47,7 +49,7 @@ type l101Run struct {
 }
 
 func newL101Run(q *qualEnv) *l101Run {
-	r := &l101Run{qualEnv: q, open: map[string]*cliConn{}, got: map[string][2]string{}, quietFor: 500 * time.Millisecond, pollEvery: 5 * time.Second,
+	r := &l101Run{qualEnv: q, open: map[string]*cliConn{}, got: map[string][2]string{}, reader: map[string]l101Reading{}, quietFor: 500 * time.Millisecond, pollEvery: 5 * time.Second,
 		promptIn: 90 * time.Second}
 	r.checkHost, r.startD, r.signIn, r.askNetconf = r.guard, r.startDaemon, r.agentLogin, r.netconf
 	r.mintFor = func(user string) (string, string) {
@@ -149,7 +151,7 @@ func (r *l101Run) run() {
 			r.t.Fatal(err)
 		}
 		partial = "This run repeats single steps."
-		r.slug += "-steps" // a note of its own beside the full run's
+		r.slug += l101StepsSlug(list)
 	}
 	defer r.prepare()()
 	defer r.restoreDaemon()
@@ -272,6 +274,8 @@ func (r *l101Run) step(s l101Step) string {
 	if s.CutOff {
 		return r.cutOffStep(s)
 	}
+	r.more = s.More
+	defer func() { r.more = false }()
 	var got [2]string
 	for i, w := range []struct{ user, want string }{{l101Admin, wantAdmin}, {l101RO, wantRO}} {
 		rd, reply := r.newLogin(w.user, s.ID == "B0")
@@ -287,13 +291,33 @@ func (r *l101Run) step(s l101Step) string {
 		if s.Netconf {
 			extra += "; NETCONF: " + r.askNetconf(w.user)
 		}
-		r.rows = append(r.rows, fmt.Sprintf("| %s | %s | `%s` | %s | %s | %s | %s |", s.ID, s.What, w.user, got[i], verdict, extra, reply))
+		r.rows = append(r.rows, fmt.Sprintf("| %s | %s | `%s` | %s | %s | %s | %s |", s.ID, s.What, w.user, l101Can(rd), verdict, extra, reply))
+		if s.More && w.user == l101RO {
+			r.reader[s.ID] = rd
+		}
 	}
 	r.got[s.ID] = got
+	r.compareReaders(s.ID)
 	if s.ID == "B0" && got != [2]string{wantAdmin, wantRO} {
 		return "the start is not the one the plan needs, so no later step can be compared with it"
 	}
 	return ""
+}
+
+// compareReaders says, after T1d, what the newer replies changed for the reader.
+func (r *l101Run) compareReaders(id string) {
+	if id != "T1d" {
+		return
+	}
+	for _, was := range []struct{ id, what string }{
+		{"T0n", "a template user in a smaller class"},
+		{"T0d", "no template user, so in `remote`'s class super-user"},
+	} {
+		if _, ok := r.reader[was.id]; ok {
+			r.facts = append(r.facts, fmt.Sprintf("With the newer replies before the classes (T1d), against set 1.0.0 with %s (%s), `%s` %s.",
+				was.what, was.id, l101RO, l101Compare(r.reader[was.id], r.reader[id])))
+		}
+	}
 }
 
 // cutOffStep reads a step in which the device is expected to cut the logins
@@ -426,6 +450,8 @@ func (r *l101Run) device(d string) error {
 		return push([]string{"delete system login user " + l101Netops})
 	case l101DevNetops:
 		return push([]string{"set system login user " + l101Netops + " class " + l101NetopsCls})
+	case l101DevViewUser:
+		return push([]string{"set system login user " + l101ViewUser + " class " + l101OldClass})
 	case l101DevNoStrict:
 		lines, err := l101Classes(r.export, false)
 		if err != nil {
@@ -748,6 +774,22 @@ func (r *l101Run) read(c *cliConn) l101Reading {
 		}
 		rd.Cells = append(rd.Cells, cell)
 	}
+	if !r.more {
+		return rd
+	}
+	for _, p := range l101More {
+		cell := ""
+		for _, slowly := range []bool{false, true} {
+			out, err := r.ask(c, p.Cmd, slowly)
+			if err != nil {
+				return failed("after `" + p.Cmd + "`")
+			}
+			if cell = l101Cell(out, p.Runs); cell == l101Ran {
+				break
+			}
+		}
+		rd.More = append(rd.More, cell)
+	}
 	return rd
 }
 
@@ -853,6 +895,9 @@ func (r *l101Run) noteText() (claim, text string) {
 	b.WriteString(strings.Join(r.bgRows, "\n") + "\n\n")
 	for _, f := range r.facts {
 		b.WriteString("- " + f + "\n")
+	}
+	if len(r.reader) > 0 {
+		b.WriteString("- `clear` and `restart` were typed alone, so nothing was cleared or restarted. \"Not denied\" means that Junos asked for the rest of the command.\n")
 	}
 	if len(r.compare) > 0 {
 		b.WriteString("\n" + strings.Join(r.compare, "\n") + "\n\n")

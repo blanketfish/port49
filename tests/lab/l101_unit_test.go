@@ -80,6 +80,16 @@ func TestL101HandWrittenRepliesAreTheNewerSets(t *testing.T) {
 		l101ReplyOf(t, l101Load(t, l101NewWide, l101Shipped), l101ROMail, "srx1"); !slices.Equal(got, l101WideReply) || !slices.Equal(got, want) {
 		t.Errorf("the reader with **: by hand %q, the newer set %q", got, want)
 	}
+	if got, want := l101ReplyOf(t, l101Load(t, l101DenyTrial, l101Trial), l101ROMail, "srx1"),
+		l101ReplyOf(t, l101Load(t, l101DenyNew, l101Shipped), l101ROMail, "srx1"); !slices.Equal(got, l101DenyReply) || !slices.Equal(got, want) {
+		t.Errorf("the reader with a deny: by hand %q, the newer set %q", got, want)
+	}
+	if got := l101ReplyOf(t, l101Load(t, l101DenyOld, l101Shipped), l101ROMail, "srx1"); len(got) != 0 {
+		t.Errorf("the reader with a deny, on the old set: %q", got)
+	}
+	if got := l101ReplyOf(t, l101Load(t, l101DenyNamed, l101Shipped), l101ROMail, "srx1"); !slices.Equal(got, []string{"local-user-name=" + l101ViewUser}) {
+		t.Errorf("the reader with a template user: %q", got)
+	}
 	if got := l101ReplyOf(t, old, l101AdminMail, "srx1"); !slices.Equal(got, []string{"local-user-name=" + l101Netops}) {
 		t.Errorf("admin starts with %q", got)
 	}
@@ -90,7 +100,7 @@ func TestL101HandWrittenRepliesAreTheNewerSets(t *testing.T) {
 // before it, and either a prediction or none on purpose.
 func TestL101StepsAreWhole(t *testing.T) {
 	devs := []string{l101DevStart, l101DevSuper, l101DevClasses, l101DevNoStrict, l101DevExpire, l101DevConfirm1, l101DevWait,
-		l101DevRollback, l101DevNoRemote, l101DevRemote, l101DevStrict, l101DevNoNetops, l101DevNetops}
+		l101DevRollback, l101DevNoRemote, l101DevRemote, l101DevStrict, l101DevNoNetops, l101DevNetops, l101DevViewUser}
 	seen := map[string]bool{}
 	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
 		if seen[s.ID] {
@@ -113,7 +123,7 @@ func TestL101StepsAreWhole(t *testing.T) {
 		if n != 1 || s.Like != "" && !seen[s.Like] {
 			t.Errorf("%s: %d kinds of prediction, like %q", s.ID, n, s.Like)
 		}
-		if s.Platform == l101Trial && s.Policy != l101TrialPolicy && s.Policy != l101TrialWide || s.Platform == l101Homemade && s.Policy != l101Own {
+		if s.Platform == l101Trial && !slices.Contains([]string{l101TrialPolicy, l101TrialWide, l101DenyTrial}, s.Policy) || s.Platform == l101Homemade && s.Policy != l101Own {
 			t.Errorf("%s: platform %s under the policy %s", s.ID, s.Platform, s.Policy)
 		}
 		seen[s.ID] = true
@@ -408,6 +418,9 @@ func TestL101Pick(t *testing.T) {
 	if err != nil || !pick("B0") || !pick("T2") || !pick("T1w") || pick("T1") || pick("B1") {
 		t.Errorf("%v", err)
 	}
+	if got := l101StepsSlug("T2, T2s T1w"); got != "-steps-T2-T2s-T1w" {
+		t.Error(got)
+	}
 	for _, bad := range []string{"", "T9", "B3", "B3d", "R2", "T2 R2"} {
 		if _, err := l101Pick(bad); err == nil {
 			t.Errorf("%q is taken", bad)
@@ -478,5 +491,48 @@ func TestL101OutlineNamesBlocksAndNothingElse(t *testing.T) {
 		if got := l101Outline(cfg); got != want {
 			t.Errorf("%q: %q, want %q", cfg, got, want)
 		}
+	}
+}
+
+// A word alone is never run: the answer says whether the session may use it.
+func TestL101MoreReadsAWordAlone(t *testing.T) {
+	for out, want := range map[string]string{
+		"clear\r\n          ^\r\nsyntax error, expecting <command>.\r\n": l101Ran,
+		"clear\r\n     ^\r\nunknown command.\r\n":                        l101Denied,
+		"error: permission denied: clear\r\n":                            l101Denied,
+		"clear\r\n":                                                      l101NotObserved,
+	} {
+		if got := l101Cell(out, l101Expects); got != want {
+			t.Errorf("%q: %s, want %s", out, got, want)
+		}
+	}
+	for _, p := range l101More {
+		if p.Bare != !strings.Contains(p.Cmd, " ") || !p.Bare && !strings.HasPrefix(p.Cmd, "show ") {
+			t.Errorf("%q could change something on the device", p.Cmd)
+		}
+	}
+}
+
+func TestL101CompareSaysWhatItDidNotSee(t *testing.T) {
+	whole := func(conf, snmp, clr string) l101Reading {
+		return l101Reading{Opened: true, Cells: []string{l101Ran, l101Ran, conf}, More: []string{snmp, clr, l101Denied}}
+	}
+	small := whole(l101Denied, l101Ran, l101Denied)
+	for want, now := range map[string]l101Reading{
+		"gained nothing; lost nothing":                                     small,
+		"gained `configure`; lost `show snmp statistics`":                  whole(l101Ran, l101Denied, l101Denied),
+		"gained `configure`; lost nothing; not observed: `clear`":          whole(l101Ran, l101Ran, l101NotObserved),
+		"not compared, because one of the two logins has no whole reading": {Opened: true, Cells: small.Cells},
+	} {
+		if got := l101Compare(small, now); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
+func TestL101MaskedDropsThePager(t *testing.T) {
+	got := l101Masked([]string{"a", "---(more 95%)---", "---(more)---      b", "c (more)"}, func(s string) string { return s })
+	if !slices.Equal(got, []string{"a", "      b", "c (more)"}) {
+		t.Errorf("%q", got)
 	}
 }
