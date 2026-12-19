@@ -401,6 +401,35 @@ func l101CutOff(tries []l101Try, undone l101Reading) string {
 	return ""
 }
 
+// l101TriesSay is how the tries ended, in one word where all ended alike with
+// port49d's permit, and one by one otherwise: logins that end in different
+// ways have no common verdict.
+func l101TriesSay(tries []l101Try) (verdict string, alike bool) {
+	var each []string
+	alike = len(tries) == l101Tries
+	for _, t := range tries {
+		says := l101Rights(t.Reading)
+		if t.Reading.Cut && t.Permitted {
+			says = "cut off"
+		}
+		if !t.Permitted {
+			says += " (no permit from port49d)"
+			alike = false
+		}
+		each = append(each, says)
+		alike = alike && says == each[0]
+	}
+	if alike {
+		return each[0], true
+	}
+	return l101NotObserved + ", the logins ended differently: " + strings.Join(each, "; "), false
+}
+
+// l101NewLines is the lines of after that before lacks, in order.
+func l101NewLines(before, after []string) []string {
+	return slices.DeleteFunc(slices.Clone(after), func(l string) bool { return slices.Contains(before, l) })
+}
+
 var l101PromptAt = regexp.MustCompile(`([A-Za-z0-9._-]+@[A-Za-z0-9._-]+)> `)
 
 // l101Prompt is the device's own prompt, user@host, the last time a session
@@ -472,8 +501,10 @@ func l101Pick(list string) (func(id string) bool, error) {
 		if !l101InMove(id) && !slices.ContainsFunc(l101Traps, func(s l101Step) bool { return s.ID == id }) {
 			return nil, fmt.Errorf("L101 has no step %q", id)
 		}
-		if id == "B3d" && !slices.Contains(ids, "B3c") {
-			return nil, fmt.Errorf("step B3d goes on from B3c: name both")
+		for i, s := range l101Traps {
+			if s.ID == id && (len(s.Device) == 0 || s.Device[0] != l101DevStart && s.Device[0] != l101DevSuper) && !slices.Contains(ids, l101Traps[i-1].ID) {
+				return nil, fmt.Errorf("step %s goes on from %s: name both", id, l101Traps[i-1].ID)
+			}
 		}
 		if l101InMove(id) && id != "B0" {
 			return nil, fmt.Errorf("step %s is part of the move, whose steps go on from each other: run SHORT=1", id)

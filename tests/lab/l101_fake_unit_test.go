@@ -51,10 +51,12 @@ type l101Junos struct {
 	garble          bool   // the first `show version` of each session, typed at once, is garbled
 	closeAfter      int    // sessions end after this many commits
 	cuts            int    // logins cut off for want of a template user
-	cutOnce         bool   // only the first such login is cut off, the rest are refused
-	noRemoteRefuses bool   // such logins are refused in SSH's words
-	staysCut        bool   // logins stay cut off when the remote user is back
-	dieAt           int    // port49d's start number this ends the test
+	logged          []string
+	logsNothing     bool
+	cutOnce         bool // only the first such login is cut off, the rest are refused
+	noRemoteRefuses bool // such logins are refused in SSH's words
+	staysCut        bool // logins stay cut off when the remote user is back
+	dieAt           int  // port49d's start number this ends the test
 	starts          int
 }
 
@@ -189,7 +191,7 @@ func (s *l101Session) line(cmd string, once bool) {
 			}
 		}
 	case base == "show log messages":
-		s.say("Dec 19 05:55:55  srx1 sshd[42]: no template user remote for l101ro", "Dec 19 05:55:55  srx1 sshd[42]: password x for l101ro")
+		s.say(j.logged...)
 	case strings.HasPrefix(base, "show system rollback "):
 		var n int
 		fmt.Sscanf(base, "show system rollback %d", &n)
@@ -373,6 +375,10 @@ func (j *l101Junos) login(user, _ string) (*cliConn, error) {
 	}
 	if s.class, s.perms = j.classOf(template); s.class == "" {
 		j.cuts++
+		if !j.logsNothing {
+			j.logged = append(j.logged, fmt.Sprintf("Dec 19 05:55:%02d  srx1 sshd[42]: no template user remote for %s", j.cuts, user),
+				fmt.Sprintf("Dec 19 05:55:%02d  srx1 sshd[42]: password x for %s", j.cuts, user))
+		}
 		switch {
 		case j.cutOnce && j.cuts > 1:
 			return nil, refused
@@ -410,7 +416,7 @@ func newL101Fake(t *testing.T) (*l101Run, *l101Junos) {
 	r.export = "set system tacplus-options strict-authorization\ndelete system login class p49-remote\n" +
 		"set system login class p49-remote idle-timeout 720\ndelete system login user remote\nset system login user remote class p49-remote\n"
 	r.agents = map[string]*l101Person{l101Admin: {user: l101Admin}, l101RO: {user: l101RO}}
-	j := &l101Junos{r: r, host: "srx1"}
+	j := &l101Junos{r: r, host: "srx1", logged: []string{"Dec 18 01:00:00  srx1 sshd[1]: an older line about l101ro"}}
 	r.quietFor, r.pollEvery, r.promptIn = time.Millisecond, time.Millisecond, 20*time.Millisecond
 	r.checkHost = func() {}
 	r.signIn = func(*l101Person) error { return nil }
@@ -710,8 +716,19 @@ func TestL101FakeACutOffLoginNeedsItsProof(t *testing.T) {
 		want  string
 	}{
 		{"proved", func(*l101Run, *l101Junos) {}, "| " + l101Cut + " | measured, no prediction | each of the three logins; with `remote` back: view |"},
-		{"cut off once", func(_ *l101Run, j *l101Junos) { j.cutOnce = true }, "login 1 ended another way: login refused"},
-		{"refused in SSH's words", func(_ *l101Run, j *l101Junos) { j.noRemoteRefuses = true }, "login 1 ended another way: login refused"},
+		{"cut off once", func(_ *l101Run, j *l101Junos) { j.cutOnce = true }, "login refused | measured, no prediction | login 1 ended another way: login refused"},
+		{"refused in SSH's words", func(_ *l101Run, j *l101Junos) { j.noRemoteRefuses = true }, "| login refused | measured, no prediction | login 1 ended another way: login refused; with `remote` back: view |"},
+		{"one of three without a permit", func(r *l101Run, j *l101Junos) {
+			mint, n := r.mintFor, 0
+			r.mintFor = func(user string) (string, string) {
+				if j.silent = ""; user == l101RO {
+					if n++; n == 3 { // B0 is the first
+						j.silent = l101RO
+					}
+				}
+				return mint(user)
+			}
+		}, "| not observed, the logins ended differently: cut off; not observed"},
 		{"still cut off with remote back", func(_ *l101Run, j *l101Junos) { j.staysCut = true }, "| not observed | the login with the `remote` user back says: not observed"},
 		{"no record", func(r *l101Run, j *l101Junos) {
 			start := r.startD
@@ -734,9 +751,25 @@ func TestL101FakeACutOffLoginNeedsItsProof(t *testing.T) {
 				t.Errorf("want %s: %s", c.want, row)
 			}
 			log := strings.Join(r.deviceLog, "\n")
-			if !strings.Contains(log, "T2: Dec 19 05:55:55  srx1 sshd[42]: no template user remote") || strings.Contains(log, "password") {
+			if !strings.Contains(log, "T2: Dec 19 05:55:02  srx1 sshd[42]: no template user remote") || strings.Contains(log, "password") || strings.Contains(log, "older") {
 				t.Errorf("the device's log:\n%s", log)
 			}
 		})
+	}
+}
+
+func TestL101FakeASilentDeviceLogIsSaid(t *testing.T) {
+	r, j := newL101Fake(t)
+	j.logsNothing = true
+	pick, err := l101Pick("T2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l101WalkSteps(r, pick, "x")
+	if got := strings.Join(r.deviceLog, "\n"); got != "T2: the device logged no line about these logins" {
+		t.Error(got)
+	}
+	if row := l101Row(r.rows, "T2", l101RO); !strings.Contains(row, "| "+l101Cut+" |") {
+		t.Error(row)
 	}
 }

@@ -407,9 +407,29 @@ func TestL101Pick(t *testing.T) {
 	if err != nil || !pick("B0") || !pick("T2") || !pick("T1w") || pick("T1") || pick("B1") {
 		t.Errorf("%v", err)
 	}
-	for _, bad := range []string{"", "T9", "B3", "B3d"} {
+	for _, bad := range []string{"", "T9", "B3", "B3d", "R2", "T2 R2"} {
 		if _, err := l101Pick(bad); err == nil {
 			t.Errorf("%q is taken", bad)
+		}
+	}
+}
+
+func TestL101TriesSay(t *testing.T) {
+	cut := l101Try{Reading: l101LoginEnd("ssh: handshake failed: EOF", false), Permitted: true}
+	no := l101Try{Reading: l101LoginEnd("ssh: unable to authenticate", false), Permitted: true}
+	for _, c := range []struct {
+		tries []l101Try
+		want  string
+		alike bool
+	}{
+		{[]l101Try{no, no, no}, l101Refused, true},
+		{[]l101Try{cut, cut, cut}, "cut off", true},
+		{[]l101Try{cut, no, cut}, "not observed, the logins ended differently: cut off; login refused; cut off", false},
+		{[]l101Try{no, no}, "not observed, the logins ended differently: login refused; login refused", false},
+		{[]l101Try{no, {Reading: no.Reading}, no}, "not observed, the logins ended differently: login refused; login refused (no permit from port49d); login refused", false},
+	} {
+		if got, alike := l101TriesSay(c.tries); got != c.want || alike != c.alike {
+			t.Errorf("%q, alike %v, want %q", got, alike, c.want)
 		}
 	}
 }

@@ -302,6 +302,7 @@ func (r *l101Run) step(s l101Step) string {
 func (r *l101Run) cutOffStep(s l101Step) string {
 	people := []string{l101Admin, l101RO}
 	tries, replies := map[string][]l101Try{}, map[string]string{}
+	before, logErr := r.deviceLines()
 	for range l101Tries {
 		for _, user := range people {
 			rd, reply := r.newLogin(user, false)
@@ -309,7 +310,7 @@ func (r *l101Run) cutOffStep(s l101Step) string {
 			replies[user] = reply
 		}
 	}
-	r.keepDeviceLog(s.ID)
+	r.keepDeviceLog(s.ID, before, logErr)
 	if err := r.device(l101DevRemote); err != nil {
 		return "the device did not take " + l101DevRemote + ": " + r.scrub(oneLine(err.Error()))
 	}
@@ -318,7 +319,11 @@ func (r *l101Run) cutOffStep(s l101Step) string {
 		back, _ := r.newLogin(user, false)
 		extra := "each of the three logins"
 		if why := l101CutOff(tries[user], back); why != "" {
-			got[i], extra = l101Rights(tries[user][0].Reading), why
+			says, alike := l101TriesSay(tries[user])
+			if alike && tries[user][0].Reading.Cut {
+				says = l101NotObserved // the logins were cut off, and the rest of the proof is missing
+			}
+			got[i], extra = says, why
 		} else {
 			got[i] = l101Cut
 		}
@@ -333,17 +338,38 @@ func (r *l101Run) cutOffStep(s l101Step) string {
 // permitted reads what l101Reply wrote: port49d's answer to the session.
 func (r *l101Run) permitted(reply string) bool { return strings.HasPrefix(reply, "permit ") }
 
-// keepDeviceLog keeps the device's own lines about the two people and remote.
-func (r *l101Run) keepDeviceLog(step string) {
-	out, err := r.ask(r.bg, "show log messages | match \"l101|remote\" | except UI_ | last 20 | no-more", false)
+// deviceLines is the device's own log lines about the two people and remote,
+// not yet scrubbed.
+func (r *l101Run) deviceLines() ([]string, error) {
+	out, err := r.ask(r.bg, "show log messages | match \"l101|remote\" | except UI_ | last 60 | no-more", false)
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		if ln = strings.TrimSpace(ln); ln != "" && !strings.Contains(ln, "show log messages") && !strings.HasPrefix(ln, r.bg.prompt) {
+			lines = append(lines, ln)
+		}
+	}
+	return lines, nil
+}
+
+// keepDeviceLog keeps the lines that came since before, masked, for the note.
+// They say why, where they do; the proof doesn't rest on them.
+func (r *l101Run) keepDeviceLog(step string, before []string, err error) {
+	after := []string{}
+	if err == nil {
+		after, err = r.deviceLines()
+	}
 	if err != nil {
 		r.deviceLog = append(r.deviceLog, step+": the log was not read: "+r.scrub(oneLine(err.Error())))
 		return
 	}
-	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
-		if ln = strings.TrimSpace(ln); ln == "" || strings.Contains(ln, "show log messages") || strings.Contains(ln, r.bg.prompt+"> ") {
-			continue
-		}
+	lines := l101NewLines(before, after)
+	if len(lines) == 0 {
+		r.deviceLog = append(r.deviceLog, step+": the device logged no line about these logins")
+	}
+	for _, ln := range lines {
 		r.deviceLog = append(r.deviceLog, step+": "+r.scrub(ln))
 	}
 }
