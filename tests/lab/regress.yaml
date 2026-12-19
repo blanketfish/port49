@@ -417,7 +417,7 @@ entries:
     timeout_minutes: 120
     notes: [tests/lab/results/L98-cisco_iosxe.md]
   - id: L98-iosxe1718
-    measured_minutes: 22.9
+    measured_minutes: 23.0
     target: lab-l98
     run: '^TestL98$'
     platforms: iosxe1718
