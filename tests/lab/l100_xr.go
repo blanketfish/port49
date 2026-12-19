@@ -299,9 +299,9 @@ func (v *l100Env) xrEnd(c *cliConn, o *l100Obs) bool {
 		}
 		if said, prompt, ok := v.waitPrompt(c, from, 100*time.Millisecond); ok {
 			st.Said, st.Prompt, st.Answered = said, prompt, true
-			if o.Port49d == "running" {
+			if o.Port49d != "stopped" {
 				time.Sleep(l98Settle)
-				st.Records = v.records(off)
+				st.Records = v.l100Records(off)
 			}
 			o.Steps = append(o.Steps, st)
 			if strings.Contains(prompt, "(config") {

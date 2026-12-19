@@ -275,6 +275,7 @@ func (v *l100Env) conLogout(c *cliConn, o *l100Obs, cc *cliConn) bool {
 		v.xrEnd(cc, o)
 	}
 	from := len(c.transcript())
+	off := v.l.mark()
 	st := l100Step{Label: "console: logout", Cmd: "exit"}
 	if c.send("exit") != nil {
 		st.Said = "the console was closed"
@@ -282,6 +283,10 @@ func (v *l100Env) conLogout(c *cliConn, o *l100Obs, cc *cliConn) bool {
 		st.Answered, st.Said = true, "the login prompt came back ("+kind+")"
 	} else {
 		st.Said = "the login prompt did not come back: " + v.l100KnownWords(v.words(c, from), "")
+	}
+	if o.Port49d != "stopped" {
+		time.Sleep(l98Settle)
+		st.Records = v.l100Records(off)
 	}
 	o.Steps = append(o.Steps, st)
 	if !st.Answered {

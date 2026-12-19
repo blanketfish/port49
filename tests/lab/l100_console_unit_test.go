@@ -85,7 +85,10 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 				}
 			case "session":
 				if line == "exit" && sess.mode == "exec" {
-					if sess.authorized("exit") {
+					r.console = true
+					authorized := sess.authorized("exit")
+					r.console = false
+					if authorized {
 						out.Write([]byte("exit\r\n\r\nPress RETURN to get started.\r\n"))
 						state = "return"
 					} else {
@@ -463,5 +466,30 @@ func TestL100AConsoleRecordNoStepShowsIsSaid(t *testing.T) {
 	got := strings.Join(v.cell100("X").Facts, "; ")
 	if !strings.Contains(got, "UNEXPLAINED: port49 recorded 1 decision(s) from the console that no step of this cell shows") || strings.Contains(got, "2 decision") {
 		t.Errorf("%s", got)
+	}
+}
+
+// The records of `exit` (and `end`) typed on the console are collected as steps, so a cell does not call them UNEXPLAINED; XR's own
+// refusal words on ERROR are kept.
+func TestL100ConsoleExitRecordsAreShownAndERRORWordsKept(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	v.fresh(true)
+	r.running = nil
+	o := &l100Obs{ID: "X", Port49d: "running", Inventory: "in", off: v.l.mark()}
+	c, outcome, _, _ := v.conLogin()
+	if outcome != "session" {
+		t.Fatalf("login: %q", outcome)
+	}
+	r.running = []string{"aaa authentication login default group port49 local", "aaa authorization commands default group port49 local"}
+	cc := *c
+	v.conLogout(c, o, &cc)
+	c.Close()
+	v.consoleRecordFacts(o)
+	if got := strings.Join(o.Facts, "; "); strings.Contains(got, "UNEXPLAINED") {
+		t.Errorf("a refused exit on the console was called unexplained: %s", got)
+	}
+	if got := v.l100KnownWords("\r\nUser Access Verification\r\n% Authentication failed\r\nnot authorized to start an EXEC shell\r\nPress RETURN to get started.", "return"); !strings.Contains(got, "not authorized to start an EXEC shell") {
+		t.Errorf("the router's own words were dropped: %q", got)
 	}
 }

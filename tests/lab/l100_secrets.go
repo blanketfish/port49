@@ -98,6 +98,8 @@ var l100ConKnown = []string{
 	"Press RETURN to get started",
 	"port49: authentication failed, mint a new token with `port49 token`",
 	"Login incorrect",
+	"not authorized to start an EXEC shell",
+	"% Authorization failed",
 	"Username:",
 	"Password:",
 	"login:",
