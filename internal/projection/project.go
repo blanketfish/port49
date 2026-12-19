@@ -358,15 +358,20 @@ func (g generator) dominates(permit, deny string) bool {
 func (g generator) render() (Result, error) {
 	for _, r := range g.in.Rules {
 		if g.in.Secret != nil && g.in.Secret(r.Rule) {
-			because := ""
+			because, before := "", "the secret"
 			if g.in.SecretKeyword != nil {
 				if word := g.in.SecretKeyword(r.Rule); word != "" {
-					because = fmt.Sprintf(", because a word in it is %q or can be short for it", word)
+					because, before = fmt.Sprintf(", because a word in it is %q or can be short for it", word), "that word"
 				}
 			}
+			do := "Remove the rule, or write it without the secret"
+			if r.Verdict == engine.Deny {
+				// Without the deny, the person may run what it names.
+				do = "This rule is a deny: if you remove it, the person may be able to run the command. End it before " +
+					before + " and add **, which denies more"
+			}
 			return Result{}, refuse(FailSecretRule, "port49 takes a rule of role %q for one with a secret%s. %s gets its "+
-				"rules in the login reply, and port49 logs that reply, so it doesn't send the rule. Remove the rule, or "+
-				"write it without the secret", r.Role, because, g.in.Platform)
+				"rules in the login reply, and port49 logs that reply, so it doesn't send the rule. %s", r.Role, because, g.in.Platform, do)
 		}
 	}
 	// A deny that meets a permit is one port49 needs the device to enforce,

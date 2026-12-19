@@ -1089,7 +1089,8 @@ func ProjectionRefusals(findings []Finding) int {
 // devices, which it writes after. Every rule and value it quotes is
 // redacted (spec §5.8; plan 5b pre-flight M9). The refusal's own text quotes
 // only rules the secret check passed: a composition with a rule redaction
-// would hide is refused as secret_rule, whose text names only the role, and
+// would hide is refused as secret_rule, whose text names the role and a
+// keyword of port49's own list, never the rule, and
 // it quotes each value another rule hides redacted (projection.Input.Hidden).
 // The class line's regex writes a word re-cased or escaped, which no writer
 // recognizes, so one that carries such a value prints redacted whole
