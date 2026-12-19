@@ -190,7 +190,8 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
     port49 platform export --classes --config port49d.yaml --policy copy.yaml --inventory inventory.yaml juniper_junos
     ```
 
-    It prints `set` and `delete` lines for the class `p49-remote`, the user `remote` and `strict-authorization`.
+    It prints `set` and `delete` lines for the class `p49-remote`, the user `remote` and `strict-authorization`. Copy only
+    these lines. The explanation printed with them is for you, not for the device.
 4. **Try the classes on every Junos device without committing.** In the session you kept open, type `configure exclusive`
    and `load set terminal`, paste the lines and end with Ctrl-D. `commit check` must say `configuration check succeeds`.
    Then type `rollback 0` and `exit`, so that nobody commits the lines by accident. Nothing has changed for anyone yet.

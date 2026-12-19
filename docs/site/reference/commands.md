@@ -567,7 +567,7 @@ port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFOR
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | Write every platform, one file each, in the directory --dir names. |
-| `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. Only for a platform that needs them, such as Junos. |
+| `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. The explanation goes to standard error. Only for a platform that needs them, such as Junos. |
 | `--config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--dir` | `EMPTY_DIR` | With --all: the directory to write to. It must exist and be empty. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
