@@ -32,13 +32,15 @@ Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](.
 
     If the device runs Junos, write `based_on: juniper_junos` in the block. Junos asks for the service `junos-exec`, and a platform defined from nothing accepts only `shell`, so every login would be refused. `port49 policy test` and `check-config` report this as `junos_logins_refused`. If your policy uses platform set 1.1.0 or newer, read [Junos and the platform set](../platform-sets.md#junos-from-1-0-0) first: the devices then get other replies.
 
-    If Oxidized backs up the device with [our example script](../workloads-oxidized.md), tell the script about the new name **before you change the device's platform**. Otherwise the script skips the device, and it isn't backed up. In `port49-oxidized-run`, find the line that ends with `BEGIN { OFS = "\t"`, and add a line like this below it. This one is for a platform named `junos_trial`:
+    If Oxidized backs up the device with [our example script](../workloads-oxidized.md#5b-a-platform-of-your-own), tell the script about the new name **before you change the device's platform**. Otherwise the script skips the device, and it isn't backed up. Set `OXIDIZED_MODELS` in the cron job's environment, with the platform's name and the Oxidized model. This one is for a platform named `junos_trial`:
 
     ```
-          m["junos_trial"] = "junos"
+    OXIDIZED_MODELS="junos_trial=junos"
     ```
 
-    The run names a device it skips in one line on stderr, and exits 1.
+    The name is the one port49 has for the device: from NetBox the platform's slug, from Nautobot its network driver (after any `platform_aliases`).
+
+    The run names each device it skips in one line on stderr, says on its last line how many were not backed up, and exits 1.
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
 4. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
 

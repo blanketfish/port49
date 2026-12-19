@@ -704,17 +704,18 @@ func l101OxidizedPolicy(policy, state, node string) (string, error) {
 
 var l101ModelSends = regexp.MustCompile(`(?m)^\s*(?:out << )?(?:cmd|post_login|pre_logout)[ (]'([^']*)'`)
 
-// l101ModelLine is the line examples/oxidized/README.md gives for a Junos
+// l101ModelLine is the setting examples/oxidized/README.md gives for a Junos
 // platform of one's own, here for l101Trial.
-const l101ModelLine = `      m["` + l101Trial + `"] = "junos"`
+const l101ModelLine = `OXIDIZED_MODELS="` + l101Trial + `=junos"`
 
-// l101Wrapper is the backup script with that line added where the README says.
+// l101Wrapper is the backup script with that setting exported where the README says to set it: in the environment the cron job
+// runs it in, which for the lab is the top of the script.
 func l101Wrapper(script string) (string, error) {
-	const after = "  awk -F'\\t' 'BEGIN { OFS = \"\\t\"\n"
+	const after = "set -euo pipefail\n"
 	if strings.Count(script, after) != 1 {
-		return "", fmt.Errorf("the backup script has no single line that begins its list of models")
+		return "", fmt.Errorf("the backup script has no single line that begins its work")
 	}
-	return strings.Replace(script, after, after+l101ModelLine+"\n", 1), nil
+	return strings.Replace(script, after, after+"export "+l101ModelLine+"\n", 1), nil
 }
 
 // l101ModelCommands are the commands an Oxidized model's text names, in order,

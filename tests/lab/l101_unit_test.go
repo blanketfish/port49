@@ -486,7 +486,7 @@ func TestL101AWordInACommentIsNoSecret(t *testing.T) {
 	}
 }
 
-// The lab adds the very line the README gives, in the place it names.
+// The lab sets the very setting the README gives.
 func TestL101WrapperIsTheReadmesLine(t *testing.T) {
 	readme, err := os.ReadFile("../../examples/oxidized/README.md")
 	if err != nil {
@@ -500,8 +500,8 @@ func TestL101WrapperIsTheReadmesLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := l101Wrapper(string(script))
-	if err != nil || strings.Replace(got, l101ModelLine+"\n", "", 1) != string(script) {
-		t.Errorf("the script isn't the example's with one line more: %v", err)
+	if err != nil || strings.Replace(got, "export "+l101ModelLine+"\n", "", 1) != string(script) {
+		t.Errorf("the script isn't the example's with one setting more: %v", err)
 	}
 	if _, err := l101Wrapper("no list"); err == nil {
 		t.Error("a script without the list of models")

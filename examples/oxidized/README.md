@@ -153,17 +153,29 @@ and all are true.
 
 The script knows the models of `arista_eos`, `cisco_nxos`, `cisco_iosxe` and `juniper_junos`. If you give a
 device any other platform, such as one of your own from `platforms:` in your policy, **the script skips the
-device and it isn't backed up**. The run says so in one line and exits 1.
-
-So before you change a device's platform, open `port49-oxidized-run` and find the line that ends with
-`BEGIN { OFS = "\t"`. Below it, add a line with your platform's name and the Oxidized model. For a
-platform `junos_trial` based on `juniper_junos`:
+device and it isn't backed up**. The run says so in one line for each device, exits 1, and ends with
+the number of devices it did not back up:
 
 ```
-      m["junos_trial"] = "junos"
+port49-oxidized-run: srx1 is NOT backed up: this script has no Oxidized model for platform junos_trial. Add junos_trial=<model> to OXIDIZED_MODELS
+port49-oxidized-run: 1 device(s) NOT backed up: see the lines above
 ```
 
-Use double quotes only: a single quote would end the program the line is in.
+So before you change a device's platform, set `OXIDIZED_MODELS` in the cron job's environment, next to
+`PORT49_BROKER`. It is a list of `platform=model` entries, split by spaces, commas or lines. For a platform
+`junos_trial` based on `juniper_junos`:
+
+```
+OXIDIZED_MODELS="junos_trial=junos"
+```
+
+Several: `OXIDIZED_MODELS="junos_trial=junos srx_trial=junos"`. The entries are added to the four above; an entry
+for one of those four replaces it. An entry that isn't `platform=model` stops the run before anything is
+minted, with exit 2 and a line that says which entry; Oxidized keeps its last `router.db`.
+
+The platform name is the one port49 has for the device. If your inventory comes from NetBox, it is the
+platform's slug; from Nautobot, the platform's network driver (after any `platform_aliases` of the source). Set it
+there, and add the same name here.
 
 ## 6. Check before cron
 
@@ -275,10 +287,13 @@ it listed and leaves it alone. Only IP literals are visited.
   `--broker-ca`, or the broker refused the workload's certificate: wrong CA, a clock off). Oxidized kept its last `router.db`. The stderr line says which.
 - **Exit 1**: a node was not permitted, was not minted after a final refusal, or was left out
   because its output line would hold a control character. Its line on stderr says why; the rest
-  are queued. A node whose platform has no Oxidized model in the script, or whose name is outside
-  `A-Z a-z 0-9 . _ -`, is skipped with a line and exits 1 the same way. A run that has both a
+  are queued. A node whose platform has no Oxidized model in the script (add one in `OXIDIZED_MODELS`,
+  section 5b), or whose name is outside `A-Z a-z 0-9 . _ -`, is skipped with a line and exits 1 the same
+  way; the last line says how many devices were not backed up. A run that has both a
   node of this kind (1) and a failed queue or reload (75) exits 75: 75 takes precedence over 1,
   and the stderr lines name every node either way.
+- **Exit 2**: an entry of `OXIDIZED_MODELS` is malformed, or a tool the host-key step needs is missing.
+  Nothing was minted.
 - **To stop the workload**: `port49 revoke --principal spiffe://...`, and revoke the certificate
   at the CA.
 

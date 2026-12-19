@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -68,6 +67,7 @@ type scenario struct {
 	khPath    string // OXIDIZED_KNOWN_HOSTS, when set
 	tsv2      string // what the fake port49 writes from its second call on, when set
 	script    string // the script to run, when it is not the example's own
+	models    string // OXIDIZED_MODELS, when set
 	res       *sshResult
 }
 
@@ -198,6 +198,9 @@ exit 255
 	if c.scope != "" {
 		cmd.Env = append(cmd.Env, "PORT49_SCOPE="+c.scope)
 	}
+	if c.models != "" {
+		cmd.Env = append(cmd.Env, "OXIDIZED_MODELS="+c.models)
+	}
 	if c.jobs > 0 {
 		cmd.Env = append(cmd.Env, "OXIDIZED_HOSTKEY_JOBS="+strconv.Itoa(c.jobs))
 	}
@@ -258,8 +261,11 @@ func TestTheRunWritesRouterDBAndQueuesEachNode(t *testing.T) {
 	if fi, err := os.Stat(db); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("router.db mode: %v %v", fi, err)
 	}
-	if !strings.Contains(stderr, "fw7: platform paloalto_panos has no Oxidized model in this script; skipped") {
+	if !strings.Contains(stderr, "fw7 is NOT backed up: this script has no Oxidized model for platform paloalto_panos. Add paloalto_panos=<model> to OXIDIZED_MODELS") {
 		t.Fatalf("stderr %s", stderr)
+	}
+	if lines := strings.Split(strings.TrimSpace(stderr), "\n"); lines[len(lines)-1] != "port49-oxidized-run: 1 device(s) NOT backed up: see the lines above" {
+		t.Fatalf("the last line is %q", lines[len(lines)-1])
 	}
 	if strings.Join(calls, ",") != "GET /reload,PUT /node/next/leaf1,PUT /node/next/vjunos1" {
 		t.Fatalf("calls %v", calls)
@@ -269,35 +275,86 @@ func TestTheRunWritesRouterDBAndQueuesEachNode(t *testing.T) {
 	}
 }
 
-// README 5b: with its line added where it says, a device on a platform of one's
-// own is backed up. Without it the device is skipped.
-func TestTheReadmesLineBacksUpAPlatformOfOnesOwn(t *testing.T) {
-	const tsv = "mx1\t10.0.0.21\tjunos_trial\tsvc-oxidized\tTOKENMX1\t2026-10-08T03:00:00Z\n"
-	if code, stderr, calls, _ := run(t, tsv, 0, ""); code != 1 || len(calls) != 0 ||
-		!strings.Contains(stderr, "mx1: platform junos_trial has no Oxidized model in this script; skipped") {
-		t.Fatalf("without the line: exit %d calls %v stderr %s", code, calls, stderr)
+const ownPlatform = "mx1\t10.0.0.21\tjunos_trial\tsvc-oxidized\tTOKENMX1\t2026-10-08T03:00:00Z\n"
+
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return lines[len(lines)-1]
+}
+
+// A device on a platform of one's own is skipped, and the run says that it is not backed up, what to add, and how many.
+func TestAPlatformOfOnesOwnIsSaidToBeUnbackedUp(t *testing.T) {
+	code, stderr, calls, _ := run(t, ownPlatform, 0, "")
+	if code != 1 || len(calls) != 0 ||
+		!strings.Contains(stderr, "mx1 is NOT backed up: this script has no Oxidized model for platform junos_trial. Add junos_trial=<model> to OXIDIZED_MODELS") ||
+		lastLine(stderr) != "port49-oxidized-run: 1 device(s) NOT backed up: see the lines above" {
+		t.Fatalf("exit %d calls %v stderr %s", code, calls, stderr)
 	}
-	readme, err := os.ReadFile("README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	line := regexp.MustCompile("(?m)^```\n( +m\\[\"junos_trial\"\\] = .*\n)```$").FindSubmatch(readme)
-	script, err := os.ReadFile("port49-oxidized-run")
-	if err != nil || line == nil {
-		t.Fatalf("no line in the README, or no script: %v", err)
-	}
-	const after = "BEGIN { OFS = \"\\t\"\n"
-	if strings.Count(string(script), after) != 1 {
-		t.Fatal("the script has no single line that ends as the README says")
-	}
-	edited := filepath.Join(t.TempDir(), "port49-oxidized-run")
-	if err := os.WriteFile(edited, []byte(strings.Replace(string(script), after, after+string(line[1]), 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	code, stderr, calls, db := runCase(t, scenario{tsv: tsv, script: edited})
+}
+
+// README 5b: OXIDIZED_MODELS adds the platform, with entries split by spaces, commas or lines, and an entry may replace a built-in.
+func TestOxidizedModelsBacksUpAPlatformOfOnesOwn(t *testing.T) {
+	code, stderr, calls, db := runCase(t, scenario{tsv: ownPlatform, models: "junos_trial=junos"})
 	raw, _ := os.ReadFile(db)
-	if code != 0 || string(raw) != "mx1\t10.0.0.21\tjunos\tsvc-oxidized\tTOKENMX1\n" || strings.Join(calls, ",") != "GET /reload,PUT /node/next/mx1" {
-		t.Fatalf("with the line: exit %d router.db %q calls %v stderr %s", code, raw, calls, stderr)
+	if code != 0 || string(raw) != "mx1\t10.0.0.21\tjunos\tsvc-oxidized\tTOKENMX1\n" || strings.Join(calls, ",") != "GET /reload,PUT /node/next/mx1" ||
+		strings.Contains(stderr, "NOT backed up") {
+		t.Fatalf("exit %d router.db %q calls %v stderr %s", code, raw, calls, stderr)
+	}
+	two := ownPlatform + "mx2\t10.0.0.22\tsrx_trial\tsvc-oxidized\tTOKENMX2\t2026-10-08T03:00:00Z\n" +
+		"j3\t10.0.0.23\tjuniper_junos\tsvc-oxidized\tTOKENJ3\t2026-10-08T03:00:00Z\n"
+	for _, models := range []string{"junos_trial=junos srx_trial=junos", "junos_trial=junos,srx_trial=junos", "  junos_trial=junos\n\tsrx_trial=junos,\n", "juniper_junos=junos_x junos_trial=junos,srx_trial=junos"} {
+		code, stderr, _, db := runCase(t, scenario{tsv: two, models: models})
+		raw, _ := os.ReadFile(db)
+		third := "junos"
+		if strings.HasPrefix(models, "juniper_junos") {
+			third = "junos_x" // an entry on top of a built-in replaces it
+		}
+		want := "mx1\t10.0.0.21\tjunos\tsvc-oxidized\tTOKENMX1\nmx2\t10.0.0.22\tjunos\tsvc-oxidized\tTOKENMX2\nj3\t10.0.0.23\t" + third + "\tsvc-oxidized\tTOKENJ3\n"
+		if code != 0 || string(raw) != want {
+			t.Errorf("%q: exit %d router.db %q stderr %s", models, code, raw, stderr)
+		}
+	}
+}
+
+// A malformed entry stops the run before anything is minted or touched, and the message names it and says what to write. An
+// entry that is long or has other characters is never quoted: whatever someone pasted there stays out of the mail.
+func TestAMalformedModelsEntryStopsTheRunBeforeAnythingIsMinted(t *testing.T) {
+	long := strings.Repeat("ab12", 20)
+	for _, tc := range []struct {
+		models string
+		quoted bool
+	}{
+		{"junos_trial", true}, {"=junos", true}, {"junos_trial=", true}, {"a=b=c", true}, {"junos_trial=ju/nos", false},
+		{long, false}, {"junos_trial=" + long + "/", false}, {"x=TOKENSECRETVALUE" + long + ";", false},
+	} {
+		var res sshResult
+		code, stderr, calls, db := runCase(t, scenario{tsv: ownPlatform, models: tc.models, oldDB: "old\tdb\n", res: &res})
+		raw, _ := os.ReadFile(db)
+		if code != 2 || len(calls) != 0 || len(res.order) != 0 || string(raw) != "old\tdb\n" ||
+			!strings.Contains(stderr, "OXIDIZED_MODELS has a malformed entry") || !strings.Contains(stderr, "write platform=model, for example junos_trial=junos") ||
+			!strings.Contains(stderr, "nothing was minted") {
+			t.Errorf("%q: exit %d minted %v calls %v router.db %q stderr %s", tc.models, code, res.order, calls, raw, stderr)
+		}
+		first := strings.Fields(strings.NewReplacer(",", " ").Replace(tc.models))
+		if strings.Contains(stderr, "TOKEN") || strings.Contains(stderr, long) {
+			t.Errorf("%q: something that is not a platform name is in the message: %s", tc.models, stderr)
+		}
+		if tc.quoted && !strings.Contains(stderr, "'"+first[len(first)-1]+"'") && !strings.Contains(stderr, "'"+first[0]+"'") {
+			t.Errorf("%q: the entry is not named: %s", tc.models, stderr)
+		}
+		if !tc.quoted && !strings.Contains(stderr, "entry 1 ") {
+			t.Errorf("%q: no position given: %s", tc.models, stderr)
+		}
+	}
+}
+
+// Nothing the run prints holds a token, whatever the platforms and entries are.
+func TestNoTokenIsEverPrintedWithModelsSet(t *testing.T) {
+	for _, models := range []string{"", "junos_trial=junos", "junos_trial", "x=y=z"} {
+		_, stderr, _, _ := runCase(t, scenario{tsv: minted + ownPlatform, models: models})
+		if strings.Contains(stderr, "TOKEN") {
+			t.Errorf("%q: a token on stderr: %s", models, stderr)
+		}
 	}
 }
 
@@ -367,6 +424,7 @@ func TestANodeNameOutsideTheSafeSetIsSkipped(t *testing.T) {
 		"leaf1\t10.0.0.11\tarista_eos\tsvc-oxidized\tTOKENLEAF1\t2026-10-08T03:00:00Z\n", 0, "")
 	if code != 1 || strings.Join(calls, ",") != "GET /reload,PUT /node/next/leaf1" ||
 		!strings.Contains(stderr, "core/sw#1: a node name outside A-Z a-z 0-9 . _ - is never put in a REST path; skipped") ||
+		lastLine(stderr) != "port49-oxidized-run: 1 device(s) NOT backed up: see the lines above" ||
 		strings.Contains(stderr, "TOKEN") {
 		t.Fatalf("exit %d calls %v stderr %s", code, calls, stderr)
 	}
