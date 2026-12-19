@@ -39,6 +39,9 @@ people out of those devices or give them more rights than before.
 ## What was measured
 
 The [Junos page](devices/juniper-junos.md) lists the two images these were measured on and links each note.
+[Moving Junos devices](#move-junos) to `1.4.0` and back was measured on the same two, the steps in the right and in the
+wrong order ([L101](../reference/lab-register.md#l101), closed). There, on `1.0.0`, someone whose role denies `show snmp **`
+could run `show snmp statistics`.
 
 !!! note "Measured"
     Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed. A user
@@ -121,11 +124,16 @@ add `--write`, which rewrites the pin and nothing else. Then:
 
 ### Move Junos devices that are in use {#move-junos}
 
-On `1.0.0` port49 sends Junos none of your rules, so a `deny` in a role does nothing there. In a test, someone whose role
-denies `show snmp **` could run `show snmp statistics`. `port49 policy test` reports such people as `unenforced_rules`.
-On the newer sets the rules are what counts, and the devices need other login classes. All Junos devices on one policy
-move together.
-<!-- L101 T0n and T0d (ran on 1.0.0), T1d (refused with the newer reply), vJunos 23.4 and vSRX 21.4. -->
+- **Do you need this?** Only if port49 handles logins on your Junos devices and your policy names no `platform_set`, or
+  `1.0.0`. Nothing breaks if you stay there. But port49 sends Junos none of your rules, so a `deny` in a role does nothing.
+  What people can do depends on the login class on the device and on any `attributes:` in the policy. `port49 policy test`
+  reports them as `unenforced_rules`. On the newer sets your rules count.
+- **The order: first the login classes on every device, then the policy.** The other way round, a person who could only
+  read may be able to open configuration mode. [Why](#junos-classes-first).
+- **The way back: first the old policy, then the old classes.** Keep the old policy file. Each device still has its old
+  classes under `rollback`, until later commits push them out. [The steps](#junos-go-back).
+
+All Junos devices on one policy move together. We tested the steps on virtual Junos devices, not on hardware.
 
 !!! warning "Between steps 5 and 6, some people can do nothing"
     From the moment a device has the new classes until the new policy is in force, people without a `local-user-name`
@@ -133,7 +141,7 @@ move together.
     to the policy. So prepare every device first (step 4), and then do steps 5 and 6 in one go, at an announced time.
     Pause backup jobs such as Oxidized for that time: their commands are refused too.
 
-**What happens to people during the move**
+#### What happens to people during the move
 
 - Open sessions keep the rights they had at login. Someone who gets fewer rights on the newer set keeps the old ones
   until they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
@@ -143,10 +151,9 @@ move together.
   shows them as removed. They are still on the device. The keys were never in the backup: before, Junos showed
   `/* SECRET-DATA */` in their place. Keep them somewhere else, because a device you restore needs them.
 
-**Before you start**
+#### Before you start
 
-- We tested these steps on virtual Junos devices, not on hardware. Try them first with one device of your own, apart
-  from the live system, with its own broker and store.
+- Try the steps first with one device of your own, apart from the live system, with its own broker and store.
 - Read what each role permits. On `1.0.0` the class on the device was the limit, so nobody may have noticed that a role
   permits everything.
 - On each device, keep a session open that may change the configuration, and don't close it until you're done.
@@ -154,7 +161,7 @@ move together.
   alone, Junos refuses the local account as long as it reaches port49.
 - Leave the old template users, such as `netops`, on the devices until the end.
 
-**The steps**
+#### The steps
 
 1. **Write the new policy as a copy.** On a workstation, set `platform_set: 1.4.0` in `copy.yaml` and take the Junos
    attributes out: `local-user-name`, `user-permissions`, `allow-commands` and `deny-commands`. port49 refuses the copy
@@ -190,7 +197,6 @@ move together.
 5. **Commit on all devices, shortly after each other.** Load the same lines again and type `commit confirmed 10`. Within the
    10 minutes, log in to that device from another window as someone with a `local-user-name` and run a command. If it works,
    type `commit`. If you don't, Junos puts the old configuration back.
-   <!-- L101 B2c, vJunos 23.4 and vSRX 21.4: back 1m3s after `commit confirmed 1`. -->
 
     If nobody has a `local-user-name`, log in as anyone. The login must work, and every command is refused until step 6.
     Then type `commit` in the session you kept open.
@@ -198,36 +204,36 @@ move together.
     A tool such as Ansible can do steps 4 and 5 on many devices at once, if its account has a `local-user-name` with full
     rights: without one, it can't log in again to confirm the commit.
 6. **Deploy the copy** to every broker and every port49d as soon as the last device is committed.
-   <!-- L101 T6, vJunos 23.4 and vSRX 21.4: holds. -->
 7. **Check.** Run `port49 token` again, because a token made before the change may be refused. Log in as someone with full
    access and as someone with a limited role. Try a command each may run and one the second may not.
 8. **Tidy up** after a few days: remove the old template users from the devices, but keep the user `remote`. Without it,
    the device ends every new login of a port49 user, and its log says `User remote is authenticated successfully but no
    logical login-id configured`.
-   <!-- L101 T2 and T2s, vJunos 23.4 and vSRX 21.4: cut off, three logins each, in again once remote was back. -->
 
-!!! warning "Load the classes first, then deploy the policy"
-    The new replies no longer name a template user, so everybody lands in the class of `remote`, and Junos adds port49's
-    rights to that class. Loading the classes first makes it a class without rights.
+#### Why the classes go first {#junos-classes-first}
 
-    If the policy comes first and `remote` has a broad class, **a person who could only read can open configuration mode**.
-    In a test with `remote` in `super-user`, this happened to someone whose role permits `show **` and denies
-    `show snmp **`, and whose old template user had a smaller class. Someone with a read-only role that permits `**` could
-    do everything. Only the deny rules in the reply hold people back then. They are made for `p49-remote`, so they don't
-    cover everything a broader class allows.
+The new replies no longer name a template user, so everybody lands in the class of `remote`, and Junos adds port49's
+rights to that class. Loading the classes first makes it a class without rights.
 
-    If the device has no user `remote`, every new login of a port49 user ends at once.
-    <!-- vJunos 23.4 and vSRX 21.4 alike. L101 T1d against T0n: the reader (permit show **, deny show snmp **) gained
-    configure. T1w: ** could do everything. T1s: show ** without a deny still only read. No remote: T2 and T2s, as in step 8. -->
+If the policy comes first and `remote` has a broad class, only the deny rules in the reply hold people back. They are
+made for `p49-remote`, so they don't cover everything a broader class allows. In a test with `remote` in `super-user`:
 
-**To go back,** put the old policy back first, and then the old classes on all devices, shortly after
-each other. Until a device has its old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template users, put those back before the policy.
+- Someone whose role permits `show **` and denies `show snmp **`, and whose old template user had a smaller class, could
+  open configuration mode. Before, they could only read.
+- Someone with a read-only role that permits `**` could do everything.
+
+If the device has no user `remote`, every new login of a port49 user ends at once.
+
+#### Go back {#junos-go-back}
+
+Put the old policy back first, and then the old classes on all devices, shortly after each other. Until a device has its
+old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template
+users, put those back before the policy.
 
 1. Deploy the old policy to every broker and every port49d.
 2. On each device, type `show system rollback compare 2 0`. If nothing was committed since the move, `rollback 2` has the old
    classes, shown in lines that start with `-`. `rollback 1` is the same as now, because the move took two commits. If
    something was committed since, look for a higher number.
-   <!-- L101 W2a, vJunos 23.4 and vSRX 21.4: rollback 2. The compare command ran on both. -->
    In configuration mode, load it with `rollback 2`, read `show | compare`, and commit. This also takes back every other
    change made since.
 
