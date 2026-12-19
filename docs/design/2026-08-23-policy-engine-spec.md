@@ -6681,6 +6681,16 @@ nothing. Neither code fails the test: a site may be written down before its devi
 may be holding devices back, so the line speaks of this inventory and asks for the spelling, never for
 the scope's removal.
 
+**Junos under a platform of the policy's own.** A `platforms:` block that starts from nothing accepts the
+`shell` service alone, because the services a session may ask for are built in for the platforms port49
+ships and their `based_on:` variants (§8). Junos asks for `junos-exec`, so a block that copies Junos's keys
+loads, passes its tests, and has every login refused `service_unsupported`. `port49 policy test` reports it
+as `junos_logins_refused`: one line for each such platform that a device in the inventory has and that lists
+or is sent an attribute of a Junos login class, with the count of devices and the way out, `based_on:
+juniper_junos`. It does not fail the test: a device whose `service-name` is set to `shell` is served
+rightly, and no `acknowledge:` entry could say so, since `policy diff` already asks for one for each key of
+a new platform.
+
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one
 added here before any code emits it:
@@ -7314,6 +7324,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | a device is quarantined, one with no platform included | its mints are refused `device_quarantined` (§10) |
 | admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
 | a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `pin_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
+| a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
 | group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |

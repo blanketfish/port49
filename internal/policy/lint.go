@@ -71,6 +71,10 @@ const (
 	// that no device in the inventory has. A warning, since a site may be
 	// written down before its devices arrive (spec §12).
 	FindingScopeValueAbsent = "scope_value_absent"
+	// FindingJunosLoginsRefused is a platform of the policy's own that looks
+	// like Junos and accepts no login Junos asks for. A warning, since a
+	// device can be told to ask for another service (spec §12).
+	FindingJunosLoginsRefused = "junos_logins_refused"
 	// FindingWorkloadNoUsername is a subject of spiffe:// identities alone with
 	// no username:. The offline tools accept it, not knowing whether the
 	// deployment maps workloads to directory entries; a broker without that
@@ -231,6 +235,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 		}
 	}
 	out = append(out, p.AbsentScopeValues(false)...)
+	out = append(out, p.JunosLoginsRefused()...)
 	for _, f := range p.indistinctCeilings() {
 		add(FindingCeilingIndistinct, "%s", f)
 	}
