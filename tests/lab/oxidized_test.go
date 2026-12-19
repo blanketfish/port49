@@ -47,6 +47,7 @@ type oxidized struct {
 	workload string // c.local/workload: the workload's CA, certificate and key
 	nodes    string // the wrapper's OXIDIZED_NODES file
 	repo     string
+	script   string // the backup script runWrapper runs
 	// wrapperKnownHosts is the known_hosts the wrapper checks and writes
 	// (OXIDIZED_KNOWN_HOSTS); "" is Oxidized's own, c.local/oxidized/known_hosts. The
 	// wrapper must never reach the operator's ~/.ssh. L90 points it at a decoy so the
@@ -139,10 +140,12 @@ func workloadE2EFiles(files map[string]string, roleBlock, roleName string) error
 }
 
 // oxidizedEdit is what a test other than L49 changes in the stack: its config
-// files, and Oxidized's junos model ("" for the image's own).
+// files, Oxidized's junos model ("" for the image's own), and the backup script
+// (nil for the example's as it is).
 type oxidizedEdit struct {
-	Files func(files map[string]string) error
-	Model string
+	Files  func(files map[string]string) error
+	Model  string
+	Script func(script string) (string, error)
 }
 
 // allRole is phase A's role: everything, so what Oxidized's models send is
@@ -178,7 +181,13 @@ func startOxidized(t *testing.T, l *lab, restricted bool, phase string, edit *ox
 			t.Fatal(err)
 		}
 	}
-	o := &oxidized{t: t, l: l, repo: repo, http: &http.Client{Timeout: 15 * time.Second}}
+	o := &oxidized{t: t, l: l, repo: repo, http: &http.Client{Timeout: 15 * time.Second},
+		script: filepath.Join(repo, "examples", "oxidized", "port49-oxidized-run")}
+	if edit != nil && edit.Script != nil {
+		if o.script, err = editedScript(o.script, t.TempDir(), edit.Script); err != nil {
+			t.Fatalf("INVALID: %v", err)
+		}
+	}
 	// The overlay runs Oxidized as the host user (compose/oxidized.yaml says why).
 	t.Setenv("PORT49_LAB_UID", strconv.Itoa(os.Getuid()))
 	t.Setenv("PORT49_LAB_GID", strconv.Itoa(os.Getgid()))
@@ -506,7 +515,21 @@ func oxidizedCommands(recs []map[string]any, username, verdict string) []string 
 	return out
 }
 
-// runWrapper runs examples/oxidized/port49-oxidized-run as the host user with
+// editedScript writes a changed copy of the backup script into dir.
+func editedScript(path, dir string, edit func(string) (string, error)) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	text, err := edit(string(raw))
+	if err != nil {
+		return "", err
+	}
+	out := filepath.Join(dir, filepath.Base(path))
+	return out, os.WriteFile(out, []byte(text), 0o600)
+}
+
+// runWrapper runs examples/oxidized/port49-oxidized-run, or a test's changed copy, as the host user with
 // PORT49_BIN=bin/port49, the stack's broker URL and CA, the workload files,
 // OXIDIZED_NODES holding the platform's node, OXIDIZED_ROUTER_DB the volume's
 // router.db, OXIDIZED_REST, and PORT49_TTL=ttl. It returns the exit code and
@@ -518,7 +541,7 @@ func (o *oxidized) runWrapper(ttl string) (int, string) {
 }
 
 func (o *oxidized) runWrapperRaw(ttl string) (int, string) {
-	cmd := exec.Command("bash", filepath.Join(o.repo, "examples", "oxidized", "port49-oxidized-run"))
+	cmd := exec.Command("bash", o.script)
 	cmd.Dir = o.repo
 	cmd.Env = append(os.Environ(),
 		"PORT49_BIN="+filepath.Join(o.repo, "bin", "port49"),

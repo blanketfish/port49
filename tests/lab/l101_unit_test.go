@@ -332,22 +332,24 @@ func TestL101OxidizedModel(t *testing.T) {
 }
 
 func TestL101BackupFault(t *testing.T) {
-	const first = "# Model: vmx {\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        class a {\n            x;\n        }\n    }\n" +
-		"    services {\n        ssh;\n        netconf {\n            ssh;\n        }\n    }\n}\nsnmp {\n    community c; ## SECRET-DATA\n    y;\n}\n"
+	const first = "# Model: vmx {\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        class a {\n            x;\n        }\n        user remote {\n            class p49-l101-old;\n        }\n    }\n" +
+		"    services {\n        ssh;\n        netconf {\n            ssh;\n        }\n    }\n}\nsnmp {\n    community c;\n    y;\n}\n"
+	moved := strings.Replace(first, "class p49-l101-old;", "class p49-remote;", 1)
 	const services = "    services {\n        ssh;\n        netconf {\n            ssh;\n        }\n    }\n"
 	for _, c := range []struct{ name, cfg, want string }{
-		{"the same", first, ""},
-		{"the run's own change to login", strings.Replace(first, "class a {\n            x;", "class b {\n            z;", 1), ""},
-		{"a new line", strings.Replace(first, "    ssh;\n        netconf", "    ssh;\n        new;\n        netconf", 1), ""},
-		{"a block inside system", strings.Replace(first, services, "", 1), "4 line(s) of the first backup are missing, in `system`"},
-		{"one line", strings.Replace(first, "    y;\n", "", 1), "1 line(s) of the first backup are missing, in `snmp`"},
-		{"a line that is elsewhere too", strings.Replace(first, "        ssh;\n        netconf", "        netconf", 1),
+		{"only remote's class", moved, ""},
+		{"another class in login", strings.Replace(moved, "            x;\n", "", 1), "1 line(s) of the first backup are missing, in `system`"},
+		{"a backup from before the step", first, "`remote` still has its old class, so the backup is from before the step"},
+		{"a new line", strings.Replace(moved, "    ssh;\n        netconf", "    ssh;\n        new;\n        netconf", 1), ""},
+		{"a block inside system", strings.Replace(moved, services, "", 1), "4 line(s) of the first backup are missing, in `system`"},
+		{"one line", strings.Replace(moved, "    y;\n", "", 1), "1 line(s) of the first backup are missing, in `snmp`"},
+		{"a line that is elsewhere too", strings.Replace(moved, "        ssh;\n        netconf", "        netconf", 1),
 			"1 line(s) of the first backup are missing, in `system`"},
-		{"hidden", first[:strings.Index(first, "snmp {")] + "snmp { /* ACCESS-DENIED */ };\n",
+		{"hidden", moved[:strings.Index(moved, "snmp {")] + "snmp { /* ACCESS-DENIED */ };\n",
 			"the device hides 1 part(s) as ACCESS-DENIED, 0 in the first backup; 3 line(s) of the first backup are missing, in `snmp`"},
-		{"cut off", first[:strings.Index(first, "    y;")], "it ends inside 1 open block(s); 1 line(s) of the first backup are missing, in `snmp`"},
-		{"a pager", first + "---(more)---\n", "a pager's ---(more)---"},
-		{"nothing but comments", "# unknown command.\n", "no host-name line; 10 line(s) of the first backup are missing, in `version`, `system`, `snmp`"},
+		{"cut off", moved[:strings.Index(moved, "    y;")], "it ends inside 1 open block(s); 1 line(s) of the first backup are missing, in `snmp`"},
+		{"a pager", moved + "---(more)---\n", "a pager's ---(more)---"},
+		{"nothing but comments", "# unknown command.\n", "no host-name line; 14 line(s) of the first backup are missing, in `version`, `system`, `snmp`"},
 	} {
 		for _, crlf := range []bool{false, true} {
 			cfg := c.cfg
@@ -360,7 +362,7 @@ func TestL101BackupFault(t *testing.T) {
 		}
 	}
 	// The first backup may lack things too. Only what it can't be by itself is a fault.
-	denied := first + "chassis { /* ACCESS-DENIED */ };\n"
+	denied := first + "chassis { /* ACCESS-DENIED */ };\nx y; ## SECRET-DATA\n"
 	if got := l101BackupFault(denied, ""); got != "" {
 		t.Errorf("the first backup: %q", got)
 	}
@@ -369,6 +371,57 @@ func TestL101BackupFault(t *testing.T) {
 	}
 	if got := l101BackupHidden(denied); got != "1 line(s) marked SECRET-DATA, 1 part(s) ACCESS-DENIED" {
 		t.Error(got)
+	}
+}
+
+// A secret's line that changed is named by its statement and by how it is
+// shown. Neither the secret nor a name from the device gets into the note.
+func TestL101BackupFaultNamesASecretsLineWithoutTheSecret(t *testing.T) {
+	const first = "system {\n    host-name srx1;\n    login {\n        user remote {\n            class p49-l101-old;\n        }\n    }\n" +
+		"    tacplus-server {\n        192.0.2.7 {\n            secret \"$9$ab\"; ## SECRET-DATA\n            timeout 5;\n        }\n    }\n}\n" +
+		"snmp {\n    community hush; ## SECRET-DATA\n}\n"
+	moved := strings.Replace(first, "class p49-l101-old;", "class p49-remote;", 1)
+	const was = "`tacplus-server ... secret` was as a hash, marked as a secret and is "
+	for _, c := range []struct{ name, from, to, want string }{
+		{"as it was", "", "", ""},
+		{"gone", "            secret \"$9$ab\"; ## SECRET-DATA\n", "", "1 line(s) with a secret aren't as in the first backup: " + was + "gone"},
+		{"hidden", "\"$9$ab\";", "/* SECRET-DATA */;", "1 line(s) with a secret aren't as in the first backup: " + was + "hidden, marked as a secret"},
+		{"hidden, no mark", "\"$9$ab\"; ## SECRET-DATA", "/* SECRET-DATA */;", "1 line(s) with a secret aren't as in the first backup: " + was + "hidden, without the mark"},
+		{"readable", "\"$9$ab\"; ## SECRET-DATA", "hunter;", "1 line(s) with a secret aren't as in the first backup: " + was + "as text that is no hash, without the mark"},
+		{"a statement we don't name", "    community hush; ## SECRET-DATA\n", "",
+			"1 line(s) with a secret aren't as in the first backup: another statement was as text that is no hash, marked as a secret and is gone"},
+	} {
+		got := l101BackupFault(strings.Replace(moved, c.from, c.to, 1), first)
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		for _, never := range []string{"$9$", "hunter", "hush", "192.0.2.7"} {
+			if strings.Contains(got, never) {
+				t.Errorf("%s: the note holds %q", c.name, never)
+			}
+		}
+	}
+}
+
+// The lab adds the very line the README gives, in the place it names.
+func TestL101WrapperIsTheReadmesLine(t *testing.T) {
+	readme, err := os.ReadFile("../../examples/oxidized/README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "\n"+l101ModelLine+"\n") {
+		t.Errorf("the README doesn't give the line the lab adds: %s", l101ModelLine)
+	}
+	script, err := os.ReadFile("../../examples/oxidized/port49-oxidized-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := l101Wrapper(string(script))
+	if err != nil || strings.Replace(got, l101ModelLine+"\n", "", 1) != string(script) {
+		t.Errorf("the script isn't the example's with one line more: %v", err)
+	}
+	if _, err := l101Wrapper("no list"); err == nil {
+		t.Error("a script without the list of models")
 	}
 }
 

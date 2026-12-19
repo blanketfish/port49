@@ -704,6 +704,19 @@ func l101OxidizedPolicy(policy, state, node string) (string, error) {
 
 var l101ModelSends = regexp.MustCompile(`(?m)^\s*(?:out << )?(?:cmd|post_login|pre_logout)[ (]'([^']*)'`)
 
+// l101ModelLine is the line examples/oxidized/README.md gives for a Junos
+// platform of one's own, here for l101Trial.
+const l101ModelLine = `      m["` + l101Trial + `"] = "junos"`
+
+// l101Wrapper is the backup script with that line added where the README says.
+func l101Wrapper(script string) (string, error) {
+	const after = "  awk -F'\\t' 'BEGIN { OFS = \"\\t\"\n"
+	if strings.Count(script, after) != 1 {
+		return "", fmt.Errorf("the backup script has no single line that begins its list of models")
+	}
+	return strings.Replace(script, after, after+l101ModelLine+"\n", 1), nil
+}
+
 // l101ModelCommands are the commands an Oxidized model's text names, in order,
 // and whether it runs each in a channel of its own (no shell, so no pager).
 func l101ModelCommands(rb string) (cmds []string, exec bool) {
@@ -737,8 +750,7 @@ func l101ModelNoMore(rb string) (string, error) {
 }
 
 // l101Config is a backup's configuration, one entry per line with the blocks
-// it is in, without comment lines and without `system login`, which the run
-// changes itself.
+// it is in, without comment lines.
 func l101Config(cfg string) (lines []string, depth int) {
 	var in []string
 	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
@@ -752,9 +764,7 @@ func l101Config(cfg string) (lines []string, depth int) {
 			}
 			continue
 		}
-		if path := strings.Join(append(slices.Clone(in), ln), " "); !strings.HasPrefix(path, "system { login {") {
-			lines = append(lines, path)
-		}
+		lines = append(lines, strings.Join(append(slices.Clone(in), ln), " "))
 		if strings.HasSuffix(ln, "{") {
 			in = append(in, ln)
 		}
@@ -762,9 +772,14 @@ func l101Config(cfg string) (lines []string, depth int) {
 	return lines, len(in)
 }
 
-// l101Missing is the lines of base that cfg lacks, and the top-level blocks
-// they are in.
-func l101Missing(cfg, base string) (n int, blocks []string) {
+// l101OnPurpose is the one line of the first backup that loading the new
+// classes takes away (l101DevClasses): `remote` gets another class. The
+// export's other lines only add.
+const l101OnPurpose = "system { login { user remote { class " + l101OldClass + ";"
+
+// l101Missing is the lines of base that cfg lacks, without l101OnPurpose:
+// those that hold a secret, and the others.
+func l101Missing(cfg, base string) (secrets, others []string) {
 	have := map[string]int{}
 	now, _ := l101Config(cfg)
 	for _, ln := range now {
@@ -772,15 +787,95 @@ func l101Missing(cfg, base string) (n int, blocks []string) {
 	}
 	was, _ := l101Config(base)
 	for _, ln := range was {
-		if have[ln]--; have[ln] >= 0 {
+		if have[ln]--; have[ln] >= 0 || ln == l101OnPurpose {
 			continue
 		}
-		n++
+		if strings.Contains(ln, l101SecretMark) {
+			secrets = append(secrets, ln)
+		} else {
+			others = append(others, ln)
+		}
+	}
+	return secrets, others
+}
+
+// l101Blocks are the top-level blocks the lines are in.
+func l101Blocks(lines []string) string {
+	var blocks []string
+	for _, ln := range lines {
 		if block := strings.Fields(ln)[0]; !slices.Contains(blocks, block) {
 			blocks = append(blocks, block)
 		}
 	}
-	return n, blocks
+	return "`" + strings.Join(blocks, "`, `") + "`"
+}
+
+const l101SecretMark = "SECRET-DATA"
+
+// l101SecretPlaces are the statements with a secret that the note may name.
+// Any other is "another statement", so no name from the device gets there.
+var l101SecretPlaces = []struct{ in, word, name string }{
+	{"system { tacplus-server {", "secret", "`tacplus-server ... secret`"},
+	{"system { accounting {", "secret", "`accounting ... secret`"},
+	{"system { root-authentication {", "encrypted-password", "`root-authentication encrypted-password`"},
+	{"system { login { user ", "encrypted-password", "`login user ... encrypted-password`"},
+}
+
+// l101SecretForm says how a line shows its secret, and never the secret.
+func l101SecretForm(value string) string {
+	mark := ", marked as a secret"
+	bare, _, marked := strings.Cut(value, "## "+l101SecretMark)
+	if !marked {
+		mark = ", without the mark"
+	}
+	bare = strings.TrimSuffix(strings.TrimSpace(bare), ";")
+	switch {
+	case strings.Contains(bare, "/* "+l101SecretMark+" */"):
+		return "hidden" + mark
+	case regexp.MustCompile(`^"?\$[0-9]\$`).MatchString(bare):
+		return "as a hash" + mark
+	case bare == "":
+		return "empty" + mark
+	}
+	return "as text that is no hash" + mark
+}
+
+// l101SecretChanges says, for each secret's line that the backup no longer has
+// as it was, which statement it is and how each backup shows it.
+func l101SecretChanges(secrets []string, cfg string) string {
+	now, _ := l101Config(cfg)
+	var out []string
+	for _, ln := range secrets {
+		// The block a statement is in ends with the last "{ ".
+		at := strings.LastIndex(ln, "{ ") + len("{ ")
+		if at < len("{ ") {
+			at = 0
+		}
+		word, value, _ := strings.Cut(ln[at:], " ")
+		name := "another statement"
+		for _, p := range l101SecretPlaces {
+			if strings.HasPrefix(ln, p.in) && word == p.word {
+				name = p.name
+			}
+		}
+		is := "gone"
+		for _, n := range now {
+			if rest, ok := strings.CutPrefix(n, ln[:at]+word); ok && !strings.Contains(rest, "{") {
+				is = l101SecretForm(rest)
+			}
+		}
+		out = append(out, fmt.Sprintf("%s was %s and is %s", name, l101SecretForm(value), is))
+	}
+	return strings.Join(out, ", ")
+}
+
+// l101BackupExpected names the line that is gone on purpose, or says nothing
+// where the backup still has it.
+func l101BackupExpected(cfg string) string {
+	if lines, _ := l101Config(cfg); slices.Contains(lines, l101OnPurpose) {
+		return ""
+	}
+	return "`class " + l101OldClass + "` of the user `remote` is gone because the step before changed it, and isn't counted"
 }
 
 const l101AccessDenied = "ACCESS-DENIED"
@@ -864,8 +959,15 @@ func l101BackupFault(cfg, base string) string {
 		if was, is := strings.Count(base, l101AccessDenied), strings.Count(cfg, l101AccessDenied); is > was {
 			faults = append(faults, fmt.Sprintf("the device hides %d part(s) as ACCESS-DENIED, %d in the first backup", is, was))
 		}
-		if n, blocks := l101Missing(cfg, base); n > 0 {
-			faults = append(faults, fmt.Sprintf("%d line(s) of the first backup are missing, in `%s`", n, strings.Join(blocks, "`, `")))
+		secrets, others := l101Missing(cfg, base)
+		if len(others) > 0 {
+			faults = append(faults, fmt.Sprintf("%d line(s) of the first backup are missing, in %s", len(others), l101Blocks(others)))
+		}
+		if len(secrets) > 0 {
+			faults = append(faults, fmt.Sprintf("%d line(s) with a secret aren't as in the first backup: %s", len(secrets), l101SecretChanges(secrets, cfg)))
+		}
+		if l101BackupExpected(cfg) == "" {
+			faults = append(faults, "`remote` still has its old class, so the backup is from before the step")
 		}
 	}
 	return strings.Join(faults, "; ")
@@ -873,6 +975,6 @@ func l101BackupFault(cfg, base string) string {
 
 // l101BackupHidden counts what the device hid or marked as secret.
 func l101BackupHidden(cfg string) string {
-	return fmt.Sprintf("%d line(s) marked SECRET-DATA, %d part(s) ACCESS-DENIED", strings.Count(cfg, "## SECRET-DATA"),
+	return fmt.Sprintf("%d line(s) marked SECRET-DATA, %d part(s) ACCESS-DENIED", strings.Count(cfg, "## "+l101SecretMark),
 		strings.Count(cfg, l101AccessDenied))
 }

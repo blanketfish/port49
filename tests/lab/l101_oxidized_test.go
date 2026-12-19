@@ -59,6 +59,9 @@ func (r *l101Run) oxidized() {
 				files["inventory.yaml"], err = l101Inventory(files["inventory.yaml"], r.l.p.node, platform)
 				return err
 			}}
+			if platform == l101Trial {
+				x.edit.Script = l101Wrapper
+			}
 			o := x.startStack(t, true, strings.ToLower(id))
 			// finish takes these too, but a cell that ends the test doesn't reach it, and the note is checked for them.
 			defer func() { x.secrets = append(x.secrets, o.secrets...) }()
@@ -104,6 +107,14 @@ func (r *l101Run) oxidized() {
 			}
 			if fault != "" {
 				said = "**has a fault**: " + fault
+			}
+			if base != "" && cfg != "" {
+				if ln := l101BackupExpected(cfg); ln != "" {
+					said += " (" + ln + ")"
+				}
+			}
+			if platform == l101Trial {
+				said += "; the backup script had the line `" + strings.TrimSpace(l101ModelLine) + "` added, without which it skips the device"
 			}
 			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes in %d lines (the answer was %s), %s. Lines in each top-level block: %s. port49d's record: %s.", id, what,
 				endedWord(ended, 5*time.Minute), status, said, len(cfg), strings.Count(cfg, "\n"), form, l101BackupHidden(cfg), l101Outline(cfg), reply)
