@@ -126,7 +126,7 @@ func l98Start(t *testing.T, test string, only func(platform) bool) (*l98Env, *l8
 		t.Fatal(err)
 	}
 	var chosen []platform
-	for _, p := range sel {
+	for _, p := range append(rowsFor(sel, false), rowsFor(sel, true)...) {
 		if _, ok := l98Notes[p.sel]; ok && (only == nil || only(p)) {
 			chosen = append(chosen, p)
 		}

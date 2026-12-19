@@ -170,7 +170,7 @@ func TestL98A2(t *testing.T) {
 		t.Fatal(err)
 	}
 	var chosen []platform
-	for _, p := range sel {
+	for _, p := range append(rowsFor(sel, false), rowsFor(sel, true)...) {
 		if _, ok := l98Notes[p.sel]; ok {
 			chosen = append(chosen, p)
 		}
@@ -281,8 +281,8 @@ func (v *l98Env) loadWords() string {
 	root := 0
 	if names, err := exec.Command("docker", "ps", "-a", "--filter", "name="+v.node, "--format", "{{.Names}}").Output(); err == nil {
 		for _, n := range strings.Fields(string(names)) {
-			if out, err := exec.Command("docker", "inspect", "-f", "{{.State.Pid}}", n).Output(); err == nil {
-				if pid, err := strconv.Atoi(strings.TrimSpace(string(out))); err == nil && pid > 1 {
+			if out, err := exec.Command("docker", "top", n, "-eo", "pid,ppid").Output(); err == nil {
+				if pid := l98RootPID(string(out)); pid > 0 {
 					root = pid
 					break
 				}

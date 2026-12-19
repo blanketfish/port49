@@ -173,3 +173,30 @@ func l98LoadWords(load1, load5, cpu string) string {
 	}
 	return "At this try " + strings.Join(parts, "; ") + "."
 }
+
+// l98RootPID reads `docker top <name> -eo pid,ppid`: the container's root process is the one whose parent is not among the
+// listed processes. 0 when nothing can be read, and for pid 1 (the machine's own init is never a container's root).
+func l98RootPID(out string) int {
+	type row struct{ pid, ppid int }
+	var rows []row
+	listed := map[int]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		pid, err1 := strconv.Atoi(f[0])
+		ppid, err2 := strconv.Atoi(f[1])
+		if err1 != nil || err2 != nil {
+			continue // the header, or text that is not a process
+		}
+		rows = append(rows, row{pid, ppid})
+		listed[pid] = true
+	}
+	for _, r := range rows {
+		if !listed[r.ppid] && r.pid > 1 {
+			return r.pid
+		}
+	}
+	return 0
+}

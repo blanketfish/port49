@@ -110,3 +110,26 @@ func TestL98OpenLabelledSaysNothingWasTyped(t *testing.T) {
 		t.Errorf("a typed password was relabelled: %q", typed.Label)
 	}
 }
+
+// docker top lists a container's processes with their host process ids; the container's own root process is the one whose
+// parent is not in the list. Anything that cannot be read gives 0, the same as no container.
+func TestL98RootPIDFromDockerTop(t *testing.T) {
+	for _, c := range []struct {
+		name, out string
+		want      int
+	}{
+		{"one process", "PID PPID\n4242 1\n", 4242},
+		{"several, with children", "PID PPID\n4242 1\n4300 4242\n4301 4300\n4302 4242\n", 4242},
+		{"the root is not first", "PID PPID\n4301 4300\n4300 4242\n4242 1\n", 4242},
+		{"columns padded", "PID                 PPID\n4242                1\n4300                4242\n", 4242},
+		{"a header only", "PID PPID\n", 0},
+		{"nothing", "", 0},
+		{"garbage", "no such container\nexit\n", 0},
+		{"a row that is not numbers", "PID PPID\nabc def\n", 0},
+		{"a pid that is the machine's own init", "PID PPID\n1 0\n", 0},
+	} {
+		if got := l98RootPID(c.out); got != c.want {
+			t.Errorf("%s: l98RootPID = %d, want %d", c.name, got, c.want)
+		}
+	}
+}
