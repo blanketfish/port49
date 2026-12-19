@@ -692,11 +692,14 @@ packages-check:
 # The history scan is of the checked-out branch only (--log-opts=HEAD), which is what CI scans;
 # other local branches and refs do not fail it. The working tree is scanned through git
 # (--pre-commit for tracked changes, --staged for the index), never `gitleaks dir`, which reads
-# gitignored files such as the lab's env and secret files.
+# gitignored files such as the lab's env and secret files. Git gives it no file before `git add`, so the
+# last line counts those.
 leaks: bin/gitleaks-$(GITLEAKS_VERSION)
 	bin/gitleaks-$(GITLEAKS_VERSION) git $(GITLEAKS_FLAGS) --log-opts=HEAD .
 	bin/gitleaks-$(GITLEAKS_VERSION) git --pre-commit $(GITLEAKS_FLAGS) .
 	bin/gitleaks-$(GITLEAKS_VERSION) git --staged $(GITLEAKS_FLAGS) .
+	@n=$$(git ls-files --others --exclude-standard | wc -l); [ "$$n" -eq 0 ] || \
+	  echo "make leaks: files not scanned, because git doesn't track them yet: $$n. Run git add on those you want scanned, and make leaks again"
 
 # The index only: what .githooks/pre-commit runs on every commit.
 leaks-staged: bin/gitleaks-$(GITLEAKS_VERSION)
