@@ -217,7 +217,9 @@ func (v *l100Env) nxA() {
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
 	}
-	o.Facts = append(o.Facts, "break-glass on the console: "+v.consoleStep(o, "after the file, router in the inventory", false, l100Probe))
+	before, off := len(o.Steps), v.l.mark()
+	got := v.consoleStep(o, "after the file, router in the inventory", false, l100Probe)
+	o.Facts = append(o.Facts, "break-glass on the console: "+got+"; commands on the console: "+v.consoleVerdicts(o, before)+"; "+v.consoleRecordCount(off))
 	v.finishCell(c, o)
 }
 

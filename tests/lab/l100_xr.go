@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -701,14 +702,16 @@ func (v *l100Env) l100Records(off int64) []string {
 	var out []string
 	for _, r := range v.recs(off) {
 		w := r.Words
-		if r.RemAddr == "console" {
+		if v.fromConsole(r.RemAddr) {
 			if v.shownConsole == nil {
 				v.shownConsole = map[string]bool{}
 			}
 			v.shownConsole[r.TS.Format(time.RFC3339Nano)+" "+w] = true
 		}
 		var d []string
-		if r.RemAddr != "" {
+		if v.fam == "nxos" {
+			d = append(d, "rem_addr "+strconv.Quote(r.RemAddr), "port "+strconv.Quote(r.Port))
+		} else if r.RemAddr != "" {
 			d = append(d, "rem_addr "+r.RemAddr)
 		}
 		if r.Method != "" {
@@ -726,6 +729,18 @@ func (v *l100Env) l100Records(off int64) []string {
 type l100ConRec struct {
 	TS                          string
 	Event, Verdict, Reason, Key string
+	RemAddr, Port               string
+}
+
+// fromConsole says whether a record's rem_addr is a console's. XR names it `console`. What NX-OS sends for its serial console is
+// not known, so there every record of the router that did not come from the harness's own SSH address counts, whatever it holds
+// (an empty value too), and the note shows the rem_addr and port that were seen.
+func (v *l100Env) fromConsole(remAddr string) bool {
+	if v.fam == "nxos" {
+		host, _, _ := strings.Cut(tacacsAddr, ":")
+		return remAddr != host
+	}
+	return remAddr == "console"
 }
 
 // consoleRecs reads every record since off that names the router and came from the console, from the decision log itself:
@@ -734,14 +749,16 @@ func (v *l100Env) consoleRecs(off int64) (decisions, accounting []l100ConRec) {
 	for _, m := range v.l.recordsSince(off) {
 		sess, _ := m["session"].(map[string]any)
 		dev, _ := m["device"].(map[string]any)
-		if sess == nil || dev == nil || sess["rem_addr"] != "console" || dev["name"] != v.node {
+		rem, _ := sess["rem_addr"].(string)
+		port, _ := sess["port"].(string)
+		if sess == nil || dev == nil || !v.fromConsole(rem) || dev["name"] != v.node {
 			continue
 		}
 		ts, _ := m["ts"].(string)
 		ev, _ := m["event"].(string)
 		verdict, _ := m["verdict"].(string)
 		reason, _ := m["reason"].(string)
-		rec := l100ConRec{TS: ts, Event: ev, Verdict: verdict, Reason: reason}
+		rec := l100ConRec{TS: ts, Event: ev, Verdict: verdict, Reason: reason, RemAddr: rem, Port: port}
 		if ev == "account" {
 			accounting = append(accounting, rec)
 			continue

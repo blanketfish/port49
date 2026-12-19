@@ -627,3 +627,36 @@ func TestL100NXCellsFilterRunsOnlyThoseAndRenamesTheNote(t *testing.T) {
 		t.Errorf("the note's name: %s", v.noteName)
 	}
 }
+
+// What NX-OS sends as the rem_addr of its console is not known. A console record counts whatever it holds, an empty value
+// included, and the fact shows what was seen; and a console record no step shows is UNEXPLAINED.
+func TestL100NXConsoleRecordsAreFoundWhateverTheirRemAddr(t *testing.T) {
+	for _, addr := range []string{"", "ttyS0", "console"} {
+		t.Run("rem_addr "+addr, func(t *testing.T) {
+			v, r := fakeNXEnv(t)
+			r.nxConsoleAddr = addr
+			withFakeConsole(t, v, r)
+			c, o := v.begin("X", true, true)
+			if c == nil {
+				t.Fatalf("%+v", o)
+			}
+			// A cell that logs in on the console with the lists in: break-glass's command is refused by port49.
+			c.Close()
+			r.running = append(r.running, "aaa authentication login default group port49 local", "aaa authorization commands default group port49 local")
+			before, off := len(o.Steps), v.l.mark()
+			got := v.consoleStep(o, "ERROR-free console", false, l100Probe)
+			count := v.consoleRecordCount(off)
+			if got != "session" || !strings.Contains(count, "port49 decisions recorded from the console: 1") || !strings.Contains(count, `rem_addr "`+addr+`"`) {
+				t.Errorf("%s: %s (%s)", got, count, v.consoleVerdicts(o, before))
+			}
+			// A console record in no step is said so.
+			r.console = true
+			r.record("authorize_command", "deny", "context_missing", breakglassUser)
+			r.console = false
+			v.consoleRecordFacts(o)
+			if f := strings.Join(o.Facts, "; "); !strings.Contains(f, "UNEXPLAINED: port49 recorded 1 decision(s)") {
+				t.Errorf("no UNEXPLAINED: %s", f)
+			}
+		})
+	}
+}

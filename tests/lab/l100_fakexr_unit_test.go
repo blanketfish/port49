@@ -44,6 +44,7 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
+	nxConsoleAddr  string // NX-OS: the rem_addr a console record carries
 	pager          bool   // NX-OS console sessions page their output until `terminal length 0`
 	wrongSendsExec bool   // on ERROR over SSH the router sends the exec request after a wrong password too
 	conEcho        bool   // the console echoes what is typed at its prompts, whole and broken over two lines
@@ -102,13 +103,17 @@ func (r *fakeXR) recordM(event, verdict, reason, user, method string) {
 		"verdict": verdict,
 		"reason":  reason,
 		"device":  map[string]any{"nas": r.node, "name": r.node},
-		"session": map[string]any{"ctx_id": "ctx", "username": user},
+		"session": map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": "172.100.100.1", "port": "ssh"},
 	}
 	if method != "" {
 		rec["packet_fields"] = map[string]any{"authen_type": "ascii", "service": "login", "authen_method": method, "priv_lvl": 15}
 	}
 	if r.console {
-		rec["session"] = map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": "console", "port": "/dev/pts/1"}
+		rem := "console"
+		if r.nx {
+			rem = r.nxConsoleAddr // what NX-OS sends for its console is not known: the tests try more than one value
+		}
+		rec["session"] = map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": rem, "port": "ttyS0"}
 	}
 	b, _ := json.Marshal(rec)
 	f, err := os.OpenFile(r.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
