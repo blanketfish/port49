@@ -258,6 +258,8 @@ func l101Cell(out string, runs *regexp.Regexp) string {
 type l101Reading struct {
 	Opened      bool
 	Why         string // where it did not open, the client's words
+	Unproved    string // why the reading says nothing, "" where it does
+	Closed      bool   // the device ended a session that was open
 	Class       string
 	Permissions []string
 	Cells       []string // in l101Probes' order
@@ -284,7 +286,12 @@ func l101Authorization(out string) (class string, permissions []string) {
 // l101Rights is a reading in one of the plan's words, or its cells where it is
 // none of them.
 func l101Rights(r l101Reading) string {
-	if !r.Opened {
+	switch {
+	case r.Unproved != "":
+		return l101NotObserved + ": " + r.Unproved
+	case r.Closed:
+		return "the device closed the session"
+	case !r.Opened:
 		return l101Refused
 	}
 	switch strings.Join(r.Cells, " ") {
@@ -306,6 +313,33 @@ func l101Rights(r l101Reading) string {
 	return strings.Join(parts, ", ")
 }
 
+// l101Unproved says why port49d's records don't carry a login's reading, or "".
+// A refused login counts only after port49d accepted the token, and an open
+// session only where port49d was asked what it may do: without that, it was
+// the harness, the network or the device's own accounts that answered.
+func l101Unproved(opened, redeemed, asked bool) string {
+	switch {
+	case !redeemed:
+		return "port49d has no record of accepting the token"
+	case opened && !asked:
+		return "a session opened and port49d has no authorize_session record"
+	}
+	return ""
+}
+
+var l101PromptAt = regexp.MustCompile(`([A-Za-z0-9._-]+@[A-Za-z0-9._-]+)> `)
+
+// l101Prompt is the device's own prompt, user@host, the last time a session
+// said it, or "". A bare "> " or "# " may be inside an answer or a message the
+// device broadcasts.
+func l101Prompt(said string) string {
+	all := l101PromptAt.FindAllStringSubmatch(said, -1)
+	if len(all) == 0 {
+		return ""
+	}
+	return all[len(all)-1][1]
+}
+
 // l101Want is what the plan expects of a step for each person, "" where it
 // makes no prediction. Like is looked up in got, the readings so far: a step
 // that was not read gives no prediction.
@@ -324,6 +358,8 @@ func l101Verdict(want, got string) string {
 	switch {
 	case strings.Contains(got, l101NotObserved):
 		return "not observed"
+	case strings.Contains(want, l101NotObserved):
+		return "measured, but the step to compare with was not observed"
 	case want == "":
 		return "measured, no prediction"
 	case want == got:

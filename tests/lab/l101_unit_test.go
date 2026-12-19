@@ -174,6 +174,26 @@ func TestL101RightsAndVerdict(t *testing.T) {
 			t.Errorf("%+v reads %q, want %q", r, got, want)
 		}
 	}
+	for want, r := range map[string]l101Reading{
+		"not observed: no token":        {Opened: true, Unproved: "no token", Cells: []string{l101Ran, l101Ran, l101Ran}},
+		"the device closed the session": {Opened: true, Closed: true},
+	} {
+		if got := l101Rights(r); got != want {
+			t.Errorf("%+v reads %q, want %q", r, got, want)
+		}
+	}
+	// A refusal without port49d's record is never "as expected" (T5 expects one).
+	for _, c := range []struct {
+		opened, redeemed, asked bool
+		want                    string
+	}{
+		{false, false, false, "**"}, {true, false, true, "**"}, {true, true, false, "**"},
+		{false, true, false, ""}, {false, true, true, ""}, {true, true, true, ""},
+	} {
+		if got := l101Unproved(c.opened, c.redeemed, c.asked); (got != "") != (c.want != "") {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
 	got := map[string][2]string{"B0": {l101All, l101View}}
 	if a, r := l101Want(l101Step{Like: "B0"}, got); a != l101All || r != l101View {
 		t.Errorf("like B0: %q %q", a, r)
@@ -181,6 +201,7 @@ func TestL101RightsAndVerdict(t *testing.T) {
 	for _, c := range []struct{ want, got, says string }{
 		{l101All, l101All, "as expected"}, {l101All, l101Nothing, "**differs**, expected: " + l101All},
 		{"", l101All, "measured, no prediction"}, {l101View, "`configure` " + l101NotObserved, "not observed"},
+		{l101NotObserved + ": no token", l101All, "measured, but the step to compare with was not observed"},
 	} {
 		if v := l101Verdict(c.want, c.got); v != c.says {
 			t.Errorf("%q for %q: %q", c.got, c.want, v)
@@ -306,6 +327,19 @@ func TestL101Short(t *testing.T) {
 	for id, want := range map[string]bool{"B0": true, "W1": true, "T1": true, "B2c": false, "T1s": false, "R2": false} {
 		if l101Short(id) != want {
 			t.Errorf("%s: %v", id, !want)
+		}
+	}
+}
+
+func TestL101Prompt(t *testing.T) {
+	for said, want := range map[string]string{
+		"--- JUNOS 23.4R2 ---\r\nl101ro@srx1> ":               "l101ro@srx1",
+		"\r\n{master}\r\nl101admin@srx1> ":                    "l101admin@srx1",
+		"Broadcast Message from root@srx1 (no tty) > now\r\n": "",
+		"l101ro@srx1# ": "", "% ": "", "": "",
+	} {
+		if got := l101Prompt(said); got != want {
+			t.Errorf("%q: %q, want %q", said, got, want)
 		}
 	}
 }

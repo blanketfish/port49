@@ -63,7 +63,10 @@ func (r *l101Run) oxidized() {
 				t.Fatalf("%s: %v", id, err)
 			}
 			status, ended := o.awaitRun(r.l.p.node, start, 5*time.Minute)
-			recs, _ := r.l.settleRecords(mark, wantsEvents(oxidizedUser, "redeem", "authorize_session"))
+			recs, ok := r.l.settleRecords(mark, wantsEvents(oxidizedUser, "redeem"))
+			if !ok || !ended {
+				t.Fatalf("%s: INVALID, not a measured no: port49d's record of Oxidized's login: %v; Oxidized's run ended: %v", id, ok, ended)
+			}
 			reply := "no record"
 			for _, rec := range recordsFor(qualEvents(recs, "authorize_session", nil), oxidizedUser) {
 				reply = l101Reply(rec)

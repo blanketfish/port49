@@ -260,7 +260,18 @@ func l101Shown(rd l101Reading) string {
 
 // device does one action over the held break-glass session.
 func (r *l101Run) device(d string) error {
-	push := func(lines []string) error { _, err := junosConfigure(r.bg, lines...); return err }
+	push := func(lines []string) error {
+		if _, err := junosConfigure(r.bg, lines...); err != nil {
+			return err
+		}
+		var set []string
+		for _, ln := range lines {
+			if strings.HasPrefix(ln, "set ") {
+				set = append(set, ln)
+			}
+		}
+		return junosVerifyApplied(r.bg, set)
+	}
 	switch d {
 	case l101DevStart:
 		return push(l101DeviceStart(l101OldClass))
@@ -289,7 +300,7 @@ func (r *l101Run) device(d string) error {
 	if err != nil {
 		return err
 	}
-	minutes := 1
+	minutes := 1 // classes_expire and classes_unconfirmed
 	if d == l101DevClasses {
 		minutes = 10
 	}
@@ -301,11 +312,11 @@ func (r *l101Run) device(d string) error {
 		if err := push(nil); err != nil { // the confirming commit
 			return err
 		}
-		return junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, "delete ") }))
+		return junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return !strings.HasPrefix(l, "set ") }))
 	case l101DevExpire:
 		return r.waitOldClasses()
 	case l101DevConfirm1:
-		return nil
+		return junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return !strings.HasPrefix(l, "set ") }))
 	}
 	return fmt.Errorf("no device action %q", d)
 }
@@ -407,11 +418,16 @@ func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
 	r.sock = r.agents[user].sock
 	tok, mintErr := r.l78Mint()
 	if mintErr != "" {
-		return l101Reading{Why: "no token: " + mintErr}, "none"
+		return l101Reading{Unproved: "no token: " + mintErr}, "none"
 	}
 	c, err := r.l.sshCLI(user, tok)
 	if err == nil {
-		if _, err = c.expect(90*time.Second, junosOpPrompt); err != nil {
+		if _, err = c.expect(90*time.Second, junosOpPrompt); err == nil {
+			if c.prompt = l101Prompt(c.transcript()); c.prompt == "" {
+				err = errors.New("the session opened without a Junos prompt")
+			}
+		}
+		if err != nil {
 			c.Close()
 		}
 	}
@@ -433,6 +449,10 @@ func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
 	reply := "no record"
 	for _, rec := range recordsFor(qualEvents(recs, "authorize_session", nil), user) {
 		reply = l101Reply(rec)
+	}
+	redeemed := len(recordsFor(qualEvents(recs, "redeem", func(m map[string]any) bool { return str(m, "verdict") == "permit" }), user)) > 0
+	if why := l101Unproved(rd.Opened, redeemed, reply != "no record"); why != "" && rd.Unproved == "" {
+		rd.Unproved = why
 	}
 	return rd, reply
 }
@@ -464,18 +484,38 @@ func l101Reply(rec map[string]any) string {
 // since the session may not be allowed `set cli`.
 func (r *l101Run) read(c *cliConn) l101Reading {
 	rd := l101Reading{Opened: true}
-	if out, err := c.sendExpect("show cli authorization | no-more", 45*time.Second, junosOpPrompt); err == nil {
+	ended := func() bool {
+		select {
+		case <-c.done:
+			return true
+		default:
+			return false
+		}
+	}
+	// An empty line first: it shows that the session is there, at the operational prompt.
+	if _, err := c.sendExpect("", 45*time.Second, c.prompt+"> "); err != nil {
+		if rd.Closed = ended(); !rd.Closed {
+			rd.Unproved = "no prompt from the open session"
+		}
+		return rd
+	}
+	if out, err := c.sendExpect("show cli authorization | no-more", 45*time.Second, c.prompt+"> "); err == nil {
 		rd.Class, rd.Permissions = l101Authorization(out)
 	}
 	for _, p := range l101Probes {
-		out, err := c.sendExpect(p.Cmd, 60*time.Second, junosOpPrompt, junosCfgPrompt)
+		out, err := c.sendExpect(p.Cmd, 60*time.Second, c.prompt+"> ", c.prompt+"# ")
 		if err != nil {
-			rd.Cells = append(rd.Cells, l101NotObserved)
-			continue
+			if rd.Closed = ended(); !rd.Closed {
+				rd.Unproved = "no prompt after `" + p.Cmd + "`"
+			}
+			return rd
 		}
 		rd.Cells = append(rd.Cells, l101Cell(out, p.Runs))
-		if p.Cmd == "configure" && strings.Contains(out, junosCfgPrompt) {
-			c.sendExpect("exit", 60*time.Second, junosOpPrompt)
+		if strings.Contains(out, c.prompt+"# ") {
+			if _, err := c.sendExpect("exit", 60*time.Second, c.prompt+"> "); err != nil {
+				rd.Unproved = "the session did not leave configuration mode"
+				return rd
+			}
 		}
 	}
 	return rd
@@ -483,12 +523,21 @@ func (r *l101Run) read(c *cliConn) l101Reading {
 
 // netconf asks for the host name over NETCONF with a token of its own, which
 // the command denies do not reach (L12).
-func (r *l101Run) netconf(user string) string {
+func (r *l101Run) netconf(user string) (said string) {
 	r.sock = r.agents[user].sock
+	off := r.l.mark()
 	tok, mintErr := r.l78Mint()
 	if mintErr != "" {
-		return "no token"
+		return "not observed: no token"
 	}
+	defer func() {
+		recs := r.l.waitForRecords(off, 30*time.Second, func(rs []map[string]any) bool {
+			return len(recordsFor(qualEvents(rs, "redeem", nil), user)) > 0
+		})
+		if len(recordsFor(qualEvents(recs, "redeem", func(m map[string]any) bool { return str(m, "verdict") == "permit" }), user)) == 0 {
+			said = "not observed: port49d has no record of accepting the token; " + said
+		}
+	}()
 	nc, _, err := r.l.netconfDial(user, tok)
 	if err != nil {
 		return "no session: " + r.scrub(oneLine(err.Error()))
