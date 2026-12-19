@@ -394,6 +394,12 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only " +
 		"its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` " +
 		"to `true`.\n\n" +
+		"`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with " +
+		"a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is " +
+		"a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. Put a symbol in " +
+		"your break-glass password, or make it longer than that.\n\n" +
+		"**If you ran a build of `main` from before this change (December 2026):** its logs can hold the hash of your " +
+		"break-glass password. Treat those logs as secret, also in every system they were sent to, and change that password.\n\n" +
 		"**A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so " +
 		"it writes it to `session.username`, in lower case and without a `DOMAIN\\` prefix or an `@suffix`. If that happens:\n\n" +
 		"1. Change the password everywhere it is used.\n" +

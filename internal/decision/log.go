@@ -172,7 +172,14 @@ type Auth struct {
 	// secret, so any hash it could compute would join to nothing. A blank join
 	// key is worse than an absent one: it is present on every mint record in
 	// the fleet and therefore joins everything to everything.
+	//
+	// It is written only for a credential known to be a port49 token or, under
+	// CHAP, made from one. A password can be guessed from its plain SHA-256.
 	CredentialSHA256 string `json:"credential_sha256,omitempty"`
+	// CredentialUnrecognized says why a login's record has no
+	// CredentialSHA256: what was presented is not a port49 token as far as
+	// port49d can tell, so it may be a password (spec §5.7).
+	CredentialUnrecognized bool `json:"credential_unrecognized,omitempty"`
 	// Fingerprint is the sha256 of a client certificate the trust anchor
 	// verified and the broker then refused (expired since, no clientAuth, no
 	// one email SAN): on a `mint deny trust_domain_unresolved` it says whose

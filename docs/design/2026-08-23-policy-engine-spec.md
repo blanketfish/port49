@@ -2814,6 +2814,29 @@ which a credential can be recovered. The credential is identified by `credential
 only — the same hash the receipt binds (§5.1.1), which is what lets a retransmission be
 recognized in the log as one decision retried rather than two decisions made.
 
+**`credential_sha256` is written only for a port49 token.** A plain SHA-256 of a password can be
+tested against a word list, so it is a value a credential can be recovered from. The worst case
+needs no mistake: a break-glass login over SSH while port49d is healthy sends that password, often
+the same one on the whole fleet, to port49d, which refuses it. So an `auth` block from a login or
+an `enable` carries either `credential_sha256` or `credential_unrecognized: true`, and never both:
+
+- Under PAP and ASCII the hash is written when what was presented has a token's form, 30 letters
+  and digits, whatever the verdict: an expired token, or one made for another device, is
+  still found in its `mint` record. Anything else gets the marker, an empty password and a token
+  pasted with a character missing included.
+- Under CHAP the device sends no token, only an id, a challenge and a response. Whoever knows the
+  challenge can test guesses against a hash of the three, so it is written only once a token or a
+  receipt is found for the response.
+- The marker says nothing more: no keyed hash, and no length.
+- No receipt is looked up for a password either. A receipt's key holds the hash, and etcd writes
+  the key of a slow request to its own log.
+
+One password is still hashed: one of exactly 30 letters and digits, which has a token's form.
+
+A retransmission of a refused password is therefore not recognizable as one. Its records agree in
+device, `session.username`, `session.port` and `session.rem_addr`, as those of a person who typed
+twice do. Both are refusals, so nothing was decided that the log does not say.
+
 A directory-password sign-in (§13 decision 47) carries a password and a code to the broker. Neither
 is a device credential, neither is hashed into `credential_sha256` or any other field, and the
 record of a sign-in names its principal once one is known, never the name as typed: a name that maps
@@ -12957,10 +12980,11 @@ Beyond those already listed in the design document's §14:
   received, including case and any pipe or abbreviation the normalizer rewrote.
 - **No credential material**: a log dump over the full corpus — ASCII, PAP, CHAP, and enable
   — contains no token, password, challenge, or response, and `credential_sha256` matches the
-  hash bound by the receipt. A `mint` record carries `token_sha256` and never the token; the
+  hash bound by the receipt. A password, at a login or at `enable`, leaves no hash: its record
+  says `credential_unrecognized` (§5.7). A `mint` record carries `token_sha256` and never the token; the
   `redeem` record's `token_sha256` matches it.
-- **Retransmission logs as one retried decision**, correlated by `credential_sha256`, not as
-  two independent decisions.
+- **A token's retransmission logs as one retried decision**, correlated by `credential_sha256`, not
+  as two independent decisions. A refused password's is not correlated (§5.7).
 - **Enable attribution**: an `escalate` record on a `$enab{level}$` platform names the
   principal from login context, never `$enab15$`.
 - **Reason codes are closed**: every denial in the corpus carries a reason from the table, and
@@ -14021,7 +14045,8 @@ than a platform family, except where the row's own *Unmeasured* paragraph says o
   **NX-OS and IOS-XE, re-measured 2026-09-23, and the N9Kv result corrects this entry.** It used
   to say NX-OS and IOS-XE "make it five images with 138 characters intact". The N9Kv note it
   cited said 64 at the time, and neither was right: the new sweep (30 to 1024, by
-  `credential_sha256` on the refusal rather than by seeded tokens; `tests/lab/l8_test.go`) puts
+  `credential_sha256` on the refusal rather than by seeded tokens; `tests/lab/l8_test.go`, which
+  can't measure a port49d that no longer logs that hash, §5.7) puts
   the Nexus 9300v 10.4(2)F boundary at **127 characters intact, 128 not sent at all**. From 128
   up the device never asks port49, and what the operator sees is byte-for-byte what a wrong
   password produces:

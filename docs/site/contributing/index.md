@@ -45,8 +45,9 @@ once per clone. Never bypass a finding with `--no-verify`; fix it.
 - **Reason codes are a closed list.** A decision's `reason` comes from the table in
   [spec §5.7](https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md)
   and `internal/decision/reasons.go`. To add one, add it to the spec table first.
-- **The log never holds a secret.** No token, password, challenge or response, ever. A credential appears
-  only as `credential_sha256`, and a body that has not been validated is never logged.
+- **The log never holds a secret.** No token, password, challenge or response, ever. A port49 token
+  appears only as `credential_sha256`. Never log a hash of anything else a person typed: a password can be
+  guessed from it. A body that has not been validated is never logged.
 - **No device identity in a metric label.**
 
 ## The lab register
