@@ -67,6 +67,10 @@ const (
 	// selects nothing there. A warning, not a failure, since a device may be
 	// pinned before it is onboarded (spec §10).
 	FindingPinAbsent = "pin_absent"
+	// FindingScopeValueAbsent is a scope matching a value of another attribute
+	// that no device in the inventory has. A warning, since a site may be
+	// written down before its devices arrive (spec §12).
+	FindingScopeValueAbsent = "scope_value_absent"
 	// FindingWorkloadNoUsername is a subject of spiffe:// identities alone with
 	// no username:. The offline tools accept it, not knowing whether the
 	// deployment maps workloads to directory entries; a broker without that
@@ -235,6 +239,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			}
 		}
 	}
+	out = append(out, p.AbsentScopeValues(false)...)
 	for _, f := range p.indistinctCeilings() {
 		add(FindingCeilingIndistinct, "%s", f)
 	}

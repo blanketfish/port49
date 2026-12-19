@@ -84,6 +84,17 @@ func asksAPerson(pol *policy.Policy, now time.Time) bool {
 	return false
 }
 
+// absentScopeLines is one line per scope that delivers a deny and matches a value no device has, for check-config
+// alone: a site prepared before its devices arrive would repeat it at every start and reload.
+func absentScopeLines(pol *policy.Policy) []startLine {
+	var out []string
+	redact := pol.Redactions() // as policyLines does: a line quotes the policy's own text
+	for _, f := range pol.AbsentScopeValues(true) {
+		out = append(out, platform.RedactQuoted(redact, "policy: "+f.Kind+": "+f.Message))
+	}
+	return faults(out)
+}
+
 // platformWarnings is one line per platform in the inventory that port49 has no adapter for, with its count of
 // devices and no device's name.
 func platformWarnings(cfg config.Config, pol *policy.Policy) []string {

@@ -36,6 +36,28 @@ A scope selects devices by inventory attribute. `match: {site: [dc1, dc2], role:
 A version key takes a comparison, such as `os_version: {lt: "4.31.2F"}`. The comparison orders vendor version strings
 token by token, not as semver.
 
+### A value no device has
+
+A misspelled value selects nothing. In a scope that gives access you notice, because nobody gets in. In a scope that
+delivers a deny nobody notices, and the deny does not apply. So `port49 policy test` compares each scope with the
+inventory:
+
+```text
+report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no device in this inventory has it. The scope delivers a deny, which doesn't apply there. Check the spelling. Values that devices have: amsterdam, dublin.
+```
+
+1. Compare the value with the list at the end of the line. It names up to ten, the nearest spellings first.
+2. If the value is misspelled, correct it in the policy.
+3. If it is right, look at the devices in your source of truth. The site may have no devices yet, or the last
+   sync [left out](inventory.md#left-out-devices) or held back a device that has the value. The line goes away when the
+   inventory has the device.
+
+The report does not fail the run. `port49d check-config` and `port49-broker check-config` print the same line as a
+warning, for scopes that deliver a deny. A start and a reload do not print it.
+
+Each value in a list is compared, and so is an `re:` pattern. A comparison such as `lt` is not. A device name that is not
+in the inventory is reported as `pin_absent`.
+
 ### `on_missing`
 
 Sometimes the inventory cannot describe a device: the sync dropped its `os_version`, or its version string cannot be
