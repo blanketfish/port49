@@ -430,18 +430,30 @@ var (
 	l101Typed = regexp.MustCompile(`UI_|(?i)\bcommand\b`)
 )
 
-// l101Device is what the device said, for the note: without the lines that
-// quote a typed command, and with Junos's encrypted forms ($9$, $6$ and the
-// like) masked. scrub masks the rest.
-func l101Device(lines []string, scrub func(string) string) []string {
+// l101Masked is what the device said, for the note: without empty lines, and
+// with Junos's encrypted forms ($9$, $6$ and the like) masked. scrub masks the rest.
+func l101Masked(lines []string, scrub func(string) string) []string {
 	var out []string
 	for _, ln := range lines {
-		if ln = strings.TrimRight(ln, " \r"); strings.TrimSpace(ln) == "" || l101Typed.MatchString(ln) {
-			continue
+		if ln = strings.TrimRight(ln, " \r"); strings.TrimSpace(ln) != "" {
+			out = append(out, scrub(l101Hash.ReplaceAllString(ln, "<HASH>")))
 		}
-		out = append(out, scrub(l101Hash.ReplaceAllString(ln, "<HASH>")))
 	}
 	return out
+}
+
+// l101Device is l101Masked for lines of the device's log: those that quote a
+// typed command are left out, and withheld says how many. It isn't for a
+// command's answer, because a refusal has the word "command" in it too.
+func l101Device(lines []string, scrub func(string) string) (kept []string, withheld int) {
+	for _, ln := range lines {
+		if l101Typed.MatchString(ln) {
+			withheld++
+			continue
+		}
+		kept = append(kept, ln)
+	}
+	return l101Masked(kept, scrub), withheld
 }
 
 // l101NewLines is the lines of after that before lacks, in order.

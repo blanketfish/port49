@@ -365,8 +365,10 @@ func (r *l101Run) keepDeviceLog(step string, before []string, err error) {
 		r.deviceLog = append(r.deviceLog, step+": the log was not read: "+r.scrub(oneLine(err.Error())))
 		return
 	}
-	lines := l101Device(l101NewLines(before, after), r.scrub)
-	if len(lines) == 0 {
+	lines, withheld := l101Device(l101NewLines(before, after), r.scrub)
+	if withheld > 0 {
+		r.deviceLog = append(r.deviceLog, fmt.Sprintf("%s: lines withheld because they quote a typed command: %d", step, withheld))
+	} else if len(lines) == 0 {
 		r.deviceLog = append(r.deviceLog, step+": the device logged no line about these logins")
 	}
 	for _, ln := range lines {
@@ -519,20 +521,27 @@ func (r *l101Run) rollback() error {
 		}
 		shown = append(shown, out)
 	}
-	// The command the page names, as a person types it. Its answer is kept, not judged.
+	// The command the page names, as a person types it. A refusal is a result too, so it
+	// goes into the note and the step goes on.
 	const compare = "show system rollback compare 2 0"
 	out, err := r.ask(r.bg, compare+" | no-more", false)
 	if err != nil {
 		return err
 	}
 	var said []string
-	for _, ln := range strings.Split(out, "\n") {
-		if !strings.Contains(ln, compare) && !strings.HasPrefix(strings.TrimSpace(ln), r.bg.prompt+"> ") {
+	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", "\n"), "\n") {
+		if !strings.Contains(ln, compare) && !strings.HasPrefix(strings.TrimSpace(ln), r.bg.prompt+">") {
 			said = append(said, ln)
 		}
 	}
 	r.compare = append([]string{"After `commit confirmed 10` and the confirming `commit`, break-glass typed `" + compare + "`:", "", "```"},
-		append(l101Device(said, r.scrub), "```")...)
+		append(l101Masked(said, r.scrub), "```")...)
+	switch {
+	case l101Refusal.MatchString(strings.ReplaceAll(out, "\r", "\n")):
+		r.compare = append(r.compare, "", "The device refused that command.")
+	case len(l101Masked(said, r.scrub)) == 0:
+		r.compare = append(r.compare, "", "The device showed nothing for it.")
+	}
 	n := l101RollbackWithout(shown)
 	if n == 0 {
 		return errors.New("none of rollback 1 to 5 holds the old classes alone")

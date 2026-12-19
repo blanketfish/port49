@@ -53,10 +53,12 @@ type l101Junos struct {
 	cuts            int    // logins cut off for want of a template user
 	logged          []string
 	logsNothing     bool
-	cutOnce         bool // only the first such login is cut off, the rest are refused
-	noRemoteRefuses bool // such logins are refused in SSH's words
-	staysCut        bool // logins stay cut off when the remote user is back
-	dieAt           int  // port49d's start number this ends the test
+	logsTyped       bool   // the device's log holds typed commands and nothing else
+	compareSays     string // the answer to the compare command, if not the usual one
+	cutOnce         bool   // only the first such login is cut off, the rest are refused
+	noRemoteRefuses bool   // such logins are refused in SSH's words
+	staysCut        bool   // logins stay cut off when the remote user is back
+	dieAt           int    // port49d's start number this ends the test
 	starts          int
 }
 
@@ -192,6 +194,8 @@ func (s *l101Session) line(cmd string, once bool) {
 		}
 	case base == "show log messages":
 		s.say(j.logged...)
+	case base == "show system rollback compare 2 0" && s.j.compareSays != "":
+		s.say(strings.Split(s.j.compareSays, "\n")...)
 	case base == "show system rollback compare 2 0":
 		s.say("[edit system login user remote]", "-    class p49-l101-old;", "+    class p49-remote;", "[edit system]",
 			`-  x "$9$abcDEF"; ## SECRET-DATA`, `+  y "$6$salt$hash";`)
@@ -378,7 +382,10 @@ func (j *l101Junos) login(user, _ string) (*cliConn, error) {
 	}
 	if s.class, s.perms = j.classOf(template); s.class == "" {
 		j.cuts++
-		if !j.logsNothing {
+		switch {
+		case j.logsTyped:
+			j.logged = append(j.logged, fmt.Sprintf("Dec 19 05:55:%02d  srx1 mgd[7]: User 'x', command 'show version'", j.cuts))
+		case !j.logsNothing:
 			j.logged = append(j.logged, fmt.Sprintf("Dec 19 05:55:%02d  srx1 sshd[42]: no template user remote for %s", j.cuts, user),
 				fmt.Sprintf("Dec 19 05:55:%02d  srx1 sshd[42]: password x for %s", j.cuts, user))
 		}
@@ -777,6 +784,22 @@ func TestL101FakeASilentDeviceLogIsSaid(t *testing.T) {
 	}
 }
 
+func TestL101FakeSaysHowManyLogLinesAreWithheld(t *testing.T) {
+	r, j := newL101Fake(t)
+	j.logsTyped = true
+	pick, err := l101Pick("T2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l101WalkSteps(r, pick, "x")
+	if got := strings.Join(r.deviceLog, "\n"); got != fmt.Sprintf("T2: lines withheld because they quote a typed command: %d", j.cuts) || j.cuts == 0 {
+		t.Error(got)
+	}
+	if row := l101Row(r.rows, "T2", l101RO); !strings.Contains(row, "| "+l101Cut+" |") {
+		t.Error(row)
+	}
+}
+
 // The compare command the page names is typed after the confirming commit, and its answer is masked.
 func TestL101FakeKeepsTheCompareAnswerMasked(t *testing.T) {
 	r, _ := newL101Fake(t)
@@ -794,5 +817,28 @@ func TestL101FakeKeepsTheCompareAnswerMasked(t *testing.T) {
 	}
 	if strings.Contains(text, "abcDEF") || strings.Contains(text, "salt") {
 		t.Errorf("an encrypted value is in the note:\n%s", text)
+	}
+}
+
+// A refused or empty answer to the compare command is in the note in the device's words and in ours.
+func TestL101FakeSaysThatTheCompareWasRefused(t *testing.T) {
+	for _, c := range []struct{ says, want string }{
+		{"unknown command.", "unknown command.\n```\n\nThe device refused that command."},
+		{"         ^\nsyntax error, expecting <command>.", "syntax error, expecting <command>.\n```\n\nThe device refused that command."},
+		{" ", "```\n```\n\nThe device showed nothing for it."},
+	} {
+		r, j := newL101Fake(t)
+		j.compareSays = c.says
+		pick, err := l101Pick("W2a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		l101WalkSteps(r, pick, "x")
+		if r.stoppedAt != "" {
+			t.Fatal(r.stoppedAt)
+		}
+		if _, text := r.noteText(); !strings.Contains(text, c.want) {
+			t.Errorf("%q: the note lacks %q:\n%s", c.says, c.want, text)
+		}
 	}
 }
