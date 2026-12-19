@@ -4140,7 +4140,8 @@ be locked out. When the diff passes and no reply is too long, have the copy revi
 3. <strong>Print the classes.</strong> On the workstation, with your <code>port49d.yaml</code>:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span><span class="nb">export</span><span class="w"> </span>--classes<span class="w"> </span>--config<span class="w"> </span>port49d.yaml<span class="w"> </span>--policy<span class="w"> </span>copy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>juniper_junos
 </code></pre></div>
-<p>It prints <code>set</code> and <code>delete</code> lines for the class <code>p49-remote</code>, the user <code>remote</code> and <code>strict-authorization</code>.
+<p>It prints <code>set</code> and <code>delete</code> lines for the class <code>p49-remote</code>, the user <code>remote</code> and <code>strict-authorization</code>. Copy only
+these lines. The explanation printed with them is for you, not for the device.
 4. <strong>Try the classes on every Junos device without committing.</strong> In the session you kept open, type <code>configure exclusive</code>
    and <code>load set terminal</code>, paste the lines and end with Ctrl-D. <code>commit check</code> must say <code>configuration check succeeds</code>.
    Then type <code>rollback 0</code> and <code>exit</code>, so that nobody commits the lines by accident. Nothing has changed for anyone yet.

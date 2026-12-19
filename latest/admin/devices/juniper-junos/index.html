@@ -3785,7 +3785,9 @@
 <h1 id="juniper-junos">Juniper Junos<a class="headerlink" href="#juniper-junos" title="Permanent link">&para;</a></h1>
 <p>Set <code>authentication-order tacplus</code> alone, as the reference file does, so that no local password sits behind port49 (what listing <code>password</code> after it does is boxed under Unmeasured). While port49 answers ERROR, the ERROR is final and <a href="../../../concepts/#glossary">break-glass</a> (the device's local login) waits until port49d closes its listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md">L4-error-juniper_vjunos-router.md</a>). The platforms are vJunos-router, vSRX and SRX hardware. The lab measured nothing on hardware: what is unmeasured on SRX and on hardware is boxed under Unmeasured.</p>
 <h2 id="reference-configuration">Reference configuration<a class="headerlink" href="#reference-configuration" title="Permanent link">&para;</a></h2>
-<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set"><code>juniper_junos.set</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set"><code>juniper_junos-tls.set</code></a> (RFC 9887, Junos 26.2R1 or later on routing and switching platforms) with <code>load set terminal</code>. The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the break-glass account's password by hand: no file holds one. The lines that matter, quoted from the files:</p>
+<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set"><code>juniper_junos.set</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set"><code>juniper_junos-tls.set</code></a> (RFC 9887, Junos 26.2R1 or later on routing and switching platforms) with <code>load set terminal</code>. The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the break-glass account's password by hand: no file holds one.</p>
+<p>Junos answers <code>unknown command: #</code> to every comment line in the file. That is harmless, and the other lines are loaded. The lab tried it with the file for port 49 on vSRX 21.4R3.15 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-comments-juniper_vsrx.md">L88-comments-juniper_vsrx.md</a>). After any other error, type <code>rollback 0</code> and find the cause before you commit.</p>
+<p>The lines that matter, quoted from the files:</p>
 <div class="highlight"><pre><span></span><code>delete system authentication-order
 set system authentication-order tacplus
 set system tacplus-server &lt;PORT49_1&gt; secret "&lt;KEY&gt;"
@@ -3799,7 +3801,7 @@ set system tacplus-server &lt;PORT49_1&gt; tls trusted-ca-group port49
 set system tacplus-server &lt;PORT49_1&gt; tls mutual-authentication certificate-id &lt;CERT_ID&gt;
 set system tacplus-server &lt;PORT49_1&gt; single-connection
 </code></pre></div>
-<p>The login classes and the remote template user are not in the files. They come from your policy: run <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes --config port49d.yaml juniper_junos</code></a> and load its output after the reference file. Each class's <code>idle-timeout</code> is the least ceiling of the sessions landing in it.</p>
+<p>The login classes and the remote template user are not in the files. They come from your policy: run <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes --config port49d.yaml juniper_junos</code></a> and load its <code>set</code> and <code>delete</code> lines after the reference file. Each class's <code>idle-timeout</code> is the least ceiling of the sessions landing in it.</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <ul>
 <li>With port49d stopped, break-glass logs in in 20 to 40 ms; with port49d's listeners closed it logs in and runs a command in 160 to 190 ms. Junos asks port49 for no command authorization either way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a>).</li>
@@ -4599,6 +4601,13 @@ set system tacplus-server &lt;PORT49_1&gt; single-connection
 <td>vJunos-router 26.2R1.7</td>
 <td>2026-10-21</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l88">L88 (closed)</a></td>
+<td>juniper_vsrx</td>
+<td>vSRX3 21.4R3.15</td>
+<td>2026-12-19</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-comments-juniper_vsrx.md">L88-comments-juniper_vsrx.md</a></td>
 </tr>
 <tr>
 <td><a href="../../../reference/lab-register/#l88">L88 (closed)</a></td>
