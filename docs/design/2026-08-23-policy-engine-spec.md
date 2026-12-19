@@ -2828,22 +2828,26 @@ an `enable` carries either `credential_sha256` or `credential_unrecognized: true
   challenge can test guesses against a hash of the three, so it is written only once a token or a
   receipt is found for the response.
 - The marker says nothing more: no keyed hash, and no length.
-- No receipt is looked up for a password. A receipt's key holds the hash, and etcd writes the key
-  of a slow request to its own log. The read is still made, under a key with nothing typed in it,
-  because it also asks whether the store answers: the device gets `ERROR` for a password exactly
-  when it did before, and can go on to its local accounts. The table below holds for PAP and ASCII.
+- The receipt read for a password is made under a key with nothing typed in it: no username, and a
+  hash of zeros. A receipt's own key holds the hash, and etcd writes the key of a slow request to
+  its own log. The read can find nothing, and it is kept because it also asks whether the store
+  answers: after `ERROR` a device can go on to its local accounts, after `FAIL` it refuses the
+  person. The table below holds at a login and at `enable`.
 - A CHAP exchange is still looked up by its hash, so that hash does reach etcd as a key.
 
 | The session store | What a password that is no token gets |
 |---|---|
-| answers both reads (healthy; out of space, since a password needs no write; the memory store) | `FAIL`, `token_not_found` |
-| does not answer either one of the two reads, or not within `call_timeout` | `ERROR`, `store_unavailable` |
+| answers both reads: healthy, or the memory store | `FAIL`, `token_not_found` |
+| is out of space. It still answers reads, and a password needs no write. This is what port49d does, not a goal | `FAIL`, `token_not_found` |
+| fails one of the two reads, or does not answer it within `call_timeout` | `ERROR`, `store_unavailable` |
+| refuses port49d's role the receipts or the tokens | `ERROR`, `store_unavailable` |
 | answers, but the two reads take longer than `packet_deadline` together | `ERROR`, `store_unavailable` |
 | is not asked: the token pool's circuit is open, or no slot came free | `ERROR`, `store_unavailable` |
 | answers, and only a separate directory store is down | `FAIL`, `token_not_found`: a login does not ask it |
 | was restored and its witness can't be read (decision 56) | `ERROR`, `store_unavailable` |
 
-One password is still hashed: one of exactly 30 letters and digits, which has a token's form.
+One password is still hashed: one of exactly 30 letters and digits, which has a token's form. A
+generated one can't be guessed from its hash; one a person made up may be.
 
 A retransmission of a refused password is therefore not recognizable as one. Its records agree in
 device, `session.username`, `session.port` and `session.rem_addr`, as those of a person who typed

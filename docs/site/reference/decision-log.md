@@ -275,9 +275,9 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
 
-`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. Put a symbol in your break-glass password, or make it longer than that.
+`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
 
-**If you ran a build of `main` from before this change (December 2026):** its logs can hold the hash of your break-glass password. Treat those logs as secret, also in every system they were sent to, and change that password.
+**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.
 
 **A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so it writes it to `session.username`, in lower case and without a `DOMAIN\` prefix or an `@suffix`. If that happens:
 
