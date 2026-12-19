@@ -310,7 +310,7 @@ func TestL100NXCellsFAndStopsOnAFakeNX(t *testing.T) {
 		t.Fatalf("the stop did not run: %+v", s)
 	}
 	got := strings.Join(s.Facts, "; ")
-	for _, want := range []string{"port49d up: a new break-glass SSH login was refused", "port49d stopped: a new break-glass SSH login was let in"} {
+	for _, want := range []string{"port49d up: a new break-glass SSH login: no session (port49 recorded", "port49d stopped: a new break-glass SSH login: a session"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the facts lack %q: %s", want, got)
 		}
@@ -377,7 +377,7 @@ func TestL100NXReloadIsProvedByTheUptimeAndTheGap(t *testing.T) {
 	v.nxD(d)
 	o := v.cell100("D")
 	got := strings.Join(o.Facts, "; ")
-	for _, want := range []string{"uptime 2m9s", "SSH authentication stopped answering", "order D: all 4 conditions held"} {
+	for _, want := range []string{"uptime 1s", "SSH authentication stopped answering", "order D: all 4 conditions held"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the facts lack %q: %s", want, got)
 		}
@@ -439,7 +439,7 @@ func TestL100NXStopsAreMeasuredWithPort49dAnsweringERROR(t *testing.T) {
 	v.nxStop("Stop-commands", d, stops["commands"])
 	o := v.cell100("Stop-commands")
 	got := strings.Join(o.Facts, "; ")
-	if !strings.Contains(got, "port49d answering ERROR: a new break-glass SSH login was let in") || !strings.Contains(got, "port49d answering ERROR: break-glass on the console") {
+	if !strings.Contains(got, "port49d answering ERROR: a new break-glass SSH login: try 1, right password: no session") || !strings.Contains(got, "port49d answering ERROR: break-glass on the console: console_unreachable") {
 		t.Errorf("no ERROR survey: %s", got)
 	}
 	if o.Port49d != "answering ERROR" {
@@ -471,5 +471,60 @@ func TestL100NXChooseTheOrder(t *testing.T) {
 	v3.cells = append(v3.cells, l100Obs{ID: "B", Lines: []l98Line{{Verdict: "refused"}}})
 	if order, _, why := v3.l100NXChoose(d, dRaw); order != nil || !strings.Contains(why, "no order passed") {
 		t.Errorf("a refused line in D left an order: %q", why)
+	}
+}
+
+// A switch that is new shows a few minutes of uptime without having restarted: that is not a reload. The uptime before the reload
+// is read and the one after must be smaller than it.
+func TestL100NXReloadIsNotProvedByAnUptimeUnderThirtyMinutes(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.noRestart = true
+	r.startUp = "0 day(s), 0 hour(s), 14 minute(s), 0 second(s)"
+	d, _ := l100NXOrderD(v.lines)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	v.nxD(d)
+	got := strings.Join(v.cell100("D").Facts, "; ")
+	if !strings.Contains(got, "cannot be shown to have restarted") || strings.Contains(got, "after the reload (uptime") {
+		t.Errorf("a 14 minute uptime with no restart was taken for a reload: %s", got)
+	}
+}
+
+// With no uptime to compare with, no reload is made.
+func TestL100NXReloadIsNotMadeWithoutAnUptimeToCompare(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	r.startUp = "unreadable"
+	d, _ := l100NXOrderD(v.lines)
+	v.l.simConsole = func() (*cliConn, error) { return nil, io.ErrClosedPipe }
+	v.nxD(d)
+	got := strings.Join(v.cell100("D").Facts, "; ")
+	if !strings.Contains(got, "could not be proved and was not made") || r.reloaded {
+		t.Errorf("reloaded=%v %s", r.reloaded, got)
+	}
+}
+
+// NX-OS's serial console is read by its own prompts (`nx1 login:`, `Password:`, `nx1#`), the login is proved, and a command typed
+// there is recorded by port49 with rem_addr console when port49 is asked.
+func TestL100NXConsoleStepOnAFakeNXConsole(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	withFakeConsole(t, v, r)
+	o := &l100Obs{Port49d: "stopped"}
+	r.port49d = "stopped"
+	if got := v.consoleStep(o, "console", false, l100Probe); got != "session" {
+		t.Fatalf("the console result: %q (%+v)", got, o.Steps)
+	}
+	if st := v.stepNamed(o, "console: logout"); st == nil || !st.Answered {
+		t.Errorf("no proved logout: %+v", st)
+	}
+	if v.conUnproved {
+		t.Error("a proved logout left the console unproved")
+	}
+}
+
+func TestL100NXConsoleKindsReadNXOSPrompts(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	for text, want := range map[string]string{"\r\nnx1 login: ": "username", "Password: ": "password", "\r\nnx1# ": "prompt", "\r\nnx1(config)# ": "config", "nx1(config-if)#": "config"} {
+		if got := v.l100ConsoleKind(text); got != want {
+			t.Errorf("%q read as %q, want %q", text, got, want)
+		}
 	}
 }

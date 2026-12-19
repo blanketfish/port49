@@ -44,13 +44,14 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
-	wrongSendsExec bool // on ERROR over SSH the router sends the exec request after a wrong password too
-	conEcho        bool // the console echoes what is typed at its prompts, whole and broken over two lines
-	console        bool // records say the session came from the console
-	down           bool // the switch is reloading and answers nothing
-	reloaded       bool // the switch has been reloaded once
-	noRestart      bool // a reload that changes nothing: the uptime goes on
-	saveSilent     bool // NX-OS: the save is never answered
+	wrongSendsExec bool   // on ERROR over SSH the router sends the exec request after a wrong password too
+	conEcho        bool   // the console echoes what is typed at its prompts, whole and broken over two lines
+	console        bool   // records say the session came from the console
+	down           bool   // the switch is reloading and answers nothing
+	reloaded       bool   // the switch has been reloaded once
+	startUp        string // NX-OS: the uptime shown before a reload ("0 day(s), 0 hour(s), 14 minute(s), 0 second(s)")
+	noRestart      bool   // a reload that changes nothing: the uptime goes on
+	saveSilent     bool   // NX-OS: the save is never answered
 	// refuseLine makes a configuration line that holds it a syntax error; failCommit makes every commit fail; unchecked leaves a
 	// session that was opened before the lists were in unchecked by port49 (the question A-undo asks); loginDelay makes a login slow.
 	refuseLine string
@@ -346,8 +347,11 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 		s.reply()
 	case t == "show version" && r.nx:
 		up := "Kernel uptime is 3 day(s), 4 hour(s), 5 minute(s), 6 second(s)"
+		if r.startUp != "" {
+			up = "Kernel uptime is " + r.startUp
+		}
 		if r.reloaded && !r.noRestart {
-			up = "Kernel uptime is 0 day(s), 0 hour(s), 2 minute(s), 9 second(s)"
+			up = "Kernel uptime is 0 day(s), 0 hour(s), 0 minute(s), 1 second(s)"
 		}
 		s.reply("Cisco Nexus Operating System (NX-OS) Software", up)
 	case t == "show version":

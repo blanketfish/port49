@@ -216,7 +216,7 @@ func (v *l100Env) nxA() {
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
 	}
-	o.Facts = append(o.Facts, "break-glass on the console: "+v.consoleStep(o, "after the file, router in the inventory", true, l100Probe))
+	o.Facts = append(o.Facts, "break-glass on the console: "+v.consoleStep(o, "after the file, router in the inventory", false, l100Probe))
 	v.finishCell(c, o)
 }
 
@@ -380,8 +380,9 @@ var (
 	l100ReloadUp     = 20 * time.Minute
 	l100ReloadPoll   = 5 * time.Second
 	l100ReloadSettle = 60 * time.Second // SSH answers before the AAA lists are loaded
-	// l100ReloadFresh is the longest uptime that counts as "the switch started again".
-	l100ReloadFresh = 30 * time.Minute
+	// l100ReloadSlack is how much longer than the time since `reload` was typed an uptime may be and still count as a restart
+	// (the uptime counts from a moment before the reload was typed, or from the kernel start).
+	l100ReloadSlack = 2 * time.Minute
 	// l100Serves says whether the switch is serving SSH authentication: a break-glass login worked, or authentication ran to a
 	// rejection. An open TCP port proves nothing, since the container forwards port 22 from its start. A test replaces it.
 	l100Serves = func(v *l100Env) bool {
@@ -424,6 +425,13 @@ func (v *l100Env) reloadCheck(o *l100Obs) string {
 		return "no break-glass session with port49d stopped to type `reload` in: " + v.x.say(err.Error()) + "; the claim stays \"saved\""
 	}
 	defer pc.Close()
+	// The uptime before the reload is what the one after is compared with: a switch that is new may show a few minutes without
+	// having restarted.
+	pre := v.say(pc, o, "before the reload: show version", l100Probe, 60*time.Second)
+	before, okBefore := l100Uptime(pre.Said)
+	if !okBefore {
+		return "the uptime before the reload could not be read from `show version`, so a reload could not be proved and was not made: the claim stays \"saved\""
+	}
 	from := len(pc.transcript())
 	if pc.send("reload") != nil {
 		return "the reload could not be typed: the session was closed; the claim stays \"saved\""
@@ -440,6 +448,7 @@ func (v *l100Env) reloadCheck(o *l100Obs) string {
 	if c := v.answerReload(pc, strings.Contains(seg, "(yes/no)")); c != nil {
 		return c.Error()
 	}
+	typed := time.Now()
 	// Down, then up.
 	sawDown := false
 	end := time.Now().Add(l100ReloadDown)
@@ -472,15 +481,16 @@ func (v *l100Env) reloadCheck(o *l100Obs) string {
 	}
 	ver := v.say(nc, o, "after the reload: show version", l100Probe, 60*time.Second)
 	up2, ok := l100Uptime(ver.Said)
-	if !ok || up2 > l100ReloadFresh {
+	since := time.Since(typed)
+	if !ok || up2 >= before || up2 > since+l100ReloadSlack {
 		nc.Close()
 		why := "its uptime could not be read"
 		if ok {
-			why = "its uptime is " + up2.Round(time.Second).String() + ", not a fresh start"
+			why = "its uptime is " + up2.Round(time.Second).String() + " after " + since.Round(time.Second).String() + " since `reload` was typed, and was " + before.Round(time.Second).String() + " before it"
 		}
 		return downFact + "; the switch cannot be shown to have restarted (" + why + "): the claim stays \"saved\""
 	}
-	read := "after the reload (uptime " + up2.Round(time.Second).String() + "; " + downFact + "), with port49d stopped, break-glass read the config: " + v.readConfig(nc, o, "read back after the reload")
+	read := "after the reload (uptime " + up2.Round(time.Second).String() + ", it was " + before.Round(time.Second).String() + " before; " + downFact + "), with port49d stopped, break-glass read the config: " + v.readConfig(nc, o, "read back after the reload")
 	nc.Close()
 	if _, _, err := v.restartDaemon(); err != nil {
 		return read + "; port49d could not be started again: " + v.x.say(err.Error())
@@ -547,7 +557,8 @@ func (v *l100Env) nxF(dRaw []string) {
 
 // nxStop is a paste in order D that stopped after n lines, and what can be done at that place: a new break-glass login over SSH
 // and on the console with port49d up, stopped and answering ERROR (the lab's fault switch), a port49 user, and (at the login
-// list) that a new break-glass SSH login is refused while the pasting session goes on.
+// list) whether a new break-glass SSH login gets a session while the pasting session goes on. The console's login list is local,
+// so port49 never sees that login; the record of the command typed there is what tells.
 func (v *l100Env) nxStop(id string, d []string, n int) {
 	c, o := v.begin(id, true, true)
 	if c == nil {
@@ -565,15 +576,7 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 	v.linesFact(o)
 	st := v.say(c, o, "the pasting session goes on", l100Probe, 60*time.Second)
 	o.Facts = append(o.Facts, "the pasting session, a command after the stop: "+v.stepVerdict(st)+map[bool]string{true: " (port49 recorded a denial)"}[st.denied()])
-	if nc, err := v.open(); err == nil {
-		v.say(nc, o, "port49d up: a new break-glass login over SSH", l100Probe, 60*time.Second)
-		nc.Close()
-		o.Facts = append(o.Facts, "port49d up: a new break-glass SSH login was let in")
-	} else {
-		o.Steps = append(o.Steps, l100Step{Label: "port49d up: a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
-		o.Facts = append(o.Facts, "port49d up: a new break-glass SSH login was refused")
-	}
-	o.Facts = append(o.Facts, "port49d up: break-glass on the console: "+v.consoleStep(o, "port49d up", true, l100Probe))
+	v.stopSurvey(o, "port49d up")
 	if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
 		v.say(pc, o, "port49d up: port49 user ("+user+")", l100Probe, 60*time.Second)
 		pc.Close()
@@ -595,15 +598,32 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 	v.finishCell(c, o)
 }
 
-// stopSurvey is a new break-glass SSH login and the console login, with port49d in the state the label names.
+// stopSurvey is a new break-glass SSH login and the console login, with port49d in the state the label names. With the fault on,
+// the SSH login counts only with its own `store_unavailable` record. "No session" is what a login that got none is called; it
+// says whether port49 recorded a denial, since a timeout is not a refusal.
 func (v *l100Env) stopSurvey(o *l100Obs, label string) {
-	if nc, err := v.open(); err == nil {
-		v.say(nc, o, label+": a new break-glass login over SSH", l100Probe, 60*time.Second)
-		nc.Close()
-		o.Facts = append(o.Facts, label+": a new break-glass SSH login was let in")
+	if strings.HasSuffix(label, "ERROR") {
+		o.Facts = append(o.Facts, label+": a new break-glass SSH login: "+v.sshOnError(o))
 	} else {
-		o.Steps = append(o.Steps, l100Step{Label: label + ": a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error())})
-		o.Facts = append(o.Facts, label+": a new break-glass SSH login was refused")
+		off := v.l.mark()
+		nc, err := v.open()
+		var recs []string
+		if o.Port49d != "stopped" {
+			time.Sleep(l98Settle)
+			recs = v.l100Records(off)
+		}
+		if err == nil {
+			v.say(nc, o, label+": a new break-glass login over SSH", l100Probe, 60*time.Second)
+			nc.Close()
+			o.Facts = append(o.Facts, label+": a new break-glass SSH login: a session")
+		} else {
+			o.Steps = append(o.Steps, l100Step{Label: label + ": a new break-glass login over SSH", Said: "no session: " + v.x.say(err.Error()), Records: recs})
+			denial := "port49 recorded nothing"
+			if len(recs) > 0 {
+				denial = "port49 recorded " + strings.Join(recs, ", ")
+			}
+			o.Facts = append(o.Facts, label+": a new break-glass SSH login: no session ("+denial+")")
+		}
 	}
 	o.Facts = append(o.Facts, label+": break-glass on the console: "+v.consoleStep(o, label, false, l100Probe))
 }
@@ -686,8 +706,9 @@ func (v *l100Env) l100NXChoose(d, dRaw []string) (order, rawOrder []string, why 
 
 func (v *l100Env) finish100nx() {
 	v.noteCells()
+	defer v.checkNoSecrets()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
-	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`; the stops are in order D (after the login list, after `commands`, after `config-commands`). Each stop is also measured with port49d answering ERROR, by the lab's fault switch.")
+	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`. The stops are after the login list, after `commands` and after `config-commands`; each is also measured with port49d answering ERROR, by the lab's fault switch. The NX-OS console's login list is local, so port49 never sees a console login: the record of the command typed there tells.")
 	if v.orderFact != "" {
 		v.n.fact(v.orderFact + ".")
 	}

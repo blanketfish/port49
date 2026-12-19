@@ -139,6 +139,21 @@ func (v *l100Env) l100ConsoleKind(tail string) string {
 			break
 		}
 	}
+	if v.fam == "nxos" {
+		// NX-OS's console is a serial line: `nx1 login:`, `Password:`, then `nx1#` or `nx1(config)#`.
+		switch {
+		case strings.HasSuffix(last, "login:"):
+			return "username"
+		case strings.HasSuffix(last, "assword:"):
+			return "password"
+		case l100NXPrompt(v.node).MatchString(last):
+			if strings.Contains(last, "(config") {
+				return "config"
+			}
+			return "prompt"
+		}
+		return ""
+	}
 	switch {
 	case strings.HasSuffix(last, "Username:"):
 		return "username"

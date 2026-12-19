@@ -51,6 +51,38 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 				h := len(line) / 2
 				out.Write([]byte("\r\n" + line + "\r\n" + line[:h] + "\r\n" + line[h:]))
 			}
+			if r.nx {
+				// NX-OS's serial console: `nx1 login:`, a login list that is local (port49 sees nothing of it), `exit` back to `login:`.
+				switch state {
+				case "idle", "return":
+					out.Write([]byte("\r\n" + r.node + " login: "))
+					state = "user"
+				case "user":
+					user = line
+					out.Write([]byte("\r\nPassword: "))
+					state = "pass"
+				case "pass":
+					if user == breakglassUser && line == breakglassPassword {
+						sess = &fakeXRSess{r: r, user: user, console: true, mode: "exec", out: out}
+						out.Write([]byte("\r\n" + sess.prompt()))
+						state = "session"
+					} else {
+						out.Write([]byte("\r\nLogin incorrect\r\n\r\n" + r.node + " login: "))
+						state = "user"
+					}
+				case "session":
+					if line == "exit" && sess.mode == "exec" {
+						out.Write([]byte("exit\r\n\r\n" + r.node + " login: "))
+						state = "user"
+					} else {
+						r.console = true
+						sess.handle(line)
+						r.console = false
+					}
+				}
+				r.mu.Unlock()
+				continue
+			}
 			switch state {
 			case "idle", "return":
 				out.Write([]byte(banner))
