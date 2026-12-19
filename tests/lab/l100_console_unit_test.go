@@ -641,3 +641,64 @@ func TestL100ServerKeyMustBeReadable(t *testing.T) {
 		t.Errorf("the key is not masked: %q", got)
 	}
 }
+
+// The TLS path sets the domain name before it enrols (XR refuses to enrol without one), reads it back, and says in the note that the
+// lab set it; a router that does not keep it stops the run before the enrolment.
+func TestL100TLSSetsTheDomainNameBeforeTheEnrolment(t *testing.T) {
+	v, r := fakeXREnv(t)
+	t.Setenv("PORT49_L88_TLS", "1")
+	l88TLSSplit.Block, l88TLSSplit.Inventory = "\ntls_listener:\n  listen: x\n", "devices:\n  - {name: "+v.node+", platform: cisco_iosxr, addresses: [172.100.100.61]}\n"
+	t.Cleanup(func() { l88TLSSplit.Block, l88TLSSplit.Inventory = "", "" })
+	had := "never called"
+	dir, err := labPrivateSub("l73-" + v.l.p.name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "server.key"), []byte("-----BEGIN PRIVATE KEY-----\n"+l100RandomHex(24)+"\n-----END PRIVATE KEY-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v.enrol = func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		had = "no"
+		for _, ln := range r.running {
+			if strings.TrimSpace(ln) == "domain name "+l100DomainName {
+				had = "yes"
+			}
+		}
+	}
+	if !v.enrolForTLS() {
+		t.Fatalf("halted: %s", v.halted)
+	}
+	if had != "yes" {
+		t.Errorf("the domain name was there at the enrolment: %s", had)
+	}
+	out, _ := v.n.render()
+	if !strings.Contains(out, "the lab set `domain name "+l100DomainName+"` by break-glass") {
+		t.Error("the note does not say the lab set it")
+	}
+	// a router that refuses it halts before the enrolment
+	v2, r2 := fakeXREnv(t)
+	r2.refuseLine = "domain name"
+	called := false
+	v2.enrol = func() { called = true }
+	if v2.enrolForTLS() || called || v2.halted != "domain_name_not_set" {
+		t.Errorf("halted=%q enrolment called=%v", v2.halted, called)
+	}
+}
+
+// The device's last words are in the INVALID message, with keys hidden.
+func TestL73ScreenTailKeepsTheDevicesWordsAndHidesKeys(t *testing.T) {
+	e := &l73Env{}
+	screen := "RP/0/RP0/CPU0:xrd1(config)#crypto ca enroll l73-dev\r\n% Failed to enroll: Domain name is not configured\r\n-----BEGIN RSA PRIVATE KEY-----\r\nAAAABBBBCCCC\r\n-----END RSA PRIVATE KEY-----\r\n"
+	got := e.screenTail(screen)
+	if !strings.Contains(got, "Domain name is not configured") || strings.Contains(got, "AAAABBBBCCCC") || strings.Contains(got, "\n") {
+		t.Errorf("%q", got)
+	}
+	if long := e.screenTail(strings.Repeat("x", 2000)); len(long) > 410 {
+		t.Errorf("%d characters", len(long))
+	}
+}

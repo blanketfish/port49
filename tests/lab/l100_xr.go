@@ -104,6 +104,10 @@ type l100Env struct {
 	consoleError bool
 	// afterFresh, when set, runs once the router of a cell is deployed (TestL100ConsoleTLS enrols it for TLS there); false halts.
 	afterFresh func() bool
+	// fileOrder is for tests only: the NX-OS cells before D paste the file in the order it has, not the old order.
+	fileOrder bool
+	// enrol, when set, plays the TLS enrolment (a test of the order of the steps).
+	enrol func()
 	// orderFact says which file order F and the stops used (NX-OS).
 	orderFact string
 }

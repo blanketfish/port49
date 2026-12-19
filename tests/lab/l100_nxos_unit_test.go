@@ -418,6 +418,7 @@ func TestL100NXCellsB0AndB1SayNothingToRepair(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			v, _ := fakeNXEnv(t)
 			v.lines, _ = l100NXOrderD(v.lines) // every line is accepted in this order
+			v.fileOrder = true
 			if id == "B0" {
 				v.nxB0()
 			} else {
@@ -462,7 +463,7 @@ func TestL100NXChooseTheOrder(t *testing.T) {
 	v2, _ := fakeNXEnv(t)
 	v2.cells = append(v2.cells, l100Obs{ID: "B", Lines: []l98Line{{Verdict: "accepted"}}})
 	order, _, why = v2.l100NXChoose(d, dRaw)
-	if order == nil || !strings.Contains(why, "order it ships") {
+	if order == nil || !strings.Contains(why, "order B pasted") {
 		t.Errorf("B took every line: %q", why)
 	}
 	if c := v2.cell100("D"); c == nil || !strings.HasPrefix(c.Missing, "not_needed") {
@@ -908,4 +909,71 @@ func TestL100NXConsoleListCellOnAFakeNX(t *testing.T) {
 	if helps != 6 {
 		t.Errorf("%d help steps", helps)
 	}
+}
+
+// "The console line acted" is yes only for a session with no redeem record, no only for a refusal with one; any other mix, or no
+// step at all, is "not shown". The fake console always lets break-glass in, so the other two are played here on the steps.
+func TestL100ConsoleLineActedYesNoNotShown(t *testing.T) {
+	for _, tc := range []struct {
+		st   *l100Step
+		want string
+	}{
+		{&l100Step{Said: "session: nx1#"}, "yes"},
+		{&l100Step{Said: "refused: Login incorrect", Records: []string{"redeem deny context_missing [rem_addr \"\", port 3000]"}}, "no"},
+		{&l100Step{Said: "session: nx1#", Records: []string{"redeem deny context_missing"}}, "not shown"},
+		{&l100Step{Said: "refused: Login incorrect"}, "not shown"},
+		{&l100Step{Said: "no_prompt"}, "not shown"},
+		{nil, "not shown"},
+	} {
+		if got := l100ConsoleLineActed(tc.st); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.st, got, tc.want)
+		}
+	}
+}
+
+// Cell L's note ends with the sentence, shows the switch's own `show aaa authentication` before the file (break-glass) and after it
+// (a port49 user), names the port49 user's console step as that, and the cells before D paste the old order.
+func TestL100NXConsoleListCellFacts(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	withFakeConsole(t, v, r)
+	d, _ := l100NXOrderD(v.lines)
+	v.nxConsoleList(d)
+	o := v.cell100("L")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("%+v", o)
+	}
+	if last := o.Facts[len(o.Facts)-1]; !strings.HasPrefix(last, "the console line acted: ") {
+		t.Errorf("the last fact: %s", last)
+	}
+	var labels []string
+	for _, st := range o.Steps {
+		labels = append(labels, st.Label)
+	}
+	all := strings.Join(labels, "\n")
+	for _, w := range []string{"before the file: show aaa authentication (break-glass)", "after the file: show aaa authentication (port49 user ", ": a port49 user on the console"} {
+		if !strings.Contains(all, w) {
+			t.Errorf("no step %q in:\n%s", w, all)
+		}
+	}
+	if strings.Contains(all, "a port49 user: break-glass on the console") {
+		t.Error("the port49 user's step is called break-glass")
+	}
+}
+
+func TestL100OldNXOrderPutsAccountingLastAndCellsBeforeDPasteIt(t *testing.T) {
+	in := []string{"feature tacacs+", "aaa authentication login default group port49 local", "aaa accounting default group port49", "aaa authorization config-commands default group port49 local"}
+	got := l100OldNXOrder(in)
+	if got[2] != in[3] || got[3] != in[2] || len(got) != 4 {
+		t.Errorf("%v", got)
+	}
+	if again := l100OldNXOrder(got); strings.Join(again, "|") != strings.Join(got, "|") {
+		t.Errorf("the old order changed again: %v", again)
+	}
+	v, r := fakeNXEnv(t)
+	v.lines = in
+	v.nxB()
+	if o := v.cell100("B"); o == nil || o.Lines[len(o.Lines)-1].Text != in[2] {
+		t.Errorf("B did not paste the old order: %+v", o)
+	}
+	_ = r
 }

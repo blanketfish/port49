@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // l100Note is the results note of each image L100 runs on.
@@ -87,6 +88,9 @@ func l100StartOn(t *testing.T, test string, tls bool) *l100Env {
 // hours on XRd and 2 to 3 hours on an N9Kv. Run by the lab owner: make lab-l100 PLATFORM=xrd261|nxos106|nxos.
 func TestL100(t *testing.T) {
 	v := l100Start(t, "TestL100")
+	if v.fam == "xr" && os.Getenv("PORT49_L100_LINES") != "" {
+		t.Fatal("INVALID: PORT49_L100_LINES (LINES=1) adds cell L on NX-OS; on XRd the console lines are make lab-l100-console-lines")
+	}
 	tag, err := l100CellsTag(v.fam, os.Getenv("PORT49_L100_CELLS"))
 	if err != nil {
 		t.Fatalf("INVALID: %v", err)
@@ -197,7 +201,15 @@ func TestL100ConsoleTLS(t *testing.T) {
 // enrolForTLS runs after the router is deployed: the router is enrolled (L73's PKI and the trust of its root, as L88 does), then
 // port49d is started again on this run's config, which now holds the RFC 9887 listener and the inventory with the router's TLS entry.
 func (v *l100Env) enrolForTLS() bool {
-	v.enrolTLS()
+	if err := v.setDomainName(); err != nil {
+		v.halt("domain_name_not_set", err)
+		return false
+	}
+	if v.enrol != nil { // a test of the order plays the enrolment
+		v.enrol()
+	} else {
+		v.enrolTLS()
+	}
 	// L88's sentences about its own cells do not belong in this note; the enrolment sentence stays.
 	v.n.facts = l100DropL88Facts(v.n.facts)
 	// port49d's server key was made by the enrolment: it is a run secret like the others, and the final secret check must not run
@@ -256,5 +268,34 @@ func (v *l100Env) registerServerKey() error {
 		return fmt.Errorf("port49d's server key could not be read (%s), so the note's secret check cannot cover it", filepath.Base(dir))
 	}
 	v.secret(string(key))
+	return nil
+}
+
+// l100DomainName is what the lab sets before the enrolment: XR will not enrol a certificate without a domain name ("Failed to enroll:
+// ... Domain name is not configured", L73's run of 2026-10-21), and L100's startup config, which carries no AAA, carries none either.
+const l100DomainName = "lab.port49.test"
+
+// setDomainName sets it by break-glass and reads it back. It is the lab's, not the shipped file's, and the note says so.
+func (v *l100Env) setDomainName() error {
+	c, err := v.open()
+	if err != nil {
+		return fmt.Errorf("no break-glass session to set the domain name in: %v", v.x.say(err.Error()))
+	}
+	defer c.Close()
+	o := &l100Obs{}
+	if !v.config(c) {
+		return fmt.Errorf("no configuration mode to set the domain name in")
+	}
+	v.say(c, o, "domain name", "domain name "+l100DomainName, 30*time.Second)
+	st := v.say(c, o, "commit", "commit", 60*time.Second)
+	v.xrEnd(c, o)
+	if v.stepVerdict(st) != "accepted" {
+		return fmt.Errorf("the commit of the domain name was %s", v.stepVerdict(st))
+	}
+	raw, ok := v.readRaw(c)
+	if !ok || !strings.Contains(raw, "domain name "+l100DomainName) {
+		return fmt.Errorf("the running config does not show `domain name %s` after the commit", l100DomainName)
+	}
+	v.n.fact("Before the enrolment the lab set `domain name " + l100DomainName + "` by break-glass: XR will not enrol a certificate without one, and L100's startup config has none. It is not part of the file under test. The two startup configs (`xrd-startup.cfg`, which L73 enrols on, and `l100-xrd-startup.cfg`) otherwise differ only in the TACACS+ and AAA lines, which L100's leaves out on purpose.")
 	return nil
 }

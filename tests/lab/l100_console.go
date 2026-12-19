@@ -326,7 +326,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 	for {
 		c, outcome, said, recs := v.conLogin()
 		o.Steps = append(o.Steps, v.conBeforeStep(label))
-		st := l100Step{Label: label + ": break-glass on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
+		st := l100Step{Label: label + ": " + v.conWho() + " on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
 		hasRecord := false
 		for _, r := range recs {
 			if v.conWantRec != "" {
@@ -424,4 +424,12 @@ func (v *l100Env) conCreds() (user, pass string) {
 		return v.conUser, v.conPass
 	}
 	return breakglassUser, breakglassPassword
+}
+
+// conWho is who the console login is: break-glass, or the port49 user whose token the cell types.
+func (v *l100Env) conWho() string {
+	if v.conUser != "" {
+		return "a port49 user"
+	}
+	return "break-glass"
 }

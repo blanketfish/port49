@@ -37,6 +37,35 @@ func (v *l98Env) l100NXEnterConfig(c *cliConn) bool {
 	return ok && strings.Contains(prompt, "(config")
 }
 
+// l100OldNXOrder is the file as it shipped until 2026-12-19: `aaa authorization config-commands`, then `aaa accounting`. The cells
+// before D paste this order whatever the file in the tree has, so that the loss of the accounting line stays measurable.
+func l100OldNXOrder(lines []string) []string {
+	acc, cfg := -1, -1
+	for i, ln := range lines {
+		switch t := strings.TrimSpace(ln); {
+		case strings.HasPrefix(t, "aaa accounting "):
+			acc = i
+		case strings.HasPrefix(t, "aaa authorization config-commands "):
+			cfg = i
+		}
+	}
+	if acc < 0 || cfg < 0 || cfg < acc {
+		return append([]string(nil), lines...)
+	}
+	out := append([]string(nil), lines[:acc]...)
+	out = append(out, lines[acc+1:cfg+1]...)
+	out = append(out, lines[acc])
+	return append(out, lines[cfg+1:]...)
+}
+
+// shippedLines is the file in the order the cells before D paste.
+func (v *l100Env) shippedLines() []string {
+	if v.fileOrder { // a test of a switch that accepts every line pastes the file as it stands
+		return append([]string(nil), v.lines...)
+	}
+	return l100OldNXOrder(v.lines)
+}
+
 // l100NXOrderD is the file in the order D of the plan: the accounting line before `config-commands`, and `config-commands` last
 // of the three. The file ships `config-commands` before accounting, which is the order the first line that sends configuration
 // lines to port49 comes at. Lines (or comments) that are not those two stay where they are.
@@ -159,7 +188,7 @@ func (v *l100Env) nxC() {
 		v.finishCell(nil, o)
 		return
 	}
-	if v.pasteFile(c, o, v.lines) {
+	if v.pasteFile(c, o, v.shippedLines()) {
 		v.linesFact(o)
 		state := v.readConfig(c, o, "read back")
 		o.Facts = append(o.Facts, "the config read back: "+state)
@@ -181,7 +210,7 @@ func (v *l100Env) nxA() {
 		v.finishCell(nil, o)
 		return
 	}
-	if !v.pasteFile(c, o, v.lines) {
+	if !v.pasteFile(c, o, v.shippedLines()) {
 		v.finishCell(c, o)
 		return
 	}
@@ -230,7 +259,7 @@ func (v *l100Env) nxB() {
 		v.finishCell(nil, o)
 		return
 	}
-	if v.pasteFile(c, o, v.lines) {
+	if v.pasteFile(c, o, v.shippedLines()) {
 		v.linesFact(o)
 		state, who := v.readAny(c, o, "read back")
 		o.Facts = append(o.Facts, "the config read back by "+who+": "+state)
@@ -245,7 +274,7 @@ func (v *l100Env) brokenPaste(id string) (*cliConn, *l100Obs, bool) {
 	if c == nil {
 		return nil, o, false
 	}
-	if !v.pasteFile(c, o, v.lines) {
+	if !v.pasteFile(c, o, v.shippedLines()) {
 		return c, o, false
 	}
 	v.linesFact(o)
@@ -273,7 +302,7 @@ func (v *l100Env) nxB0() {
 	defer pc.Close()
 	o.Steps = append(o.Steps, l100Step{Label: "port49 user (" + user + ") pastes the whole file again", Answered: true})
 	again := &l100Obs{Port49d: o.Port49d}
-	if v.pasteFile(pc, again, v.lines) {
+	if v.pasteFile(pc, again, v.shippedLines()) {
 		r, a, n := again.notAccepted()
 		o.Facts = append(o.Facts, fmt.Sprintf("the port49 user's second paste of %d lines: %d refused, %d asked, %d with no answer", len(again.Lines), r, a, n))
 		o.Lines = append(o.Lines, again.Lines...)
@@ -319,7 +348,7 @@ func (v *l100Env) nxB1() {
 	}
 	defer nc.Close()
 	again := &l100Obs{Port49d: "running"}
-	if v.pasteFile(nc, again, v.lines) {
+	if v.pasteFile(nc, again, v.shippedLines()) {
 		r, a, n := again.notAccepted()
 		o.Facts = append(o.Facts, fmt.Sprintf("break-glass's second paste of %d lines: %d refused, %d asked, %d with no answer", len(again.Lines), r, a, n))
 		o.Lines = append(o.Lines, again.Lines...)
@@ -750,7 +779,7 @@ func (v *l100Env) l100NXChoose(d, dRaw []string) (order, rawOrder []string, why 
 		if r, a, n := b.notAccepted(); r+a+n == 0 {
 			v.cells = append(v.cells, l100Obs{ID: "D", Inventory: "in", Port49d: "running", Missing: "not_needed: B ran and had no line refused, asked or unanswered"})
 			// The shipped order passed: F and the stops use it. The raw file is v.dRaw untouched.
-			return v.lines, v.dRaw, "F and the stops use the file in the order it ships, which B took whole"
+			return v.shippedLines(), l100OldNXOrder(v.dRaw), "F and the stops use the file in the order B pasted, which B took whole"
 		}
 	}
 	v.nxD(d)
@@ -766,6 +795,7 @@ func (v *l100Env) finish100nx() {
 	v.noteCells()
 	defer v.checkNoSecrets()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
+	v.n.fact("The cells before D (C, A, B, B0, B1) paste the file as it shipped until 2026-12-19, with the accounting line after `aaa authorization config-commands`, whatever order the file in the tree has; D and the cells after it paste it with accounting first.")
 	v.n.fact("Order D is the file with its accounting line before `aaa authorization config-commands`. The stops are after the login list, after `commands` and after `config-commands`; each is also measured with port49d answering ERROR, by the lab's fault switch. The file sets no list of its own for the console. Whether port49 was asked about a console login, and about the commands typed there, is in the records of each console step.")
 	if v.orderFact != "" {
 		v.n.fact(v.orderFact + ".")
@@ -1004,6 +1034,8 @@ func (v *l100Env) nxConsoleList(d []string) {
 		}
 		v.xrEnd(c, o)
 	}
+	// What the switch says is in force for each list, before the line (the words are shown, not judged).
+	v.say(c, o, "before the file: show aaa authentication (break-glass)", "show aaa authentication", 60*time.Second)
 	if !v.pasteFile(c, o, lines) {
 		v.finishCell(c, o)
 		return
@@ -1012,8 +1044,15 @@ func (v *l100Env) nxConsoleList(d []string) {
 	o.Facts = append(o.Facts, "the file was pasted in order D with `"+l100NXConsoleList+"` after the login list; that line is the lab's candidate and not part of the shipped file")
 	raw, who, ok := v.readAnyRaw(c, o, "read back")
 	o.Facts = append(o.Facts, fmt.Sprintf("the config read back by %s (read: %v): the console line is in it: %v; the shipped file's lines: %s", who, ok, strings.Contains(raw, l100NXConsoleList), v.stateOf(raw)))
+	if pc, user, missing := v.portUser(l100PortUserWithin); pc != nil {
+		v.say(pc, o, "after the file: show aaa authentication (port49 user "+user+")", "show aaa authentication", 60*time.Second)
+		pc.Close()
+	} else {
+		o.Steps = append(o.Steps, l100Step{Label: "after the file: show aaa authentication (a port49 user)", Said: "no session: " + missing})
+	}
 	o.Facts = append(o.Facts, "on the console the lab types: "+strings.Join(l100NXConsoleCmds, ", "))
-	v.stopSurveyWith(o, "port49d answering", l100NXConsoleCmds...)
+	// A port49 user's token first: it is the way in that may still work, and a break-glass session left in configuration mode could
+	// make the console unusable for what follows.
 	user, secret := v.l.nextLogin(v.t)
 	v.secret(secret)
 	v.conUser, v.conPass = user, secret
@@ -1021,16 +1060,51 @@ func (v *l100Env) nxConsoleList(d []string) {
 	got := v.consoleStep(o, "port49d answering, a port49 user", false, l100NXConsoleCmds...)
 	v.conUser, v.conPass = "", ""
 	o.Facts = append(o.Facts, "port49d answering: a port49 user's token on the console: "+got+"; commands on the console: "+v.consoleVerdicts(o, before)+"; "+v.consoleRecordCount(off))
+	v.stopSurveyWith(o, "port49d answering", l100NXConsoleCmds...)
+	acted := l100ConsoleLineActed(lastStepNamed(o, "port49d answering: break-glass on the console"))
 	if err := v.l.stopDaemon(); err != nil {
 		o.Facts = append(o.Facts, "port49d could not be stopped: "+v.x.say(err.Error()))
+		o.Facts = append(o.Facts, "the console line acted: "+acted)
 		v.finishCell(c, o)
 		return
 	}
 	o.Port49d = "stopped"
+	if v.conUnproved { // an earlier console session was left in configuration mode: with port49d stopped it can be walked out
+		v.conRecover(o)
+		o.Facts = append(o.Facts, "an earlier console logout was not proved; with port49d stopped the console was walked out again: "+map[bool]string{true: "not proved either, later console results are NOT MEASURED", false: "proved"}[v.conUnproved])
+	}
 	v.stopSurveyWith(o, "port49d stopped", l100NXConsoleCmds...)
 	f := v.l87Daemon()
 	f.set(v.t, "store_unavailable")
 	o.Port49d = "answering ERROR"
 	v.stopSurveyWith(o, "port49d answering ERROR", l100NXConsoleCmds...)
+	o.Facts = append(o.Facts, "the console line acted: "+acted)
 	v.finishCell(c, o)
+}
+
+// l100ConsoleLineActed says whether the console line did anything, from break-glass's console try with port49d answering and the
+// store healthy: "yes" when break-glass got a console session and port49 recorded no `redeem` from the console, "no" when it was
+// refused with a `redeem` record, and "not shown" for anything else (no step, a record and a session, a refusal with no record).
+func l100ConsoleLineActed(st *l100Step) string {
+	if st == nil {
+		return "not shown"
+	}
+	redeem := hasRecordWith(st.Records, "redeem")
+	switch {
+	case strings.HasPrefix(st.Said, "session") && !redeem:
+		return "yes"
+	case strings.HasPrefix(st.Said, "refused") && redeem:
+		return "no"
+	}
+	return "not shown"
+}
+
+// lastStepNamed is the last step of a cell with that label (a console login that is repeated until a record comes has several).
+func lastStepNamed(o *l100Obs, label string) *l100Step {
+	for i := len(o.Steps) - 1; i >= 0; i-- {
+		if o.Steps[i].Label == label {
+			return &o.Steps[i]
+		}
+	}
+	return nil
 }
