@@ -397,7 +397,10 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"**A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so " +
 		"it writes it to `session.username`, in lower case and without a `DOMAIN\\` prefix or an `@suffix`. If that happens:\n\n" +
 		"1. Change the password everywhere it is used.\n" +
-		"2. Until it is changed, treat the record as a secret, also in every system your logs are sent to. The device's " +
-		"own log may hold the password too.\n")
+		"2. Find the record by the device and the time of the login. A search for the password as it was typed can miss " +
+		"it, because the log has it in the changed form. Don't type the password into a command or a search field: it " +
+		"would then be in your shell's history or in another log.\n" +
+		"3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The " +
+		"device's own log may hold the password too.\n")
 	return b.String(), nil
 }
