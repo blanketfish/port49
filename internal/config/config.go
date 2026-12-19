@@ -669,7 +669,7 @@ const defaultWindow = 10 * time.Minute
 // (spec §5.6; decision 33).
 const (
 	defaultCeilingWarning = 30 * time.Minute
-	maxCeilingWarning     = 24 * time.Hour
+	maxCeilingWarning     = platform.MaxCeilingWarning
 )
 
 // platformNameShape is how an inventory writes a platform, as the policy

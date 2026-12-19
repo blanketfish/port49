@@ -27,6 +27,10 @@ func CeilingWarning(name string, added []string) bool {
 	return ceilingWarningOn[name] || slices.Contains(added, name)
 }
 
+// MaxCeilingWarning is the most session.ceiling_warning may be. The config
+// refuses more, and the longest warning follows from it.
+const MaxCeilingWarning = 24 * time.Hour
+
 // SessionWarning is the warning a permit carries with left to go before the
 // session ends. `port49 policy test` counts its length in a login reply.
 func SessionWarning(left time.Duration) string {

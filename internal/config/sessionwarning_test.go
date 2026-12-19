@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 // SessionWarningOf reads the two settings with Load's default and checks: what `port49 policy test --config` counts.
@@ -26,6 +28,15 @@ func TestSessionWarningOfReadsTheSettingsAlone(t *testing.T) {
 		"session: {ceiling_warning_platforms: [Junos]}\n", "session: {ceiling_warnings: 1m}\n", "session: {}\n---\nsession: {}\n"} {
 		if _, _, err := SessionWarningOf([]byte(bad)); err == nil {
 			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
+// `port49 policy test` takes the longest warning from platform.MaxCeilingWarning, so a config must not allow more.
+func TestTheLongestSessionWarningIsTheConfigsLimit(t *testing.T) {
+	for within, ok := range map[time.Duration]bool{platform.MaxCeilingWarning: true, platform.MaxCeilingWarning + time.Second: false} {
+		if _, _, err := SessionWarningOf([]byte("session: {ceiling_warning: " + within.String() + "}\n")); (err == nil) != ok {
+			t.Errorf("%s: %v", within, err)
 		}
 	}
 }

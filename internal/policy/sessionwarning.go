@@ -16,8 +16,8 @@ type SessionWarning struct {
 	Platforms []string
 }
 
-// longestSessionWarning bounds the warning where port49d.yaml was not read: session.ceiling_warning is at most a day.
-var longestSessionWarning = len(platform.SessionWarning(24 * time.Hour))
+// longestSessionWarning bounds the warning where port49d.yaml was not read.
+var longestSessionWarning = len(platform.SessionWarning(platform.MaxCeilingWarning))
 
 // sessionWarningBytes is the most the session warning adds to a login reply on a platform, for someone whose roles set
 // age, and whether port49d.yaml was read to know it. A session with no end carries none, and one that ends sooner than
