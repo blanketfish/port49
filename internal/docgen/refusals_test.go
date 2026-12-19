@@ -1,6 +1,9 @@
 package docgen
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,5 +34,36 @@ func TestPagesWritesTheRefusalsSnippet(t *testing.T) {
 	}
 	if pages[refusalsSnippet] != RefusalsSnippet() {
 		t.Errorf("%s is not written from the table", refusalsSnippet)
+	}
+}
+
+// The Python library says the same sentences as the CLI: its table is written from decision.PersonSays, and the committed
+// file is checked against it, so a sentence changed in Go but not regenerated fails here.
+func TestThePythonLibrarysSentencesAreWrittenFromTheTable(t *testing.T) {
+	got := PythonRefusals()
+	for _, e := range decision.PersonSaysTable() {
+		if !strings.Contains(got, strconv.Quote(string(e.Reason))+": "+strconv.Quote(e.Says)+",\n") {
+			t.Errorf("the Python table leaves out or changes %s", e.Reason)
+		}
+	}
+	if !strings.HasPrefix(got, "# Generated") || !strings.HasSuffix(got, "}\n") {
+		t.Errorf("the Python table is not a generated file: %q", got)
+	}
+}
+
+func TestPagesWritesThePythonRefusals(t *testing.T) {
+	pages, err := Pages("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pages[pythonRefusals] != PythonRefusals() {
+		t.Errorf("%s is not written from the table", pythonRefusals)
+	}
+	disk, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(pythonRefusals)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(disk) != PythonRefusals() {
+		t.Errorf("%s is out of date: run make docs", pythonRefusals)
 	}
 }

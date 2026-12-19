@@ -85,7 +85,7 @@ Every exception is a `Port49Error` with `.code`, `.detail` and `.device`.
 | `not_installed` | `NotInstalled` | Install port49 or pass `port49=`. |
 | `no_agent`, `agent_too_old` | `NoAgent` | Run `port49 login`. |
 | `session_over`, `credential_revoked` | `SessionOver` | Run `port49 login` again. |
-| a deny (`verdict: deny`) | `Denied` (`.reason` is the broker's reason, `.verdict`) | Ask for the grant; not retried. |
+| a deny (`verdict: deny`) | `Denied` (`.reason` is the broker's reason, `.verdict`, `.detail`). Its message is the sentence `port49 token` prints, then the code in brackets, for example `port49: leaf1: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`. A code the library has no sentence for keeps `port49: leaf1: deny <reason>: <detail>`. | Do what the sentence says; not retried. Match on `.reason`, not on the message. |
 | `per_login_mfa_required` | `MFARequired` (`.requirement`) | A person runs `port49 ssh DEVICE` at a terminal; one proof covers their agent's further logins for the requirement's `reuse_for_seconds`. An agent stops and asks a person. |
 | `touch_timeout`, `key_locked`, `key_absent` | `KeyUnavailable` | Touch the key, unlock it, or plug it in; not retried. |
 | `broker_refused` | `BrokerRefused` | The broker refused a proof, or its certificate was refused; not retried. |
