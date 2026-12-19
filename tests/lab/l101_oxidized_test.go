@@ -22,6 +22,7 @@ func TestL101Oxidized(t *testing.T) {
 func (r *l101Run) oxidized() {
 	defer r.prepare()()
 	name := "L101-oxidized"
+	r.l.capBigRing = true
 	stop := r.l.capture(r.t, name)
 	defer stop()
 	x := &l49Run{t: r.t, l: r.l}

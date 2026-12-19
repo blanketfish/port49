@@ -372,6 +372,7 @@ type lab struct {
 	// more, and presenting one would be measured as token_not_found.
 	seeds        map[string]labcreds.SeedToken
 	capAbs       string // absolute path of the raw capture, which is git-ignored
+	capBigRing   bool   // tcpdump gets room for about 1000 waiting packets, see tcpdumpCommand
 	evidencePath string // repo-relative, committed, redacted: what a note points at
 }
 
