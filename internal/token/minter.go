@@ -460,7 +460,7 @@ func (m *Minter) Mint(ctx context.Context, r Request) (Result, error) {
 			if errors.Is(err, store.ErrConflict) {
 				return Result{}, ErrIdempotencyInProgress
 			}
-			return Result{}, fmt.Errorf("token: holding the idempotency record: %w", err)
+			return Result{}, &StepError{Step: StepHoldIdempotencyKey, Err: fmt.Errorf("token: holding the idempotency record: %w", err)}
 		}
 		if expect != res.Holder {
 			// Taken over: give it back with the rest if this mint fails.
@@ -477,7 +477,7 @@ func (m *Minter) Mint(ctx context.Context, r Request) (Result, error) {
 	key := store.TokenKey{NAS: r.Device, Username: r.Subject.Username}
 	cands, err := m.store.Candidates(ctx, key)
 	if err != nil {
-		return Result{}, err
+		return Result{}, &StepError{Step: StepCountUnusedTokens, Err: err}
 	}
 	if len(cands) >= m.cap {
 		// The cap refuses the mint, never the redemption: a runaway client is
@@ -551,10 +551,10 @@ func (m *Minter) Mint(ctx context.Context, r Request) (Result, error) {
 				if draw < mintIDDraws {
 					continue
 				}
-				return "", fmt.Errorf("token store: %d token IDs in a row were taken: %v", draw, err)
+				return "", &StepError{Step: StepWriteToken, Err: fmt.Errorf("token store: %d token IDs in a row were taken: %v", draw, err)}
 			}
 			if err != nil {
-				return "", err
+				return "", &StepError{Step: StepWriteToken, Err: err}
 			}
 			break
 		}
@@ -600,3 +600,22 @@ func (m *Minter) Mint(ctx context.Context, r Request) (Result, error) {
 		IndexError:  idemErr})
 	return out, nil
 }
+
+// The steps of Mint that ask the store something, as the decision log's store_call says them. The last write of the
+// idempotency record is not one: when it fails the tokens exist, and the mint is a permit.
+const (
+	StepHoldIdempotencyKey = "hold_idempotency_key"
+	StepCountUnusedTokens  = "count_unused_tokens"
+	StepWriteToken         = "write_token"
+)
+
+// StepError is a mint that failed on a call to the store, and which step the call was. Its text and what errors.Is finds
+// in it are Err's. A mint refused for another reason (a username, a missing principal or authentication time, a failed
+// random read) has no StepError: no store call failed.
+type StepError struct {
+	Step string
+	Err  error
+}
+
+func (e *StepError) Error() string { return e.Err.Error() }
+func (e *StepError) Unwrap() error { return e.Err }
