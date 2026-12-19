@@ -187,6 +187,7 @@ type l98Env struct {
 	classify    func(said string) string                              // the grading of one line's answer
 	arriveFn    func(c *cliConn) (*cliConn, error)                    // takes a new SSH session to where the cells use it
 	enterConfig func(c *cliConn) bool                                 // puts a session in configuration mode
+	answerAsked func(c *cliConn) string                               // a line the device answered with a question: how it is answered, and the words that say so
 	loginIn     bool                                                  // the stop pass: the default login list is in, so port49 records a `redeem` for each login
 	keepTag     string                                                // "" for a full run; "-a2-nosave-1" and the like for a partial one: in the name of the kept folder
 	sshHostPort string                                                // "" is the router's own address and port 22; a test of the harness points it at its own server
@@ -680,6 +681,9 @@ func (v *l98Env) paste(c *cliConn, lines []string, o *l98Obs) {
 			return
 		}
 		l.Verdict = v.classifyLine(said)
+		if l.Verdict == "asked" && v.answerAsked != nil {
+			l.Said += v.answerAsked(c)
+		}
 		if o.Port49d == "running" {
 			time.Sleep(l98Settle)
 			l.Records = v.records(off)

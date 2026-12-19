@@ -5,6 +5,7 @@ package lab
 import (
 	"regexp"
 	"strings"
+	"time"
 )
 
 // L100's per-platform words: how XR's prompt reads, and how a line's answer is graded. They are the hooks on l98Env
@@ -67,4 +68,35 @@ var l100SecretRE = regexp.MustCompile(`(?i)\b(secret|key|password)(\s+)(0|5|7|8|
 func l100Redact(s string) string {
 	s = l100SecretRE.ReplaceAllString(s, "$1$2$3$4<redacted>")
 	return l98MaskHashes(s)
+}
+
+// l100NXPromptOf is l98PromptOf for NX-OS, which also ends the wait at a yes/no question: the question leaves no prompt, and a
+// wait that ended only at a prompt would end as no_answer. The question is part of the words returned, which is what grades the
+// line as asked; the device's last line stands for the prompt.
+func l100NXPromptOf(seg, node string) (said, prompt string, ok bool) {
+	if said, prompt, ok = l98PromptOf(seg, node); ok {
+		return l100Redact(said), prompt, true
+	}
+	parts := strings.Split(strings.ReplaceAll(l96Clean(seg), "\r", ""), "\n")
+	if len(parts) < 2 {
+		return "", "", false
+	}
+	last := strings.TrimSpace(parts[len(parts)-1])
+	if !l100Asked.MatchString(last) {
+		return "", "", false
+	}
+	return l100Redact(strings.TrimSpace(strings.Join(parts[1:], "\n"))), last, true
+}
+
+// l100NXAnswerNo answers a question with no, once, and waits for the prompt that follows. The harness never answers yes: that
+// would agree to something the cell did not choose. The words returned go in the line's note.
+func (v *l98Env) l100NXAnswerNo(c *cliConn) string {
+	from := len(c.transcript())
+	if c.send("no") != nil {
+		return " [the harness answered no; the session was closed]"
+	}
+	if _, _, ok := v.waitPrompt(c, from, 30*time.Second); !ok {
+		return " [the harness answered no; no prompt followed]"
+	}
+	return " [the harness answered no]"
 }
