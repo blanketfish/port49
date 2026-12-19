@@ -194,7 +194,7 @@ func (s *Store) probeWrite(ctx context.Context, fam string) error {
 // probeWriteAt is a write of key that writes nothing: etcd refuses the
 // transaction for a role without write on key, whatever the compare.
 func (s *Store) probeWriteAt(ctx context.Context, key string) error {
-	_, err := s.tok.Txn(ctx).If(clientv3.Compare(clientv3.CreateRevision(key), "<", 0)).
+	_, err := s.tok.Txn(probing(ctx)).If(clientv3.Compare(clientv3.CreateRevision(key), "<", 0)).
 		Then(clientv3.OpPut(key, "")).Commit()
 	return unavailable(err)
 }
