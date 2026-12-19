@@ -15,7 +15,7 @@ import (
 func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 	const (
 		unused = "no device in the inventory has this platform"
-		stop   = "if you do have juniper_junos devices in use, stop: they are missing from this inventory, and this move can lock " +
+		stop   = "if you do have juniper_junos devices in use, don't deploy this policy: they are missing from this inventory, and the move can lock " +
 			"people out of them. Use the inventory that port49d has now. If you run the inventory service, port49 inventory export " +
 			"saves it. Then read " + policy.JunosSetPage + "\n"
 		gate = "port49 policy diff fails on the move until every gated entry above"
@@ -27,19 +27,19 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 	}{
 		{"only Junos", "  - {name: a, platform: juniper_junos, addresses: [10.0.0.1]}\n", "1.3.0", "1.4.0", 0,
 			[]string{unused, "inventory: 1 device: 1 juniper_junos. Check that no platform you use is missing\n"},
-			[]string{"under acknowledge:", "stop:", "Did you mean"}},
+			[]string{"under acknowledge:", "if you do have", "Did you mean"}},
 		{"Arista and a misspelled one", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n" +
 			"  - {name: b, platform: Arista-EOS, addresses: [10.0.0.2]}\n  - {name: c, platform: arista_eos, addresses: [10.0.0.3]}\n",
 			"1.0.0", "1.3.0", 0,
 			[]string{"inventory: 3 devices: 1 Arista-EOS, 2 arista_eos. Check that no platform you use is missing. " +
 				"port49 has no settings for Arista-EOS. Did you mean arista_eos?\n", stop}, []string{"under acknowledge:"}},
 		{"one Arista", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.3.0", "1.4.0", 1,
-			[]string{unused, "{platform: arista_eos, field: config_checks,"}, []string{"{platform: cisco_iosxe,", "stop:"}},
+			[]string{unused, "{platform: arista_eos, field: config_checks,"}, []string{"{platform: cisco_iosxe,", "if you do have"}},
 		{"no devices", "", "1.0.0", "1.4.0", 1,
 			[]string{"inventory: it has no devices, so port49 asks about every platform. Check that it is the right file\n",
-				"{platform: juniper_junos, field: bits,"}, []string{unused, "stop:"}},
+				"{platform: juniper_junos, field: bits,"}, []string{unused, "if you do have"}},
 		{"back", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.3.0", "1.0.0", 1,
-			[]string{"{platform: juniper_junos, field: command_projection,"}, []string{unused, "stop:", "inventory: "}},
+			[]string{"{platform: juniper_junos, field: command_projection,"}, []string{unused, "if you do have", "inventory: "}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			pol, _ := policyFixture(t)
@@ -85,5 +85,39 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// With --write the file is changed by the time anyone reads the report, and port49d may have loaded it.
+func TestAWrittenMoveSaysHowToUndoIt(t *testing.T) {
+	for _, c := range []struct{ pin, to, inventory, undo string }{
+		{"platform_set: 1.0.0\n", "1.3.0", "arista_eos", "put platform_set back to 1.0.0 now"},
+		{"", "1.3.0", "arista_eos", "remove its platform_set line now"},
+		{"platform_set: 1.3.0\n", "1.4.0", "arista_eos", ""},
+		{"platform_set: 1.0.0\n", "1.3.0", "juniper_junos", ""},
+	} {
+		pol, inv := policyFixture(t)
+		for path, edit := range map[string]func(string) string{
+			pol: func(s string) string { s, _, _ = strings.Cut(s, "tests:\n"); return c.pin + s },
+			inv: func(s string) string { return strings.ReplaceAll(s, "arista_eos", c.inventory) },
+		} {
+			if err := os.WriteFile(path, []byte(edit(string(readFile(t, path)))), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		args := []string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", c.to}
+		for _, write := range []bool{false, true} {
+			var out, errb bytes.Buffer
+			if write {
+				args = append(args, "--write")
+			}
+			if code := run(args, &out, &errb); code != 0 {
+				t.Fatalf("exit %d: %s", code, errb.String())
+			}
+			if said := strings.Contains(out.String(), "is already changed"); said != (write && c.undo != "") ||
+				said && !strings.HasSuffix(out.String(), c.undo+"\n") {
+				t.Errorf("%q on %s, --write %v:\n%s", c.pin, c.inventory, write, out.String())
+			}
+		}
 	}
 }

@@ -6967,8 +6967,8 @@ is reported and needs no entry if no device in the inventory has the platform, b
 platform with a block on any key, since nobody has seen its mix with the new set; `generic`; a move to an older set; and every
 platform where the inventory has no devices, since an empty file is most likely the wrong one. An entry written for such a
 platform still counts as used. Both commands print how many devices of each platform the inventory has, and, where the move
-starts sending command rules to such a platform, say to stop if devices of it are in use, since the wrong order can lock
-people out of them.
+starts sending command rules to such a platform, say not to deploy the policy if devices of it are in use, since the wrong
+order can lock people out of them. `platform upgrade --write` has changed the file by then, so it also says how to undo it.
 
 **Every adapter key is gated, fail closed, unless it is on a closed list of report-only keys.**
 A gated key fails unless an `acknowledge:` entry names the platform, the key and the sha256 of

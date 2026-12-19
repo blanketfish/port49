@@ -79,7 +79,8 @@ Moving to `1.4.0` asks you to acknowledge `config_checks` of `arista_eos` and of
 devices. It changes what `check-config` reports, and no reply.
 
 A platform that no device in the inventory has needs no entry when you move to a newer set. So use the inventory that port49d
-has now: an old file can lack devices that are really there. You are still asked
+has now: an old file can lack devices that are really there. If your port49d have different inventories, run both commands
+once with each. You are still asked
 
 - if the policy has a `platforms:` block for that platform, in the old or the new version;
 - if the inventory has no devices at all;

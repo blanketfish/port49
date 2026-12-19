@@ -325,11 +325,21 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(before, after)
 	errOut.learn(before, after)
-	upgradeReport(stdout, before, after, time.Now())
+	d := upgradeReport(stdout, before, after, time.Now())
 	if *write {
 		if err := replaceFile(files.policy, moved); err != nil {
 			fmt.Fprintln(stderr, "port49 platform upgrade:", err)
 			return 1
+		}
+		// Whoever reads the warning above has the new file already, and a
+		// port49d that reads it loads it within seconds.
+		if len(startsUnseen(d)) > 0 {
+			undo := "put platform_set back to " + before.PlatformSet() + " now"
+			if before.PlatformSetNotice() != "" { // the file named none
+				undo = "remove its platform_set line now"
+			}
+			fmt.Fprintf(stdout, "  %s is already changed. If you do have such devices and port49d reads this file, %s\n",
+				platform.Name(files.policy), undo)
 		}
 	}
 	return 0
@@ -340,8 +350,9 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 // acknowledge: entry that clears it, ready to paste (spec §12: the entry names
 // the new value's sha256, so it acknowledges this move and no later edit);
 // each key a block keeps over a built-in that moved. The generic adapter's
-// keys are among the changes, gated like any platform's.
-func upgradeReport(w io.Writer, before, after *policy.Policy, now time.Time) {
+// keys are among the changes, gated like any platform's. It returns the diff
+// it reports.
+func upgradeReport(w io.Writer, before, after *policy.Policy, now time.Time) policy.Diff {
 	fmt.Fprintf(w, "platform_set %s -> %s\n", before.PlatformSet(), after.PlatformSet())
 	d := policy.Compare(before, after, now)
 	for _, a := range d.Adapters {
@@ -388,6 +399,19 @@ func upgradeReport(w io.Writer, before, after *policy.Policy, now time.Time) {
 	default:
 		fmt.Fprintln(w, "  port49 policy diff on the move also shows the replies it changes")
 	}
+	return d
+}
+
+// startsUnseen is each platform that no device in the inventory has and that
+// the move starts sending its command rules to.
+func startsUnseen(d policy.Diff) []string {
+	var out []string
+	for _, a := range d.Adapters {
+		if a.Unused && a.StartsRules() {
+			out = append(out, a.Platform)
+		}
+	}
+	return out
 }
 
 // printUnused says what the inventory has where the gate let a change through
@@ -403,14 +427,10 @@ func printUnused(w io.Writer, indent string, d policy.Diff, after *policy.Policy
 		}
 		return
 	}
-	unused, starts := false, []string{}
-	for _, a := range d.Adapters {
-		unused = unused || a.Gated && a.Unused && !a.Acknowledged
-		if a.Unused && a.StartsRules() {
-			starts = append(starts, a.Platform)
-		}
-	}
-	if !unused && len(starts) == 0 {
+	starts := startsUnseen(d)
+	if len(starts) == 0 && !slices.ContainsFunc(d.Adapters, func(a policy.AdapterChange) bool {
+		return a.Gated && a.Unused && !a.Acknowledged
+	}) {
 		return
 	}
 	count := map[string]int{}
@@ -438,7 +458,7 @@ func printUnused(w io.Writer, indent string, d policy.Diff, after *policy.Policy
 		strings.Join(on, ", "))
 	fmt.Fprintln(w, indent+strings.Join(append([]string{line}, meant...), ". "))
 	for _, name := range starts {
-		fmt.Fprintf(w, "%sif you do have %s devices in use, stop: they are missing from this inventory, and this move can lock people "+
+		fmt.Fprintf(w, "%sif you do have %s devices in use, don't deploy this policy: they are missing from this inventory, and the move can lock people "+
 			"out of them. Use the inventory that port49d has now. If you run the inventory service, port49 inventory export "+
 			"saves it. Then read %s\n", indent, name, policy.JunosSetPage)
 	}
