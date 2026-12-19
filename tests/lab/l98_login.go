@@ -175,7 +175,9 @@ func l98LoadWords(load1, load5, cpu string) string {
 }
 
 // l98RootPID reads `docker top <name> -eo pid,ppid`: the container's root process is the one whose parent is not among the
-// listed processes. 0 when nothing can be read, and for pid 1 (the machine's own init is never a container's root).
+// listed processes. 0 when nothing can be read, and for pid 1 (the machine's own init is never a container's root). A process
+// started with docker exec has a parent outside the list too, and the first one listed is taken: the sentence it feeds (the load
+// after a slow login) is then a little less exact, and nothing typed or graded uses it.
 func l98RootPID(out string) int {
 	type row struct{ pid, ppid int }
 	var rows []row
