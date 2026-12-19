@@ -189,14 +189,15 @@ login classes. All Junos devices on one policy move together.
     The new replies no longer name a template user, so everybody lands in the class of `remote`, and Junos adds port49's
     rights to that class. Loading the classes first makes it a class without rights.
 
-    If the policy comes first and `remote` has a broad class, only the deny rules in the reply hold people back, and a role
-    that permits `**` has none. Someone whose old template user had fewer rights than `remote` can then do more than
-    before. In a test with `remote` in `super-user`, a read-only role with `**` could do everything, and one with
-    `show **` could still only read.
+    If the policy comes first and `remote` has a broad class, only the deny rules in the reply hold people back. They are
+    made for `p49-remote`, so they don't cover everything a broader class allows. Someone whose old template user had fewer
+    rights than `remote` can then do more than before. In a test with `remote` in `super-user`, a read-only role with `**`
+    could do everything, and one with only `show **` could still only read.
 
     If the device has no user `remote`, every new login of a port49 user ends at once.
     <!-- L101 T1s and T1w. T1w: vSRX 21.4 measured, vJunos 23.4 still to run. "More than before" follows from B0, B3 and
-    T1w and has no step of its own, so the text doesn't call it measured. No remote: T2 and T2s, as in step 8. -->
+    T1w and has no step of its own, so the text doesn't call it measured. Made for p49-remote: read from 1.4.0's
+    reply for readonly, permit show **, deny show snmp **, which doesn't deny configure, clear or restart. No device ran it. No remote: T2 and T2s, as in step 8. -->
 
 **To go back,** put the old policy back first, and then the old classes on all devices, shortly after
 each other. Until a device has its old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template users, put those back before the policy.
