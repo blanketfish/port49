@@ -284,3 +284,5 @@ The log never contains a token, a challenge or a response, nor what a person typ
 1. Change the password everywhere it is used.
 2. Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because the log has it in the changed form. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.
 3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The device's own log may hold the password too.
+
+**A password typed as a command can get into the log as well**, in `request` or `record`. The device sends it as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it was typed.

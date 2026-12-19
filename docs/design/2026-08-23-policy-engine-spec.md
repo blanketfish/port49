@@ -2828,8 +2828,20 @@ an `enable` carries either `credential_sha256` or `credential_unrecognized: true
   challenge can test guesses against a hash of the three, so it is written only once a token or a
   receipt is found for the response.
 - The marker says nothing more: no keyed hash, and no length.
-- No receipt is looked up for a password either. A receipt's key holds the hash, and etcd writes
-  the key of a slow request to its own log.
+- No receipt is looked up for a password. A receipt's key holds the hash, and etcd writes the key
+  of a slow request to its own log. The read is still made, under a key with nothing typed in it,
+  because it also asks whether the store answers: the device gets `ERROR` for a password exactly
+  when it did before, and can go on to its local accounts. The table below holds for PAP and ASCII.
+- A CHAP exchange is still looked up by its hash, so that hash does reach etcd as a key.
+
+| The session store | What a password that is no token gets |
+|---|---|
+| answers both reads (healthy; out of space, since a password needs no write; the memory store) | `FAIL`, `token_not_found` |
+| does not answer either one of the two reads, or not within `call_timeout` | `ERROR`, `store_unavailable` |
+| answers, but the two reads take longer than `packet_deadline` together | `ERROR`, `store_unavailable` |
+| is not asked: the token pool's circuit is open, or no slot came free | `ERROR`, `store_unavailable` |
+| answers, and only a separate directory store is down | `FAIL`, `token_not_found`: a login does not ask it |
+| was restored and its witness can't be read (decision 56) | `ERROR`, `store_unavailable` |
 
 One password is still hashed: one of exactly 30 letters and digits, which has a token's form.
 

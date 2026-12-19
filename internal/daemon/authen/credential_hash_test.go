@@ -18,16 +18,16 @@ import (
 	"github.com/blanketfish/port49/internal/token"
 )
 
-// receiptReads counts the receipts looked up: a lookup sends the store the
-// hash of what was typed, in the receipt's key.
+// receiptReads keeps the key of each receipt read. etcd writes the key of a
+// slow request to its own log.
 type receiptReads struct {
 	store.Store
-	n    int
-	fail error
+	asked []store.ReceiptKey
+	fail  error
 }
 
 func (r *receiptReads) GetReceipt(ctx context.Context, k store.ReceiptKey) (store.Receipt, error) {
-	r.n++
+	r.asked = append(r.asked, k)
 	if r.fail != nil {
 		return store.Receipt{}, r.fail
 	}
@@ -78,17 +78,21 @@ func credentialFields(t *testing.T, rec map[string]any) (sha string, unrecognize
 }
 
 func (f *fixture) present(method string, service uint8, user string, typed []byte) wire.AuthenReply {
+	return f.presentWithin(context.Background(), method, service, user, typed)
+}
+
+func (f *fixture) presentWithin(ctx context.Context, method string, service uint8, user string, typed []byte) wire.AuthenReply {
 	s := f.h.NewSession(f.peer)
 	start := wire.AuthenStart{Action: wire.AuthenActionLogin, PrivLvl: 1, Service: service,
 		User: []byte(user), Port: []byte("vty0"), RemAddr: []byte("198.51.100.4")}
 	if method == methodPAP {
 		start.AuthenType, start.Data = wire.AuthenTypePAP, typed
-		reply, _ := s.Start(context.Background(), start)
+		reply, _ := s.Start(ctx, start)
 		return reply
 	}
 	start.AuthenType = wire.AuthenTypeASCII
-	s.Start(context.Background(), start)
-	reply, _ := s.Continue(context.Background(), wire.AuthenContinue{UserMsg: typed})
+	s.Start(ctx, start)
+	reply, _ := s.Continue(ctx, wire.AuthenContinue{UserMsg: typed})
 	return reply
 }
 
@@ -123,8 +127,8 @@ func TestATypedPasswordLeavesNoHash(t *testing.T) {
 				if sha, unrecognized := credentialFields(t, recs[0]); sha != "" || !unrecognized {
 					t.Errorf("credential_sha256 there: %v, credential_unrecognized: %v; want no hash and the marker", sha != "", unrecognized)
 				}
-				if reads.n != 0 {
-					t.Errorf("%d receipt lookups: each sends the store the hash of what was typed", reads.n)
+				if want := (store.ReceiptKey{NAS: "leaf-01", Kind: store.KindLogin}); len(reads.asked) != 1 || reads.asked[0] != want {
+					t.Errorf("%d receipt reads; want one, under a key with no hash and no typed name", len(reads.asked))
 				}
 			})
 		}

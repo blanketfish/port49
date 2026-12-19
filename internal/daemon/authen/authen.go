@@ -426,15 +426,20 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 	// is in the key, so a different credential misses here and goes on to
 	// redeem a token of its own rather than colliding with this receipt.
 	//
-	// A password has no receipt, since one is written only for a token, so none
-	// is looked up: the key would carry the password's hash to the store, and
-	// etcd writes the key of a slow request to its own log. With the store down
-	// the candidates read below gives the same ERROR.
-	r, err := store.Receipt{}, error(store.ErrNotFound)
-	if tokenShaped || method == methodCHAP {
-		r, err = s.h.store.GetReceipt(ctx, rk)
-		s.h.metrics.StoreOps.WithLabelValues("get_receipt", storeOutcome(err)).Inc()
+	// A password has no receipt, since one is written only for a token. Its
+	// hash must not be in the key: etcd writes the key of a slow request to its
+	// own log. The read is still made, under a key that holds nothing typed and
+	// that no receipt can have, because it is a question to the store as much
+	// as a lookup. If the store does not answer it, the device gets ERROR and
+	// can go on to its local accounts; with one question fewer, a store that
+	// fails now and then would turn some of those into FAIL, which refuses the
+	// break-glass password for good.
+	asked := rk
+	if !tokenShaped && method != methodCHAP {
+		asked = store.ReceiptKey{NAS: s.peer.NAS, Kind: kind}
 	}
+	r, err := s.h.store.GetReceipt(ctx, asked)
+	s.h.metrics.StoreOps.WithLabelValues("get_receipt", storeOutcome(err)).Inc()
 	switch {
 	case err == nil:
 		// The key already selected on the hash; this re-checks what came back.

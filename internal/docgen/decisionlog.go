@@ -407,6 +407,9 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"it, because the log has it in the changed form. Don't type the password into a command or a search field: it " +
 		"would then be in your shell's history or in another log.\n" +
 		"3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The " +
-		"device's own log may hold the password too.\n")
+		"device's own log may hold the password too.\n\n" +
+		"**A password typed as a command can get into the log as well**, in `request` or `record`. The device sends it " +
+		"as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it " +
+		"was typed.\n")
 	return b.String(), nil
 }
