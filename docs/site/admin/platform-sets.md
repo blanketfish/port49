@@ -127,7 +127,8 @@ add `--write`, which rewrites the pin and nothing else. Then:
 - **Do you need this?** Only if port49 handles logins on your Junos devices and your policy names no `platform_set`, or
   `1.0.0`. Nothing breaks if you stay there. But port49 sends Junos none of your rules, so a `deny` in a role does nothing.
   What people can do depends on the login class on the device and on any `attributes:` in the policy. `port49 policy test`
-  reports them as `unenforced_rules`. On the newer sets your rules count.
+  reports them as `unenforced_rules`. port49d and the broker warn of each role whose `deny` does nothing, at a start and
+  at each reload. On the newer sets your rules count.
 - **The order: first the login classes on every device, then the policy.** The other way round, a person who could only
   read may be able to open configuration mode. [Why](#junos-classes-first).
 - **The way back: first the old policy, then the old classes.** Keep the old policy file. Each device still has its old
