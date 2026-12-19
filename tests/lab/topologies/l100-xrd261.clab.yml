@@ -1,0 +1,13 @@
+# L100 only (selector xrd261, opt-in): XRd with no AAA at all (configs/l100-xrd-startup.cfg).
+# Node xrd1 at 172.100.100.61 like the older rows; only one platform is up at a time.
+name: port49-l100-xrd261
+topology:
+  nodes:
+    xrd1:
+      kind: cisco_xrd
+      image: port49lab/xrd-control-plane:26.1.1
+      startup-config: ../configs/l100-xrd-startup.cfg
+      mgmt-ipv4: 172.100.100.61
+mgmt:
+  network: port49-lab
+  ipv4-subnet: 172.100.100.0/24
