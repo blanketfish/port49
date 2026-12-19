@@ -259,11 +259,58 @@ The order cannot change:
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
-    Add `encryption-e2.key` to the Secret as `encryption-e2` (`--from-file`, never a literal), keep the old `encryption.key`, and
-    upgrade with `--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2`. For step 2, upgrade with
-    `--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=<old id>
-    --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
-    refuses a `previous` with no file, the same id, or the same file as `current`. Save `~/port49-secrets` again after step 1, and delete it here.
+    Add `encryption-e2.key` to the Secret as `encryption-e2` (`--from-file`, never a literal), and keep the old `encryption.key`.
+    Save `~/port49-secrets` again, and delete it here. Then upgrade:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2
+    ```
+
+    For step 2, the new key and the old one change places:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.id=e2 --set encryption.key=encryption-e2 \
+      --set encryption.previous.id=<old id> --set encryption.previous.key=encryption.key
+    ```
+
+    The chart refuses a `previous` with no file, the same id, or the same file as `current`.
+
+    For step 3, after [the waits](#before-step-3), empty both values. Nothing follows the `=`:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.previous.id= --set encryption.previous.key=
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    !!! warning "Don't use `--set encryption.previous=null`"
+        With `--reuse-values` that upgrade succeeds and keeps the old key, with no warning.
+
+    Check that port49 no longer uses the old key:
+
+    ```sh
+    kubectl -n port49 get configmap port49-port49d port49-broker -o yaml | grep /etc/port49/secrets/
+    ```
+
+    This prints one line for port49d and one for the broker. Both name the new file, `encryption-e2`. If you see
+    `encryption.key` as well, the old key is still `previous`: run the upgrade above again.
+
+    Only then remove the old file from the Secret. The pods don't start while their config names a file that isn't there.
+    If another tool writes the Secret, remove the file in that tool.
+
+    ```sh
+    kubectl -n port49 patch secret port49-encryption --type=json \
+      -p '[{"op": "remove", "path": "/data/encryption.key"}]'
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    `describe` lists the names and sizes of the files, never their contents. `encryption.key` must be gone and
+    `encryption-e2` must be there. If you upgrade with a values file of your own, make the same changes in it at each step,
+    or the next upgrade brings the old key back. Keep your saved copy of the old key:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
