@@ -14,9 +14,8 @@ const (
 	deviceRules  = "what a user can run there depends on the login class on the device and on any attributes: in this policy"
 )
 
-// JunosSetPage says what to do with Junos devices already in use on the oldest set. The move that first sends them
-// their command rules has not been measured, and in the wrong order it leaves people logged in with almost nothing
-// they can run, so a message links here and gives no command.
+// JunosSetPage says how to move Junos devices already in use on the oldest set. In the wrong order people can run
+// nothing or get more rights than before (L101), so a message links to the steps and gives no command.
 const JunosSetPage = "https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0"
 
 // PlatformSetNotice says which platform set a policy that names none gets, and what that costs the devices the
@@ -46,9 +45,9 @@ func (p *Policy) PlatformSetNotice() string {
 		if total == 1 {
 			are = "is"
 		}
-		return says + fmt.Sprintf("%s %s not sent %s in this policy: %s. Do not add platform_set to "+
-			"a live policy yet: moving Junos devices already in use has not been measured, and the wrong order can lock "+
-			"people out. First try it apart from the live system, with its own broker and store, and one device: %s",
+		return says + fmt.Sprintf("%s %s not sent %s in this policy: %s. Do not just add platform_set "+
+			"to a live policy: the login classes on these devices have to change first. In the wrong order, people can be "+
+			"locked out or get more rights than before. The steps are here: %s",
 			strings.Join(on, " and "), are, rulesNotSent, deviceRules, JunosSetPage)
 	}
 	if len(p.env.Devices) > 0 {
