@@ -1625,10 +1625,21 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		b.logf("broker: minting for %s on %q: %v", principal, name, err)
 		return b.fault(name, "broker_error", "the broker could not mint for this device; tell the operator"), nil
 	case err != nil:
-		// Only a step of the mint that asked the store something names a call: a mint refused for another reason
-		// (a reserved username, no principal) leaves both fields out.
-		call, _ := mintStoreCause(err)
-		return refuse(decision.StoreUnavailable, dev.Platform, call, err), nil
+		switch classMintFailure(err) {
+		case mintFailsOnStore:
+			call, _ := mintStoreCause(err)
+			return refuse(decision.StoreUnavailable, dev.Platform, call, err), nil
+		case mintFailsOnName:
+			// A stored directory name the mint cannot carry (a platform's system user, say): the case spec §5.7 gives
+			// as identity_unmapped, found here when the entry was stored by an older version. The operator fixes the
+			// entry, so the line names it.
+			b.logf("broker: minting for %s on %q: the user name %q cannot be used (%v); fix that entry in the directory",
+				principal, name, res.Username, err)
+			return deny(decision.IdentityUnmapped, dev.Platform), nil
+		default:
+			b.logf("broker: minting for %s on %q failed in the broker, not in the store: %v", principal, name, err)
+			return b.fault(name, "broker_error", "the broker could not mint for this device; tell the operator"), nil
+		}
 	}
 	// The minter emitted the permit record; the counter is the broker's. An
 	// idempotent replay is counted again: it is a permit answered.
@@ -1905,4 +1916,26 @@ func mintStoreCause(err error) (string, string) {
 		return "", ""
 	}
 	return storeCause(step.Step, err)
+}
+
+// mintFailureKind is what an error from Minter.Mint says went wrong.
+type mintFailureKind int
+
+const (
+	mintFailsInBroker mintFailureKind = iota // the broker's own fault: a failed read of random bytes, a missing reservation
+	mintFailsOnStore                         // a call to the store failed, in a step the minter names
+	mintFailsOnName                          // the user name or principal is one a token cannot carry
+)
+
+// classMintFailure sorts err. Only a failed store step is store_unavailable: any other error is not the store's, and an
+// operator told "store" looks at etcd for nothing.
+func classMintFailure(err error) mintFailureKind {
+	var step *token.StepError
+	switch {
+	case errors.As(err, &step):
+		return mintFailsOnStore
+	case errors.Is(err, token.ErrUsernameNotCanonical), errors.Is(err, token.ErrUsernameReserved), errors.Is(err, token.ErrNoPrincipal):
+		return mintFailsOnName
+	}
+	return mintFailsInBroker
 }
