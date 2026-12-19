@@ -176,17 +176,24 @@ type l98Env struct {
 	resetOK          bool        // the held console was reset (and proved so) since the last change; the next check uses it
 	cells            []l98Obs
 	halted           string
-	refusedB         bool            // B had a refused line
-	portLogins       int             // port49 users used since the router was deployed; each login takes a new one
-	exitShown        bool            // EOS: the console's words after the first `exit` are in the note
-	arrivalShown     bool            // the note says where break-glass arrived over SSH, once
-	guard            func() error    // the lab's stop file and free-disk rule, taken before each cell
-	deployRouter     func() bool     // nil in every real run; the fake router's test plays the deploy with it
-	loginIn          bool            // the stop pass: the default login list is in, so port49 records a `redeem` for each login
-	keepTag          string          // "" for a full run; "-a2-nosave-1" and the like for a partial one: in the name of the kept folder
-	sshHostPort      string          // "" is the router's own address and port 22; a test of the harness points it at its own server
-	only             map[string]bool // set: run only these cells
-	noSave           bool            // set: the save check is left out (the A2 comparison)
+	refusedB         bool         // B had a refused line
+	portLogins       int          // port49 users used since the router was deployed; each login takes a new one
+	exitShown        bool         // EOS: the console's words after the first `exit` are in the note
+	arrivalShown     bool         // the note says where break-glass arrived over SSH, once
+	guard            func() error // the lab's stop file and free-disk rule, taken before each cell
+	deployRouter     func() bool  // nil in every real run; the fake router's test plays the deploy with it
+	// The hooks L100 sets for XR and NX-OS: nil is L98's own behaviour on IOS XE and EOS (l100_dialect.go).
+	promptOf    func(seg, node string) (said, prompt string, ok bool) // how a prompt of the node is read
+	classify    func(said string) string                              // the grading of one line's answer
+	keepGuard   func(name string, data []byte) ([]byte, error)        // L100: masks the run's secrets in a kept file, or refuses it
+	arriveFn    func(c *cliConn) (*cliConn, error)                    // takes a new SSH session to where the cells use it
+	enterConfig func(c *cliConn) bool                                 // puts a session in configuration mode
+	answerAsked func(c *cliConn) string                               // a line the device answered with a question: how it is answered, and the words that say so
+	loginIn     bool                                                  // the stop pass: the default login list is in, so port49 records a `redeem` for each login
+	keepTag     string                                                // "" for a full run; "-a2-nosave-1" and the like for a partial one: in the name of the kept folder
+	sshHostPort string                                                // "" is the router's own address and port 22; a test of the harness points it at its own server
+	only        map[string]bool                                       // set: run only these cells
+	noSave      bool                                                  // set: the save check is left out (the A2 comparison)
 
 	// resetOKByCaller: the caller says the console stands at a login prompt that is to be used as it is (B1's diagnosis).
 	resetOKByCaller bool
@@ -528,6 +535,9 @@ func (v *l98Env) closePaste() {
 	}
 }
 
+// l98OpenRetryWait is the wait between the three tries of a login; a test of the harness on a fake router shortens it.
+var l98OpenRetryWait = 10 * time.Second
+
 // open opens break-glass over SSH and waits for the exec prompt.
 func (v *l98Env) open() (*cliConn, error) {
 	var c *cliConn
@@ -536,12 +546,23 @@ func (v *l98Env) open() (*cliConn, error) {
 		if c, err = v.l.sshCLI(breakglassUser, breakglassPassword); err == nil {
 			break
 		}
-		time.Sleep(10 * time.Second)
+		time.Sleep(l98OpenRetryWait)
 	}
 	if err != nil {
 		return nil, err
 	}
+	if v.arriveFn != nil {
+		return v.arriveFn(c)
+	}
 	return v.arrive(c)
+}
+
+// classifyLine is the grading in use: L98's, or the one a platform sets.
+func (v *l98Env) classifyLine(said string) string {
+	if v.classify != nil {
+		return v.classify(said)
+	}
+	return l98Classify(said)
 }
 
 // arrive takes a break-glass SSH session that was opened to where the cells use it: it waits for the prompt, raises a session
@@ -581,7 +602,12 @@ func (v *l98Env) arrive(c *cliConn) (*cliConn, error) {
 func (v *l98Env) waitPrompt(c *cliConn, from int, within time.Duration) (said, prompt string, ok bool) {
 	deadline := time.Now().Add(within)
 	for time.Now().Before(deadline) {
-		if said, prompt, ok := l98PromptOf(c.transcript()[from:], v.node); ok {
+		seg := c.transcript()[from:]
+		said, prompt, ok := l98PromptOf(seg, v.node)
+		if v.promptOf != nil { // a platform whose prompt L98's matcher cannot read (XR's starts with the card)
+			said, prompt, ok = v.promptOf(seg, v.node)
+		}
+		if ok {
 			return v.n.mask(said), prompt, true
 		}
 		time.Sleep(100 * time.Millisecond)
@@ -601,6 +627,9 @@ func (v *l98Env) lastBytes(where, text string) string {
 
 // config puts a session in configuration mode and says so only when the prompt is a configuration prompt.
 func (v *l98Env) config(c *cliConn) bool {
+	if v.enterConfig != nil {
+		return v.enterConfig(c)
+	}
 	cmd := "configure"
 	if v.xe {
 		cmd = "configure terminal"
@@ -652,7 +681,10 @@ func (v *l98Env) paste(c *cliConn, lines []string, o *l98Obs) {
 			o.Lines = append(o.Lines, l)
 			return
 		}
-		l.Verdict = l98Classify(said)
+		l.Verdict = v.classifyLine(said)
+		if l.Verdict == "asked" && v.answerAsked != nil {
+			l.Said += v.answerAsked(c)
+		}
 		if o.Port49d == "running" {
 			time.Sleep(l98Settle)
 			l.Records = v.records(off)
@@ -924,6 +956,9 @@ func (v *l98Env) keepDir() (string, error) {
 // for questions asked later. A second run on the same platform and TMPDIR overwrites these files: copy them out between runs.
 func (v *l98Env) keepFile(name string, data []byte) bool {
 	dir, err := v.keepDir()
+	if err == nil && v.keepGuard != nil {
+		data, err = v.keepGuard(name, data)
+	}
 	if err == nil {
 		err = os.WriteFile(filepath.Join(dir, name), data, 0o600)
 	}
