@@ -46,7 +46,7 @@ type l101Junos struct {
 	loseConfirmed   bool   // `commit confirmed` says it completed and changes nothing
 	silent          string // this user's logins never reach port49d's log
 	refuses         string // the device refuses this user by itself, without asking port49d
-	afterToken      string // what becomes of a login port49d accepted: "timeout", "no prompt" or "closed"
+	afterToken      string // what becomes of a login port49d accepted: "no prompt", "closed" or the client's error
 	syslog          string // said between every command and its answer
 	garble          bool   // the first `show version` of each session, typed at once, is garbled
 	closeAfter      int    // sessions end after this many commits
@@ -339,8 +339,9 @@ func (j *l101Junos) login(user, _ string) (*cliConn, error) {
 		j.record("authorize_session", "deny", "service_unsupported", user, nil)
 	}
 	switch s := j.open(user); j.afterToken {
-	case "timeout":
-		return nil, errors.New("ssh: handshake failed: read tcp: i/o timeout")
+	case "":
+	default:
+		return nil, errors.New(j.afterToken)
 	case "no prompt":
 		fmt.Fprint(s.out, "--- JUNOS 23.4R2 ---\r\n")
 		return &cliConn{name: "the fake device", in: s, out: s.out, done: s.done}, nil
@@ -550,7 +551,9 @@ func TestL101FakeNoRecordIsNotMeasured(t *testing.T) {
 // reason after port49d accepted the token isn't one.
 func TestL101FakeAFailedLoginIsNoRefusal(t *testing.T) {
 	for end, want := range map[string]string{
-		"timeout": "| not observed |", "no prompt": "| not observed |", "closed": "the device closed the session | **differs**", "": "| login refused | as expected |",
+		"start shell: EOF": "| not observed |", "request pty: ssh: rejected": "| not observed |",
+		"dial tcp 172.100.100.21:22: i/o timeout": "| not observed |", "no prompt": "| not observed |",
+		"closed": "the device closed the session | **differs**", "": "| login refused | as expected |",
 	} {
 		r, j := newL101Fake(t)
 		start := r.startD
