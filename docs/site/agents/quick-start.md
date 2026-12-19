@@ -52,10 +52,10 @@ from the tooling it already runs:
 
 | Path | What the agent sees | Where the code is |
 |---|---|---|
-| `port49 ssh:` | `port49 ssh: <device>: deny <reason>: <detail>` on standard error | in the line |
+| `port49 ssh:` | `port49 ssh: <device>: <sentence> (<reason>)` on standard error | the last word of the line, in brackets |
 | `port49 workload token:` | `port49 workload token: <device>: deny <reason>: <detail>` on standard error | in the line |
-| The Python library | a `Denied` whose message is `port49: <device>: deny <reason>: <detail>` | `.reason` and `.code` |
-| The Ansible lookup | the failed task's error, `port49: <device>: deny <reason>: <detail>` | the message, by ansible-core version (below) |
+| The Python library | a `Denied` whose message is `port49: <device>: <sentence> (<reason>)` | `.reason` and `.code`; match on those, not on the message |
+| The Ansible lookup | the failed task's error, `port49: <device>: <sentence> (<reason>)` | the message, by ansible-core version (below) |
 
 The exit codes are in [Client commands](../reference/client-commands.md).
 
