@@ -65,6 +65,14 @@ A remote command can exit 1, and so can `port49 ssh`. To tell them apart, look a
 
 The codes are in [Client commands](../reference/client-commands.md#exit-codes).
 
+### When port49 refuses a device
+
+`port49 token` and `port49 ssh` say what happened and what to do, and put the code last, for whoever looks it up in the log.
+
+--8<-- "docs/site/_snippets/refusals.md"
+
+When the broker could not reach its store, `port49 token` tries again by itself, for up to 30 seconds, and prints a line each time on standard error. With `--json` you get the code and the broker's detail instead of the sentence.
+
 ## 2. Get a token with port49 token
 
 ```sh

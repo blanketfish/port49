@@ -471,6 +471,12 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		b.answerRefusal(w, r, ref)
 		return
 	}
+	if m.Directory && m.Username == "" {
+		// Said here, once a request: a device they hold no grant on is
+		// answered and recorded no_grants_matched, which does not say it.
+		b.logf("broker: the directory gave no username for %s, so no token is minted for it; its directory entry "+
+			"needs one value in the attribute broker.directory.username_attribute names", printsafe.Line(principal, 300))
+	}
 
 	// No token exists that a logout cannot find (Ruling 11).
 	if c.oidc != nil {
@@ -1459,8 +1465,8 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		return deny(decision.NoGrantsMatched, dev.Platform), nil
 	case errors.Is(err, policy.ErrNoUsername):
 		// The directory gave this principal no username: nothing falls back
-		// to a declared name (spec §2, decision 38).
-		b.logf("broker: %v", err)
+		// to a declared name (spec §2, decision 38). Asked after the grants;
+		// the request's one log line names the principal (tokens).
 		return deny(decision.IdentityUnmapped, dev.Platform), nil
 	case errors.Is(err, policy.ErrCompositionRefused):
 		// The principal's subjects compose here to a reply a joint check

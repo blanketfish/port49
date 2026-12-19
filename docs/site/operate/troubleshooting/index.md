@@ -319,7 +319,7 @@ Each **You see** is the line as port49 writes it, with `<…>` for the part that
 | `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
 | `two verifiers of <iss> accept it, so neither does (decision 39)` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
 | `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
-| `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
+| `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
 
 ### Cached directory membership {#cached-directory-membership}
@@ -531,8 +531,9 @@ written by a group or by other users, because they could replace the file
 
 ### A directory outage past 24 hours {#a-directory-outage-past-24-hours}
 
-**You see:** `no_grants_matched` (or `identity_unmapped`) for people who held sessions, right after a broker
-restart or a policy reload, during or just after a long directory outage.
+**You see:** `identity_unmapped` (or `no_grants_matched`, if `broker.directory.grace` is shorter than 24 hours)
+for people who held sessions, right after a broker restart or a policy reload, during or just after a long
+directory outage.
 
 **It means:** a person's directory membership is stored for 24 hours from its last check
 (`broker.directory.grace` cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a

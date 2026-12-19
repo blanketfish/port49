@@ -29,6 +29,7 @@ import (
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -398,6 +399,7 @@ type askpassServer struct {
 	served     bool
 	repeated   bool
 	expired    string    // why a device prompt that came too late got no token
+	retryHelps bool      // whether running port49 ssh again can change that
 	askedAt    time.Time // when that prompt came
 	sshPid     int       // the ssh port49 started; set under mu by setSSHPid
 	unverified string    // why an asker's parent could not be read
@@ -422,11 +424,26 @@ func (s *askpassServer) setKill(f func()) {
 
 // state is whether the token was served, whether the device's prompt came
 // again, and, for a prompt that came after the token's expiry with no fresh
-// token to send, why and when.
-func (s *askpassServer) state() (served, repeated bool, expired string, askedAt time.Time) {
+// token to send, why and when, and whether a new try can change the answer.
+func (s *askpassServer) state() (served, repeated bool, expired string, retryHelps bool, askedAt time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.served, s.repeated, s.expired, s.askedAt
+	return s.served, s.repeated, s.expired, s.retryHelps, s.askedAt
+}
+
+// newTryCanHelp is whether running the command again can get a fresh mint
+// that this one did not: a store that could not be reached, or a mint that
+// failed on the way. A refusal of the person or the device (no access, no
+// device user name, too many tokens, an ended sign-in) is the same on the
+// next try.
+func newTryCanHelp(item api.MintItem, err error) bool {
+	if err != nil {
+		return true
+	}
+	if item.Verdict == "deny" {
+		return item.Reason == string(decision.StoreUnavailable)
+	}
+	return true
 }
 
 // unverifiedAsker is why a device prompt's asker could not be told from a
@@ -467,13 +484,18 @@ func (s *askpassServer) stale() bool {
 func (s *askpassServer) renew() bool {
 	s.askedAt = time.Now()
 	why := "no fresh one could be minted"
+	s.retryHelps = true
 	if s.remint != nil {
 		item, err := s.remint()
+		s.retryHelps = newTryCanHelp(item, err)
 		switch {
 		case err != nil:
 			why = "a fresh mint failed: " + unprefixed(err)
 		case item.Verdict != "permit" || item.Login == "":
 			why = fmt.Sprintf("a fresh mint answered %s %s", item.Verdict, item.Reason)
+			if said, ok := refusalSaid(item); ok {
+				why = "a fresh mint was refused: " + said
+			}
 		case item.Username != s.username:
 			why = "a fresh mint names another username, " + printsafe.Line(item.Username, 64)
 		default:
@@ -1000,7 +1022,7 @@ func sshCmd(args []string, stdout, stderr io.Writer) int {
 	err = c.Wait()
 	stopWarn()
 	code := exitCode(err)
-	served, repeated, expired, askedAt := srv.state()
+	served, repeated, expired, retryHelps, askedAt := srv.state()
 	switch unverified := srv.unverifiedAsker(); {
 	case unverified != "":
 		// Fail closed: the device's prompt came from a process whose parent could not
@@ -1011,10 +1033,13 @@ func sshCmd(args []string, stdout, stderr io.Writer) int {
 	case expired != "":
 		// A timing fault, never policy's: the device asked after the
 		// token's expiry, as behind a slow jump host (pre-flight I-3).
-		fmt.Fprintf(stderr, "%s: %s asked for the token %s after it was minted, past its expires_at (%s), and %s; "+
-			"nothing was sent to %s, and ssh was ended. Run `port49 ssh %s` again; a slow jump host login is the "+
-			"usual cause\n", cmd, device, askedAt.Sub(mintedAt).Round(time.Second), item.ExpiresAt, expired, device,
-			device)
+		tail := "; nothing was sent to %s, and ssh was ended\n"
+		args := []any{cmd, device, askedAt.Sub(mintedAt).Round(time.Second), item.ExpiresAt, expired, device}
+		if retryHelps {
+			tail = "; nothing was sent to %s, and ssh was ended. Run `port49 ssh %s` again; a slow jump host login is the usual cause\n"
+			args = append(args, device)
+		}
+		fmt.Fprintf(stderr, "%s: %s asked for the token %s after it was minted, past its expires_at (%s), and %s"+tail, args...)
 		return 255
 	case repeated:
 		fmt.Fprintf(stderr, "%s: %s asked for the password again after it was sent the token; port49 ssh ended the "+

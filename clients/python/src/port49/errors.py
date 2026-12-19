@@ -8,6 +8,8 @@ caller's use in this process. It never reaches str or repr, and pickle and copy
 leave the tokens out of it (__reduce__): a rebuilt exception keeps the device
 names and the codes, with None for each token."""
 
+from ._refusals import SAYS
+
 
 def clean(text):
     """text with every non-printable character (C0 and C1 controls, DEL, newline, ESC) made '?': a
@@ -62,6 +64,11 @@ class Denied(Port49Error):
         super().__init__(code, detail, device)
 
     def __str__(self):
+        # What the CLI says: the sentence, then the code. A code with no sentence (a newer broker's), or a verdict
+        # that is not a deny, keeps the bare line. .reason, .verdict and .detail are unchanged, for scripts.
+        sentence = SAYS.get(self.reason) if (self.verdict or "deny") == "deny" else None
+        if sentence:
+            return clean(f"port49: {self.device}: {sentence} ({self.reason})")
         said = f"port49: {self.device}: {self.verdict or 'deny'} {self.reason or self.code}"
         return clean(said + (f": {self.detail}" if self.detail else ""))
 
