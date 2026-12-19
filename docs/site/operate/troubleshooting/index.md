@@ -172,7 +172,7 @@ the inventory. First see which case you are in.
 | Platform | What it does | To reach break-glass |
 |---|---|---|
 | IOS XE, NX-OS, EOS | A `FAIL` never falls through to the local account ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory ([L96](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). On IOS XE and EOS the console takes break-glass once the file's console lines are in ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). | [Stop every port49d in its server list, or take the device out of the inventory](#no-token-way-in). |
-| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | Stop every port49d in its server list. |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | [Stop every port49d in its server list](#no-token-way-in). |
 | SR Linux | With `exit-on-reject true` it is refused while port49 is up ([L76](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)). | [Stop every port49d in its server list](#no-token-way-in). |
 | Junos | With `authentication-order tacplus` alone, which is what the shipped file sets, a `FAIL` is final and break-glass is refused. With `[ tacplus password ]` the device accepts the local password after the `FAIL` ([vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vsrx.md), [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vjunos-router.md)). | With `tacplus` alone, [stop every port49d in its server list](#no-token-way-in). |
 
@@ -216,25 +216,39 @@ how to stop every port49d in its server list. Test break-glass on each platform 
 healthy. A typed break-glass password is no token, so port49d answers `FAIL`, and the device refuses the local
 account too (see the table above for your platform).
 
-**Fix first:** bring the broker, the directory or the provider back. Held tokens keep working meanwhile.
+**Fix first:** bring the broker, the directory or the provider back. Held tokens keep working meanwhile. Open
+sessions run on, but past `session.staleness_ceiling` (4 hours by default) without the broker re-checking them,
+port49d denies their commands with `context_stale`.
 
 #### To get in with break-glass {#no-token-way-in}
 
-If that takes too long:
+If that takes too long, use the first of these that your platform allows. They are in order of what they cost.
 
-1. Stop every port49d in that device's server list, and log in with break-glass. Or take the device out of the
-   inventory on every port49d it uses, wait for `inventory reloaded` in their logs, and log in after 1 minute
-   over TCP or 2 minutes over TLS ([measured on IOS XE and EOS](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md); NX-OS, XR, SR Linux and Junos not measured). If the inventory is synced from NetBox or Nautobot, change it there.
-2. Do what you came for.
-3. Start the port49d again, or put the device back.
+1. **The console, on IOS XE and EOS with the file's console lines in.** Break-glass works there while port49d
+   runs, and no other device loses anything ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). XR does not allow it: its console refuses break-glass while
+   port49d answers.
+2. **Take the device out of the inventory** on every port49d it uses. It is measured on IOS XE, EOS and NX-OS
+   ([IOS XE and EOS](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_nxos.md)); on
+   other platforms it is not measured, so try it. If the inventory is synced from NetBox or Nautobot, change it
+   there, or the next sync puts the device back. Wait for `inventory reloaded` in each port49d's log, then log in
+   with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
+   limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
+   port49d never accepts an empty inventory, so a fleet of one device needs step 3.
+3. **Stop every port49d in that device's server list**, and log in with break-glass.
 
-**What it costs:** stopping port49d reaches every device that uses those port49d, not only the one you want. While they are stopped, people with a valid token cannot log in on any of those devices, and commands in open
-sessions are decided as each platform does when port49 is gone: IOS XE refuses them, EOS and NX-OS decide
-them locally, so a command port49 would deny is then allowed ([L41](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md)). Taking one device out of the inventory
-costs only that device.
+Then do what you came for, and put things back: start port49d, or put the device back in the inventory. After
+port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
+([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.
 
-**Don't:** stop every port49d of the fleet to reach one device if you can avoid it. On IOS XE and EOS, take the
-device out of the inventory. On other platforms that is not measured yet, so try it, and stop port49d if it does not work.
+**What it costs:** step 3 reaches every device that uses those port49d, not only the one you want. While they are
+stopped, people with a valid token cannot log in on any of those devices, and commands in open sessions are decided
+as each platform does when port49 is gone: IOS XE refuses them, EOS and NX-OS decide them locally, so a command
+port49 would deny is then allowed ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md),
+[EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md),
+[NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md)). Step 2 costs only
+that device.
+
+**Don't:** stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
 ### A session ended early {#my-session-ended-early}
 
