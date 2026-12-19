@@ -39,8 +39,8 @@ token by token, not as semver.
 ### A value no device has
 
 A misspelled value selects nothing. In a scope that gives access you notice, because nobody gets in. In a scope that
-delivers a deny nobody notices, and the deny does not apply. So `port49 policy test` compares each scope with the
-inventory:
+delivers a deny or asks for a second factor, nobody notices: the command is allowed, or people log in without the second
+factor. So `port49 policy test` compares each scope with the inventory:
 
 ```text
 report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no device in this inventory has it. The scope delivers a deny, which doesn't apply there. Check the spelling. Values that devices have: amsterdam, dublin.
@@ -53,10 +53,10 @@ report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no de
    inventory has the device.
 
 The report does not fail the run. `port49d check-config` and `port49-broker check-config` print the same line as a
-warning, for scopes that deliver a deny. A start and a reload do not print it.
+warning, for scopes that deliver a deny or ask for a second factor. A start and a reload do not print it.
 
 Each value in a list is compared, and so is an `re:` pattern. A comparison such as `lt` is not. A device name that is not
-in the inventory is reported as `pin_absent`.
+in the inventory is reported in the same places as `pin_absent`, with the three nearest names.
 
 ### `on_missing`
 

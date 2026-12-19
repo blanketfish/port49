@@ -230,15 +230,6 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			}
 		}
 	}
-	for name, s := range p.scopes {
-		for _, pin := range s.Match["name"].Equal {
-			if !slices.ContainsFunc(p.env.Devices, func(d admission.Device) bool { return d.Name == pin }) {
-				add(FindingPinAbsent, "scope %q pins %q, which is not in the inventory, so it selects nothing there: "+
-					"a warning, not a failure, since a device may be pinned before it is onboarded; if the name is a "+
-					"typo, a deny the scope carries never applies (spec §10)", name, pin)
-			}
-		}
-	}
 	out = append(out, p.AbsentScopeValues(false)...)
 	for _, f := range p.indistinctCeilings() {
 		add(FindingCeilingIndistinct, "%s", f)

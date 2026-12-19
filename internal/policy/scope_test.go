@@ -271,8 +271,8 @@ func TestLintReportsAPinTheInventoryLacks(t *testing.T) {
 			got = append(got, f.Message)
 		}
 	}
-	if len(got) != 1 || !strings.Contains(got[0], `scope "pinned" pins "leaf-0l", which is not in the inventory`) ||
-		!strings.Contains(got[0], "a warning, not a failure") {
+	if len(got) != 1 || got[0] != `scope "pinned" matches the device name "leaf-0l", and no device in this inventory has it. Check `+
+		`the spelling. The nearest names: leaf-01, xe-01, nx-01.` {
 		t.Fatalf("%q", got)
 	}
 }

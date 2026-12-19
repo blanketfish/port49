@@ -9,17 +9,21 @@ import (
 	"github.com/blanketfish/port49/internal/platform"
 )
 
-// valuesListed is how many values AbsentScopeValues names of each list.
-const valuesListed = 10
+// valuesListed is how many values AbsentScopeValues names of each list, and
+// namesListed how many names like a missing device's.
+const (
+	valuesListed = 10
+	namesListed  = 3
+)
 
 // AbsentScopeValues names every value or re: pattern in a scope's match that
 // no device in the inventory has, one finding for each scope and attribute
 // (spec §12): a misspelled site in a deny's scope lifts the deny, and the
-// policy loads. A name is FindingPinAbsent's, and a comparison that no device
-// meets is what a patched fleet looks like. An inventory with no devices has
-// nothing to compare with. denies asks for the scopes that deliver a deny
-// alone.
-func (p *Policy) AbsentScopeValues(denies bool) []Finding {
+// policy loads. A name is FindingPinAbsent. A comparison that no device meets
+// is what a patched fleet looks like, and an inventory with no devices has
+// nothing to compare with. restricting asks only for the scopes that deliver
+// a deny or ask for a second factor.
+func (p *Policy) AbsentScopeValues(restricting bool) []Finding {
 	if len(p.env.Devices) == 0 {
 		return nil
 	}
@@ -59,13 +63,11 @@ func (p *Policy) AbsentScopeValues(denies bool) []Finding {
 	var out []Finding
 	for _, name := range sortedKeys(p.scopes) {
 		s := p.scopes[name]
-		if denies && !s.deliversDeny {
+		l := p.restricts(s)
+		if restricting && l == (restriction{}) {
 			continue
 		}
 		for _, key := range sortedKeys(s.Match) {
-			if key == "name" {
-				continue
-			}
 			have := valuesOf(key)
 			var absent []string
 			what, none := "", ""
@@ -89,22 +91,27 @@ func (p *Policy) AbsentScopeValues(denies bool) []Finding {
 					none = "has any of these"
 				}
 			}
+			if key == "name" {
+				near := nearestFirst(have, absent)
+				out = append(out, Finding{Kind: FindingPinAbsent, Message: fmt.Sprintf("scope %q matches the device name "+
+					"%s, and no device in this inventory %s.%s Check the spelling. The nearest names: %s.", name, what, none,
+					l.lost("there"), list(near[:min(len(near), namesListed)], false))})
+				continue
+			}
 			if len(have) == 0 {
 				none = "has a " + key
 			}
 			msg := fmt.Sprintf("scope %q matches %s %s, and no device in this inventory %s.", name, key, what, none)
 			switch {
 			case len(have) > 0:
-				if s.deliversDeny {
-					msg += " The scope delivers a deny, which doesn't apply there."
-				}
-				msg += " Check the spelling. Values that devices have: " + list(nearestFirst(have, absent), false) + "."
+				msg += l.lost("there") + " Check the spelling. Values that devices have: " +
+					list(nearestFirst(have, absent), false) + "."
 			default:
 				// With no value anywhere, on_missing decides for every device.
-				if s.deliversDeny && s.OnMissing == "include" {
-					msg += " The scope delivers a deny, which applies anyway, because the scope is on_missing: include."
-				} else if s.deliversDeny {
-					msg += " The scope delivers a deny, which applies to no device."
+				if s.OnMissing == "include" {
+					msg += l.kept()
+				} else {
+					msg += l.lost("to any device")
 				}
 				msg += fmt.Sprintf(" Check the spelling of %s, and whether the inventory sets it.", key)
 			}
@@ -112,6 +119,50 @@ func (p *Policy) AbsentScopeValues(denies bool) []Finding {
 		}
 	}
 	return out
+}
+
+// restriction is what a scope takes away where it selects a device.
+type restriction struct{ deny, factor bool }
+
+// restricts is s's. A role the scope attaches brings its own second factor. A
+// granted role's is lost with the grant, and nobody logs in without it.
+func (p *Policy) restricts(s *Scope) restriction {
+	l := restriction{deny: s.deliversDeny, factor: s.PerLoginMFA != nil}
+	for _, roles := range s.Attached {
+		for _, r := range roles {
+			l.factor = l.factor || p.roles[r].PerLoginMFA != nil
+		}
+	}
+	return l
+}
+
+// lost is the sentence for a restriction that doesn't apply where.
+func (l restriction) lost(where string) string {
+	switch l {
+	case restriction{deny: true}:
+		return " The scope delivers a deny, which doesn't apply " + where + "."
+	case restriction{factor: true}:
+		return " The scope asks for a second factor at each login (per_login_mfa), which doesn't apply " + where + "."
+	case restriction{deny: true, factor: true}:
+		return " The scope delivers a deny and asks for a second factor at each login (per_login_mfa), and these don't " +
+			"apply " + where + "."
+	}
+	return ""
+}
+
+// kept is the sentence for one that applies to more devices than was meant.
+func (l restriction) kept() string {
+	const so, applies = " The scope is on_missing: include, so this doesn't stop ",
+		" to every device that the rest of the match selects."
+	switch l {
+	case restriction{deny: true}:
+		return so + "the deny: it applies" + applies
+	case restriction{factor: true}:
+		return so + "the second factor at each login (per_login_mfa): it applies" + applies
+	case restriction{deny: true, factor: true}:
+		return so + "the deny or the second factor at each login (per_login_mfa): they apply" + applies
+	}
+	return ""
 }
 
 // nearestFirst is values, those spelled most like one of wrong first, and in

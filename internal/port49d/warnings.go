@@ -84,8 +84,8 @@ func asksAPerson(pol *policy.Policy, now time.Time) bool {
 	return false
 }
 
-// absentScopeLines is one line per scope that delivers a deny and matches a value no device has, for check-config
-// alone: a site prepared before its devices arrive would repeat it at every start and reload.
+// absentScopeLines is a line for each value or name that no device has, in a scope that delivers a deny or asks for a
+// second factor, for check-config alone: a site prepared before its devices arrive would repeat it at every start and reload.
 func absentScopeLines(pol *policy.Policy) []startLine {
 	var out []string
 	redact := pol.Redactions() // as policyLines does: a line quotes the policy's own text

@@ -10,7 +10,8 @@ import (
 )
 
 // scopeValues is the messages of AbsentScopeValues for a policy with these
-// scopes. The role no_reload holds a deny and look a permit.
+// scopes. The role no_reload holds a deny, look a permit, and touch asks for a
+// second factor.
 func scopeValues(t *testing.T, e Env, denies bool, scopes string) []string {
 	t.Helper()
 	p, err := Parse([]byte(`
@@ -20,6 +21,7 @@ scopes:
 roles:
   - {name: look, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload **]}
+  - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [look]}]
 `), e)
@@ -28,7 +30,8 @@ grants: [{subject: s, scope: all_devices, roles: [look]}]
 	}
 	var out []string
 	for _, f := range p.AbsentScopeValues(denies) {
-		if f.Kind != FindingScopeValueAbsent {
+		if pin := strings.Contains(f.Message, " the device name "); pin != (f.Kind == FindingPinAbsent) ||
+			!pin && f.Kind != FindingScopeValueAbsent {
 			t.Errorf("kind %s", f.Kind)
 		}
 		if words := plainwords.Find(f.Message); len(words) > 0 {
@@ -39,7 +42,10 @@ grants: [{subject: s, scope: all_devices, roles: [look]}]
 	return out
 }
 
-const denied = "on_missing: exclude, attached_roles: {humans: [no_reload]}"
+const (
+	denied = "on_missing: exclude, attached_roles: {humans: [no_reload]}"
+	factor = "on_missing: exclude, security_log: true, per_login_mfa: {accept: [hardware_key_touch]}"
+)
 
 func TestAScopeValueNoDeviceHasIsReported(t *testing.T) {
 	for _, tc := range []struct{ name, scope, want string }{
@@ -61,15 +67,44 @@ func TestAScopeValueNoDeviceHasIsReported(t *testing.T) {
 				`that devices have: arista_eos, cisco_nxos, cisco_iosxe, juniper_junos.`},
 		{"an attribute no device has", `{name: d, match: {sitee: dc1}, ` + denied + `}`,
 			`scope "d" matches sitee "dc1", and no device in this inventory has a sitee. The scope delivers a deny, which ` +
-				`applies to no device. Check the spelling of sitee, and whether the inventory sets it.`},
+				`doesn't apply to any device. Check the spelling of sitee, and whether the inventory sets it.`},
 		{"an attribute no device has, included", `{name: d, match: {sitee: {re: dc1}}, on_missing: include, ` +
 			`attached_roles: {humans: [no_reload]}}`,
-			`scope "d" matches sitee re: "dc1", and no device in this inventory has a sitee. The scope delivers a deny, ` +
-				`which applies anyway, because the scope is on_missing: include. Check the spelling of sitee, and whether ` +
-				`the inventory sets it.`},
+			`scope "d" matches sitee re: "dc1", and no device in this inventory has a sitee. The scope is on_missing: ` +
+				`include, so this doesn't stop the deny: it applies to every device that the rest of the match selects. ` +
+				`Check the spelling of sitee, and whether the inventory sets it.`},
+		{"a second factor", `{name: d, match: {site: campsu}, ` + factor + `}`,
+			`scope "d" matches site "campsu", and no device in this inventory has it. The scope asks for a second factor ` +
+				`at each login (per_login_mfa), which doesn't apply there. Check the spelling. Values that devices have: ` +
+				`campus, lab, dc1, dc2, edge.`},
+		{"a second factor from an attached role", `{name: d, match: {site: campsu}, on_missing: exclude, ` +
+			`attached_roles: {humans: [touch]}}`,
+			`scope "d" matches site "campsu", and no device in this inventory has it. The scope asks for a second factor ` +
+				`at each login (per_login_mfa), which doesn't apply there. Check the spelling. Values that devices have: ` +
+				`campus, lab, dc1, dc2, edge.`},
+		{"a deny and a second factor", `{name: d, match: {site: campsu}, ` + factor + `, attached_roles: {humans: [no_reload]}}`,
+			`scope "d" matches site "campsu", and no device in this inventory has it. The scope delivers a deny and asks ` +
+				`for a second factor at each login (per_login_mfa), and these don't apply there. Check the spelling. Values ` +
+				`that devices have: campus, lab, dc1, dc2, edge.`},
+		{"a second factor, and an attribute no device has, included", `{name: d, match: {sitee: dc1}, ` +
+			strings.Replace(factor, "exclude", "include", 1) + `}`,
+			`scope "d" matches sitee "dc1", and no device in this inventory has a sitee. The scope is on_missing: include, ` +
+				`so this doesn't stop the second factor at each login (per_login_mfa): it applies to every device that the ` +
+				`rest of the match selects. Check the spelling of sitee, and whether the inventory sets it.`},
+		{"both, and an attribute no device has, included", `{name: d, match: {sitee: dc1}, ` +
+			strings.Replace(factor, "exclude", "include", 1) + `, attached_roles: {humans: [no_reload]}}`,
+			`scope "d" matches sitee "dc1", and no device in this inventory has a sitee. The scope is on_missing: include, ` +
+				`so this doesn't stop the deny or the second factor at each login (per_login_mfa): they apply to every ` +
+				`device that the rest of the match selects. Check the spelling of sitee, and whether the inventory sets it.`},
+		{"a device's name", `{name: d, match: {name: [leaf-01, leaf-0l]}, ` + denied + `}`,
+			`scope "d" matches the device name "leaf-0l", and no device in this inventory has it. The scope delivers a deny, which ` +
+				`doesn't apply there. Check the spelling. The nearest names: leaf-01, xe-01, nx-01.`},
+		{"two names and a second factor", `{name: d, match: {name: [xe-02, nx-02]}, per_login_mfa: {accept: [hardware_key_touch]}}`,
+			`scope "d" matches the device name "xe-02", "nx-02", and no device in this inventory has any of these. The scope asks for ` +
+				`a second factor at each login (per_login_mfa), which doesn't apply there. Check the spelling. The nearest ` +
+				`names: nx-01, xe-01, leaf-01.`},
 		{"values that devices have", `{name: d, match: {site: [dc1, lab], platform: {re: junos}}, ` + denied + `}`, ""},
 		{"a version no device is below", `{name: d, match: {os_version: {lt: "1.0"}}, ` + denied + `}`, ""},
-		{"a name", `{name: d, match: {name: leaf-0l}, ` + denied + `}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := strings.Join(scopeValues(t, env(), false, "  - "+tc.scope), "\n")
@@ -82,29 +117,29 @@ func TestAScopeValueNoDeviceHasIsReported(t *testing.T) {
 
 // A line for each scope and attribute, and Lint carries them all.
 func TestScopeValuesAreReportedByScopeAndAttribute(t *testing.T) {
-	scopes := `  - {name: b, match: {site: dc9}}
+	scopes := `  - {name: b, match: {site: dc9, name: leaf-09}}
   - {name: a, match: {site: dc8, role: [laef, spnie]}, ` + denied + `}`
 	var got []string
 	for _, m := range scopeValues(t, env(), false, scopes) {
 		got = append(got, m[:strings.Index(m, ", and no device")])
 	}
 	if want := []string{`scope "a" matches role "laef", "spnie"`, `scope "a" matches site "dc8"`,
-		`scope "b" matches site "dc9"`}; !slices.Equal(got, want) {
+		`scope "b" matches the device name "leaf-09"`, `scope "b" matches site "dc9"`}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	if got := scopeValues(t, env(), true, scopes); len(got) != 2 || strings.Contains(strings.Join(got, "\n"), `"b"`) {
-		t.Errorf("asked for the scopes that deliver a deny: %q", got)
+		t.Errorf("asked for the scopes that restrict: %q", got)
 	}
 	p := mustParse(t, strings.Replace(good, "  - {name: all_devices, match: {}}\n",
 		"  - {name: all_devices, match: {}}\n"+scopes[:strings.Index(scopes, "\n")+1], 1))
 	n := 0
 	for _, f := range p.Lint(noon) {
-		if f.Kind == FindingScopeValueAbsent {
+		if f.Kind == FindingScopeValueAbsent || f.Kind == FindingPinAbsent {
 			n++
 		}
 	}
-	if n != 1 {
-		t.Errorf("Lint reports %d, want 1", n)
+	if n != 2 {
+		t.Errorf("Lint reports %d, want 2", n)
 	}
 }
 
