@@ -234,6 +234,10 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		}
 		return nil, err
 	}
+	if p.hides == nil {
+		return raws, nil
+	}
+
 	type doubt struct {
 		w      wanted
 		unsure bool // the counts differ and the time ran out before a device was found
