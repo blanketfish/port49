@@ -95,8 +95,8 @@ func TestADeviceLeftOutCountsForDuplicates(t *testing.T) {
 		out     admission.Withheld
 		refused string
 	}{
-		"its name":    {hiddenDevice("leaf-b", "10.0.0.77", ""), "device leaf-b is in both source"},
-		"its address": {hiddenDevice("sw-1", "10.0.0.77", ""), "claimed by both"},
+		"its name":    {hiddenDevice("leaf-b", "10.0.0.77", ""), "leaf-b (source a; source b, #0)"},
+		"its address": {hiddenDevice("sw-1", "10.0.0.77", ""), "10.1.0.1 (sw-1, source a; leaf-b, source b, #0)"},
 		// A patch panel with a platform that port49 couldn't check is left out in any case, and was never compared.
 		"not checked, no platform": {hiddenDevice("leaf-b", "10.0.0.77", "HTTP 500"), ""},
 	} {

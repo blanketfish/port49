@@ -49,6 +49,8 @@ type Result struct {
 	WithoutAddress []string `json:"without_address,omitempty"`
 	// LeftOutSummary is one line for each source and reason, over both lists.
 	LeftOutSummary []string `json:"left_out_summary,omitempty"`
+	// Duplicates is a line for each record whose name or address another record has too, for a sync refused over them.
+	Duplicates []string `json:"duplicates,omitempty"`
 	// LostDevices is a line for each device served until this bundle, at most maxLostNamed.
 	LostDevices []string `json:"lost_devices,omitempty"`
 	groups      []unserved
@@ -89,7 +91,7 @@ type Result struct {
 	sourced bool
 	// same is the Reason without what may come and go while it is the same refusal, "" if that is all of it.
 	same string
-	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
+	// refusedBy is the sources to read again for a refusal: the ones whose devices share a name or an address, or every one.
 	refusedBy []string
 }
 
@@ -657,11 +659,6 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	var leftOut, bare []string
 	var groups []unserved
 	problems := map[string]problem{}
-	type owned struct {
-		src string
-		d   admission.Device
-		out bool // left out by its source, and only here for the checks for duplicates
-	}
 	var kept []owned
 	hidden := 0
 	var unserved []admission.Device
@@ -671,7 +668,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	}
 	unreads = append(s.unreadSources(prev, s.Now()), read.old...)
 	filled := map[string]bool{} // the devices of those sources
-	for _, src := range s.Sources {
+	lists := make([]admission.Inventory, len(s.Sources))
+	for i, src := range s.Sources {
 		got, ok := s.fetched[src.Name()]
 		if !ok {
 			got.Devices = publishedFrom(prev, src.Name())
@@ -679,6 +677,12 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				filled[d.Name] = true
 			}
 		}
+		lists[i] = got
+	}
+	bareTwins := twinsWithoutAddress(lists)
+	for n, src := range s.Sources {
+		got := lists[n]
+		_, readNow := s.fetched[src.Name()]
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
 			if why := bundle.DeviceProblem(d); why != "" {
@@ -698,11 +702,25 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				unserved = append(unserved, d)
 				continue
 			}
+			if bareTwins[d.Name] {
+				label, key := d.Name, noKey
+				if d.SourceID != "" {
+					label, key = d.Name+" (ID "+d.SourceID+")", "ID "+d.SourceID
+				}
+				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, sameNameNoAddress))
+				groups = group(groups, src, sameNameNoAddress, label, key)
+				problems[d.Name] = problem{src.Name(), sameNameNoAddress}
+				continue
+			}
 			if len(d.Addresses) == 0 {
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
 				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
-			kept = append(kept, owned{src.Name(), d, false})
+			place := i
+			if !readNow {
+				place = -1
+			}
+			kept = append(kept, owned{src: src.Name(), d: d, place: place})
 		}
 		for i, w := range got.Withheld {
 			hidden++
@@ -714,8 +732,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 			leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, withheldText(w, "its")))
 			groups = groupWithheld(groups, src, w, label, key)
 			// One without a platform, which port49 only couldn't check, is left out in any case, with no such check.
-			if bundle.DeviceNameOK(d.Name) && (w.Cause == "" || d.Platform != "") {
-				kept = append(kept, owned{src.Name(), d, true})
+			if comparedForDuplicates(w) {
+				kept = append(kept, owned{src: src.Name(), d: d, place: -1, out: true})
 			}
 			d.Name = label
 			unserved = append(unserved, d)
@@ -735,12 +753,12 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	var all []admission.Device
+	if dups := findDuplicates(kept); len(dups) > 0 {
+		same := s.duplicatesLine(dups)
+		return held(Result{Outcome: OutcomeRefused, Reason: same + s.movedFrom(read.faults, dups), same: same,
+			Duplicates: duplicateLines(dups), refusedBy: sourcesOf(dups)})
+	}
 	for _, k := range kept {
-		if o, dup := owner[k.d.Name]; dup {
-			same := fmt.Sprintf("device %s is in both source %s and source %s; a device name is one device", k.d.Name, o, k.src)
-			return held(Result{Outcome: OutcomeRefused, Reason: same + s.movedFrom(read.faults, k.d.Name, o, k.src), same: same,
-				refusedBy: []string{o, k.src}})
-		}
 		owner[k.d.Name] = k.src
 		all = append(all, k.d)
 		if k.out {
@@ -1057,21 +1075,38 @@ func (s *Syncer) oldAnswer(name, what, until string) UnreadSource {
 	return u
 }
 
-// movedFrom is what to do about device, which the sources a and b both have, when one of them can't be read: the device may have
-// moved from that one. Called under mu.
-func (s *Syncer) movedFrom(faults []fault, device, a, b string) string {
+// movedFrom is what to do about the names in dups that two sources have when one of them can't be read: the devices may have moved from
+// that one. Called under mu.
+func (s *Syncer) movedFrom(faults []fault, dups []duplicate) string {
 	fails := func(name string) bool {
 		_, bad := s.failing[name]
 		return bad || s.unread[name] != nil || slices.ContainsFunc(faults, func(f fault) bool { return f.source == name })
 	}
-	if fails(b) {
-		a, b = b, a
+	var from, to string
+	var moved []string
+	for _, dup := range dups {
+		if len(dup.records) != 2 || dup.address.IsValid() {
+			continue
+		}
+		a, b := dup.records[0].src, dup.records[1].src
+		if fails(b) {
+			a, b = b, a
+		}
+		if !fails(a) || fails(b) || from != "" && (a != from || b != to) {
+			continue
+		}
+		from, to = a, b
+		moved = append(moved, dup.name)
 	}
-	if !fails(a) || fails(b) {
+	if len(moved) == 0 {
 		return ""
 	}
-	return fmt.Sprintf(". Source %s can't be read, so its devices are the ones from before. If %s moved to %s, take it out of %s again "+
-		"until %s answers. That lets the other changes through", a, device, b, b, a)
+	them := "it"
+	if len(moved) > 1 {
+		them = "them"
+	}
+	return fmt.Sprintf(". Source %s can't be read, so its devices are the ones from before. If %s moved to %s, take %s out of %s again "+
+		"until %s answers. That lets the other changes through", from, firstOf(moved), to, them, to, from)
 }
 
 // fails keeps that source name failed, and why. Called under mu.

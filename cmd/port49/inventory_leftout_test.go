@@ -45,3 +45,17 @@ func TestPrintResultShowsTheDevicesPort49CannotServe(t *testing.T) {
 		t.Fatalf("brief %q\nfull %q", brief.String(), full.String())
 	}
 }
+
+// A sync refused over names that are there twice lists every record on request.
+func TestPrintResultListsTheDuplicates(t *testing.T) {
+	res := inventory.Result{Outcome: "refused", Reason: "source a: 1 device name is there more than once",
+		Duplicates: []string{"sw-1: source a, ID 12, site dc1\x1b[2J", "sw-1: source a, ID 57, site dc2"}}
+	var brief, full bytes.Buffer
+	if synccmd.PrintResult(&brief, res, false) != 1 || synccmd.PrintResult(&full, res, true) != 1 {
+		t.Error("a refused sync doesn't end with 1")
+	}
+	if strings.Count(brief.String(), "\n") != 1 || strings.Count(full.String(), "  more than once: sw-1: source a, ID ") != 2 ||
+		strings.Contains(full.String(), "\x1b") {
+		t.Fatalf("brief %q\nfull %q", brief.String(), full.String())
+	}
+}

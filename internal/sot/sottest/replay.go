@@ -254,6 +254,14 @@ func firstResult(t testing.TB, path string) map[string]any {
 	return nil
 }
 
+// nameOf is device i's name here.
+func (s *Server) nameOf(i int) string {
+	if name := s.View.Names[i]; name != "" {
+		return name
+	}
+	return Name(i)
+}
+
 // Name is device i's name, as L30 seeded them: leaf-01, then leaf-002...
 func Name(i int) string {
 	if i == 1 {
@@ -384,7 +392,7 @@ type dev struct {
 func (s *Server) listLocked() []dev {
 	out := []dev{}
 	for j := 1; j <= s.n; j++ {
-		out = append(out, dev{j + s.deleted, Name(j + s.deleted)})
+		out = append(out, dev{j + s.deleted, s.nameOf(j + s.deleted)})
 	}
 	return append(out, s.tail...)
 }
@@ -395,7 +403,7 @@ func (s *Server) shiftLocked(rename bool) {
 	var head dev
 	switch {
 	case s.n > 0:
-		head = dev{1 + s.deleted, Name(1 + s.deleted)}
+		head = dev{1 + s.deleted, s.nameOf(1 + s.deleted)}
 		s.n, s.deleted = s.n-1, s.deleted+1
 	case len(s.tail) > 0:
 		head, s.tail = s.tail[0], s.tail[1:]

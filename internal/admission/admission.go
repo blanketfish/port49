@@ -36,8 +36,8 @@ type Device struct {
 	Attributes map[string]string
 	KeyRef     string // tier 1 pin; empty when not pinned
 	Transport  string // "" is TransportTCP
-	// SourceID is the device's ID in NetBox or Nautobot, given only when its name can't be printed, so
-	// that a line can say which device it is. Such a device is never in a bundle.
+	// SourceID is the device's ID in NetBox or Nautobot, so that a line can say which record it means where the name
+	// doesn't. It is never in a bundle.
 	SourceID string
 }
 

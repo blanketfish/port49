@@ -43,7 +43,8 @@ func (f *stringsFlag) Set(v string) error { *f = append(*f, v); return nil }
 func Register(fs *flag.FlagSet) *Flags {
 	f := &Flags{}
 	fs.BoolVar(&f.showLeftOut, "show-left-out", false, "Also list every device that port49 can't serve: the ones it left out, "+
-		"with the reason, and the ones with no address. Nothing is listed if the sync is refused.")
+		"with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, "+
+		"list each device that has it. Nothing is listed for another refusal.")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "Publish nothing. Show what a sync would change, and which new shared keys, "+
 		"transports and addresses it would hold back.")
 	fs.StringVar(&f.allow, "allow-changes", "", "The ID of the held changes you looked at: sync, and let the ones on that list "+
@@ -234,6 +235,11 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))
 	printUnread(w, res)
+	if full {
+		for _, l := range res.Duplicates {
+			fmt.Fprintf(w, "  more than once: %s\n", inventory.Printable(l))
+		}
+	}
 	return 1
 }
 

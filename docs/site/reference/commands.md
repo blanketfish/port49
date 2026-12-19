@@ -431,7 +431,7 @@ If many devices would get another shared key or address, or move between TCP and
 | `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
-| `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. Nothing is listed if the sync is refused. |
+| `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, list each device that has it. Nothing is listed for another refusal. |
 
 Example:
 
@@ -1639,7 +1639,7 @@ If many devices would get another shared key or address, or move between TCP and
 | `--device` | `NAME` | With --allow-changes: let through only this device's change. Give the flag again for each further device. |
 | `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new shared keys, transports and addresses it would hold back. |
 | `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
-| `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. Nothing is listed if the sync is refused. |
+| `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, list each device that has it. Nothing is listed for another refusal. |
 
 Example:
 

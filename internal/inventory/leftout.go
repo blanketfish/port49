@@ -167,6 +167,8 @@ func (g unserved) line() string {
 		switch g.why {
 		case bundle.NoPlatform:
 			advice = give + "a platform"
+		case sameNameNoAddress:
+			advice = give + "a name of its own and " + g.wanted
 		case oldAddressHeld:
 			ignore, advice = "", "Allow or undo that change, and port49 serves "+them
 		}
