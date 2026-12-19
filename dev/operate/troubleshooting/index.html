@@ -4410,7 +4410,7 @@ file capabilities. Reinstall it with mode <code>0755</code>, owned by root: <a h
 <td><a href="#a-secrets-directory-is-writable">A secret's directory is writable</a></td>
 </tr>
 <tr>
-<td><code>no_grants_matched</code> after a long directory outage</td>
+<td><code>identity_unmapped</code> or <code>no_grants_matched</code> after a long directory outage</td>
 <td><a href="#a-directory-outage-past-24-hours">A directory outage past 24 hours</a></td>
 </tr>
 <tr>
@@ -4658,8 +4658,9 @@ written by a group or by other users, because they could replace the file
 </ol>
 <p><strong>Don't:</strong> loosen the file's own mode to get past it. The check is about who can replace the file.</p>
 <h3 id="a-directory-outage-past-24-hours">A directory outage past 24 hours<a class="headerlink" href="#a-directory-outage-past-24-hours" title="Permanent link">&para;</a></h3>
-<p><strong>You see:</strong> <code>no_grants_matched</code> (or <code>identity_unmapped</code>) for people who held sessions, right after a broker
-restart or a policy reload, during or just after a long directory outage.</p>
+<p><strong>You see:</strong> <code>identity_unmapped</code> (or <code>no_grants_matched</code>, if <a href="../../reference/config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a> is shorter than 24 hours)
+for people who held sessions, right after a broker restart or a policy reload, during or just after a long
+directory outage.</p>
 <p><strong>It means:</strong> a person's directory membership is stored for 24 hours from its last check
 (<a href="../../reference/config/port49d/#broker-directory-grace"><code>broker.directory.grace</code></a> cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a
 broker restart or any policy reload finds no membership and ends every directory session, whatever
