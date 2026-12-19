@@ -27,8 +27,8 @@ import (
 // the probe prints. tests/ci holds compose to it.
 const Timeout = 2 * time.Second
 
-// lineLimit bounds each printed line.
-const lineLimit = 300
+// LineLimit bounds each printed line: a /readyz line longer than it, with the prefix, is cut.
+const LineLimit = 300
 
 // DialAddr is the address to dial for a listen address: a wildcard host (empty, 0.0.0.0 or ::) is
 // loopback.
@@ -94,7 +94,7 @@ func Run(ctx context.Context, listen, path string, out io.Writer) int {
 }
 
 func fail(out io.Writer, format string, args ...any) int {
-	fmt.Fprintln(out, printsafe.Line("healthcheck: "+fmt.Sprintf(format, args...), lineLimit))
+	fmt.Fprintln(out, printsafe.Line("healthcheck: "+fmt.Sprintf(format, args...), LineLimit))
 	return 1
 }
 
