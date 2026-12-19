@@ -28,12 +28,12 @@ func (p *Policy) PlatformSetNotice() string {
 		return ""
 	}
 	says := fmt.Sprintf("the policy names no platform_set, so port49 uses set %s, the oldest. ", p.set)
-	count, changed := map[string]int{}, false
+	count, most := map[string]int{}, changeNone
 	for _, d := range p.env.Devices {
 		if p.newestSends(d.Platform) {
 			count[d.Platform]++
 		}
-		changed = changed || p.newestDiffers(d.Platform)
+		most = max(most, p.newestChange(d.Platform))
 	}
 	if len(count) > 0 {
 		var on []string
@@ -51,12 +51,19 @@ func (p *Policy) PlatformSetNotice() string {
 			"people out. First try it apart from the live system, with its own broker and store, and one device: %s",
 			strings.Join(on, " and "), are, rulesNotSent, deviceRules, JunosSetPage)
 	}
-	if len(p.env.Devices) > 0 && !changed {
-		says += fmt.Sprintf("Set %s, the newest, changes nothing for the devices you have now. ", platform.DefaultSet)
+	if len(p.env.Devices) > 0 {
+		switch most {
+		case changeNone:
+			says += fmt.Sprintf("Set %s, the newest, changes nothing for the devices you have now. ", platform.DefaultSet)
+		case changeChecksOnly:
+			says += fmt.Sprintf("Set %s, the newest, changes no reply for the devices you have now. "+
+				"port49 devices check-config reports more problems in their configuration. ", platform.DefaultSet)
+		}
 	}
 	return says + fmt.Sprintf("To use the newest settings, run port49 platform upgrade --policy FILE --inventory FILE "+
-		"--to %s --write on a copy of the policy: it adds the line platform_set: %s. It lists Junos settings even if you "+
-		"have no Junos device, and port49 policy diff asks you to acknowledge them", platform.DefaultSet, platform.DefaultSet)
+		"--to %s --write on a copy of the policy: it adds the line platform_set: %s. It lists every setting that changes, "+
+		"Junos settings even if you have no Junos device and config checks even if you have none of those devices, "+
+		"and port49 policy diff asks you to acknowledge them", platform.DefaultSet, platform.DefaultSet)
 }
 
 func plural(n int, noun string) string {
@@ -77,9 +84,34 @@ func (p *Policy) newestSends(name string) bool {
 	return ok && base.Projected()
 }
 
-// newestDiffers is whether the newest set's adapter for a platform is another than the policy's set's.
-func (p *Policy) newestDiffers(name string) bool {
+// newestChange is how far the newest set's adapter for a platform is from the policy's set's.
+func (p *Policy) newestChange(name string) setChange {
 	was, ok1 := p.baseUnder(name, p.overrides[name], p.set)
 	is, ok2 := p.baseUnder(name, p.overrides[name], platform.DefaultSet)
-	return ok1 != ok2 || !reflect.DeepEqual(was, is)
+	if ok1 != ok2 {
+		return changeOther
+	}
+	return dialectChange(was, is)
+}
+
+// setChange is how far a platform's adapter in the newest set differs from the policy's set.
+type setChange int
+
+const (
+	changeNone       setChange = iota // the same adapter
+	changeChecksOnly                  // only its config checks differ: no reply changes, check-config reports more
+	changeOther                       // anything else, or an adapter in one set and not the other
+)
+
+// dialectChange compares two adapters with the config checks left out, so what it says does not depend on a platform's
+// name: the checks are a difference that touches no reply.
+func dialectChange(was, is platform.Dialect) setChange {
+	if reflect.DeepEqual(was, is) {
+		return changeNone
+	}
+	was.ConfigChecks, is.ConfigChecks = nil, nil
+	if reflect.DeepEqual(was, is) {
+		return changeChecksOnly
+	}
+	return changeOther
 }
