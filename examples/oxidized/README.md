@@ -144,6 +144,22 @@ and all are true.
 - Which commands Oxidized's `junos` model sends isn't measured either. Once you know them, you can
   replace `show **` with them.
 
+## 5b. A platform of your own
+
+The script knows the models of `arista_eos`, `cisco_nxos`, `cisco_iosxe` and `juniper_junos`. If you give a
+device any other platform, such as one of your own from `platforms:` in your policy, **the script skips the
+device and it isn't backed up**. The run says so in one line and exits 1.
+
+So before you change a device's platform, open `port49-oxidized-run` and find the line that ends with
+`BEGIN { OFS = "\t"`. Below it, add a line with your platform's name and the Oxidized model. For a
+platform `junos_trial` based on `juniper_junos`:
+
+```
+      m["junos_trial"] = "junos"
+```
+
+Use double quotes only: a single quote would end the program the line is in.
+
 ## 6. Check before cron
 
 ```
