@@ -107,5 +107,6 @@ var labTitles = map[string]string{
 	"L97":  "Console lines with no enable secret, and a partial paste",
 	"L98":  "The first paste onto a router with no AAA",
 	"L99":  "NetBox and Nautobot tenants, sites, VMs and view-only tokens",
+	"L100": "The first paste on IOS XR and NX-OS",
 	"L101": "Moving Junos devices to a newer platform set",
 }
