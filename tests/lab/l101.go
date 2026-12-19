@@ -750,11 +750,20 @@ func l101ModelNoMore(rb string) (string, error) {
 }
 
 // l101Config is a backup's configuration, one entry per line with the blocks
-// it is in, without comment lines.
+// it is in, without Oxidized's own comment lines (#). Junos keeps the comments
+// of a configuration (/* */): their lines start with l101Comment after the
+// blocks, and no brace in one opens or closes a block.
 func l101Config(cfg string) (lines []string, depth int) {
 	var in []string
+	comment := false
 	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
 		ln = strings.TrimSpace(ln)
+		if opens := strings.HasPrefix(ln, "/*"); opens || comment {
+			comment = !strings.Contains(ln, "*/")
+			text := strings.TrimSpace(strings.TrimPrefix(ln, "/*"))
+			lines = append(lines, strings.Join(append(slices.Clone(in), l101Comment+text), " "))
+			continue
+		}
 		switch {
 		case ln == "" || strings.HasPrefix(ln, "#"):
 			continue
@@ -771,6 +780,9 @@ func l101Config(cfg string) (lines []string, depth int) {
 	}
 	return lines, len(in)
 }
+
+// l101Comment marks a line of a comment in l101Config.
+const l101Comment = "/* "
 
 // l101OnPurpose is the one line of the first backup that loading the new
 // classes takes away (l101DevClasses): `remote` gets another class. The
@@ -807,8 +819,12 @@ var l101Words = append([]string{"accounting", "address", "authentication", "auth
 	"uid", "unit", "user", "version"}, l101SecretWords...)
 
 // l101Split is a line's blocks, with the last "{ ", the first word of its
-// statement, and the rest.
+// statement, and the rest. A comment's line has l101Comment at the end of in.
 func l101Split(ln string) (in, word, value string) {
+	if at := l101CommentAt(ln); at >= 0 {
+		word, value, _ = strings.Cut(ln[at+len(l101Comment):], " ")
+		return ln[:at+len(l101Comment)], word, value
+	}
 	if at := strings.LastIndex(ln, "{ "); at >= 0 {
 		in, ln = ln[:at+2], ln[at+2:]
 	}
@@ -816,10 +832,28 @@ func l101Split(ln string) (in, word, value string) {
 	return in, strings.TrimSuffix(word, ";"), value
 }
 
+// l101CommentAt is where a comment's text starts in a line of l101Config, or -1.
+// It follows a block's "{ " or starts the line, which a value's comment never does.
+func l101CommentAt(ln string) int {
+	if strings.HasPrefix(ln, l101Comment) {
+		return 0
+	}
+	if at := strings.Index(ln, "{ "+l101Comment); at >= 0 && !strings.HasSuffix(ln, "*/ };") {
+		return at + len("{ ")
+	}
+	return -1
+}
+
 // l101Statement is a line's path in words of l101Words, `*` for any other, and
 // without its value.
 func l101Statement(ln string) string {
 	in, word, _ := l101Split(ln)
+	if strings.HasSuffix(in, l101Comment) {
+		if block := l101Word.FindString(in); block != "" {
+			return "a comment in `" + block + "`"
+		}
+		return "a comment"
+	}
 	var path []string
 	for _, w := range strings.Fields(strings.ReplaceAll(in, "{", " ")) {
 		if !slices.Contains(l101Words, w) {
@@ -841,16 +875,32 @@ func l101Statement(ln string) string {
 	return "`" + strings.Join(append(path, word), " ") + "`"
 }
 
+// l101Kind is what a value that isn't masked looks like, and never the value.
+func l101Kind(value string) string {
+	value, _, _ = strings.Cut(value, ";")
+	value = strings.Trim(value, ` "`)
+	if regexp.MustCompile(`^\$[0-9a-z]+\$`).MatchString(value) {
+		return "a hash"
+	}
+	return fmt.Sprintf("no hash, %d characters", len(value))
+}
+
 // l101SecretShown says whether a secret's line shows its value, and never the value.
 // "" is a line without a secret.
 func l101SecretShown(ln string) string {
-	_, word, value := l101Split(ln)
+	in, word, value := l101Split(ln)
+	if strings.HasSuffix(in, l101Comment) {
+		if !slices.Contains(l101SecretWords, word) {
+			return ""
+		}
+		return "with a secret's word in its text (" + l101Kind(value) + ")"
+	}
 	marked := strings.Contains(value, "## "+l101SecretMark)
 	if !marked && !strings.Contains(value, l101SecretMark) && !slices.Contains(l101SecretWords, word) {
 		return ""
 	}
 	value, _, _ = strings.Cut(value, "## "+l101SecretMark)
-	shown := "not masked"
+	shown := "not masked (" + l101Kind(value) + ")"
 	switch {
 	case strings.Contains(value, "/* "+l101SecretMark+" */"):
 		shown = "masked"

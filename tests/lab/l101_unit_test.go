@@ -394,17 +394,17 @@ func TestL101BackupFaultNamesTheLineWithoutItsValue(t *testing.T) {
 	const secret = one + "`system tacplus-server * secret` is "
 	for _, c := range []struct{ name, from, to, want string }{
 		{"as it was", "", "", ""},
-		{"gone", line, "", secret + "gone (it was not masked)"},
-		{"masked", "\"$9$ab\";", "/* SECRET-DATA */;", secret + "there in another form (it was not masked and is masked)"},
+		{"gone", line, "", secret + "gone (it was not masked (a hash))"},
+		{"masked", "\"$9$ab\";", "/* SECRET-DATA */;", secret + "there in another form (it was not masked (a hash) and is masked)"},
 		{"masked, no mark", "\"$9$ab\"; ## SECRET-DATA", "/* SECRET-DATA */;",
-			secret + "there in another form (it was not masked and is masked and without Junos's mark for a secret)"},
+			secret + "there in another form (it was not masked (a hash) and is masked and without Junos's mark for a secret)"},
 		{"readable", "\"$9$ab\"; ## SECRET-DATA", "hunter;",
-			secret + "there in another form (it was not masked and is not masked and without Junos's mark for a secret)"},
+			secret + "there in another form (it was not masked (a hash) and is not masked (no hash, 6 characters) and without Junos's mark for a secret)"},
 		{"no value", "secret \"$9$ab\"; ## SECRET-DATA", "secret;",
-			secret + "there in another form (it was not masked and is without a value and without Junos's mark for a secret)"},
+			secret + "there in another form (it was not masked (a hash) and is without a value and without Junos's mark for a secret)"},
 		{"it was masked before", "secret /* SECRET-DATA */; ## SECRET-DATA", "", one + "`system accounting destination tacplus server * secret` is gone (it was masked)"},
 		{"another value", "timeout 5", "timeout 6", one + "`system tacplus-server * timeout` is there in another form"},
-		{"a statement we don't know", "    community hush; ## SECRET-DATA\n", "", one + "another line in `snmp` is gone (it was not masked)"},
+		{"a statement we don't know", "    community hush; ## SECRET-DATA\n", "", one + "another line in `snmp` is gone (it was not masked (no hash, 4 characters))"},
 		{"a block we don't know", "    hush;\n", "", one + "another line in `protocols` is gone"},
 	} {
 		if c.from != "" && !strings.Contains(moved, c.from) {
@@ -421,8 +421,8 @@ func TestL101BackupFaultNamesTheLineWithoutItsValue(t *testing.T) {
 			}
 		}
 	}
-	if got, want := l101BackupSecrets(first), "`system tacplus-server * secret` not masked, `system accounting destination tacplus server * secret` masked, "+
-		"another line in `snmp` not masked"; got != want {
+	if got, want := l101BackupSecrets(first), "`system tacplus-server * secret` not masked (a hash), `system accounting destination tacplus server * secret` masked, "+
+		"another line in `snmp` not masked (no hash, 4 characters)"; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
 	if got := l101BackupSecrets("system {\n    host-name x;\n}\n"); got != "none" {
@@ -448,6 +448,41 @@ func TestL101OxRights(t *testing.T) {
 	}
 	if got := l101OxRights("error: permission denied"); got != l101NotObserved {
 		t.Error(got)
+	}
+}
+
+// Junos keeps the comments of a configuration. One line of our own start
+// configuration begins with "encrypted-password" in a sentence, and a comment
+// may hold braces. Neither is a statement.
+func TestL101AWordInACommentIsNoSecret(t *testing.T) {
+	const cfg = "system {\n    host-name srx1;\n    login {\n        user breakglass {\n            authentication {\n" +
+		"                /* It is written as an\n                   encrypted-password at commit; and {\n                   } hush { */\n" +
+		"                encrypted-password /* SECRET-DATA */; ## SECRET-DATA\n            }\n        }\n    }\n    /* one line */\n}\n"
+	const want = "a comment in `system` with a secret's word in its text (no hash, 9 characters), " +
+		"`system login user * authentication encrypted-password` masked"
+	if got := l101BackupSecrets(cfg); got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if _, depth := l101Config(cfg); depth != 0 {
+		t.Errorf("a brace in a comment counts: depth %d", depth)
+	}
+	if got := l101BackupSecrets("system {\n    services { /* ACCESS-DENIED */ };\n    x {\n        /* a\n           secret $6$ab$hush; */\n    }\n}\n"); got != "a comment in `system` with a secret's word in its text (a hash)" {
+		t.Errorf("a hash in a comment: %q", got)
+	}
+	// What Junos hides from the account is no comment.
+	hidden, _ := l101Config("system {\n    services { /* ACCESS-DENIED */ };\n}\n")
+	if got := l101Statement(hidden[1]); got != "another line in `system`" {
+		t.Errorf("a hidden block: %s", got)
+	}
+	// The lab's own file: what it shows as no hash in that block is the comment.
+	start, err := os.ReadFile("configs/vjunos-startup.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const block = "a comment in `system` with a secret's word in its text (no hash, 9 characters), " +
+		"`system login user * authentication encrypted-password` not masked (a hash)"
+	if got := l101BackupSecrets(string(start)); strings.Count(got, "a comment in") != 1 || !strings.Contains(got, block) {
+		t.Errorf("the start configuration: %s", got)
 	}
 }
 
