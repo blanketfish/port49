@@ -178,7 +178,7 @@ For them, null is no service, and {} is one.
 Called with (dict "name" "port49d" "config" its config).
 */}}
 {{- define "port49.inventoryOneSource" -}}
-{{- if and (index .config "inventory_file") (ne (index (index .config "inventory" | default dict) "service" | toJson) "null") }}{{ fail (printf "config.%s.inventory.service is set while %s takes its devices from the inventory file, and it doesn't start with both. Take it out of your values. If you use --reuse-values, which keeps it from the last release, add --set config.%s.inventory.service=null. If it was for another name of port49-inventory, set inventoryService.url instead" .name .name .name) }}{{ end }}
+{{- if and (index .config "inventory_file") (ne (index (index .config "inventory" | default dict) "service" | toJson) "null") }}{{ fail (printf "config.%s.inventory.service is set while %s takes its devices from the inventory file, and it doesn't start with both. Take it out of your values. If your command has --reuse-values, which always brings it back, put --reset-then-reuse-values --set config.%s.inventory.service=null in its place (Helm 3.14 or newer). If it was for another name of port49-inventory, set inventoryService.url instead" .name .name .name) }}{{ end }}
 {{- end }}
 
 {{/* The public key as a file of a ConfigMap: public, unlike the Secret that only the service's pod mounts. */}}
