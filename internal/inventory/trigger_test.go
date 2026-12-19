@@ -20,6 +20,16 @@ func (f *fires) fire(context.Context, string) {
 func (f *fires) n() int              { f.mu.Lock(); defer f.mu.Unlock(); return len(f.at) }
 func (f *fires) get(i int) time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.at[i] }
 
+// wait waits until there are n syncs. Nothing but a lost one can take it that long.
+func (f *fires) wait(t *testing.T, n int) {
+	t.Helper()
+	for end := time.Now().Add(30 * time.Second); f.n() < n; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("%d syncs, want %d", f.n(), n)
+		}
+	}
+}
+
 func runDebouncer(t *testing.T, d *Debouncer) func() {
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
@@ -36,7 +46,8 @@ func TestABurstOfDeliveriesIsOneSync(t *testing.T) {
 		d.Notify("nb")
 		time.Sleep(2 * time.Millisecond)
 	}
-	time.Sleep(300 * time.Millisecond)
+	f.wait(t, 1)
+	time.Sleep(100 * time.Millisecond) // a second one would come now
 	stop()
 	if f.n() != 1 {
 		t.Fatalf("%d syncs", f.n())
@@ -45,19 +56,22 @@ func TestABurstOfDeliveriesIsOneSync(t *testing.T) {
 
 // Decision 31: a flood costs one sync per gap.
 func TestAFloodIsOneSyncPerGap(t *testing.T) {
+	const gap = 100 * time.Millisecond
 	var f fires
-	d := NewDebouncer([]string{"nb"}, 5*time.Millisecond, 100*time.Millisecond, f.fire)
+	d := NewDebouncer([]string{"nb"}, 5*time.Millisecond, gap, f.fire)
 	stop := runDebouncer(t, d)
-	for end := time.Now().Add(450 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	start := time.Now()
+	for end := start.Add(30 * time.Second); f.n() < 4 && time.Now().Before(end); time.Sleep(time.Millisecond) {
 		d.Notify("nb")
 	}
 	stop()
-	if f.n() < 2 || f.n() > 6 {
-		t.Fatalf("%d syncs in 450ms with a 100ms gap", f.n())
+	if f.n() < 4 {
+		t.Fatalf("%d syncs in 30s with a %s gap", f.n(), gap)
 	}
-	for i := 1; i < len(f.at); i++ {
-		if gap := f.at[i].Sub(f.at[i-1]); gap < 90*time.Millisecond {
-			t.Fatalf("syncs %s apart", gap)
+	// From the start, not from the sync before: one noted late on a slow machine would make the next look early.
+	for i := range f.at {
+		if took := f.at[i].Sub(start); took < time.Duration(i)*gap {
+			t.Fatalf("sync %d came %s after the start, with a %s gap", i+1, took, gap)
 		}
 	}
 }
@@ -99,6 +113,7 @@ func TestADeliveryInsideTheGapIsSyncedAfterIt(t *testing.T) {
 	})
 	stop := runDebouncer(t, d)
 	defer stop()
+	start := time.Now()
 	d.Notify("nb")
 	<-fired
 	time.Sleep(20 * time.Millisecond)
@@ -108,8 +123,8 @@ func TestADeliveryInsideTheGapIsSyncedAfterIt(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("a delivery inside the gap was lost")
 	}
-	if g := f.get(1).Sub(f.get(0)); g < 200*time.Millisecond {
-		t.Fatalf("second sync %v after the first", g)
+	if g := f.get(1).Sub(start); g < 200*time.Millisecond { // from the start: the first may be noted late
+		t.Fatalf("the second sync came %v after the start", g)
 	}
 	select {
 	case <-fired:
