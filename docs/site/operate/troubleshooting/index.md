@@ -249,8 +249,30 @@ If that takes too long, use the first of these that your platform allows. They a
         docker compose stop port49d
         ```
 
-Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`, or
-`docker compose start port49d`), or put the device back in the inventory and lower the 10% limit again if you
+    === "Kubernetes"
+
+        `<release>` is your Helm release name and `port49` the namespace of the chart. First write down how
+        many replicas run, so that you can put them back:
+
+        ```sh
+        kubectl -n port49 get statefulset/<release>-port49d -o jsonpath='{.spec.replicas}{"\n"}'
+        kubectl -n port49 scale statefulset/<release>-port49d --replicas=0
+        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/component=port49d --timeout=3m
+        ```
+
+        If Argo CD or Flux manages the release, pause its sync first, or it starts the pods again. The
+        commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
+        (the part on a GitOps controller); they are the controllers' documented ones and are not measured here.
+
+        With `autoscaling.enabled`, the HorizontalPodAutoscaler `<release>-port49d` stops adjusting a
+        target set to 0 until you set it above 0 again ([Kubernetes](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)),
+        so it does not start the pods again. The chart's PodDisruptionBudget limits evictions; a scale to 0 is
+        not one. What a device sees while the Service has no pod behind it, a refused connection or a timeout,
+        depends on your load balancer and is not measured. A timeout makes the login slow on some devices.
+
+Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
+`docker compose start port49d`, or on Kubernetes `kubectl -n port49 scale statefulset/<release>-port49d --replicas=<number you wrote down>`
+and `kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m`), or put the device back in the inventory and lower the 10% limit again if you
 raised it. After
 port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
 ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.
