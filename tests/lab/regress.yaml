@@ -374,6 +374,111 @@ entries:
     env: {PORT49_LAB_REMEASURE: L96}
     timeout_minutes: 120
     notes: [tests/lab/results/L96-arista_ceos.md]
+  # TestL97 runs one image at a time. Its notes end in FAIL cells on purpose (the rejected paste orders and the routers with no
+  # enable secret are the finding); the test passes when every cell is graded as the harness expects.
+  - id: L97-iosxe
+    measured_minutes: 67.1
+    target: lab-l97
+    run: '^TestL97$'
+    platforms: iosxe
+    rows: [L97]
+    env: {PORT49_LAB_REMEASURE: L97}
+    timeout_minutes: 170
+    notes: [tests/lab/results/L97-cisco_iosxe.md]
+  - id: L97-iosxe1718
+    measured_minutes: 70.4
+    target: lab-l97
+    run: '^TestL97$'
+    platforms: iosxe1718
+    rows: [L97]
+    env: {PORT49_LAB_REMEASURE: L97}
+    timeout_minutes: 170
+    notes: [tests/lab/results/L97-cisco_iosxe-iosxe1718.md]
+  - id: L97-eos
+    measured_minutes: 10.5
+    target: lab-l97
+    run: '^TestL97$'
+    platforms: eos
+    rows: [L97]
+    env: {PORT49_LAB_REMEASURE: L97}
+    timeout_minutes: 170
+    notes: [tests/lab/results/L97-arista_eos.md]
+  # TestL98's cell B pastes the order of commit f5c8f341 so the lockout the files warn of stays measured now that the shipped
+  # files are in order D (spec §15, L98). The stop pass and the back-out have no row of their own: they ride on L98, which
+  # is why the files' order guard (TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder) tells you to rerun TestL98 and TestL98StopPass.
+  # Rerun TestL98BackOut when a line of the file changes.
+  - id: L98-iosxe
+    measured_minutes: 20.2
+    target: lab-l98
+    run: '^TestL98$'
+    platforms: iosxe
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L98-cisco_iosxe.md]
+  - id: L98-iosxe1718
+    measured_minutes: 23.0
+    target: lab-l98
+    run: '^TestL98$'
+    platforms: iosxe1718
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L98-cisco_iosxe-iosxe1718.md]
+  - id: L98-eos
+    measured_minutes: 12.0
+    target: lab-l98
+    run: '^TestL98$'
+    platforms: eos
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L98-arista_eos.md]
+  - id: L98-stops-iosxe
+    measured_minutes: 43.5
+    target: lab-l98-stops
+    run: '^TestL98StopPass$'
+    platforms: iosxe
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L98-stops-cisco_iosxe.md]
+  - id: L98-stops-iosxe1718
+    measured_minutes: 46.9
+    target: lab-l98-stops
+    run: '^TestL98StopPass$'
+    platforms: iosxe1718
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md]
+  - id: L98-stops-eos
+    measured_minutes: 29.8
+    target: lab-l98-stops
+    run: '^TestL98StopPass$'
+    platforms: eos
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L98-stops-arista_eos.md]
+  - id: L98-backout-iosxe
+    measured_minutes: 24.5
+    target: lab-l98-backout
+    run: '^TestL98BackOut$'
+    platforms: iosxe
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L98-backout-cisco_iosxe.md]
+  - id: L98-backout-iosxe1718
+    measured_minutes: 24.3
+    target: lab-l98-backout
+    run: '^TestL98BackOut$'
+    platforms: iosxe1718
+    rows: [L98]
+    env: {PORT49_LAB_REMEASURE: L98}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md]
   # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
   # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
   - id: L59

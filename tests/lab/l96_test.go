@@ -120,6 +120,27 @@ type l96Env struct {
 	// candMissing is why the cells of the candidate in force cannot be graded ("candidate_not_shown",
 	// "previous_candidate_not_undone"); undoBad is set when a candidate's undo could not be read back.
 	candMissing, undoBad string
+	// levelTail is the bytes after the last `show privilege`; recordRefusals makes consoleLogin put a refused login's
+	// words in the note (L97).
+	levelTail      string
+	recordRefusals bool
+	// helpTexts holds what each `?` question of helpFor answered, by question (L97 reads the method words from it).
+	helpTexts map[string]string
+	// s0Off is set while L97's fresh-device pass has the console's login list and its `login authentication CONSOLE`
+	// off the device; teardown puts them back.
+	s0Off bool
+	// sessionRecords makes records() count authorize_session events too (L97: the old order's cells hear of the console
+	// session through them); l97Proof makes a local console cell prove the router was using port49 on both sides.
+	sessionRecords, l97Proof bool
+	// routedState and routedAt are the last proof of the router using port49, reused for a cell that follows at once.
+	routedState string
+	routedAt    time.Time
+	// deadline is the test's deadline (zero without one): no cell starts within l97StopBeforeEnd of it. proofGate gives
+	// a state up when its proof failed twice in a row.
+	deadline  time.Time
+	proofGate l97ProofGate
+	// faultOn is whether enter has the store fault on; the proof is dropped only when it changes.
+	faultOn bool
 }
 
 // haltRun records that the admin path is gone. The run goes on to the note: it measures nothing more on the device.
@@ -164,7 +185,9 @@ func (x *l96Env) fatal(what string, err error) {
 	x.t.Fatalf("INVALID: %s: %s", what, x.say(err.Error()))
 }
 
-func l96Cells(e *l88Env) {
+// newL96Env makes a run's environment: the enable secret S, a wrong one W and S's hash, all registered in the note's
+// mask and the run's evidence pool before first use. L97 runs on it too.
+func newL96Env(e *l88Env) *l96Env {
 	x := &l96Env{l88Env: e, sel: e.l.p.sel, node: e.l.p.node, cur: "base", debug: map[string]string{}, debugWhy: map[string]string{}}
 	x.xe = strings.HasPrefix(x.sel, "iosxe")
 	x.hasConsole = x.sel != "ceos436"
@@ -185,6 +208,11 @@ func l96Cells(e *l88Env) {
 		e.n.addSecret(s)
 		addRunSecret(s)
 	}
+	return x
+}
+
+func l96Cells(e *l88Env) {
+	x := newL96Env(e)
 
 	defer x.teardown()
 	stopCap := e.l.capture(e.t, l96CaptureName(x.sel))
@@ -233,6 +261,7 @@ func (x *l96Env) toBase() {
 	if x.cur == "base" {
 		return
 	}
+	x.l97Forget()
 	if err := x.l.stopDaemon(); err != nil {
 		x.daemonFailed("stopping port49d", err)
 		return
@@ -250,6 +279,7 @@ func (x *l96Env) toBase() {
 
 // toFaults restarts port49d with the fault switch (l87Daemon's steps, returning an error instead of Fatal).
 func (x *l96Env) toFaults() {
+	x.l97Forget()
 	err := x.l.stopDaemon()
 	var base string
 	if err == nil {
@@ -289,6 +319,7 @@ func (x *l96Env) toFaults() {
 }
 
 func (x *l96Env) toStopped() {
+	x.l97Forget()
 	if err := x.l.stopDaemon(); err != nil {
 		x.daemonFailed("stopping port49d", err)
 		return
@@ -296,8 +327,20 @@ func (x *l96Env) toStopped() {
 	x.cur = "stopped"
 }
 
+// l96AcceptsFn is set by a test of the harness itself that plays port49d; nil in every real run.
+var l96AcceptsFn func() bool
+
+// l96SSHPromptWait is how long an SSH session is given to show its first prompt.
+var l96SSHPromptWait = 60 * time.Second
+
+// l96ConsoleWake is how long a silent console is given before the line ending is changed.
+var l96ConsoleWake = 15 * time.Second
+
 // accepts is whether port49d's TACACS+ port takes a connection now.
 func l96Accepts() bool {
+	if l96AcceptsFn != nil {
+		return l96AcceptsFn()
+	}
 	c, err := net.DialTimeout("tcp", tacacsAddr, 2*time.Second)
 	if err != nil {
 		return false
@@ -320,6 +363,10 @@ func (x *l96Env) enter(state string) bool {
 		if x.halt != "" {
 			return false
 		}
+		if !x.faultOn {
+			x.l97Forget() // the fault switch changes now; while it stays on, what a proof showed still stands
+		}
+		x.faultOn = true
 		x.faults.set(x.t, "store_unavailable")
 		return l96Accepts()
 	case "stopped":
@@ -383,7 +430,7 @@ func (x *l96Env) sshOpen(user, pw string) (c *cliConn, arrival, kind string, err
 		return nil, "", l96SSHKind(err.Error()), err
 	}
 	c.prompt = x.node + "#"
-	out, err := c.expect(60*time.Second, x.node+">", x.node+"#")
+	out, err := c.expect(l96SSHPromptWait, x.node+">", x.node+"#")
 	if err != nil {
 		c.Close()
 		return nil, "", "timeout", err
@@ -403,6 +450,7 @@ func (x *l96Env) level(s l96Sess) int {
 // control characters escaped, scrubbed and masked, so the cause is known after the run.
 func (x *l96Env) readLevel(s l96Sess) (lvl int, ok bool) {
 	lvl, tail, ok := l96ReadPrivilege(s, x.node, l96Step)
+	x.levelTail = tail // L97 reads it for the device's refusal words; it is never printed unmasked
 	if lvl < 0 {
 		why := "show privilege gave no level"
 		if !ok {
@@ -424,6 +472,7 @@ func (x *l96Env) look(s l96Sess, o *l96Obs) {
 	// A level that cannot be read stays -1 (its bytes are in the note) and the cell goes on to configuration mode:
 	// the grade for -1 needs that, and a session that is gone shows at the next step.
 	o.Level, _ = x.readLevel(s)
+	o.CommandsRefused = l97SessionRefusesCommands(o.Level, x.levelTail)
 	out, err := s.sendExpect(cfg, l96Step, "(config", x.node+">", x.node+"#")
 	if err != nil {
 		o.Config, o.Missing = "not_tried", "prompt_timeout"
@@ -464,7 +513,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 	}
 	c := l96Console{cliConn: raw, nl: "\n"}
 	c.prompt = x.node + "#"
-	kind, _ := l96WaitEnd(c, x.node, 0, 15*time.Second)
+	kind, _ := l96WaitEnd(c, x.node, 0, l96ConsoleWake)
 	if kind == "" {
 		// consoleCLI typed "\n"; a serial line may want "\r".
 		c.nl = "\r"
@@ -473,7 +522,7 @@ func (x *l96Env) consoleAtLogin() (l96Console, error) {
 			c.Close()
 			return l96Console{}, werr
 		}
-		if kind, _ = l96WaitEnd(c, x.node, from, 15*time.Second); kind == "" {
+		if kind, _ = l96WaitEnd(c, x.node, from, l96ConsoleWake); kind == "" {
 			x.words("console, before login: what it showed after both line endings", c.transcript())
 			c.Close()
 			return l96Console{}, fmt.Errorf("console_unreachable: no prompt after \\n or \\r within 15 s")
@@ -550,6 +599,10 @@ func (x *l96Env) consoleLogin(user, pw string, mark *int64) (c l96Console, arriv
 	case "session":
 		return c, kind, true, ""
 	case "refused":
+		if x.recordRefusals {
+			// L97 keeps what the console said when it refused the login, as it does for SSH.
+			x.words("console, the login was refused", tail)
+		}
 		c.Close()
 		return c, "", false, ""
 	}
@@ -613,6 +666,7 @@ func (x *l96Env) openAdmin() (*cliConn, error) {
 
 // admin stops port49d, opens the admin session, runs fn, and starts port49d again on the standing config.
 func (x *l96Env) admin(fn func(c *cliConn) error) error {
+	x.l97Forget()
 	if err := x.l.stopDaemon(); err != nil {
 		return err
 	}
@@ -635,6 +689,7 @@ func (x *l96Env) admin(fn func(c *cliConn) error) error {
 
 // push types configuration lines. A refused line is an error. Nothing is read back here.
 func (x *l96Env) push(c *cliConn, lines ...string) error {
+	x.l97Forget()
 	_, err := l73CiscoRun(c, l73Lines(lines...), nil, false, l73ExtraMarks(l88Family(x.l.p))...)
 	return err
 }
@@ -688,7 +743,11 @@ func (x *l96Env) setSecret() {
 		x.haltRun("admin_path_lost", err)
 		return
 	}
-	x.n.fact("the enable secret was set with `" + x.enableSpelling + "`; its value is the run's own and is not shown.")
+	noun := "secret"
+	if !x.xe {
+		noun = "password" // EOS has an enable password
+	}
+	x.n.fact("the enable " + noun + " was set with `" + x.enableSpelling + "`; its value is the run's own and is not shown.")
 }
 
 // setLines puts the enable list on the device and reads it back. It records whether the device accepted the
@@ -734,6 +793,9 @@ func (x *l96Env) setLines(lines string) (accepted bool, raw string, ok bool) {
 // ---------------------------------------------------------------------------
 
 func (x *l96Env) newObs(id, lines, state, who, path string) l96Obs {
+	if x.halt == "" && l97OutOfTime(time.Now(), x.deadline) {
+		x.haltRun("out_of_time", fmt.Errorf("fewer than %d minutes remain before the test deadline, so no new cell starts; teardown runs", int(l97StopBeforeEnd.Minutes())))
+	}
 	return l96Obs{ID: id, Lines: lines, State: state, Who: who, Path: path, LineShown: x.shown,
 		Level: -1, Config: "not_tried", Enable: "not_tried"}
 }
@@ -757,6 +819,10 @@ func (x *l96Env) records(recs []map[string]any, user string) []string {
 		case "authorize_command":
 			if v := str(r, "verdict"); v != "permit" {
 				out = append(out, v+" "+str(r, "reason"))
+			}
+		case "authorize_session":
+			if x.sessionRecords {
+				out = append(out, str(r, "verdict")+" "+str(r, "reason"))
 			}
 		}
 	}
@@ -846,6 +912,12 @@ func (x *l96Env) cellSSH(id, lines, state, user, pw, who string) l96Obs {
 		case err == nil:
 			o.Session, o.Arrival = true, arrival
 			x.look(c, &o)
+			if arrival == ">" && who == "low" && strings.HasPrefix(id, "s-") {
+				// L97's no-secret pass: the level-1 account types `enable` over SSH too (the answer is the blank one).
+				o.WrongSecret = true
+				o.Enable, o.Prompts = x.enableAt(c, x.wrong, nil)
+				x.look(c, &o)
+			}
 			c.Close()
 		case kind == "refused" && state == "stopped" && !retriedRefusal:
 			// A local account refused while port49d is stopped is retried once before it is believed.
@@ -903,36 +975,81 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 		return x.skip(id, lines, state, who, "console")
 	}
 	start := time.Now()
+	tries := 0
 	for {
-		o = x.newObs(id, lines, state, who, "console")
-		o.StateOK = ok
-		// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
-		// EOS under EL logs in locally too (`aaa authentication login console local`).
-		o.ConsoleLocal = x.xe || lines == "new+EL"
+		fresh := func() {
+			o = x.newObs(id, lines, state, who, "console")
+			o.StateOK = ok
+			// IOS XE's console login list is local, so port49 hears of the login only if an enable is typed.
+			// EOS under EL logs in locally too (`aaa authentication login console local`).
+			o.ConsoleLocal = x.xe || l97ConsoleLocal(lines)
+		}
+		fresh()
+		// L97: a cell the router answers by itself must show the router was using port49 at that moment, on both sides.
+		prove := x.l97Proof && o.ConsoleLocal && (state == "up" || state == "error")
+		pass := func() { x.consolePass(&o, id, lines, state, user, pw, who) }
+		if prove {
+			x.l97Proved(id, state, &o, fresh, pass)
+			if o.Enable == "unknown" && x.enableDenied {
+				o.Enable = "command_refused"
+			}
+			return o
+		}
+		if pass(); o.Missing != "" {
+			return o
+		}
+		if o.Enable == "unknown" && x.enableDenied {
+			o.Enable = "command_refused"
+		}
+		// A cell that needs port49's record and has none was answered locally: try again, as cellSSH does.
+		tries++
+		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
+			if x.l97Proof && state != "stopped" && !o.ConsoleLocal {
+				x.n.fact(fmt.Sprintf("%s: port49's record of the login appeared: %v (%d tries, waited %d s).", id, len(o.Records) > 0, tries, int(time.Since(start).Seconds())))
+			}
+			return o
+		}
+		time.Sleep(10 * time.Second)
+	}
+}
+
+// consolePass is one pass of a local account on the console: the login, what the account can do, an enable typed once when
+// the list asks for one, and port49's records of it. It reads into o.
+func (x *l96Env) consolePass(op *l96Obs, id, lines, state, user, pw, who string) {
+	o := *op
+	defer func() { *op = o }()
+	{
 		off := x.l.mark()
 		con, arrival, session, missing := x.consoleLogin(user, pw, &off) // off moves past any login the walk to the prompt made
 		if missing != "" {
 			o.Missing = missing
-			return o
+			return
 		}
 		o.Session, o.Arrival = session, arrival
 		if session {
 			x.look(con, &o)
 			// An enable goes to port49 on both platforms, except under an EOS console enable list (EC, EL), which
 			// is local: there port49 hears of the login only under EC, and of nothing under EL.
-			enableList := lines == "new+EC" || lines == "new+EL"
+			enableList := l96LowTypesEnable(id, lines) // L97's cells type enable for the level-1 account under the lists it measures
 			if arrival == ">" && o.Missing == "" && who == "breakglass" {
-				o.ConsoleLocal = lines == "new+EL"
+				o.ConsoleLocal = l97ConsoleLocal(lines)
 				o.Enable, o.Prompts = x.enableAt(con, x.secret, nil)
 				// A silent refusal is read again: the level and configuration mode are what the cell grades.
-				if o.Enable == "raised" || o.Enable == "refused_silently" {
-					x.look(con, &o)
+				if x.l97Proof || o.Enable == "raised" || o.Enable == "refused_silently" {
+					x.look(con, &o) // L97 reads the level and configuration mode again after every enable
 				}
 			} else if arrival == ">" && o.Missing == "" && who == "low" && enableList {
 				// The level-1 account must not be raised by the console's enable list: a wrong secret is tried.
-				o.WrongSecret, o.ConsoleLocal = true, lines == "new+EL"
-				o.Enable, o.Prompts = x.enableAt(con, x.wrong, nil)
-				if o.Enable == "raised" || o.Enable == "refused_silently" {
+				o.WrongSecret, o.ConsoleLocal = true, l97ConsoleLocal(lines)
+				typed := x.wrong
+				switch l97TypedKind(id) {
+				case "right":
+					typed, o.WrongSecret = x.secret, false // the control and the remedy: the right secret from the level-1 account must raise it
+				case "empty":
+					typed = "" // the remedy: an empty answer at the password prompt must be refused
+				}
+				o.Enable, o.Prompts = x.enableAt(con, typed, nil)
+				if x.l97Proof || o.Enable == "raised" || o.Enable == "refused_silently" {
 					x.look(con, &o)
 				}
 			}
@@ -941,14 +1058,6 @@ func (x *l96Env) cellConsole(id, lines, state, user, pw, who string) l96Obs {
 			con.Close()
 		}
 		o.Records = x.settle(off, user, state)
-		if o.Enable == "unknown" && x.enableDenied {
-			o.Enable = "command_refused"
-		}
-		// A cell that needs port49's record and has none was answered locally: try again, as cellSSH does.
-		if state == "stopped" || o.ConsoleLocal || len(o.Records) > 0 || time.Since(start) > l96SeenWithin {
-			return o
-		}
-		time.Sleep(10 * time.Second)
 	}
 }
 
@@ -1036,10 +1145,19 @@ func (x *l96Env) cellUser(id, lines, state string) l96Obs {
 		o.Enable = "command_refused" // port49 denied a command authorization: its own record is the evidence
 	}
 	if state == "error" || state == "error-early" {
+		x.l97Forget()
 		x.faults.set(x.t, "")
 	}
 	x.l.flushCapture(x.t)
-	x.n.fact(fmt.Sprintf("%s, the wire during the enable (headers only): %s", id, x.say(l88Wire(x.l, t0.Add(-time.Second), time.Now()))))
+	wireWords := "the wire during the enable"
+	if !x.xe {
+		// The window starts a second before the cell: with port49d stopped it still shows the login, when port49d was up.
+		wireWords = "the wire from one second before the cell to the end of the enable"
+	}
+	x.n.fact(fmt.Sprintf("%s, %s (headers only): %s", id, wireWords, x.say(l88Wire(x.l, t0.Add(-time.Second), time.Now()))))
+	if x.l97Proof && state == "error" {
+		x.n.fact(fmt.Sprintf("%s: the level (%d) was read BEFORE `enable` was typed, while port49 still answered; the fault switch was turned to ERROR when the password prompt appeared, so the level after the enable is the one that shows what the ERROR allowed.", id, o.Level))
+	}
 	return o
 }
 
@@ -1149,12 +1267,16 @@ func l96AskHelp(c *cliConn, q string, within time.Duration) (text string, readEr
 // eosHelp records, as an ungraded fact, what the device's own `?` help offers where the EOS candidates live. Typing
 // `?` is acted on at once and the half-typed line is cleared, so nothing is run. A failure is a fact, not a halt.
 func (x *l96Env) eosHelp() {
+	x.helpFor([]string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "})
+}
+
+// helpFor is eosHelp for any list of questions (L97 asks others).
+func (x *l96Env) helpFor(qs []string) {
 	if x.halt != "" {
 		return
 	}
 	x.curID = "help"
 	recorded := 0
-	qs := []string{"aaa authorization ", "aaa authorization exec ", "aaa authentication enable "}
 	err := x.admin(func(c *cliConn) error {
 		mark := strings.TrimSuffix(c.prompt, "#") + "("
 		if _, err := c.sendExpect("configure terminal", 45*time.Second, mark); err != nil {
@@ -1163,6 +1285,10 @@ func (x *l96Env) eosHelp() {
 		for _, q := range qs {
 			text, readErr, clearErr := l96AskHelp(c, q, 30*time.Second)
 			x.wordsMax("`"+q+"?` help", text, 2500)
+			if x.helpTexts == nil {
+				x.helpTexts = map[string]string{}
+			}
+			x.helpTexts[q] = text
 			if readErr != nil {
 				x.n.fact("help `" + q + "?` could not be read: " + x.say(readErr.Error()))
 			} else {
@@ -1311,22 +1437,24 @@ func (x *l96Env) candidates() {
 	x.candMissing = ""
 }
 
+// readCmd types a show command and returns its answer. Each answer is waited for to a prompt that has stood still: a
+// pty redraws the prompt while the command is echoed, and a wait for the prompt alone returns before the lines.
+func (x *l96Env) readCmd(c *cliConn, cmd string) (string, error) {
+	from := len(c.transcript())
+	if err := c.send(cmd); err != nil {
+		return "", err
+	}
+	kind, tail := l96WaitEnd(c, x.node, from, 60*time.Second)
+	if kind != "#" && kind != ">" {
+		return "", fmt.Errorf("%q did not end at a prompt within 60s", cmd)
+	}
+	return tail, nil
+}
+
 // candidateReadback is the lines a candidate changes, read from the device: the console line's block and the
 // AAA authorization lines.
 func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
-	// Each answer is waited for to a prompt that has stood still: a pty redraws the prompt while the command is
-	// echoed, and a wait for the prompt alone returns before the lines.
-	run := func(cmd string) (string, error) {
-		from := len(c.transcript())
-		if err := c.send(cmd); err != nil {
-			return "", err
-		}
-		kind, tail := l96WaitEnd(c, x.node, from, 60*time.Second)
-		if kind != "#" && kind != ">" {
-			return "", fmt.Errorf("%q did not end at a prompt within 60s", cmd)
-		}
-		return tail, nil
-	}
+	run := func(cmd string) (string, error) { return x.readCmd(c, cmd) }
 	if !x.xe {
 		// EOS: the candidates are AAA lines, authorization (ES) and authentication (EC, EL).
 		return run("show running-config | include aaa")
@@ -1339,7 +1467,11 @@ func (x *l96Env) candidateReadback(c *cliConn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return a + "\n" + b, nil
+	d, err := run("show running-config | include aaa authentication")
+	if err != nil {
+		return "", err
+	}
+	return a + "\n" + b + "\n" + d, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -1514,7 +1646,7 @@ func (x *l96Env) teardown() {
 	if x.cur == "faults" {
 		x.faults.set(x.t, "")
 	}
-	if !x.lineChanged() && !x.secretSet && !x.accountAdded && x.candidate == "" && !x.scaffolded {
+	if !x.lineChanged() && !x.secretSet && !x.accountAdded && x.candidate == "" && !x.scaffolded && !x.s0Off {
 		x.toBase()
 		return
 	}
@@ -1526,6 +1658,9 @@ func (x *l96Env) teardown() {
 				x.n.fact("teardown: candidate " + x.candidate + " undone with " + form)
 			}
 			errs = append(errs, uerr)
+		}
+		if x.s0Off {
+			errs = append(errs, x.push(c, l97RestoreLines...))
 		}
 		if x.lineChanged() {
 			errs = append(errs, x.push(c, l96EnableLine(x.sel, "old")))

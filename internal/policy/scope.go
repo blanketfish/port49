@@ -24,15 +24,7 @@ func (s *Scope) selects(d admission.Device) (selected, byIncomparable bool) {
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		value, present := d.Attributes[key]
-		switch key {
-		case "platform":
-			value, present = d.Platform, d.Platform != ""
-		case "name":
-			// The inventory name, which pins a scope to named devices
-			// (spec §10); an attribute of that name is not read.
-			value, present = d.Name, true
-		}
+		value, present := scopeValue(d, key)
 		if !present {
 			if s.OnMissing != "include" {
 				return false, false
@@ -52,6 +44,20 @@ func (s *Scope) selects(d admission.Device) (selected, byIncomparable bool) {
 		}
 	}
 	return true, byIncomparable
+}
+
+// scopeValue is what a match key reads of a device, and whether it has one.
+func scopeValue(d admission.Device, key string) (value string, present bool) {
+	switch key {
+	case "platform":
+		return d.Platform, d.Platform != ""
+	case "name":
+		// The inventory name, which pins a scope to named devices
+		// (spec §10); an attribute of that name is not read.
+		return d.Name, true
+	}
+	value, present = d.Attributes[key]
+	return value, present
 }
 
 // matches tests one present value against one match term. Every comparison

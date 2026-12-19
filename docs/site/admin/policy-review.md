@@ -21,9 +21,11 @@ set, the key check, the reports, the shadowed-deny report, one line per test and
 [Policy](policy.md), against an inventory whose `leaf1` is an `arista_eos` device with `site: dc1` and `role: leaf`:
 
 ```text
-platform_set: 1.3.0
+platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 report: group_subject: subject "netops" is a group: subject: it mints only with broker.directory configured, through which the broker matches a person to the group; explain and policy tests evaluate it by name
+report: scope_value_absent: scope "dc_fabric" matches role "spine", and no device in this inventory has it. Check the spelling. Values that devices have: leaf.
+report: scope_value_absent: scope "dc_fabric" matches site "dc2", and no device in this inventory has it. Check the spelling. Values that devices have: dc1.
 PASS netops on leaf1: "show version" -> permit permit_dominates
 PASS netops on leaf1: "configure terminal" -> deny no_rule_matched
 2 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
@@ -33,7 +35,8 @@ It exits 1 when the policy does not load, a test fails, a deny is shadowed by a 
 exercises it, a device is quarantined (now or at a later grant expiry), a composition gets a projection's refusing
 reply, admission refuses a device, or a key is wrong: no `keys:` block, a `key_ref` the block does not define, or a
 `secret_ref` outside `key_secret_refs`. `--config` checks against your port49d.yaml's `key_secret_refs`. Lines that begin
-`report:` are lint findings, which are review questions and not failures.
+`report:` are lint findings, which are review questions and not failures. Here two of them say that no device is in `dc2`
+and none is a `spine`: [a value no device has](policy-rules.md#a-value-no-device-has).
 
 ## port49 policy diff
 

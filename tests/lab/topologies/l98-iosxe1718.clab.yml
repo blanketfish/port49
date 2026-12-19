@@ -1,0 +1,13 @@
+# L98 only: the router with no AAA at all (configs/l98-iosxe-startup.cfg). Node xe1 at
+# 172.100.100.41 on purpose, like the older rows; only one platform is up at a time.
+name: port49-l98-iosxe1718
+topology:
+  nodes:
+    xe1:
+      kind: cisco_c8000v
+      image: vrnetlab/cisco_c8000v:17.18.02
+      startup-config: ../configs/l98-iosxe-startup.cfg
+      mgmt-ipv4: 172.100.100.41
+mgmt:
+  network: port49-lab
+  ipv4-subnet: 172.100.100.0/24

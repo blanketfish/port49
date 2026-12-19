@@ -24,6 +24,11 @@ type ConfigFinding struct {
 	Text  string
 	Says  string
 	Check int
+	// Absent is set where the check's finding stands on a line the
+	// configuration lacks (UnlessPresent): a capture that left that line out,
+	// `| section aaa` for one, would report a problem that is not there, so
+	// the caller says so instead of failing the device.
+	Absent bool
 }
 
 // ReadConfig reads a device's configuration text, as `show running-config`
@@ -43,9 +48,18 @@ func (d Dialect) ReadConfig(config []byte) ([]LocalAccount, []ConfigFinding, err
 		}
 	}
 	checks := make(map[*regexp.Regexp]int)
+	// unless[i] is the pattern of check i's UnlessPresent, and seen[i] whether
+	// any line matched it. Only the fact is kept: the line may be a password's.
+	unless := map[int]*regexp.Regexp{}
+	seen := map[int]bool{}
 	for i, c := range d.ConfigChecks {
 		if re, err := regexp.Compile(c.Match); err == nil {
 			checkRes, checks[re] = append(checkRes, re), i
+			if c.UnlessPresent != "" {
+				if ure, err := regexp.Compile(c.UnlessPresent); err == nil {
+					unless[i] = ure
+				}
+			}
 		}
 	}
 	err := eachLine(config, func(n int, line string) {
@@ -54,16 +68,24 @@ func (d Dialect) ReadConfig(config []byte) ([]LocalAccount, []ConfigFinding, err
 				accounts = append(accounts, LocalAccount{Name: m[1], Line: n})
 			}
 		}
+		for i, ure := range unless {
+			if !seen[i] && ure.MatchString(line) {
+				seen[i] = true
+			}
+		}
 		for _, re := range checkRes {
 			if re.MatchString(line) {
 				i := checks[re]
-				findings = append(findings, ConfigFinding{Line: n, Text: line, Says: d.ConfigChecks[i].Says, Check: i})
+				findings = append(findings, ConfigFinding{Line: n, Text: line, Says: d.ConfigChecks[i].Says, Check: i,
+					Absent: unless[i] != nil})
 			}
 		}
 	})
 	if err != nil {
 		return nil, nil, err
 	}
+	// A finding that stands on an absence stands only if the line never came.
+	findings = slices.DeleteFunc(findings, func(f ConfigFinding) bool { return f.Absent && seen[f.Check] })
 	return accounts, findings, nil
 }
 
@@ -159,6 +181,45 @@ func RedactConfigLine(rules []Redaction, line string) string {
 	return RedactProse(rules, line)
 }
 
+// EchoConfigLine is RedactConfigLine for the line of a shipped method-list check, with the method words showing, so
+// the operator can find the line: `aaa authentication enable|login default|console ...` shows only the words group,
+// local, enable, line, none, tacacs+ and radius, and, straight after group, port49, tacacs+ and radius. Every other word, including any
+// other group name and a word that only begins like one of these, stays redacted. Words are compared whole.
+func EchoConfigLine(rules []Redaction, line string) string {
+	f := strings.Fields(line)
+	if len(f) < 5 || f[0] != "aaa" || f[1] != "authentication" || (f[2] != "enable" && f[2] != "login") {
+		return RedactConfigLine(rules, line)
+	}
+	name := f[3]
+	switch {
+	case name == "default" || name == "console":
+	case f[2] == "login" && name == "CONSOLE":
+		// IOS XE names its console list CONSOLE, the reference's own.
+	case f[2] == "login":
+		name = Redacted // any other list name is the operator's and stays redacted; the methods still show
+	default:
+		return RedactConfigLine(rules, line)
+	}
+	out := append(f[:3:3], name)
+	prev := ""
+	for _, w := range f[4:] {
+		show := false
+		switch {
+		case prev == "group":
+			show = w == "port49" || w == "tacacs+" || w == "radius"
+		default:
+			show = slices.Contains([]string{"group", "local", "enable", "line", "none", "tacacs+", "radius"}, w)
+		}
+		if show {
+			out = append(out, w)
+		} else {
+			out = append(out, Redacted)
+		}
+		prev = w
+	}
+	return strings.Join(out, " ")
+}
+
 // ShippedConfigCheck reports whether some built-in set's adapter ships c, as
 // written: its match reads a method list or an authentication order, lines
 // that carry no secret, and its says is lab text. Any other check is a
@@ -198,6 +259,31 @@ var plainSays = map[string]string{
 		"port49 checking it. Before you take local or enable off the end of the list, confirm that your break-glass " +
 		"account reaches privileged mode without `enable`, both over SSH and on the console: with port49 down, " +
 		"expect `enable` not to work",
+	// Set 1.4.0's checks. Each says what is wrong, why it matters and what to do, one sentence apiece.
+	`^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`: "this enable list ends " +
+		"in a method that does not ask port49 (local, enable, line or none). Someone who reaches enable that way " +
+		"gets the level port49 granted them with no port49 check, and with none no password at all. End the list " +
+		"at `group port49`, after confirming that your break-glass account reaches privileged mode over SSH " +
+		"without `enable`",
+	`^aaa authentication enable console\s+(?:.*\s)?none(?:\s|$)`: "the console's enable list contains none. " +
+		"none always succeeds, so anyone who can log in on the console gets full access without a password. " +
+		"Remove none from the list",
+	`^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`: "the console's enable list contains local and " +
+		"no enable password is set. Anyone who can log in on the console gets full access without being asked " +
+		"for a password. Set the switch's own enable password, keep it with your break-glass credentials, and " +
+		"keep a session open while you do",
+	`^aaa new-model\s*$`: "this router has no enable secret and no enable list. Anyone who can " +
+		"log in on the console can type `enable` and get full control without a password. Set an enable secret now, " +
+		"keep it with your break-glass credentials, and keep a session open while you do",
+	`^aaa authentication enable default\s`: "this router has no enable secret. With port49's reference enable list it " +
+		"refuses `enable` while port49d is stopped, so break-glass can't get full control that way and needs the " +
+		"reference's console lines. If this line is ever removed, anyone who can log in on the console gets full " +
+		"control without a password. Set an enable secret, keep it with your break-glass credentials, and keep a " +
+		"session open while you do",
+	`^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. none means no authentication, so anyone who can reach the login gets in without a password. Remove none from the list",
+	`^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. " +
+		"none means no authentication, so anyone who can reach the login gets in without a password. Remove none " +
+		"from the list",
 	`authentication-order .*\bpassword\b`: "this line lists password in an authentication-order. If it is `system " +
 		"authentication-order`, a user port49 denies can still log in with a local password. Check that your " +
 		"break-glass account has a password set, then run `delete system authentication-order` and then `set " +
@@ -275,9 +361,15 @@ func RedactConfigCheck(rules []Redaction, c ConfigCheck) ConfigCheck {
 	if ShippedConfigCheck(c) {
 		return c
 	}
-	out := ConfigCheck{Match: c.Match, Says: RedactProse(rules, c.Says)}
+	out := ConfigCheck{Match: c.Match, Says: RedactProse(rules, c.Says), UnlessPresent: c.UnlessPresent}
 	if !ShippedConfigMatch(c.Match) {
 		out.Match = RedactProse(rules, c.Match)
+	}
+	// A block's unless_present names a line that may be a password's.
+	if c.UnlessPresent != "" && !shippedBy(func(d Dialect) bool {
+		return slices.ContainsFunc(d.ConfigChecks, func(s ConfigCheck) bool { return s.UnlessPresent == c.UnlessPresent })
+	}) {
+		out.UnlessPresent = RedactProse(rules, c.UnlessPresent)
 	}
 	return out
 }
@@ -303,7 +395,7 @@ func shippedBy(has func(Dialect) bool) bool {
 func ShippedText(text string) bool {
 	return shippedBy(func(d Dialect) bool {
 		if slices.Contains(d.DeviceConfig, text) || slices.ContainsFunc(d.ConfigChecks, func(c ConfigCheck) bool {
-			return c.Match == text || c.Says == text
+			return c.Match == text || c.Says == text || c.UnlessPresent != "" && c.UnlessPresent == text
 		}) {
 			return true
 		}

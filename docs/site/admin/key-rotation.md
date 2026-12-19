@@ -65,9 +65,16 @@ file, never an edit.
     === "Helm"
 
         The device keys Secret holds one entry per key version. Give each version its own name, such as `core_v1` and
-        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use. Recreate the
-        Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
-        ExternalSecret.
+        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use.
+
+        Put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old keys too. Then make the new key there:
+
+        ```sh
+        port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+        ```
+
+        Recreate the Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
+        ExternalSecret. Then save `~/port49-secrets` again, and delete it here.
 
 2. Edit the policy: the new version becomes `current`, the old one moves to `accept` with a `retire_after` date. Run
    `port49 policy test` and `port49 policy diff` in CI. `policy test` refuses a `secret_ref` outside
@@ -248,12 +255,93 @@ The order cannot change:
 
 === "Helm"
 
-    The Secret holds each key as its own file, and `encryption.key` and `encryption.previous.key` name them. For step 1,
-    add `encryption-e2` to the Secret (32 bytes, `--from-file`, never a literal), keep the old `encryption.key`, and
-    upgrade with `--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2`. For step 2, upgrade with
-    `--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=<old id>
-    --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
-    refuses a `previous` with no file, the same id, or the same file as `current`.
+    The Secret holds each key as its own file. The names below are those of the first rotation: `c1` in `encryption.key` is
+    the old key, and `e2` in `encryption-e2` the new one. If you have rotated before, yours differ, and this shows them:
+
+    ```sh
+    helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
+    ```
+
+    **Step 1.** Put `~/port49-secrets` from the install back from where you saved it, and make the new key there:
+
+    ```sh
+    port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    ```
+
+    Add it to the Secret. This changes nothing else in the Secret. If `kubectl apply` or another tool writes the Secret, add
+    the file there instead, or that tool takes it out again.
+
+    ```sh
+    kubectl -n port49 create secret generic port49-encryption --dry-run=client -o json \
+      --from-file=encryption-e2="$HOME/port49-secrets/encryption-e2.key" \
+      | kubectl -n port49 patch secret port49-encryption --patch-file /dev/stdin
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    Both `encryption.key` and `encryption-e2` must be listed, with 32 bytes each. If not, don't upgrade: the pods don't start
+    while their config names a file that isn't there.
+
+    Save `~/port49-secrets` again, and delete it here. Then upgrade, and wait for the pods:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    `helm upgrade` returns before the pods have restarted. Go on only when both `rollout status` commands say that the rollout
+    is complete, in every region.
+
+    **Step 2.** The two keys change places:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.id=e2 --set encryption.key=encryption-e2 \
+      --set encryption.previous.id=c1 --set encryption.previous.key=encryption.key
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    The chart refuses a `previous` with no file, the same id, or the same file as `current`.
+
+    **Step 3.** After [the waits](#before-step-3), empty both values. Nothing follows the `=`:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.previous.id= --set encryption.previous.key=
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    !!! warning "Don't use `--set encryption.previous=null`"
+        With `--reuse-values` that upgrade succeeds and keeps the old key, with no warning.
+
+    Check that port49 no longer uses the old key:
+
+    ```sh
+    kubectl -n port49 get configmap port49-port49d port49-broker -o yaml | grep /etc/port49/secrets/
+    ```
+
+    This prints one line for port49d and one for the broker. Both name the new file, `encryption-e2`. If you see
+    `encryption.key` as well, the old key is still `previous`: run the upgrade of step 3 again.
+
+    Only then remove the old file from the Secret. If `kubectl apply` or another tool writes the Secret, remove the file there
+    instead.
+
+    ```sh
+    kubectl -n port49 patch secret port49-encryption --type=json \
+      -p '[{"op": "remove", "path": "/data/encryption.key"}]'
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    `describe` lists the names and sizes of the files, never their contents. `encryption.key` must be gone and
+    `encryption-e2` must be there. Don't roll back to an earlier Helm revision after this, or put the old file back first:
+    that revision names it.
+
+    If you upgrade with a values file of your own, make the same changes in it at each step, or the next upgrade brings the
+    old key back. Keep your saved copy of the old key:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
