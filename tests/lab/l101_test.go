@@ -31,7 +31,7 @@ type l101Run struct {
 	rows, openRows, bgRows    []string
 	facts                     []string
 	partial                   string // why steps were left out, "" in a full run
-	deviceLog                 []string
+	deviceLog, compare        []string
 	stoppedAt                 string // the step the run is in or stopped at, "" after the last
 
 	// What reaches outside the test: the host, port49d, the broker and the device. A fake replaces these.
@@ -365,12 +365,12 @@ func (r *l101Run) keepDeviceLog(step string, before []string, err error) {
 		r.deviceLog = append(r.deviceLog, step+": the log was not read: "+r.scrub(oneLine(err.Error())))
 		return
 	}
-	lines := l101NewLines(before, after)
+	lines := l101Device(l101NewLines(before, after), r.scrub)
 	if len(lines) == 0 {
 		r.deviceLog = append(r.deviceLog, step+": the device logged no line about these logins")
 	}
 	for _, ln := range lines {
-		r.deviceLog = append(r.deviceLog, step+": "+r.scrub(ln))
+		r.deviceLog = append(r.deviceLog, step+": "+ln)
 	}
 }
 
@@ -519,6 +519,20 @@ func (r *l101Run) rollback() error {
 		}
 		shown = append(shown, out)
 	}
+	// The command the page names, as a person types it. Its answer is kept, not judged.
+	const compare = "show system rollback compare 2 0"
+	out, err := r.ask(r.bg, compare+" | no-more", false)
+	if err != nil {
+		return err
+	}
+	var said []string
+	for _, ln := range strings.Split(out, "\n") {
+		if !strings.Contains(ln, compare) && !strings.HasPrefix(strings.TrimSpace(ln), r.bg.prompt+"> ") {
+			said = append(said, ln)
+		}
+	}
+	r.compare = append([]string{"After `commit confirmed 10` and the confirming `commit`, break-glass typed `" + compare + "`:", "", "```"},
+		append(l101Device(said, r.scrub), "```")...)
 	n := l101RollbackWithout(shown)
 	if n == 0 {
 		return errors.New("none of rollback 1 to 5 holds the old classes alone")
@@ -831,13 +845,17 @@ func (r *l101Run) noteText() (claim, text string) {
 	for _, f := range r.facts {
 		b.WriteString("- " + f + "\n")
 	}
+	if len(r.compare) > 0 {
+		b.WriteString("\n" + strings.Join(r.compare, "\n") + "\n\n")
+	}
 	if len(r.deviceLog) > 0 {
-		b.WriteString("\nWhat the device logged about the logins of T2 and T2s, lines that name a credential withheld:\n\n```\n" +
+		b.WriteString("\nWhat the device logged about the logins of T2 and T2s, lines that name a credential or a typed command withheld:\n\n```\n" +
 			strings.Join(r.deviceLog, "\n") + "\n```\n\n")
 	}
 	b.WriteString("- Break-glass was not tried with port49d running. L4 has that: with `authentication-order tacplus` alone, Junos refuses it " +
 		"(`tests/lab/results/L4-juniper_vjunos-router.md`, `L4-juniper_vsrx.md`).\n")
-	b.WriteString("- port49d is stopped while the device changes and started again for the readings, with its sessions in memory.\n" +
+	b.WriteString("- port49d is stopped while the device changes and started again for the readings, with its sessions in memory. " +
+		"T2 and T2s are the exception: there `remote` goes back while port49d runs.\n" +
 		"- The classes are what `port49 platform export --classes` printed for the newer set, loaded line by line.\n")
 	if r.stoppedAt != "" {
 		fmt.Fprintf(&b, "\n**The run stopped at %s.**\n", r.stoppedAt)

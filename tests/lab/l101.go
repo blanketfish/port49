@@ -425,6 +425,25 @@ func l101TriesSay(tries []l101Try) (verdict string, alike bool) {
 	return l101NotObserved + ", the logins ended differently: " + strings.Join(each, "; "), false
 }
 
+var (
+	l101Hash  = regexp.MustCompile(`\$[0-9a-z]{1,6}\$\S*`)
+	l101Typed = regexp.MustCompile(`UI_|(?i)\bcommand\b`)
+)
+
+// l101Device is what the device said, for the note: without the lines that
+// quote a typed command, and with Junos's encrypted forms ($9$, $6$ and the
+// like) masked. scrub masks the rest.
+func l101Device(lines []string, scrub func(string) string) []string {
+	var out []string
+	for _, ln := range lines {
+		if ln = strings.TrimRight(ln, " \r"); strings.TrimSpace(ln) == "" || l101Typed.MatchString(ln) {
+			continue
+		}
+		out = append(out, scrub(l101Hash.ReplaceAllString(ln, "<HASH>")))
+	}
+	return out
+}
+
 // l101NewLines is the lines of after that before lacks, in order.
 func l101NewLines(before, after []string) []string {
 	return slices.DeleteFunc(slices.Clone(after), func(l string) bool { return slices.Contains(before, l) })

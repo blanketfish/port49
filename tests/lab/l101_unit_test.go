@@ -433,3 +433,14 @@ func TestL101TriesSay(t *testing.T) {
 		}
 	}
 }
+
+func TestL101DeviceMasks(t *testing.T) {
+	got := l101Device([]string{
+		`encrypted "$9$a./-"; y`, `"$6$salt$hash/x."`, `$1$a$b z`, `$sha1$1$s$h`, "sshd[42]: no such user", "  ",
+		"mgd[1]: UI_CMDLINE_READ_LINE: User 'x', command 'set y z'", "x: ran Command 'set y'",
+	}, func(s string) string { return s })
+	want := []string{`encrypted "<HASH> y`, `"<HASH>`, `<HASH> z`, `<HASH>`, "sshd[42]: no such user"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q\nwant %q", got, want)
+	}
+}

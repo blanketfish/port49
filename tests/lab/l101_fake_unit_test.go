@@ -192,6 +192,9 @@ func (s *l101Session) line(cmd string, once bool) {
 		}
 	case base == "show log messages":
 		s.say(j.logged...)
+	case base == "show system rollback compare 2 0":
+		s.say("[edit system login user remote]", "-    class p49-l101-old;", "+    class p49-remote;", "[edit system]",
+			`-  x "$9$abcDEF"; ## SECRET-DATA`, `+  y "$6$salt$hash";`)
 	case strings.HasPrefix(base, "show system rollback "):
 		var n int
 		fmt.Sscanf(base, "show system rollback %d", &n)
@@ -771,5 +774,25 @@ func TestL101FakeASilentDeviceLogIsSaid(t *testing.T) {
 	}
 	if row := l101Row(r.rows, "T2", l101RO); !strings.Contains(row, "| "+l101Cut+" |") {
 		t.Error(row)
+	}
+}
+
+// The compare command the page names is typed after the confirming commit, and its answer is masked.
+func TestL101FakeKeepsTheCompareAnswerMasked(t *testing.T) {
+	r, _ := newL101Fake(t)
+	pick, err := l101Pick("W2a T1w T2 T2s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l101WalkSteps(r, pick, "x")
+	if r.stoppedAt != "" {
+		t.Fatal(r.stoppedAt)
+	}
+	_, text := r.noteText()
+	if !strings.Contains(text, "break-glass typed `show system rollback compare 2 0`:") || !strings.Contains(text, "+    class p49-remote;") {
+		t.Errorf("the answer is not in the note:\n%s", text)
+	}
+	if strings.Contains(text, "abcDEF") || strings.Contains(text, "salt") {
+		t.Errorf("an encrypted value is in the note:\n%s", text)
 	}
 }
