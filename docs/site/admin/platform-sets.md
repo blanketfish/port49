@@ -259,6 +259,10 @@ It takes very little: a role with `permit: ["show **"]` and `deny: ["show config
 `the reply is at least` means that a name is sent which `policy test` can't know, such as the user name of someone in a
 directory group. Add its length yourself.
 
+If your `port49d.yaml` lists `juniper_junos` or a Junos platform of your own under
+[`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), add 52 bytes
+yourself: the reply can also carry a warning that the session ends soon, and `policy test` doesn't count it.
+
 Someone who matches several subjects gets one reply made from all of them, and `policy test` can't add it up. To see its
 size, work on a scratch copy of the policy. Add one made-up subject with an `identity:` and a `username:` as long as that
 person's, copy every grant of those subjects to it, and run `policy test`. Don't deploy that copy.
