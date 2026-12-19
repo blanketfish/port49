@@ -235,7 +235,7 @@ If that takes too long, use the first of these that your platform allows. They a
    with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
    limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
-3. **Stop every port49d in that device's server list**, and log in with break-glass. On each port49d host:
+3. **Stop every port49d in that device's server list**, and log in with break-glass. On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):
 
     === "systemd"
 
@@ -251,14 +251,23 @@ If that takes too long, use the first of these that your platform allows. They a
 
     === "Kubernetes"
 
-        `<release>` is your Helm release name and `port49` the namespace of the chart. First write down how
-        many replicas run, so that you can put them back:
+        `<release>` is your Helm release name and `port49` the namespace of the chart. Do this in every cluster
+        the device's server list uses.
+
+        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. The
+        commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
+        (the part on a GitOps controller); they are the controllers' documented ones and are not measured here.
+
+        Then write down how many replicas run, so that you can put them back, and stop them:
 
         ```sh
         kubectl -n port49 get statefulset/<release>-port49d -o jsonpath='{.spec.replicas}{"\n"}'
         kubectl -n port49 scale statefulset/<release>-port49d --replicas=0
-        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/component=port49d --timeout=3m
+        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=<release>,app.kubernetes.io/component=port49d --timeout=3m
         ```
+
+        port49d still answers for about 15 seconds after the scale (`port49d.preStopSeconds`) and refuses
+        break-glass meanwhile: log in only when the third command has returned.
 
         To start them again, with the number you wrote down in place of `<replicas>`:
 
@@ -267,18 +276,21 @@ If that takes too long, use the first of these that your platform allows. They a
         kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m
         ```
 
-        If Argo CD or Flux manages the release, pause its sync first, or it starts the pods again. The
-        commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
-        (the part on a GitOps controller); they are the controllers' documented ones and are not measured here.
-
         With `autoscaling.enabled`, the HorizontalPodAutoscaler `<release>-port49d` stops adjusting a
         target set to 0 until you set it above 0 again ([Kubernetes](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)),
         so it does not start the pods again. The chart's PodDisruptionBudget limits evictions; a scale to 0 is
-        not one. What a device sees while the Service has no pod behind it, a refused connection or a timeout,
-        depends on your load balancer and is not measured. A timeout makes the login slow on some devices.
+        not one.
+
+        Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
+        in both cases on IOS XE, NX-OS, EOS and Junos. With no answer, the login takes up to 8 seconds and each
+        command about 5 on IOS XE, NX-OS and EOS ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md),
+        [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md),
+        [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md),
+        [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md)).
+        XR and SR Linux are not measured for this. Which of the two your load balancer does is not measured here.
 
 Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
-`docker compose start port49d`, or the second block of the Kubernetes tab), or put the device back in the inventory and lower the 10% limit again if you
+`docker compose start port49d`, or the second block of the Kubernetes tab, and then turn the GitOps sync on again as the Velero steps' step 11 says), or put the device back in the inventory and lower the 10% limit again if you
 raised it. After
 port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
 ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.

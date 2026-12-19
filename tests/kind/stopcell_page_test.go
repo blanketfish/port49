@@ -27,7 +27,7 @@ func TestTheBreakGlassPageHasTheStopCellsCommands(t *testing.T) {
 	stop, start := blocks[0], blocks[1]
 	for _, want := range []string{"-n port49 get statefulset/t-port49d -o jsonpath='{.spec.replicas}{\"\\n\"}'",
 		"-n port49 scale statefulset/t-port49d --replicas=0",
-		"-n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/component=port49d --timeout=3m"} {
+		"-n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=t,app.kubernetes.io/component=port49d --timeout=3m"} {
 		if !strings.Contains(stop, want) {
 			t.Errorf("the stop block lacks %q:\n%s", want, stop)
 		}

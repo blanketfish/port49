@@ -33,7 +33,7 @@ func (s *smoke) stopPort49d(t *testing.T, autoscaling bool) {
 	if len(blocks) != 2 {
 		t.Fatalf("the page's Kubernetes tab has %d blocks of commands, want 2", len(blocks))
 	}
-	sel := "app.kubernetes.io/name=port49,app.kubernetes.io/component=port49d"
+	sel := "app.kubernetes.io/name=port49,app.kubernetes.io/instance=" + release + ",app.kubernetes.io/component=port49d"
 	pods := func() string {
 		t.Helper()
 		return strings.TrimSpace(s.c.Kubectl("-n", ns, "get", "pods", "-l", sel, "-o", "name"))
