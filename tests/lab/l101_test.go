@@ -30,6 +30,31 @@ type l101Run struct {
 	got                       map[string][2]string
 	rows, openRows, bgRows    []string
 	facts                     []string
+	stoppedAt                 string // the step the run is in or stopped at, "" after the last
+
+	// What reaches outside the test: the host, port49d, the broker and the device. A fake replaces these.
+	checkHost  func()
+	startD     func(cfg string)
+	signIn     func(*l101Person) error
+	mintFor    func(user string) (tok, mintErr string)
+	breakglass func() (said string, ok bool)
+	askNetconf func(user string) string
+	quietFor   time.Duration // how long a session says nothing before its answer is taken as whole
+	pollEvery  time.Duration
+}
+
+func newL101Run(q *qualEnv) *l101Run {
+	r := &l101Run{qualEnv: q, open: map[string]*cliConn{}, got: map[string][2]string{}, quietFor: 500 * time.Millisecond, pollEvery: 5 * time.Second}
+	r.checkHost, r.startD, r.signIn, r.askNetconf = r.guard, r.startDaemon, r.agentLogin, r.netconf
+	r.mintFor = func(user string) (string, string) {
+		r.sock = r.agents[user].sock
+		return r.l78Mint()
+	}
+	r.breakglass = func() (string, bool) {
+		outs, err := r.l.loginWithin(breakglassUser, breakglassPassword, 60*time.Second, "show version")
+		return breakglassRan(r.l.p.name, outs, err, 1)
+	}
+	return r
 }
 
 type l101Person struct{ user, mail, sock, out string }
@@ -69,7 +94,7 @@ func l101Start(t *testing.T, fn func(*l101Run)) {
 	t.Run(p.name, func(t *testing.T) {
 		// What the run measures is worth nothing if the hand-written replies are not the newer set's.
 		TestL101HandWrittenRepliesAreTheNewerSets(t)
-		fn(&l101Run{qualEnv: newQualEnv(t, labFor(t, p)), open: map[string]*cliConn{}, got: map[string][2]string{}})
+		fn(newL101Run(newQualEnv(t, labFor(t, p))))
 	})
 }
 
@@ -112,35 +137,36 @@ func (r *l101Run) run() {
 	defer r.prepare()()
 	defer r.restoreDaemon()
 	stop := r.l.capture(r.t, r.entry())
-	stopped := false
-	end := func() {
-		if !stopped {
-			stopped = true
-			stop()
-		}
-	}
-	defer end()
 	r.start = r.l.mark()
-	short := os.Getenv("PORT49_LAB_L101_SHORT") == "1"
-	stoppedAt := ""
-	steps := append(slices.Clone(l101Move), l101Traps...)
-	for _, s := range steps {
+	r.measure(os.Getenv("PORT49_LAB_L101_SHORT") == "1", func() {
+		stop()
+		r.l.captureNote = r.l.stoppedCaptureLine(r.t)
+		r.note()
+	})
+	if r.stoppedAt != "" {
+		r.t.Errorf("the run stopped at %s", r.stoppedAt)
+	}
+}
+
+// measure walks the steps and then calls finish, also where a step ends the
+// test: the readings so far are worth their note.
+func (r *l101Run) measure(short bool, finish func()) {
+	defer finish()
+	defer r.closeOpen()
+	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
 		if short && !l101Short(s.ID) {
 			continue
 		}
+		r.stoppedAt = s.ID + ": the test ended inside this step"
 		if why := r.step(s); why != "" {
-			stoppedAt = s.ID + ": " + why
-			r.t.Errorf("the run stopped at %s", stoppedAt)
-			break
+			r.stoppedAt = s.ID + ": " + why
+			return
 		}
 		if s.ID == l101Move[len(l101Move)-1].ID {
 			r.closeOpen()
 		}
 	}
-	r.closeOpen()
-	end()
-	r.l.captureNote = r.l.stoppedCaptureLine(r.t)
-	r.note(stoppedAt)
+	r.stoppedAt = ""
 }
 
 func (r *l101Run) entry() string { return "L101-" + r.slug }
@@ -178,7 +204,7 @@ func (r *l101Run) state(policy, platform string) error {
 // port49d is down while the device changes, so a commit's accounting waits in
 // the device and break-glass is proved as it is used.
 func (r *l101Run) step(s l101Step) string {
-	r.guard()
+	r.checkHost()
 	r.stopAgents()
 	if err := r.l.stopDaemon(); err != nil {
 		return "port49d did not stop: " + err.Error()
@@ -189,8 +215,7 @@ func (r *l101Run) step(s l101Step) string {
 		}
 	}
 	t0 := time.Now()
-	outs, err := r.l.loginWithin(breakglassUser, breakglassPassword, 60*time.Second, "show version")
-	said, ok := breakglassRan(r.l.p.name, outs, err, 1)
+	said, ok := r.breakglass()
 	r.bgRows = append(r.bgRows, fmt.Sprintf("| %s | %s | %s |", s.ID, said, time.Since(t0).Round(100*time.Millisecond)))
 	if !ok {
 		return "break-glass failed with port49d stopped: " + said
@@ -200,19 +225,28 @@ func (r *l101Run) step(s l101Step) string {
 	}
 	cfg := r.cfgPath
 	if s.Warn {
+		var err error
 		if cfg, err = r.warnConfig(); err != nil {
 			return err.Error()
 		}
 	}
-	r.startDaemon(cfg)
+	r.startD(cfg)
 	for _, p := range r.agents {
-		if err := r.agentLogin(p); err != nil {
+		if err := r.signIn(p); err != nil {
 			return err.Error()
 		}
 	}
 	if s.ID != "B0" && len(r.open) > 0 {
 		for _, user := range []string{l101Admin, l101RO} {
-			rd := r.read(r.open[user])
+			c := r.open[user]
+			if c == nil {
+				continue // the device closed it at an earlier step, which has its row
+			}
+			rd := r.read(c)
+			if rd.Closed {
+				c.Close()
+				delete(r.open, user)
+			}
 			r.openRows = append(r.openRows, fmt.Sprintf("| %s | `%s` | %s | %s |", s.ID, user, l101Rights(rd), l101Shown(rd)))
 		}
 	}
@@ -230,7 +264,7 @@ func (r *l101Run) step(s l101Step) string {
 			extra += "; the warning was shown: " + yesNo(rd.Warned)
 		}
 		if s.Netconf {
-			extra += "; NETCONF: " + r.netconf(w.user)
+			extra += "; NETCONF: " + r.askNetconf(w.user)
 		}
 		r.rows = append(r.rows, fmt.Sprintf("| %s | %s | `%s` | %s | %s | %s | %s |", s.ID, s.What, w.user, got[i], verdict, extra, reply))
 	}
@@ -252,10 +286,14 @@ func (r *l101Run) warnConfig() (string, error) {
 }
 
 func l101Shown(rd l101Reading) string {
-	if rd.Class == "" {
-		return "class not shown"
+	said := "class not shown"
+	if rd.Class != "" {
+		said = fmt.Sprintf("class `%s`, permissions [%s]", rd.Class, strings.Join(rd.Permissions, " "))
 	}
-	return fmt.Sprintf("template or class `%s`, permissions [%s]", rd.Class, strings.Join(rd.Permissions, " "))
+	if len(rd.Retyped) > 0 {
+		said += "; refused when typed at once, another answer typed slowly: `" + strings.Join(rd.Retyped, "`, `") + "`"
+	}
+	return said
 }
 
 // device does one action over the held break-glass session.
@@ -313,10 +351,15 @@ func (r *l101Run) device(d string) error {
 			return err
 		}
 		return junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return !strings.HasPrefix(l, "set ") }))
-	case l101DevExpire:
-		return r.waitOldClasses()
-	case l101DevConfirm1:
-		return junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return !strings.HasPrefix(l, "set ") }))
+	case l101DevExpire, l101DevConfirm1:
+		// The new classes must have been there, or "they went away by themselves" says nothing.
+		if err := junosVerifyApplied(r.bg, slices.DeleteFunc(lines, func(l string) bool { return !strings.HasPrefix(l, "set ") })); err != nil {
+			return fmt.Errorf("commit confirmed 1 was accepted, and the new classes were not seen before it ran out: %w", err)
+		}
+		if d == l101DevExpire {
+			return r.waitOldClasses()
+		}
+		return nil
 	}
 	return fmt.Errorf("no device action %q", d)
 }
@@ -359,7 +402,7 @@ func (r *l101Run) waitOldClasses() error {
 				time.Since(t0).Round(time.Second)))
 			return nil
 		}
-		time.Sleep(5 * time.Second)
+		time.Sleep(r.pollEvery)
 	}
 	return errors.New("the old classes did not come back within 4 minutes of commit confirmed 1")
 }
@@ -380,8 +423,10 @@ func (r *l101Run) rollback() error {
 		return errors.New("none of rollback 1 to 5 holds the old classes alone")
 	}
 	r.facts = append(r.facts, fmt.Sprintf("After `commit confirmed 10` and the confirming `commit`, the old classes are in `rollback %d`.", n))
-	_, err := junosConfigure(r.bg, fmt.Sprintf("rollback %d", n))
-	return err
+	if _, err := junosConfigure(r.bg, fmt.Sprintf("rollback %d", n)); err != nil {
+		return err
+	}
+	return junosVerifyApplied(r.bg, []string{"set system login user remote class " + l101OldClass})
 }
 
 func (r *l101Run) agentLogin(p *l101Person) error {
@@ -415,8 +460,7 @@ func (r *l101Run) stopAgents() {
 // port49d recorded. keep holds the session open as the one of B0.
 func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
 	off := r.l.mark()
-	r.sock = r.agents[user].sock
-	tok, mintErr := r.l78Mint()
+	tok, mintErr := r.mintFor(user)
 	if mintErr != "" {
 		return l101Reading{Unproved: "no token: " + mintErr}, "none"
 	}
@@ -443,7 +487,7 @@ func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
 			c.Close()
 		}
 	}
-	recs := r.l.waitForRecords(off, 30*time.Second, func(rs []map[string]any) bool {
+	recs := r.l.waitForRecords(off, 6*r.pollEvery, func(rs []map[string]any) bool {
 		return len(recordsFor(qualEvents(rs, "authorize_session", nil), user)) > 0
 	})
 	reply := "no record"
@@ -480,43 +524,92 @@ func l101Reply(rec map[string]any) string {
 	return fmt.Sprintf("%s, %s, %d bytes of attributes", said, strings.Join(names, " "), total)
 }
 
-// read types the probes into an open session. Paging is cut with no-more,
-// since the session may not be allowed `set cli`.
-func (r *l101Run) read(c *cliConn) l101Reading {
-	rd := l101Reading{Opened: true}
-	ended := func() bool {
-		select {
-		case <-c.done:
-			return true
-		default:
-			return false
+// said waits until the session has said nothing for quietFor. A refused line of
+// several words prints several prompts, so the first prompt is not the end.
+func (r *l101Run) said(c *cliConn, from int) string {
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); {
+		n := len(c.transcript())
+		time.Sleep(r.quietFor)
+		if len(c.transcript()) == n {
+			break
 		}
 	}
-	// An empty line first: it shows that the session is there, at the operational prompt.
+	return c.transcript()[from:]
+}
+
+// ask types cmd after an empty line has brought the prompt back, and returns
+// everything the session says. slowly types one character at a time.
+func (r *l101Run) ask(c *cliConn, cmd string, slowly bool) (string, error) {
 	if _, err := c.sendExpect("", 45*time.Second, c.prompt+"> "); err != nil {
-		if rd.Closed = ended(); !rd.Closed {
-			rd.Unproved = "no prompt from the open session"
+		return "", err
+	}
+	r.said(c, 0)
+	from := len(c.transcript())
+	keys := []string{cmd + "\n"}
+	if slowly {
+		keys = strings.Split(cmd+"\n", "")
+	}
+	for _, k := range keys {
+		if _, err := fmt.Fprint(c.in, k); err != nil {
+			return "", err
+		}
+		if slowly {
+			time.Sleep(r.quietFor / 10)
+		}
+	}
+	if _, err := c.expectFrom(from, 60*time.Second, c.prompt+"> ", c.prompt+"# "); err != nil {
+		return "", err
+	}
+	return r.said(c, from), nil
+}
+
+// read types the probes into an open session. Paging is cut with no-more,
+// since the session may not be allowed `set cli`. A refusal is asked for a
+// second time, typed slowly: Junos has garbled the first line after a long
+// idle and called it an unknown command (junosLiveness).
+func (r *l101Run) read(c *cliConn) l101Reading {
+	rd := l101Reading{Opened: true}
+	failed := func(doing string) l101Reading {
+		select {
+		case <-c.done:
+			rd.Closed = true
+		default:
+			rd.Unproved = "no prompt " + doing
 		}
 		return rd
 	}
-	if out, err := c.sendExpect("show cli authorization | no-more", 45*time.Second, c.prompt+"> "); err == nil {
+	out, err := r.ask(c, "show cli authorization | no-more", false)
+	if err != nil {
+		return failed("from the open session")
+	}
+	if rd.Class, rd.Permissions = l101Authorization(out); rd.Class == "" {
+		if out, err = r.ask(c, "show cli authorization | no-more", true); err != nil {
+			return failed("after `show cli authorization`")
+		}
 		rd.Class, rd.Permissions = l101Authorization(out)
 	}
 	for _, p := range l101Probes {
-		out, err := c.sendExpect(p.Cmd, 60*time.Second, c.prompt+"> ", c.prompt+"# ")
-		if err != nil {
-			if rd.Closed = ended(); !rd.Closed {
-				rd.Unproved = "no prompt after `" + p.Cmd + "`"
+		cell := ""
+		for _, slowly := range []bool{false, true} {
+			out, err := r.ask(c, p.Cmd, slowly)
+			if err != nil {
+				return failed("after `" + p.Cmd + "`")
 			}
-			return rd
-		}
-		rd.Cells = append(rd.Cells, l101Cell(out, p.Runs))
-		if strings.Contains(out, c.prompt+"# ") {
-			if _, err := c.sendExpect("exit", 60*time.Second, c.prompt+"> "); err != nil {
-				rd.Unproved = "the session did not leave configuration mode"
-				return rd
+			if strings.Contains(out, c.prompt+"# ") {
+				if _, err := c.sendExpect("exit", 60*time.Second, c.prompt+"> "); err != nil {
+					return failed("after leaving configuration mode")
+				}
+			}
+			first := cell
+			cell = l101Cell(out, p.Runs)
+			if slowly && first != cell {
+				rd.Retyped = append(rd.Retyped, p.Cmd)
+			}
+			if cell == l101Ran {
+				break
 			}
 		}
+		rd.Cells = append(rd.Cells, cell)
 	}
 	return rd
 }
@@ -524,9 +617,8 @@ func (r *l101Run) read(c *cliConn) l101Reading {
 // netconf asks for the host name over NETCONF with a token of its own, which
 // the command denies do not reach (L12).
 func (r *l101Run) netconf(user string) (said string) {
-	r.sock = r.agents[user].sock
 	off := r.l.mark()
-	tok, mintErr := r.l78Mint()
+	tok, mintErr := r.mintFor(user)
 	if mintErr != "" {
 		return "not observed: no token"
 	}
@@ -562,7 +654,7 @@ func (r *l101Run) closeOpen() {
 	r.open = map[string]*cliConn{}
 }
 
-func (r *l101Run) note(stoppedAt string) {
+func (r *l101Run) note() {
 	recs := r.l.recordsSince(r.start)
 	var lines []string
 	for _, user := range []string{l101Admin, l101RO} {
@@ -593,10 +685,12 @@ func (r *l101Run) note(stoppedAt string) {
 	for _, f := range r.facts {
 		b.WriteString("- " + f + "\n")
 	}
+	b.WriteString("- Break-glass was not tried with port49d running. L4 has that: with `authentication-order tacplus` alone, Junos refuses it " +
+		"(`tests/lab/results/L4-juniper_vjunos-router.md`, `L4-juniper_vsrx.md`).\n")
 	b.WriteString("- port49d is stopped while the device changes and started again for the readings, with its sessions in memory.\n" +
 		"- The classes are what `port49 platform export --classes` printed for the newer set, loaded line by line.\n")
-	if stoppedAt != "" {
-		fmt.Fprintf(&b, "\n**The run stopped: %s.**\n", stoppedAt)
+	if r.stoppedAt != "" {
+		fmt.Fprintf(&b, "\n**The run stopped at %s.** The steps after it were not measured.\n", r.stoppedAt)
 	}
 	fmt.Fprintf(&b, "\nEvidence: `tests/lab/evidence/%s-%s/decisions.jsonl` (whitelisted decision records).\n", r.entry(), r.l.p.name)
 	claim := "What people and break-glass can do on a Junos device while it moves from platform set 1.0.0 to " + l101NewSet +

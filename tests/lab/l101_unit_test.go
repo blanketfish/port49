@@ -150,15 +150,18 @@ func TestL101Cells(t *testing.T) {
 		{1, "show configuration system host-name | no-more\r\n   ^\r\npermission denied.\r\n", l101Denied},
 		{2, "Entering configuration mode\r\n\r\n[edit]\r\n", l101Ran},
 		{2, "^\r\nunknown command.\r\n", l101Denied},
+		{0, "Dec 19 05:55:55  srx1 mgd[42]: permission denied for x\r\n", l101NotObserved},
 	} {
 		if got := l101Cell(c.out, l101Probes[c.probe].Runs); got != c.want {
 			t.Errorf("%s: %q reads %q, want %q", l101Probes[c.probe].Cmd, c.out, got, c.want)
 		}
 	}
-	class, perms := l101Authorization("Current user: 'l101ro' login: 'l101ro' class 'p49-remote'\r\nPermissions:\r\n" +
-		"    view        -- Can view current values and statistics\r\n    view-configuration-- Can view all\r\n" +
-		"    view-configuration -- Can view all configuration\r\n\r\nIndividual command authorization:\r\n    Allow regular expression: ^show( .*)?$\r\n")
-	if class != "p49-remote" || !slices.Equal(perms, []string{"view", "view-configuration"}) {
+	// As recorded on vJunos-router (L18): no space before the dashes of the longest name.
+	class, perms := l101Authorization("Current user: 'p49l18' login: 'alice01' class 'p49-l18-ops'\r\nPermissions:\r\n" +
+		"    configure   -- Can enter configuration mode\r\n    view        -- Can view current values and statistics\r\n" +
+		"    view-configuration-- Can view all configuration (not including secrets)\r\nIndividual command authorization:\r\n" +
+		"    Allow regular expression: none\r\n")
+	if class != "p49-l18-ops" || !slices.Equal(perms, []string{"configure", "view", "view-configuration"}) {
 		t.Errorf("class %q, permissions %q", class, perms)
 	}
 }
@@ -311,17 +314,43 @@ func TestL101OxidizedModel(t *testing.T) {
 }
 
 func TestL101BackupFault(t *testing.T) {
-	const whole = "# Model: vmx {\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        class a;\n    }\n}\nsnmp {\n    x;\n}\n"
+	const first = "# Model: vmx {\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        class a {\n            x;\n        }\n    }\n" +
+		"    services {\n        ssh;\n        netconf {\n            ssh;\n        }\n    }\n}\nsnmp {\n    community c; ## SECRET-DATA\n    y;\n}\n"
+	const services = "    services {\n        ssh;\n        netconf {\n            ssh;\n        }\n    }\n"
 	for _, c := range []struct{ name, cfg, want string }{
-		{"whole", whole, ""},
-		{"cut off", whole[:strings.Index(whole, "snmp")-2], "2 blocks open and 1 close; no `snmp` block, which the first backup has"},
-		{"ends early", whole[:strings.Index(whole, "snmp")], "no `snmp` block, which the first backup has"},
-		{"pager", whole + "---(more)---\n", "a pager's ---(more)---"},
-		{"refused", "# unknown command.\n", "no host-name line; no `system` block, which the first backup has; no `snmp` block, which the first backup has"},
+		{"the same", first, ""},
+		{"the run's own change to login", strings.Replace(first, "class a {\n            x;", "class b {\n            z;", 1), ""},
+		{"a new line", strings.Replace(first, "    ssh;\n        netconf", "    ssh;\n        new;\n        netconf", 1), ""},
+		{"a block inside system", strings.Replace(first, services, "", 1), "4 line(s) of the first backup are missing, in `system`"},
+		{"one line", strings.Replace(first, "    y;\n", "", 1), "1 line(s) of the first backup are missing, in `snmp`"},
+		{"a line that is elsewhere too", strings.Replace(first, "        ssh;\n        netconf", "        netconf", 1),
+			"1 line(s) of the first backup are missing, in `system`"},
+		{"hidden", first[:strings.Index(first, "snmp {")] + "snmp { /* ACCESS-DENIED */ };\n",
+			"the device hides 1 part(s) as ACCESS-DENIED, 0 in the first backup; 3 line(s) of the first backup are missing, in `snmp`"},
+		{"cut off", first[:strings.Index(first, "    y;")], "it ends inside 1 open block(s); 1 line(s) of the first backup are missing, in `snmp`"},
+		{"a pager", first + "---(more)---\n", "a pager's ---(more)---"},
+		{"nothing but comments", "# unknown command.\n", "no host-name line; 10 line(s) of the first backup are missing, in `version`, `system`, `snmp`"},
 	} {
-		if got := l101BackupFault(c.cfg, whole); got != c.want {
-			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		for _, crlf := range []bool{false, true} {
+			cfg := c.cfg
+			if crlf {
+				cfg = strings.ReplaceAll(cfg, "\n", "\r\n")
+			}
+			if got := l101BackupFault(cfg, first); got != c.want {
+				t.Errorf("%s, CRLF %v: %q, want %q", c.name, crlf, got, c.want)
+			}
 		}
+	}
+	// The first backup may lack things too. Only what it can't be by itself is a fault.
+	denied := first + "chassis { /* ACCESS-DENIED */ };\n"
+	if got := l101BackupFault(denied, ""); got != "" {
+		t.Errorf("the first backup: %q", got)
+	}
+	if got := l101BackupFault(first[:strings.Index(first, "    y;")], ""); got == "" {
+		t.Error("a first backup that is cut off")
+	}
+	if got := l101BackupHidden(denied); got != "1 line(s) marked SECRET-DATA, 1 part(s) ACCESS-DENIED" {
+		t.Error(got)
 	}
 }
 

@@ -230,7 +230,7 @@ var l101Probes = []struct {
 }{
 	{"show version | no-more", regexp.MustCompile(`(?m)^Junos: `)},
 	{"show configuration system host-name | no-more", regexp.MustCompile(`(?m)^host-name \S+;`)},
-	{"configure", regexp.MustCompile(`Entering configuration mode|\[edit\]`)},
+	{"configure", regexp.MustCompile(`(?m)^(?:Entering configuration mode|\[edit\])`)},
 }
 
 // The cells of one command. An answer that is neither its output nor a refusal
@@ -241,13 +241,15 @@ const (
 	l101NotObserved = "not observed"
 )
 
-var l101Refusal = regexp.MustCompile(`(?i)unknown command|permission denied|not allowed|syntax error`)
+// l101Refusal is Junos's refusal on a line of its own. The words inside another
+// line, such as a log message, refuse nothing.
+var l101Refusal = regexp.MustCompile(`(?im)^\s*(?:error: *)?(?:unknown command|permission denied|syntax error)\b`)
 
 func l101Cell(out string, runs *regexp.Regexp) string {
 	switch {
 	case runs.MatchString(strings.ReplaceAll(out, "\r", "")):
 		return l101Ran
-	case l101Refusal.MatchString(out):
+	case l101Refusal.MatchString(strings.ReplaceAll(out, "\r", "\n")):
 		return l101Denied
 	}
 	return l101NotObserved
@@ -264,11 +266,12 @@ type l101Reading struct {
 	Permissions []string
 	Cells       []string // in l101Probes' order
 	Warned      bool     // the session showed port49's time warning
+	Retyped     []string // commands refused at first that gave another answer typed slowly
 }
 
 var (
 	l101ClassLine = regexp.MustCompile(`class '([^']*)'`)
-	l101PermLine  = regexp.MustCompile(`(?m)^\s+([a-z][a-z-]*)\s+-- `)
+	l101PermLine  = regexp.MustCompile(`(?m)^\s+([a-z][a-z-]*?)\s*-- `)
 )
 
 // l101Authorization reads `show cli authorization`.
@@ -462,10 +465,59 @@ func l101ModelNoMore(rb string) (string, error) {
 	return strings.Join(out, "\n"), nil
 }
 
-var l101Stanza = regexp.MustCompile(`(?m)^([a-z][a-z0-9-]*)(?: [^{\n]*)?\{`)
+// l101Config is a backup's configuration, one entry per line with the blocks
+// it is in, without comment lines and without `system login`, which the run
+// changes itself.
+func l101Config(cfg string) (lines []string, depth int) {
+	var in []string
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		ln = strings.TrimSpace(ln)
+		switch {
+		case ln == "" || strings.HasPrefix(ln, "#"):
+			continue
+		case ln == "}" || strings.HasPrefix(ln, "} ##"):
+			if len(in) > 0 {
+				in = in[:len(in)-1]
+			}
+			continue
+		}
+		if path := strings.Join(append(slices.Clone(in), ln), " "); !strings.HasPrefix(path, "system { login {") {
+			lines = append(lines, path)
+		}
+		if strings.HasSuffix(ln, "{") {
+			in = append(in, ln)
+		}
+	}
+	return lines, len(in)
+}
 
-// l101BackupFault says why a backup is not whole, or "". base is the backup
-// from before the move, "" for that one itself. It quotes no configuration.
+// l101Missing is the lines of base that cfg lacks, and the top-level blocks
+// they are in.
+func l101Missing(cfg, base string) (n int, blocks []string) {
+	have := map[string]int{}
+	now, _ := l101Config(cfg)
+	for _, ln := range now {
+		have[ln]++
+	}
+	was, _ := l101Config(base)
+	for _, ln := range was {
+		if have[ln]--; have[ln] >= 0 {
+			continue
+		}
+		n++
+		if block := strings.Fields(ln)[0]; !slices.Contains(blocks, block) {
+			blocks = append(blocks, block)
+		}
+	}
+	return n, blocks
+}
+
+const l101AccessDenied = "ACCESS-DENIED"
+
+// l101BackupFault says what a backup lacks, or "". base is the backup from
+// before the move, "" for that one itself, which may lack things too: what the
+// device hides from both isn't a fault here, and l101BackupHidden counts it.
+// It quotes no configuration.
 func l101BackupFault(cfg, base string) string {
 	var faults []string
 	if !regexp.MustCompile(`(?m)^\s+host-name \S+;`).MatchString(cfg) {
@@ -474,20 +526,22 @@ func l101BackupFault(cfg, base string) string {
 	if strings.Contains(strings.ToLower(cfg), "---(more") {
 		faults = append(faults, "a pager's ---(more)---")
 	}
-	// The model puts # before everything but the configuration.
-	body := regexp.MustCompile(`(?m)^#.*$`).ReplaceAllString(cfg, "")
-	if o, c := strings.Count(body, "{\n"), len(regexp.MustCompile(`(?m)^\s*\}$`).FindAllString(body, -1)); o != c {
-		faults = append(faults, fmt.Sprintf("%d blocks open and %d close", o, c))
+	if _, depth := l101Config(cfg); depth != 0 {
+		faults = append(faults, fmt.Sprintf("it ends inside %d open block(s)", depth))
 	}
-	have := map[string]bool{}
-	for _, m := range l101Stanza.FindAllStringSubmatch(cfg, -1) {
-		have[m[1]] = true
-	}
-	for _, m := range l101Stanza.FindAllStringSubmatch(base, -1) {
-		if !have[m[1]] {
-			have[m[1]] = true
-			faults = append(faults, "no `"+m[1]+"` block, which the first backup has")
+	if base != "" {
+		if was, is := strings.Count(base, l101AccessDenied), strings.Count(cfg, l101AccessDenied); is > was {
+			faults = append(faults, fmt.Sprintf("the device hides %d part(s) as ACCESS-DENIED, %d in the first backup", is, was))
+		}
+		if n, blocks := l101Missing(cfg, base); n > 0 {
+			faults = append(faults, fmt.Sprintf("%d line(s) of the first backup are missing, in `%s`", n, strings.Join(blocks, "`, `")))
 		}
 	}
 	return strings.Join(faults, "; ")
+}
+
+// l101BackupHidden counts what the device hid or marked as secret.
+func l101BackupHidden(cfg string) string {
+	return fmt.Sprintf("%d line(s) marked SECRET-DATA, %d part(s) ACCESS-DENIED", strings.Count(cfg, "## SECRET-DATA"),
+		strings.Count(cfg, l101AccessDenied))
 }

@@ -79,13 +79,16 @@ func (r *l101Run) oxidized() {
 				}
 				cfg, fault = c, l101BackupFault(c, base)
 			}
-			said := "whole"
-			if fault != "" {
-				said = "**not whole**: " + fault
+			said := "has nothing missing compared with O0"
+			if base == "" {
+				said = "is the one the others are compared with"
 			}
-			x.say("- **%s. %s**: the run %s with status `%s`; the backup is %s; %d bytes. port49d's record: %s.", id, what,
-				endedWord(ended, 5*time.Minute), status, said, len(cfg), reply)
-			x.ev.add(strings.ToLower(id), map[string]any{"status": status, "ended": ended, "config_bytes": len(cfg), "fault": fault, "reply": reply})
+			if fault != "" {
+				said = "**has a fault**: " + fault
+			}
+			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes, %s. port49d's record: %s.", id, what,
+				endedWord(ended, 5*time.Minute), status, said, len(cfg), l101BackupHidden(cfg), reply)
+			x.ev.add(strings.ToLower(id), map[string]any{"status": status, "ended": ended, "config_bytes": len(cfg), "hidden": l101BackupHidden(cfg), "fault": fault, "reply": reply})
 			x.finish(o, id)
 		})
 		if r.t.Failed() {
@@ -96,7 +99,7 @@ func (r *l101Run) oxidized() {
 
 	var fault string
 	if base, fault = backup("O0", "Set 1.0.0, the old classes", l101Old, l101Shipped, l101DevStart, ""); fault != "" {
-		r.t.Fatalf("INVALID: the backup on the old set is not whole (%s), so there is nothing to compare with", fault)
+		r.t.Fatalf("INVALID: the backup on the old set has a fault (%s), so there is nothing to compare with", fault)
 	}
 	if _, fault = backup("O1", "Set "+l101NewSet+", the new classes", l101New, l101Shipped, l101DevClasses, ""); fault != "" {
 		backup("O2", "Set "+l101NewSet+"'s reply by hand, with the two `set cli` commands allowed", l101TrialPolicy, l101Trial, l101DevClasses, "")
@@ -106,7 +109,7 @@ func (r *l101Run) oxidized() {
 		}
 		backup("O3", "Set "+l101NewSet+", a model with `| no-more` and without `set cli`", l101New, l101Shipped, l101DevClasses, noMore)
 	} else {
-		x.say("- **O2 and O3** weren't run: they are ways around a backup that isn't whole.")
+		x.say("- **O2 and O3** weren't run: they are ways around a backup that lacks something.")
 	}
 	x.say("- **No token in Oxidized's log**:")
 	for _, ln := range x.logs {
