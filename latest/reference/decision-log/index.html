@@ -4011,7 +4011,12 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>auth.credential_sha256</code></td>
 <td>string</td>
-<td>The SHA-256 of the credential the device sent. The credential itself is never logged. A <code>mint</code> record has <code>mint.token_sha256</code> instead, for each token it issued.</td>
+<td>The SHA-256 of the port49 token the device sent, or under CHAP of the exchange made from it. The token itself is never logged. Absent when what was sent is not a token: see <code>auth.credential_unrecognized</code>. A <code>mint</code> record has <code>mint.token_sha256</code> instead, for each token it issued.</td>
+</tr>
+<tr>
+<td><code>auth.credential_unrecognized</code></td>
+<td>boolean</td>
+<td><code>true</code> when port49d did not recognize a port49 token in what was typed, for example because it was a password. Nothing about what was typed is logged, because a password can be guessed from its hash.</td>
 </tr>
 <tr>
 <td><code>auth.fingerprint</code></td>
@@ -4962,12 +4967,15 @@ device. With it, you can replay a logged decision offline and check that it give
 <p>A record for a validated request carries <code>packet_fields</code>: the request's header fields as names, not numbers. These are <code>action</code> (authentication only), <code>authen_type</code>, <code>service</code>, <code>authen_method</code> (authorization and accounting only) and <code>priv_lvl</code>. A value outside the protocol's list is written <code>unknown_&lt;n&gt;</code>, where <code>&lt;n&gt;</code> is the header byte. A record for an unvalidated packet has no <code>packet_fields</code>; it has the <code>unvalidated</code> block, which holds only cleartext header fields.</p>
 <h2 id="what-the-log-never-holds">What the log never holds<a class="headerlink" href="#what-the-log-never-holds" title="Permanent link">&para;</a></h2>
 <p>The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as <code>credential_sha256</code>. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves <code>session.username</code> empty and sets <code>session.username_redacted</code> to <code>true</code>.</p>
+<p><code>credential_sha256</code> is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has <code>credential_unrecognized: true</code> instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.</p>
+<p><strong>If you ran a build of <code>main</code> from before this change (December 2026):</strong> port49d wrote the hash of every password typed at a login or an <code>enable</code> to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.</p>
 <p><strong>A password typed at the username prompt does get into the log.</strong> port49d can't tell it from a username, so it writes it to <code>session.username</code>, in lower case and without a <code>DOMAIN\</code> prefix or an <code>@suffix</code>. If that happens:</p>
 <ol>
 <li>Change the password everywhere it is used.</li>
 <li>Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because the log has it in the changed form. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.</li>
 <li>Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The device's own log may hold the password too.</li>
 </ol>
+<p><strong>A password typed as a command can get into the log as well</strong>, in <code>request</code> or <code>record</code>. The device sends it as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it was typed.</p>
 
 
 
