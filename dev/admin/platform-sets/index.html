@@ -3798,7 +3798,7 @@
 <p>The shipped adapters say what each platform's reply looks like, which commands it sends and how its privilege is
 rendered. They come in numbered platform sets, and your policy pins one with <code>platform_set:</code>. A policy that pins none
 renders with <code>1.0.0</code> on every later binary, so upgrading port49 never changes what a policy renders. <a href="../../reference/commands/#port49-platform-list"><code>port49 platform list</code></a>
-and <code>show</code> print the newest set unless you pass <code>--set</code> or the policy. Only <code>juniper_junos</code> differs between the sets.</p>
+and <code>show</code> print the newest set unless you pass <code>--set</code> or the policy. Sets 1.1.0 to 1.3.0 change only <code>juniper_junos</code>; set 1.4.0 changes what <a href="../../reference/commands/#port49-devices-check-config"><code>port49 devices check-config</code></a> reports for <code>arista_eos</code> and <code>cisco_iosxe</code>.</p>
 <table>
 <thead>
 <tr>
@@ -3823,10 +3823,14 @@ and <code>show</code> print the newest set unless you pass <code>--set</code> or
 <td><code>1.3.0</code></td>
 <td><code>deny_reach_bits: [view-configuration]</code> on Junos: a reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where <code>rpc_entry_denies</code> is kept.</td>
 </tr>
+<tr>
+<td><code>1.4.0</code></td>
+<td><code>check-config</code> on <code>arista_eos</code> and <code>cisco_iosxe</code> reports an enable list that holds <code>local</code>, <code>enable</code>, <code>line</code> or <code>none</code> anywhere in it, where 1.3.0 read only a list that ended in <code>local</code> or <code>enable</code>, and a login list that holds <code>none</code>. On <code>arista_eos</code> it also reports a console enable list that holds <code>none</code>, and one that holds <code>local</code> when the configuration sets no <code>enable password</code> or <code>enable secret</code>: with none, anyone who can log in on the console gets full access and is never asked for a password. On <code>cisco_iosxe</code> it also reports a router with no enable secret: with no enable list either, anyone who can log in on the console gets full control without a password. <code>enable password</code> also counts as set. The lab measured only <code>enable secret</code>, so use that.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="what-a-policy-with-no-platform-set-misses">What a policy with no platform set misses<a class="headerlink" href="#what-a-policy-with-no-platform-set-misses" title="Permanent link">&para;</a></h2>
-<p>A policy with no <code>platform_set:</code> uses <code>1.0.0</code>. Compared with the newest set, <code>1.3.0</code>:</p>
+<p>A policy with no <code>platform_set:</code> uses <code>1.0.0</code>. Compared with the newest set, <code>1.4.0</code>:</p>
 <table>
 <thead>
 <tr>
@@ -3837,11 +3841,11 @@ and <code>show</code> print the newest set unless you pass <code>--set</code> or
 <tbody>
 <tr>
 <td><code>arista_eos</code></td>
-<td>Nothing. The settings are the same.</td>
+<td>The stricter <a href="../../reference/commands/#port49-devices-check-config"><code>port49 devices check-config</code></a> of <code>1.4.0</code>. The replies are the same.</td>
 </tr>
 <tr>
 <td><code>cisco_iosxe</code></td>
-<td>Nothing. The settings are the same.</td>
+<td>The stricter <a href="../../reference/commands/#port49-devices-check-config"><code>port49 devices check-config</code></a> of <code>1.4.0</code>. The replies are the same.</td>
 </tr>
 <tr>
 <td><code>cisco_nxos</code></td>
@@ -3878,9 +3882,10 @@ release or hardware family the lab did not run is unknown. Test a policy on the 
 </div>
 <p>Junos devices already in use on <code>1.0.0</code>, or on a policy that names no set? Read
 <a href="#junos-from-1-0-0">Junos and the platform set</a> instead.</p>
+<p>Upgrade every port49 binary before you move the pin: a binary that does not have the new set cannot load a policy pinned to it.</p>
 <p>Work on a copy of the policy: port49 loads a change to the live file within seconds. On a workstation that has the copy
 and the inventory, run:</p>
-<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span>upgrade<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--to<span class="w"> </span><span class="m">1</span>.3.0
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>platform<span class="w"> </span>upgrade<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--to<span class="w"> </span><span class="m">1</span>.4.0
 </code></pre></div>
 <p>It prints what the move changes:</p>
 <ul>
@@ -3889,7 +3894,9 @@ and the inventory, run:</p>
 <li>each key a <code>platforms:</code> block keeps its own value for;</li>
 <li>what the move would quarantine, or turn into a reply that refuses (a projection refusal).</li>
 </ul>
-<p>For a policy pinned to <code>1.1.0</code> with one Junos device:</p>
+<p>Moving to <code>1.4.0</code> always asks you to acknowledge two keys, <code>config_checks</code> of <code>arista_eos</code> and of <code>cisco_iosxe</code>, even if you
+have none of these devices. They change what <code>check-config</code> reports, and no reply.</p>
+<p>For a policy pinned to <code>1.1.0</code> with one Junos device, moved to <code>1.3.0</code> to keep the example short:</p>
 <div class="highlight"><pre><span></span><code>platform_set 1.1.0 -&gt; 1.3.0
   platforms.juniper_junos.rpc_entry_denies
     null -&gt; ["junoscript **","op **"]
@@ -3912,7 +3919,7 @@ add <code>--write</code>, which rewrites the pin and nothing else. Then:</p>
 </ol>
 <h2 id="junos-from-1-0-0">Junos and the platform set<a class="headerlink" href="#junos-from-1-0-0" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>A new deployment:</strong> put <code>platform_set: 1.3.0</code> in the policy from the start, before you add Junos devices.</li>
+<li><strong>A new deployment:</strong> put <code>platform_set: 1.4.0</code> in the policy from the start, before you add Junos devices.</li>
 <li><strong>Junos devices already in use, on a policy that names no set or names <code>1.0.0</code>:</strong> don't change it on the live policy
   yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
   with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working

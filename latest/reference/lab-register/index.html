@@ -4494,6 +4494,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#l97" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L97: Console lines with no enable secret, and a partial paste
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#l98" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L98: The first paste onto a router with no AAA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#l99" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5825,6 +5847,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#l97" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L97: Console lines with no enable secret, and a partial paste
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#l98" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L98: The first paste onto a router with no AAA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#l99" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6169,6 +6213,12 @@ rows below are shortened from it. Follow the spec link for a row's full wording.
 <h3 id="l96"><a href="#l96">L96</a>: Break-glass and enable with no local fallback<a class="headerlink" href="#l96" title="Permanent link">&para;</a></h3>
 <p><strong>Closed</strong>, measured 2026-12-18. The reference configuration's enable list ending in a local method (OLD) against ending at <code>group port49</code> (NEW), with port49d up, stopped, and answering ERROR.</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_ceos.md">L96-arista_ceos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe-iosxe1718.md">L96-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a></p>
+<h3 id="l97"><a href="#l97">L97</a>: Console lines with no enable secret, and a partial paste<a class="headerlink" href="#l97" title="Permanent link">&para;</a></h3>
+<p><strong>Closed</strong>, measured 2026-12-18. The console lines <a href="#l96">L96</a> measured (IOS XE candidate B, EOS candidates EC and EL), pasted badly.</p>
+<p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe-iosxe1718.md">L97-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a></p>
+<h3 id="l98"><a href="#l98">L98</a>: The first paste onto a router with no AAA<a class="headerlink" href="#l98" title="Permanent link">&para;</a></h3>
+<p><strong>Closed</strong>, measured 2026-12-18. The first paste.</p>
+<p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a></p>
 <h3 id="l99"><a href="#l99">L99</a>: NetBox and Nautobot tenants, sites, VMs and view-only tokens<a class="headerlink" href="#l99" title="Permanent link">&para;</a></h3>
 <p><strong>Closed</strong>, measured 2026-12-18. What NetBox and Nautobot return beyond <a href="#l27">L27</a> and <a href="#l30">L30</a>'s device: a device's tenant; on Nautobot 2.x and 3.x the location tree (type, parent, and a room of one name under two sites); virtual machines (fields, interfaces, site or cluster location, paging, a …</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-nautobot.md">L99-nautobot.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L99-netbox.md">L99-netbox.md</a></p>

@@ -4144,6 +4144,11 @@ list and the position.</p>
 <td>What goes wrong when a device has that line. The check prints it when it finds one. Required.</td>
 </tr>
 <tr>
+<td><a id="platforms-<name>-config_checks-unless_present"></a><code>platforms.&lt;name&gt;.config_checks.[].unless_present</code></td>
+<td>string</td>
+<td>An RE2 pattern over configuration lines. When set, a line that matches <code>match</code> is a finding only if no line of the configuration matches this pattern. Set 1.4.0 uses it to report an EOS console enable list that holds local when the switch has no enable password, and an IOS XE router with no enable secret. The line it names is never printed. Optional.</td>
+</tr>
+<tr>
 <td><a id="platforms-<name>-command_projection"></a><code>platforms.&lt;name&gt;.command_projection</code></td>
 <td>string</td>
 <td>For a session-only platform: the form port49 sends the rules in. The only value is <code>junos_regex</code>. Allowed only on a platform that has it in the platform set you use, or on one based on such a platform.</td>

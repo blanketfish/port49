@@ -4013,7 +4013,7 @@ a placeholder.</p>
 <h3 id="1-identity-subject-and-grant">1. Identity, subject and grant<a class="headerlink" href="#1-identity-subject-and-grant" title="Permanent link">&para;</a></h3>
 <p>The human who administers the policy writes this. The subject lists the agent's one identity and its device
 username, and the grant ties it to the <code>dc_fabric</code> scope with the read-only role.</p>
-<div class="highlight"><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.3.0</span>
+<div class="highlight"><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4.0</span>
 
 <span class="nt">keys</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">core</span><span class="p">:</span>
@@ -4069,7 +4069,7 @@ agent's context, so the role also denies each of them.</p>
 <code>deny no_permit_dominates_deny</code>, because an interactive SSH session on <code>arista_eos</code> sends the command with
 its words spelled out, so <code>sh run</code> reaches port49 as <code>show running-config</code>
 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md">L21-arista_eos.md</a>;
-<code>expands_abbreviations: true</code> in <code>platforms/1.3.0/arista_eos.yaml</code>). EOS ships no policy class for
+<code>expands_abbreviations: true</code> in <code>platforms/1.4.0/arista_eos.yaml</code>). EOS ships no policy class for
 configuration views, so the denies name the commands. Before you grant another platform, add its
 equivalents from its <a href="../../admin/devices/">device page</a>.</p>
 <div class="admonition warning">
@@ -4090,7 +4090,7 @@ and a role widened to <code>show **</code> would permit it. The allow-list is wh
 To check, look for the final line <code>7 tests, 0 failed</code>.</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>
-<div class="highlight"><pre><span></span><code>platform_set: 1.3.0
+<div class="highlight"><pre><span></span><code>platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 PASS agent_readonly on leaf1: "show version" -&gt; permit permit_dominates
 PASS agent_readonly on leaf1: "configure terminal" -&gt; deny no_rule_matched

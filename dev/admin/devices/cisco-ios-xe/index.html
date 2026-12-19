@@ -2466,6 +2466,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#paste-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paste the file
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Paste the file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locked-out-partway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locked out partway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#go-back-to-the-earlier-enable-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go back to the earlier enable line
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#take-port49-off-the-router" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take port49 off the router
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-lab-measured" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3719,6 +3769,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#paste-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paste the file
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Paste the file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locked-out-partway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locked out partway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#go-back-to-the-earlier-enable-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Go back to the earlier enable line
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#take-port49-off-the-router" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Take port49 off the router
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-lab-measured" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3785,7 +3885,7 @@
 <h1 id="cisco-ios-xe">Cisco IOS XE<a class="headerlink" href="#cisco-ios-xe" title="Permanent link">&para;</a></h1>
 <p>IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and <a href="../../../concepts/#glossary">break-glass</a> (the device's local login) fails too, so keep a path that does not depend on port49 answering (the console, or a second reachable server) for the time port49's store is down (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>; over TLS it was final too, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.</p>
 <h2 id="reference-configuration">Reference configuration<a class="headerlink" href="#reference-configuration" title="Permanent link">&para;</a></h2>
-<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe.cfg"><code>cisco_iosxe.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg"><code>cisco_iosxe-tls.cfg</code></a> (RFC 9887, IOS XE 17.18.1 or later). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the break-glass account by hand, with a password only you know. The lines that matter, quoted from the files:</p>
+<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe.cfg"><code>cisco_iosxe.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg"><code>cisco_iosxe-tls.cfg</code></a> (RFC 9887, IOS XE 17.18.1 or later). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Then <a href="#paste-the-file">paste it in these steps</a>. The lines that matter, quoted from the files:</p>
 <div class="highlight"><pre><span></span><code>aaa group server tacacs+ port49
  server name port49-1
  server name port49-2
@@ -3793,8 +3893,9 @@
  ip tacacs source-interface &lt;SOURCE_INTERFACE&gt;
 aaa authentication login default group port49 local
 aaa authorization exec default group port49 local
-aaa authorization commands 15 default group port49 local
+aaa authentication enable default group port49
 aaa authorization config-commands
+aaa authorization commands 15 default group port49 local
 </code></pre></div>
 <p>Over TLS each server object carries these instead of a key:</p>
 <div class="highlight"><pre><span></span><code>tacacs server port49-1
@@ -3804,11 +3905,130 @@ aaa authorization config-commands
  tls trustpoint server port49-root
  single-connection
 </code></pre></div>
+<h2 id="paste-the-file">Paste the file<a class="headerlink" href="#paste-the-file" title="Permanent link">&para;</a></h2>
+<p>On a router that doesn't use port49 yet:</p>
+<ol>
+<li>By hand, create the break-glass account and set an enable secret. Keep both credentials together. With <code>aaa new-model</code> on and no <code>aaa authentication enable</code> line, anyone who can log in on the console can type <code>enable</code> and get full control without a password. With a secret set, <code>enable</code> asks for it and refuses a wrong or empty answer (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a>). For <code>cisco_iosxe-tls.cfg</code>, install the device certificate now too: the steps at the top of the file use its two <code>crypto pki trustpoint</code> blocks as a first paste. The rest, from <code>aaa new-model</code> on, is the paste of step 3. The lab never ran the file in two pastes.</li>
+<li>Log in over SSH with break-glass and type <code>configure terminal</code>. Keep that session open.</li>
+<li>Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows <code>port49: this session was not authenticated by port49</code>: see <a href="#locked-out-partway">Locked out partway</a>. Or it shows <code>% Invalid input detected</code>: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste again.</li>
+<li>If the router isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS.</li>
+<li>Log in on the console with break-glass before you close the SSH session.</li>
+<li>Log in over SSH as a port49 user, and save with <code>write memory</code>. Break-glass can save too, but only on the console. Once port49 serves the router, it refuses break-glass's commands over SSH, also in the session you pasted in.</li>
+</ol>
+<p>On a router that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was measured only after a paste that had broken off, not on a router that already had a finished file. If you have no such login, follow <a href="#locked-out-partway">Locked out partway</a>.</p>
+<p>What you may see, and why:</p>
+<ul>
+<li>The router prints <code>%Authorization without the global command 'aaa authorization console' is useless</code> four times. That is expected. Keep pasting.</li>
+<li>On 17.18.02, over plain TCP, it prints a security warning for each <code>tacacs server</code>: <code>TLS is not configured, exposing traffic to ...</code>. The line is accepted. Keep pasting. The warning is true: over plain TCP, the shared key only obscures the traffic (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>Paste without a pause, because right after <code>aaa new-model</code> the console asks for nothing. Anyone at it gets a prompt at level 1. Expect that until <code>login authentication CONSOLE</code> is in. This is also why the enable secret comes first.</li>
+<li>The enable line comes after the login and exec lists. With it ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing. In this order, break-glass gets full control over SSH while port49d is stopped (17.13.01a and 17.18.02, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The wait is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>), and 57 to 67 s over TLS, measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>).</li>
+<li>With the whole file in, break-glass gets full control on the console with port49d running, stopped, or unable to reach its store. A level-1 account stays at level 1 when it logs in.</li>
+</ul>
+<h3 id="locked-out-partway">Locked out partway<a class="headerlink" href="#locked-out-partway" title="Permanent link">&para;</a></h3>
+<p>Log in again, type <code>configure terminal</code>, and paste the whole file again. For the TLS file, start at <code>aaa new-model</code>. If the prompt ends in <code>&gt;</code>, type <code>enable</code> first. It asks for the router's own secret. The router can stay in the inventory, and port49d can keep running. Use either login:</p>
+<ul>
+<li>A port49 user over SSH, if theirs may configure the router. This works once the default exec list is in.</li>
+<li>Break-glass on the console.</li>
+</ul>
+<p>This was measured on 17.13.01a and 17.18.02, over plain TCP, each login at two places where the paste had stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>).</p>
+<p>If you have neither:</p>
+<ol>
+<li>Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.</li>
+<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. In a fleet of fewer than ten devices, the 10% limit refuses the removal. <a href="../../inventory/#a-deliberate-large-removal">Raise the limit for this change</a>. Then wait 1 minute over TCP, or 2 minutes over TLS. If you can, have a way to the console: on 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known.</li>
+<li>Log in over SSH with break-glass, type <code>configure terminal</code>, and paste the whole file again. For the TLS file, start at <code>aaa new-model</code>.</li>
+<li>Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.</li>
+</ol>
+<p>In two cases only, stop port49d on every server the router uses, in place of steps 1 and 2. Start it again in place of
+putting the device back:</p>
+<ul>
+<li>port49d can't reach its store. port49 works for no device then anyway. After the paste, type <code>end</code> and save with <code>write memory</code> in that session before you start port49d again: while port49d can't reach its store, port49 users can't log in to do it. That wasn't measured.</li>
+<li>The router is the only device in the inventory. port49d refuses an empty inventory, and no other device loses anything.</li>
+</ul>
+<p>What break-glass can do meanwhile, measured on 17.13.01a and 17.18.02, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>). Before the default login list is in, it can still log in over SSH. It starts at level 1, and <code>enable</code> with the router's own secret raises it. Once the default login list is in:</p>
+<ul>
+<li><strong>port49d runs:</strong> it is refused over SSH. On the console it gets full control. A port49 user can log in over SSH.</li>
+<li><strong>port49d is stopped:</strong> it gets in over SSH and on the console. After the login list alone, SSH starts at level 1 and <code>enable</code> with the router's own secret raises it. Once the exec list is in, SSH gives full control.</li>
+<li><strong>port49d can't reach its store:</strong> it is refused over SSH. The console gives it full control.</li>
+</ul>
+<h3 id="go-back-to-the-earlier-enable-line">Go back to the earlier enable line<a class="headerlink" href="#go-back-to-the-earlier-enable-line" title="Permanent link">&para;</a></h3>
+<p><strong>This doesn't remove port49 from the router.</strong> For that, see <a href="#take-port49-off-the-router">Take port49 off the router</a>. This puts the earlier enable line back and takes the console authorization off.</p>
+<p>Use a port49 login that may configure the router, or break-glass after steps 1 and 2 of <a href="#locked-out-partway">Locked out partway</a>. Work over SSH. Check that an enable secret is set, and type <code>configure terminal</code>. Then, in this order:</p>
+<ol>
+<li>Put the old enable line back.</li>
+<li>Remove <code>aaa authorization console</code>.</li>
+<li>Remove the <code>authorization</code> lines under <code>line con 0</code>.</li>
+<li>Remove the CONSOLE authorization lists.</li>
+</ol>
+<div class="highlight"><pre><span></span><code>aaa authentication enable default group port49 enable
+no aaa authorization console
+line con 0
+ no authorization exec CONSOLE
+ no authorization commands 1 CONSOLE
+ no authorization commands 7 CONSOLE
+ no authorization commands 15 CONSOLE
+exit
+no aaa authorization commands 15 CONSOLE local
+no aaa authorization commands 7 CONSOLE local
+no aaa authorization commands 1 CONSOLE local
+no aaa authorization exec CONSOLE local
+</code></pre></div>
+<p>Keep <code>aaa authentication login CONSOLE local</code> and <code>login authentication CONSOLE</code>. Without them, the console login goes to port49 and is refused while port49d is running. Break-glass can log in on the console after every step. At the end it can reach full control there only while port49d is stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a>).</p>
+<p>The steps and the order were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</p>
+<h2 id="take-port49-off-the-router">Take port49 off the router<a class="headerlink" href="#take-port49-off-the-router" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Check that an enable secret is set. Take the router out of the inventory and wait, as in steps 1 and 2 of <a href="#locked-out-partway">Locked out partway</a>.</li>
+<li>
+<p>Log in over SSH with break-glass, type <code>configure terminal</code>, and enter these lines in this order. If you gave the servers other names, use yours in the last two lines:</p>
+<div class="highlight"><pre><span></span><code>no aaa authorization commands 15 default group port49 local
+no aaa authorization config-commands
+no aaa authorization commands 7 default group port49 local
+no aaa authorization commands 1 default group port49 local
+no privilege exec level 7 clear counters
+no aaa accounting commands 15 default start-stop group port49
+no aaa accounting commands 7 default start-stop group port49
+no aaa accounting commands 1 default start-stop group port49
+no aaa accounting exec default start-stop group port49
+no aaa authentication enable default group port49
+aaa authorization exec default local
+aaa authentication login default local
+no aaa authorization console
+line con 0
+ no authorization commands 15 CONSOLE
+ no authorization commands 7 CONSOLE
+ no authorization commands 1 CONSOLE
+ no authorization exec CONSOLE
+ no login authentication CONSOLE
+exit
+no aaa authorization commands 15 CONSOLE local
+no aaa authorization commands 7 CONSOLE local
+no aaa authorization commands 1 CONSOLE local
+no aaa authorization exec CONSOLE local
+no aaa authentication login CONSOLE local
+no aaa group server tacacs+ port49
+no tacacs server port49-1
+no tacacs server port49-2
+</code></pre></div>
+</li>
+<li>
+<p>Keep that session open until break-glass has logged in again over SSH and on the console. On the console it now starts at level 1, and <code>enable</code> with the router's own secret raises it.</p>
+</li>
+<li>Save with <code>write memory</code>.</li>
+</ol>
+<p>After the last line, the router doesn't ask port49 any more, even if it is still in the inventory. <code>aaa new-model</code> stays on, with the login and exec lists set to <code>local</code>. Two lines stay too: <code>privilege exec level 15 clear counters</code> and <code>privilege exec level 1 clear</code>. What those two do wasn't measured.</p>
+<p><strong>If you stop partway:</strong></p>
+<ul>
+<li>On the console, break-glass can log in after every block of lines, with port49d running or stopped.</li>
+<li>Over SSH, break-glass is refused while the router is in the inventory and port49d runs, until <code>aaa authentication login default local</code> is in. From then on it gets full control.</li>
+<li>A port49 user can't log in any more once <code>aaa authorization exec default local</code> is in.</li>
+</ul>
+<p>This was measured once on 17.13.01a and once on 17.18.02, on a Catalyst 8000V and its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>). The router was out of the inventory only for the first five lines, and back in it for the rest. Saving, a reload, a port49 user typing the lines, and the TLS file were not measured. The list doesn't remove the trustpoints of <code>cisco_iosxe-tls.cfg</code>.</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A deny port49 answers is never tried locally: break-glass is not a way around it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a>).</li>
 <li>With port49d stopped, break-glass logs in in 20 to 30 ms, and with port49d's listeners closed in 780 ms. Commands in sessions that were already open are refused with <code>% Authorization failed.</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a>).</li>
 <li>While port49 answers ERROR, break-glass is refused; with port49d's listener closed it logs in in 60 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>, cells a and c). <a href="../../../operate/troubleshooting/#break-glass-does-not-work">Troubleshooting</a> says what to do while you wait.</li>
+<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the enable secret reached privileged mode while port49d was stopped, with no check by port49 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>). <a href="#paste-the-file">Paste the file</a> in its order.</li>
 <li>Over TCP the device answers locally for 30 to 39 s after port49d returns from a stop, or after the first server fails: a token login in that window is refused with nothing sent to port49, and break-glass works (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells f2 and f3). The device has no configurable dead time: the lab's image offered no setting (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
 <li>Over TLS on 17.18.02, after port49d declined or reset the handshakes, the client sent port49d nothing and answered locally for 57 to 67 s. This was measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
 <li>With the first server resetting at accept, a token login reached the second in under 3 s on a fresh device, and in 790 ms over TLS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
@@ -4170,6 +4390,62 @@ aaa authorization config-commands
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-18</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l97">L97 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe-iosxe1718.md">L97-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l97">L97 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a></td>
 </tr>
 </tbody>
 </table>

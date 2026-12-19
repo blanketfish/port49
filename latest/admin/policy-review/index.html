@@ -3871,7 +3871,7 @@ records are.</p>
 <p>It loads the policy against the inventory as port49d does, so every load error is a failure. Then it prints the platform
 set, the key check, the reports, the shadowed-deny report, one line per test and a summary. For the policy on
 <a href="../policy/">Policy</a>, against an inventory whose <code>leaf1</code> is an <code>arista_eos</code> device with <code>site: dc1</code> and <code>role: leaf</code>:</p>
-<div class="highlight"><pre><span></span><code>platform_set: 1.3.0
+<div class="highlight"><pre><span></span><code>platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 report: group_subject: subject "netops" is a group: subject: it mints only with broker.directory configured, through which the broker matches a person to the group; explain and policy tests evaluate it by name
 report: scope_value_absent: scope "dc_fabric" matches role "spine", and no device in this inventory has it. Check the spelling. Values that devices have: leaf.
