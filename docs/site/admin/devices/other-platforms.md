@@ -30,7 +30,8 @@ Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](.
 1. Check whether the device is one of the [qualified platforms](index.md#qualified-platforms) under another name. If it is, map its slug in the inventory and the count falls to zero.
 2. If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's `platforms:` block, as [Nokia SR Linux](nokia-sr-linux.md) and [Cisco IOS XR](cisco-ios-xr.md) do for `priv-lvl` ([Platform sets](../platform-sets.md) says how platform sets and blocks work).
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
-4. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
+4. If the device runs Junos, write `based_on: juniper_junos` in the block. Junos asks for the service `junos-exec`, and a platform defined from nothing accepts only `shell`, so every login would be refused. `port49 policy test` and `check-config` report this as `junos_logins_refused`. If your policy uses platform set 1.1.0 or newer, read [Junos and the platform set](../platform-sets.md#junos-from-1-0-0) first: the devices then get other replies.
+5. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
 
 !!! warning "Unmeasured: an unqualified device"
     What port49 does for a device that is not on the qualified list is unknown until someone runs it. In particular, whether its TACACS+ client honors single-connect, falls to its local method when port49 answers ERROR, or sends command authorization at all is not something the generic adapter can tell you. Keep a console path.
