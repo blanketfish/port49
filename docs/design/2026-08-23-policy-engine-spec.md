@@ -7396,6 +7396,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
 | `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
 | the providers' kept keys cannot be kept or used | a restart during a provider outage refuses its tokens |
+| port49d or port49-broker cannot turn its core dumps off | a crash can leave a file that holds passwords, tokens and keys. Both turn them off before they read their config, as `port49 agent` does. `check-config` does not say it: it is about the process that runs |
 | a `lab:` block | never in production |
 
 A certificate file with no certificate in it, one that does not parse, and a `certificate_status` whose issuer

@@ -1295,6 +1295,9 @@ func TestOnlyTheRunnersPassJudgesContexts(t *testing.T) {
 // argument is refused with exit 2, before anything starts, and so is revoke
 // without --offline (TestARevokeWithoutOfflineNamesTheSocket).
 func TestBrokerMainTakesConfigAlone(t *testing.T) {
+	saved := hardenProcess
+	t.Cleanup(func() { hardenProcess = saved })
+	hardenProcess = func() error { return nil } // it would be the test binary's
 	for _, args := range [][]string{{"revoke"}, {"--config", "/nonexistent", "extra"}, {"--listen", ":49"}} {
 		if code := BrokerMain(args); code != 2 {
 			t.Errorf("BrokerMain(%q) = %d, want 2", args, code)

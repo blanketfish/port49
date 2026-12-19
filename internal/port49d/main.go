@@ -139,6 +139,7 @@ func Main(args []string) int {
 	if fs.NArg() != 0 {
 		return unexpectedWord("port49d", fs.Arg(0), DaemonSubcommands(), os.Stderr)
 	}
+	noCoreDumps("port49d")
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, *cfgPath); err != nil {

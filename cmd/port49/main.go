@@ -37,6 +37,7 @@ import (
 	"github.com/blanketfish/port49/internal/brokercrl"
 	"github.com/blanketfish/port49/internal/clientkey"
 	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/harden"
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
@@ -297,11 +298,11 @@ func (s *sessionFlags) verifyBroker(log io.Writer) (func(tls.ConnectionState) er
 	return s.verify, nil
 }
 
-// hardenAgent is harden, a var so TestMain makes it a no-op: the tests that
+// hardenAgent is harden.Process, a var so TestMain makes it a no-op: the tests that
 // run the agent in-process would make the whole test binary non-dumpable,
 // and the ssh tests exec /proc/<pid>/exe as the askpass. An agent the login
 // starts is its own process and hardens for real.
-var hardenAgent = harden
+var hardenAgent = harden.Process
 
 // maxBrokerCA bounds the CA read from the descriptor, as userconfig bounds a file.
 const maxBrokerCA = 1 << 20

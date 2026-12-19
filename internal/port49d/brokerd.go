@@ -106,6 +106,7 @@ func BrokerMain(args []string) int {
 	if fs.NArg() != 0 {
 		return unexpectedWord("port49-broker", fs.Arg(0), BrokerSubcommands(), os.Stderr)
 	}
+	noCoreDumps("port49-broker")
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := runBroker(ctx, *cfgPath); err != nil {
