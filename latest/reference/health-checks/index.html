@@ -3745,7 +3745,9 @@ process's own <code>metrics_listen</code> and exits 0 (healthy) or 1.</p>
 <code>--ready</code> mean the same for it as for port49d.</p>
 <p>Without the subcommand, <code>curl &lt;host&gt;:9049/readyz</code> asks port49d and <code>curl &lt;host&gt;:9050/readyz</code> asks the
 broker. A 200 with the line <code>serving</code> means the process is up. Anything else is a 503 with a line that
-says why: <code>starting</code>, <code>waiting for the store</code> or <code>draining</code>.</p>
+says why: <code>starting</code>, <code>waiting for the store</code> or <code>draining</code>. When etcd answers reads and takes no writes,
+the line says which of four causes it is and what to do
+(<a href="../../operate/stores/#etcd-takes-no-writes">Stores</a>).</p>
 <h2 id="which-one-to-use">Which one to use<a class="headerlink" href="#which-one-to-use" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

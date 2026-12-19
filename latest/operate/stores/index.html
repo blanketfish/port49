@@ -1292,6 +1292,45 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#etcd-takes-no-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When etcd answers reads and takes no writes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When etcd answers reads and takes no writes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#etcd-corrupt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        etcd reports corruption
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-etcd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If you run your own etcd
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49d-stays-open" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3867,6 +3906,45 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#etcd-takes-no-writes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When etcd answers reads and takes no writes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When etcd answers reads and takes no writes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#etcd-corrupt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        etcd reports corruption
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-etcd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If you run your own etcd
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49d-stays-open" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4186,6 +4264,83 @@ refuses those requests at once, and tries one again after a pause. It does this 
   unhealthy.</li>
 </ul>
 </details>
+<h3 id="etcd-takes-no-writes">When etcd answers reads and takes no writes<a class="headerlink" href="#etcd-takes-no-writes" title="Permanent link">&para;</a></h3>
+<p>The checks above only read. etcd can answer every read and still take no write. A token login then fails at its
+write, and a typed password that is no token, break-glass included, is refused with <code>FAIL</code>. So port49d also asks
+the session store to write, every 10 seconds, and at once after etcd refused a login's write. The question writes
+nothing. When the answer is no, port49d closes every listener, as it does for a store that is down.</p>
+<table>
+<thead>
+<tr>
+<th>What is wrong</th>
+<th>When port49d closes its listeners</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>etcd is full (alarm <code>NOSPACE</code>)</td>
+<td>At the next question: within about 10 seconds.</td>
+<td>Compact and defragment etcd, then run <code>etcdctl alarm disarm</code>.</td>
+</tr>
+<tr>
+<td>etcd reports corruption (alarm <code>CORRUPT</code>)</td>
+<td>The same.</td>
+<td>See <a href="#etcd-corrupt">etcd reports corruption</a>.</td>
+</tr>
+<tr>
+<td>port49d's etcd role may not write</td>
+<td>After 5 questions in a row were refused: about 50 seconds.</td>
+<td>Give the role the grants <a href="../../reference/commands/#port49d-store-roles"><code>port49d store-roles</code></a> prints.</td>
+</tr>
+<tr>
+<td>Writes hang while reads answer</td>
+<td>After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings.</td>
+<td>Check that every etcd member is healthy and that its disk keeps up.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Break-glass.</strong> For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. For
+  a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
+  refused after a minute, stop every port49d the device uses.</li>
+<li><strong>What you see.</strong> port49d says the cause on stderr. <a href="../../reference/commands/#port49d-healthcheck"><code>port49d healthcheck --ready</code></a> fails with the same sentence,
+  and <code>port49_store_writable</code> is 0. The alert
+  <a href="../../reference/alerts/#port49_store_refuses_writes">port49_store_refuses_writes</a> pages on it.
+  For a role or for hanging writes, the first line names the time the listeners will close.</li>
+<li><strong>Opening again.</strong> port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
+  accepted, about 50 seconds after etcd takes writes again. You do not restart it.</li>
+<li><strong>Disarming is not enough.</strong> <code>etcdctl alarm disarm</code> without compacting and defragmenting leaves etcd over its
+  quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
+  kilobytes under its quota, it can take small writes for a while: port49d then opens after about 50 seconds and
+  closes again at the next refused write.</li>
+<li><strong>Open sessions end.</strong> Closing cuts every open session off from port49d. IOS XE then refuses their commands.
+  NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
+  (<a href="../../reference/lab-register/#l41">L41</a>). It is the same when the store is down.</li>
+<li><strong>Several port49d.</strong> The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
+  closes within about 10 seconds. A region with its own session etcd is not affected.</li>
+<li><strong>A start.</strong> A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
+  first start ends after <code>etcd.start_timeout</code>.</li>
+<li><strong>A full directory store</strong> does not close port49d: port49d does not write it.</li>
+</ul>
+<p>Each question is one entry in etcd's log: 8,640 a day for each port49d. It adds no revision and no data.</p>
+<h4 id="etcd-corrupt">etcd reports corruption<a class="headerlink" href="#etcd-corrupt" title="Permanent link">&para;</a></h4>
+<p>An etcd member found that its data differs from the other members' and raised the <code>CORRUPT</code> alarm. etcd then
+refuses every write on the whole cluster. Compacting does not help.</p>
+<p>port49 has no tested repair for this. Follow etcd's own guide for a corrupt member. port49d stays closed until
+etcd takes writes again.</p>
+<p>If the repair restores etcd from a snapshot, the rules for a restored session store apply: see
+<a href="../backup-and-restore/">backup and restore</a> and
+<a href="../troubleshooting/#the-session-store-was-restored-from-a-snapshot">the session store was restored from a snapshot</a>.</p>
+<h4 id="your-own-etcd">If you run your own etcd<a class="headerlink" href="#your-own-etcd" title="Permanent link">&para;</a></h4>
+<p>An etcd that never cleans up its history fills its quota. port49 cannot see from its side whether cleanup is on.</p>
+<ul>
+<li>Turn on auto-compaction. The shipped examples use <code>auto-compaction-mode: periodic</code> with
+  <code>auto-compaction-retention: "10m"</code>.</li>
+<li>Set the quota. The shipped examples use <code>quota-backend-bytes: 8589934592</code> (8 GiB). etcd's default is 2 GiB.</li>
+<li>Load the shipped alert <a href="../../reference/alerts/#etcd_db_nearly_full">etcd_db_nearly_full</a>. It opens a ticket at
+  80% of the quota, before anything is refused.</li>
+</ul>
 <h3 id="port49d-stays-open">When port49d stays open although a store has trouble<a class="headerlink" href="#port49d-stays-open" title="Permanent link">&para;</a></h3>
 <p>At the defaults, port49d closes its listeners when 5 checks in a row fail, or when its token or command requests keep
 failing for 15 seconds. In the cases below it goes on answering, so a device that refuses break-glass while port49d
@@ -4205,7 +4360,7 @@ them again, nobody can log in with a token on any device that uses them.</p>
 </tr>
 <tr>
 <td>etcd is full: it answers reads and refuses writes</td>
-<td>The checks only read. Token logins are refused.</td>
+<td>It stays open only until port49d's next write question, about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See <a href="#etcd-takes-no-writes">when etcd takes no writes</a>.</td>
 </tr>
 <tr>
 <td>port49d's etcd role can't read <code>meta/witness</code></td>

@@ -5860,6 +5860,13 @@
 <td>The Unix time this port49d last found that its session store had been restored from a snapshot. 0 if never. It can tell because the store's revision, or the record port49 keeps in meta/witness, went backwards.</td>
 <td><a href="../alerts/#port49_store_restore_detected">port49_store_restore_detected</a></td>
 </tr>
+<tr>
+<td><code>port49_store_writable</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 while the session store takes port49d's writes, as far as port49d knows. 0 when etcd answers reads and refuses or does not finish writes: it is full, reports corruption, port49d's role may not write, or writes hang. port49d then closes every listener, so devices use their local login. It stays 0 until the listeners open again.</td>
+<td><a href="../alerts/#port49_store_refuses_writes">port49_store_refuses_writes</a></td>
+</tr>
 </tbody>
 </table>
 <h2 id="tls">tls<a class="headerlink" href="#tls" title="Permanent link">&para;</a></h2>
