@@ -311,7 +311,7 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that. |
+| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
 

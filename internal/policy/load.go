@@ -73,6 +73,9 @@ type Env struct {
 	// 41): on, off, or unknown to an offline tool, which then matches
 	// machine_group subjects and asks a spiffe://-only subject for no username.
 	WorkloadDirectory DirectoryMode
+	// SessionWarning is port49d.yaml's session warning, which makes a login
+	// reply longer; nil where the file was not read.
+	SessionWarning *SessionWarning
 	// Now is the present the joint checks start from: a grant already expired
 	// by then is not checked. Zero is the clock at load; tests fix it.
 	Now time.Time

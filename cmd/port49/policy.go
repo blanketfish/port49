@@ -156,15 +156,16 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 // the policy"; §13 decision 26), admission refuses a device (spec §10), or,
 // the policy declares no keys: block, a key group names a key_ref the block
 // does not define, or a key's secret_ref is outside key_secret_refs (--config
-// names a port49d.yaml whose key_secret_refs alone is read, no secret; with
-// none the allowance is the default one).
+// names a port49d.yaml whose key_secret_refs and session warning alone are
+// read, no secret; with none the allowance is the default one).
 func policyTest(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 policy test", flag.ContinueOnError)
 	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	cfgPath := fs.String("config", "", "Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may "+
-		"live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that.")
+	cfgPath := fs.String("config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
+		"key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply "+
+		"longer. Nothing else in it is checked: use `port49d check-config` for that.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
@@ -180,17 +181,22 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	defer flush()
 	stderr = errOut
 	allow := secretref.DefaultAllowance
+	var env policy.Env
 	if *cfgPath != "" {
 		raw, err := os.ReadFile(*cfgPath)
 		if err == nil {
 			allow, err = config.KeySecretRefsOf(raw)
+		}
+		if err == nil {
+			env.SessionWarning = &policy.SessionWarning{}
+			env.SessionWarning.Within, env.SessionWarning.Platforms, err = config.SessionWarningOf(raw)
 		}
 		if err != nil {
 			fmt.Fprintf(stderr, "port49 policy test: %s: %v\n", *cfgPath, err)
 			return 1
 		}
 	}
-	p, err := files.load()
+	p, err := bundle.Load(files.policy, files.inventory, env)
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 policy test:", err)
 		return 1
@@ -202,8 +208,10 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// The set the policy renders with, first: a reviewer reading a rendering
 	// change needs to know which adapters produced it (spec §8).
 	fmt.Fprintf(stdout, "platform_set: %s\n", p.PlatformSet())
-	if n := p.PlatformSetNotice(); n != "" {
-		fmt.Fprintf(stdout, "notice: %s\n", n)
+	for _, n := range []string{p.PlatformSetNotice(), p.SessionWarningNotice()} {
+		if n != "" {
+			fmt.Fprintf(stdout, "notice: %s\n", n)
+		}
 	}
 	// A quarantined device fails the gate: the daemon still loads the policy
 	// and serves the rest (decision 20), but CI refuses to ship one. An entry

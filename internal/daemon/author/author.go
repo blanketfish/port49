@@ -312,7 +312,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 		left := c.SessionExpires.Add(h.graceWindow).Sub(now)
 		if left > 0 {
 			return h.deny(rec, decision.SessionExpired, fmt.Sprintf(
-				"port49: session expired - run 'port49 refresh' (or 'port49 login') within %dm to resume", ceilMinutes(left)))
+				"port49: session expired - run 'port49 refresh' (or 'port49 login') within %dm to resume", platform.CeilMinutes(left)))
 		}
 		// Bound to the revision read: a login that replaced this context
 		// since is not deleted (pre-flight M4), and a refresh cannot have
@@ -390,7 +390,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	var warning string
 	if h.ceilingWarning > 0 && c.HasCeiling() && platform.CeilingWarning(peer.Platform, h.warnPlatforms) {
 		if left := c.SessionExpires.Sub(now); left <= h.ceilingWarning {
-			warning = fmt.Sprintf("port49: session ends in %dm - run 'port49 refresh'", ceilMinutes(left))
+			warning = platform.SessionWarning(left)
 			rec.ServerMsg = warning
 			h.metrics.CeilingWarnings.Inc()
 		}
@@ -581,12 +581,6 @@ func (h *Handler) bumpBlob(ctx context.Context, hash string, now time.Time) {
 		}
 	}
 	h.bumped[hash] = now
-}
-
-// ceilMinutes is d in whole minutes, rounded up, at least one: an operator
-// told "0m" reads it as already over.
-func ceilMinutes(d time.Duration) int {
-	return max(1, int((d+time.Minute-1)/time.Minute))
 }
 
 // storeOutcome maps a store error to the StoreOps metric's outcome label.
