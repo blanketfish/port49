@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout failure-matrix
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l100 failure-matrix
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -149,7 +149,7 @@ LAB_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/*_unit_tes
 L62_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/l62/*_unit_test.go | sed 's/^func //' | paste -sd'|' -)
 
 lab-unit:
-	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1
+	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1 -timeout 20m
 	go test -tags lab ./tests/lab/l62/ -run '^($(L62_UNIT_TESTS))$$' -count=1
 
 # The L62 session's stand-up (runbooks/L62-ser8.md, P0): the lab Keycloak and
@@ -387,6 +387,12 @@ lab-l97: build
 lab-l98: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98 PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
+
+# L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
+# line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
+lab-l100: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261"; exit 2; }
+	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
 
 # L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes).
 # make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718

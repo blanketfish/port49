@@ -3,6 +3,8 @@
 package lab
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -105,5 +107,51 @@ func TestWaitPromptReadsXRWithTheHookAndNotWithout(t *testing.T) {
 	v.promptOf = nil
 	if _, _, ok := v.waitPrompt(c, 0, 300*time.Millisecond); ok {
 		t.Fatal("L98's matcher read XR's prompt: the hook is not needed")
+	}
+}
+
+// Device output holds secrets in the forms XR and NX-OS print them. The samples are made now, with random values, so that no
+// secret-looking literal sits in the source; every one must be gone after l100Redact.
+func TestL100RedactsEverySecretFormXRAndNXOSPrint(t *testing.T) {
+	rnd := func(n int) string {
+		b := make([]byte, n)
+		if _, err := rand.Read(b); err != nil {
+			t.Fatal(err)
+		}
+		return hex.EncodeToString(b)
+	}
+	type sample struct{ line, secret string }
+	var cases []sample
+	add := func(format, secret string) {
+		cases = append(cases, sample{strings.Replace(format, "@", secret, 1), secret})
+	}
+	add(" secret 10 @", "$6$"+rnd(6)+"$"+rnd(20))
+	add(" secret 5 @", "$1$"+rnd(4)+"$"+rnd(12))
+	add(" key 7 @", rnd(12))
+	add(" password 7 @", rnd(10))
+	add("username u password 5 @ role network-admin", "$5$"+rnd(5)+"$"+rnd(20))
+	add("tacacs-server host 10.0.0.1 key 7 @", rnd(12))
+	add(" key 0 @", rnd(6))
+	add("username x secret @", "$8$"+rnd(10))
+	for _, c := range cases {
+		out := l100Redact(c.line)
+		if strings.Contains(out, c.secret) {
+			t.Errorf("a secret survived: %q -> %q", c.line, out)
+		}
+	}
+}
+
+// Output with no secret passes through unchanged: a redaction that rewrites a prompt or a refusal would hide what the cell
+// is there to see.
+func TestL100RedactLeavesOrdinaryOutputAlone(t *testing.T) {
+	for _, in := range []string{
+		"% Failed to commit one or more configuration items during a pseudo-atomic operation.",
+		"RP/0/RP0/CPU0:xrd1(config)#",
+		"aaa authentication login default group port49 local",
+		"show configuration failed",
+	} {
+		if out := l100Redact(in); out != in {
+			t.Errorf("%q was changed to %q", in, out)
+		}
 	}
 }

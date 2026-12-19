@@ -54,3 +54,15 @@ func l100Classify(family string) func(said string) string {
 		return l98Classify(said)
 	}
 }
+
+// l100SecretRE is a secret as a device prints it: a keyword, the encryption type, then the value. XR writes `secret 10 $6$...`
+// and a type 7 key; NX-OS writes `password 5 $5$...` and a type 7 key. Type 0 is plain text and goes too: the lab's own
+// words are constants, but a note never shows a value that follows one of these keywords.
+var l100SecretRE = regexp.MustCompile(`(?i)\b(secret|key|password)(\s+)(0|5|7|8|9|10)(\s+)\S+`)
+
+// l100Redact is what every line of device output passes through before the harness keeps it: the value after a secret keyword
+// goes, and so does any crypt hash.
+func l100Redact(s string) string {
+	s = l100SecretRE.ReplaceAllString(s, "$1$2$3$4<redacted>")
+	return l98MaskHashes(s)
+}

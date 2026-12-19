@@ -533,6 +533,9 @@ func (v *l98Env) closePaste() {
 	}
 }
 
+// l98OpenRetryWait is the wait between the three tries of a login; a test of the harness on a fake router shortens it.
+var l98OpenRetryWait = 10 * time.Second
+
 // open opens break-glass over SSH and waits for the exec prompt.
 func (v *l98Env) open() (*cliConn, error) {
 	var c *cliConn
@@ -541,7 +544,7 @@ func (v *l98Env) open() (*cliConn, error) {
 		if c, err = v.l.sshCLI(breakglassUser, breakglassPassword); err == nil {
 			break
 		}
-		time.Sleep(10 * time.Second)
+		time.Sleep(l98OpenRetryWait)
 	}
 	if err != nil {
 		return nil, err
