@@ -141,8 +141,9 @@ func TestL88PasteWholeReadsWhatTheDeviceTook(t *testing.T) {
 		!strings.Contains(r.text(), "**Not loaded:** `set system accounting events login`") {
 		t.Errorf("a lost line is not said: %q\n%s", r.fault(), r.text())
 	}
-	if r := paste(&l88PasteFake{drop: "delete system"}); !strings.Contains(r.fault(), "delete line did not act") {
-		t.Errorf("a lost delete is not said: %q", r.fault())
+	if r := paste(&l88PasteFake{drop: "delete system"}); !strings.Contains(r.fault(), "delete line did not act") ||
+		strings.Contains(r.text(), "line acted") || !strings.Contains(r.text(), "line did not act as it should") {
+		t.Errorf("a lost delete is not said: %q\n%s", r.fault(), r.text())
 	}
 	if r := paste(&l88PasteFake{commits: true}); !strings.Contains(r.fault(), "active configuration changed") || strings.Contains(r.text(), "Nothing was committed") {
 		t.Errorf("a changed device is not said: %q", r.fault())
@@ -151,5 +152,13 @@ func TestL88PasteWholeReadsWhatTheDeviceTook(t *testing.T) {
 	other.answers([]string{"set system x"}, "terminal:1:(0) unknown command: #\r\nload complete\r\n")
 	if other.onOthers != 1 || other.fault() == "" {
 		t.Errorf("the message for a line that is no comment passed: %+v", other)
+	}
+	if r.unread != 0 {
+		t.Errorf("%d lines of a clean paste count as unread", r.unread)
+	}
+	var odd l88Pasted
+	odd.answers(nil, "something new\r\n\r\nload complete\r\n\r\n[edit]\r\nbreakglass@vsrx1# \r\n")
+	if text := odd.text(); odd.unread != 1 || !strings.Contains(text, "not shown here: 1.") || strings.Contains(text, "something new") {
+		t.Errorf("a line the note doesn't show is not counted: %d\n%s", odd.unread, text)
 	}
 }

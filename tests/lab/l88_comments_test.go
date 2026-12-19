@@ -64,12 +64,15 @@ func TestL88Comments(t *testing.T) {
 type l88Pasted struct {
 	comments, blank, set, del int
 	messages                  map[string]int // the device's answers, the line number taken out, and how often each came
+	unread                    int            // lines of the answer that are none of those, a prompt, `[edit]` or blank
 	onComments, onOthers      int            // `unknown command: #` for a comment line, and for any other line
 	lines                     int            // set lines as the device shows them, a list as one line a member
 	missing                   []string       // those the candidate lacks; a key is never in them
 	order                     []string       // authentication-order in the candidate
 	unchanged                 bool           // the active configuration is the one from before
 }
+
+var l88WantOrder = []string{"set system authentication-order tacplus"}
 
 func (r l88Pasted) fault() string {
 	switch {
@@ -79,7 +82,7 @@ func (r l88Pasted) fault() string {
 		return fmt.Sprintf("Junos said `unknown command: #` to %d lines that are no comments", r.onOthers)
 	case len(r.missing) > 0:
 		return fmt.Sprintf("%d of %d set lines were not loaded", len(r.missing), r.lines)
-	case !slices.Equal(r.order, []string{"set system authentication-order tacplus"}):
+	case !slices.Equal(r.order, l88WantOrder):
 		return fmt.Sprintf("the delete line did not act: %q", r.order)
 	case !r.unchanged:
 		return "the active configuration changed"
@@ -101,24 +104,31 @@ func (r l88Pasted) text() string {
 	for _, m := range all {
 		fmt.Fprintf(&b, "| `%s` | %d |\n", strings.ReplaceAll(m, "|", `\|`), r.messages[m])
 	}
-	fmt.Fprintf(&b, "\n- `unknown command: #` came for %d of the %d comment lines, and for %d other lines.\n", r.onComments, r.comments, r.onOthers)
+	fmt.Fprintf(&b, "\n- The table has the lines that start with `terminal:`, `warning:`, `error:` or `load complete`. Other lines that are not "+
+		"blank, a prompt or `[edit]`, and are not shown here: %d.\n", r.unread)
+	fmt.Fprintf(&b, "- `unknown command: #` came for %d of the %d comment lines, and for %d other lines.\n", r.onComments, r.comments, r.onOthers)
 	fmt.Fprintf(&b, "- Read back from the candidate configuration: %d of %d `set` lines are there (Junos shows a list as one line for "+
 		"each member; a line with a key is compared without the key).\n", r.lines-len(r.missing), r.lines)
 	for _, m := range r.missing {
 		fmt.Fprintf(&b, "- **Not loaded:** `%s`\n", m)
 	}
-	fmt.Fprintf(&b, "- The `delete` line acted: `authentication-order` was `password` before the paste, and after it the candidate held `%s`.\n",
-		strings.Join(r.order, "`, `"))
+	acted := "The `delete` line acted"
+	if !slices.Equal(r.order, l88WantOrder) {
+		acted = "**The `delete` line did not act as it should**"
+	}
+	fmt.Fprintf(&b, "- %s: `authentication-order` was `password` before the paste, and after it the candidate held `%s`.\n",
+		acted, strings.Join(r.order, "`, `"))
 	if r.unchanged {
-		b.WriteString("- Nothing was committed: `rollback 0` took the lines back, and the active configuration was the same before and after.\n")
+		b.WriteString("- Nothing was committed: `rollback 0` took the lines back, and the active `system` configuration was the same before and after.\n")
 	} else {
-		b.WriteString("- **The active configuration was not the same before and after.**\n")
+		b.WriteString("- **The active `system` configuration was not the same before and after.**\n")
 	}
 	return b.String()
 }
 
 var (
 	l88AtLine = regexp.MustCompile(`^terminal:(\d+):`)
+	l88Prompt = regexp.MustCompile(`^\S+@\S+[#>]$`)
 	l88System = regexp.MustCompile(`(?m)^set system .*$`)
 )
 
@@ -129,6 +139,9 @@ func (r *l88Pasted) answers(pasted []string, said string) {
 		ln = strings.TrimSpace(ln)
 		at := l88AtLine.FindStringSubmatch(ln)
 		if at == nil && !strings.HasPrefix(ln, "warning:") && !strings.HasPrefix(ln, "error:") && !strings.HasPrefix(ln, "load complete") {
+			if ln != "" && !strings.HasPrefix(ln, "[edit") && !l88Prompt.MatchString(ln) {
+				r.unread++
+			}
 			continue
 		}
 		r.messages[labcreds.RedactNote(l88AtLine.ReplaceAllString(ln, "terminal:N:"))]++
