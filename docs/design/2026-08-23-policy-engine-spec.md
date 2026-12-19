@@ -4704,7 +4704,10 @@ minutes rounded down and at least one, so a 30 s ceiling exports `idle-timeout 1
 class whose every session is `never` carries none, and a class no session lands in carries
 `session.max_session_age_default` (decision 55 ruling 14); under `user_permissions` delivery every
 session lands in `p49-remote`, so the export prints one fleet-wide minimum; the file is parsed strictly, as the daemon parses it, but only that key is used
-and no key or secret is read, so none is needed to run it.
+and no key or secret is read, so none is needed to run it. The explanation that goes with the
+lines is printed on stderr, because Junos 21.4R3.15 answers `unknown command: #` to a comment
+pasted into `load set terminal`. One comment stays on stdout: a `device_config` line that holds a
+secret is printed as `# ...`, so that it is noticed and not applied.
 `port49 devices check-config --config port49d.yaml` holds a device to it (§12).
 
 **Importing existing configuration.** Simple alternations of prefix patterns convert to
@@ -12225,7 +12228,7 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   `user_permissions` delivery (decision 22) every session lands in `p49-remote`, so the result is one
   fleet-wide minimum: the least ceiling of any role granted on any Junos device. Only a policy whose
   `platforms: juniper_junos:` block sets `bit_delivery: local_user_name` gets distinct per-level
-  classes. The cost, which the export's header states: a short role shortens every Junos session's
+  classes. The cost, which the export's explanation states: a short role shortens every Junos session's
   idle timer. The alternative (the default on every class) is not built. Decision 21's timer is the
   only thing that ends a session on a session-only platform, so this takes decision 33's "the option
   that denies more".

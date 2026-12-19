@@ -128,8 +128,8 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	a.register(fs)
 	all := fs.Bool("all", false, "Write every platform, one file each, in the directory --dir names.")
 	dir := fs.String("dir", "", "With --all: the directory to write to. It must exist and be empty.")
-	classes := fs.Bool("classes", false, "Print the login classes to configure on the device instead, as set commands. Only "+
-		"for a platform that needs them, such as Junos.")
+	classes := fs.Bool("classes", false, "Print the login classes to configure on the device instead, as set commands. The "+
+		"explanation goes to standard error. Only for a platform that needs them, such as Junos.")
 	cfgPath := fs.String("config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
 		"classes. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
@@ -623,14 +623,15 @@ func sortedNames(set map[string]platform.Dialect) []string {
 // (spec §5.6; §13 decision 21, decision 55 ruling 14). Loading it
 // clears what is written under each template, and not what reaches one from
 // outside — a group applied from above, a deactivated or protected ancestor
-// (platform.ReferenceClasses) — so the header says check-config is what
+// (platform.ReferenceClasses) — so the explanation says check-config is what
 // proves the device. A compliance tool checks devices against it; port49
-// never logs into one.
+// never logs into one. The explanation goes to stderr: Junos answers
+// `unknown command: #` to a comment line, so stdout holds none.
 //
 // A device_config line redaction changed — a block's `tacplus-server ...
-// secret` — prints as a `#` comment, which `load set terminal` does not
-// apply: loaded, the marker would replace the device's TACACS+ secret, and
-// every login would fall to local. stderr counts those lines, each one the
+// secret` — is the exception: it prints on stdout as a `#` comment, which
+// `load set terminal` does not apply. Loaded, the marker would replace the
+// device's TACACS+ secret, and every login would fall to local. stderr counts those lines, each one the
 // operator writes by hand with its real value; check-config reads the
 // unredacted floor, so it reports the line missing until the device carries
 // it (task 13 re-review I4). hidden names them by index in d.DeviceConfig,
@@ -691,15 +692,13 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 		shared = " Every " + platformName + " session lands in " + platform.RemoteClass + ", so this is the least " +
 			"ceiling of any role on any " + platformName + " device."
 	}
-	fmt.Fprintf(stdout, "# %s: reference configuration, platform set %s (spec §8). Load it with `load set "+
-		"terminal`: each template class and user is deleted before it is set, which clears what was written under "+
-		"one. It does not clear what reaches a template from outside it: a configuration group applied from above "+
-		"still applies to the loaded class, a deactivated ancestor leaves the loaded lines inactive, and a protected "+
-		"one fails the load. `port49 devices check-config --config` on a whole `show configuration | display set` "+
-		"capture is what proves the device carries the template and nothing more. idle-timeout is "+
-		"%s: a session-only device never asks port49 again after "+
-		"login, so this timer is what ends a session there (decision 21, decision 55 ruling 14).%s\n", platformName,
-		setName, says, shared)
+	fmt.Fprintf(stderr, "%s: %s, platform set %s: load only the `set` and `delete` lines, with `load set terminal`. "+
+		"Each class and user is deleted before it is set, which clears what was written under it. It does not clear "+
+		"what reaches it from elsewhere: a configuration group applied from above still applies to the class, a "+
+		"deactivated statement above it leaves the lines inactive, and a protected one fails the load. To prove that a "+
+		"device carries these lines and nothing more, run `port49 devices check-config --config` on its whole `show "+
+		"configuration | display set`. idle-timeout is %s: port49 can't end a session on such a device, so this timer is "+
+		"what ends an idle one.%s\n", name, platformName, setName, says, shared)
 	held := 0
 	for i, line := range lines {
 		if i < len(d.DeviceConfig) && hidden[i] || strings.Contains(line, platform.Redacted) {
