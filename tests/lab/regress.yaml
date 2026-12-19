@@ -479,6 +479,53 @@ entries:
     env: {PORT49_LAB_REMEASURE: L98}
     timeout_minutes: 60
     notes: [tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md]
+  # L101 takes one Junos image at a time. vjunos26 runs the main steps alone, and its row rests on that run.
+  # The vsrx minutes are the full run's 945 s and 171 s for three steps that run didn't have yet.
+  - id: L101-vjunos
+    measured_minutes: 17.6
+    target: lab-l101
+    run: '^TestL101Move$'
+    platforms: vjunos
+    rows: [L101]
+    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
+    timeout_minutes: 240
+    notes: [tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md]
+  - id: L101-vsrx
+    measured_minutes: 18.6
+    target: lab-l101
+    run: '^TestL101Move$'
+    platforms: vsrx
+    rows: [L101]
+    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
+    timeout_minutes: 240
+    notes: [tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md]
+  - id: L101-vjunos26
+    measured_minutes: 8.5
+    target: lab-l101
+    run: '^TestL101Move$'
+    platforms: vjunos26
+    rows: [L101]
+    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1", PORT49_LAB_L101_SHORT: "1"}
+    timeout_minutes: 240
+    notes: [tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md]
+  - id: L101-oxidized-vjunos
+    measured_minutes: 6.1
+    target: lab-l101-oxidized
+    run: '^TestL101Oxidized$'
+    platforms: vjunos
+    rows: [L101]
+    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L101-oxidized-juniper_vjunos-router.md]
+  - id: L101-oxidized-vsrx
+    measured_minutes: 6.0
+    target: lab-l101-oxidized
+    run: '^TestL101Oxidized$'
+    platforms: vsrx
+    rows: [L101]
+    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
+    timeout_minutes: 120
+    notes: [tests/lab/results/L101-oxidized-juniper_vsrx.md]
   # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
   # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
   - id: L59
