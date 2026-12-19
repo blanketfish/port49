@@ -84,7 +84,7 @@ func (f *l88PasteFake) line(ln string) {
 	case ln == "load set terminal":
 		f.load, f.n = true, 0
 		fmt.Fprint(f.out, "[Type ^D at a new line to end input]\r\n")
-	case strings.HasPrefix(ln, "show configuration system "):
+	case strings.HasPrefix(ln, "show configuration | display set"):
 		f.say(strings.Join(f.active, "\r\n"))
 	case strings.HasPrefix(ln, "show system "):
 		f.say(strings.Join(f.cand, "\r\n"))

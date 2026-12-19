@@ -119,9 +119,10 @@ func (r l88Pasted) text() string {
 	fmt.Fprintf(&b, "- %s: `authentication-order` was `password` before the paste, and after it the candidate held `%s`.\n",
 		acted, strings.Join(r.order, "`, `"))
 	if r.unchanged {
-		b.WriteString("- Nothing was committed: `rollback 0` took the lines back, and the active `system` configuration was the same before and after.\n")
+		b.WriteString("- Nothing was committed: `rollback 0` took the lines back, and the whole active configuration (`show configuration | " +
+			"display set`) was the same before and after.\n")
 	} else {
-		b.WriteString("- **The active `system` configuration was not the same before and after.**\n")
+		b.WriteString("- **The active configuration was not the same before and after.**\n")
 	}
 	return b.String()
 }
@@ -129,7 +130,7 @@ func (r l88Pasted) text() string {
 var (
 	l88AtLine = regexp.MustCompile(`^terminal:(\d+):`)
 	l88Prompt = regexp.MustCompile(`^\S+@\S+[#>]$`)
-	l88System = regexp.MustCompile(`(?m)^set system .*$`)
+	l88Shown  = regexp.MustCompile(`(?m)^(set|deactivate|protect) .*$`) // what `display set` prints
 )
 
 // l88Answers sorts what the device said to the pasted lines into r.
@@ -196,7 +197,7 @@ func l88PasteWhole(c *cliConn, file []string, quiet time.Duration) (l88Pasted, e
 		if err != nil {
 			return nil, err
 		}
-		got := l88System.FindAllString(strings.ReplaceAll(out, "\r", ""), -1)
+		got := l88Shown.FindAllString(strings.ReplaceAll(out, "\r", ""), -1)
 		if len(got) == 0 {
 			return nil, fmt.Errorf("%q showed no line", show)
 		}
@@ -206,7 +207,7 @@ func l88PasteWhole(c *cliConn, file []string, quiet time.Duration) (l88Pasted, e
 	if _, err := say("set cli screen-width 1000", junosOpPrompt); err != nil {
 		return r, err
 	}
-	before, err := lines("show configuration system", junosOpPrompt)
+	before, err := lines("show configuration", junosOpPrompt)
 	if err != nil {
 		return r, err
 	}
@@ -259,7 +260,7 @@ func l88PasteWhole(c *cliConn, file []string, quiet time.Duration) (l88Pasted, e
 	if _, err := say("exit", junosOpPrompt); err != nil {
 		return r, err
 	}
-	after, err := lines("show configuration system", junosOpPrompt)
+	after, err := lines("show configuration", junosOpPrompt)
 	if err != nil {
 		return r, err
 	}
