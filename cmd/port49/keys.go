@@ -80,13 +80,16 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		opt.From = newest.Add(-*since)
 	}
 	var devices []keystatus.Device
+	var hide redacting // a refusal quotes the policy's key groups
+	hide.learn(p)
 	for _, d := range p.Devices() {
+		r, _ := p.Admitted(d.Name)
+		why := hide.redact(r.Refused)
 		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses})
+			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses, Refused: why})
 			continue // no key to phase out (decision 50 ruling 3)
 		}
-		r, _ := p.Admitted(d.Name)
-		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses})
+		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses, Refused: why})
 	}
 	rep := keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt)
 	for _, g := range gaps {
@@ -135,6 +138,18 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stderr, "port49 keys status: %s %s set to TLS in the inventory. Check that %s over TLS before you "+
 			"retire the key.\n", who, are, they)
+	}
+	refused := 0
+	for _, f := range rep.Refused {
+		refused += len(f.Devices)
+	}
+	if refused > 0 {
+		devices, are := "1 device", "it is"
+		if refused > 1 {
+			devices, are = fmt.Sprintf("%d devices", refused), "they are"
+		}
+		fmt.Fprintf(stderr, "port49 keys status: port49d refuses %s, and %s not in this list, because a login through "+
+			"port49 can't work there. Run this without --list to see why.\n", devices, are)
 	}
 	if rep.Unnamed {
 		fmt.Fprintln(stderr, "port49 keys status: an old key version counts as in use by a device this list can't name. "+

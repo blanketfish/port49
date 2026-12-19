@@ -155,12 +155,17 @@ two or more devices, such as `A or B (set to TLS in the inventory)`. Check each 
 The mark stays while you pass the old logs, because a login over TLS uses no key. To check a device, look in the decision
 log for a login on it with `device.transport: tls`. When each marked device has one, you can retire the key.
 
+A device listed under `refused by port49d` can't be logged in to through port49 until you fix the reason shown beside it,
+for example that no key group matches it. A new key alone doesn't help. Fix the reason first, then run the report again.
+The key it used last still counts as in use. One marked `(never seen in the log)` may still have the old key too.
+
 If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
 the old one. A live log's last line is often half written, so run the report again first.
 
 For a large fleet, add `--list`. It prints only the devices to log in to once, one name a line, for a script to read:
 those never seen in the logs, and those that may have sent a record the report can't place. A device known to be on the
-old version is not among them, since it needs the new key first. So an empty list doesn't mean the rotation is done.
+old version is not among them, since it needs the new key first. One that port49d refuses is not either, because a login can't work there; a
+note on stderr counts them. So an empty list doesn't mean the rotation is done.
 
 ??? info "When the report can't tell which device a record is from"
     The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device

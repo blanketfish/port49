@@ -157,3 +157,67 @@ func TestKeysStatusMarksARemovedDevice(t *testing.T) {
 		t.Errorf("exit %d\n%s%s", code, out.String(), errOut.String())
 	}
 }
+
+// A login can't work on a device that port49d refuses, so the report asks for none there and says what to fix
+// first. The key it used last still counts as in use.
+func TestKeysStatusShowsRefusedDevicesApart(t *testing.T) {
+	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	// keysPolicy's one key group is 10.0.0.0/8.
+	const devices = "  - {name: ok-new, platform: arista_eos, addresses: [10.20.0.1]}\n" +
+		"  - {name: ok-unseen, platform: arista_eos, addresses: [10.20.0.2]}\n" +
+		"  - {name: bad-old, platform: arista_eos, addresses: [192.0.2.1]}\n" +
+		"  - {name: bad-unseen, platform: arista_eos, addresses: [192.0.2.2]}\n" +
+		"  - {name: was-tls, platform: arista_eos, addresses: [10.20.0.3], transport: tls_unconfirmed}\n" +
+		"  - {name: Key West 1, platform: arista_eos, addresses: [192.0.2.9]}\n" +
+		"  - {name: TLS-1, platform: arista_eos, addresses: [10.20.0.5], transport: tls}\n" +
+		"  - {name: tls-1, platform: arista_eos, addresses: [10.20.0.6], transport: tls}\n"
+	args := keysFleet(t, devices, keyUse(at, "ok-new", "", 3), keyUse(at, "bad-old", "", 2), keyUse(at, "was-tls", "", 2),
+		keyUse(at, platform.HideSecrets("Key West 1"), "192.0.2.9", 2))
+	var out, errOut bytes.Buffer
+	if code := run(args, &out, &errOut); code != 0 || errOut.Len() != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	for _, want := range []string{
+		"rotation not finished: Key West 1 (refused by port49d), bad-old (refused by port49d), was-tls (refused by port49d)",
+		"never seen in the log: ok-unseen\n",
+		"refused by port49d, so a login through port49 can't work there:\n",
+		"  Key West 1, bad-old, bad-unseen (never seen in the log): matches no key group, so port49d has no shared key for it\n",
+		"  was-tls: was on TLS, and nothing says tls or tcp for it now.",
+		"  TLS-1, tls-1: is one of tls devices",
+		"  Fix that first, then run this again. Don't retire a key that one of them may still have.\n",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in\n%s", want, out.String())
+		}
+	}
+	out.Reset()
+	const note = "port49 keys status: port49d refuses 6 devices, and they are not in this list, because a login through " +
+		"port49 can't work there. Run this without --list to see why.\n"
+	if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 ||
+		out.String() != "ok-unseen\n" || errOut.String() != note {
+		t.Errorf("exit %d, list %q\n%s", code, out.String(), errOut.String())
+	}
+}
+
+// A record that a refused device and another may have sent is settled by the other alone: only that one can log in.
+func TestKeysStatusAsksNoLoginOfARefusedDeviceThatARecordMayBeFrom(t *testing.T) {
+	at := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	hidden := keyUse(at, platform.HideSecrets("Key West 1"), "10.9.9.9", 2) // no device has this address
+	for _, c := range []struct{ devices, list string }{
+		{"  - {name: Key West 1, platform: arista_eos, addresses: [192.0.2.1]}\n" +
+			"  - {name: Key West 2, platform: arista_eos, addresses: [10.20.0.2]}\n", "Key West 2\n"},
+		{"  - {name: Key West 1, platform: arista_eos, addresses: [192.0.2.1]}\n", ""},
+	} {
+		args := keysFleet(t, c.devices, hidden)
+		var out, errOut bytes.Buffer
+		if code := run(slices.Insert(slices.Clone(args), 2, "--list"), &out, &errOut); code != 0 || out.String() != c.list ||
+			!strings.Contains(errOut.String(), "port49d refuses 1 device, and it is not in this list") {
+			t.Errorf("exit %d, list %q, want %q\n%s", code, out.String(), c.list, errOut.String())
+		}
+		out.Reset()
+		run(args, &out, &errOut)
+		if !strings.Contains(out.String(), "rotation not finished: ") {
+			t.Errorf("the old key no longer counts as in use:\n%s", out.String())
+		}
+	}
+}
