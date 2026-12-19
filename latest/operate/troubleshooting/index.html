@@ -3649,6 +3649,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-login-was-refused-with-store_unavailable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A login was refused with store_unavailable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#break-glass-does-not-work" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4058,6 +4069,129 @@
   back by itself.</li>
 <li>Change the devices' AAA configuration. They already use their local login.</li>
 </ul>
+<h3 id="a-login-was-refused-with-store_unavailable">A login was refused with store_unavailable<a class="headerlink" href="#a-login-was-refused-with-store_unavailable" title="Permanent link">&para;</a></h3>
+<p><strong>You see:</strong> a person says <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> or <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> refused a device at a certain time, with "port49 could not reach its store in time", or a <code>mint</code> line in the decision log with <code>verdict: deny</code> and <code>reason: store_unavailable</code>.</p>
+<p><strong>Check:</strong> find the line for that time. It says which call failed and how it ended:</p>
+<div class="highlight"><pre><span></span><code>grep<span class="w"> </span><span class="s1">'"reason":"store_unavailable"'</span><span class="w"> </span>&lt;your<span class="w"> </span>decision<span class="w"> </span>log&gt;<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'"event":"mint"'</span>
+</code></pre></div>
+<p>Read <code>store_outcome</code> first. It is the same word as the <code>outcome</code> label of <a href="../../reference/metrics/">port49_store_calls_total</a>, so you can look for the same word on the graph.</p>
+<p><strong>Cause and fix:</strong></p>
+<table>
+<thead>
+<tr>
+<th><code>store_outcome</code></th>
+<th>What happened</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timeout</code></td>
+<td>etcd answered too slowly: the call hit <code>etcd.call_timeout</code>.</td>
+<td>Look at etcd's disk latency and at <code>port49_store_call_seconds</code>. One of these in an otherwise healthy hour is a slow moment, and the person can try again. Raise <code>etcd.call_timeout</code> only once you know why the store is slow.</td>
+</tr>
+<tr>
+<td><code>circuit_open</code></td>
+<td>port49 had stopped sending this kind of call, because several in a row failed. It did not send this one.</td>
+<td>The failures before it are the cause. Read the broker's standard error for the line from when port49 stopped sending these calls: it names the cause. See <a href="../../reference/alerts/#port49_store_circuit_open">port49_store_circuit_open</a>.</td>
+</tr>
+<tr>
+<td><code>unavailable</code></td>
+<td>etcd said it cannot serve: no leader, or a member is gone.</td>
+<td>Run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> and check the etcd members. See <a href="../stores/#when-the-session-store-is-the-one-that-is-down">when the session store is down</a>.</td>
+</tr>
+<tr>
+<td><code>refused</code></td>
+<td>etcd's access control refused port49's identity. This is configuration, not an outage.</td>
+<td>Check the etcd role and the certificate or password port49 uses.</td>
+</tr>
+<tr>
+<td><code>saturated</code></td>
+<td>Every slot for this kind of call was busy for as long as the call could wait, so port49 never sent it.</td>
+<td>The store is slow or the load is high. Look at <code>port49_store_call_seconds</code> and at how many logins ran at once.</td>
+</tr>
+<tr>
+<td><code>deadline_on_entry</code></td>
+<td>The request had already run out of time before this call began.</td>
+<td>The store may be fine. Earlier steps used the time. Look at what else the request waited for.</td>
+</tr>
+<tr>
+<td><code>deadline</code></td>
+<td>The request ran out of time while the call waited for etcd.</td>
+<td>The same as <code>timeout</code>: etcd was slow.</td>
+</tr>
+<tr>
+<td><code>canceled</code></td>
+<td>The person's client hung up first.</td>
+<td>Check the client's own timeout. The store is not the cause.</td>
+</tr>
+<tr>
+<td><code>feed_behind</code></td>
+<td>The store answered with a record this broker had not yet received through its change feed.</td>
+<td>See <code>port49_store_fence_timeouts_total</code>. If it keeps climbing while etcd answers, the contexts feed is lagging.</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>etcd answered, but not with something port49 could use: a record it can't read, or a request that was too large.</td>
+<td>Run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a>. If it keeps happening, the broker's standard error names the cause when port49 stops sending these calls.</td>
+</tr>
+</tbody>
+</table>
+<p><code>store_call</code> says what the broker was doing, so you know which kind of call it was:</p>
+<table>
+<thead>
+<tr>
+<th><code>store_call</code></th>
+<th>What the broker was doing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reserve_idempotency_key</code>, <code>hold_idempotency_key</code></td>
+<td>Taking or holding the request's <code>Idempotency-Key</code>, so that a retry cannot mint twice.</td>
+</tr>
+<tr>
+<td><code>read_supersede_mark</code></td>
+<td>Reading whether an earlier login for this device was ended.</td>
+</tr>
+<tr>
+<td><code>write_policy_blob</code></td>
+<td>Writing the compiled policy for the device.</td>
+</tr>
+<tr>
+<td><code>count_unused_tokens</code></td>
+<td>Counting the tokens this person still has unused for the device.</td>
+</tr>
+<tr>
+<td><code>write_token</code></td>
+<td>Writing the new token.</td>
+</tr>
+<tr>
+<td><code>read_revocations</code>, <code>read_logouts</code></td>
+<td>Checking, before it mints, that the person's session or credential was not revoked or logged out.</td>
+</tr>
+<tr>
+<td><code>record_oidc_owner</code></td>
+<td>Recording the person's session, so that a logout from the identity provider can find the token.</td>
+</tr>
+<tr>
+<td><code>check_second_factor</code></td>
+<td>Checking, or asking for, a second factor.</td>
+</tr>
+<tr>
+<td><code>confirm_no_revocation</code></td>
+<td>Checking, after it minted, that no revocation landed meanwhile. The tokens were not returned.</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>store_unavailable</code> with no <code>store_call</code>:</strong> only a request for a token writes the two fields, and the sign-in checks it shares with other requests. On any other record they are never there, whatever the store did: with etcd down, the log is full of <code>redeem</code>, <code>authorize_*</code> and accounting refusals without them. Their absence there says nothing. On a <code>mint</code> record it means one of these:</p>
+<ul>
+<li>The broker has just started, or its policy has just changed, and has not yet recorded what it serves. <code>port49_broker_mint_gate_closed</code> is 1. Wait: it ends by itself. See <a href="../../reference/alerts/#port49_broker_mint_gate_closed">port49_broker_mint_gate_closed</a>. This is not a store fault.</li>
+<li>The refusal came as the connection was made, before any request. The store may be the cause: this refusal is <code>store_unavailable</code> exactly when the store did not answer. Run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a>.</li>
+</ul>
+<p><strong><code>store_call</code> with no <code>store_outcome</code>:</strong> the call failed, but port49 does not know how it ended: the error did not come through the store's guard. Run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a>. If it keeps happening, the broker's standard error names the cause when port49 stops sending these calls.</p>
+<p>A mint that failed for a reason that is no store call is not <code>store_unavailable</code>. A stored user name that a token cannot carry is <code>identity_unmapped</code>, and the broker's standard error names the person, the device and the name: fix that entry in the directory. A failure inside the broker, such as a failed read of random bytes, is the item error <code>broker_error</code>, with the cause on the broker's standard error.</p>
+<p>The person's answer does not carry these two fields. They see only that port49 could not reach its store.</p>
 <h3 id="break-glass-does-not-work">Device break-glass does not work<a class="headerlink" href="#break-glass-does-not-work" title="Permanent link">&para;</a></h3>
 <p><strong>You see:</strong> a device refuses a local account while port49 is failing. This is the device's own
 <a href="../../concepts/#glossary">break-glass</a> login. The offline revoke is a different thing, in

@@ -4594,6 +4594,16 @@ device. With it, you can replay a logged decision offline and check that it give
 <td>On a <code>mint</code> record, what the caller said the tokens are for (<a href="../commands/#port49-workload-token"><code>port49 workload token --purpose</code></a>). port49 logs it and decides nothing by it. It is cut after 200 bytes and marked <code>…</code>, and a line break or control character is logged as <code>?</code>. <code>«redacted»</code> replaces text that looked like a port49 token, and a password or token in a URL.</td>
 </tr>
 <tr>
+<td><code>store_call</code></td>
+<td>string</td>
+<td>On a record refused <code>store_unavailable</code> because a call to the store failed, what the broker was doing: <code>reserve_idempotency_key</code>, <code>record_oidc_owner</code>, <code>read_revocations</code>, <code>read_logouts</code>, <code>read_supersede_mark</code>, <code>write_policy_blob</code>, <code>check_second_factor</code>, <code>hold_idempotency_key</code>, <code>count_unused_tokens</code>, <code>write_token</code> or <code>confirm_no_revocation</code>. Only records from a request for a token carry it, and those that share its sign-in checks. On any other record, its absence says nothing: see <a href="../../operate/troubleshooting/#a-login-was-refused-with-store_unavailable">A login was refused with store_unavailable</a>.</td>
+</tr>
+<tr>
+<td><code>store_outcome</code></td>
+<td>string</td>
+<td>How the failed call named by <code>store_call</code> ended, in the words of the <code>outcome</code> label of <code>port49_store_calls_total</code>: <code>timeout</code>, <code>deadline</code>, <code>deadline_on_entry</code>, <code>unavailable</code>, <code>refused</code>, <code>canceled</code>, <code>saturated</code>, <code>circuit_open</code>, <code>feed_behind</code> or <code>error</code>. The store's own error is never logged. If it is missing, port49 does not know how the call ended.</td>
+</tr>
+<tr>
 <td><code>revocation.by</code></td>
 <td>string</td>
 <td>What the revocation was made by, such as a principal or a certificate.</td>

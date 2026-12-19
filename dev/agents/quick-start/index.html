@@ -3985,7 +3985,7 @@ from the tooling it already runs:</p>
 <li><strong>A line starting <code>port49 ssh:</code> means the agent ran a person's path</strong> (rule 1): stop, and tell a human.</li>
 <li><strong>On ansible-core 2.16 to 2.18 the code is in the warning.</strong> Those versions censor the message of a failed
   <code>no_log</code> task and show only <code>censored</code>. The lookup also raises the same message as a <code>[WARNING]</code> line
-  beside it: read the code there. On 2.19 and later, the task's error holds it.</li>
+  beside it: read the code there. The warning can wrap over several lines; the code is at its end. On 2.19 and later, the task's error holds it.</li>
 <li><strong>A second factor is <code>per_login_mfa_required</code></strong>, and the Python <code>MFARequired</code> message advises a person's
   <a href="../../reference/commands/#port49-ssh"><code>port49 ssh &lt;device&gt;</code></a>. <strong><a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> is a person's path (rule 1).
   An agent runs neither it nor <a href="../../reference/commands/#port49-token"><code>port49 token</code></a>.</strong> It stops and asks a human
