@@ -1333,6 +1333,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		return fmt.Errorf("config: %w", err)
 	}
 	m.ConnectionsMax.Set(float64(capN))
+	known := newKnownNames(cfg, cfgPath, live, time.Now)
+	m.WatchUnknownUsernames(known.Shown)
 	from := capSource(cfg.Limits.MaxConnections, limit)
 	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections at once (%s); past it each new connection is reset "+
 		"at Accept\n", procOf(cfg), capN, from)
@@ -1343,7 +1345,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// The context cache is authorization's alone (plan 7f, Ruling 5): a
 		// login's join reads the store.
 		Authen: authen.New(handlerStore, log, lim, m, time.Now, newCtxID, cfg.ReceiptIdleTTL, cfg.ReceiptMaxAge,
-			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).
+			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
 		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the
@@ -1357,13 +1359,13 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// to the operator's own list.
 		Author: author.New(labHandlerStore(sts.author, fault), authz, log, m, time.Now, cfg.SessionServices,
 			cfg.Session.StalenessCeiling, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
-			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks),
+			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
 		// The system-user table is injected rather than looked up through a
 		// package global, so nothing can mutate a security rule at run time.
 		// It carries `root` for juniper_junos and nothing else
 		// (internal/platform). No idle TTL: accounting does not extend one
 		// (spec §5.8).
-		Acct:   acct.New(handlerStore, spool, m, time.Now, platform.SystemUsers()).WithRedactor(redactorFor(live)),
+		Acct:   acct.New(handlerStore, spool, m, time.Now, platform.SystemUsers()).WithRedactor(redactorFor(live)).WithNames(known.Names),
 		Limits: lim, Metrics: m, Log: log, Now: time.Now, IdleTimeout: cfg.Limits.IdleTimeout,
 		PacketDeadline: cfg.Stores.Session.PacketDeadline,
 		// A store gone resets the held connections (re-check R-M0).
@@ -1571,6 +1573,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 				case <-ctx.Done():
 					return
 				case <-hup:
+					known.reread()
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
@@ -1597,6 +1600,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.baseline = baselinePath(cfg)
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
+		r.addHUP(known.reread)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
 			id := cfg.Broker.Identity
 			r.addAttestationRootsReload(procOf(cfg), id, brk, live.Load, func(format string, args ...any) {
