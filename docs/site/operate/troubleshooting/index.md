@@ -87,6 +87,7 @@ These three answer most first questions.
 |---|---|---|
 | `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused and use their local login. | Start port49d. Use break-glass meanwhile. |
 | `/readyz` says `waiting for the store` | The store is failing. port49d answers a token login `ERROR` `store_unavailable` and every command `FAIL` `store_unavailable`, then closes its listeners after 5.5 seconds (the default), and devices use their local login. | Fix the store: [when the session store is down](../stores.md#when-the-session-store-is-the-one-that-is-down). |
+| `/readyz` says etcd `is full`, `reports corruption`, `refuses port49d's writes` or `does not finish port49d's writes` | etcd answers reads and takes no writes. port49d has closed its listeners, and devices use their local login. | Do what the line says: [when etcd takes no writes](../stores.md#etcd-takes-no-writes). |
 | Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. |
 | `port49_redemption_restore_unjudged` is firing | port49d cannot read `meta/witness` after a restore, so it refuses every token login until a read answers. | See [the session store was restored](#the-session-store-was-restored-from-a-snapshot). |
 
