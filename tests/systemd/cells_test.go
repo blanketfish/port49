@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 	"github.com/blanketfish/port49/tests/systemd/sdtest"
@@ -163,5 +165,144 @@ func backupsCell(t *testing.T, u stack) {
 	}
 	if got := listed(b, expDir); strings.Join(got, " ") != "enrollments-2000-01-01.json enrollments-2000-01-02.json" {
 		t.Errorf("a failed export changed %s: it holds %v, want the two files this cell made (no .tmp, no dated file, no retention sweep)", expDir, got)
+	}
+}
+
+// deb is a package's file in dist/ for this machine's architecture, and the version in its name.
+func (b box) deb(pkg string) (file, version string) {
+	b.t.Helper()
+	suffix := "_" + runtime.GOARCH + ".deb"
+	debs, _ := filepath.Glob(filepath.Join(b.root, "dist", pkg+"_*"+suffix))
+	if len(debs) != 1 {
+		b.t.Fatalf("want exactly one dist/%s_*%s (make packages), found %d", pkg, suffix, len(debs))
+	}
+	return debs[0], strings.TrimSuffix(strings.TrimPrefix(filepath.Base(debs[0]), pkg+"_"), suffix)
+}
+
+// reports fails unless the installed binary runs and prints the package's version.
+func (b box) reports(name, version string) {
+	b.t.Helper()
+	if got, want := strings.TrimSpace(b.sh("/usr/bin/"+name+" --version")), name+" "+version; got != want {
+		b.t.Fatalf("%s --version printed %q, want %q", name, got, want)
+	}
+}
+
+// kept lists what an admin still has after removing the server package, one line per file or directory:
+// path, type, owner and mode. A file that nothing writes to while the services stop (the configuration, the
+// keys, the backups) has a second line with its checksum. The broker may still write its state, so that has
+// none, and port49d may drain its accounting spool, so only the spool's directory is listed.
+const kept = `set -e
+find /etc/port49 /var/backups/port49-broker /var/lib/port49-broker -printf '%p %y %u:%g %m\n'
+find /var/spool/port49d -maxdepth 0 -printf '%p %y %u:%g %m\n'
+find /etc/port49 /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
+
+// keptFiles is kept's output by path. Some values are checksums of keys: never print one.
+func keptFiles(out string) map[string]string {
+	m := map[string]string{}
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+		path, rest, _ := strings.Cut(l, " ")
+		m[path] = rest
+	}
+	return m
+}
+
+// keptProblems names the paths the removal took, changed or added. A new file in the broker's state
+// directory is no problem: the broker may write one as it stops.
+func keptProblems(before, after map[string]string) []string {
+	var p []string
+	for path, was := range before {
+		now, ok := after[path]
+		switch name, content := strings.CutSuffix(path, "#content"); {
+		case !ok && !content:
+			p = append(p, name+" is gone")
+		case ok && now != was && content:
+			p = append(p, name+" has other content")
+		case ok && now != was:
+			p = append(p, name+" has another type, owner or mode")
+		}
+	}
+	for path := range after {
+		if _, ok := before[path]; !ok && !strings.HasSuffix(path, "#content") && !strings.HasPrefix(path, "/var/lib/port49-broker/") {
+			p = append(p, path+" is new")
+		}
+	}
+	sort.Strings(p)
+	return p
+}
+
+// removeCell removes the server package while its units run. Removal stops them and takes the binaries, the
+// units and their enable links away, and leaves what kept lists as it was. The client package, which
+// conflicts with the server's, then installs and its binary starts. Last the server package comes back, and
+// a login works on what the removal left.
+func removeCell(t *testing.T, u stack) {
+	t.Helper()
+	b := u.b
+	units := []string{"port49-broker", "port49d"}
+	// A service the package gains must be in this cell too: started before it, and its files in kept.
+	var shipped []string
+	for _, p := range strings.Fields(b.sh("dpkg -L port49-server")) {
+		if name, ok := strings.CutSuffix(p, ".service"); ok && filepath.Dir(p) == "/usr/lib/systemd/system" {
+			shipped = append(shipped, filepath.Base(name))
+		}
+	}
+	sort.Strings(shipped)
+	if strings.Join(shipped, " ") != strings.Join(units, " ") {
+		t.Fatalf("port49-server ships the services %v and this cell covers %v: start the new one before the cell, add it to units, and add its directories to kept", shipped, units)
+	}
+	for _, unit := range units {
+		if s := b.show(unit, "ActiveState")["ActiveState"]; s != "active" {
+			t.Fatalf("%s is %s before the removal, so this cell could not show that the removal stops it", unit, s)
+		}
+	}
+	before := keptFiles(b.sh(kept))
+	for _, dir := range []string{"/etc/port49/", "/var/backups/port49-broker/", "/var/lib/port49-broker/"} {
+		found := false
+		for path := range before {
+			found = found || strings.HasPrefix(path, dir)
+		}
+		if !found {
+			t.Fatalf("%s is empty before the removal, so this cell could not show that the removal keeps it", dir)
+		}
+	}
+	b.sh("apt-get remove -y port49-server")
+	for _, unit := range units {
+		if s := b.show(unit, "ActiveState", "MainPID"); s["ActiveState"] == "active" || s["MainPID"] != "0" {
+			t.Errorf("%s still runs after the package is removed (%s, main process %s)", unit, s["ActiveState"], s["MainPID"])
+		}
+		for _, p := range []string{"/usr/bin/" + unit, "/usr/lib/systemd/system/" + unit + ".service",
+			"/etc/systemd/system/multi-user.target.wants/" + unit + ".service"} {
+			if _, err := b.exec("", "test", "-e", p, "-o", "-L", p); err == nil {
+				t.Errorf("%s is still there after the package is removed", p)
+			}
+		}
+	}
+	after := keptFiles(b.sh(kept))
+	for _, p := range keptProblems(before, after) {
+		t.Errorf("removing the package should leave this alone: %s", p)
+	}
+	b.sh("id port49d && id port49-broker")
+	var left []string
+	for path := range after {
+		if !strings.HasSuffix(path, "#content") {
+			left = append(left, path)
+		}
+	}
+	sort.Strings(left)
+	fmt.Fprintf(os.Stderr, "systemd smoke: removing port49-server left the users port49d and port49-broker, and:\n%s\n", strings.Join(left, "\n"))
+
+	client, version := b.deb("port49")
+	if out, err := b.docker("", "cp", client, container+":/smoke/port49.deb"); err != nil {
+		t.Fatalf("docker cp the client package: %v\n%s", err, out)
+	}
+	b.sh("apt-get install -y --no-install-recommends /smoke/port49.deb")
+	b.reports("port49", version)
+	b.sh("apt-get remove -y port49")
+
+	b.sh("apt-get install -y --no-install-recommends /smoke/port49-server.deb")
+	b.sh("systemctl enable --now port49-broker port49d")
+	shapetest.Ready(t, "127.0.0.1:9050")
+	shapetest.Ready(t, "127.0.0.1:9049")
+	if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+		t.Fatalf("a login after the package was removed and installed again: status %d", st)
 	}
 }

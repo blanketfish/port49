@@ -250,12 +250,9 @@ func bringUp(t *testing.T) stack {
 	root := b.root
 
 	// The package, from Task 8's build (make packages writes dist/).
-	debs, _ := filepath.Glob(filepath.Join(root, "dist", "port49-server_*_amd64.deb"))
-	if len(debs) != 1 {
-		t.Fatalf("want exactly one dist/port49-server_*_amd64.deb (make packages), found %d", len(debs))
-	}
+	deb, version := b.deb("port49-server")
 	b.sh("mkdir -p /smoke")
-	if out, err := b.docker("", "cp", debs[0], container+":/smoke/port49-server.deb"); err != nil {
+	if out, err := b.docker("", "cp", deb, container+":/smoke/port49-server.deb"); err != nil {
 		t.Fatalf("docker cp the package: %v\n%s", err, out)
 	}
 	b.sh("apt-get install -y --no-install-recommends /smoke/port49-server.deb")
@@ -263,6 +260,9 @@ func bringUp(t *testing.T) stack {
 		if out := b.sh("systemctl is-enabled " + u + " || true"); strings.TrimSpace(out) == "enabled" {
 			t.Fatalf("the package enabled %s: it must never enable or start a unit", u)
 		}
+	}
+	for _, name := range []string{"port49d", "port49-broker", "port49-inventory", "port49"} {
+		b.reports(name, version)
 	}
 
 	// The PKI and keys, from testpki.WriteCompose's layout (host side, a 0700 temp directory).
@@ -489,6 +489,9 @@ func TestSystemdSmoke(t *testing.T) {
 
 	// 5d. The shipped export and snapshot units, and the directories tmpfiles.d makes for them.
 	backupsCell(t, u)
+
+	// 5e. Removing the server package, the client package in its place, and the server back again.
+	removeCell(t, u)
 
 	// 6. The admin calls: an unproved revoke is 401 with a challenge; then the break-glass with the
 	// broker stopped, as the README writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
