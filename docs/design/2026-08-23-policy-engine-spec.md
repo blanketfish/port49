@@ -2447,7 +2447,9 @@ data or argument, and an `unvalidated` record never carries it (decision 52 ruli
 
 `session.username` is the username the device sent; `session.username_redacted` (bool) is true
 when it was token-shaped or near-token-shaped (a 20+ character base62 run with a digit, an
-uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10).
+uppercase and a lowercase letter), and `session.username` is then empty (decision 56 ruling 10). It
+is also true, with `session.username_unknown` (bool), when port49d does not know the name ("A
+username port49d does not know", below).
 
 `purpose` is on a `mint` record, permit or deny, whose request gave one (`POST /v1/tokens`, `port49
 workload token --purpose`): the caller's own words for what the tokens are for. It is recorded and
@@ -2813,6 +2815,91 @@ The log MUST NOT contain a token, a password, a CHAP challenge or response, or a
 which a credential can be recovered. The credential is identified by `credential_sha256`
 only — the same hash the receipt binds (§5.1.1), which is what lets a retransmission be
 recognized in the log as one decision retried rather than two decisions made.
+
+**`credential_sha256` is written only for a port49 token.** A plain SHA-256 of a password can be
+tested against a word list, so it is a value a credential can be recovered from. The worst case
+needs no mistake: a break-glass login over SSH while port49d is healthy sends that password, often
+the same one on the whole fleet, to port49d, which refuses it. So an `auth` block from a login or
+an `enable` carries either `credential_sha256` or `credential_unrecognized: true`, and never both:
+
+- Under PAP and ASCII the hash is written when what was presented has a token's form, 30 letters
+  and digits, whatever the verdict: an expired token, or one made for another device, is
+  still found in its `mint` record. Anything else gets the marker, an empty password and a token
+  pasted with a character missing included.
+- Under CHAP the device sends no token, only an id, a challenge and a response. Whoever knows the
+  challenge can test guesses against a hash of the three, so it is written only once a token or a
+  receipt is found for the response.
+- The marker says nothing more: no keyed hash, and no length.
+- The receipt read for a password is made under a key with nothing typed in it: no username, and a
+  hash of zeros. A receipt's own key holds the hash, and etcd writes the key of a slow request to
+  its own log. The read can find nothing, and it is kept because it also asks whether the store
+  answers: some devices go on to their local accounts after `ERROR` and do not after `FAIL` (§15,
+  L4). The table below holds at a login, and at an `enable` that asks for a token (`enable:
+  token`) once its login context was read and allows it.
+- A CHAP exchange is still looked up by its hash, so that hash does reach etcd as a key.
+
+| The session store | What a password that is no token gets |
+|---|---|
+| answers both reads: healthy, or the memory store | `FAIL`, `token_not_found` |
+| is out of space. It still answers reads, and a password needs no write. This is what port49d does, not a goal | `FAIL`, `token_not_found` |
+| fails one of the two reads, or does not answer it within `call_timeout` | `ERROR`, `store_unavailable` |
+| refuses port49d's role the receipts or the tokens | `ERROR`, `store_unavailable` |
+| answers, but the two reads take longer than `packet_deadline` together | `ERROR`, `store_unavailable` |
+| is not asked: the token pool's circuit is open, or no slot came free | `ERROR`, `store_unavailable` |
+| answers, and only a separate directory store is down | `FAIL`, `token_not_found`: a login does not ask it |
+| was restored and its witness can't be read (decision 56) | `ERROR`, `store_unavailable` |
+| has failed for so long that port49d closed its listeners (decisions 35 and 37) | nothing: the device goes on to its next server or method, as with any server it can't reach |
+
+One password is still hashed: one of exactly 30 letters and digits, which has a token's form. A
+generated one can't be guessed from its hash; one a person made up may be.
+
+A retransmission of a refused password is therefore not recognizable as one. Its records agree in
+device, `session.username`, `session.port` and `session.rem_addr`, as those of a person who typed
+twice do. Both are refusals, so nothing was decided that the log does not say.
+
+**A username port49d does not know.** Somebody who types a password at the `Username:` prompt would
+put it in `session.username` (issue #212). So port49d writes a name only if it knows it, or if the
+device's record says it let that person in. Any other name is left out: `session.username` is
+empty, `session.username_redacted` and `session.username_unknown` are true, and the time, the
+device, the port, the source address and the reason stay. There is no hash of it, no length, and no
+hint of a similar name.
+
+A name is known when one of these holds:
+
+- it is a `username:` of the policy in force;
+- it is in `decision_log.local_usernames` of port49d.yaml, or is `admin` or `root`. This is one list
+  for the installation, read again at SIGHUP. `$enab0$` to `$enab15$`, which some devices send by
+  themselves at an `enable` (§7), are known too;
+- what this request read from the store anyway was found under it: a token, a receipt or a login
+  context;
+- this port49d has seen it in a login it let in, in a login context it found, in a session's START,
+  or in a command. It remembers the 10,000 names it saw last, in memory, so a restart forgets them.
+
+The check asks the store nothing and decides no login. With the store down only the policy, the list
+and the memory count.
+
+| Record | A name port49d does not know |
+|---|---|
+| `redeem`, `escalate` | left out |
+| `authorize_session` | left out |
+| `authorize_command`, and `account` for a command | written: the log has to say who typed the command |
+| `account`, a session's START | written: the device let that person in |
+| `account`, a session's stop or an update | left out: nothing proves the name was ever checked |
+| `account`, where NX-OS reports a failed login as `cmd=PAM: ...` | left out |
+
+What is a session's record is per platform (`platform.IsExecRecord`): a Junos START carries
+`cmd=login`. A START or a command with `authen_method` `none`, `line` or `enable` shows the name and
+does not teach it, because a device that logs people in that way checks no name, and a password typed
+as one is let in too. An accounting record loses its name before it reaches the spool, which is on disk.
+
+`decision_log.show_unknown_usernames_until` (RFC 3339) turns this off until that time, to find a
+fault. More than 24 hours ahead is refused, and a time in the past is off. SIGHUP reads it again.
+Meanwhile a record carries the name and `username_unknown: true`, so it can be found later; a
+start, a reload and `check-config` warn (§12), and `port49_decision_log_unknown_usernames_shown` is
+1. A token-shaped name stays out of the log.
+
+The name as typed still is part of the keys port49d reads in etcd, and etcd writes the key of a slow
+request to its own log.
 
 A directory-password sign-in (§13 decision 47) carries a password and a code to the broker. Neither
 is a device credential, neither is hashed into `credential_sha256` or any other field, and the
@@ -6698,13 +6785,29 @@ juniper_junos`. It does not fail the test: a device whose `service-name` is set 
 rightly, and no `acknowledge:` entry could say so, since `policy diff` already asks for one for each key of
 a new platform.
 
+**A deny that is not sent to Junos.** Under set `1.0.0`, named or not, port49 sends Junos none of a role's
+rules (§8), so a `deny` there does nothing, and the policy loads. `port49 policy test` reports it as
+`deny_not_sent`, and a start, a reload and `check-config` warn of it in the same words: one line for each
+role that has a `deny` and reaches such a device through a grant in force or a scope's `attached_roles`, with
+the count of devices for each platform (a `based_on: juniper_junos` platform counts) and no device's name.
+The line gives what to do until the move to a newer set: `deny-commands` in the login class on the device, unless
+`attributes:` in the policy already send the denies by hand. The lab saw such a class enforced for a user that
+`local-user-name` named, on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15, with the one command `junoscript`
+(variant L of `tests/lab/results/L26c-junoscript-juniper_*.md`). Set `1.0.0` sends `local-user-name` only where
+`attributes:` has it; without it the login gets the class of the user `remote`, where a deny in the class is not
+measured. So the line says to check on the device. It also says that `deny-commands` does not stop a statement
+typed in configuration mode, which was measured with the deny in the reply and not in the class (L12). It links to
+the steps for the move, because changing the set before the login classes can lock people out or give them more
+rights (L101). It fails nothing: such policies are in use. `unenforced_rules` (§9) stays the report for each
+subject.
+
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one
 added here before any code emits it:
 
 | Code | What it says | Fails `policy test` / `policy diff` |
 |---|---|---|
-| `projection` | the shape, the bits or template, what each regex carries, what the bits refuse, what is beyond the level's bits (§8), and the length of the reply's body on the wire, placeholders filled with the longest value known offline ("at least" where one is not), with what more than 255 bytes may do on hardware (L78) | no |
+| `projection` | the shape, the bits or template, what each regex carries, what the bits refuse, what is beyond the level's bits (§8), and the length of the reply's body on the wire, placeholders filled with the longest value known offline ("at least" where one is not), with what more than 255 bytes may do on hardware (L78). With `--config`, where port49d.yaml sends the session warning (§5.6) to the platform, also the length with the longest warning that can be sent, and the larger one is judged; without it, a reply that only the warning could take over 255 bytes says so | no |
 | `projection_refused` | a composition that gets the fail-closed reply, with the subject, every device and the reason (decision 26); for `argument_deny`, "Junos can't deny by argument: `<word>` in `deny <rule>`; deny the whole command (`<keywords>`) or drop the rule", and for `configuration_deny`, that the deny names a configuration statement deny-commands never reaches (decision 27) | yes |
 | `projection_overflow` | a reply attribute past RFC 8907's length, with the class line for an overflowing deny set only (§8) | yes |
 | `projection_argument_allow` | a permit whose allow is left off because Junos would not match it as port49 does: it names an argument, or an argument may be typed among its words (decision 27); the device refuses what port49 permits there | no, a warning |
@@ -7332,12 +7435,14 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
 | a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `pin_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
 | a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
+| a role with a `deny` reaches a Junos device, and the platform set does not send Junos the rules (`deny_not_sent`, above) | the deny does nothing there: the login class on the device and any `attributes:` in the policy decide |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
 | group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
 | no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
 | `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
 | the providers' kept keys cannot be kept or used | a restart during a provider outage refuses its tokens |
+| `decision_log.show_unknown_usernames_until` is in the future | a password typed as a username is readable in the decision log until then (§5.7) |
 | a `lab:` block | never in production |
 
 A certificate file with no certificate in it, one that does not parse, and a `certificate_status` whose issuer
@@ -12957,10 +13062,11 @@ Beyond those already listed in the design document's §14:
   received, including case and any pipe or abbreviation the normalizer rewrote.
 - **No credential material**: a log dump over the full corpus — ASCII, PAP, CHAP, and enable
   — contains no token, password, challenge, or response, and `credential_sha256` matches the
-  hash bound by the receipt. A `mint` record carries `token_sha256` and never the token; the
+  hash bound by the receipt. A password, at a login or at `enable`, leaves no hash: its record
+  says `credential_unrecognized` (§5.7). A `mint` record carries `token_sha256` and never the token; the
   `redeem` record's `token_sha256` matches it.
-- **Retransmission logs as one retried decision**, correlated by `credential_sha256`, not as
-  two independent decisions.
+- **A token's retransmission logs as one retried decision**, correlated by `credential_sha256`, not
+  as two independent decisions. A refused password's is not correlated (§5.7).
 - **Enable attribution**: an `escalate` record on a `$enab{level}$` platform names the
   principal from login context, never `$enab15$`.
 - **Reason codes are closed**: every denial in the corpus carries a reason from the table, and
@@ -13602,7 +13708,7 @@ implemented against a guess. This section is the one place the distinction is ke
 | **L85** | MetalLB in BGP mode as an anycast VIP for port49d, on kind with an FRR peer. (a) The source address port49d sees under `externalTrafficPolicy: Local`. PASS iff it is the device's own address and the device-binding check passes. (b) Which nodes advertise the VIP. PASS iff exactly the nodes running a ready port49d pod. (c) A port49d pod deleted: the withdrawal time, and what an open single-connection session and a per-transaction client see. PASS iff the route is withdrawn within 10 s of the pod's listener closing, and no per-transaction login in the window fails past one retry; the deletion-to-withdrawal delay is an observation. (Redefined 2026-10-31 after two runs. Run 41142675001, no preStop: 6.6 s from deletion, but (d) lost one login in 42. Run 41151306253, preStop 15 s: 21.6 s from deletion, every login passing, and (d) PASS. The pod keeps serving through its preStop, so the deletion is the wrong clock for a route that is meant to outlast it.) (d) A rolling restart under the chart's PDB, with one login a second. PASS iff no login fails past one retry. | Whether the chart offers anycast (decision 54 ruling 12; Plan 12 rulings, B2); design §13's anycast note | kind; MetalLB and FRR versions recorded | closed — measured 2026-10-31; tests/lab/results/L85-kind.md (run 41155086403: all four cells PASS on (c) as redefined; the note states runs 41142675001 and 41151306253 too) |
 | **L86** | An admin call's touch on a real YubiKey, on the SER8 (needs Ryan present). (a) Two admin calls 5 s apart under touch policy `always`: whether the second blinks again. PASS iff each call needs its own touch, and the second fails without one. (b) No touch: the time to failure and the words. PASS iff the CLI prints the timeout line, exits 1, and `port49 revoke --list` shows no mark. (c) An OIDC-issued session key in the token's slot (`issued_key_store: pkcs11`, L60's open issued-key cell): an admin call. PASS iff it succeeds with one touch. (d) The key unplugged with the agent running: an admin call. PASS iff the CLI says to insert the key, nothing is sent, and the broker's log has no `admin_touch_refused`. Cites L60 (partial: the touch policy byte, the attestation chain and serial, a 14.4 s timeout on one token) and L62 (TPM session keys, which this path refuses before sending). | §5.1.6's "one touch per operation" and its 3am table; decision 54 ruling 15 | YubiKey 5 (firmware recorded), libykcs11 (version recorded), SER8 | closed — measured 2026-11-01; tests/lab/results/L86-ser8.md |
 | **L87** | SR Linux with `exit-on-reject true` when port49 is up and answers ERROR (`store_unavailable`, the lab fault switch), and once port49d has closed its listener on etcd (go-dark). (a) The break-glass account (local only) logs in, or not, and how fast, with authentication answered ERROR; and a port49 user's token login. (b) The same with port49d dark: break-glass logs in, and its time. (c) An ERROR to the session authorization of a login port49 authenticated: whether the login completes, and the roles it gets. | Decision 55 ruling 3: the reference configuration's 3am line for SR Linux (break-glass waits for go-dark, or it does not) | SR Linux 26.7.2 (`ghcr.io/nokia/srlinux:26.7.2-519`) | closed — measured 2026-11-04; tests/lab/results/L87-nokia_srlinux.md |
-| **L88** | Each platform under port49's reference AAA configuration (`deploy/device-aaa/`), loaded as shipped. (a) A user port49 denies who has a local account with the same password: PASS iff refused, with no fall-through. (b) port49d stopped (connections refused): PASS iff break-glass logs in within 10 s (recorded). The bound is fixed, because a refused connection is not L13's reply timeout; L4 and L41 measured 0.3 s to 5.2 s. (c) port49 answering ERROR: break-glass login and one command, recorded. (d) port49d dark (listener closed by its health checks, on etcd): PASS iff break-glass logs in and runs a command. (e) A token login, one permitted and one denied command: PASS iff the permit runs, the deny is refused, and accounting START and STOP arrive. (f) The first server refusing (reset at Accept), the second answering: PASS iff a token login succeeds through the second (time recorded). (g) A reload retiring the open connection's key version, single-connection on: what the in-flight and the next command do (observation; L29's question for the platforms L29 did not measure). (h) For each TLS image, (a), (b), (d), (e) and (f) over RFC 9887 under the TLS reference (SR Linux over RFC 9887 is not measured: L92); (c), (g) and (i) do not depend on the transport and stay on the plain pass (ruled 2026-11-04). (i) Junos only: the largest `idle-timeout` the commit accepts, by bisection. (j) Junos only: the TCP file pasted whole, with its comments, into `load set terminal`: what Junos answers, and whether every other line is loaded. Nothing is committed (added 2026-12-19; the other cells typed the commands alone). | Design §12 "port49 MUST ship tested reference AAA configuration per platform"; design §14's device fallback assertion; decision 55 rulings 1, 2, 3, 8 and 14 | vEOS 4.31.2F, cEOS 4.36.3M (TLS), C8000V 17.13.01a and 17.18.02 (TLS), N9Kv 10.4(2)F and 10.6(2)F (TLS), vJunos-router 23.4R2-S2.1 and 26.2R1.7 (TLS), vSRX 21.4R3.15, XRd 26.1.1 (both), SR Linux 26.7.2 | closed — measured 2026-11-04; `tests/lab/results/L88-*.md` (one note per platform and image listed; `L88-cisco_iosxe-f-evidence-run.md` is the history of an explained FAIL, not a closing note). Plain TCP, cells a to g (and i on Junos): vEOS, cEOS 4.36.3M, C8000V 17.13.01a and 17.18.02, N9Kv 10.4(2)F and 10.6(2)F, vJunos-router 23.4 and 26.2, vSRX, XRd 26.1.1 (default and named VRF), SR Linux 26.7.2 (c, e and g observed). RFC 9887, cells a, b, d, e, f, all passing (`L88-*-tls.md`): vJunos-router 26.2R1.7, C8000V 17.18.02, N9Kv 10.6(2)F, cEOS 4.36.3M, XRd 26.1.1. SR Linux 26.7.2 over RFC 9887 is not measured (L92); one observation, a `tls-profile` set with port 300, saw the client send plain TACACS+ (`L88-nokia_srlinux-tls.md`). Per platform, cell e: SR Linux: port49 command policy does not apply; the device asks for none (L76, `L88-nokia_srlinux.md`). Cell j, measured 2026-12-19 with the TCP file on vSRX 21.4R3.15 alone (`L88-comments-juniper_vsrx.md`): Junos answered `unknown command: #` to all 25 comment lines, and all 17 `set` lines and the `delete` line were loaded. The TLS file and the other Junos images were not pasted whole. |
+| **L88** | Each platform under port49's reference AAA configuration (`deploy/device-aaa/`), loaded as shipped. (a) A user port49 denies who has a local account with the same password: PASS iff refused, with no fall-through. (b) port49d stopped (connections refused): PASS iff break-glass logs in within 10 s (recorded). The bound is fixed, because a refused connection is not L13's reply timeout; L4 and L41 measured 0.3 s to 5.2 s. (c) port49 answering ERROR: break-glass login and one command, recorded. (d) port49d dark (listener closed by its health checks, on etcd): PASS iff break-glass logs in and runs a command. (e) A token login, one permitted and one denied command: PASS iff the permit runs, the deny is refused, and accounting START and STOP arrive. (f) The first server refusing (reset at Accept), the second answering: PASS iff a token login succeeds through the second (time recorded). (g) A reload retiring the open connection's key version, single-connection on: what the in-flight and the next command do (observation; L29's question for the platforms L29 did not measure). (h) For each TLS image, (a), (b), (d), (e) and (f) over RFC 9887 under the TLS reference (SR Linux over RFC 9887 is not measured: L92); (c), (g) and (i) do not depend on the transport and stay on the plain pass (ruled 2026-11-04). (i) Junos only: the largest `idle-timeout` the commit accepts, by bisection. (j) Junos only: the TCP file pasted whole, with its comments, into `load set terminal`: what Junos answers, and whether every other line is loaded. Nothing is committed (added 2026-12-19; the other cells typed the commands alone). | Design §12 "port49 MUST ship tested reference AAA configuration per platform"; design §14's device fallback assertion; decision 55 rulings 1, 2, 3, 8 and 14 | vEOS 4.31.2F, cEOS 4.36.3M (TLS), C8000V 17.13.01a and 17.18.02 (TLS), N9Kv 10.4(2)F and 10.6(2)F (TLS), vJunos-router 23.4R2-S2.1 and 26.2R1.7 (TLS), vSRX 21.4R3.15, XRd 26.1.1 (both), SR Linux 26.7.2 | closed — measured 2026-11-04; `tests/lab/results/L88-*.md` (one note per platform and image listed; `L88-cisco_iosxe-f-evidence-run.md` is the history of an explained FAIL, not a closing note). Plain TCP, cells a to g (and i on Junos): vEOS, cEOS 4.36.3M, C8000V 17.13.01a and 17.18.02, N9Kv 10.4(2)F and 10.6(2)F, vJunos-router 23.4 and 26.2, vSRX, XRd 26.1.1 (default and named VRF), SR Linux 26.7.2 (c, e and g observed). RFC 9887, cells a, b, d, e, f, all passing (`L88-*-tls.md`): vJunos-router 26.2R1.7, C8000V 17.18.02, N9Kv 10.6(2)F, cEOS 4.36.3M, XRd 26.1.1. SR Linux 26.7.2 over RFC 9887 is not measured (L92); one observation, a `tls-profile` set with port 300, saw the client send plain TACACS+ (`L88-nokia_srlinux-tls.md`). Per platform, cell e: SR Linux: port49 command policy does not apply; the device asks for none (L76, `L88-nokia_srlinux.md`). Cell j, measured 2026-12-19 with the TCP file on vSRX 21.4R3.15 (`L88-comments-juniper_vsrx.md`) and vJunos-router 23.4R2-S2.1 (`L88-comments-juniper_vjunos-router.md`): Junos answered `unknown command: #` to every comment line (25 on vSRX, and 27 on vJunos-router, where the file had two more), and all 17 `set` lines and the `delete` line were loaded. The TLS file and the other Junos images were not pasted whole. |
 | **L89** | Velero file-system backup (node agent) of a chart release's PVCs, on kind with an S3-compatible store in the cluster. The backup holds `issuing-ca.key`; the repository password is set from a Secret. (a) Back up both StatefulSets, delete the namespace, and restore: the owner, group and mode of `state/`, `issuing-ca.key` and the spool directory. PASS iff both StatefulSets become ready with no fence refusal and the broker prints the CA fingerprint it printed before. (b) After the restore, a mint and a login. PASS iff both succeed. | Whether the chart README may name Velero (decision 55 ruling 10; 12b pre-flight M10) | kind; Velero, node agent and object-store versions recorded | closed — measured 2026-11-04; tests/lab/results/L89-kind.md. Re-measured 2026-11-05 on commit 32e387fe (run 42070060908): (c) the README's warning, a restore at 0 replicas hangs, and (d) the README's restore order, with the pods running and then scaled to 0, both PASS; tests/lab/results/L89-kind.md. The Velero README's order changed because (c) measured the old order (both StatefulSets restored at 0 replicas) hanging in run 42053716808, every pod volume restore New with its pod absent; the README was wrong (CLAUDE.md rule 4) |
 | **L90** | Oxidized's SSH host-key handling against accept-new, on one EOS device. (a) `secure: true` with no `known_hosts` entry: what Oxidized does. (b) `secure: true` with a changed key: PASS iff refused. (c) `secure: true` after ruling 9's `ssh … accept-new … PreferredAuthentications=none … exit` line wrote the entry: PASS iff the backup runs. (d) Any Oxidized input or `vars` setting that maps to net-ssh's `verify_host_key: :accept_new`: PASS iff an unknown key is saved and a changed key refused. | `examples/oxidized` (decision 55 ruling 9; plan 9d carry) | Oxidized (version recorded), vEOS 4.31.2F | closed — measured 2026-11-04; tests/lab/results/L90-oxidized-arista_eos.md |
 | **L91** | `port49 hwkey status` and `setup` on a real YubiKey, on the SER8 (needs Ryan at the SER8, where he is away long-term from 2026-11-02; the agent never runs ykman, and nothing writes to the token). (a) `status` before setup, with slots 9a and 9c made as L86's runbook made them and the config's `issued_key`/`touch_key` removed: PASS iff exit 1, the config checks FAIL and the slot checks pass, no PIN is asked, and no serial is printed. (b) `setup`: PASS iff exit 0, only `issued_key` and `touch_key` change in the config, and `ykman piv info` (Ryan types it) reads the same before and after. (c) Whether libykcs11 lists a slot's key with no certificate in it, if the token has such a slot: an observation, recorded as "no such slot" otherwise. (d) `status` after setup, with an agent logged in: PASS iff exit 0 and the agent check reads `touch_key: true`. (e) `status --json`: PASS iff the keys are snake_case and neither the serial nor the PIN appears. | Decision 55 rulings 16 and 17; plan 13's "set up your key" page | YubiKey 5 (firmware operator-reported), libykcs11 (version recorded), SER8 | open |
@@ -14022,7 +14128,8 @@ than a platform family, except where the row's own *Unmeasured* paragraph says o
   **NX-OS and IOS-XE, re-measured 2026-09-23, and the N9Kv result corrects this entry.** It used
   to say NX-OS and IOS-XE "make it five images with 138 characters intact". The N9Kv note it
   cited said 64 at the time, and neither was right: the new sweep (30 to 1024, by
-  `credential_sha256` on the refusal rather than by seeded tokens; `tests/lab/l8_test.go`) puts
+  `credential_sha256` on the refusal rather than by seeded tokens; `tests/lab/l8_test.go`, which
+  can't measure a port49d that no longer logs that hash, §5.7) puts
   the Nexus 9300v 10.4(2)F boundary at **127 characters intact, 128 not sent at all**. From 128
   up the device never asks port49, and what the operator sees is byte-for-byte what a wrong
   password produces:

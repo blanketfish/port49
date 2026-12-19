@@ -123,7 +123,7 @@ func (r *l101Run) oxidized() {
 				}
 			}
 			if platform == l101Trial {
-				said += "; the backup script had the line `" + strings.TrimSpace(l101ModelLine) + "` added, without which it skips the device"
+				said += "; the backup script ran with `" + strings.TrimSpace(l101ModelLine) + "` set, without which it skips the device"
 			}
 			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes in %d lines (the answer was %s), %s. Lines in each top-level block: %s. Its secrets: %s. The account's `show cli authorization`: %s. port49d's record: %s.", id, what,
 				endedWord(ended, 5*time.Minute), status, said, len(cfg), strings.Count(cfg, "\n"), form, l101BackupHidden(cfg), l101Outline(cfg), l101BackupSecrets(cfg), rights, reply)

@@ -332,12 +332,13 @@ before running the lab again**, or `make evidence` has nothing to verify them ag
 file is also why `labcreds.Secrets` reads it rather than this config.
 
 `longpw<N>` users are kept but unused. A seed cannot ask for a secret of a chosen length now
-that the daemon mints it — every token is 30 characters (design §8) — so `l8_test.go` measures
-password length without one: it types a probe of length N under a username that holds no token,
-and compares `auth.credential_sha256` on port49's refusal against the hash of every prefix of
+that the daemon mints it — every token is 30 characters (design §8) — so `l8_test.go` measured
+password length without one: it typed a probe of length N under a username that holds no token,
+and compared `auth.credential_sha256` on port49's refusal against the hash of every prefix of
 the probe. A match on all N characters means the password arrived intact; a shorter match is a
-truncation; no record means the device refused the password itself and never asked. The 30-character
-answer is not left to a probe: the test also logs in once with a real minted token.
+truncation; no record means the device refused the password itself and never asked. port49d no
+longer logs the hash of a refused password (spec §5.7), so the test is skipped until it has another
+way to see how many characters arrived.
 
 ## Captures
 

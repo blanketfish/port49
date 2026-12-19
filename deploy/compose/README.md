@@ -128,6 +128,13 @@ example sets `certificate_status.disabled`, which a deployment must not. Then pi
     [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/) and
     [The directory](https://blanketfish.github.io/port49/latest/admin/directory/).
 
+In `config/port49d.yaml`, name your devices' break-glass account, so that its logins are readable in the
+[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
+
+```yaml
+decision_log: {local_usernames: [breakglass]}
+```
+
 !!! info "etcd's disk"
     etcd needs sustained WAL fsync p99 under 10 ms. See
     [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk).

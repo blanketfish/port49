@@ -200,9 +200,10 @@ func TestTheCompletePolicyExampleReportsWhatItShould(t *testing.T) {
 	// port49 down (tests/lab/results/L22-arista_eos.md).
 	// And the example pins no set, so it renders with 1.0.0, which projects
 	// nothing onto Junos: each subject granted there with rules is told its
-	// rules decide nothing on the SRXs (spec §9). This
+	// rules decide nothing on the SRXs (spec §9), and so is each of the two
+	// roles there that deny something (spec §12). This
 	// inventory has no spine and no dc2, which dc_fabric matches too.
-	want := []string{FindingFallbackExposure, FindingFallbackExposure, FindingGroupSubject, FindingGroupSubject,
+	want := []string{FindingDenyNotSent, FindingDenyNotSent, FindingFallbackExposure, FindingFallbackExposure, FindingGroupSubject, FindingGroupSubject,
 		FindingGroupSubject, FindingIncomparableVersion, FindingScopeValueAbsent, FindingScopeValueAbsent,
 		FindingUnenforcedRules, FindingUnenforcedRules,
 		FindingUnenforcedRules, FindingUnenforcedRules}

@@ -127,7 +127,8 @@ add `--write`, which rewrites the pin and nothing else. Then:
 - **Do you need this?** Only if port49 handles logins on your Junos devices and your policy names no `platform_set`, or
   `1.0.0`. Nothing breaks if you stay there. But port49 sends Junos none of your rules, so a `deny` in a role does nothing.
   What people can do depends on the login class on the device and on any `attributes:` in the policy. `port49 policy test`
-  reports them as `unenforced_rules`. On the newer sets your rules count.
+  reports them as `unenforced_rules`. port49d and the broker warn of each role whose `deny` does nothing, at a start and
+  at each reload. On the newer sets your rules count.
 - **The order: first the login classes on every device, then the policy.** The other way round, a person who could only
   read may be able to open configuration mode. [Why](#junos-classes-first).
 - **The way back: first the old policy, then the old classes.** Keep the old policy file. Each device still has its old
@@ -261,9 +262,10 @@ It takes very little: a role with `permit: ["show **"]` and `deny: ["show config
 directory group. Add its length yourself.
 
 If your `port49d.yaml` lists `juniper_junos` or a Junos platform of your own under
-[`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), **stay at 203 bytes
-or less**. In a login shortly before the session ends, port49 then adds a warning of up to 52 bytes, which `policy test`
-doesn't count. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that list.
+[`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), port49 adds a
+warning of up to 52 bytes in a login shortly before the session ends. **Run `policy test` with `--config port49d.yaml`**,
+and it counts the warning too. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that
+list.
 
 Someone who matches several subjects gets one reply made from all of them, and `policy test` can't add it up. To see its
 size, work on a scratch copy of the policy. Add one made-up subject with an `identity:` and a `username:` as long as that

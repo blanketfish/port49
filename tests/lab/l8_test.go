@@ -39,7 +39,14 @@ import (
 // The 30-character answer is not left to a probe. A real minted token is used
 // for one full login, so "does the design's handle work here" is answered by
 // the thing itself logging in.
+//
+// The notes in results/L8-*.md were measured this way. It can't measure a
+// current port49d: the hash of a refused password is no longer logged, since a
+// password can be guessed from it (spec §5.7). Without the skip every length
+// would be reported as altered.
 func TestL8PasswordLength(t *testing.T) {
+	t.Skip("L8 reads the hash of a refused password from the decision log, and port49d no longer writes it; " +
+		"a new measurement needs another way to see how many characters arrived")
 	eachPlatform(t, func(t *testing.T, l *lab) {
 		stop := l.capture(t, "L8")
 		defer stop()

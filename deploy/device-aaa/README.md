@@ -24,7 +24,7 @@ account by hand (with a password only you know: no file here holds one), and pas
 | `<SOURCE_INTERFACE>` | EOS, IOS XE, NX-OS and XR: the interface TACACS+ is sourced from. |
 | `<SOURCE_ADDRESS>` | Junos and SR Linux: the source address. |
 | `<MGMT_VRF>` | The management VRF or routing instance (`management`, `mgmt_junos`, `Mgmt-intf`...). |
-| `<BREAKGLASS_USER>` | The local account that works when port49 does not. |
+| `<BREAKGLASS_USER>` | The local account that works when port49 does not. Put the same name in `decision_log.local_usernames` in `port49d.yaml`, or port49's log leaves it out. |
 | `<TLS_PORT>` | port49d's RFC 9887 listener port. Always set it: the defaults differ (below). |
 | `<SERVER_NAME>` | This device's own name (hostname or FQDN), which its certificate carries. Not port49's hostname. |
 | `<CERT_ID>` | The device certificate's trustpoint or certificate id. |
@@ -136,7 +136,7 @@ each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 | What | Measured | Note |
 |---|---|---|
-| A deny | Not confirmed here against a note line: that a denied login falls through to a local password when `password` is listed, and that it is refused with no fall-through under `tacplus` alone (the Junos page boxes both as unmeasured) | `tests/lab/results/L88-juniper_vjunos-router.md`, `L88-juniper_vsrx.md`, `L88-juniper_vjunos-router-vjunos26.md` (cell a) |
+| A deny | With `authentication-order [ tacplus password ]` the device accepts the local password after port49 replied FAIL; with `tacplus` alone it refuses the login with no fall-through (vSRX; the vJunos-router note shows the same) | `tests/lab/results/L4-juniper_vsrx.md`, `tests/lab/results/L4-juniper_vjunos-router.md` |
 | port49 stopped | Break-glass logs in. Junos asks port49 for no command authorization (decision 21), dark or not | `tests/lab/results/L41-juniper_vjunos-router.md`, `L41-juniper_vsrx.md`, `tests/lab/results/L4-juniper_vjunos-router.md`, under the reference: break-glass in 20 to 40 ms (L88 b) |
 | ERROR | Final until go-dark, then break-glass, on the measured images. On 26.2R1.7 the note records, with the store hung, the first break-glass login at +0 s and port49d's close line at +5.5 s (L88 c, `L88-juniper_vjunos-router-vjunos26.md`); it does not record what port49 answered the device in that window. The +7 s figures on 23.4 and on vSRX are not confirmed here against a note line | `tests/lab/results/L4-error-juniper_vjunos-router.md`; bound from L41; `tests/lab/results/L88-juniper_vjunos-router-vjunos26.md` (cell c), other L88 notes |
 | Dark | Break-glass logs in (L41, both images). Junos asks port49 for no command authorization (decision 21), dark or not. | `L41-juniper_vjunos-router.md`, `L41-juniper_vsrx.md`; under the reference: break-glass logs in and runs a command, 160 to 190 ms (L88 d) |
