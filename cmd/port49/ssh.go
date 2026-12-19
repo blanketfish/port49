@@ -474,6 +474,9 @@ func (s *askpassServer) renew() bool {
 			why = "a fresh mint failed: " + unprefixed(err)
 		case item.Verdict != "permit" || item.Login == "":
 			why = fmt.Sprintf("a fresh mint answered %s %s", item.Verdict, item.Reason)
+			if said, ok := refusalSaid(item); ok {
+				why = "a fresh mint was refused: " + said
+			}
 		case item.Username != s.username:
 			why = "a fresh mint names another username, " + printsafe.Line(item.Username, 64)
 		default:

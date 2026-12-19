@@ -307,7 +307,7 @@ func TestATokenExpiredBeforeThePromptIsNeverSent(t *testing.T) {
 	r.set(agent.Status{}, stale, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "no_grants_matched"})
 	code, out, errb := r.run(t, "leaf1", "--", "show", "version")
 	if code != 255 || len(dev.attempts()) != 0 ||
-		!strings.Contains(errb, "past its expires_at ("+stale.ExpiresAt+"), and a fresh mint answered deny no_grants_matched") ||
+		!strings.Contains(errb, "past its expires_at ("+stale.ExpiresAt+"), and a fresh mint was refused: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)") ||
 		strings.Contains(errb, "port49 explain") {
 		t.Fatalf("code %d attempts %q stderr %q", code, dev.attempts(), errb)
 	}
