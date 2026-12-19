@@ -490,9 +490,6 @@ func TestSystemdSmoke(t *testing.T) {
 	// 5d. The shipped export and snapshot units, and the directories tmpfiles.d makes for them.
 	backupsCell(t, u)
 
-	// 5e. Removing the server package, the client package in its place, and the server back again.
-	removeCell(t, u)
-
 	// 6. The admin calls: an unproved revoke is 401 with a challenge; then the break-glass with the
 	// broker stopped, as the README writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
 	// As root the same command refuses and revokes nothing: the owner check comes before the write.
@@ -534,7 +531,10 @@ func TestSystemdSmoke(t *testing.T) {
 	}
 	// 7. The move from inventory.yaml to NetBox.
 	inventoryCell(t, u)
-	fmt.Fprintln(os.Stderr, "systemd smoke: login, floor line, restart, state_dir, key version added, /etc fence, retry loop, reload, hardening, backups, admin cells, inventory service")
+
+	// 8. Removing the server package, the client package in its place, and the server back again.
+	removeCell(t, u)
+	fmt.Fprintln(os.Stderr, "systemd smoke: login, floor line, restart, state_dir, key version added, /etc fence, retry loop, reload, hardening, backups, admin cells, inventory service, removal")
 }
 
 func atLeast(s string, n int) bool {
