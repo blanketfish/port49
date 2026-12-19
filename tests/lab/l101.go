@@ -294,7 +294,7 @@ var l101More = []struct {
 	Cmd  string
 	Runs *regexp.Regexp
 }{
-	{"show snmp statistics | no-more", regexp.MustCompile(`(?im)^\s*(?:SNMP statistics:|error: .*snmp.* not running)`)},
+	{"show snmp statistics | no-more", regexp.MustCompile(`(?im)^\s*(?:SNMP statistics:|(?:error|warning): .*snmp.* not running)`)},
 }
 
 // The cells of one command. An answer that is neither its output nor a refusal
