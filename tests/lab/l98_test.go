@@ -331,6 +331,7 @@ func (v *l98Env) writeConfig() error {
 		}
 		out = strings.Replace(out, r[0], r[1], 1)
 	}
+	out += l88TLSSplit.Block // the TLS runs: the RFC 9887 listener stays across restarts; empty in every other run
 	if out, err = stagePrivateFiles(out); err != nil {
 		return err
 	}
@@ -342,6 +343,9 @@ func (v *l98Env) writeInventory(in bool) error {
 	raw, err := os.ReadFile(filepath.Join(root, "tests", "lab", "inventory-lab.yaml"))
 	if err != nil {
 		return err
+	}
+	if l88TLSSplit.Inventory != "" { // the TLS runs: the inventory with the router's TLS entry
+		raw = []byte(l88TLSSplit.Inventory)
 	}
 	var keep []string
 	found := false

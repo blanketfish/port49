@@ -5,6 +5,7 @@ package lab
 import (
 	"bufio"
 	"crypto/rand"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -536,5 +537,43 @@ func TestL100SSHOnERRORDoesNotProveWhatAWrongPasswordAlsoDoes(t *testing.T) {
 	got := strings.Join(v.cell100("B").Facts, "; ")
 	if !strings.Contains(got, "the exec request does not show that the password was accepted") || strings.Contains(got, "proved: the router sent the exec request only after the right password") {
 		t.Errorf("%s", got)
+	}
+}
+
+// The TLS run's pieces that need no router: the file is rendered for RFC 9887 only when the run says so, the config gets the
+// listener's block and the inventory is the TLS one (with the router in or out), and a cell whose enrolment fails is skipped with the
+// halt as its reason.
+func TestL100TLSRunPieces(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	if l100Transport() != "tcp" {
+		t.Fatal("a plain run renders the TLS file")
+	}
+	t.Setenv("PORT49_L88_TLS", "1")
+	if l100Transport() != "tls" {
+		t.Fatal("PORT49_L88_TLS=1 does not select the TLS file")
+	}
+	l88TLSSplit.Block = "\ntls_listener:\n  listen: x\n"
+	l88TLSSplit.Inventory = "devices:\n  - {name: " + v.node + ", platform: cisco_iosxr, addresses: [172.100.100.61], tls: yes}\n  - {name: other, platform: x, addresses: [10.0.0.1]}\n"
+	t.Cleanup(func() { l88TLSSplit.Block, l88TLSSplit.Inventory = "", "" })
+	if err := v.writeConfig(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := os.ReadFile(v.cfgPath)
+	if !strings.Contains(string(cfg), "tls_listener:") {
+		t.Error("the config has no listener block")
+	}
+	for _, in := range []bool{true, false} {
+		if err := v.writeInventory(in); err != nil {
+			t.Fatal(err)
+		}
+		inv, _ := os.ReadFile(v.invPath)
+		if strings.Contains(string(inv), "tls: yes") != in || !strings.Contains(string(inv), "other") {
+			t.Errorf("in=%v: inventory %q", in, inv)
+		}
+	}
+	v.afterFresh = func() bool { v.halt("tls_enrolment_failed", errors.New("no")); return false }
+	c, o := v.begin("T", true, true)
+	if c != nil || o.Missing == "" {
+		t.Errorf("the cell was not skipped: %+v", o)
 	}
 }

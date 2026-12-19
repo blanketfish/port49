@@ -102,8 +102,19 @@ type l100Env struct {
 	conWalked bool
 	// consoleError is set when the console was tried with port49d answering ERROR.
 	consoleError bool
+	// afterFresh, when set, runs once the router of a cell is deployed (TestL100ConsoleTLS enrols it for TLS there); false halts.
+	afterFresh func() bool
 	// orderFact says which file order F and the stops used (NX-OS).
 	orderFact string
+}
+
+// l100Transport is the transport the shipped file is rendered for: plain TCP, or RFC 9887 in TestL100ConsoleTLS (the only test that
+// lets PORT49_L88_TLS through).
+func l100Transport() string {
+	if l88TLSPass() {
+		return "tls"
+	}
+	return "tcp"
 }
 
 // newL100 is the environment for XR or NX-OS: L98's, built by hand because L98's constructor renders IOS XE and EOS files.
@@ -131,10 +142,10 @@ func newL100(e *l88Env) *l100Env {
 	v.classify = l100Classify(fam)
 	ref := l88Refs[e.l.p.name]
 	var err error
-	if v.lines, err = deviceaaa.Render(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
+	if v.lines, err = deviceaaa.Render(ref, l100Transport(), l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file: %v", err)
 	}
-	if v.dRaw, err = deviceaaa.RenderKeepingComments(ref, "tcp", l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
+	if v.dRaw, err = deviceaaa.RenderKeepingComments(ref, l100Transport(), l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file with its comments: %v", err)
 	}
 	dir, err := labPrivateSub("l100")
@@ -457,6 +468,9 @@ func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 		return nil, o
 	}
 	if !v.fresh(in) {
+		return skip(v.halted)
+	}
+	if v.afterFresh != nil && !v.afterFresh() {
 		return skip(v.halted)
 	}
 	v.conUnproved = false // a new router: an earlier cell's console is gone with the old one

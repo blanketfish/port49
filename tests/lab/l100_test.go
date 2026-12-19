@@ -43,7 +43,11 @@ func l100Prepare(t *testing.T, chosen platform) *l100Env {
 
 // l100Start is what the L100 lab test does first: the lab lock, the stop file and the free disk, no topology up, and the one
 // image the selection names.
-func l100Start(t *testing.T, test string) *l100Env {
+func l100Start(t *testing.T, test string) *l100Env { return l100StartOn(t, test, false) }
+
+// l100StartOn is l100Start; with tls, it is the one L100 test that runs the shipped TLS file (PORT49_L88_TLS=1, set here), and the
+// run's notes say it.
+func l100StartOn(t *testing.T, test string, tls bool) *l100Env {
 	t.Helper()
 	if err := labOccupyForRun(labLockPath, test+" pid "+strconv.Itoa(os.Getpid())); err != nil {
 		t.Fatal(err)
@@ -69,7 +73,9 @@ func l100Start(t *testing.T, test string) *l100Env {
 	if len(chosen) != 1 {
 		t.Fatalf("INVALID: %s runs one image at a time; the selection names %d of the images it can run (PORT49_LAB_PLATFORMS=xrd261, nxos106 or nxos)", test, len(chosen))
 	}
-	if os.Getenv("PORT49_L88_TLS") != "" {
+	if tls {
+		t.Setenv("PORT49_L88_TLS", "1")
+	} else if os.Getenv("PORT49_L88_TLS") != "" {
 		t.Fatal("INVALID: L100 is plain TCP (unset PORT49_L88_TLS)")
 	}
 	return l100Prepare(t, chosen[0])
@@ -148,4 +154,71 @@ func TestL100ConsoleLines(t *testing.T) {
 	v.cellConsoleLines()
 	v.finishConsoleLines()
 	v.finish()
+}
+
+// TestL100ConsoleTLS is the shipped XR TLS file (RFC 9887, port 300) on one router, deployed once and enrolled once (L73's
+// enrolment, applied as L88 does), then cell B's checks: SSH and the console with port49d answering, answering ERROR and stopped.
+// With PORT49_L100_LINES=1 the console lines of TestL100ConsoleLines are pasted too. About 20 minutes. Run by the lab owner:
+// make lab-l100-console-tls [LINES=1].
+func TestL100ConsoleTLS(t *testing.T) {
+	v := l100StartOn(t, "TestL100ConsoleTLS", true)
+	if v.fam != "xr" {
+		t.Fatal("INVALID: TestL100ConsoleTLS is XRd's (PORT49_LAB_PLATFORMS=xrd261)")
+	}
+	lines := os.Getenv("PORT49_L100_LINES") == "1"
+	v.noteName = "L100-cisco_xrd-tls-console.md"
+	if lines {
+		v.noteName = "L100-cisco_xrd-tls-console-lines.md"
+	}
+	l := v.l
+	labsMu.Lock()
+	labs[l.p.name] = l
+	active = l
+	labsMu.Unlock()
+	l.once.Do(func() {})
+	defer v.closePaste()
+	suffix := map[bool]string{true: "-tls-console-lines", false: "-tls-console"}[lines]
+	stopCap := l.capture(t, "L100-"+l.p.sel+suffix)
+	v.n.capture(l.evidencePath)
+	defer stopCap()
+	v.afterFresh = v.enrolForTLS
+	if lines {
+		v.cellConsoleLines()
+		v.finishConsoleTLS("with the console lines of TestL100ConsoleLines pasted after the file")
+	} else {
+		v.cellB()
+		v.finishConsoleTLS("with the shipped file alone")
+	}
+	v.finish()
+}
+
+// enrolForTLS runs after the router is deployed: the router is enrolled (L73's PKI and the trust of its root, as L88 does), then
+// port49d is started again on this run's config, which now holds the RFC 9887 listener and the inventory with the router's TLS entry.
+func (v *l100Env) enrolForTLS() bool {
+	v.enrolTLS()
+	if err := v.writeConfig(); err != nil {
+		v.halt("config_not_written", err)
+		return false
+	}
+	if err := v.writeInventory(true); err != nil {
+		v.halt("inventory_not_written", err)
+		return false
+	}
+	if err := v.l.stopDaemon(); err != nil {
+		v.halt("port49d_not_controllable", err)
+		return false
+	}
+	if err := v.l.startDaemonWith(v.cfgPath, true); err != nil {
+		v.halt("port49d_not_started", err)
+		return false
+	}
+	v.x.cur = "base"
+	return true
+}
+
+// finishConsoleTLS is the note's closing facts for TestL100ConsoleTLS.
+func (v *l100Env) finishConsoleTLS(what string) {
+	v.noteCells()
+	defer v.checkNoSecrets()
+	v.n.fact("This note is the XRd console over RFC 9887 (TestL100ConsoleTLS), " + what + ". The router was enrolled once by L73's enrolment, and the shipped TLS file was committed over it; each cell's router is not redeployed. The first-paste cells, the plain TCP file and an NX-OS switch are in the other L100 notes; a hardware router's console and a second port49d are not covered.")
 }
