@@ -34,7 +34,7 @@ A platform port49 ships no settings for gets the same generic ones in every set.
 port49d and the broker print a notice at start and at each reload while the policy names no set. `check-config` and
 `port49 policy test` print it too. It refuses nothing. To choose a set, follow [Move to a newer set](#move-to-a-newer-set).
 With Junos devices, read [Junos and the platform set](#junos-from-1-0-0) first: in the wrong order, the change can lock
-people out of those devices.
+people out of those devices or give them more rights than before.
 
 ## What was measured
 
@@ -121,8 +121,11 @@ add `--write`, which rewrites the pin and nothing else. Then:
 
 ### Move Junos devices that are in use {#move-junos}
 
-On `1.0.0` port49 sends Junos none of your rules. On the newer sets the rules are what counts, and the devices need other
-login classes. All Junos devices on one policy move together.
+On `1.0.0` port49 sends Junos none of your rules, so a `deny` in a role does nothing there. In a test, someone whose role
+denies `show snmp **` could run `show snmp statistics`. `port49 policy test` reports such people as `unenforced_rules`.
+On the newer sets the rules are what counts, and the devices need other login classes. All Junos devices on one policy
+move together.
+<!-- L101 T0n and T0d (ran on 1.0.0), T1d (refused with the newer reply), vJunos 23.4 and vSRX 21.4. -->
 
 !!! warning "Between steps 5 and 6, some people can do nothing"
     From the moment a device has the new classes until the new policy is in force, people without a `local-user-name`
@@ -189,15 +192,15 @@ login classes. All Junos devices on one policy move together.
     The new replies no longer name a template user, so everybody lands in the class of `remote`, and Junos adds port49's
     rights to that class. Loading the classes first makes it a class without rights.
 
-    If the policy comes first and `remote` has a broad class, only the deny rules in the reply hold people back. They are
-    made for `p49-remote`, so they don't cover everything a broader class allows. Someone whose old template user had fewer
-    rights than `remote` can then do more than before. In a test with `remote` in `super-user`, a read-only role with `**`
-    could do everything, and one with only `show **` could still only read.
+    If the policy comes first and `remote` has a broad class, **a person who could only read can open configuration mode**.
+    In a test with `remote` in `super-user`, this happened to someone whose role permits `show **` and denies
+    `show snmp **`, and whose old template user had a smaller class. Someone with a read-only role that permits `**` could
+    do everything. Only the deny rules in the reply hold people back then. They are made for `p49-remote`, so they don't
+    cover everything a broader class allows.
 
     If the device has no user `remote`, every new login of a port49 user ends at once.
-    <!-- L101 T1s and T1w. Both on vJunos 23.4 and vSRX 21.4. GAP: T0d, T0n and T1d will measure the example and "more than before". "More than before" follows from B0, B3 and
-    T1w and has no step of its own, so the text doesn't call it measured. Made for p49-remote: read from 1.4.0's
-    reply for readonly, permit show **, deny show snmp **, which doesn't deny configure, clear or restart. No device ran it. No remote: T2 and T2s, as in step 8. -->
+    <!-- vJunos 23.4 and vSRX 21.4 alike. L101 T1d against T0n: the reader (permit show **, deny show snmp **) gained
+    configure. T1w: ** could do everything. T1s: show ** without a deny still only read. No remote: T2 and T2s, as in step 8. -->
 
 **To go back,** put the old policy back first, and then the old classes on all devices, shortly after
 each other. Until a device has its old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template users, put those back before the policy.
