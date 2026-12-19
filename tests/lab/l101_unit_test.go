@@ -425,6 +425,22 @@ func TestL101WrapperIsTheReadmesLine(t *testing.T) {
 	}
 }
 
+// A device that doesn't run SNMP says so to someone who may ask. Junos words it
+// as a warning or as an error.
+func TestL101MoreRanWhereSNMPIsOff(t *testing.T) {
+	for out, want := range map[string]string{
+		"SNMP statistics:\n  Input:\n":                                                 l101Ran,
+		"error: the snmp subsystem is not running\n":                                   l101Ran,
+		"warning: snmp subsystem not running - not needed by configuration.\n":         l101Ran,
+		"warning: dhcp-service subsystem not running - not needed by configuration.\n": l101NotObserved,
+		"show snmp statistics\n     ^\nunknown command.\n":                             l101Denied,
+	} {
+		if got := l101Cell(out, l101More[0].Runs); got != want {
+			t.Errorf("%q: %s, want %s", out, got, want)
+		}
+	}
+}
+
 func TestL101Short(t *testing.T) {
 	for id, want := range map[string]bool{"B0": true, "W1": true, "T1": true, "B2c": false, "T1s": false, "R2": false} {
 		if l101Short(id) != want {
