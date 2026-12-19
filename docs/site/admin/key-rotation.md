@@ -124,6 +124,9 @@ file under a new version.
     file is back or the policy no longer names the version`). A restart would take the new bytes on that replica alone,
     leaving two replicas with two secrets for one version.
 
+**If a key leaked,** also take its `secret_ref` out of the policy's `keys:`. Otherwise an edit of `key_groups:` alone can give devices the
+leaked key again.
+
 ### Phase out the old version
 
 `retire_after` is the last day (UTC) an `accept` version admits a device. What happens at the deadline:
@@ -495,8 +498,15 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-Make the new pair with `port49d key inventory --dir <new dir>`. It refuses a directory that already holds one. Then, in this
-order:
+With Docker Compose, `setup` does most of this: [A lost or leaked signing key](../operate/first-sync.md#signing-key) has the commands.
+Otherwise make the new pair in a new directory, as the service's user. The command refuses a directory that already holds one:
+
+```sh
+sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
+sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing-2
+```
+
+Then, in this order:
 
 1. Add the new public key to `inventory.service.verify_key_files` of every port49d and broker that reads from the service, and send
    them SIGHUP.

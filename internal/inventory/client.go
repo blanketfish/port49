@@ -30,6 +30,8 @@ import (
 type Client struct {
 	base *url.URL
 	http *http.Client
+	// local is NewLocalClient's: base is no address an operator knows.
+	local bool
 }
 
 const (
@@ -199,7 +201,12 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	return c.http.Do(req)
+	resp, err := c.http.Do(req)
+	var ue *url.Error
+	if c.local && errors.As(err, &ue) {
+		err = ue.Err
+	}
+	return resp, err
 }
 
 // answer decodes a 200's JSON, at most max bytes, into v, or says what

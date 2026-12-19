@@ -60,7 +60,7 @@ func TestDevicesWithoutAnAddressAreOneLine(t *testing.T) {
 		t.Fatalf("%s %s: %d without an address", res.Outcome, res.Reason, len(res.WithoutAddress))
 	}
 	const want = "port49-inventory: bundle 1: source a: 500 devices have no address, so port49 can't serve them: " +
-		"pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). "
+		"pdu-001, pdu-002, pdu-003 and 497 more (port49-inventory sync --show-left-out lists them). "
 	got := linesWith(rig.out.String(), "no address")
 	if len(got) != 1 || !strings.HasPrefix(got[0], want) {
 		t.Fatalf("got %q\nwant one line starting %q", got, want)

@@ -534,6 +534,18 @@ type Metrics struct {
 	// port49d refused, or one that has changed at every read for six reads
 	// running; 0 once a file loads or the file in force is put back.
 	InventoryFileRefused prometheus.Gauge
+	// port49_inventory_held_addresses_claimed: how many addresses a refused inventory gives to another device than the one in force,
+	// where port49d refused it for its changed keys, transports and addresses (spec §10, decision 66).
+	HeldAddressesClaimed prometheus.Gauge
+	// port49_connection_changes_unconfirmed: how many devices got another shared key, transport or address at a start or by an undo, over the
+	// limit and allowed by nobody yet (spec §10, decision 65).
+	UnconfirmedConnectionChanges prometheus.Gauge
+	// port49_start_took_refused_file: 1 where this start had to take a policy or inventory file that port49d had refused,
+	// since its copy of the one before can't be used (spec §10, decision 65).
+	StartTookRefusedFile prometheus.Gauge
+	// port49_start_took_unchecked_inventory: 1 where this start took an inventory from the service after a run whose own can't be
+	// told or used, so nothing compared the two (spec §10, decision 68).
+	StartTookUncheckedInventory prometheus.Gauge
 	// port49_inventory_snapshot_age_seconds: how long since the inventory
 	// snapshot in force was last confirmed or loaded (spec §10) — inventory_file
 	// read and found in force, or the service confirming its document; a start
@@ -1011,6 +1023,14 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused."}, []string{"outcome"}),
 		InventoryFileRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_file_refused",
 			Help: "1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing."}),
+		HeldAddressesClaimed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
+			Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."}),
+		UnconfirmedConnectionChanges: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_connection_changes_unconfirmed",
+			Help: "Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes."}),
+		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
+			Help: "1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file."}),
+		StartTookUncheckedInventory: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_unchecked_inventory",
+			Help: "1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
 			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
@@ -1132,6 +1152,10 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.PolicyRefreshPending, m.PolicyBundleMatchesRunner, m.BrokerMintGateClosed, m.BrokerLogoutsQueueFull, m.RedemptionRestoreUnjudged, m.RedemptionRestoredRefused, m.TokenMintedAhead, m.StoreRestoreDetected,
 		m.InventoryReloads,
 		m.InventoryFileRefused,
+		m.UnconfirmedConnectionChanges,
+		m.HeldAddressesClaimed,
+		m.StartTookRefusedFile,
+		m.StartTookUncheckedInventory,
 		m.InventorySnapshotAge,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,

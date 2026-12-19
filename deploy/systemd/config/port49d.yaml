@@ -3,6 +3,12 @@
 listen: ":49"
 metrics_listen: "127.0.0.1:9049"
 inventory_file: /etc/port49/inventory.yaml
+# To read the devices from NetBox or Nautobot, see the page "First sync" of the docs. Then remove
+# the line above and uncomment this block.
+# inventory:
+#   service:
+#     url: https://port49-inventory.example.com:8445
+#     verify_key_files: [/etc/port49/inventory-signing.pub]
 policy: {file: /etc/port49/policy.yaml, watch_interval: 5s}
 # The key that seals what port49d stores. The same value as the broker's
 # broker-encryption.key; each file is owned by its own process (README, "Rotating the

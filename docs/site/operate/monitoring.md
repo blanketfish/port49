@@ -11,8 +11,8 @@ up before that.
 
 ## Scraping
 
-Every process serves `/metrics` on its `metrics_listen` address: `port49d` on 9049 and `port49-broker` on
-9050. Three alert rules (`port49_target_down`, `port49_target_absent` and `port49_broker_target_absent`)
+Every process serves `/metrics` on its `metrics_listen` address: `port49d` on 9049, `port49-broker` on
+9050 and `port49-inventory` on 9051. Three alert rules (`port49_target_down`, `port49_target_absent` and `port49_broker_target_absent`)
 read Prometheus's own `up` series by job name (`up{job="port49d"}` and `up{job="port49-broker"}`), so give
 your scrape jobs those names, or edit the rules:
 
@@ -24,6 +24,9 @@ scrape_configs:
   - job_name: port49-broker
     static_configs:
       - targets: ["<broker-host>:9050"]
+  - job_name: port49-inventory   # only if you run the inventory service
+    static_configs:
+      - targets: ["<inventory-host>:9051"]
 ```
 
 On Helm, `prometheusRule.enabled: true` renders both with those job names

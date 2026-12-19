@@ -27,8 +27,8 @@ func TestInventoryDiffCountsChangedKeys(t *testing.T) {
 	old, new := write("k1.yaml", pinned("prod_key", 4)), write("k2.yaml", pinned("lab_key", 4))
 	code, out := diff(old, new)
 	m := regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{16}) in port49d\.yaml`).FindStringSubmatch(out)
-	if code != 1 || m == nil || !strings.Contains(out, "refused: the new inventory gives 4 devices another shared key or "+
-		"transport, more than inventory.max_connection_changes (3): key prod_key → lab_key: 4 devices (sw1, sw2, sw3, sw4)") {
+	if code != 1 || m == nil || !strings.Contains(out, "refused: the new inventory gives 4 devices another shared key, "+
+		"transport or address, more than inventory.max_connection_changes (3): key prod_key → lab_key: 4 devices (sw1, sw2, sw3, sw4)") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 	if code, out := diff("--max-connection-changes", "4", old, new); code != 0 {

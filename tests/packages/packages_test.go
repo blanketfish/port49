@@ -190,6 +190,7 @@ func TestServerPackageContents(t *testing.T) {
 		want(t, files, "/usr/bin/"+b, "-rwxr-xr-x")
 	}
 	for _, p := range []string{"/usr/lib/systemd/system/port49d.service", "/usr/lib/systemd/system/port49-broker.service",
+		"/usr/lib/systemd/system/port49-inventory.service",
 		"/usr/lib/sysusers.d/port49.conf", "/usr/lib/tmpfiles.d/port49.conf"} {
 		want(t, files, p, "-rw-r--r--")
 	}
@@ -232,7 +233,7 @@ func TestServerPackageContents(t *testing.T) {
 		t.Error("postinst enables or starts a unit")
 	}
 	pre, _ := os.ReadFile(filepath.Join(ctl, "prerm"))
-	if !strings.Contains(string(pre), "systemctl disable --now port49d.service port49-broker.service") || !strings.Contains(string(pre), "remove | 0") {
+	if !strings.Contains(string(pre), "systemctl disable --now port49d.service port49-broker.service port49-inventory.service") || !strings.Contains(string(pre), "remove | 0") {
 		t.Error("prerm does not stop and disable the units on removal only")
 	}
 	if got := strings.TrimSpace(run(t, "dpkg-deb", "-f", deb, "Conflicts")); !strings.Contains(got, "port49") || strings.Contains(got, "port49-server") {
@@ -386,7 +387,7 @@ func TestTheRPMsAreRootOwnedAndTheScriptsAreOurs(t *testing.T) {
 	rootOwnedNotWritable(t, cli)
 	scripts := run(t, "rpm", "-qp", "--scripts", srv)
 	for _, w := range []string{"systemd-sysusers port49.conf", "systemd-tmpfiles --create port49.conf", "systemctl daemon-reload",
-		"systemctl disable --now port49d.service port49-broker.service", "remove | 0"} {
+		"systemctl disable --now port49d.service port49-broker.service port49-inventory.service", "remove | 0"} {
 		if !strings.Contains(scripts, w) {
 			t.Errorf("the rpm scripts lack %q", w)
 		}

@@ -63,6 +63,19 @@ type KeyGroup struct {
 type Inventory struct {
 	Devices   []Device
 	KeyGroups []KeyGroup
+	// Withheld is the devices that the inventory service's source names and leaves out of Devices. It is never published.
+	Withheld []Withheld
+}
+
+// Withheld is a new device that is left out, because the source's token can't see a field of it, or because port49 couldn't check
+// whether it can: without the field, a deny that matches on it wouldn't apply.
+type Withheld struct {
+	Device Device
+	// Fields is what is missing, such as "platform", and Permissions what the token needs for that in Product.
+	Fields, Permissions []string
+	Product             string
+	// Cause is why port49 couldn't check, "" if the token can't see the fields.
+	Cause string
 }
 
 type Resolved struct {

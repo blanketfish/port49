@@ -32,14 +32,16 @@ All three deployments ([systemd](systemd/install.md), [containers](containers/in
 |---|---|---|---|---|
 | The etcd data of every cluster: the directory store, and each region's session store | The revocation marks, second factors, the links from principals to directory entries, and sessions. A snapshot holds the plaintext index (principal, device, username, certificate, `sid`): guard it as the store itself. | the hourly `port49-etcd-snapshot` timer, from an etcd host | each `etcd-N-data` volume | the `port49-etcd-snapshot` CronJob (`examples/backup-cronjob.yaml`) |
 | `broker.state_dir` of **every** broker: `marks.json`, `witness.json`, and `issuing-ca.pem` and `issuing-ca.key` when the broker issues certificates | `marks.json` puts back the revocations a restore lost. `witness.json` is how a broker tells a restore. The CA is the private key your devices trust: whoever reads the backup can issue certificates. | `/var/lib/port49-broker` | the `broker-state` volume | one PVC per broker replica, `state/` inside it |
-| port49d's accounting spool and `<accounting.spool_path>.restore.json` | `restore.json` is port49d's record of the store's last state, so a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
+| port49d's accounting spool and `<accounting.spool_path>.restore.json` | `restore.json` is port49d's record of the store's last state, so a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. Beside them are copies of the policy and the inventory file in use (`.last_policy.yaml`, `.last_inventory.yaml`) and `.last_run.json`. You don't need to restore these: port49d uses them only if the file on disk is one it refused, or to check the first inventory after a move to the inventory service. | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
 | On the memory store only: the directory holding `broker.revocations_file` | The broker runs inside port49d and keeps its state beside the revocations file: the marks, `enrollments.json` (the sealed enrollment store), the CRLs it verified, and `issuing-ca.pem` and `issuing-ca.key` (with `-next` or `-previous` copies during a CA rotation). Whoever reads the backup can issue certificates. On etcd the store keeps the marks and none of this applies. | the directory of `broker.revocations_file` | same | same |
 | The enrollment store of a `directory_password` verifier | Second factors. On etcd it is sealed records in the directory store; on the memory store it is `enrollments.json`, above. | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run `port49-broker export-enrollments --out FILE` from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
 
 Each etcd cluster has its own snapshot: the directory's, and each region's session etcd. The configuration,
 the policy and the secrets are not on this list: they are in your configuration management and your
-secrets manager. Two cautions:
+secrets manager. Three cautions:
 
+- **Protect port49d's spool directory like the policy file.** Whoever can write there as port49d's user can decide which policy port49d uses at its
+  next start. port49d doesn't use copies that another user owns or can write.
 - **A backup is only restorable while every key that sealed its records is kept.** Every record inside an
   etcd snapshot, a Velero backup or an enrollments export stays sealed under the `encryption:` key that was
   current when it was written. An enrollments export keeps each record's own seal and seals only its
