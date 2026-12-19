@@ -767,8 +767,12 @@ func run(parent context.Context, cfgPath string) error {
 	// alert "above 0 for three intervals" would resolve at the close while the
 	// store is still down (plan 7f, I-1; the shape of the key alarm's gauge).
 	hs := &healthState{}
+	// And so is whether etcd takes writes: the run after a close for writes
+	// reads 0 on its new registry and binds only after the write probes
+	// (decision 35; issue #227).
+	ws := &writeState{}
 	return runLoop(parent, func(again bool) error {
-		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs)
+		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs, ws)
 	}, startAgainEvery)
 }
 
@@ -824,7 +828,7 @@ func runLoop(parent context.Context, once func(again bool) error, every time.Dur
 // package comment gives. again says a store gone ended the run before.
 // authMarks and restored are the process's (run).
 func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again bool, ledger *crypt.Ledger,
-	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState) (err error) {
+	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState, ws *writeState) (err error) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return err
@@ -878,6 +882,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// the store (openStores' retry), so the alert holds through the whole
 	// outage and resolves only when the listeners open again (passes sets 0).
 	hs.bind(m)
+	ws.bind(m)
 	if cfg.Stores.Session.Backend == config.BackendEtcd {
 		tellFresh(dc.fresh, m)
 	}
@@ -1019,7 +1024,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// on the process's ledger, which denies a context another login wrote
 	// at a key (decision 35).
 	sts, err := openStores(ctx, cfg, keys, m, stderr, rd, again, func(e error) { cancelRun(e) }, ledger, alarm,
-		authMarks, dc)
+		authMarks, dc, ws)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil // stopped while waiting for the store: nothing was served, as coldCopies says
@@ -1030,6 +1035,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	defer sts.close()
 	if sts.health != nil {
 		sts.health.state = hs
+	}
+	if sts.writes != nil {
+		// A probe that gets no answer counts only while reads answer: a dark
+		// etcd closes on the health checks and their settings alone.
+		sts.writes.readsFailing = func() bool { return hs.count() > 0 }
 	}
 	if sts.follow != nil {
 		// The ledger follows the store from the start's scan at once, before
@@ -1411,6 +1421,20 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		}
 		fmt.Fprintf(stderr, "port49d: store: %d consecutive health checks passed\n", sts.health.openAfter)
 	}
+	// After a close for writes, or a start that found etcd taking none,
+	// TACACS+ binds only once write probes were accepted in a row: an alarm
+	// disarmed without room made comes back at the next write, and port49d
+	// must not open and close with it (decision 35; issue #227).
+	if sts.writes != nil && ws.isClosed() {
+		rd.set(ws.readyLine())
+		sts.writes.said = rd.set                         // another cause found while it waits
+		if err := sts.writes.accepted(ctx); err != nil { // it says the wait and its end itself
+			closeMetrics()
+			stopSpool()
+			<-spoolDone
+			return nil
+		}
+	}
 	var ln, tln net.Listener
 	closeListeners := func() {
 		if ln != nil {
@@ -1499,6 +1523,14 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		healthDone := make(chan struct{})
 		go func() { defer close(healthDone); sts.health.watch(hctx, func(e error) { cancelRun(e) }) }()
 		defer func() { stopHealth(); <-healthDone }()
+	}
+	if sts.writes != nil {
+		// And from the bind on, a session store that answers reads and takes
+		// no write ends the run as a store gone too (decision 35; issue #227).
+		wctx, stopWrites := context.WithCancel(ctx)
+		writesDone := make(chan struct{})
+		go func() { defer close(writesDone); sts.writes.watch(wctx, func(e error) { cancelRun(e) }) }()
+		defer func() { stopWrites(); <-writesDone }()
 	}
 
 	brokerErr := make(chan error, 1)
