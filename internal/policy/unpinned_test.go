@@ -40,17 +40,20 @@ func TestThePlatformSetNotice(t *testing.T) {
 	}{
 		{"four Junos devices", "", env(), []string{"names no platform_set", "set 1.0.0, the oldest",
 			"4 devices on juniper_junos are not sent", "permit and deny rules", "login class", "any attributes: in this policy",
-			". Do not add platform_set to a live policy yet: moving Junos devices already in use has not been measured, and the " +
-				"wrong order can lock people out. First try it apart from the live system, with its own broker and store, and " +
-				"one device: " + JunosSetPage},
+			". Do not just add platform_set to a live policy: the login classes on these devices have to change first. In the " +
+				"wrong order, people can be locked out or get more rights than before. The steps are here: " + JunosSetPage},
 			// No command to run: half the steps here could lock people out.
 			[]string{"changes nothing", "--write", "--classes", "port49 platform", "port49 policy"}},
 		{"one Junos device", "", one, []string{"1 device on juniper_junos is not sent"}, []string{"1 devices"}},
 		{"a platform based on Junos", "platforms:\n  srx_variant: {based_on: juniper_junos}\n", variant,
 			[]string{"1 device on srx_variant is not sent"}, []string{"juniper_junos"}},
+		// Set 1.4.0 adds config checks to arista_eos and cisco_iosxe and nothing else: no reply changes, and the operator is told
+		// what does.
 		{"no Junos device", "", only("arista_eos", "cisco_nxos", "cisco_iosxe"), []string{"set 1.0.0, the oldest",
-			"changes nothing for the devices you have now", add, "Junos settings even if you have no Junos device",
-			"port49 policy diff asks you to acknowledge them"}, []string{"not sent", "login class"}},
+			"changes no reply for the devices you have now. port49 devices check-config looks for more problems in their configuration",
+			add, "It lists every setting that changes, also for platforms you have no device on, and port49 policy diff asks you to acknowledge the ones marked gated"}, []string{"not sent", "login class", "changes nothing"}},
+		{"only a platform that is the same in both sets", "", only("cisco_nxos"), []string{"set 1.0.0, the oldest",
+			"changes nothing for the devices you have now", add}, []string{"check-config", "changes no reply", "not sent"}},
 		{"no device", "", only(), []string{"set 1.0.0, the oldest", add}, []string{"not sent", "devices you have now"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -280,5 +283,27 @@ func TestTheUnenforcedRulesReportIsPlain(t *testing.T) {
 	if newer := "platform set " + platform.DefaultSet + " sends them. Before you change it, read " + JunosSetPage; len(said) != 2 ||
 		!strings.Contains(said["juniper_junos"], newer) || strings.Contains(said["nokia_srlinux"], newer) {
 		t.Errorf("%q", said)
+	}
+}
+
+// What differs between two adapters is told apart by whether the config checks are all of it: a notice may say "no reply
+// changes" only then, and the decision is the adapters' own, not a platform's name.
+func TestADifferenceInOnlyTheConfigChecksIsSaidApart(t *testing.T) {
+	base := platform.Dialect{}
+	withChecks := platform.Dialect{ConfigChecks: []platform.ConfigCheck{{Match: "x"}}}
+	other := platform.Dialect{ConfigChecks: []platform.ConfigCheck{{Match: "x"}}, PrivilegeAttributes: []string{"a"}}
+	for _, c := range []struct {
+		name    string
+		was, is platform.Dialect
+		want    setChange
+	}{
+		{"the same", base, base, changeNone},
+		{"only the checks", base, withChecks, changeChecksOnly},
+		{"the checks and more", base, other, changeOther},
+		{"more without the checks", base, platform.Dialect{PrivilegeAttributes: []string{"a"}}, changeOther},
+	} {
+		if got := dialectChange(c.was, c.is); got != c.want {
+			t.Errorf("%s: dialectChange = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

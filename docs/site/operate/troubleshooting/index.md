@@ -98,6 +98,58 @@ The [failure matrix](failure-matrix.md#at-3am) says what each device does in eac
   back by itself.
 - Change the devices' AAA configuration. They already use their local login.
 
+### A login was refused with store_unavailable {#a-login-was-refused-with-store_unavailable}
+
+**You see:** a person says `port49 token` or `port49 ssh` refused a device at a certain time, with "port49 could not reach its store in time", or a `mint` line in the decision log with `verdict: deny` and `reason: store_unavailable`.
+
+**Check:** find the line for that time. It says which call failed and how it ended:
+
+```bash
+grep '"reason":"store_unavailable"' <your decision log> | grep '"event":"mint"'
+```
+
+Read `store_outcome` first. It is the same word as the `outcome` label of [port49_store_calls_total](../../reference/metrics.md), so you can look for the same word on the graph.
+
+**Cause and fix:**
+
+| `store_outcome` | What happened | What to do |
+|---|---|---|
+| `timeout` | etcd answered too slowly: the call hit `etcd.call_timeout`. | Look at etcd's disk latency and at `port49_store_call_seconds`. One of these in an otherwise healthy hour is a slow moment, and the person can try again. Raise `etcd.call_timeout` only once you know why the store is slow. |
+| `circuit_open` | port49 had stopped sending this kind of call, because several in a row failed. It did not send this one. | The failures before it are the cause. Read the broker's standard error for the line from when port49 stopped sending these calls: it names the cause. See [port49_store_circuit_open](../../reference/alerts.md#port49_store_circuit_open). |
+| `unavailable` | etcd said it cannot serve: no leader, or a member is gone. | Run `port49d store-status` and check the etcd members. See [when the session store is down](../stores.md#when-the-session-store-is-the-one-that-is-down). |
+| `refused` | etcd's access control refused port49's identity. This is configuration, not an outage. | Check the etcd role and the certificate or password port49 uses. |
+| `saturated` | Every slot for this kind of call was busy for as long as the call could wait, so port49 never sent it. | The store is slow or the load is high. Look at `port49_store_call_seconds` and at how many logins ran at once. |
+| `deadline_on_entry` | The request had already run out of time before this call began. | The store may be fine. Earlier steps used the time. Look at what else the request waited for. |
+| `deadline` | The request ran out of time while the call waited for etcd. | The same as `timeout`: etcd was slow. |
+| `canceled` | The person's client hung up first. | Check the client's own timeout. The store is not the cause. |
+| `feed_behind` | The store answered with a record this broker had not yet received through its change feed. | See `port49_store_fence_timeouts_total`. If it keeps climbing while etcd answers, the contexts feed is lagging. |
+| `error` | etcd answered, but not with something port49 could use: a record it can't read, or a request that was too large. | Run `port49d store-status`. If it keeps happening, the broker's standard error names the cause when port49 stops sending these calls. |
+
+`store_call` says what the broker was doing, so you know which kind of call it was:
+
+| `store_call` | What the broker was doing |
+|---|---|
+| `reserve_idempotency_key`, `hold_idempotency_key` | Taking or holding the request's `Idempotency-Key`, so that a retry cannot mint twice. |
+| `read_supersede_mark` | Reading whether an earlier login for this device was ended. |
+| `write_policy_blob` | Writing the compiled policy for the device. |
+| `count_unused_tokens` | Counting the tokens this person still has unused for the device. |
+| `write_token` | Writing the new token. |
+| `read_revocations`, `read_logouts` | Checking, before it mints, that the person's session or credential was not revoked or logged out. |
+| `record_oidc_owner` | Recording the person's session, so that a logout from the identity provider can find the token. |
+| `check_second_factor` | Checking, or asking for, a second factor. |
+| `confirm_no_revocation` | Checking, after it minted, that no revocation landed meanwhile. The tokens were not returned. |
+
+**`store_unavailable` with no `store_call`:** only a request for a token writes the two fields, and the sign-in checks it shares with other requests. On any other record they are never there, whatever the store did: with etcd down, the log is full of `redeem`, `authorize_*` and accounting refusals without them. Their absence there says nothing. On a `mint` record it means one of these:
+
+- The broker has just started, or its policy has just changed, and has not yet recorded what it serves. `port49_broker_mint_gate_closed` is 1. Wait: it ends by itself. See [port49_broker_mint_gate_closed](../../reference/alerts.md#port49_broker_mint_gate_closed). This is not a store fault.
+- The refusal came as the connection was made, before any request. The store may be the cause: this refusal is `store_unavailable` exactly when the store did not answer. Run `port49d store-status`.
+
+**`store_call` with no `store_outcome`:** the call failed, but port49 does not know how it ended: the error did not come through the store's guard. Run `port49d store-status`. If it keeps happening, the broker's standard error names the cause when port49 stops sending these calls.
+
+A mint that failed for a reason that is no store call is not `store_unavailable`. A stored user name that a token cannot carry is `identity_unmapped`, and the broker's standard error names the person, the device and the name: fix that entry in the directory. A failure inside the broker, such as a failed read of random bytes, is the item error `broker_error`, with the cause on the broker's standard error.
+
+The person's answer does not carry these two fields. They see only that port49 could not reach its store.
+
 ### Device break-glass does not work {#break-glass-does-not-work}
 
 **You see:** a device refuses a local account while port49 is failing. This is the device's own
@@ -113,7 +165,8 @@ The [failure matrix](failure-matrix.md#at-3am) says what each device does in eac
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
-| IOS XE, Junos with `authentication-order tacplus` alone, IOS XR | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
+| IOS XE, Junos with `authentication-order tacplus` alone | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) until port49d stops listening, whether port49d is healthy or answers `ERROR`. | Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds. |
 | IOS XE, IOS XR, just after port49d came back or failed over | The device answers locally for a while and sends port49 nothing. Break-glass works; a token login is refused. | Wait for the window to end (about a minute or less). |
 | Others | See the [failure matrix](failure-matrix.md) and the [device page](../../admin/devices/index.md). | |
 
@@ -121,7 +174,9 @@ The [failure matrix](failure-matrix.md#at-3am) says what each device does in eac
     While IOS XR answers locally, it accepts any local account's password, including one port49 denies. Keep
     only break-glass accounts local on XR.
 
-Keep a console or second path for IOS XE and IOS XR, and test break-glass on each platform before you need it.
+Keep a console or second path for IOS XE. On IOS XR the console
+[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, so know
+how to stop every port49d in its server list. Test break-glass on each platform before you need it.
 
 **Don't:**
 
@@ -129,7 +184,7 @@ Keep a console or second path for IOS XE and IOS XR, and test break-glass on eac
 - Leave local accounts on XR beyond break-glass ones.
 
 ??? info "Measured windows and sources"
-    - IOS XR over plain TCP: an authentication `ERROR` is final, and break-glass is refused until port49d stops
+    - IOS XR over plain TCP: after an `ERROR`, break-glass over SSH is refused until port49d stops
       listening ([L93](../../reference/lab-register.md#l93), closed).
     - IOS XE: 30 to 39 seconds over TCP
       ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)), and about
@@ -268,7 +323,7 @@ Each **You see** is the line as port49 writes it, with `<…>` for the part that
 | `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
 | `two verifiers of <iss> accept it, so neither does (decision 39)` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
 | `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
-| `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
+| `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
 
 ### Cached directory membership {#cached-directory-membership}
@@ -480,8 +535,9 @@ written by a group or by other users, because they could replace the file
 
 ### A directory outage past 24 hours {#a-directory-outage-past-24-hours}
 
-**You see:** `no_grants_matched` (or `identity_unmapped`) for people who held sessions, right after a broker
-restart or a policy reload, during or just after a long directory outage.
+**You see:** `identity_unmapped` (or `no_grants_matched`, if `broker.directory.grace` is shorter than 24 hours)
+for people who held sessions, right after a broker restart or a policy reload, during or just after a long
+directory outage.
 
 **It means:** a person's directory membership is stored for 24 hours from its last check
 (`broker.directory.grace` cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a

@@ -87,8 +87,8 @@ func (b *Broker) issuedLoggedOut(w http.ResponseWriter, r *http.Request, event, 
 	cancel()
 	switch {
 	case err != nil:
-		b.emit(decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny,
-			Reason: decision.StoreUnavailable, Principal: c.principal, Auth: c.auth()})
+		b.emit(withStoreCause(decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny,
+			Reason: decision.StoreUnavailable, Principal: c.principal, Auth: c.auth()}, decision.StoreCallReadLogouts, err))
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 			"the broker could not read the logouts in force, so it "+nothing+"; try again")
 		return true

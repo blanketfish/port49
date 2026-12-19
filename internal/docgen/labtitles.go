@@ -104,5 +104,8 @@ var labTitles = map[string]string{
 	"L94":  "Out-of-order replies on one connection",
 	"L95":  "IOS XR after a TLS idle close",
 	"L96":  "Break-glass and enable with no local fallback",
+	"L97":  "Console lines with no enable secret, and a partial paste",
+	"L98":  "The first paste onto a router with no AAA",
 	"L99":  "NetBox and Nautobot tenants, sites, VMs and view-only tokens",
+	"L101": "Moving Junos devices to a newer platform set",
 }

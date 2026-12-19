@@ -65,9 +65,16 @@ file, never an edit.
     === "Helm"
 
         The device keys Secret holds one entry per key version. Give each version its own name, such as `core_v1` and
-        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use. Recreate the
-        Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
-        ExternalSecret.
+        `core_v2`. The policy's `secret_ref` points at it. Never overwrite a version that is still in use.
+
+        Put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old keys too. Then make the new key there:
+
+        ```sh
+        port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+        ```
+
+        Recreate the Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
+        ExternalSecret. Then save `~/port49-secrets` again, and delete it here.
 
 2. Edit the policy: the new version becomes `current`, the old one moves to `accept` with a `retire_after` date. Run
    `port49 policy test` and `port49 policy diff` in CI. `policy test` refuses a `secret_ref` outside
@@ -151,12 +158,17 @@ two or more devices, such as `A or B (set to TLS in the inventory)`. Check each 
 The mark stays while you pass the old logs, because a login over TLS uses no key. To check a device, look in the decision
 log for a login on it with `device.transport: tls`. When each marked device has one, you can retire the key.
 
+A device listed under `refused by port49d` can't be logged in to through port49 until you fix the reason shown beside it,
+for example that no key group matches it, or that it is [quarantined](inventory.md#quarantine). A new key alone doesn't help. Fix the reason first, then run the report again.
+The key it used last still counts as in use. One marked `(never seen in the log)` may still have the old key too.
+
 If the report says a line or a file could not be read, don't retire a key on it: a login it didn't count may have used
 the old one. A live log's last line is often half written, so run the report again first.
 
 For a large fleet, add `--list`. It prints only the devices to log in to once, one name a line, for a script to read:
 those never seen in the logs, and those that may have sent a record the report can't place. A device known to be on the
-old version is not among them, since it needs the new key first. So an empty list doesn't mean the rotation is done.
+old version is not among them, since it needs the new key first. One that port49d refuses is not either, because a login can't work there; a
+note on stderr counts them. So an empty list doesn't mean the rotation is done.
 
 ??? info "When the report can't tell which device a record is from"
     The log hides part of a name that looks like it holds a secret, so two names can read the same, and a renamed device
@@ -248,12 +260,93 @@ The order cannot change:
 
 === "Helm"
 
-    The Secret holds each key as its own file, and `encryption.key` and `encryption.previous.key` name them. For step 1,
-    add `encryption-e2` to the Secret (32 bytes, `--from-file`, never a literal), keep the old `encryption.key`, and
-    upgrade with `--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2`. For step 2, upgrade with
-    `--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=<old id>
-    --set encryption.previous.key=encryption.key`. For step 3, remove `encryption.previous` and the old file. The chart
-    refuses a `previous` with no file, the same id, or the same file as `current`.
+    The Secret holds each key as its own file. The names below are those of the first rotation: `c1` in `encryption.key` is
+    the old key, and `e2` in `encryption-e2` the new one. If you have rotated before, yours differ, and this shows them:
+
+    ```sh
+    helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
+    ```
+
+    **Step 1.** Put `~/port49-secrets` from the install back from where you saved it, and make the new key there:
+
+    ```sh
+    port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    ```
+
+    Add it to the Secret. This changes nothing else in the Secret. If `kubectl apply` or another tool writes the Secret, add
+    the file there instead, or that tool takes it out again.
+
+    ```sh
+    kubectl -n port49 create secret generic port49-encryption --dry-run=client -o json \
+      --from-file=encryption-e2="$HOME/port49-secrets/encryption-e2.key" \
+      | kubectl -n port49 patch secret port49-encryption --patch-file /dev/stdin
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    Both `encryption.key` and `encryption-e2` must be listed, with 32 bytes each. If not, don't upgrade: the pods don't start
+    while their config names a file that isn't there.
+
+    Save `~/port49-secrets` again, and delete it here. Then upgrade, and wait for the pods:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    `helm upgrade` returns before the pods have restarted. Go on only when both `rollout status` commands say that the rollout
+    is complete, in every region.
+
+    **Step 2.** The two keys change places:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.id=e2 --set encryption.key=encryption-e2 \
+      --set encryption.previous.id=c1 --set encryption.previous.key=encryption.key
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    The chart refuses a `previous` with no file, the same id, or the same file as `current`.
+
+    **Step 3.** After [the waits](#before-step-3), empty both values. Nothing follows the `=`:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set encryption.previous.id= --set encryption.previous.key=
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    !!! warning "Don't use `--set encryption.previous=null`"
+        With `--reuse-values` that upgrade succeeds and keeps the old key, with no warning.
+
+    Check that port49 no longer uses the old key:
+
+    ```sh
+    kubectl -n port49 get configmap port49-port49d port49-broker -o yaml | grep /etc/port49/secrets/
+    ```
+
+    This prints one line for port49d and one for the broker. Both name the new file, `encryption-e2`. If you see
+    `encryption.key` as well, the old key is still `previous`: run the upgrade of step 3 again.
+
+    Only then remove the old file from the Secret. If `kubectl apply` or another tool writes the Secret, remove the file there
+    instead.
+
+    ```sh
+    kubectl -n port49 patch secret port49-encryption --type=json \
+      -p '[{"op": "remove", "path": "/data/encryption.key"}]'
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    `describe` lists the names and sizes of the files, never their contents. `encryption.key` must be gone and
+    `encryption-e2` must be there. Don't roll back to an earlier Helm revision after this, or put the old file back first:
+    that revision names it.
+
+    If you upgrade with a values file of your own, make the same changes in it at each step, or the next upgrade brings the
+    old key back. Keep your saved copy of the old key:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
 the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 
@@ -226,6 +227,61 @@ func TestRedactRefusesASequenceGap(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "gap") {
 		t.Errorf("the error must say what it refused, got: %v", err)
+	}
+}
+
+// reorderedLogins is two logins on one connection, the second one's segment first. Its sequence number is the higher
+// one; the first login's segment, with the lower one, arrives after it. Whatever the first segment held was never
+// framed, so nothing would have overwritten it.
+func reorderedLogins(withSyn bool, syn uint32) []byte {
+	s := newSynth()
+	c1 := wire.AuthenContinue{UserMsg: []byte(synthToken)}
+	c2 := wire.AuthenContinue{UserMsg: []byte(synthToken2)}
+	p1 := tacacs(0x71111111, wire.TypeAuthen, 3, c1.Encode())
+	p2 := tacacs(0x72222222, wire.TypeAuthen, 3, c2.Encode())
+	if withSyn {
+		s.segment(synthDevice, synthServer, 50008, Port, syn, flagSYN, nil, false)
+	}
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1+uint32(len(p1)), flagACK, p2, false)
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1, flagACK, p1, false)
+	return s.buf
+}
+
+// TestRedactRefusesASegmentBeforeTheStreamsStart: the first segment seen used to become the start of the stream, so
+// an earlier one that arrived later got a negative offset, was never framed or patched, and Verify passed with the
+// password still in the output. It is a gap, with the SYN seen or not, and across a sequence-number wrap.
+func TestRedactRefusesASegmentBeforeTheStreamsStart(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		syn  bool
+		seq  uint32
+	}{{"with a SYN", true, 1000}, {"without a SYN", false, 1000}, {"with a SYN, near the wrap", true, 0xFFFFFFF0}, {"without a SYN, near the wrap", false, 0xFFFFFFF0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := reorderedLogins(tc.syn, tc.seq)
+			_, _, err := Redact(in, synthOptions())
+			if err == nil || !strings.Contains(err.Error(), "gap") {
+				t.Fatalf("Redact must refuse the capture and say why, got: %v", err)
+			}
+			if _, err := AuditEvidence(in, Options{Key: synthKey}); err == nil || !strings.Contains(err.Error(), "gap") {
+				t.Fatalf("AuditEvidence must refuse the capture too, so a committed file cannot hide one, got: %v", err)
+			}
+		})
+	}
+}
+
+// TestRedactAcceptsInOrderSegmentsAcrossASequenceWrap: the check above must not refuse a stream whose numbers wrap.
+func TestRedactAcceptsInOrderSegmentsAcrossASequenceWrap(t *testing.T) {
+	s := newSynth()
+	c1 := wire.AuthenContinue{UserMsg: []byte(synthToken)}
+	c2 := wire.AuthenContinue{UserMsg: []byte(synthToken2)}
+	p1 := tacacs(0x71111111, wire.TypeAuthen, 3, c1.Encode())
+	p2 := tacacs(0x72222222, wire.TypeAuthen, 3, c2.Encode())
+	syn := uint32(0xFFFFFFF0)
+	s.segment(synthDevice, synthServer, 50008, Port, syn, flagSYN, nil, false)
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1, flagACK, p1, false)
+	s.segment(synthDevice, synthServer, 50008, Port, syn+1+uint32(len(p1)), flagACK, p2, false)
+	if _, _, err := Redact(s.buf, synthOptions()); err != nil {
+		t.Fatalf("an in-order stream across the wrap was refused: %v", err)
 	}
 }
 
@@ -485,5 +541,227 @@ func TestVerifyRerunsTheTLSOpenCheck(t *testing.T) {
 	s.segment(synthDevice, synthServer, 50201, TLSPort, 1001, flagACK, []byte{0xc0, 0x01, 0x01, 0x00, 0x00}, false)
 	if err := Verify(s.buf, s.buf, synthOptions()); err == nil {
 		t.Error("Verify accepted an output with non-TLS data on port 300")
+	}
+}
+
+// A console login names its user in a CONTINUE (the START carries none). That
+// name is in a credential field, and the same name then appears in the
+// authorization and accounting user fields: Verify must not read that as a
+// credential that leaked.
+func TestVerifyAcceptsAUsernameThatAnswersGetUser(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	authorization(s, 50002, 0x22222222, labcreds.BreakglassUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(s.buf, out, opt); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The allowance is the pair "answers a GETUSER" and "is a listed lab name". A
+// random secret typed at the username prompt, and carried into a user field,
+// is still a leak.
+func TestVerifyStillRefusesASecretInAGetUserAnswer(t *testing.T) {
+	s := newSynth()
+	secret := "rnd-" + strings.Repeat("q7", 6)
+	getUserLogin(s, 50001, 0x11111111, secret, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, secret, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a non-listed value in a GETUSER answer was accepted: %v", err)
+	}
+}
+
+// A listed name typed at a PASSWORD prompt is a password, whatever it looks
+// like, and stays in the carried set.
+func TestVerifyStillRefusesAListedNameTypedAtAPasswordPrompt(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetPass, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a listed name after a GETPASS was accepted: %v", err)
+	}
+}
+
+// A registered secret is never exempt, even if it equals a name on the list.
+func TestVerifyNeverExemptsARegisteredSecret(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	opt.Secrets = append(opt.Secrets, labcreds.BreakglassUser)
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil {
+		t.Fatal("a registered secret that equals a lab name was accepted")
+	}
+}
+
+// The name answers a GETUSER in one session and is typed at a password prompt in another: the second use is a
+// credential, the same bytes are then carried everywhere, and the file does not verify.
+func TestVerifyRefusesAListedNameTypedAtBothPrompts(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	getUserLogin(s, 50002, 0x22222222, "someone-else", labcreds.BreakglassUser, wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a name typed at a password prompt in another session was accepted: %v", err)
+	}
+}
+
+// With no GETUSER reply in the capture there is nothing to show the value was a name: no allowance.
+func TestVerifyGivesNoAllowanceWithoutTheGetUserReply(t *testing.T) {
+	s := newSynth()
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	s.exchange(50001, [][]byte{
+		tacacs(0x11111111, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(0x11111111, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(labcreds.BreakglassUser)}).Encode()),
+	}, []bool{true, true}, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("a name with no GETUSER reply in the capture was accepted: %v", err)
+	}
+}
+
+// Two replies on the CONTINUE's own connection claim the same session and sequence: which one it answers is not
+// known, so there is no allowance. (The same pair on two connections is not ambiguous: each answers its own.)
+func TestVerifyGivesNoAllowanceWhenTheReplyIsAmbiguous(t *testing.T) {
+	s := newSynth()
+	const sid = 0x11111111
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	connection(s, 50001, 1000, [][]byte{
+		tacacs(sid, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, (&wire.AuthenReply{Status: wire.AuthenStatusGetUser, ServerMsg: []byte("Username: ")}).Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, (&wire.AuthenReply{Status: wire.AuthenStatusGetUser, ServerMsg: []byte("Login: ")}).Encode()),
+		tacacs(sid, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(labcreds.BreakglassUser)}).Encode()),
+	}, []bool{true, false, false, true})
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err == nil || !strings.Contains(err.Error(), "carried") {
+		t.Fatalf("an ambiguous reply was accepted: %v", err)
+	}
+}
+
+// connection writes one TCP connection with its own sequence numbers, so a port can be used twice.
+func connection(s *synth, port uint16, isn uint32, pkts [][]byte, fromDevice []bool) {
+	s.segment(synthDevice, synthServer, port, Port, isn, flagSYN, nil, false)
+	s.segment(synthServer, synthDevice, Port, port, isn+5000, flagSYN|flagACK, nil, false)
+	dseq, sseq := isn+1, isn+5001
+	for i, p := range pkts {
+		if fromDevice[i] {
+			s.segment(synthDevice, synthServer, port, Port, dseq, flagACK, p, false)
+			dseq += uint32(len(p))
+		} else {
+			s.segment(synthServer, synthDevice, Port, port, sseq, flagACK, p, false)
+			sseq += uint32(len(p))
+		}
+	}
+}
+
+// A GETUSER reply on one connection does not vouch for a CONTINUE with the same session id on another: no allowance.
+// The second case reuses the first connection's port, so the same two addresses and ports appear twice.
+func TestVerifyGivesNoAllowanceWhenTheReplyIsOnAnotherConnection(t *testing.T) {
+	start := wire.AuthenStart{
+		Action: wire.AuthenActionLogin, PrivLvl: 1, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("tty1"), RemAddr: []byte("async"),
+	}
+	const sid = 0x11111111
+	first := [][]byte{
+		tacacs(sid, wire.TypeAuthen, 1, start.Encode()),
+		tacacs(sid, wire.TypeAuthen, 2, (&wire.AuthenReply{Status: wire.AuthenStatusGetUser, ServerMsg: []byte("Username: ")}).Encode()),
+	}
+	cont := [][]byte{tacacs(sid, wire.TypeAuthen, 3, (&wire.AuthenContinue{UserMsg: []byte(labcreds.BreakglassUser)}).Encode())}
+	for _, tc := range []struct {
+		name  string
+		port2 uint16
+	}{{"another port", 50002}, {"the same port, reused", 50001}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newSynth()
+			connection(s, 50001, 1000, first, []bool{true, false})
+			connection(s, tc.port2, 70000, cont, []bool{true})
+			accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+			opt := synthOptions()
+			out, _, err := Redact(s.buf, opt)
+			if err == nil {
+				err = Verify(s.buf, out, opt)
+			}
+			if err == nil || !strings.Contains(err.Error(), "carried") {
+				t.Fatalf("a GETUSER reply on another connection vouched for a name: %v", err)
+			}
+		})
+	}
+	// The same two packets on one connection are the allowed case.
+	s := newSynth()
+	connection(s, 50001, 1000, append(slices.Clone(first), cont...), []bool{true, false, true})
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, _, err := Redact(s.buf, opt)
+	if err == nil {
+		err = Verify(s.buf, out, opt)
+	}
+	if err != nil {
+		t.Fatalf("the same exchange on one connection was refused: %v", err)
+	}
+}
+
+// Every use of the allowance is counted, so a log shows it; the count is in the evidence line and holds no value.
+func TestVerifyCountsTheUsernameAnswersItAllows(t *testing.T) {
+	s := newSynth()
+	getUserLogin(s, 50001, 0x11111111, labcreds.BreakglassUser, "wrong-run-secret-1", wire.AuthenStatusGetUser, false)
+	getUserLogin(s, 50002, 0x22222222, labcreds.BreakglassUser, "wrong-run-secret-2", wire.AuthenStatusGetUser, false)
+	accounting(s, 50003, 0x33333333, labcreds.BreakglassUser, false)
+	opt := synthOptions()
+	out, st, err := Redact(s.buf, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := VerifyCounted(s.buf, out, opt)
+	if err != nil || n != 2 {
+		t.Fatalf("allowed %d, err %v; want 2 and none", n, err)
+	}
+	st.UsernameAnswersAllowed = n
+	line := st.String()
+	if !strings.Contains(line, "2 username answers allowed") || strings.Contains(line, labcreds.BreakglassUser) {
+		t.Fatalf("evidence line: %q", line)
+	}
+	st.UsernameAnswersAllowed = 0
+	if strings.Contains(st.String(), "username answers") {
+		t.Fatalf("an unused allowance is not printed: %q", st.String())
 	}
 }

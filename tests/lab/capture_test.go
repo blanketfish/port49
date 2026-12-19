@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -73,9 +75,7 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 	pidPath := abs + ".pid"
 	os.Remove(pidPath)
 	os.Remove(abs)
-	script := fmt.Sprintf("echo $$ > %s; exec tcpdump --immediate-mode -i any -U -n -s 0 -w %s %s",
-		shellQuote(pidPath), shellQuote(abs), shellQuote(filter))
-	cmd := exec.Command("sudo", "-n", "sh", "-c", script)
+	cmd := exec.Command("sudo", "-n", "sh", "-c", tcpdumpCommand(pidPath, abs, filter))
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	if err := cmd.Start(); err != nil {
@@ -126,6 +126,17 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 			return
 		}
 		t.Logf("capture %s: %d packets, %d of them between the device and port49d", abs, total, device)
+		select {
+		case <-done: // only then is errBuf whole
+			if n, said := droppedPackets(errBuf.String()); !said {
+				t.Logf("tcpdump did not say whether packets are missing from %s", abs)
+			} else if n == 0 {
+				t.Logf("tcpdump dropped no packets from %s", abs)
+			} else {
+				t.Logf("WARNING: %d packets are missing from %s: tcpdump was too slow for its buffer. The redactor refuses the file if a stream has a gap", n, abs)
+			}
+		default:
+		}
 		if device == 0 {
 			t.Logf("WARNING: the capture %s holds no TACACS packet to or from %s; tcpdump said: %s",
 				abs, labSubnet, errBuf.String())
@@ -133,15 +144,41 @@ func (l *lab) captureWith(t *testing.T, abs, filter string) func() {
 	}
 }
 
+// tcpdumpCommand is the shell line that captures filter into abs.
+//
+// In immediate mode libpcap keeps waiting packets in slots of one snaplen each,
+// and on `-i any` it doesn't shrink them to the MTU (pcap-linux.c, TPACKET_V2).
+// With `-s 0`, 262144 bytes, the default buffer of 2 MiB holds 8 packets, and a
+// burst can lose the rest. These sizes hold about 1000: no IP packet is longer
+// than 65535 bytes, the cooked header adds 20, and the buffer is 64 MiB. The
+// redactor refuses a packet that was cut short.
+func tcpdumpCommand(pidPath, abs, filter string) string {
+	return fmt.Sprintf("echo $$ > %s; exec tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w %s %s",
+		shellQuote(pidPath), shellQuote(abs), shellQuote(filter))
+}
+
+var droppedByKernel = regexp.MustCompile(`(?m)^(\d+) packets? dropped by kernel`)
+
+// droppedPackets is how many packets tcpdump says it lost, and whether it said so.
+func droppedPackets(stderr string) (n int, said bool) {
+	m := droppedByKernel.FindStringSubmatch(stderr)
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(m[1])
+	return n, err == nil
+}
+
 // flushCapture makes tcpdump prove it has written everything the test produced,
 // by sending a probe and waiting for it to reach the file. Packets are written
 // in the order they arrive, so a probe that is on disk means every earlier
 // packet is too. It is called both before the capture is stopped and before a
-// results note quotes the capture, and is safe to call repeatedly.
-func (l *lab) flushCapture(t *testing.T) {
+// results note quotes the capture, and is safe to call repeatedly. It says whether the file grew after the probe; most callers
+// ignore that, a caller that counts from the file does not (a file that did not grow may be short).
+func (l *lab) flushCapture(t *testing.T) bool {
 	t.Helper()
 	if l.capAbs == "" {
-		return
+		return false
 	}
 	before := pcapSize(l.capAbs)
 	deadline := time.Now().Add(15 * time.Second)
@@ -151,12 +188,13 @@ func (l *lab) flushCapture(t *testing.T) {
 			if pcapSize(l.capAbs) > before {
 				// A short settle: the probe's own RST follows its SYN.
 				time.Sleep(200 * time.Millisecond)
-				return
+				return true
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
 	}
 	t.Logf("WARNING: the capture %s did not grow when probed, so its tail may be short", l.capAbs)
+	return false
 }
 
 // waitCaptureLive blocks until a probe packet has reached the capture file,

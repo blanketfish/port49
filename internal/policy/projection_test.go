@@ -720,7 +720,7 @@ func TestProjectionFindingsNeverPrintASecret(t *testing.T) {
 		for _, f := range p.Lint(noon) {
 			if strings.HasPrefix(f.Kind, "projection") {
 				all = append(all, f.Message)
-				secretRule = secretRule || strings.Contains(f.Message, `(secret_rule): role "r" has a rule`)
+				secretRule = secretRule || strings.Contains(f.Message, `(secret_rule): port49 takes a rule of role "r" for one with a secret`)
 			}
 		}
 		for _, line := range []string{"", "show version", secret} {
@@ -1291,7 +1291,7 @@ func TestAGluedCredentialIsASecretRuleWhateverTheSeparator(t *testing.T) {
 			secretRule := false
 			for _, f := range p.Lint(noon) {
 				all = append(all, f.Message)
-				secretRule = secretRule || strings.Contains(f.Message, `(secret_rule): role "r" has a rule`)
+				secretRule = secretRule || strings.Contains(f.Message, `(secret_rule): port49 takes a rule of role "r" for one with a secret`)
 			}
 			for _, line := range []string{"", "show version", rule} {
 				e, err := p.Explain("s", "", "srx-fw-04", line, noon)

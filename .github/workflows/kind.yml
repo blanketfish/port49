@@ -19,7 +19,7 @@ jobs:
   smoke:
     name: kind-smoke
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       PORT49_SMOKE_ON_KEY_HOST: "1"
     permissions: {contents: read}

@@ -238,6 +238,8 @@ func Pages(root string) (map[string]string, error) {
 			return nil, err
 		}
 	}
+	out[refusalsSnippet] = RefusalsSnippet()
+	out[pythonRefusals] = PythonRefusals()
 	mk, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
 	if err != nil {
 		return nil, err

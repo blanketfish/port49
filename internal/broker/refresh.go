@@ -1377,6 +1377,16 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 		rec.Policy.Grants = res.Grants
 	}
 	switch {
+	case errors.Is(err, policy.ErrNoUsername),
+		errors.Is(err, policy.ErrNoGrants) && m.Directory && m.Username == "":
+		// The directory gives this principal no username (none stored, or its
+		// entry refused): the context is revoked (spec §2, decision 38). Such a
+		// member has no groups either, so a grant not found says nothing of
+		// the policy, and the record names the directory's answer. No caller
+		// reads it, so it may differ from what a mint answers there.
+		rec.Policy.Grants = nil
+		rec.Verdict, rec.Reason = decision.VerdictDeny, decision.IdentityUnmapped
+		return refreshStep{revoke: true, rec: rec, outcome: "revoked"}
 	case errors.Is(err, policy.ErrNoGrants):
 		return revoke()
 	case errors.Is(err, policy.ErrDeviceQuarantined):
@@ -1386,13 +1396,6 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 		// Not live (spec §5.7, device_unknown): the device cannot reach
 		// port49d, so the context is revoked as for a removed device.
 		rec.Verdict, rec.Reason = decision.VerdictDeny, decision.DeviceUnknown
-		return refreshStep{revoke: true, rec: rec, outcome: "revoked"}
-	case errors.Is(err, policy.ErrNoUsername):
-		// The directory gave this principal no username (none stored, or the
-		// membership is refused or past grace): the context is revoked, as a
-		// mint would refuse it (spec §2, decision 38).
-		rec.Policy.Grants = nil
-		rec.Verdict, rec.Reason = decision.VerdictDeny, decision.IdentityUnmapped
 		return refreshStep{revoke: true, rec: rec, outcome: "revoked"}
 	case errors.Is(err, policy.ErrCompositionRefused):
 		b.logf("broker: refresh: %v; revoking the context (ctx_id %s)", err, c.CtxID)

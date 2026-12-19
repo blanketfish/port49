@@ -426,14 +426,16 @@ func TestAKilledRunLeavesNoContainerOrNetwork(t *testing.T) {
 	if err := yaml.Unmarshal(wf, &doc); err != nil {
 		t.Fatal(err)
 	}
-	found := false
-	for _, s := range doc.Jobs["smoke"].Steps {
-		if s.If == "always()" && strings.Contains(s.Run, "docker rm -f port49systemd") && strings.Contains(s.Run, "docker network rm port49systemd") {
-			found = true
+	for _, job := range []string{"smoke", "smoke-arm64"} {
+		found := false
+		for _, s := range doc.Jobs[job].Steps {
+			if s.If == "always()" && strings.Contains(s.Run, "docker rm -f port49systemd") && strings.Contains(s.Run, "docker network rm port49systemd") {
+				found = true
+			}
 		}
-	}
-	if !found {
-		t.Error("the workflow has no always() step that removes the container and the network")
+		if !found {
+			t.Errorf("the workflow's %s job has no always() step that removes the container and the network", job)
+		}
 	}
 }
 
@@ -586,7 +588,7 @@ func TestTheKeyHostEscapeIsOnlyOnHostedRunners(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no workflow files found under .github: %v", err)
 	}
-	hosted := regexp.MustCompile(`^ubuntu-(latest|[0-9]+\.[0-9]+)$`)
+	hosted := regexp.MustCompile(`^ubuntu-(latest|[0-9]+\.[0-9]+(-arm)?)$`)
 	set := 0
 	for _, f := range files {
 		b, err := os.ReadFile(f)
@@ -631,8 +633,10 @@ func TestTheKeyHostEscapeIsOnlyOnHostedRunners(t *testing.T) {
 	if err := yaml.Unmarshal(b, &sm); err != nil {
 		t.Fatal(err)
 	}
-	if sm.Jobs["smoke"].Env[kindKeyHost] != "1" {
-		t.Error("the systemd smoke job does not set the override, so it would refuse on a hosted runner with a vTPM")
+	for _, job := range []string{"smoke", "smoke-arm64"} {
+		if sm.Jobs[job].Env[kindKeyHost] != "1" {
+			t.Errorf("the systemd %s job does not set the override, so it would refuse on a hosted runner with a vTPM", job)
+		}
 	}
 	if set == 0 {
 		t.Error("no workflow job sets the override")

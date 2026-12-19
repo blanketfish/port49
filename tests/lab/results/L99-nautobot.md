@@ -16,6 +16,9 @@
 - **Second run, for limited permissions:** `run.sh nautobot-1.6 limits`, `run.sh nautobot-2 limits` and `run.sh
   nautobot-3 limits` at 01ae02c3, each with exit 0 and an empty `look-at.json`. Recordings: `tests/lab/sot/limits/<stack>/`.
   They replace those of 57013083. The statuses and counts are the same, and two reads of virtual machines by tag are new.
+- **Third run, for one virtual machine by its id, measured 2026-12-19:** `run.sh nautobot-1.6 places`, `run.sh nautobot-2
+  places` and `run.sh nautobot-3 places` at ec4081ea, each with exit 0 and an empty `look-at.json`. Recordings:
+  `tests/lab/sot/places/<stack>/`.
 - **Credentials:** every password and token was random per run, the view-only one included. `run.sh` found none of them in
   a recording.
 - **Status:** L99 closed — measured 2026-12-18 (spec §15, row L99)
@@ -130,6 +133,19 @@ first read with every permission and the last, in `last_updated` alone, on all f
 within 6 ms, about 5 seconds after the seed made a custom field. Nautobot 1.6.32 starts a background job when a custom field is
 made, which saves every object the field is for (`provision_field` in its `extras/tasks.py`). So the seed caused it, and reading
 doesn't. The script has left a `last_updated` that moved out of its comparison since then.
+
+## Observation: one virtual machine by its id
+
+GraphQL's `virtual_machine(id: "<uuid>")` gives one virtual machine with the fields of the list. Hidden ones are `null` or
+empty on 2.4.43 and 3.2.6, and 1.6.32 hides none of them. One that is gone and one that the token may not view give the same
+answer on all three: status 200, `{"data": {"virtual_machine": null}}` and no error.
+
+Over REST, `/api/virtualization/virtual-machines/<uuid>/` is 404 for one that is gone or that a limit hides, and 403 without
+the permission.
+
+Hiding the platform, role, tenant, place, cluster or addresses of virtual machines changes no REST count of virtual machines
+with that field empty. Without `virtualization.cluster` the count of clusters without a place is 403 (`site` on 1.6.32,
+`location` on 2.4.43 and 3.2.6). port49 doesn't ask for that one.
 
 ### Not observed
 
