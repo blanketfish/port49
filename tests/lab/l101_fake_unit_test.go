@@ -637,3 +637,39 @@ func TestL101FakeAClosedSessionIsSaidOnce(t *testing.T) {
 		t.Errorf("read after it was closed:\n%s", strings.Join(r.openRows, "\n"))
 	}
 }
+
+// A short or stopped run names every step it has no reading for.
+func TestL101FakeTheNoteNamesWhatWasNotRun(t *testing.T) {
+	r, _ := newL101Fake(t)
+	l101Walk(r, true)
+	if _, text := r.noteText(); !strings.Contains(text, "**This was a short run. Not run: B2c, W2a, T1s, B3c, B3d, W2, T2, T2s, T3, T5, T5n, T4, T6, R2.**") {
+		t.Errorf("the short run:\n%s", text)
+	}
+	r, _ = newL101Fake(t)
+	l101Walk(r, false)
+	if _, text := r.noteText(); strings.Contains(text, "Not run") || strings.Contains(text, "short run") {
+		t.Errorf("the full run:\n%s", text)
+	}
+	r, j := newL101Fake(t)
+	j.refuseConfirmed = true
+	l101Walk(r, false)
+	if _, text := r.noteText(); !strings.Contains(text, "The run stopped at B2c: ") || !strings.Contains(text, "**Not run: B2c, B2, B3, ") {
+		t.Errorf("the stopped run:\n%s", text)
+	}
+}
+
+// The evidence has each record once, under the person's own name.
+func TestL101FakeEvidenceHoldsEachRecordOnce(t *testing.T) {
+	r, j := newL101Fake(t)
+	l101Walk(r, true)
+	got, err := l101Evidence(r.l.recordsSince(0), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(got), `"event":"redeem"`); n != j.sshLogins || n == 0 {
+		t.Errorf("%d accepted tokens, %d logins", n, j.sshLogins)
+	}
+	if strings.Contains(string(got), "{user}") || !strings.Contains(string(got), l101Admin) || !strings.Contains(string(got), l101RO) {
+		t.Errorf("%s", got)
+	}
+}

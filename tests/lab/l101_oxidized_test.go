@@ -4,7 +4,6 @@ package lab
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,11 +25,27 @@ func (r *l101Run) oxidized() {
 	stop := r.l.capture(r.t, name)
 	defer stop()
 	x := &l49Run{t: r.t, l: r.l}
+	inCell, measured := "", 0
+	// Also where a cell ends the test: the cells before it are worth their note.
+	defer func() {
+		if measured == 0 {
+			return
+		}
+		if inCell != "" {
+			x.say("- **The run stopped in %s**, which was not measured, and neither was any cell after it.", inCell)
+		}
+		x.say("- **No token in Oxidized's log**:")
+		for _, ln := range x.logs {
+			x.say("  - %s", ln)
+		}
+		x.writeNote(r.t, "L101", fmt.Sprintf("%s-%s", name, r.l.p.name), l101OxClaim, r.l.captureLine(r.t))
+	}()
 
 	var base, model string
 	// backup runs one cell on a stack of its own and returns the configuration
 	// Oxidized stored, "" where its run did not succeed.
 	backup := func(id, what, state, platform, device, useModel string) (cfg, fault string) {
+		inCell = id
 		r.t.Run(strings.ToLower(id), func(t *testing.T) {
 			r.guard()
 			if err := r.device(device); err != nil {
@@ -45,6 +60,8 @@ func (r *l101Run) oxidized() {
 				return err
 			}}
 			o := x.startStack(t, true, strings.ToLower(id))
+			// finish takes these too, but a cell that ends the test doesn't reach it, and the note is checked for them.
+			defer func() { x.secrets = append(x.secrets, o.secrets...) }()
 			if model == "" {
 				path, err := o.execIn(1, "sh", "-c", "find / -path '*/oxidized/model/junos.rb' 2>/dev/null | head -1")
 				if err == nil && path != "" {
@@ -95,6 +112,8 @@ func (r *l101Run) oxidized() {
 		if r.t.Failed() {
 			r.t.FailNow()
 		}
+		inCell = ""
+		measured++
 		return cfg, fault
 	}
 
@@ -112,9 +131,4 @@ func (r *l101Run) oxidized() {
 	} else {
 		x.say("- **O2 and O3** weren't run: they are ways around a backup that lacks something.")
 	}
-	x.say("- **No token in Oxidized's log**:")
-	for _, ln := range x.logs {
-		x.say("  - %s", ln)
-	}
-	x.writeNote(r.t, "L101", fmt.Sprintf("%s-%s", name, filepath.Base(r.l.p.name)), l101OxClaim, r.l.captureLine(r.t))
 }

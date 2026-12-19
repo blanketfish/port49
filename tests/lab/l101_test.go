@@ -30,6 +30,7 @@ type l101Run struct {
 	got                       map[string][2]string
 	rows, openRows, bgRows    []string
 	facts                     []string
+	short                     bool
 	stoppedAt                 string // the step the run is in or stopped at, "" after the last
 
 	// What reaches outside the test: the host, port49d, the broker and the device. A fake replaces these.
@@ -153,6 +154,7 @@ func (r *l101Run) run() {
 // measure walks the steps and then calls finish, also where a step ends the
 // test: the readings so far are worth their note.
 func (r *l101Run) measure(short bool, finish func()) {
+	r.short = short
 	defer finish()
 	defer r.closeOpen()
 	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
@@ -670,19 +672,51 @@ func (r *l101Run) closeOpen() {
 }
 
 func (r *l101Run) note() {
-	recs := r.l.recordsSince(r.start)
-	var lines []string
-	for _, user := range []string{l101Admin, l101RO} {
-		kept, err := qualRecords(recs, user, r.secrets)
+	records, err := l101Evidence(r.l.recordsSince(r.start), r.secrets)
+	if err != nil {
+		r.t.Fatalf("INVALID: %v", err)
+	}
+	files := map[string][]byte{"decisions.jsonl": records}
+	claim, text := r.noteText()
+	secrets := append([]string{breakglassPassword, labcreds.Key}, r.secrets...)
+	dir := filepath.Join(root, "tests", "lab", "evidence", r.entry()+"-"+r.l.p.name)
+	if bad := qualWriteEvidence(dir, files, claim+"\n"+text, secrets); len(bad) > 0 {
+		r.t.Fatalf("INVALID: nothing written:\n  %s", strings.Join(bad, "\n  "))
+	}
+	r.l.result(r.t, r.entry(), claim, text)
+}
+
+// l101Evidence is the whitelisted decision records, each once and under its
+// own name: qualRecords writes {user} for the one person it is given, and this
+// run has two.
+func l101Evidence(recs []map[string]any, secrets []string) ([]byte, error) {
+	kept, err := qualRecords(recs, "(nobody)", secrets)
+	if err != nil {
+		return nil, err
+	}
+	var out []byte
+	for _, k := range kept {
+		b, err := json.Marshal(k)
 		if err != nil {
-			r.t.Fatalf("INVALID: %v", err)
+			return nil, err
 		}
-		for _, k := range kept {
-			b, _ := json.Marshal(k)
-			lines = append(lines, string(b))
+		out = append(append(out, b...), '\n')
+	}
+	return out, nil
+}
+
+// notRun is the steps without a reading, in order.
+func (r *l101Run) notRun() []string {
+	var out []string
+	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
+		if _, ok := r.got[s.ID]; !ok {
+			out = append(out, s.ID)
 		}
 	}
-	files := map[string][]byte{"decisions.jsonl": []byte(strings.Join(lines, "\n") + "\n")}
+	return out
+}
+
+func (r *l101Run) noteText() (claim, text string) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Two people: `%s` has `**` at admin and, on set 1.0.0, `local-user-name=%s`; `%s` has `show **` at readonly and no "+
 		"attribute. \"everything\" is `show version`, `show configuration system host-name` and `configure` all run; \"view\" is "+
@@ -705,15 +739,17 @@ func (r *l101Run) note() {
 	b.WriteString("- port49d is stopped while the device changes and started again for the readings, with its sessions in memory.\n" +
 		"- The classes are what `port49 platform export --classes` printed for the newer set, loaded line by line.\n")
 	if r.stoppedAt != "" {
-		fmt.Fprintf(&b, "\n**The run stopped at %s.** The steps after it were not measured.\n", r.stoppedAt)
+		fmt.Fprintf(&b, "\n**The run stopped at %s.**\n", r.stoppedAt)
+	}
+	if left := r.notRun(); len(left) > 0 {
+		why := ""
+		if r.short {
+			why = "This was a short run. "
+		}
+		fmt.Fprintf(&b, "\n**%sNot run: %s.** This note says nothing about them.\n", why, strings.Join(left, ", "))
 	}
 	fmt.Fprintf(&b, "\nEvidence: `tests/lab/evidence/%s-%s/decisions.jsonl` (whitelisted decision records).\n", r.entry(), r.l.p.name)
-	claim := "What people and break-glass can do on a Junos device while it moves from platform set 1.0.0 to " + l101NewSet +
-		" and back, in the right order and the wrong ones (spec §15 L101), on " + r.l.p.version + "."
-	secrets := append([]string{breakglassPassword, labcreds.Key}, r.secrets...)
-	dir := filepath.Join(root, "tests", "lab", "evidence", r.entry()+"-"+r.l.p.name)
-	if bad := qualWriteEvidence(dir, files, claim+"\n"+b.String(), secrets); len(bad) > 0 {
-		r.t.Fatalf("INVALID: nothing written:\n  %s", strings.Join(bad, "\n  "))
-	}
-	r.l.result(r.t, r.entry(), claim, b.String())
+	claim = "What people and break-glass can do on a Junos device while it moves from platform set 1.0.0 to " + l101NewSet +
+		" and back, in the right order and, as far as the steps below go, in wrong ones (spec §15 L101), on " + r.l.p.version + "."
+	return claim, b.String()
 }
