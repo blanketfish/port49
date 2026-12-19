@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// The back-out is the one rev-l96 wrote down (iosxe-full-back-out.md), line for line, for the file as it is now: derived from the
+// The back-out is the one in the review notes, line for line, for the file as it is now: derived from the
 // file's own lines, so a line added to the file is an error here and not a line left on a router.
 func TestL98IOSXEBackOutIsTheWrittenOne(t *testing.T) {
 	lines := l98Rendered(t, "cisco_iosxe")
