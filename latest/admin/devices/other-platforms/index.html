@@ -3803,10 +3803,11 @@
 <li>
 <p>If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's <code>platforms:</code> block, as <a href="../nokia-sr-linux/">Nokia SR Linux</a> and <a href="../cisco-ios-xr/">Cisco IOS XR</a> do for <code>priv-lvl</code> (<a href="../../platform-sets/">Platform sets</a> says how platform sets and blocks work).</p>
 <p>If the device runs Junos, write <code>based_on: juniper_junos</code> in the block. Junos asks for the service <code>junos-exec</code>, and a platform defined from nothing accepts only <code>shell</code>, so every login would be refused. <a href="../../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> and <code>check-config</code> report this as <code>junos_logins_refused</code>. If your policy uses platform set 1.1.0 or newer, read <a href="../../platform-sets/#junos-from-1-0-0">Junos and the platform set</a> first: the devices then get other replies.</p>
-<p>If Oxidized backs up the device with <a href="../../workloads-oxidized/">our example script</a>, tell the script about the new name <strong>before you change the device's platform</strong>. Otherwise the script skips the device, and it isn't backed up. In <code>port49-oxidized-run</code>, find the line that ends with <code>BEGIN { OFS = "\t"</code>, and add a line like this below it. This one is for a platform named <code>junos_trial</code>:</p>
-<div class="highlight"><pre><span></span><code>      m["junos_trial"] = "junos"
+<p>If Oxidized backs up the device with <a href="../../workloads-oxidized/#5b-a-platform-of-your-own">our example script</a>, tell the script about the new name <strong>before you change the device's platform</strong>. Otherwise the script skips the device, and it isn't backed up. Set <code>OXIDIZED_MODELS</code> in the cron job's environment, with the platform's name and the Oxidized model. This one is for a platform named <code>junos_trial</code>:</p>
+<div class="highlight"><pre><span></span><code>OXIDIZED_MODELS="junos_trial=junos"
 </code></pre></div>
-<p>The run names a device it skips in one line on stderr, and exits 1.
+<p>The name is the one port49 has for the device: from NetBox the platform's slug, from Nautobot its network driver (after any <code>platform_aliases</code>).</p>
+<p>The run names each device it skips in one line on stderr, says on its last line, when it reaches its end, how many it skipped (other lines may name more), and exits 1.
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
 4. If you can measure the device, <a href="../../../contributing/qualification/">qualification</a> says how to add it to the list.</p>
 </li>
