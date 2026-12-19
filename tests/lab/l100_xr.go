@@ -293,6 +293,7 @@ func (v *l100Env) emptyXR(c *cliConn) bool {
 // begin deploys a fresh router, stops port49d when asked, opens break-glass and proves the router is empty.
 func (v *l100Env) begin(id string, in, running bool) (*cliConn, *l100Obs) {
 	o := &l100Obs{ID: id, Port49d: "running"}
+	v.t.Logf("lab: cell %s", id)
 	skip := func(why string) (*cliConn, *l100Obs) {
 		o.Missing = why
 		o.Inventory = v.inv
