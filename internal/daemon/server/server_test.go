@@ -487,17 +487,16 @@ func TestUnencryptedFlagIsRefusedBeforeBody(t *testing.T) {
 	c := dial(t, addr, nil)
 	body := wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP, Service: wire.AuthenServiceLogin, User: []byte("alice"), Data: []byte("SECRET")}.Encode()
 	h := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 1, Flags: wire.FlagUnencrypted, SessionID: 1, Length: uint32(len(body))}
-	c.conn.Write(append(h.Encode(), body...))
+	// The header alone: a server that waits for the body writes no record.
+	c.conn.Write(h.Encode())
+	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"unencrypted_refused"`) }) {
+		t.Fatalf("an unencrypted packet must be refused before its body is read: %s", log.String())
+	}
+	c.conn.Write(body)
 	c.conn.SetReadDeadline(time.Now().Add(time.Second))
 	c.conn.Read(make([]byte, 1))
-	if !log.contains(`"diagnosis":"unencrypted_refused"`) || log.contains("SECRET") {
+	if log.contains("SECRET") {
 		t.Fatalf("log: %s", log.String())
-	}
-	// "the credential is not in the log" cannot tell "the body was never read"
-	// from "the body was read and hashed". body_sha256 is the difference: the
-	// refusal happens on the header alone, so there is nothing to hash.
-	if log.contains("body_sha256") {
-		t.Fatalf("an unencrypted packet must be refused before its body is read: %s", log.String())
 	}
 }
 
@@ -533,8 +532,7 @@ func TestNoKnownKeyIsRecordedAndRefused(t *testing.T) {
 // the first packet decides a connection's key version and every later packet
 // is held to it: a device cannot walk the keyring packet by packet. The second
 // packet here is obfuscated with a different key, so it de-obfuscates to noise
-// under the pinned version and is refused -- with a body hash, because these
-// are wire bytes, unlike the protocol-error closes.
+// under the pinned version and is refused.
 func TestKeyChangeMidConnectionIsMalformedAfterValidation(t *testing.T) {
 	log := &syncBuffer{}
 	addr, _, m := startServer(t, log)
@@ -556,8 +554,8 @@ func TestKeyChangeMidConnectionIsMalformedAfterValidation(t *testing.T) {
 	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"malformed_after_validation"`) }) {
 		t.Fatalf("log: %s", log.String())
 	}
-	if !log.contains(`"body_sha256"`) {
-		t.Fatalf("a body that arrived on the wire must be hashed in the record: %s", log.String())
+	if log.contains("sha256") {
+		t.Fatalf("whoever has the key can test a password against the body's hash: %s", log.String())
 	}
 	if !log.contains(`"version":2`) {
 		t.Fatalf("the record must name the version the connection was pinned to: %s", log.String())
@@ -1061,8 +1059,8 @@ func TestContinueWithoutSessionClosesTheConnection(t *testing.T) {
 // key-validated connection is closed without a reply. The counter carries no
 // device label, by design, so the record is the only thing that names the
 // source; and the cleartext at that point may hold a credential, so the
-// record must carry header fields and no body hash at all (spec §10,
-// "malformed after validation").
+// record must carry header fields only (spec §10, "malformed after
+// validation").
 func assertProtocolErrorRecorded(t *testing.T, log *syncBuffer) {
 	t.Helper()
 	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"malformed_after_validation"`) }) {
@@ -1842,8 +1840,8 @@ func TestAnOpenConnectionDoesNotOutliveItsVersionsDate(t *testing.T) {
 
 // No unvalidated packet is held: the server keeps no copy of a packet no key
 // validates (its bytes are attacker-controlled and `port49d keys-diagnose`
-// reads a capture instead, spec §10). The record and the metric stay, with the
-// body's hash and never its bytes.
+// reads a capture instead, spec §10). The record and the metric stay, with
+// neither the body nor a hash of it.
 func TestNoUnvalidatedPacketIsHeld(t *testing.T) {
 	for _, typ := range []reflect.Type{reflect.TypeOf(Deps{}), reflect.TypeOf(conn{})} {
 		for i := 0; i < typ.NumField(); i++ {
@@ -1861,8 +1859,8 @@ func TestNoUnvalidatedPacketIsHeld(t *testing.T) {
 	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"no_known_key_matches"`) }) {
 		t.Fatalf("the unvalidated record was not written: %s", log.String())
 	}
-	if !log.contains(`"body_sha256":"`) || log.contains("p49_e2e") {
-		t.Fatalf("the record must carry the body's hash and never its bytes: %s", log.String())
+	if log.contains("sha256") || log.contains("p49_e2e") {
+		t.Fatalf("the record must carry neither the body nor a hash of it: %s", log.String())
 	}
 	if got := testutil.ToFloat64(m.Unvalidated.WithLabelValues("no_known_key_matches")); got < 1 {
 		t.Fatalf("unvalidated_packets_total{no_known_key_matches} = %v", got)

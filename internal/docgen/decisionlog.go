@@ -391,8 +391,8 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 
 	b.WriteString("\n## What the log never holds\n\n" +
 		"The log never contains a token, a challenge or a response, nor what a person types at a password prompt. " +
-		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only " +
-		"its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` " +
+		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, nor " +
+		"a hash of it. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` " +
 		"to `true`.\n\n" +
 		"`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with " +
 		"a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is " +

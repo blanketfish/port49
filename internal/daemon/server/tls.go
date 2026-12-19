@@ -458,7 +458,7 @@ func (s *conn) tlsPacketRefused(h wire.Header, v devicecert.Verdict) {
 // (pre-flight M1). At seq_no 255 it is closed without a reply. The peer's certificate verified, so it is no strike
 // (ruling 13).
 func (s *conn) obfuscatedOverTLS(h wire.Header) {
-	s.unvalidated(h, nil, keyring.DiagObfuscatedOverTLS, 0)
+	s.unvalidated(h, keyring.DiagObfuscatedOverTLS, 0)
 	if _, err := io.CopyN(io.Discard, s.c, int64(h.Length)); err != nil {
 		return // the peer is gone, or the read deadline passed: nothing to answer
 	}

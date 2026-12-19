@@ -22,7 +22,7 @@ func TestEmitWritesOneLinePerRecord(t *testing.T) {
 		Session:     &Session{CtxID: "01J", Port: "vty0", RemAddr: "198.51.100.4", Privilege: 1},
 		Request:     &Request{Raw: []string{"user"}, Vector: []string{"tacacs"}},
 		AcctRecord:  &AcctRecord{Raw: []string{"start"}, Vector: []string{"tacacs"}, PrivLvl: 15},
-		Unvalidated: &Unvalidated{Source: "10.0.0.1", Diagnosis: "unknown_key", Type: 0xc0, SeqNo: 1, SessionID: 123, Length: 100, BodySHA256: "abc123"}})
+		Unvalidated: &Unvalidated{Source: "10.0.0.1", Diagnosis: "unknown_key", Type: 0xc0, SeqNo: 1, SessionID: 123, Length: 100}})
 	e.Emit(Record{TS: ts, Event: EventAccount, Flags: "stop", Attribution: "unattributed"})
 
 	lines := strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")

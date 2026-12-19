@@ -161,7 +161,6 @@ A report event is not a decision, so it has no verdict.
 | `unvalidated.seq_no` | integer | The sequence number in the header. |
 | `unvalidated.session_id` | integer | The session id in the header. |
 | `unvalidated.length` | integer | The body length in the header. |
-| `unvalidated.body_sha256` | string | The SHA-256 of the body. The body itself is never logged. |
 | `unvalidated.transport` | string | `tls` on a record from the TLS listener. |
 | `unvalidated.tls_outcome` | string | On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below. |
 | `unvalidated.detail` | string | More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body. |
@@ -273,7 +272,7 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 ## What the log never holds
 
-The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
+The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, nor a hash of it. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
 
 `credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
 
