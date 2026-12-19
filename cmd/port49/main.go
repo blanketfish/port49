@@ -974,9 +974,10 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 1))
 	}
 	device := fs.Arg(0)
+	proof := &proofState{} // the person is asked for a second factor at most once, however many tries
 	item, err := mintRetrying(func() (api.MintItem, error) {
-		return mintProved(context.Background(), proveFlags(socket),
-			agent.TokenRequest{Device: device, Enable: *enable, TTLSeconds: int(*ttl / time.Second)}, stderr)
+		return mintProvedState(context.Background(), proveFlags(socket),
+			agent.TokenRequest{Device: device, Enable: *enable, TTLSeconds: int(*ttl / time.Second)}, stderr, proof)
 	}, tokenRetryClock, "port49 token", stderr)
 	if mintFailed("port49 token", socket, device, item, err, stderr) {
 		if *asJSON {
