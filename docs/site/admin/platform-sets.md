@@ -131,6 +131,7 @@ move together.
     From the moment a device has the new classes until the new policy is in force, people without a `local-user-name`
     can still log in there, but every command is refused. With many devices, this lasts from the first device's commit
     to the policy. So prepare every device first (step 4), and then do steps 5 and 6 in one go, at an announced time.
+    Pause backup jobs such as Oxidized for that time: their commands are refused too.
 
 **What happens to people during the move**
 
@@ -141,6 +142,8 @@ move together.
 
 **Before you start**
 
+- We tested these steps on virtual Junos devices, not on hardware. Try them first with one device of your own, apart
+  from the live system, with its own broker and store.
 - Read what each role permits. On `1.0.0` the class on the device was the limit, so nobody may have noticed that a role
   permits everything.
 - On each device, keep a session open that may change the configuration, and don't close it until you're done.
@@ -161,7 +164,16 @@ move together.
 
     Each `RAISES:` line shows a person's old reply and the new one. Where the old reply is `[]`, the class of the device's
     `remote` user was the limit until now. If a line is right, add the test it prints. For each `ADAPTER:` line, add the
-    [`acknowledge:`](policy-review.md#acknowledge) entry. Run it again until it passes, and have the copy reviewed.
+    [`acknowledge:`](policy-review.md#acknowledge) entry. Run it again until it passes.
+
+    Then look at the size of the replies, which the diff doesn't show:
+
+    ```sh
+    port49 policy test --policy copy.yaml --inventory inventory.yaml
+    ```
+
+    If it reports a reply over 255 bytes, [shorten that role first](#junos-reply-size): on Junos hardware, that person may
+    be locked out. When the diff passes and no reply is too long, have the copy reviewed.
 3. **Print the classes.** On the workstation, with your `port49d.yaml`:
 
     ```sh
@@ -176,6 +188,9 @@ move together.
    10 minutes, log in to that device from another window as someone with a `local-user-name` and run a command. If it works,
    type `commit`. If you don't, Junos puts the old configuration back.
    <!-- L101 B2c, vJunos 23.4 and vSRX 21.4: back 1m3s after `commit confirmed 1`. -->
+
+    If nobody has a `local-user-name`, log in as anyone. The login must work, and every command is refused until step 6.
+    Then type `commit` in the session you kept open.
 
     A tool such as Ansible can do steps 4 and 5 on many devices at once, if its account has a `local-user-name` with full
     rights: without one, it can't log in again to confirm the commit.
