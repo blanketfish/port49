@@ -67,8 +67,8 @@ func (v *l100Env) shippedLines() []string {
 }
 
 // l100NXOrderD is the file in the order D of the plan: the accounting line before `config-commands`, and `config-commands` last
-// of the three. The file ships `config-commands` before accounting, which is the order the first line that sends configuration
-// lines to port49 comes at. Lines (or comments) that are not those two stay where they are.
+// of the three. Since 2026-12-19 the file ships with accounting first, so for the shipped order this is a no-op; the cells before D
+// paste l100OldNXOrder instead. Lines (or comments) that are not those two stay where they are.
 func l100NXOrderD(lines []string) ([]string, error) {
 	acc, cfg := -1, -1
 	for i, ln := range lines {

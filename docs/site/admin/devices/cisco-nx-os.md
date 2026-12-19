@@ -52,10 +52,10 @@ It must show `aaa accounting default group port49`.
 
 What to expect after the last line:
 
-- `end` is refused for break-glass, also in the session you pasted in, and the prompt stays at `(config)#`. That is expected. It doesn't mean the paste failed.
+- `end` does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at `(config)#`. That is expected. It doesn't mean the paste failed.
 - Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
-- If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can save or undo the file.
-- On 10.6(2)F, a changed AAA line is reported to port49 a second time as accounting, with the address `vsh_cli_<address>`. Don't count it as another change.
+- If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.
+- On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records from the switch itself, with the user `admin` and no address. The lab does not show where they come from. Don't count them as changes of yours.
 
 The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
 
@@ -86,7 +86,9 @@ The file sets no list of its own for the console, so the console follows `aaa au
 | Answers `ERROR` | Login and commands work |
 | Stopped | Login and commands work |
 
-Only `show version` and `terminal length 0` were typed on the console. `configure` and a save there were not tried, and a port49 token on the console was not tried with the shipped file.
+With port49d answering `ERROR` and with port49d stopped, break-glass on the console typed `show version`, `configure`, a change and its undo, `end` and `copy running-config startup-config`, and each was accepted, on both versions. Over SSH with `ERROR`, the login works. Once the file's `commands` authorization is in, `show version` is refused there; with only the login list in, it was accepted.
+
+Don't count on a console list of your own. The lab put `aaa authentication login console local` into the file after the login list. The switch accepted it, and went on asking port49 for the console: it refused break-glass there while port49d was healthy, on both versions. The shipped file does not have this line. A port49 user's token on the console logged in and the commands above were accepted, with that line in the file.
 
 ## What the lab measured
 
