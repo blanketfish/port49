@@ -46,6 +46,7 @@ type l101Junos struct {
 	loseConfirmed   bool   // `commit confirmed` says it completed and changes nothing
 	silent          string // this user's logins never reach port49d's log
 	refuses         string // the device refuses this user by itself, without asking port49d
+	afterToken      string // what becomes of a login port49d accepted: "timeout", "no prompt" or "closed"
 	syslog          string // said between every command and its answer
 	garble          bool   // the first `show version` of each session, typed at once, is garbled
 	closeAfter      int    // sessions end after this many commits
@@ -301,7 +302,7 @@ func (j *l101Junos) login(user, _ string) (*cliConn, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.sshLogins++
-	refused := errors.New("ssh: handshake failed: ssh: unable to authenticate")
+	refused := errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain")
 	if !j.up || user == j.refuses {
 		return nil, refused
 	}
@@ -336,6 +337,17 @@ func (j *l101Junos) login(user, _ string) (*cliConn, error) {
 	} else {
 		attrs = nil
 		j.record("authorize_session", "deny", "service_unsupported", user, nil)
+	}
+	switch s := j.open(user); j.afterToken {
+	case "timeout":
+		return nil, errors.New("ssh: handshake failed: read tcp: i/o timeout")
+	case "no prompt":
+		fmt.Fprint(s.out, "--- JUNOS 23.4R2 ---\r\n")
+		return &cliConn{name: "the fake device", in: s, out: s.out, done: s.done}, nil
+	case "closed":
+		s.ended = true
+		close(s.done)
+		return &cliConn{name: "the fake device", in: s, out: s.out, done: s.done}, nil
 	}
 	if !permitted && slices.Contains(j.conf, "set system tacplus-options strict-authorization") {
 		return nil, refused
@@ -382,7 +394,7 @@ func newL101Fake(t *testing.T) (*l101Run, *l101Junos) {
 		"set system login class p49-remote idle-timeout 720\ndelete system login user remote\nset system login user remote class p49-remote\n"
 	r.agents = map[string]*l101Person{l101Admin: {user: l101Admin}, l101RO: {user: l101RO}}
 	j := &l101Junos{r: r, host: "srx1"}
-	r.quietFor, r.pollEvery = time.Millisecond, time.Millisecond
+	r.quietFor, r.pollEvery, r.promptIn = time.Millisecond, time.Millisecond, 20*time.Millisecond
 	r.checkHost = func() {}
 	r.signIn = func(*l101Person) error { return nil }
 	r.mintFor = func(string) (string, string) { j.mints++; return "token", "" }
@@ -531,6 +543,38 @@ func TestL101FakeNoRecordIsNotMeasured(t *testing.T) {
 				t.Errorf("T5, the person with a record: %s", row)
 			}
 		})
+	}
+}
+
+// Where the plan expects a refusal (T5), a login that failed for another
+// reason after port49d accepted the token isn't one.
+func TestL101FakeAFailedLoginIsNoRefusal(t *testing.T) {
+	for end, want := range map[string]string{
+		"timeout": "| not observed |", "no prompt": "| not observed |", "closed": "the device closed the session | **differs**", "": "| login refused | as expected |",
+	} {
+		r, j := newL101Fake(t)
+		start := r.startD
+		r.startD = func(cfg string) {
+			start(cfg)
+			if raw, _ := os.ReadFile(filepath.Join(r.dir, "policy.yaml")); strings.Contains(string(raw), l101Homemade) {
+				j.afterToken = end
+			}
+		}
+		l101Walk(r, false)
+		for _, user := range []string{l101Admin, l101RO} {
+			if row := l101Row(r.rows, "T5", user); !strings.Contains(row, want) {
+				t.Errorf("%q: %s", end, row)
+			}
+		}
+	}
+}
+
+func TestL101RedeemedNeedsAPermit(t *testing.T) {
+	rec := func(verdict, user string) map[string]any {
+		return map[string]any{"event": "redeem", "verdict": verdict, "session": map[string]any{"username": user}}
+	}
+	if l101Redeemed([]map[string]any{rec("deny", "a"), rec("permit", "b")}, "a") || !l101Redeemed([]map[string]any{rec("permit", "a")}, "a") {
+		t.Error("a denied token, or another person's, counts as accepted")
 	}
 }
 

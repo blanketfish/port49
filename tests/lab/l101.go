@@ -330,6 +330,20 @@ func l101Unproved(opened, redeemed, asked bool) string {
 	return ""
 }
 
+// l101LoginEnd reads a login that gave no session to type in. Only SSH's own
+// words for a refused login are a refusal (L17), and a session the device
+// opened and ended is said as that. A timeout, a lost connection or a session
+// without a prompt says nothing about what the device decided.
+func l101LoginEnd(err string, closed bool) l101Reading {
+	switch {
+	case closed:
+		return l101Reading{Opened: true, Closed: true, Why: "it ended before its first prompt"}
+	case strings.Contains(err, "unable to authenticate"):
+		return l101Reading{Why: "SSH: unable to authenticate"}
+	}
+	return l101Reading{Unproved: "the login ended without an answer: " + err}
+}
+
 var l101PromptAt = regexp.MustCompile(`([A-Za-z0-9._-]+@[A-Za-z0-9._-]+)> `)
 
 // l101Prompt is the device's own prompt, user@host, the last time a session

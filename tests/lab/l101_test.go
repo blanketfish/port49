@@ -41,10 +41,12 @@ type l101Run struct {
 	askNetconf func(user string) string
 	quietFor   time.Duration // how long a session says nothing before its answer is taken as whole
 	pollEvery  time.Duration
+	promptIn   time.Duration // how long a new session may take to its first prompt
 }
 
 func newL101Run(q *qualEnv) *l101Run {
-	r := &l101Run{qualEnv: q, open: map[string]*cliConn{}, got: map[string][2]string{}, quietFor: 500 * time.Millisecond, pollEvery: 5 * time.Second}
+	r := &l101Run{qualEnv: q, open: map[string]*cliConn{}, got: map[string][2]string{}, quietFor: 500 * time.Millisecond, pollEvery: 5 * time.Second,
+		promptIn: 90 * time.Second}
 	r.checkHost, r.startD, r.signIn, r.askNetconf = r.guard, r.startDaemon, r.agentLogin, r.netconf
 	r.mintFor = func(user string) (string, string) {
 		r.sock = r.agents[user].sock
@@ -465,19 +467,27 @@ func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
 		return l101Reading{Unproved: "no token: " + mintErr}, "none"
 	}
 	c, err := r.l.sshCLI(user, tok)
+	closed := false
 	if err == nil {
-		if _, err = c.expect(90*time.Second, junosOpPrompt); err == nil {
+		if _, err = c.expect(r.promptIn, junosOpPrompt); err == nil {
 			if c.prompt = l101Prompt(c.transcript()); c.prompt == "" {
 				err = errors.New("the session opened without a Junos prompt")
 			}
 		}
 		if err != nil {
+			select {
+			case <-c.done:
+				closed = true
+			default:
+			}
 			c.Close()
 		}
 	}
-	rd := l101Reading{Why: "no shell"}
+	var rd l101Reading
 	if err != nil {
-		rd.Why = r.scrub(oneLine(err.Error()))
+		rd = l101LoginEnd(oneLine(err.Error()), closed)
+		// Read before it is scrubbed: scrub withholds a line that says "password", and SSH's refusal does.
+		rd.Unproved = r.scrub(rd.Unproved)
 	} else {
 		rd = r.read(c)
 		rd.Warned = strings.Contains(c.transcript(), "port49: session ends in")
@@ -494,11 +504,16 @@ func (r *l101Run) newLogin(user string, keep bool) (l101Reading, string) {
 	for _, rec := range recordsFor(qualEvents(recs, "authorize_session", nil), user) {
 		reply = l101Reply(rec)
 	}
-	redeemed := len(recordsFor(qualEvents(recs, "redeem", func(m map[string]any) bool { return str(m, "verdict") == "permit" }), user)) > 0
+	redeemed := l101Redeemed(recs, user)
 	if why := l101Unproved(rd.Opened, redeemed, reply != "no record"); why != "" && rd.Unproved == "" {
 		rd.Unproved = why
 	}
 	return rd, reply
+}
+
+// l101Redeemed says whether port49d accepted a token of user.
+func l101Redeemed(recs []map[string]any, user string) bool {
+	return len(recordsFor(qualEvents(recs, "redeem", func(m map[string]any) bool { return str(m, "verdict") == "permit" }), user)) > 0
 }
 
 // l101Reply is a session record's verdict, reason, and the names and bytes of
@@ -626,7 +641,7 @@ func (r *l101Run) netconf(user string) (said string) {
 		recs := r.l.waitForRecords(off, 30*time.Second, func(rs []map[string]any) bool {
 			return len(recordsFor(qualEvents(rs, "redeem", nil), user)) > 0
 		})
-		if len(recordsFor(qualEvents(recs, "redeem", func(m map[string]any) bool { return str(m, "verdict") == "permit" }), user)) == 0 {
+		if !l101Redeemed(recs, user) {
 			said = "not observed: port49d has no record of accepting the token; " + said
 		}
 	}()

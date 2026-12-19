@@ -63,9 +63,10 @@ func (r *l101Run) oxidized() {
 				t.Fatalf("%s: %v", id, err)
 			}
 			status, ended := o.awaitRun(r.l.p.node, start, 5*time.Minute)
-			recs, ok := r.l.settleRecords(mark, wantsEvents(oxidizedUser, "redeem"))
+			// A denied token would leave Oxidized without a backup, whatever the platform set.
+			recs, ok := r.l.settleRecords(mark, func(rs []map[string]any) bool { return l101Redeemed(rs, oxidizedUser) })
 			if !ok || !ended {
-				t.Fatalf("%s: INVALID, not a measured no: port49d's record of Oxidized's login: %v; Oxidized's run ended: %v", id, ok, ended)
+				t.Fatalf("%s: INVALID, not a measured no: port49d accepted Oxidized's token: %v; Oxidized's run ended: %v", id, ok, ended)
 			}
 			reply := "no record"
 			for _, rec := range recordsFor(qualEvents(recs, "authorize_session", nil), oxidizedUser) {
