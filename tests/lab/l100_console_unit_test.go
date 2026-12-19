@@ -616,3 +616,28 @@ func TestL100TLSNoteAndReadBack(t *testing.T) {
 		t.Errorf("the missing lines are not named: %s", s)
 	}
 }
+
+// A server key the enrolment left unreadable stops the TLS run as an error; a readable one becomes a run secret.
+func TestL100ServerKeyMustBeReadable(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	if err := v.registerServerKey(); err == nil || !strings.Contains(err.Error(), "could not be read") {
+		t.Fatalf("an absent key was accepted: %v", err)
+	}
+	dir, err := labPrivateSub("l73-" + v.l.p.name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	key := "-----BEGIN PRIVATE KEY-----\n" + l100RandomHex(24) + "\n-----END PRIVATE KEY-----\n"
+	if err := os.WriteFile(filepath.Join(dir, "server.key"), []byte(key), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.registerServerKey(); err != nil {
+		t.Fatal(err)
+	}
+	if got := l100MaskPool(key); strings.Contains(got, key[28:40]) {
+		t.Errorf("the key is not masked: %q", got)
+	}
+}

@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -199,11 +200,10 @@ func (v *l100Env) enrolForTLS() bool {
 	v.enrolTLS()
 	// L88's sentences about its own cells do not belong in this note; the enrolment sentence stays.
 	v.n.facts = l100DropL88Facts(v.n.facts)
-	// port49d's server key was made by the enrolment, in L73's private directory: it is a run secret like the others.
-	if dir, err := labPrivateSub("l73-" + v.l.p.name); err == nil {
-		if key, err := os.ReadFile(filepath.Join(dir, "server.key")); err == nil {
-			v.secret(string(key))
-		}
+	// port49d's server key was made by the enrolment: it is a run secret like the others, and the final secret check must not run
+	// without knowing it, so a key that cannot be read stops the test before anything is pasted.
+	if err := v.registerServerKey(); err != nil {
+		v.t.Fatalf("INVALID: %v", err)
 	}
 	v.n.fact("The router already had its trustpoints and its certificate (L73's enrolment) before the shipped file was committed; the file's own `crypto ca trustpoint` lines were committed over them, and they are not compared when the running config is read back (XR may print them differently). The `aaa` and `tacacs-server` lines are.")
 	if err := v.writeConfig(); err != nil {
@@ -243,4 +243,18 @@ func l100DropL88Facts(facts []string) []string {
 		keep = append(keep, f)
 	}
 	return keep
+}
+
+// registerServerKey reads port49d's server key from L73's private directory and registers it as a run secret.
+func (v *l100Env) registerServerKey() error {
+	dir, err := labPrivateSub("l73-" + v.l.p.name)
+	if err != nil {
+		return fmt.Errorf("the enrolment's private directory: %v", err)
+	}
+	key, err := os.ReadFile(filepath.Join(dir, "server.key"))
+	if err != nil || len(strings.TrimSpace(string(key))) == 0 {
+		return fmt.Errorf("port49d's server key could not be read (%s), so the note's secret check cannot cover it", filepath.Base(dir))
+	}
+	v.secret(string(key))
+	return nil
 }
