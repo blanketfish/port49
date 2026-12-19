@@ -803,7 +803,7 @@ func retiredKey(m matrix) {
 	// The version 1 policy goes back whatever happens below, or every later subtest meets a retired key.
 	t.Cleanup(func() {
 		if err := c.WritePolicy(policy); err != nil {
-			t.Logf("putting the version 1 policy back: %v", err)
+			t.Errorf("putting the version 1 policy back: %v", err)
 			return
 		}
 		// port49d reads the file at its watch interval, and a strike holds the
