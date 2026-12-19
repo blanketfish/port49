@@ -183,7 +183,7 @@ login classes. All Junos devices on one policy move together.
 8. **Tidy up** after a few days: remove the old template users from the devices, but keep the user `remote`. Without it,
    the device ends every new login of a port49 user, and its log says `User remote is authenticated successfully but no
    logical login-id configured`.
-   <!-- L101 T2 and T2s, vSRX 21.4: cut off, three logins each, in again once remote was back. vJunos still to run. -->
+   <!-- L101 T2 and T2s, vJunos 23.4 and vSRX 21.4: cut off, three logins each, in again once remote was back. -->
 
 !!! warning "Load the classes first, then deploy the policy"
     The new replies no longer name a template user, so everybody lands in the class of `remote`, and Junos adds port49's
@@ -195,7 +195,7 @@ login classes. All Junos devices on one policy move together.
     could do everything, and one with only `show **` could still only read.
 
     If the device has no user `remote`, every new login of a port49 user ends at once.
-    <!-- L101 T1s and T1w. T1w: vSRX 21.4 measured, vJunos 23.4 still to run. "More than before" follows from B0, B3 and
+    <!-- L101 T1s and T1w. Both on vJunos 23.4 and vSRX 21.4. GAP: T0d, T0n and T1d will measure the example and "more than before". "More than before" follows from B0, B3 and
     T1w and has no step of its own, so the text doesn't call it measured. Made for p49-remote: read from 1.4.0's
     reply for readonly, permit show **, deny show snmp **, which doesn't deny configure, clear or restart. No device ran it. No remote: T2 and T2s, as in step 8. -->
 
@@ -206,7 +206,7 @@ each other. Until a device has its old classes, people without a `local-user-nam
 2. On each device, type `show system rollback compare 2 0`. If nothing was committed since the move, `rollback 2` has the old
    classes, shown in lines that start with `-`. `rollback 1` is the same as now, because the move took two commits. If
    something was committed since, look for a higher number.
-   <!-- L101 W2a, vJunos 23.4 and vSRX 21.4: rollback 2. The compare command: vSRX 21.4, vJunos still to run. -->
+   <!-- L101 W2a, vJunos 23.4 and vSRX 21.4: rollback 2. The compare command ran on both. -->
    In configuration mode, load it with `rollback 2`, read `show | compare`, and commit. This also takes back every other
    change made since.
 
