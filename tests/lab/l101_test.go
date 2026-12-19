@@ -889,15 +889,16 @@ func (r *l101Run) noteText() (claim, text string) {
 		"and not a measurement (B4).\n\n", l101Trial, l101Shipped, l101NewSet)
 	b.WriteString("New logins, each with a new token:\n\n| step | state | person | can do | against the plan | what the device showed | port49d's record |\n|---|---|---|---|---|---|---|\n")
 	b.WriteString(strings.Join(r.rows, "\n") + "\n")
-	b.WriteString("\nThe sessions opened at B0 and held through the move and back:\n\n| step | person | can do | what the device showed |\n|---|---|---|---|\n")
-	b.WriteString(strings.Join(r.openRows, "\n") + "\n")
+	if len(r.openRows) == 0 {
+		b.WriteString("\nNo session was held from B0 on in this run, because it has no further step of the move.\n")
+	} else {
+		b.WriteString("\nThe sessions opened at B0 and held through the move and back:\n\n| step | person | can do | what the device showed |\n|---|---|---|---|\n")
+		b.WriteString(strings.Join(r.openRows, "\n") + "\n")
+	}
 	b.WriteString("\nBreak-glass (local password), a new login with port49d stopped, after the device changed:\n\n| step | result | took |\n|---|---|---|\n")
 	b.WriteString(strings.Join(r.bgRows, "\n") + "\n\n")
 	for _, f := range r.facts {
 		b.WriteString("- " + f + "\n")
-	}
-	if len(r.reader) > 0 {
-		b.WriteString("- `clear` and `restart` were typed alone, so nothing was cleared or restarted. \"Not denied\" means that Junos asked for the rest of the command.\n")
 	}
 	if len(r.compare) > 0 {
 		b.WriteString("\n" + strings.Join(r.compare, "\n") + "\n\n")

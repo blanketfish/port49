@@ -217,12 +217,6 @@ func (s *l101Session) line(cmd string, once bool) {
 			return
 		}
 		s.say("SNMP statistics:", "  Input:")
-	case cmd == "clear" || cmd == "restart":
-		if !s.may(cmd, map[string]string{"clear": "clear", "restart": "reset"}[cmd]) {
-			s.refuse()
-			return
-		}
-		s.say("         ^", "syntax error, expecting <command>.")
 	case cmd == "configure":
 		if !s.may(cmd, "configure") {
 			s.refuse()
@@ -509,6 +503,9 @@ func TestL101FakeRunsThePlan(t *testing.T) {
 		if row := l101Row(r.rows, step, l101RO); !strings.Contains(row, want) {
 			t.Errorf("want %s: %s", want, row)
 		}
+	}
+	if _, text := r.noteText(); !strings.Contains(text, "held through the move and back") || strings.Contains(text, "No session was held") {
+		t.Error("the note lacks the held sessions")
 	}
 	if want := 2 * (len(l101Move) - 1); len(r.openRows) != want {
 		t.Errorf("%d rows for the held sessions, want %d", len(r.openRows), want)
@@ -867,9 +864,9 @@ func TestL101FakeComparesTheReaderBeforeAndAfter(t *testing.T) {
 		t.Fatal(r.stoppedAt)
 	}
 	for step, want := range map[string]string{
-		"T0d": "| both shows and `configure`, `show snmp statistics` ran, `clear` not denied, `restart` not denied |",
-		"T0n": "| both shows, `configure` refused, `show snmp statistics` ran, `clear` refused, `restart` refused |",
-		"T1d": "| both shows and `configure`, `show snmp statistics` refused, `clear` not denied, `restart` not denied |",
+		"T0d": "| both shows and `configure`, `show snmp statistics` ran |",
+		"T0n": "| both shows, `configure` refused, `show snmp statistics` ran |",
+		"T1d": "| both shows and `configure`, `show snmp statistics` refused |",
 	} {
 		if row := l101Row(r.rows, step, l101RO); !strings.Contains(row, want) {
 			t.Errorf("want %s: %s", want, row)
@@ -877,9 +874,9 @@ func TestL101FakeComparesTheReaderBeforeAndAfter(t *testing.T) {
 	}
 	_, text := r.noteText()
 	for _, want := range []string{
-		"a smaller class (T0n), `l101ro` gained `configure`, `clear`, `restart`; lost `show snmp statistics`.",
+		"a smaller class (T0n), `l101ro` gained `configure`; lost `show snmp statistics`.",
 		"class super-user (T0d), `l101ro` gained nothing; lost `show snmp statistics`.",
-		"typed alone, so nothing was cleared or restarted",
+		"No session was held from B0 on in this run",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the note lacks %q:\n%s", want, strings.Join(r.facts, "\n"))

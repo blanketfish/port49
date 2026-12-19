@@ -120,6 +120,9 @@ func TestL101StepsAreWhole(t *testing.T) {
 				n++
 			}
 		}
+		if strings.Contains(s.What, "the same") {
+			t.Errorf("%s: %q points at a step that a run of single steps may not have", s.ID, s.What)
+		}
 		if n != 1 || s.Like != "" && !seen[s.Like] {
 			t.Errorf("%s: %d kinds of prediction, like %q", s.ID, n, s.Like)
 		}
@@ -494,35 +497,25 @@ func TestL101OutlineNamesBlocksAndNothingElse(t *testing.T) {
 	}
 }
 
-// A word alone is never run: the answer says whether the session may use it.
-func TestL101MoreReadsAWordAlone(t *testing.T) {
-	for out, want := range map[string]string{
-		"clear\r\n          ^\r\nsyntax error, expecting <command>.\r\n": l101Ran,
-		"clear\r\n     ^\r\nunknown command.\r\n":                        l101Denied,
-		"error: permission denied: clear\r\n":                            l101Denied,
-		"clear\r\n":                                                      l101NotObserved,
-	} {
-		if got := l101Cell(out, l101Expects); got != want {
-			t.Errorf("%q: %s, want %s", out, got, want)
-		}
-	}
+// Every command the harness types for a reading only shows something, but for configure, which is left without a commit.
+func TestL101MoreOnlyShows(t *testing.T) {
 	for _, p := range l101More {
-		if p.Bare != !strings.Contains(p.Cmd, " ") || !p.Bare && !strings.HasPrefix(p.Cmd, "show ") {
+		if !strings.HasPrefix(p.Cmd, "show ") {
 			t.Errorf("%q could change something on the device", p.Cmd)
 		}
 	}
 }
 
 func TestL101CompareSaysWhatItDidNotSee(t *testing.T) {
-	whole := func(conf, snmp, clr string) l101Reading {
-		return l101Reading{Opened: true, Cells: []string{l101Ran, l101Ran, conf}, More: []string{snmp, clr, l101Denied}}
+	whole := func(conf, snmp string) l101Reading {
+		return l101Reading{Opened: true, Cells: []string{l101Ran, l101Ran, conf}, More: []string{snmp}}
 	}
-	small := whole(l101Denied, l101Ran, l101Denied)
+	small := whole(l101Denied, l101Ran)
 	for want, now := range map[string]l101Reading{
-		"gained nothing; lost nothing":                                     small,
-		"gained `configure`; lost `show snmp statistics`":                  whole(l101Ran, l101Denied, l101Denied),
-		"gained `configure`; lost nothing; not observed: `clear`":          whole(l101Ran, l101Ran, l101NotObserved),
-		"not compared, because one of the two logins has no whole reading": {Opened: true, Cells: small.Cells},
+		"gained nothing; lost nothing":                                           small,
+		"gained `configure`; lost `show snmp statistics`":                        whole(l101Ran, l101Denied),
+		"gained `configure`; lost nothing; not observed: `show snmp statistics`": whole(l101Ran, l101NotObserved),
+		"not compared, because one of the two logins has no whole reading":       {Opened: true, Cells: small.Cells},
 	} {
 		if got := l101Compare(small, now); got != want {
 			t.Errorf("%q, want %q", got, want)

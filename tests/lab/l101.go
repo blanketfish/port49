@@ -257,20 +257,20 @@ var l101Move = []l101Step{
 var l101Traps = []l101Step{
 	{ID: "W2a", What: "classes loaded and confirmed, then `rollback`", Device: []string{l101DevStart, l101DevClasses, l101DevRollback}, Policy: l101Old, Platform: l101Shipped, Like: "B0"},
 	{ID: "T1", What: "the newer replies before the classes", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
-	{ID: "T1s", What: "the same, with `remote` in super-user", Device: []string{l101DevSuper}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
-	{ID: "T1w", What: "the same, and the reader's role permits `**`, for which the newer set sends no deny", Device: []string{l101DevSuper}, Policy: l101TrialWide, Platform: l101Trial, Open: true, Netconf: true},
-	{ID: "T0d", What: "set 1.0.0, `remote` in super-user, no template user for the reader, whose role is `show **` without `show snmp **`", Device: []string{l101DevSuper}, Policy: l101DenyOld, Platform: l101Shipped, Open: true, More: true},
-	{ID: "T0n", What: "the same, and the reader has a template user in a smaller class", Device: []string{l101DevSuper, l101DevViewUser}, Policy: l101DenyNamed, Platform: l101Shipped, Open: true, More: true},
-	{ID: "T1d", What: "the newer replies before the classes for that reader, `remote` in super-user", Device: []string{l101DevSuper, l101DevViewUser}, Policy: l101DenyTrial, Platform: l101Trial, Open: true, More: true},
+	{ID: "T1s", What: "the newer replies before the classes, with `remote` in super-user", Device: []string{l101DevSuper}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
+	{ID: "T1w", What: "the newer replies before the classes, with `remote` in super-user and a reader whose role permits `**`, for which the newer set sends no deny", Device: []string{l101DevSuper}, Policy: l101TrialWide, Platform: l101Trial, Open: true, Netconf: true},
+	{ID: "T0d", What: "set 1.0.0, with `remote` in super-user and a reader whose role permits `show **` and denies `show snmp **`; the reader has no template user", Device: []string{l101DevSuper}, Policy: l101DenyOld, Platform: l101Shipped, Open: true, More: true},
+	{ID: "T0n", What: "set 1.0.0, with `remote` in super-user and a reader whose role permits `show **` and denies `show snmp **`; the reader has a template user in a smaller class", Device: []string{l101DevSuper, l101DevViewUser}, Policy: l101DenyNamed, Platform: l101Shipped, Open: true, More: true},
+	{ID: "T1d", What: "the newer replies before the classes, with `remote` in super-user and a reader whose role permits `show **` and denies `show snmp **`", Device: []string{l101DevSuper, l101DevViewUser}, Policy: l101DenyTrial, Platform: l101Trial, Open: true, More: true},
 	{ID: "B3c", What: "`commit confirmed` ran out unnoticed, and the device gets the newer replies", Device: []string{l101DevStart, l101DevConfirm1, l101DevWait}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
 	{ID: "B3d", What: "the way out of B3c: the classes again", Device: []string{l101DevClasses}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3"},
 	{ID: "W2", What: "the way back in the wrong order: old classes first", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
 	{ID: "T2", What: "no `remote` user, and no local-user-name in the reply", Device: []string{l101DevStart, l101DevNoRemote}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, CutOff: true},
-	{ID: "T2s", What: "the same, with strict-authorization", Device: []string{l101DevStart, l101DevNoRemote, l101DevStrict}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, CutOff: true},
+	{ID: "T2s", What: "no `remote` user, and no local-user-name in the reply, with strict-authorization", Device: []string{l101DevStart, l101DevNoRemote, l101DevStrict}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, CutOff: true},
 	{ID: "T3", What: "the old template user removed with the classes", Device: []string{l101DevStart, l101DevClasses, l101DevNoNetops}, Policy: l101Old, Platform: l101Shipped, Admin: l101Nothing, RO: l101Nothing},
 	{ID: "T5", What: "a platform of one's own on the newer set, strict-authorization on", Device: []string{l101DevStart, l101DevStrict}, Policy: l101Own, Platform: l101Homemade, Admin: l101Refused, RO: l101Refused},
-	{ID: "T5n", What: "the same without strict-authorization, old classes", Device: []string{l101DevStart}, Policy: l101Own, Platform: l101Homemade, Admin: l101View, RO: l101View},
-	{ID: "T4", What: "the same with the new classes, without strict-authorization", Device: []string{l101DevStart, l101DevNoStrict}, Policy: l101Own, Platform: l101Homemade, Admin: l101Nothing, RO: l101Nothing},
+	{ID: "T5n", What: "a platform of one's own on the newer set, the old classes, without strict-authorization", Device: []string{l101DevStart}, Policy: l101Own, Platform: l101Homemade, Admin: l101View, RO: l101View},
+	{ID: "T4", What: "a platform of one's own on the newer set, the new classes, without strict-authorization", Device: []string{l101DevStart, l101DevNoStrict}, Policy: l101Own, Platform: l101Homemade, Admin: l101Nothing, RO: l101Nothing},
 	{ID: "T6", What: "the newer set for the whole fleet at once, classes loaded", Device: []string{l101DevStart, l101DevClasses}, Policy: l101New, Platform: l101Shipped, Like: "B3"},
 	{ID: "R2", What: "B3 with the session time warning in the reply", Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3", Warn: true},
 }
@@ -285,21 +285,17 @@ var l101Probes = []struct {
 	{"configure", regexp.MustCompile(`(?m)^(?:Entering configuration mode|\[edit\])`)},
 }
 
-// l101More are the commands a step with More types as well. `clear` and
-// `restart` are typed alone, so nothing is cleared or restarted: Junos calls a
-// word the session may not use an unknown command, and asks for the rest of one
-// it may use.
+// l101More are the commands a step with More types as well: the one its reader's
+// role denies, so that the run shows the deny at work. Without it, "everything"
+// could also mean that the device ignored the deny. Nothing that could change
+// the device belongs here: `show cli authorization` says whether the session
+// may clear and reset.
 var l101More = []struct {
 	Cmd  string
-	Bare bool
 	Runs *regexp.Regexp
 }{
-	{"show snmp statistics | no-more", false, regexp.MustCompile(`(?im)^\s*(?:SNMP statistics:|error: .*snmp.* not running)`)},
-	{"clear", true, l101Expects},
-	{"restart", true, l101Expects},
+	{"show snmp statistics | no-more", regexp.MustCompile(`(?im)^\s*(?:SNMP statistics:|error: .*snmp.* not running)`)},
 }
-
-var l101Expects = regexp.MustCompile(`(?im)^\s*syntax error, expecting <command>`)
 
 // The cells of one command. An answer that is neither its output nor a refusal
 // is not observed, never a refusal.
@@ -399,11 +395,7 @@ func l101Can(r l101Reading) string {
 		rights = "both shows, `configure` refused"
 	}
 	for i, p := range l101More {
-		cell := r.More[i]
-		if p.Bare && cell == l101Ran {
-			cell = "not denied"
-		}
-		rights += ", `" + strings.TrimSuffix(p.Cmd, " | no-more") + "` " + cell
+		rights += ", `" + strings.TrimSuffix(p.Cmd, " | no-more") + "` " + r.More[i]
 	}
 	return rights
 }
