@@ -4,8 +4,8 @@
 #
 # Replace each angle-bracket placeholder before you load this (load set terminal).
 # Junos answers `unknown command: #` to every comment line in here. That is harmless:
-# the other lines are loaded (L88 j: the TCP file on vSRX 21.4R3.15, not this one). After any
-# other error, type rollback 0.
+# the other lines are loaded (L88 j: the TCP file on vSRX 21.4R3.15 and vJunos-router
+# 23.4R2-S2.1, not this one). After any other error, type rollback 0.
 # README.md in this directory says what each one is.
 #
 # Classes come from port49 platform export --classes (see juniper_junos.set).
