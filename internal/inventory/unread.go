@@ -32,7 +32,7 @@ type sourceReads struct {
 	Sources map[string]time.Time `json:"sources"`
 }
 
-// UnreadSource is a source that has not been read since the service started, whose devices are the ones published before.
+// UnreadSource is a source that a sync has no answer from, whose devices are the ones from before.
 type UnreadSource struct {
 	Source   string    `json:"source"`
 	Devices  int       `json:"devices"`
@@ -43,6 +43,7 @@ type UnreadSource struct {
 // unread is what the service knows of such a source: why its last read failed, and the line as last said.
 type unread struct {
 	why    string
+	key    string // why without what is another at each try
 	said   string
 	saidAt time.Time
 }
@@ -82,6 +83,9 @@ func (s *Syncer) fills(name string, prev *Published) bool {
 // whyAllWait is what a source that can't be read and may not be filled in means for the others. all is a sync that needs
 // every source's answer.
 func (s *Syncer) whyAllWait(name string, prev *Published, all bool) string {
+	if all && s.goesOn[name] {
+		return ". A dry run needs an answer from every source, so this one shows nothing. A sync goes on with the sources that answer"
+	}
 	if all {
 		return ". This needs an answer from every source, so nothing was done"
 	}
@@ -150,7 +154,10 @@ func ago(d time.Duration) string {
 func (s *Syncer) sayUnread(res Result, now time.Time) {
 	for _, l := range res.Unread {
 		u := s.unread[l.Source]
-		if key := localAddr.ReplaceAllString(u.why, ""); key != u.said || now.Sub(u.saidAt) >= unreadAgain || now.Before(u.saidAt) {
+		if u == nil { // its last answer is in use, which syncLocked says
+			continue
+		}
+		if key := u.key; key != u.said || now.Sub(u.saidAt) >= unreadAgain || now.Before(u.saidAt) {
 			u.said, u.saidAt = key, now
 			fmt.Fprintf(s.Log, "port49-inventory: %s\n", l.Message)
 		}

@@ -236,7 +236,7 @@ Example:
 
 ```sh
 port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \
-  --cert backup.pem --key backup-key.pem --out tokens.tsv leaf1 leaf2
+  --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2
 ```
 
 Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.
@@ -437,7 +437,7 @@ port49 inventory sync --service https://port49-inventory.example.com:8443 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a source could not be read, or a dry run shows changes it would hold back; 2 the flags are wrong.
+Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.
 
 ### port49 inventory export {#port49-inventory-export}
 
