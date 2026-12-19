@@ -46,7 +46,8 @@ port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventor
 
 It compares the two files for every subject on every device, over every command form the rules distinguish, now and at
 every later grant expiry. It prints each change and exits 1 on a widening that no test or acknowledgment accounts for. A
-lowering, such as a narrower permit or a dropped right, prints and passes. The last line counts each kind.
+lowering, such as a narrower permit or a dropped right, prints and passes. The last line counts each kind. A
+[newer platform set](platform-sets.md#move-to-a-newer-set) needs no entry for a platform that no device in the inventory has.
 
 | Label | The change | What clears it |
 |---|---|---|
@@ -57,7 +58,7 @@ lowering, such as a narrower permit or a dropped right, prints and passes. The l
 | `PRINCIPAL`, `USERNAME` | an identity resolves to another subject, or a `username:` changed | a session test naming the principal |
 | `per_login_mfa_weakened` | a `per_login_mfa` requirement removed or loosened | a session test asserting the new requirement, new or changed against the old file |
 | `SUBJECT` | a subject's group changed, or a new group subject was added | a session test naming the subject |
-| `ADAPTER` | an adapter key edit that changes what port49 decides; not for a [newer platform set](platform-sets.md#move-to-a-newer-set) on a platform no device has | an [`acknowledge:`](#acknowledge) entry |
+| `ADAPTER` | an adapter key edit that changes what port49 decides | an [`acknowledge:`](#acknowledge) entry |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | a device newly quarantined, a mint or admission newly refused, a composition not comparable | fix the cause; no test clears these |
 
 [Policy tests](policy-tests.md#clearing-a-diff-finding) has the details, such as which test counts for a `PRINCIPAL`
