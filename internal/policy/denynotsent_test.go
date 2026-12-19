@@ -48,8 +48,8 @@ func TestARolesDenyThatIsNotSentIsSaid(t *testing.T) {
 	)
 	says := func(role, on string) []string {
 		return []string{fmt.Sprintf("the deny rules of role %q do nothing on %s, because platform set 1.0.0 does not send them. "+
-			"Until you move to set %s, block those commands with deny-commands in the login class on the device, and check there "+
-			"that they are refused: it applies to everyone in that class, and it does not stop statements typed in configuration "+
+			"Unless attributes: in this policy already block those commands, block them with deny-commands in the login class on "+
+			"the device until you move to set %s, and check there that they are refused: it applies to everyone in that class, and it does not stop statements typed in configuration "+
 			"mode. Do not just change platform_set: the login classes have to change first, or people can be locked out or get "+
 			"more rights than before. The steps are here: %s", role, on, platform.DefaultSet, JunosSetPage)}
 	}
