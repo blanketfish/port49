@@ -14,11 +14,15 @@ import (
 )
 
 // storeRetryBudget is how long `port49 token` keeps trying a mint refused
-// store_unavailable, and storeRetryDefault the wait when the reply names none.
-const (
-	storeRetryBudget  = 30 * time.Second
-	storeRetryDefault = 5 * time.Second
-)
+// store_unavailable.
+const storeRetryBudget = 30 * time.Second
+
+// defaultWait is the wait before retry number n (from 0) when the reply names
+// none: 2s, 4s, then 8s. Longer than the breaker's 5s from the third try, so a
+// circuit that opened for a moment has had its probe.
+func defaultWait(n int) time.Duration {
+	return min(2*time.Second<<min(n, 2), 8*time.Second)
+}
 
 // retryClock is the time `port49 token` waits by; tests replace it so no test
 // sleeps. jitter, when set, is the extra time added to a wait of base so that a
@@ -53,7 +57,8 @@ func refusedForTheStore(item api.MintItem, err error) (retryAfter time.Duration,
 }
 
 // mintRetrying is mint, run again while the broker refuses it for its store:
-// after the reply's Retry-After, 5s when it carries none, plus a little
+// after the reply's Retry-After, or 2s, 4s, then 8s when it carries none (the
+// fourth try always comes after the breaker's default 5s), plus a little
 // jitter, for up to 30s from the first try, whichever of the two ways it
 // refuses (one budget for both). Each try is a new mint under a new key: the
 // broker keeps nothing of a refused item to replay, and a retry under the key
@@ -73,6 +78,7 @@ func mintRetrying(mint func() (api.MintItem, error), clk retryClock, cmd string,
 	var firstItem api.MintItem
 	var firstErr error
 	refused := false
+	tries := 0 // waits made so far
 	for {
 		item, err := mint()
 		var need *agent.MFARequiredError
@@ -86,7 +92,8 @@ func mintRetrying(mint func() (api.MintItem, error), clk retryClock, cmd string,
 		if !refused {
 			firstItem, firstErr, refused = item, err, true
 		}
-		wait := cmp.Or(after, storeRetryDefault)
+		wait := cmp.Or(after, defaultWait(tries))
+		tries++
 		left := storeRetryBudget - clk.now().Sub(start)
 		if wait > left {
 			return item, err

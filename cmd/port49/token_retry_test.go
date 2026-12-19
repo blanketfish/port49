@@ -36,8 +36,8 @@ func storeDown(after time.Duration) error {
 }
 
 // `port49 token` retries a mint refused store_unavailable, waiting the
-// reply's Retry-After (5s when it has none) between tries, and gives the
-// token once the broker is ready (spec §5.7; issue #11).
+// reply's Retry-After (2s, 4s, 8s when it has none) between tries, and gives the
+// token once the broker is ready (spec §5.7; issue #11). Without a Retry-After the waits are 2s, 4s, then 8s.
 func TestTokenRetriesStoreUnavailableThenSucceeds(t *testing.T) {
 	fc := &fakeClock{at: time.Unix(1000, 0)}
 	calls := 0
@@ -55,8 +55,8 @@ func TestTokenRetriesStoreUnavailableThenSucceeds(t *testing.T) {
 	if err != nil || item.Login != "LOGINTOKEN" || calls != 3 {
 		t.Fatalf("item %+v err %v after %d calls", item, err, calls)
 	}
-	if len(fc.slept) != 2 || fc.slept[0] != 7*time.Second || fc.slept[1] != 5*time.Second {
-		t.Fatalf("waited %v, want the Retry-After (7s) and then the default (5s)", fc.slept)
+	if len(fc.slept) != 2 || fc.slept[0] != 7*time.Second || fc.slept[1] != 4*time.Second {
+		t.Fatalf("waited %v, want the Retry-After (7s) and then the second of the defaults (4s)", fc.slept)
 	}
 	if strings.Contains(errb.String(), "LOGINTOKEN") {
 		t.Fatalf("stderr holds the token: %q", errb.String())
@@ -210,7 +210,7 @@ func TestTokenRetryLineIsNeutral(t *testing.T) {
 var storeRefusedItem = api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "store_unavailable"}
 
 // An item the broker refused store_unavailable, one store call that missed its deadline, is tried again as the 503 is: the same
-// 5 s wait and notice, until the device gives a login.
+// waits and notice, until the device gives a login.
 func TestTokenRetriesAnItemRefusedStoreUnavailable(t *testing.T) {
 	fc := &fakeClock{at: time.Unix(1000, 0)}
 	calls := 0
@@ -224,10 +224,11 @@ func TestTokenRetriesAnItemRefusedStoreUnavailable(t *testing.T) {
 	if err != nil || item.Login != "LOGINTOKEN" || calls != 3 {
 		t.Fatalf("item %+v err %v after %d calls", item, err, calls)
 	}
-	if len(fc.slept) != 2 || fc.slept[0] != 5*time.Second || fc.slept[1] != 5*time.Second {
-		t.Fatalf("waited %v, want 5s twice", fc.slept)
+	if len(fc.slept) != 2 || fc.slept[0] != 2*time.Second || fc.slept[1] != 4*time.Second {
+		t.Fatalf("waited %v, want 2s and 4s", fc.slept)
 	}
-	if strings.Count(errb.String(), "retrying in 5s") != 2 || strings.Contains(errb.String(), "LOGINTOKEN") {
+	if !strings.Contains(errb.String(), "retrying in 2s") || !strings.Contains(errb.String(), "retrying in 4s") ||
+		strings.Contains(errb.String(), "LOGINTOKEN") {
 		t.Fatalf("notice %q", errb.String())
 	}
 }
@@ -256,8 +257,8 @@ func TestTokenSharesOneBudgetBetweenTheTwoRefusals(t *testing.T) {
 		}
 		return storeRefusedItem, nil
 	}, fc.clock(), "port49 token", &strings.Builder{})
-	if fc.at.Sub(start) > 30*time.Second || calls != 7 {
-		t.Fatalf("%d calls over %v, want 7 inside 30s", calls, fc.at.Sub(start))
+	if fc.at.Sub(start) > 30*time.Second || calls != 6 {
+		t.Fatalf("%d calls over %v, want 6 inside 30s (waits of 2s, 4s, 8s, 8s and 8s)", calls, fc.at.Sub(start))
 	}
 }
 
@@ -341,5 +342,23 @@ func TestAtMostOneProofPerCommand(t *testing.T) {
 	proofs, _, item, err = run([]func(agent.TokenRequest) (api.MintItem, error){refused, asked, ok})
 	if proofs != 1 || item.Login == "" || err != nil {
 		t.Errorf("a refusal before the first proof: %d proofs, item %+v err %v", proofs, item, err)
+	}
+}
+
+// With no Retry-After the waits grow, 2s, 4s, then 8s, so a store that is down is asked less often and one try comes after the
+// breaker's default 5s; nothing past the 30s.
+func TestTokenWaitsGrowWithoutARetryAfter(t *testing.T) {
+	fc := &fakeClock{at: time.Unix(1000, 0)}
+	calls := 0
+	_, _ = mintRetrying(func() (api.MintItem, error) { calls++; return storeRefusedItem, nil }, fc.clock(), "port49 token",
+		&strings.Builder{})
+	want := []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second, 8 * time.Second}
+	if len(fc.slept) != len(want) || calls != 6 {
+		t.Fatalf("waited %v over %d calls, want %v", fc.slept, calls, want)
+	}
+	for i := range want {
+		if fc.slept[i] != want[i] {
+			t.Fatalf("waited %v, want %v", fc.slept, want)
+		}
 	}
 }
