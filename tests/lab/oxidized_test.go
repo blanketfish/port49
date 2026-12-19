@@ -53,6 +53,7 @@ type oxidized struct {
 	// wrapper does not fill the file whose absence a cell measures.
 	wrapperKnownHosts string
 	http              *http.Client
+	form              string // the form of the last backup fetched, "" when it was none we know
 	// secrets are the tokens the wrapper has put in router.db, for the leak
 	// checks of every note and log; they are never printed.
 	secrets []string
@@ -477,7 +478,9 @@ func (o *oxidized) fetchConfig(node string) (string, error) {
 	if code != http.StatusOK {
 		return "", fmt.Errorf("node/fetch/%s answered %d", node, code)
 	}
-	return oxidizedText(body)
+	text, form, err := oxidizedText(body)
+	o.form = form
+	return text, err
 }
 
 // oxidizedCommands are the commands in the daemon's authorize_command

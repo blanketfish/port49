@@ -90,12 +90,13 @@ func (r *l101Run) oxidized() {
 				reply = l101Reply(rec)
 			}
 			fault = "status " + status
+			form := "not read"
 			if status == "success" {
 				c, err := o.fetchConfig(r.l.p.node)
 				if err != nil {
 					t.Fatalf("%s: reading the backup: %v", id, err)
 				}
-				cfg, fault = c, l101BackupFault(c, base)
+				cfg, fault, form = c, l101BackupFault(c, base), o.form
 			}
 			said := "has nothing missing compared with O0"
 			if base == "" {
@@ -104,9 +105,9 @@ func (r *l101Run) oxidized() {
 			if fault != "" {
 				said = "**has a fault**: " + fault
 			}
-			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes, %s. Lines in each top-level block: %s. port49d's record: %s.", id, what,
-				endedWord(ended, 5*time.Minute), status, said, len(cfg), l101BackupHidden(cfg), l101Outline(cfg), reply)
-			x.ev.add(strings.ToLower(id), map[string]any{"status": status, "ended": ended, "config_bytes": len(cfg), "hidden": l101BackupHidden(cfg), "outline": l101Outline(cfg), "fault": fault, "reply": reply})
+			x.say("- **%s. %s**: the run %s with status `%s`; the backup %s; %d bytes in %d lines (the answer was %s), %s. Lines in each top-level block: %s. port49d's record: %s.", id, what,
+				endedWord(ended, 5*time.Minute), status, said, len(cfg), strings.Count(cfg, "\n"), form, l101BackupHidden(cfg), l101Outline(cfg), reply)
+			x.ev.add(strings.ToLower(id), map[string]any{"status": status, "ended": ended, "config_bytes": len(cfg), "config_lines": strings.Count(cfg, "\n"), "answer_form": form, "hidden": l101BackupHidden(cfg), "outline": l101Outline(cfg), "fault": fault, "reply": reply})
 			x.finish(o, id)
 		})
 		if r.t.Failed() {

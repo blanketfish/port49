@@ -671,16 +671,19 @@ func l101Missing(cfg, base string) (n int, blocks []string) {
 
 const l101AccessDenied = "ACCESS-DENIED"
 
-// oxidizedText is the configuration in an answer to `?format=json`, which
-// oxidized-web sends as a list of its lines, each with its line end. An answer
-// of another form is an error: read as text, it is one long line in which no
-// line of the configuration is found.
-func oxidizedText(body []byte) (string, error) {
+// oxidizedText is the configuration in an answer to `?format=json`, and the
+// form it had. oxidized-web sends a list of lines, each with its line end; one
+// string is read too. Any other form is an error: read as text, it is one long
+// line in which no line of the configuration is found.
+func oxidizedText(body []byte) (text, form string, err error) {
 	var lines []string
-	if err := json.Unmarshal(body, &lines); err != nil {
-		return "", fmt.Errorf("the backup is not a JSON list of lines (%d bytes)", len(body))
+	if json.Unmarshal(body, &lines) == nil && len(lines) > 0 {
+		return strings.Join(lines, ""), "a list of lines", nil
 	}
-	return strings.Join(lines, ""), nil
+	if json.Unmarshal(body, &text) == nil && text != "" {
+		return text, "one string", nil
+	}
+	return "", "", fmt.Errorf("the backup is neither a JSON list of lines nor a JSON string, or it is empty (%d bytes)", len(body))
 }
 
 // l101Outline is a backup's top-level blocks with their line counts, in order,

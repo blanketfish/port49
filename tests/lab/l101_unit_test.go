@@ -446,23 +446,24 @@ func TestL101DeviceMasks(t *testing.T) {
 	}
 }
 
-// The answer is the list of lines that oxidized-web sends, so that the checks
-// of a backup see lines.
+// The checks of a backup see lines, whichever form the answer has.
 func TestOxidizedTextIsTheLinesOfTheBackup(t *testing.T) {
 	const cfg = "# Model: vmx\nsystem {\n    host-name srx1;\n}\n"
-	body, err := json.Marshal(strings.SplitAfter(cfg, "\n"))
-	if err != nil {
-		t.Fatal(err)
+	for form, v := range map[string]any{"a list of lines": strings.SplitAfter(cfg, "\n"), "one string": cfg} {
+		body, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, said, err := oxidizedText(body)
+		if err != nil || got != cfg || said != form {
+			t.Fatalf("%s: %q, %q, %v", form, got, said, err)
+		}
+		if f := l101BackupFault(got, ""); f != "" {
+			t.Errorf("%s: a whole backup has a fault: %s", form, f)
+		}
 	}
-	got, err := oxidizedText(body)
-	if err != nil || got != cfg {
-		t.Fatalf("%q, %v", got, err)
-	}
-	if f := l101BackupFault(got, ""); f != "" {
-		t.Errorf("a whole backup has a fault: %s", f)
-	}
-	for _, bad := range []string{`"system {"`, cfg, `{"a":1}`} {
-		if got, err := oxidizedText([]byte(bad)); err == nil || strings.Contains(err.Error(), "system") {
+	for _, bad := range []string{cfg, `{"system":1}`, `[1]`, `[]`, `""`, `null`, ""} {
+		if got, _, err := oxidizedText([]byte(bad)); err == nil || got != "" || strings.Contains(err.Error(), "system") {
 			t.Errorf("%q was read as %q, %v", bad, got, err)
 		}
 	}
