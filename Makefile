@@ -540,13 +540,16 @@ bin/gitleaks-$(GITLEAKS_VERSION):
 # --skip=publish,sign): signing belongs to the release workflow.
 # `make packages-check` then runs tests/packages, which fails, never skips, when dist/ is empty.
 GORELEASER_VERSION ?= 2.19.0
-GORELEASER_SHA256_LINUX_X64 = ebc3194ad1d1b1787614405285a0039665cd4c5bd3305215a1b201600f90630b
+# This machine's architecture, as GoReleaser names it in its downloads: one checksum for each.
+GORELEASER_ARCH = $(subst aarch64,arm64,$(shell uname -m))
+GORELEASER_SHA256_x86_64 = ebc3194ad1d1b1787614405285a0039665cd4c5bd3305215a1b201600f90630b
+GORELEASER_SHA256_arm64 = ef33741b684c9f62d6a21e7a3c8b051f139ea7b1d301693b67cc819c46226d53
 
 bin/goreleaser-$(GORELEASER_VERSION):
-	@test "$$(uname -sm)" = "Linux x86_64" || { echo "install goreleaser $(GORELEASER_VERSION) yourself and put it at bin/goreleaser-$(GORELEASER_VERSION)"; exit 2; }
+	@test "$$(uname -s)" = Linux -a -n "$(GORELEASER_SHA256_$(GORELEASER_ARCH))" || { echo "install goreleaser $(GORELEASER_VERSION) yourself and put it at bin/goreleaser-$(GORELEASER_VERSION)"; exit 2; }
 	mkdir -p bin
-	curl -fsSL -o bin/goreleaser.tar.gz https://github.com/goreleaser/goreleaser/releases/download/v$(GORELEASER_VERSION)/goreleaser_Linux_x86_64.tar.gz
-	echo "$(GORELEASER_SHA256_LINUX_X64)  bin/goreleaser.tar.gz" | sha256sum -c -
+	curl -fsSL -o bin/goreleaser.tar.gz https://github.com/goreleaser/goreleaser/releases/download/v$(GORELEASER_VERSION)/goreleaser_Linux_$(GORELEASER_ARCH).tar.gz
+	echo "$(GORELEASER_SHA256_$(GORELEASER_ARCH))  bin/goreleaser.tar.gz" | sha256sum -c -
 	tar -xzf bin/goreleaser.tar.gz -C bin goreleaser
 	mv bin/goreleaser bin/goreleaser-$(GORELEASER_VERSION)
 	rm bin/goreleaser.tar.gz
