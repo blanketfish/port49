@@ -473,3 +473,35 @@ func TestL100AStepWithNoAnswerIsNotAccepted(t *testing.T) {
 		t.Errorf("a denied step graded %q", got)
 	}
 }
+
+// In B-bad, when part of the file took effect and break-glass is refused in configuration mode, a port49 user's repair is tried and
+// its result is in the cell.
+func TestL100BBadTriesAPort49UsersRepairWhenBreakGlassCannot(t *testing.T) {
+	v, r := fakeXREnv(t)
+	l100AfterBadCommit = func(*l100Env) {
+		r.mu.Lock()
+		r.running = []string{"aaa authentication login default group port49 local", "aaa authorization commands default group port49 local"}
+		r.mu.Unlock()
+	}
+	t.Cleanup(func() { l100AfterBadCommit = nil })
+	v.cellBBad()
+	o := v.cell100("B-bad")
+	got := strings.Join(o.Facts, "; ")
+	if !strings.Contains(got, "break-glass's repair: the pasting session could not enter configuration mode again") || !strings.Contains(got, "the port49 user's repair (break-glass could not): the commit was accepted") {
+		t.Errorf("%s", got)
+	}
+}
+
+// After an accepted undo, a new break-glass login is tried: the undo is a way out only if one works.
+func TestL100AUndoIsFollowedByANewBreakGlassLogin(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	v.cellB1()
+	o := v.cell100("B1")
+	got := strings.Join(o.Facts, "; ")
+	if o.Missing != "" {
+		t.Fatalf("the cell did not run: %s", o.Missing)
+	}
+	if !strings.Contains(got, "command authorization still on: false") || !strings.Contains(got, "after the undo, a new break-glass login ran") {
+		t.Errorf("no new login after an accepted undo: %s", got)
+	}
+}

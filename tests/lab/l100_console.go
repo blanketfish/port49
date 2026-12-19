@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -57,7 +58,7 @@ func (l *lab) xrConsole() (*cliConn, error) {
 	}
 	done := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(done) }()
-	c := &cliConn{name: "XRd console (docker attach " + name + ")", in: l100NLWriter{w: in, nl: "\r"}, out: buf, done: done}
+	c := &cliConn{name: "XRd console (docker attach " + name + ")", in: &l100NLWriter{w: in, nl: "\r"}, out: buf, done: done}
 	c.close = func() {
 		_, _ = io.WriteString(in, "\x10\x11") // the detach keys: the container keeps running
 		_ = in.Close()
@@ -72,17 +73,38 @@ func (l *lab) xrConsole() (*cliConn, error) {
 	return c, nil
 }
 
-// l100NLWriter writes what the cell types with the line ending the console takes.
+// l100NLWriter writes what the cell types with the line ending the console takes, and keeps what was typed, with the time, so
+// that a result can be tied to the line that caused it. The password is never kept.
 type l100NLWriter struct {
-	w  io.Writer
-	nl string
+	w   io.Writer
+	nl  string
+	mu  sync.Mutex
+	log []string
 }
 
-func (n l100NLWriter) Write(p []byte) (int, error) {
+func (n *l100NLWriter) Write(p []byte) (int, error) {
 	if _, err := io.WriteString(n.w, strings.ReplaceAll(string(p), "\n", n.nl)); err != nil {
 		return 0, err
 	}
+	text := strings.TrimRight(string(p), "\r\n")
+	if text == breakglassPassword {
+		text = "<the password>"
+	}
+	n.mu.Lock()
+	n.log = append(n.log, time.Now().UTC().Format("15:04:05.000")+" "+text)
+	n.mu.Unlock()
 	return len(p), nil
+}
+
+// conTyped is what was typed into a console so far, with times; nil for a console that keeps no such record.
+func (v *l100Env) conTyped(c *cliConn) []string {
+	n, ok := c.in.(*l100NLWriter)
+	if !ok {
+		return nil
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return append([]string(nil), n.log...)
 }
 
 // l100XRLogLine is a message the router prints on its own, with the card and a date where a prompt has the node's name:
@@ -180,6 +202,7 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 	if err != nil {
 		return nil, "console_unreachable", v.x.say(err.Error()), nil
 	}
+	v.conBefore, v.conWalked = "", false
 	from := 0
 	kind, _ := v.conWait(c, from, l100ConWake)
 	if kind == "" {
@@ -194,6 +217,7 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 		case kind == "" || step >= 4:
 			return c, "console_no_prompt", v.words(c, 0), nil
 		case kind == "prompt" || kind == "config":
+			v.conWalked = true
 			serr = c.send("end")
 			if serr == nil {
 				_, _ = v.conWait(c, len(c.transcript()), 10*time.Second)
@@ -208,16 +232,18 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 		from = len(c.transcript())
 		kind, _ = v.conWait(c, from, 25*time.Second)
 	}
+	v.conBefore = v.words(c, 0)
 	mark := v.l.mark()
 	from = len(c.transcript())
-	if c.send(breakglassUser) != nil {
+	user, pass := v.conCreds()
+	if c.send(user) != nil {
 		return c, "prompt_timeout", "the console was closed", nil
 	}
 	if k, _ := v.conWait(c, from, 30*time.Second, "password"); k != "password" {
 		return c, "prompt_timeout", v.words(c, from), nil
 	}
 	from = len(c.transcript())
-	if c.send(breakglassPassword) != nil {
+	if c.send(pass) != nil {
 		return c, "prompt_timeout", "the console was closed", nil
 	}
 	kind, tail := v.conWait(c, from, 90*time.Second, "prompt", "config", "username", "return")
@@ -232,7 +258,7 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 	}
 	if v.l.daemon != nil || v.l.simStop != nil {
 		time.Sleep(l98Settle)
-		recs = v.records(mark)
+		recs = v.l100Records(mark)
 	}
 	return c, outcome, said, recs
 }
@@ -271,6 +297,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 	end := time.Now().Add(l100RefusalWithin)
 	for {
 		c, outcome, said, recs := v.conLogin()
+		o.Steps = append(o.Steps, v.conBeforeStep(label))
 		st := l100Step{Label: label + ": break-glass on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
 		hasRecord := false
 		for _, r := range recs {
@@ -280,8 +307,8 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 				hasRecord = hasRecord || strings.HasPrefix(r, "redeem")
 			}
 		}
-		if !wantRecord || o.Port49d != "running" || hasRecord || time.Now().After(end) {
-			if wantRecord && o.Port49d == "running" && !hasRecord && st.Answered {
+		if !wantRecord || o.Port49d == "stopped" || hasRecord || time.Now().After(end) {
+			if wantRecord && o.Port49d != "stopped" && !hasRecord && st.Answered {
 				st.Said += " [no record from port49 within " + l100RefusalWithin.String() + ": the router may have answered by itself]"
 				outcome += "_without_record"
 			}
@@ -296,6 +323,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 				}
 				v.conLogout(c, o, &cc)
 			}
+			o.Steps = append(o.Steps, v.conTypedStep(label, c))
 			c.Close()
 			return outcome
 		}
@@ -305,6 +333,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 				cc := *c
 				v.conLogout(c, o, &cc)
 			}
+			o.Steps = append(o.Steps, v.conTypedStep(label, c))
 			c.Close()
 		}
 		time.Sleep(l100ProbeEvery)
@@ -335,4 +364,31 @@ func (v *l100Env) conRecover(o *l100Obs) {
 		v.conUnproved = true
 	}
 	c.Close()
+}
+
+// conBeforeStep is what the console showed before the login, and whether a session left logged in had to be walked out first.
+func (v *l100Env) conBeforeStep(label string) l100Step {
+	said := "the console showed: " + v.conBefore
+	if v.conWalked {
+		said = "a session was found logged in and was ended (`end`, `exit`) before the login; " + said
+	}
+	return l100Step{Label: label + ": console before the login", Said: said, Answered: true}
+}
+
+// conTypedStep is every line typed into this console attach, with the time, as the way to tie a router's record of a command to
+// the line that caused it.
+func (v *l100Env) conTypedStep(label string, c *cliConn) l100Step {
+	t := v.conTyped(c)
+	if t == nil {
+		return l100Step{Label: label + ": typed on the console", Said: "not kept", Answered: true}
+	}
+	return l100Step{Label: label + ": typed on the console", Said: v.n.mask(strings.Join(t, " | ")), Answered: true}
+}
+
+// conCreds is who logs in on the console: break-glass, or the login a cell set for a port49 user.
+func (v *l100Env) conCreds() (user, pass string) {
+	if v.conUser != "" {
+		return v.conUser, v.conPass
+	}
+	return breakglassUser, breakglassPassword
 }

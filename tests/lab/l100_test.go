@@ -116,3 +116,26 @@ func TestL100Console(t *testing.T) {
 	v.finishConsole()
 	v.finish()
 }
+
+// TestL100ConsoleLines is the short console test with a list of its own for the console (about 5 minutes). Run by the lab owner:
+// make lab-l100-console-lines.
+func TestL100ConsoleLines(t *testing.T) {
+	v := l100Start(t, "TestL100ConsoleLines")
+	if v.fam != "xr" {
+		t.Fatal("INVALID: TestL100ConsoleLines is XRd's console (PORT49_LAB_PLATFORMS=xrd261)")
+	}
+	v.noteName = "L100-cisco_xrd-console-lines.md"
+	l := v.l
+	labsMu.Lock()
+	labs[l.p.name] = l
+	active = l
+	labsMu.Unlock()
+	l.once.Do(func() {})
+	defer v.closePaste()
+	stopCap := l.capture(t, "L100-"+l.p.sel+"-console-lines")
+	v.n.capture(l.evidencePath)
+	defer stopCap()
+	v.cellConsoleLines()
+	v.finishConsoleLines()
+	v.finish()
+}

@@ -204,7 +204,19 @@ func (v *l100Env) afterUndo(c *cliConn, o *l100Obs) {
 		o.Facts = append(o.Facts, "the config could not be read after the undo (by anyone)")
 		return
 	}
-	o.Facts = append(o.Facts, fmt.Sprintf("after the undo, read by %s: %s; command authorization still on: %v", who, v.stateOf(raw), strings.Contains(raw, "aaa authorization commands default group port49")))
+	still := strings.Contains(raw, "aaa authorization commands default group port49")
+	o.Facts = append(o.Facts, fmt.Sprintf("after the undo, read by %s: %s; command authorization still on: %v", who, v.stateOf(raw), still))
+	if !still {
+		// An accepted undo is only a way out if a new login works afterwards.
+		if nc, err := v.open(); err == nil {
+			st := v.say(nc, o, "after the undo: a new break-glass login", l100Probe, 60*time.Second)
+			o.Facts = append(o.Facts, "after the undo, a new break-glass login ran `"+l100Probe+"`: "+v.stepVerdict(st))
+			nc.Close()
+		} else {
+			o.Steps = append(o.Steps, l100Step{Label: "after the undo: a new break-glass login", Said: "no session: " + v.x.say(err.Error())})
+			o.Facts = append(o.Facts, "after the undo, a new break-glass login could not be opened")
+		}
+	}
 }
 
 // cellB is the shipped order with the router inside the inventory from the start: break-glass pastes it and commits, and then
@@ -300,6 +312,9 @@ func (v *l100Env) badLines() []string {
 	return out
 }
 
+// l100AfterBadCommit is a hook for a test of the harness that plays a router on which part of the file took effect.
+var l100AfterBadCommit func(v *l100Env)
+
 // cellBBad is B with a bad server line. Three views are asked for before the commit, and which one showed the line is worked
 // out here from the words, not from a cut of them: no command is assumed to show it.
 func (v *l100Env) cellBBad() {
@@ -331,6 +346,9 @@ func (v *l100Env) cellBBad() {
 	view("after the commit", "show configuration failed")
 	o.Facts = append(o.Facts, "the views that showed the bad line: "+map[bool]string{true: "none", false: strings.Join(showed, ", ")}[len(showed) == 0])
 	v.xrEnd(c, o)
+	if l100AfterBadCommit != nil {
+		l100AfterBadCommit(v)
+	}
 	state := v.readConfig(c, o, "read back after the bad commit")
 	o.Facts = append(o.Facts, "the config read back after the bad commit: "+state)
 	// Who can repair it. With no lists applied there is no port49 login to wait for.
@@ -338,26 +356,39 @@ func (v *l100Env) cellBBad() {
 	if state != "none" {
 		within = l100PortUserWithin
 	}
-	if pc, user, missing := v.portUser(within); pc != nil {
+	pc, user, missing := v.portUser(within)
+	if pc != nil {
+		defer pc.Close()
 		v.say(pc, o, "port49 user ("+user+")", l100Probe, 60*time.Second)
-		pc.Close()
 		o.Facts = append(o.Facts, "a port49 user logged in after the bad commit")
 	} else {
 		o.Steps = append(o.Steps, l100Step{Label: "port49 user", Said: "no session: " + missing})
 		o.Facts = append(o.Facts, "no port49 user could log in after the bad commit ("+missing+")")
 	}
+	repaired := false
 	if v.config(c) {
 		v.pasteLines(c, o, v.lines)
 		rep := v.say(c, o, "repair: commit the file with the line corrected", "commit", l100CommitWait)
+		repaired = v.stepVerdict(rep) == "accepted"
 		o.Facts = append(o.Facts, "break-glass's repair (the file pasted again, the line corrected): the commit was "+v.stepVerdict(rep))
 		v.xrEnd(c, o)
-		if raw, who, ok := v.readAnyRaw(c, o, "read back after the repair"); ok {
-			o.Facts = append(o.Facts, "the config read back after the repair, by "+who+": "+v.stateOf(raw))
-		} else {
-			o.Facts = append(o.Facts, "the config could not be read back after the repair (by anyone)")
-		}
 	} else {
 		o.Facts = append(o.Facts, "break-glass's repair: the pasting session could not enter configuration mode again")
+	}
+	if !repaired && pc != nil {
+		if v.config(pc) {
+			v.pasteLines(pc, o, v.lines)
+			rep := v.say(pc, o, "port49 user: repair: commit the file with the line corrected", "commit", l100CommitWait)
+			o.Facts = append(o.Facts, "the port49 user's repair (break-glass could not): the commit was "+v.stepVerdict(rep))
+			v.xrEnd(pc, o)
+		} else {
+			o.Facts = append(o.Facts, "the port49 user's repair: no configuration mode")
+		}
+	}
+	if raw, who, ok := v.readAnyRaw(c, o, "read back after the repair"); ok {
+		o.Facts = append(o.Facts, "the config read back after the repair, by "+who+": "+v.stateOf(raw))
+	} else {
+		o.Facts = append(o.Facts, "the config could not be read back after the repair (by anyone)")
 	}
 	v.finishCell(c, o)
 }
@@ -610,21 +641,70 @@ func (v *l100Env) runXR() {
 	v.finish100()
 }
 
-// consoleOnError is break-glass on the console with port49d answering ERROR (the lab's fault switch). It counts only with a
-// port49 record whose reason is store_unavailable; the fault switch is then turned off, and the caller stops port49d as before.
+// consoleOnError is break-glass with port49d answering ERROR (the lab's fault switch): a new SSH login, then the console. Each
+// counts only with its own `store_unavailable` record; a try with none may be the router answering by itself. The fault stays on
+// until the caller stops port49d, and the cell's port49d state says so.
 func (v *l100Env) consoleOnError(o *l100Obs) {
 	if v.conUnproved {
 		o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR: not tried, an earlier console session was not proved logged out")
 		return
 	}
 	if !v.x.enter("error") {
-		o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR: NOT MEASURED, port49d could not be made to answer ERROR")
+		o.Facts = append(o.Facts, "break-glass after the commit, port49d answering ERROR: NOT MEASURED, port49d could not be made to answer ERROR")
 		return
 	}
 	v.consoleError = true
+	o.Port49d = "answering ERROR"
 	v.conWantRec = "store_unavailable"
+	defer func() { v.conWantRec = "" }()
+	o.Facts = append(o.Facts, "break-glass over SSH, port49d answering ERROR: "+v.sshOnError(o))
 	got := v.consoleStep(o, "after the commit, port49d answering ERROR", true, l100Probe)
-	v.conWantRec = ""
-	o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR (counted only with a store_unavailable record): "+got)
-	v.x.faultOn = false
+	var recs []string
+	for i := len(o.Steps) - 1; i >= 0; i-- {
+		if o.Steps[i].Label == "after the commit, port49d answering ERROR: break-glass on the console" {
+			recs = o.Steps[i].Records
+			break
+		}
+	}
+	o.Facts = append(o.Facts, "break-glass on the console after the commit, port49d answering ERROR (counted only with a store_unavailable record): "+got+"; "+l100WhoRefused(recs))
+}
+
+// sshOnError is one new break-glass SSH login with the fault on. It counts only with its own redeem record whose reason is
+// store_unavailable, and says whether an authorize_session record followed, with its reason and the method the router had.
+func (v *l100Env) sshOnError(o *l100Obs) string {
+	off := v.l.mark()
+	c, err := v.l.sshCLI(breakglassUser, breakglassPassword)
+	result := "session"
+	if err != nil {
+		result = "no session"
+	}
+	time.Sleep(l98Settle)
+	recs := v.l100Records(off)
+	if c != nil {
+		c.Close()
+	}
+	o.Steps = append(o.Steps, l100Step{Label: "port49d answering ERROR: a new break-glass login over SSH", Said: result, Records: recs, Answered: true})
+	return result + "; " + l100WhoRefused(recs)
+}
+
+// l100WhoRefused says from port49's records which step refused: the login (a redeem record) or the exec request that follows it
+// (authorize_session with the method local, which means the router had accepted the local password). A try with no
+// store_unavailable record is not a result.
+func l100WhoRefused(recs []string) string {
+	var redeem, session string
+	for _, r := range recs {
+		switch {
+		case strings.HasPrefix(r, "redeem ") && strings.Contains(r, "store_unavailable") && redeem == "":
+			redeem = r
+		case strings.HasPrefix(r, "authorize_session ") && session == "":
+			session = r
+		}
+	}
+	switch {
+	case redeem == "":
+		return "no redeem record with store_unavailable: this try is not a result, the router may have answered by itself"
+	case session == "":
+		return "port49 recorded " + redeem + " and no authorize_session: the login itself was refused"
+	}
+	return "port49 recorded " + redeem + ", then " + session + ": the router took the password and port49 answered the exec request"
 }

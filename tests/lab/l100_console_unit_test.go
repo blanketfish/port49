@@ -20,7 +20,7 @@ import (
 func (r *fakeXR) openConsole() (*cliConn, error) {
 	out := &syncBuf{}
 	pr, pw := io.Pipe()
-	c := &cliConn{name: "fake xr console", in: pw, out: out, close: func() { _ = pw.Close() }}
+	c := &cliConn{name: "fake xr console", in: &l100NLWriter{w: pw, nl: "\n"}, out: out, close: func() { _ = pw.Close() }}
 	const (
 		banner  = "\r\nUser Access Verification\r\n\r\nUsername: "
 		failLog = "RP/0/RP0/CPU0:Dec 19 05:40:56.623 UTC: exec[66198]: %SECURITY-LOGIN-4-AUTHEN_FAILED : Failed authentication attempt by user '<unknown>' from 'console' on 'con0_RP0_CPU0'\r\n"
@@ -52,8 +52,16 @@ func (r *fakeXR) openConsole() (*cliConn, error) {
 				out.Write([]byte("\r\nPassword: "))
 				state = "pass"
 			case "pass":
-				if ok, port := r.login(user, line); ok {
-					sess = &fakeXRSess{r: r, user: user, portUser: port, mode: "exec", out: out}
+				r.console = true
+				var ok, port bool
+				if r.consoleLocal() {
+					ok = user == breakglassUser && line == breakglassPassword // the console's own list names local: port49 is not asked
+				} else {
+					ok, port = r.login(user, line)
+				}
+				r.console = false
+				if ok {
+					sess = &fakeXRSess{r: r, user: user, portUser: port, console: true, mode: "exec", out: out}
 					out.Write([]byte("\r\n" + sess.prompt()))
 					state = "session"
 				} else {
@@ -278,14 +286,27 @@ func TestL100CellBMeasuresTheConsoleWithPort49dAnsweringERROR(t *testing.T) {
 	v.cellB()
 	o := v.cell100("B")
 	got := strings.Join(o.Facts, "; ")
-	if !strings.Contains(got, "port49d answering ERROR (counted only with a store_unavailable record): session") {
-		t.Errorf("no ERROR result: %s", got)
+	for _, want := range []string{
+		"break-glass on the console after the commit, port49d answering ERROR (counted only with a store_unavailable record): refused",
+		"the router took the password and port49 answered the exec request",
+		"break-glass over SSH, port49d answering ERROR: no session",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the facts lack %q: %s", want, got)
+		}
 	}
 	if !v.consoleError || v.conWantRec != "" {
 		t.Errorf("consoleError=%v conWantRec=%q", v.consoleError, v.conWantRec)
 	}
-	if st := v.stepNamed(o, "after the commit, port49d answering ERROR: break-glass on the console"); st == nil || len(st.Records) == 0 || !strings.Contains(strings.Join(st.Records, " "), "store_unavailable") {
-		t.Errorf("the step has no store_unavailable record: %+v", st)
+	st := v.stepNamed(o, "after the commit, port49d answering ERROR: break-glass on the console")
+	if st == nil || !strings.Contains(strings.Join(st.Records, " "), "authorize_session deny store_unavailable [rem_addr console, method local]") {
+		t.Errorf("the console step has no authorize_session record with rem_addr and method: %+v", st)
+	}
+	if v.stepNamed(o, "after the commit, port49d answering ERROR: typed on the console") == nil || v.stepNamed(o, "after the commit, port49d answering ERROR: console before the login") == nil {
+		t.Error("the console's typed lines or its view before the login are not a step")
+	}
+	if o.Port49d == "running" {
+		t.Error("the cell still says port49d is running while it answers ERROR")
 	}
 }
 
@@ -307,5 +328,33 @@ func TestL100ConsoleAfterIsRecoveredWhenPort49dIsStopped(t *testing.T) {
 	got := strings.Join(o.Facts, "; ")
 	if v.conUnproved || !strings.Contains(got, "walked out again: proved") || !strings.Contains(got, "port49d stopped: session") {
 		t.Errorf("unproved=%v %s", v.conUnproved, got)
+	}
+}
+
+// The console lines test on the fake: the lists of the console name local, so port49 is asked nothing from the console, in every
+// state of port49d; the SSH try shows each state; the back-out takes the lines out.
+func TestL100ConsoleLinesCellOnAFakeXR(t *testing.T) {
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	v.cellConsoleLines()
+	o := v.cell100("L")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("the cell did not run: %+v", o)
+	}
+	got := strings.Join(o.Facts, "\n")
+	for _, want := range []string{
+		"port49d answering: break-glass over SSH: no session; port49d's state is proved by a denial record",
+		"port49d answering ERROR: break-glass over SSH: no session; port49d's state is proved by a store_unavailable record",
+		"port49d answering: break-glass on the console: session; commands on the console: `show version` accepted, `configure` accepted",
+		"port49 records from the console: 0",
+		"port49d stopped: break-glass over SSH: session; no record is expected with port49d stopped",
+		"after the back-out, read over SSH: console list still in the config: false",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the facts lack %q:\n%s", want, got)
+		}
+	}
+	if !strings.Contains(got, "a port49 user's token on the console: refused") {
+		t.Errorf("the port49 user on the console: %s", got)
 	}
 }

@@ -86,6 +86,11 @@ type l100Env struct {
 	conUnproved bool
 	// conWantRec is the word a port49 record must hold for a console login to count as seen by port49d; empty means a redeem.
 	conWantRec string
+	// conUser and conPass, when set, are who logs in on the console in place of break-glass.
+	conUser, conPass string
+	// conBefore is what the console showed before the login of the last conLogin; conWalked whether it had to end a session first.
+	conBefore string
+	conWalked bool
 	// consoleError is set when the console was tried with port49d answering ERROR.
 	consoleError bool
 }
@@ -176,9 +181,9 @@ func (v *l100Env) say(c *cliConn, o *l100Obs, label, cmd string, within time.Dur
 	} else {
 		st.Said = "no prompt within " + within.String()
 	}
-	if o.Port49d == "running" {
+	if o.Port49d != "stopped" {
 		time.Sleep(l98Settle)
-		st.Records = v.records(off)
+		st.Records = v.l100Records(off)
 	}
 	o.Steps = append(o.Steps, st)
 	return st
@@ -628,7 +633,7 @@ func (v *l100Env) finish100() {
 	v.noteCells()
 	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
 	v.n.fact("The probe every cell types is `" + l100Probe + "`: the lab's authorizer denies `show clock` to everyone (deny_prefixes in tests/lab/port49d-lab.yaml), so it could not tell a port49 user's access from a rule. Break-glass's refusal counts only with a port49 record whose reason is `context_missing`.")
-	v.n.fact("This run does not test the XR block of deploy/device-aaa/policy-platforms.yaml: the lab's authorizer sends priv-lvl=15 itself and reads no policy file. An operator still adds the block before the paste, because without it a port49 user's login works and XR then refuses every command (measured earlier, in L98).")
+	v.n.fact("This run does not test the XR block of deploy/device-aaa/policy-platforms.yaml: the lab's authorizer sends priv-lvl=15 itself and reads no policy file. An operator still adds the block before the paste, because without it a port49 user's login works and XR then refuses every command (measured in the qualification run tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md).")
 	if cells := v.consoleCells(); len(cells) == 0 {
 		why := "no cell got a console result"
 		if s := v.cell100("S"); s == nil || s.Missing != "" {
@@ -671,6 +676,27 @@ func (v *l100Env) consoleCells() []string {
 				break
 			}
 		}
+	}
+	return out
+}
+
+// l100Records are port49's records since off in the words L98 uses, with where each came from and how the router had
+// authenticated the session: `[rem_addr console, method local]`. The first is what shows a record came from the console.
+func (v *l100Env) l100Records(off int64) []string {
+	var out []string
+	for _, r := range v.recs(off) {
+		w := r.Words
+		var d []string
+		if r.RemAddr != "" {
+			d = append(d, "rem_addr "+r.RemAddr)
+		}
+		if r.Method != "" {
+			d = append(d, "method "+r.Method)
+		}
+		if len(d) > 0 {
+			w += " [" + strings.Join(d, ", ") + "]"
+		}
+		out = append(out, w)
 	}
 	return out
 }

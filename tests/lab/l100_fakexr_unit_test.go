@@ -44,6 +44,7 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
+	console        bool // records say the session came from the console
 	down           bool // the switch is reloading and answers nothing
 	// refuseLine makes a configuration line that holds it a syntax error; failCommit makes every commit fail; unchecked leaves a
 	// session that was opened before the lists were in unchecked by port49 (the question A-undo asks); loginDelay makes a login slow.
@@ -73,10 +74,21 @@ func (r *fakeXR) has(prefix string) bool {
 	return false
 }
 
+// consoleLocal and consoleCmdLocal: the console has a list of its own (the candidate lines of TestL100ConsoleLines) that names local.
+func (r *fakeXR) consoleLocal() bool {
+	return r.has("aaa authentication login CONSOLE local") && r.has("login authentication CONSOLE")
+}
+func (r *fakeXR) consoleCmdLocal() bool {
+	return r.has("aaa authorization commands CONSOLE local") && r.has("authorization commands CONSOLE") && r.has("authorization exec CONSOLE")
+}
 func (r *fakeXR) aaaLogin() bool { return r.has("aaa authentication login default group port49") }
 func (r *fakeXR) cmdAuth() bool  { return r.has("aaa authorization commands default group port49") }
 
 func (r *fakeXR) record(event, verdict, reason, user string) {
+	r.recordM(event, verdict, reason, user, "")
+}
+
+func (r *fakeXR) recordM(event, verdict, reason, user, method string) {
 	rec := map[string]any{
 		"ts":      time.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00"),
 		"event":   event,
@@ -84,6 +96,12 @@ func (r *fakeXR) record(event, verdict, reason, user string) {
 		"reason":  reason,
 		"device":  map[string]any{"nas": r.node, "name": r.node},
 		"session": map[string]any{"ctx_id": "ctx", "username": user},
+	}
+	if method != "" {
+		rec["packet_fields"] = map[string]any{"authen_type": "ascii", "service": "login", "authen_method": method, "priv_lvl": 15}
+	}
+	if r.console {
+		rec["session"] = map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": "console", "port": "/dev/pts/1"}
 	}
 	b, _ := json.Marshal(rec)
 	f, err := os.OpenFile(r.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -132,8 +150,12 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 	}
 	switch {
 	case r.port49d == "error":
-		r.record("redeem", "error", "store_unavailable", user)
-		return own, false
+		// As measured on XRd: the router takes the local password, then port49 answers the exec request with a failure.
+		r.record("redeem", "deny", "store_unavailable", user)
+		if own {
+			r.recordM("authorize_session", "deny", "store_unavailable", user, "local")
+		}
+		return false, false
 	case r.port49d != "up":
 		return own, false
 	case r.v.inv == "out":
@@ -152,6 +174,7 @@ type fakeXRSess struct {
 	r        *fakeXR
 	user     string
 	portUser bool
+	console  bool   // opened on the console
 	mode     string // "exec", "config"
 	cand     []string
 	asking   bool   // `end` asked its question
@@ -191,6 +214,9 @@ func (s *fakeXRSess) reply(words ...string) {
 // the inventory and port49d is up (deny). Otherwise the router answers by itself.
 func (s *fakeXRSess) authorized(cmd string) bool {
 	r := s.r
+	if s.console && r.consoleCmdLocal() {
+		return true
+	}
 	if !r.cmdAuth() || r.port49d != "up" || r.v.inv == "out" {
 		return true
 	}
@@ -445,7 +471,7 @@ func (s *fakeXRSess) config(line, t string) {
 			return
 		}
 		s.reply()
-	case strings.HasPrefix(t, "no aaa "):
+	case strings.HasPrefix(t, "no aaa "), strings.HasPrefix(t, "no ") && strings.Contains(t, "CONSOLE"):
 		if !s.authorized(t) {
 			s.reply("% This command is not authorized")
 			return
