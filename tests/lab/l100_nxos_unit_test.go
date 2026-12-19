@@ -190,9 +190,31 @@ func TestL100NXCellBWithAQuestionOnAFakeNX(t *testing.T) {
 	}
 }
 
-// B: with config-commands in, the accounting line after it is refused for break-glass (port49 answers), as the plan expects.
+// l100OldNXOrder is the file as it shipped before the accounting line moved up: config-commands, then accounting.
+func l100OldNXOrder(lines []string) []string {
+	acc, cfg := -1, -1
+	for i, ln := range lines {
+		switch t := strings.TrimSpace(ln); {
+		case strings.HasPrefix(t, "aaa accounting "):
+			acc = i
+		case strings.HasPrefix(t, "aaa authorization config-commands "):
+			cfg = i
+		}
+	}
+	if acc < 0 || cfg < 0 || cfg < acc {
+		return append([]string(nil), lines...)
+	}
+	out := append([]string(nil), lines[:acc]...)
+	out = append(out, lines[acc+1:cfg+1]...)
+	out = append(out, lines[acc])
+	return append(out, lines[cfg+1:]...)
+}
+
+// B: with config-commands in, the accounting line after it is refused for break-glass (port49 answers), as the plan expects. The file
+// that ships now has accounting first, so the test pastes the old order, the one the lab measured losing the line.
 func TestL100NXCellBShowsTheRefusedLineOnAFakeNX(t *testing.T) {
 	v, _ := fakeNXEnv(t)
+	v.lines = l100OldNXOrder(v.lines)
 	v.nxB()
 	o := v.cell100("B")
 	if o == nil || o.Missing != "" {
@@ -332,5 +354,28 @@ func TestL100WholeNXRunOnAFakeNX(t *testing.T) {
 	}
 	if strings.Contains(out, "labsecret") {
 		t.Error("the lab key is in the note")
+	}
+}
+
+// The shipped file has the accounting line before config-commands, so pasting it as it ships loses no line.
+func TestL100NXShippedFileHasAccountingBeforeConfigCommands(t *testing.T) {
+	v, _ := fakeNXEnv(t)
+	acc, cfg := -1, -1
+	for i, ln := range v.lines {
+		switch {
+		case strings.HasPrefix(ln, "aaa accounting "):
+			acc = i
+		case strings.HasPrefix(ln, "aaa authorization config-commands "):
+			cfg = i
+		}
+	}
+	if acc < 0 || cfg < 0 || acc > cfg {
+		t.Fatalf("accounting at %d, config-commands at %d", acc, cfg)
+	}
+	v.nxB()
+	if o := v.cell100("B"); o == nil || o.Missing != "" {
+		t.Fatalf("%+v", o)
+	} else if r, a, n := o.notAccepted(); r+a+n != 0 {
+		t.Errorf("a line was not accepted: %+v", o.Lines)
 	}
 }
