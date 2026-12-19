@@ -116,11 +116,77 @@ add `--write`, which rewrites the pin and nothing else. Then:
 ## Junos and the platform set {#junos-from-1-0-0}
 
 - **A new deployment:** put `platform_set: 1.4.0` in the policy from the start, before you add Junos devices.
-- **Junos devices already in use, on a policy that names no set or names `1.0.0`:** don't change it on the live policy
-  yet. Moving them hasn't been measured, and the wrong order can lock people out. First try it apart from the live system,
-  with its own broker and store, and one device. Use a device nobody depends on, with its console at hand and a working
-  local account. The [container trial](../operate/containers/trial.md) has its own broker and store. It listens only on
-  its own host: set `PORT49_TACACS_PUBLISH` to an address the device can reach, with the port, such as `192.0.2.10:49`.
+- **Junos devices already in use, on a policy that names no set or names `1.0.0`:** [move them](#move-junos) with the
+  login classes first and the policy second.
+
+### Move Junos devices that are in use {#move-junos}
+
+On `1.0.0` port49 sends Junos none of your rules. On the newer sets the rules are what counts, and the devices need other
+login classes. All Junos devices on one policy move together.
+
+!!! warning "Between steps 4 and 5, some people can do almost nothing"
+    Once a device has the new classes, people without a `local-user-name` can still log in there, but every command is
+    refused until the new policy is in force. Plan a time for it, and do both steps on the same day.
+
+**What happens to people during the move**
+
+- Open sessions keep the rights they had at login. Someone who gets fewer rights on the newer set keeps the old ones
+  until they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
+- People whose grant sets `local-user-name` keep working as before until step 5.
+- People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. `port49 policy test` names them.
+
+**Before you start**
+
+- Read what each role permits. On `1.0.0` the class on the device was the limit, so nobody may have noticed that a role
+  permits everything.
+- On each device, keep a session open that may change the configuration, and don't close it until you're done.
+  [Break-glass](../concepts/index.md#glossary) won't help while port49 is running: with `authentication-order tacplus`
+  alone, Junos refuses the local account as long as it reaches port49.
+- Leave the old template users, such as `netops`, on the devices until the end.
+
+**The steps**
+
+1. **Write the new policy as a copy.** On a workstation, set `platform_set: 1.4.0` in `copy.yaml` and take the Junos
+   attributes out: `local-user-name`, `user-permissions`, `allow-commands` and `deny-commands`. port49 refuses the copy
+   while one is left, and names the first it finds.
+2. **See what changes for whom.** On the workstation:
+
+    ```sh
+    port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml
+    ```
+
+    Each `RAISES:` line shows a person's old reply and the new one. Where the old reply is `[]`, the class of the device's
+    `remote` user was the limit until now. If a line is right, add the test it prints. For each `ADAPTER:` line, add the
+    [`acknowledge:`](policy-review.md#acknowledge) entry. Run it again until it passes, and have the copy reviewed.
+3. **Print the classes.** On the workstation, with your `port49d.yaml`:
+
+    ```sh
+    port49 platform export --classes --config port49d.yaml --policy copy.yaml --inventory inventory.yaml juniper_junos
+    ```
+
+    It prints `set` and `delete` lines for the class `p49-remote`, the user `remote` and `strict-authorization`.
+4. **Load them on every Junos device,** in the session you kept open. In configuration mode, type `load set terminal`,
+   paste the lines, end with Ctrl-D, and then type `commit confirmed 10`. Within the 10 minutes, log in from another window as
+   someone with a `local-user-name` and run a command. If it works, type `commit`. If you don't, Junos puts the old
+   configuration back.
+   <!-- GAP L101 B2c (vjunos, vsrx): that the old classes come back by themselves, and after how long. -->
+5. **Deploy the copy** to every broker and every port49d. <!-- GAP L101 T6: new logins have the new rights with the set changed for all devices at once. -->
+6. **Check.** Run `port49 token` again, because a token made before the change may be refused. Log in as someone with full
+   access and as someone with a limited role. Try a command each may run and one the second may not.
+7. **Tidy up** after a few days: remove the old template users from the devices.
+
+!!! warning "Don't turn the order around"
+    If the policy comes first, the new reply meets the old class of `remote`.
+    <!-- GAP L101 T1s: what a limited person can do where remote is in super-user, on the command line, with configure and over NETCONF. Until then, promise nothing. -->
+
+**To go back,** put the old policy back first, and then the old classes. Between the two, people without a
+`local-user-name` can again do almost nothing. If you removed the old template users, put those back before the policy.
+
+1. Deploy the old policy to every broker and every port49d.
+2. On each device, look for the configuration from before the move with `show system rollback compare 1 0`, then `2 1`.
+   <!-- GAP L101 W2a: the number that holds the old classes after commit confirmed and commit. The fake device says 2. -->
+   In configuration mode, load it with `rollback` and its number, read `show | compare`, and commit. `rollback` also takes
+   back every other change made since.
 
 ### A reply over 255 bytes {#junos-reply-size}
 
