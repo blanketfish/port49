@@ -351,7 +351,7 @@ func l96LastPrompt(node, transcript string) string {
 	// The prompt ends the line and starts it or follows a space. (The L3 note shows port49's message and the prompt
 	// on one line, but that is the note's own flattening, l3_test.go oneLine; the device prints them apart. The
 	// looser match is harmless.) Another node's name must not match.
-	re := regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
+	re := regexp.MustCompile(`(?:^|[\s:])` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
 	l := l96LastLine(transcript)
 	if m := re.FindStringSubmatch(l); m != nil {
 		return m[1]

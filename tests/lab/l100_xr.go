@@ -823,6 +823,13 @@ func l100Evidence(o l100Obs) string {
 }
 
 func (v *l100Env) finish100() {
+	v.noteCells()
+	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
+	v.n.fact("Not covered: the XRd console (TestL100Console measures it alone), a hardware router, TLS, and the way a router that two port49d servers know of behaves.")
+}
+
+// noteCells writes one row per cell.
+func (v *l100Env) noteCells() {
 	for _, o := range v.cells {
 		verdict, what := l100Observed, strings.Join(o.Facts, "; ")
 		if o.Missing != "" {
@@ -833,6 +840,4 @@ func (v *l100Env) finish100() {
 		}
 		v.n.cell(o.ID, verdict, fmt.Sprintf("router %s the inventory, port49d %s: %s", map[string]string{"in": "in", "out": "outside"}[o.Inventory], o.Port49d, what), l100Evidence(o))
 	}
-	v.n.fact("L100 is observed, not graded: every cell lists the device's words and port49's records, and the entry stays open until a reader has judged them (spec section 15).")
-	v.n.fact("Not covered: the XRd console, a hardware router, TLS, and the way a router that two port49d servers know of behaves.")
 }

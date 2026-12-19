@@ -176,3 +176,24 @@ func TestXRAskingYesNoCancelIsAsked(t *testing.T) {
 		t.Fatalf("%q: %q", said, got)
 	}
 }
+
+// L96's console helpers find a prompt by the node's name after a space or at the line's start; XR's prompt has the card and a
+// colon before it (`RP/0/RP0/CPU0:xrd1#`), so a console login would never be seen as arrived. The same helpers must still
+// refuse another node's name.
+func TestTheConsoleHelpersFindAnXRPrompt(t *testing.T) {
+	if got := l96LastPrompt("xrd1", "x\nRP/0/RP0/CPU0:xrd1#"); got != "#" {
+		t.Errorf("an XR exec prompt: %q", got)
+	}
+	if got := l96LastPrompt("xrd1", "RP/0/RP0/CPU0:xrd1(config)#"); got != "#" {
+		t.Errorf("an XR config prompt: %q", got)
+	}
+	if got := l96EndKind("xrd1", "Username:"); got != "login" {
+		t.Errorf("XR's login prompt: %q", got)
+	}
+	if got := l96LastPrompt("xrd1", "RP/0/RP0/CPU0:xrd10#"); got != "" {
+		t.Errorf("another node: %q", got)
+	}
+	if got := l96LastPrompt("xrd1", "RP/0/RP0/CPU0:myxrd1#"); got != "" {
+		t.Errorf("a longer name: %q", got)
+	}
+}

@@ -90,3 +90,23 @@ func TestL100(t *testing.T) {
 	v.run()
 	v.finish()
 }
+
+// TestL100Console is XRd's console, alone: break-glass on it with the router in the inventory, before and after the shipped file
+// is committed, and after it with port49d stopped (about 10 minutes). Run by the lab owner: make lab-l100-console.
+func TestL100Console(t *testing.T) {
+	v := l100Start(t, "TestL100Console")
+	v.noteName = "L100-cisco_xrd-console.md"
+	l := v.l
+	labsMu.Lock()
+	labs[l.p.name] = l
+	active = l
+	labsMu.Unlock()
+	l.once.Do(func() {})
+	defer v.closePaste()
+	stopCap := l.capture(t, "L100-"+l.p.sel+"-console")
+	v.n.capture(l.evidencePath)
+	defer stopCap()
+	v.cellConsole()
+	v.finishConsole()
+	v.finish()
+}
