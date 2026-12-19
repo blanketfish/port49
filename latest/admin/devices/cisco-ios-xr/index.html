@@ -3873,7 +3873,7 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 </ul>
 <h3 id="break-glass-while-port49d-answers">Break-glass while port49d answers<a class="headerlink" href="#break-glass-while-port49d-answers" title="Permanent link">&para;</a></h3>
 <p>Both columns are XRd 26.1.1 with the reference configuration, over plain TCP. The SSH results are in <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>. The console
-was measured on 2026-12-19, and its results note is not published yet.</p>
+results are in <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100-cisco_xrd-console.md</a>, cell B.</p>
 <table>
 <thead>
 <tr>
@@ -3886,23 +3886,21 @@ was measured on 2026-12-19, and its results note is not published yet.</p>
 <tr>
 <td>Answers, store healthy</td>
 <td>Refused (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>, cell c)</td>
-<td>Refused, in two runs</td>
+<td>Refused (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100-cisco_xrd-console.md</a>, cell B)</td>
 </tr>
 <tr>
 <td>Answers <code>ERROR</code></td>
 <td>Refused, in three tries (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>, cell a)</td>
-<td>Refused, in one run</td>
+<td>Refused (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100-cisco_xrd-console.md</a>, cell B)</td>
 </tr>
 <tr>
 <td>Stopped</td>
 <td>Logged in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>, cell b)</td>
-<td>Logged in, in two runs</td>
+<td>Logged in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100-cisco_xrd-console.md</a>, cell B)</td>
 </tr>
 </tbody>
 </table>
-<p>On an <code>ERROR</code>, the console did accept the local password. XR then asked port49 whether the account may open a session, and
-port49 refused. Over SSH it is very likely the same, because XR opened three connections to port49 in one try
-(<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>, cell a), but that has not been measured yet.</p>
+<p>On an <code>ERROR</code>, XR does accept the local password, over SSH and on the console. It then asks port49 whether the account may open a session, and port49 refuses. Over SSH this was tried with the right and with a wrong password: XR asked port49 for a session only after the right one (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100-cisco_xrd-console.md</a>, cell B).</p>
 <p>Not measured on the console: anything over TLS, and a login after port49d has closed its own listeners. Over SSH,
 break-glass logs in then (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md">L88-cisco_xrd.md</a>, cell d).</p>
 <h2 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h2>
@@ -3997,6 +3995,13 @@ break-glass logs in then (<a href="https://github.com/blanketfish/port49/blob/ma
 <td>XRd control plane 26.1.1</td>
 <td>2026-12-06</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md">L95-cisco_xrd.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l100">L100 (open)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-19</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md">L100-cisco_xrd-console.md</a></td>
 </tr>
 </tbody>
 </table>
