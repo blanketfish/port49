@@ -42,6 +42,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/internal/token"
 )
 
 // l94MetricsText is port49d's /metrics page. Without it the refusal guard
@@ -238,8 +239,10 @@ func TestL94(t *testing.T) {
 	// after the full delay (l94RefusedCredential), and its credential_sha256
 	// for l94AValid. It is never minted, so no receipt can replay it, and it
 	// joins minted so every file and the device debug are checked for it.
+	// One token is minted for its device tag alone and never typed.
+	deviceTag := sync.OnceValue(func() string { return mint()[:token.TagLen] })
 	refused := func() (cred, sha string) {
-		cred = l94RefusedCredential()
+		cred = l94RefusedCredential(deviceTag())
 		creds.add(cred)
 		return cred, decision.CredentialHash([]byte(cred))
 	}

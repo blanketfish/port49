@@ -67,7 +67,8 @@ A report event is not a decision, so it has no verdict.
 | `reason` | string | Why the verdict is what it is: one of the [reason codes](reason-codes.md). |
 | `principal` | string | Who the decision was about. |
 | `auth.method` | string | How the caller authenticated. |
-| `auth.credential_sha256` | string | The SHA-256 of the credential the device sent. The credential itself is never logged. A `mint` record has `mint.token_sha256` instead, for each token it issued. |
+| `auth.credential_sha256` | string | The SHA-256 of the port49 token the device sent, or under CHAP of the exchange made from it. The token itself is never logged. Absent when what was sent is not a token: see `auth.credential_unrecognized`. A `mint` record has `mint.token_sha256` instead, for each token it issued. |
+| `auth.credential_unrecognized` | boolean | `true` when port49d did not recognize a port49 token in what was typed, for example because it was a password. Nothing about what was typed is logged, because a password can be guessed from its hash. |
 | `auth.fingerprint` | string | The SHA-256 of a client certificate that came from a trusted CA but that the broker refused. It tells you which certificate it was. It is not a secret. |
 | `auth.directory.source` | string | Where the directory membership this decision used came from: `fresh` (read from a server for this request) or `grace` (the saved membership, because no server answered). |
 | `auth.directory.verified_at` | string | When the membership was last verified against the directory. |
@@ -274,8 +275,14 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
 
+`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
+
+**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.
+
 **A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so it writes it to `session.username`, in lower case and without a `DOMAIN\` prefix or an `@suffix`. If that happens:
 
 1. Change the password everywhere it is used.
 2. Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because the log has it in the changed form. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.
 3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The device's own log may hold the password too.
+
+**A password typed as a command can get into the log as well**, in `request` or `record`. The device sends it as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it was typed.

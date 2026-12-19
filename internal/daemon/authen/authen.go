@@ -259,8 +259,7 @@ func (s *Session) verifyCHAP(ctx context.Context, data []byte) (wire.AuthenReply
 	if len(data) < 1+1+md5.Size {
 		// Too short to carry ppp_id, a challenge, and a 16-byte response: it cannot
 		// match anything, so it fails the same way an unmatched credential does.
-		credHash := sha256.Sum256(data)
-		return s.fail(ctx, s.newRecord(methodCHAP, credHash), decision.TokenNotFound)
+		return s.fail(ctx, s.newRecord(methodCHAP), decision.TokenNotFound)
 	}
 	id, challenge, response := data[0], data[1:len(data)-md5.Size], data[len(data)-md5.Size:]
 	return s.redeem(ctx, methodCHAP, data, func(t store.Token) bool {
@@ -274,9 +273,9 @@ func (s *Session) verifyCHAP(ctx context.Context, data []byte) (wire.AuthenReply
 
 // newRecord builds the redeem record shared by every outcome for the current
 // session. method is empty for outcomes that never inspected a credential (an
-// unsupported action/type, or a packet in the wrong phase), in which case
-// credHash is ignored.
-func (s *Session) newRecord(method string, credHash [32]byte) decision.Record {
+// unsupported action/type, or a packet in the wrong phase). The record names no
+// credential until recognize does.
+func (s *Session) newRecord(method string) decision.Record {
 	name, redacted := token.LoggedUsername(s.user)
 	rec := decision.Record{TS: s.h.now(), Event: decision.EventRedeem,
 		Device:       s.peer.Device(),
@@ -284,14 +283,46 @@ func (s *Session) newRecord(method string, credHash [32]byte) decision.Record {
 		Session: &decision.Session{Port: string(s.start.Port), RemAddr: string(s.start.RemAddr),
 			Privilege: s.start.PrivLvl, Username: name, UsernameRedacted: redacted}}
 	if method != "" {
-		rec.Auth = &decision.Auth{Method: method, CredentialSHA256: hex.EncodeToString(credHash[:])}
+		rec.Auth = &decision.Auth{Method: method, CredentialUnrecognized: true}
 	}
 	return rec
 }
 
+// recognize puts the presented credential's hash on the record. It is called
+// only once the credential is known to be port49's: it has the form of a
+// token, a token matched it, or a receipt was written for it. Anything else
+// may be a password, the fleet's break-glass one above all, and a password can
+// be guessed from its plain SHA-256 (spec §5.7). Auth is a pointer, so every
+// copy of the record has it.
+func recognize(rec decision.Record, credHash [32]byte) {
+	rec.Auth.CredentialSHA256 = hex.EncodeToString(credHash[:])
+	rec.Auth.CredentialUnrecognized = false
+}
+
 func (s *Session) redeem(ctx context.Context, method string, presented []byte, match func(store.Token) bool) (wire.AuthenReply, bool) {
 	credHash := sha256.Sum256(presented)
-	rec := s.newRecord(method, credHash)
+	rec := s.newRecord(method)
+	// CHAP is excluded by method rather than by shape. `presented` there is
+	// ppp_id ‖ challenge ‖ response, and nothing stops that being Len bytes of
+	// base62 by accident; the daemon never sees the token under CHAP, so it has
+	// no tag and no shape to go by. Its hash is written only once a token or a
+	// receipt is found for it: whoever knows the challenge could test guesses
+	// of a password against it.
+	tag, tokenShaped := "", false
+	if method != methodCHAP {
+		tag, tokenShaped = token.Parse(presented)
+	}
+	if tokenShaped {
+		recognize(rec, credHash)
+	}
+	matches := match
+	match = func(t store.Token) bool {
+		if !matches(t) {
+			return false
+		}
+		recognize(rec, credHash)
+		return true
+	}
 
 	username := Canonical(s.user)
 	if username == "" {
@@ -304,16 +335,9 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 	// cut for another device is recognized rather than merely absent, and the
 	// event is high-signal because it does not fire during normal operation.
 	// A credential that is not token-shaped — a mistyped password — skips this
-	// and reaches token_not_found through the store.
-	//
-	// CHAP is excluded by method rather than by shape. `presented` there is
-	// ppp_id ‖ challenge ‖ response, and nothing stops that being Len bytes of
-	// base62 by accident; the daemon never sees the token under CHAP, so there
-	// is no tag to be wrong and the outcome must stay token_not_found.
-	if method != methodCHAP {
-		if tag, ok := token.Parse(presented); ok && !s.h.tags.Matches(tag, s.peer.NAS) {
-			return s.fail(ctx, rec, decision.DeviceMismatch)
-		}
+	// and reaches token_not_found through the store, as a CHAP exchange does.
+	if tokenShaped && !s.h.tags.Matches(tag, s.peer.NAS) {
+		return s.fail(ctx, rec, decision.DeviceMismatch)
 	}
 
 	port := string(s.start.Port)
@@ -401,7 +425,21 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 	// 1. Receipt: a byte-identical retransmission replays. The credential hash
 	// is in the key, so a different credential misses here and goes on to
 	// redeem a token of its own rather than colliding with this receipt.
-	r, err := s.h.store.GetReceipt(ctx, rk)
+	//
+	// A password has no receipt, since one is written only for a token. Its
+	// hash must not be in the key: etcd writes the key of a slow request to its
+	// own log. The read is still made, under a key that holds nothing typed and
+	// that no receipt can have, because it is a question to the store as much
+	// as a lookup. If the store does not answer it, the device gets ERROR, and
+	// some devices then go on to their local accounts but do not after a FAIL
+	// (spec §5.7, store_unavailable). With one question fewer, a store that
+	// fails now and then would turn some of those into FAIL, and a break-glass
+	// login there would be refused.
+	asked := rk
+	if !tokenShaped && method != methodCHAP {
+		asked = store.ReceiptKey{NAS: s.peer.NAS, Kind: kind}
+	}
+	r, err := s.h.store.GetReceipt(ctx, asked)
 	s.h.metrics.StoreOps.WithLabelValues("get_receipt", storeOutcome(err)).Inc()
 	switch {
 	case err == nil:
@@ -415,6 +453,7 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 		if subtle.ConstantTimeCompare(r.CredentialSHA256[:], credHash[:]) != 1 {
 			return s.fail(ctx, rec, decision.CredentialMismatch)
 		}
+		recognize(rec, credHash)
 		now := s.h.now()
 		capAt := r.FirstRedeemedAt.Add(s.h.receiptMaxAge)
 		// Two bounds, one outcome. A job that keeps presenting the same
@@ -1110,7 +1149,7 @@ func (s *Session) fail(ctx context.Context, rec decision.Record, reason decision
 // does not implement, or a packet sent to a session that has already finished
 // or is not expecting one.
 func (s *Session) unsupported(serverMsg string) (wire.AuthenReply, bool) {
-	rec := s.newRecord("", [32]byte{})
+	rec := s.newRecord("")
 	reply, done := s.finish(rec, wire.AuthenStatusError, decision.ServiceUnsupported)
 	reply.ServerMsg = []byte(serverMsg)
 	return reply, done

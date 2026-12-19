@@ -394,6 +394,15 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only " +
 		"its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` " +
 		"to `true`.\n\n" +
+		"`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with " +
+		"a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is " +
+		"a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password " +
+		"generator made it, that is no problem, because a random password of that length can't be guessed from its hash. " +
+		"If you made it up yourself, choose another length.\n\n" +
+		"**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every " +
+		"password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the " +
+		"hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in " +
+		"every system they were sent to.\n\n" +
 		"**A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so " +
 		"it writes it to `session.username`, in lower case and without a `DOMAIN\\` prefix or an `@suffix`. If that happens:\n\n" +
 		"1. Change the password everywhere it is used.\n" +
@@ -401,6 +410,9 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"it, because the log has it in the changed form. Don't type the password into a command or a search field: it " +
 		"would then be in your shell's history or in another log.\n" +
 		"3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The " +
-		"device's own log may hold the password too.\n")
+		"device's own log may hold the password too.\n\n" +
+		"**A password typed as a command can get into the log as well**, in `request` or `record`. The device sends it " +
+		"as a command, and port49 can't recognize it as a password. Do the same three things; here the log has it as it " +
+		"was typed.\n")
 	return b.String(), nil
 }
