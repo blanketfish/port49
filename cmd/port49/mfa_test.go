@@ -333,10 +333,7 @@ func TestTokenFallsBackToTheSignInWhenNoTouchKey(t *testing.T) {
 	}
 
 	withTerminal(t, true)
-	savedBrowser, savedPaste := openBrowser, readPaste
-	openBrowser = func(u string) error { go func() { _ = iss.Browser()(u) }(); return nil }
-	readPaste = func() (string, error) { return "", io.EOF }
-	t.Cleanup(func() { openBrowser, readPaste = savedBrowser, savedPaste })
+	stubSignInBrowser(t, iss)
 	code, out, errb = m.token(t, "leaf1")
 	if code != 0 || strings.Count(out, "\n") != 1 {
 		t.Fatalf("at a terminal: exit %d stdout %s stderr %q", code, tokenOut(out), errb)

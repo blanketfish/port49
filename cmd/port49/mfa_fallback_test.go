@@ -45,11 +45,17 @@ func signInFixture(t *testing.T, m *mfaLab, iss *oidctest.Issuer, brokerLines st
 	}
 	t.Setenv(userconfig.EnvConfig, cfg)
 	withTerminal(t, true)
+	stubSignInBrowser(t, iss)
+	return as
+}
+
+// stubSignInBrowser makes the sign-in's browser the provider's and its paste an end of input, and puts both back at
+// the end of the test. The sign-in starts a goroutine that reads readPaste after the browser has answered, and the
+// command can return before it has run. Restoring readPaste while that read is still to come is a race, so the
+// clean-up waits until every browser opened has had its paste goroutine read the stub.
+func stubSignInBrowser(t *testing.T, iss *oidctest.Issuer) {
+	t.Helper()
 	savedBrowser, savedPaste := openBrowser, readPaste
-	// The sign-in starts a goroutine that reads readPaste after the browser
-	// has answered, and the command can return before it has run. Restoring
-	// readPaste while it is still to start is a race, so the clean-up waits
-	// until every browser opened has had its paste goroutine read the stub.
 	var opened atomic.Int32
 	read := make(chan struct{}, 64)
 	openBrowser = func(u string) error {
@@ -72,7 +78,6 @@ func signInFixture(t *testing.T, m *mfaLab, iss *oidctest.Issuer, brokerLines st
 			}
 		}
 	})
-	return as
 }
 
 // The sign-in's ID token goes to the broker the AGENT's session is with, the
