@@ -7,10 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/testpki"
 )
 
 func client(t *testing.T, s *Server) *http.Client {
@@ -48,6 +52,45 @@ func post(t *testing.T, c *http.Client, url, query string, v any) int {
 	raw, _ := io.ReadAll(resp.Body)
 	json.Unmarshal(raw, v)
 	return resp.StatusCode
+}
+
+// NewOn serves the stack on the listener and with the certificate it is given.
+func TestTheReplayServesWhereItIsTold(t *testing.T) {
+	ca, err := testpki.NewCA("their CA", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := ca.Issue(testpki.Leaf{CommonName: "netbox.test", DNSNames: []string{"netbox.test"}, NotBefore: time.Now().Add(-time.Hour),
+		NotAfter: time.Now().Add(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewOn(t, "netbox-3.7", 2, l, cert)
+	if want := "https://" + l.Addr().String(); s.URL != want {
+		t.Fatalf("%s, want %s", s.URL, want)
+	}
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM(ca.PEM())
+	c := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, ServerName: "netbox.test"}}}
+	if code := get(t, c, s.URL+"/api/status/", nil); code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+	s.SetAddr(1, "192.0.2.7/32")
+	var r struct {
+		Data struct {
+			L []struct {
+				IP struct{ Address string } `json:"primary_ip4"`
+			} `json:"device_list"`
+		}
+	}
+	post(t, c, s.URL+"/graphql/", `{ device_list { name primary_ip4 { address } } }`, &r)
+	if len(r.Data.L) != 2 || r.Data.L[0].IP.Address != "192.0.2.7/32" || r.Data.L[1].IP.Address != Addr(2, 5) {
+		t.Fatalf("%+v", r.Data)
+	}
 }
 
 // The replay serves each stack as L30 recorded it: its release, a REST list

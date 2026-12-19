@@ -3,23 +3,20 @@
 package kind
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/tests/kind/kindtest"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
-// Cell 10: a new sealing key, with the commands of the Helm tab on the page "Key rotation". It is the last cell: it leaves the
+// Cell 11: a new sealing key, with the commands of the Helm tab on the page "Key rotation". It is the last cell: it leaves the
 // release on e2, and the old file is out of the Secret, so a cell that installs with the stack's values (c1) after it breaks.
 func (s *smoke) cellSealingKey(t *testing.T) {
-	tab := s.sealingKeyTab(t)
+	tab := s.newPageCommands(t, helmTab(readFile(t, filepath.Join(s.root, "docs", "site", "admin", "key-rotation.md")), sealingKeyHeading))
 	login := func(when string) shapetest.Device {
 		t.Helper()
 		dev := s.device("t-port49d-0")
@@ -96,54 +93,4 @@ func (s *smoke) cellSealingKey(t *testing.T) {
 		t.Fatal("a session from before the restart is refused: the new key doesn't open it")
 	}
 	login("after a restart without the old file")
-}
-
-// sealingKeyTab is the shell commands of the Helm tab under "The encryption: key" on the key rotation page. The release there
-// is port49, and t here.
-type sealingKeyTab struct {
-	t         *testing.T
-	root      string
-	home, bin string
-	blocks    []string
-}
-
-func (s *smoke) sealingKeyTab(t *testing.T) sealingKeyTab {
-	t.Helper()
-	p := sealingKeyTab{t: t, root: s.root, home: t.TempDir(), bin: t.TempDir(),
-		blocks: sealingKeyBlocks(readFile(t, filepath.Join(s.root, "docs", "site", "admin", "key-rotation.md")))}
-	for name, run := range map[string]string{
-		"kubectl": kindtest.Bin(t, "KUBECTL_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --context '" + s.c.Context(),
-		"helm":    kindtest.Bin(t, "HELM_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --kube-context '" + s.c.Context(),
-		"port49d": filepath.Join(s.root, "bin", "port49d"),
-	} {
-		if err := os.WriteFile(filepath.Join(p.bin, name), []byte("#!/bin/sh\nexec '"+run+"' \"$@\"\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return p
-}
-
-// run runs the tab's one block of commands with text in it, from the repository root, and gives what it printed.
-func (p sealingKeyTab) run(text string) string {
-	p.t.Helper()
-	var found []string
-	for _, b := range p.blocks {
-		if strings.Contains(b, text) {
-			found = append(found, b)
-		}
-	}
-	if len(found) != 1 {
-		p.t.Fatalf("the tab has %d blocks of commands with %q, want one", len(found), text)
-	}
-	// A rollout that never ends must fail here, where the cluster is still there to dump.
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "sh", "-ec", found[0])
-	cmd.Dir, cmd.WaitDelay = p.root, 10*time.Second
-	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		p.t.Fatalf("the page's commands with %q: %v: %s", text, err, kindtest.Filter(string(out)))
-	}
-	return string(out)
 }

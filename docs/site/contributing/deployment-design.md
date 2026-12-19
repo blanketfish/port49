@@ -9,9 +9,10 @@ The choices behind the three deployments, for someone changing the units, the Co
 
 ## systemd
 
-The `port49-server` package gives two units. `port49d.service` runs as `port49d` and
-`port49-broker.service` runs as `port49-broker`. The two users are separate on purpose, so no process
-holds both etcd identities. The package creates them with `sysusers.d`, and `tmpfiles.d` makes
+The `port49-server` package gives three units. `port49d.service` runs as `port49d`,
+`port49-broker.service` as `port49-broker` and the optional `port49-inventory.service` as
+`port49-inventory`. The users are separate on purpose: no process holds both etcd identities, and only the
+inventory service can read the key that signs the inventory. The package creates them with `sysusers.d`, and `tmpfiles.d` makes
 `/etc/port49` and its `keys`, `secrets`, `etcd` and `broker` subdirectories.
 
 `port49d` needs no file capability to bind port 49. The unit grants `CAP_NET_BIND_SERVICE` as an

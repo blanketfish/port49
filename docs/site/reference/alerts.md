@@ -150,10 +150,10 @@ file until it holds the key you intend.
 already running keeps the previous policy, and a broker that has just started issues no tokens: fix the file or its
 directory's mode.
 
-**Don't:** restart port49d or a broker while `port49_policy_file_refused` is firing. port49d does not start on a file it
-cannot load. But some checks run only on a reload, such as the one that stops a file refusing too many of your devices
-at once: a restarted port49d loads that file, and those devices are refused. A restarted broker repeats that check
-and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
+**Don't:** restart a broker while `port49_policy_file_refused` is firing. Some checks run only on a reload, such as the one
+that stops a file refusing too many of your devices at once. A restarted port49d goes on with the previous policy if the file is
+still the one it refused. But if the file changed since, port49d loads it without those checks, and it doesn't start on a file it
+can't read. A restarted broker repeats the check on devices and issues no tokens, but it can load a file rejected for its `per_login_mfa` settings. Don't write off a touch refusal as a flaky key. Don't read `port49_policy_file_refused` as "the change
 took effect".
 
 #### Stores
@@ -202,8 +202,8 @@ Do not use `0s` while `port49_store_directory_unreachable` is firing. If the dir
 port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even
 with `0s`. One that was not restarted keeps its listeners open. With a single etcd, port49d closes its listeners while
 etcd is down, and restarting it does not help. Do not restart port49d while `port49_policy_file_refused` or
-`port49_inventory_persist_failed` is firing either: it may not start, or may start with the wrong policy or an older
-device list.
+`port49_inventory_persist_failed` is firing either, unless the log says that it goes on with its policy after a restart: it may not
+start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
 `port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
@@ -241,14 +241,39 @@ for its signing key, find out who replaced the key. If nobody did, someone else 
 not add the key to `inventory.service.verify_key_files`. For `port49_inventory_privilege_changes`, the `inventory_change` record names the
 device: review it.
 
+Replacing a switch under a new name at its old address opens one ticket, with `change.kind: address_reused`. It may as well be the old
+switch under a new name: if it shares its key with others, the people with a grant on the new name's scope can now log in to it. `change.from` is
+the device that had the address. After 30 days without a device, an address counts as new.
+
+Nothing tells you about any other new device that someone added without permission. The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
+ticket on each new device, add a rule of your own:
+
+```yaml
+- alert: inventory_device_added
+  expr: >-
+    increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
+    or (port49_inventory_changes_total{kind="device_added"} > 0
+    and on(instance, job) (time() - process_start_time_seconds) < 3600)
+  labels: {severity: ticket}
+```
+
+For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
+`port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
+refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
+devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
+
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
 `change.from` the device that held it and `change.to` the device that holds it now. Two separate edits, one that
-removes the address and a later one that adds it elsewhere, do not raise this alert. If both
+removes the address and a later one that adds it elsewhere, open the ticket `port49_inventory_privilege_changes` instead. If both
 devices use the same key (from a key group, with `transport: tcp`), the hardware at that address now gets the
 new name's access. Ask who edited the source of truth. Replacing a device or giving it a new address raises
 the alert too. For your most important devices, use `transport: tls` or give each one its own key by name: the
 other device then can't log in as them.
+
+For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's
+user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer
+([The token's permissions](https://blanketfish.github.io/port49/latest/admin/inventory/#token-permissions)).
 
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
 the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
@@ -441,7 +466,7 @@ port49_policy_fail_closed_compositions > 0
 
 **Severity:** ticket. **For:** 5m.
 
-port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart port49d or a broker until it is fixed: it may not start, may issue no tokens, or may load the rejected policy. The log says what is wrong. Fix the file, and check it with `port49 policy test`.
+port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart a broker until it is fixed: it may issue no tokens, or may load the rejected policy. A restarted port49d keeps the previous policy if the file is still the one it rejected. It does not start if it cannot read the file. The log says what is wrong. Fix the file, and check it with `port49 policy test`.
 
 ```promql
 port49_policy_file_refused == 1
@@ -1113,13 +1138,25 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m.
 
-The inventory service holds back a change of the shared key or the transport (TCP or TLS) of some devices, because too many changed within an hour. Their logins go on. They keep their old key and transport, and the same people may log in to them. `port49 inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49 inventory sync --allow-changes`, and then change the devices.
+The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
 
 ```promql
 port49_inventory_devices_held > 0
 ```
 
 **Why this threshold:** The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.
+
+### port49_inventory_held_address_claimed {#port49_inventory_held_address_claimed}
+
+**Severity:** page. **For:** none.
+
+The latest device data gives the address of one device to another, and port49 holds that change back. port49 still treats whoever connects from that address as the old device. If the two share a TACACS+ key, people who may log in to the old device get into the other one with the same rights. The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.
+
+```promql
+port49_inventory_held_addresses_claimed > 0
+```
+
+**Why this threshold:** A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
 
 ### port49_inventory_bundle_refused {#port49_inventory_bundle_refused}
 
@@ -1137,13 +1174,61 @@ port49_inventory_bundle_refused == 1
 
 **Severity:** ticket. **For:** 5m.
 
-A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file before you restart port49d: at a start, port49d loads the file without comparing it with the last good inventory, or does not start.
+A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file. A restarted port49d keeps the last good inventory if the file is still the one it refused. If the file changed since, port49d loads it without comparing it, or does not start.
 
 ```promql
 port49_inventory_file_refused == 1
 ```
 
 **Why this threshold:** A ticket, because port49 keeps using the inventory it has. An edit still under way is done within five minutes.
+
+### port49_connection_changes_unconfirmed {#port49_connection_changes_unconfirmed}
+
+**Severity:** ticket. **For:** 5m.
+
+Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
+
+```promql
+port49_connection_changes_unconfirmed > 0
+```
+
+**Why this threshold:** port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you.
+
+### port49_start_took_refused_file {#port49_start_took_refused_file}
+
+**Severity:** ticket. **For:** 5m.
+
+port49d started with a policy or inventory file that it had refused before, because it could not use its saved copy of the previous one. The refused change is now in force, so some devices or people may have lost access. The log names the file, why port49d refused it and why the copy could not be used. Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start.
+
+```promql
+port49_start_took_refused_file == 1
+```
+
+**Why this threshold:** It is rare: the saved copy must be missing or unusable too. Read the log soon, because the refused change is in force.
+
+### port49_start_took_unchecked_inventory {#port49_start_took_unchecked_inventory}
+
+**Severity:** ticket. **For:** none.
+
+port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem.
+
+```promql
+port49_start_took_unchecked_inventory == 1
+```
+
+**Why this threshold:** The next start ends the alert and not the problem, so it fires at once. It is rare: the saved inventory of the last run must be missing or unusable. A first installation never raises it.
+
+### port49_inventory_server_cert_expiring {#port49_inventory_server_cert_expiring}
+
+**Severity:** ticket. **For:** 1h.
+
+The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart.
+
+```promql
+port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+**Why this threshold:** Thirty days leaves time to renew it. cert-manager renews a 90-day certificate at that moment, and the hour keeps that from opening a ticket. Nothing needs a restart.
 
 ### port49_inventory_mirror_behind {#port49_inventory_mirror_behind}
 
@@ -1197,13 +1282,13 @@ port49_inventory_policy_mismatch == 1
 
 **Severity:** ticket. **For:** none.
 
-An inventory change may have changed who can reach a device. A device was added or newly accepted, got another key, platform or address, or entered or left a scope marked `security_log`. Adding a device on purpose raises this too. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
+An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
 
 ```promql
-increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|scope_joined|scope_left|device_added"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
+increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
-**Why this threshold:** One change is enough to review. Adding new devices raises it too, which is expected. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 
@@ -1215,7 +1300,19 @@ An inventory change moved an IP address from one device to another. If the two s
 increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)
 ```
 
-**Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added in a later one, is not seen. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+
+### port49_inventory_devices_hidden {#port49_inventory_devices_hidden}
+
+**Severity:** ticket. **For:** 10m.
+
+The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them.
+
+```promql
+port49_inventory_devices_hidden > 0
+```
+
+**Why this threshold:** Only logins on these devices fail, and usually they are new. A permission that someone is still setting, or a check that failed once, clears within ten minutes.
 
 ### port49_inventory_served_device_lost {#port49_inventory_served_device_lost}
 

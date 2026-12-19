@@ -1,0 +1,55 @@
+# port49-inventory, which reads the devices from NetBox or Nautobot. Optional. Installed by the
+# port49-server package at /usr/lib/systemd/system/; enable it yourself, on one host only:
+# `systemctl enable --now port49-inventory`.
+#
+# StateDirectory= makes /var/lib/port49-inventory 0700 and owned by port49-inventory. Nobody else
+# may open it: `port49-inventory sync` uses a socket there that can allow held changes. The
+# deliberate absences are port49d.service's.
+[Unit]
+Description=port49 inventory service
+Documentation=https://github.com/blanketfish/port49
+After=network-online.target
+Wants=network-online.target
+# No start limit: the unit would stay failed after the fault was fixed. A refused config
+# retries every RestartSec, under journald's rate limit.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=port49-inventory
+Group=port49-inventory
+ExecStart=/usr/bin/port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
+# A reload starts a sync. A new policy or certificate needs neither.
+ExecReload=/bin/sh -c 'kill -HUP "$MAINPID"'
+# kill is the shell's builtin: /bin/kill is procps's, which a minimal host does not have
+Restart=on-failure
+RestartSec=10s
+LimitNOFILE=65536
+UMask=0077
+StateDirectory=port49-inventory
+StateDirectoryMode=0700
+# It binds no port below 1024 and needs no capability at all.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=true
+ProtectHome=yes
+# More hardening, none of it making /etc read-only (see above). Unmeasured under real systemd:
+# the first start on a host is the check, and `systemd-analyze security` scores the result.
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -57,48 +57,48 @@ func (u unit) one(t *testing.T, section, key string) (string, bool) {
 
 func TestTheUnitsCarryTheirLimits(t *testing.T) {
 	const absent = "\x00absent"
-	type want struct{ section, key, daemon, broker string }
+	type want struct{ section, key, daemon, broker, inventory string }
 	for _, w := range []want{
 		// 0 turns the start limit off: a port49d whose store is down at boot (30s start_timeout,
 		// then exit 1, then RestartSec) would otherwise use up five starts in under five
 		// minutes and stay failed after etcd came back.
-		{"Unit", "StartLimitIntervalSec", "0", "0"},
-		{"Unit", "StartLimitBurst", absent, absent},
-		{"Service", "Restart", "on-failure", "on-failure"},
-		{"Service", "RestartSec", "10s", "10s"},
-		{"Service", "LimitNOFILE", "65536", "65536"},
-		{"Service", "User", "port49d", "port49-broker"},
-		{"Service", "Group", "port49d", "port49-broker"},
-		{"Service", "ExecReload", `/bin/sh -c 'kill -HUP "$MAINPID"'`, `/bin/sh -c 'kill -HUP "$MAINPID"'`},
-		{"Service", "UMask", "0077", "0077"},
-		{"Service", "AmbientCapabilities", "CAP_NET_BIND_SERVICE", absent},
-		{"Service", "RuntimeDirectory", absent, absent},
-		{"Service", "StateDirectory", absent, "port49-broker"},
-		{"Service", "StateDirectoryMode", absent, "0700"},
-		{"Service", "ProtectSystem", "true", "true"},
-		{"Service", "NoNewPrivileges", "yes", "yes"},
-		{"Service", "PrivateTmp", "yes", "yes"},
-		{"Service", "ProtectHome", "yes", "yes"},
+		{"Unit", "StartLimitIntervalSec", "0", "0", "0"},
+		{"Unit", "StartLimitBurst", absent, absent, absent},
+		{"Service", "Restart", "on-failure", "on-failure", "on-failure"},
+		{"Service", "RestartSec", "10s", "10s", "10s"},
+		{"Service", "LimitNOFILE", "65536", "65536", "65536"},
+		{"Service", "User", "port49d", "port49-broker", "port49-inventory"},
+		{"Service", "Group", "port49d", "port49-broker", "port49-inventory"},
+		{"Service", "ExecReload", `/bin/sh -c 'kill -HUP "$MAINPID"'`, `/bin/sh -c 'kill -HUP "$MAINPID"'`, `/bin/sh -c 'kill -HUP "$MAINPID"'`},
+		{"Service", "UMask", "0077", "0077", "0077"},
+		{"Service", "AmbientCapabilities", "CAP_NET_BIND_SERVICE", absent, absent},
+		{"Service", "RuntimeDirectory", absent, absent, absent},
+		{"Service", "StateDirectory", absent, "port49-broker port49-broker-inventory", "port49-inventory"},
+		{"Service", "StateDirectoryMode", absent, "0700", "0700"},
+		{"Service", "ProtectSystem", "true", "true", "true"},
+		{"Service", "NoNewPrivileges", "yes", "yes", "yes"},
+		{"Service", "PrivateTmp", "yes", "yes", "yes"},
+		{"Service", "ProtectHome", "yes", "yes", "yes"},
 		// None of these makes /etc read-only, so the fence's argument below still holds.
-		{"Service", "PrivateDevices", "yes", "yes"},
-		{"Service", "ProtectKernelTunables", "yes", "yes"},
-		{"Service", "ProtectKernelModules", "yes", "yes"},
-		{"Service", "ProtectKernelLogs", "yes", "yes"},
-		{"Service", "ProtectControlGroups", "yes", "yes"},
-		{"Service", "ProtectClock", "yes", "yes"},
-		{"Service", "ProtectHostname", "yes", "yes"},
-		{"Service", "RestrictNamespaces", "yes", "yes"},
-		{"Service", "RestrictSUIDSGID", "yes", "yes"},
-		{"Service", "LockPersonality", "yes", "yes"},
-		{"Service", "RestrictRealtime", "yes", "yes"},
-		{"Service", "SystemCallArchitectures", "native", "native"},
-		{"Service", "RestrictAddressFamilies", "AF_INET AF_INET6 AF_UNIX AF_NETLINK", "AF_INET AF_INET6 AF_UNIX AF_NETLINK"},
-		{"Service", "SystemCallFilter", "@system-service", "@system-service"},
-		{"Service", "CapabilityBoundingSet", "CAP_NET_BIND_SERVICE", ""},
+		{"Service", "PrivateDevices", "yes", "yes", "yes"},
+		{"Service", "ProtectKernelTunables", "yes", "yes", "yes"},
+		{"Service", "ProtectKernelModules", "yes", "yes", "yes"},
+		{"Service", "ProtectKernelLogs", "yes", "yes", "yes"},
+		{"Service", "ProtectControlGroups", "yes", "yes", "yes"},
+		{"Service", "ProtectClock", "yes", "yes", "yes"},
+		{"Service", "ProtectHostname", "yes", "yes", "yes"},
+		{"Service", "RestrictNamespaces", "yes", "yes", "yes"},
+		{"Service", "RestrictSUIDSGID", "yes", "yes", "yes"},
+		{"Service", "LockPersonality", "yes", "yes", "yes"},
+		{"Service", "RestrictRealtime", "yes", "yes", "yes"},
+		{"Service", "SystemCallArchitectures", "native", "native", "native"},
+		{"Service", "RestrictAddressFamilies", "AF_INET AF_INET6 AF_UNIX AF_NETLINK", "AF_INET AF_INET6 AF_UNIX AF_NETLINK", "AF_INET AF_INET6 AF_UNIX AF_NETLINK"},
+		{"Service", "SystemCallFilter", "@system-service", "@system-service", "@system-service"},
+		{"Service", "CapabilityBoundingSet", "CAP_NET_BIND_SERVICE", "", ""},
 	} {
-		for i, name := range []string{"port49d", "port49-broker"} {
+		for i, name := range []string{"port49d", "port49-broker", "port49-inventory"} {
 			u := readUnit(t, "deploy/systemd/"+name+".service")
-			want := []string{w.daemon, w.broker}[i]
+			want := []string{w.daemon, w.broker, w.inventory}[i]
 			got, set := u.one(t, w.section, w.key)
 			switch {
 			case want == absent && set:
@@ -125,7 +125,7 @@ const exportCommand = `/bin/sh -c 'set -eu; umask 077; d=/var/backups/port49-bro
 // /etc/port49 on the host would pass. Ruling 5 of Task 3a and amendment A14,
 // A16: no unit initializes state at start.
 func TestTheUnitsHardenNothingTheFenceReads(t *testing.T) {
-	for _, name := range []string{"port49d", "port49-broker"} {
+	for _, name := range []string{"port49d", "port49-broker", "port49-inventory"} {
 		u := readUnit(t, "deploy/systemd/"+name+".service")
 		svc := u["Service"]
 		if v := svc["ProtectSystem"]; len(v) == 1 && (v[0] == "strict" || v[0] == "full") {
@@ -154,7 +154,8 @@ func TestTheUnitsHardenNothingTheFenceReads(t *testing.T) {
 
 func TestTheUsersAndDirectoriesAreDeclared(t *testing.T) {
 	sysusers := read(t, "deploy/systemd/sysusers.d/port49.conf")
-	for _, want := range []string{`u port49d - "port49 TACACS+ server"`, `u port49-broker - "port49 broker"`} {
+	for _, want := range []string{`u port49d - "port49 TACACS+ server"`, `u port49-broker - "port49 broker"`,
+		`u port49-inventory - "port49 inventory service"`} {
 		if !strings.Contains(sysusers, want) {
 			t.Errorf("sysusers.d/port49.conf lacks %q", want)
 		}
@@ -168,6 +169,10 @@ func TestTheUsersAndDirectoriesAreDeclared(t *testing.T) {
 		"d /etc/port49/broker 0755 root root -",
 		"d /var/spool/port49d 0700 port49d port49d -",
 		"d /var/backups/port49-broker 0700 port49-broker port49-broker -",
+		"d /var/lib/port49-broker-inventory 0700 port49-broker port49-broker -",
+		"d /etc/port49-inventory 0755 root root -",
+		"d /etc/port49-inventory/signing 0700 port49-inventory port49-inventory -",
+		"d /var/lib/port49-inventory 0700 port49-inventory port49-inventory -",
 	} {
 		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(want) + `\s*$`).MatchString(tmp) {
 			t.Errorf("tmpfiles.d/port49.conf lacks the line %q", want)

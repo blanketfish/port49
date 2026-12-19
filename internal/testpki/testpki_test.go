@@ -139,6 +139,14 @@ func TestWriteInventoryLabWritesAUsableSet(t *testing.T) {
 		t.Fatalf("port49d certificate: %v %v", err, d.URIs)
 	}
 	o := load(InvOperatorCert, InvOperatorKey)
+	if _, err := o.Verify(client); err == nil {
+		t.Fatal("the operator's certificate is from port49d's CA")
+	}
+	people, err := os.ReadFile(filepath.Join(dir, InvSyncerCA))
+	client.Roots = x509.NewCertPool()
+	if err != nil || !client.Roots.AppendCertsFromPEM(people) {
+		t.Fatalf("syncer ca: %v", err)
+	}
 	if _, err := o.Verify(client); err != nil || len(o.URIs) != 0 || len(o.EmailAddresses) != 1 ||
 		o.EmailAddresses[0] != "alice@slice.port49.test" {
 		t.Fatalf("operator certificate: %v %v", err, o.EmailAddresses)
