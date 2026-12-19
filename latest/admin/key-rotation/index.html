@@ -4149,15 +4149,65 @@ with the old file's name. Setup skips a sealing key that is in neither place, so
 starts clean and the old key stays gone.</p>
 </div>
 <div class="tabbed-block">
-<p>The Secret holds each key as its own file, and <code>encryption.key</code> and <code>encryption.previous.key</code> name them. For step 1,
-put <code>~/port49-secrets</code> from the install back from where you saved it, because the Secret needs the old key too. Then make the new key there:</p>
+<p>The Secret holds each key as its own file. The names below are those of the first rotation: <code>c1</code> in <code>encryption.key</code> is
+the old key, and <code>e2</code> in <code>encryption-e2</code> the new one. If you have rotated before, yours differ, and this shows them:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>get<span class="w"> </span>values<span class="w"> </span>port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--all<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-A<span class="w"> </span><span class="m">6</span><span class="w"> </span><span class="s1">'^encryption:'</span>
+</code></pre></div>
+<p><strong>Step 1.</strong> Put <code>~/port49-secrets</code> from the install back from where you saved it, and make the new key there:</p>
 <div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--id<span class="w"> </span>e2<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
-<p>Add <code>encryption-e2.key</code> to the Secret as <code>encryption-e2</code> (<code>--from-file</code>, never a literal), keep the old <code>encryption.key</code>, and
-upgrade with <code>--set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2</code>. For step 2, upgrade with
-<code>--set encryption.id=e2 --set encryption.key=encryption-e2 --set encryption.previous.id=&lt;old id&gt;
---set encryption.previous.key=encryption.key</code>. For step 3, remove <code>encryption.previous</code> and the old file. The chart
-refuses a <code>previous</code> with no file, the same id, or the same file as <code>current</code>. Save <code>~/port49-secrets</code> again after step 1, and delete it here.</p>
+<p>Add it to the Secret. This changes nothing else in the Secret. If <code>kubectl apply</code> or another tool writes the Secret, add
+the file there instead, or that tool takes it out again.</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-encryption<span class="w"> </span>--dry-run<span class="o">=</span>client<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>encryption-e2<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/encryption-e2.key"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>patch<span class="w"> </span>secret<span class="w"> </span>port49-encryption<span class="w"> </span>--patch-file<span class="w"> </span>/dev/stdin
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-encryption
+</code></pre></div>
+<p>Both <code>encryption.key</code> and <code>encryption-e2</code> must be listed, with 32 bytes each. If not, don't upgrade: the pods don't start
+while their config names a file that isn't there.</p>
+<p>Save <code>~/port49-secrets</code> again, and delete it here. Then upgrade, and wait for the pods:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>encryption.previous.id<span class="o">=</span>e2<span class="w"> </span>--set<span class="w"> </span>encryption.previous.key<span class="o">=</span>encryption-e2
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+</code></pre></div>
+<p><code>helm upgrade</code> returns before the pods have restarted. Go on only when both <code>rollout status</code> commands say that the rollout
+is complete, in every region.</p>
+<p><strong>Step 2.</strong> The two keys change places:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>encryption.id<span class="o">=</span>e2<span class="w"> </span>--set<span class="w"> </span>encryption.key<span class="o">=</span>encryption-e2<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>encryption.previous.id<span class="o">=</span>c1<span class="w"> </span>--set<span class="w"> </span>encryption.previous.key<span class="o">=</span>encryption.key
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+</code></pre></div>
+<p>The chart refuses a <code>previous</code> with no file, the same id, or the same file as <code>current</code>.</p>
+<p><strong>Step 3.</strong> After <a href="#before-step-3">the waits</a>, empty both values. Nothing follows the <code>=</code>:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>encryption.previous.id<span class="o">=</span><span class="w"> </span>--set<span class="w"> </span>encryption.previous.key<span class="o">=</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Don't use <code>--set encryption.previous=null</code></p>
+<p>With <code>--reuse-values</code> that upgrade succeeds and keeps the old key, with no warning.</p>
+</div>
+<p>Check that port49 no longer uses the old key:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>port49-port49d<span class="w"> </span>port49-broker<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>/etc/port49/secrets/
+</code></pre></div>
+<p>This prints one line for port49d and one for the broker. Both name the new file, <code>encryption-e2</code>. If you see
+<code>encryption.key</code> as well, the old key is still <code>previous</code>: run the upgrade of step 3 again.</p>
+<p>Only then remove the old file from the Secret. If <code>kubectl apply</code> or another tool writes the Secret, remove the file there
+instead.</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>patch<span class="w"> </span>secret<span class="w"> </span>port49-encryption<span class="w"> </span>--type<span class="o">=</span>json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-p<span class="w"> </span><span class="s1">'[{"op": "remove", "path": "/data/encryption.key"}]'</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-encryption
+</code></pre></div>
+<p><code>describe</code> lists the names and sizes of the files, never their contents. <code>encryption.key</code> must be gone and
+<code>encryption-e2</code> must be there. Don't roll back to an earlier Helm revision after this, or put the old file back first:
+that revision names it.</p>
+<p>If you upgrade with a values file of your own, make the same changes in it at each step, or the next upgrade brings the
+old key back. Keep your saved copy of the old key:
+<a href="#backups-and-exports-need-every-key-that-sealed-their-records">backups made before the rotation need it</a>.</p>
 </div>
 </div>
 </div>
