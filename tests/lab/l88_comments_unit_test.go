@@ -110,18 +110,10 @@ const l88Run3Said = "\aterminal:1:(0) unknown command: #\r\nterminal:2:(0) unkno
 	"load complete\r\n\r\n[edit]\r\nbreakglass@srx1# \r\n\r\n[edit]\r\nbreakglass@srx1# "
 
 func TestL88CommentsReadsTheRecordedAnswer(t *testing.T) {
-	file, err := deviceaaa.RenderKeepingComments("juniper_junos", "tcp",
-		l88Values(platform{name: "juniper_vsrx", node: "vsrx1", addr: "172.100.100.22"}, l88Servers), labKeyDefault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ln := range file {
-		if strings.HasPrefix(ln, "#") {
-			continue
-		}
-		if !strings.HasPrefix(ln, "set ") && !strings.HasPrefix(ln, "delete ") {
-			t.Fatalf("the file has a line of another kind: %q", ln)
-		}
+	// The pasted file as it was that day: 41 lines, with comments at these numbers.
+	file := slices.Repeat([]string{"set system x"}, 41)
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 28, 29, 37, 38, 39, 40} {
+		file[n-1] = "# a comment"
 	}
 	var r l88Pasted
 	r.answers(file, l88Run3Said)

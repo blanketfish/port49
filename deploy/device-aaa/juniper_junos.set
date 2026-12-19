@@ -1,6 +1,8 @@
 # port49 reference AAA configuration: Junos, TACACS+ over TCP (RFC 8907).
 #
 # Replace each angle-bracket placeholder before you load this (load set terminal).
+# Junos answers `unknown command: #` to every comment line in here. That is harmless:
+# the other lines are loaded (L88 j, vSRX 21.4R3.15). After any other error, type rollback 0.
 # README.md in this directory says what each one is and what was measured.
 #
 # The login classes and the remote template user are NOT in this file. They come from
