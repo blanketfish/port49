@@ -98,7 +98,7 @@ A report event is not a decision, so it has no verdict.
 | `device.transport` | string | `tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records. |
 | `device.cert_sha256` | string | On a TLS record, the SHA-256 of the device's verified leaf certificate. |
 | `session.ctx_id` | string | The id of the context (the session state port49 holds for a login). It joins the records of one login. |
-| `session.username` | string | The username the device sent. Left empty when the device sent a username that looks like a token, which the log never carries. |
+| `session.username` | string | The username the device sent. Left empty when the device sent a username that looks like a token, which the log never carries. A password typed at the username prompt is not recognized, so it ends up [in this field](#what-the-log-never-holds). |
 | `session.username_redacted` | boolean | `true` when the device sent a username that looks like a token and it was left out of `session.username`. |
 | `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set. |
 | `session.replaced_unreadable` | boolean | `true` when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in `encryption:`, or it is damaged. |
@@ -272,4 +272,10 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 ## What the log never holds
 
-The log never contains a token, a password, a challenge or a response. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
+The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
+
+**A password typed at the username prompt does get into the log.** port49d can't tell it from a username, so it writes it to `session.username`, in lower case and without a `DOMAIN\` prefix or an `@suffix`. If that happens:
+
+1. Change the password everywhere it is used.
+2. Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because the log has it in the changed form. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.
+3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to. The device's own log may hold the password too.
