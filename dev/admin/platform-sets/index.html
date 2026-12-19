@@ -4204,9 +4204,10 @@ whole body of the reply: 6 bytes, 1 for each attribute, and the attributes. The 
 <p><code>the reply is at least</code> means that a name is sent which <code>policy test</code> can't know, such as the user name of someone in a
 directory group. Add its length yourself.</p>
 <p>If your <code>port49d.yaml</code> lists <code>juniper_junos</code> or a Junos platform of your own under
-<a href="../../reference/config/port49d/#session-ceiling_warning_platforms"><code>session.ceiling_warning_platforms</code></a>, <strong>stay at 203 bytes
-or less</strong>. In a login shortly before the session ends, port49 then adds a warning of up to 52 bytes, which <code>policy test</code>
-doesn't count. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that list.</p>
+<a href="../../reference/config/port49d/#session-ceiling_warning_platforms"><code>session.ceiling_warning_platforms</code></a>, port49 adds a
+warning of up to 52 bytes in a login shortly before the session ends. <strong>Run <code>policy test</code> with <code>--config port49d.yaml</code></strong>,
+and it counts the warning too. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that
+list.</p>
 <p>Someone who matches several subjects gets one reply made from all of them, and <code>policy test</code> can't add it up. To see its
 size, work on a scratch copy of the policy. Add one made-up subject with an <code>identity:</code> and a <code>username:</code> as long as that
 person's, copy every grant of those subjects to it, and run <code>policy test</code>. Don't deploy that copy.</p>
