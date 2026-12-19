@@ -400,7 +400,7 @@ var releasedKeywords = map[string]string{
 	"1.4.0/juniper_junos": "2017ca9e10d5e3e7c53fb78cd65a5480aa91387212cef7a6924aa87110912688",
 }
 
-// Set 1.4.0's Junos tree is 1.3.0's, byte for byte (decision 64 changes no keyword).
+// Set 1.4.0's Junos tree is 1.3.0's, byte for byte (decision 70 changes no keyword).
 func TestTheSet140JunosTreeIsSet130s(t *testing.T) {
 	was, err1 := fs.ReadFile(platforms.Keywords, "keywords/1.3.0/juniper_junos.yaml")
 	is, err2 := fs.ReadFile(platforms.Keywords, "keywords/1.4.0/juniper_junos.yaml")

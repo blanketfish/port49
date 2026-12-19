@@ -227,7 +227,7 @@ const denyReachBlock = `    # Set 1.3.0: the bits a reply may send where the gra
 `
 
 // Set 1.4.0's cisco_nxos and juniper_junos files are 1.3.0's, byte for byte; arista_eos and cisco_iosxe differ in
-// the enable list check, and arista_eos adds the console check, and nothing else moves (decision 64).
+// the enable list check, and arista_eos adds the console check, and nothing else moves (decision 70).
 func TestTheSet140FilesAreSet130AndTheEnableChecks(t *testing.T) {
 	for _, name := range []string{"cisco_nxos", "juniper_junos"} {
 		was, err1 := fs.ReadFile(platforms.FS, "1.3.0/"+name+".yaml")
@@ -283,7 +283,7 @@ func TestDenyReachBitsNeedAProjection(t *testing.T) {
 // shipped140 is set 1.4.0, value for value: 1.3.0, with the enable list check
 // reading every method word that is not port49's, arista_eos's console check
 // that needs the enable password line to be absent, and cisco_iosxe's two that
-// need the enable secret to be (decision 64).
+// need the enable secret to be (decision 70).
 var shipped140 = func() map[string]Dialect {
 	out := map[string]Dialect{}
 	for name, d := range shipped130 {
