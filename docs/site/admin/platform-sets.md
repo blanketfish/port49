@@ -124,15 +124,16 @@ add `--write`, which rewrites the pin and nothing else. Then:
 On `1.0.0` port49 sends Junos none of your rules. On the newer sets the rules are what counts, and the devices need other
 login classes. All Junos devices on one policy move together.
 
-!!! warning "Between steps 4 and 5, some people can do almost nothing"
-    Once a device has the new classes, people without a `local-user-name` can still log in there, but every command is
-    refused until the new policy is in force. Plan a time for it, and do both steps on the same day.
+!!! warning "Between steps 5 and 6, some people can do nothing"
+    From the moment a device has the new classes until the new policy is in force, people without a `local-user-name`
+    can still log in there, but every command is refused. With many devices, this lasts from the first device's commit
+    to the policy. So prepare every device first (step 4), and then do steps 5 and 6 in one go, at an announced time.
 
 **What happens to people during the move**
 
 - Open sessions keep the rights they had at login. Someone who gets fewer rights on the newer set keeps the old ones
   until they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
-- People whose grant sets `local-user-name` keep working as before until step 5.
+- People whose grant sets `local-user-name` keep working as before until step 6.
 - People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. `port49 policy test` names them.
 
 **Before you start**
@@ -165,22 +166,30 @@ login classes. All Junos devices on one policy move together.
     ```
 
     It prints `set` and `delete` lines for the class `p49-remote`, the user `remote` and `strict-authorization`.
-4. **Load them on every Junos device,** in the session you kept open. In configuration mode, type `load set terminal`,
-   paste the lines, end with Ctrl-D, and then type `commit confirmed 10`. Within the 10 minutes, log in from another window as
-   someone with a `local-user-name` and run a command. If it works, type `commit`. If you don't, Junos puts the old
-   configuration back.
+4. **Try the classes on every Junos device without committing.** In the session you kept open, type `configure exclusive`
+   and `load set terminal`, paste the lines and end with Ctrl-D. `commit check` must say `configuration check succeeds`.
+   Then type `rollback 0` and `exit`, so that nobody commits the lines by accident. Nothing has changed for anyone yet.
+5. **Commit on all devices, shortly after each other.** Load the same lines again and type `commit confirmed 10`. Within the
+   10 minutes, log in to that device from another window as someone with a `local-user-name` and run a command. If it works,
+   type `commit`. If you don't, Junos puts the old configuration back.
    <!-- GAP L101 B2c (vjunos, vsrx): that the old classes come back by themselves, and after how long. -->
-5. **Deploy the copy** to every broker and every port49d. <!-- GAP L101 T6: new logins have the new rights with the set changed for all devices at once. -->
-6. **Check.** Run `port49 token` again, because a token made before the change may be refused. Log in as someone with full
+
+    A tool such as Ansible can do steps 4 and 5 on many devices at once, if its account has a `local-user-name` with full
+    rights: without one, it can't log in again to confirm the commit.
+6. **Deploy the copy** to every broker and every port49d as soon as the last device is committed.
+   <!-- GAP L101 T6: new logins have the new rights with the set changed for all devices at once. -->
+7. **Check.** Run `port49 token` again, because a token made before the change may be refused. Log in as someone with full
    access and as someone with a limited role. Try a command each may run and one the second may not.
-7. **Tidy up** after a few days: remove the old template users from the devices.
+8. **Tidy up** after a few days: remove the old template users from the devices.
 
 !!! warning "Don't turn the order around"
     If the policy comes first, the new reply meets the old class of `remote`.
-    <!-- GAP L101 T1s: what a limited person can do where remote is in super-user, on the command line, with configure and over NETCONF. Until then, promise nothing. -->
+    <!-- GAP L101 T1s: what a limited person can do where remote is in super-user, on the command line, with configure and over NETCONF.
+    If that does no harm either, the policy first may be the better order for many devices, since nobody is without commands
+    in between. Don't decide it on T1: there, remote's old class had the same rights as the reply. -->
 
-**To go back,** put the old policy back first, and then the old classes. Between the two, people without a
-`local-user-name` can again do almost nothing. If you removed the old template users, put those back before the policy.
+**To go back,** put the old policy back first, and then the old classes on all devices, shortly after
+each other. Until a device has its old classes, people without a `local-user-name` can do nothing there in a new login. If you removed the old template users, put those back before the policy.
 
 1. Deploy the old policy to every broker and every port49d.
 2. On each device, look for the configuration from before the move with `show system rollback compare 1 0`, then `2 1`.
