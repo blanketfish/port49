@@ -186,6 +186,9 @@ func (v *l100Env) stepVerdict(s l100Step) string {
 	if s.denied() {
 		return "refused"
 	}
+	if !s.Answered {
+		return "no_answer"
+	}
 	return v.classifyLine(s.Said)
 }
 

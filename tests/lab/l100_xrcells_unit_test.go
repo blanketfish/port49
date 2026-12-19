@@ -447,3 +447,18 @@ func TestL100WholeRunOnAFakeXR(t *testing.T) {
 		t.Errorf("the run was halted: %s", v.halted)
 	}
 }
+
+// A step the device never answered is not accepted: a save or a commit that said nothing is "no_answer", never a pass.
+func TestL100AStepWithNoAnswerIsNotAccepted(t *testing.T) {
+	v, _ := fakeXREnv(t)
+	st := l100Step{Label: "save", Cmd: "copy running-config startup-config", Said: "no prompt within 3m0s"}
+	if got := v.stepVerdict(st); got != "no_answer" {
+		t.Errorf("a step with no answer graded %q", got)
+	}
+	if got := v.stepVerdict(l100Step{Said: "", Answered: true}); got != "accepted" {
+		t.Errorf("an answered step with no words graded %q", got)
+	}
+	if got := v.stepVerdict(l100Step{Answered: false, Records: []string{"authorize_command deny context_missing"}}); got != "refused" {
+		t.Errorf("a denied step graded %q", got)
+	}
+}
