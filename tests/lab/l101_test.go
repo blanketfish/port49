@@ -30,7 +30,8 @@ type l101Run struct {
 	got                       map[string][2]string
 	rows, openRows, bgRows    []string
 	facts                     []string
-	short                     bool
+	partial                   string // why steps were left out, "" in a full run
+	deviceLog                 []string
 	stoppedAt                 string // the step the run is in or stopped at, "" after the last
 
 	// What reaches outside the test: the host, port49d, the broker and the device. A fake replaces these.
@@ -126,6 +127,7 @@ func (r *l101Run) prepare() (done func()) {
 	if r.bg, err = r.l.junosCLI(breakglassUser, breakglassPassword); err != nil {
 		r.t.Fatalf("INVALID: no break-glass session before the first step: %v", err)
 	}
+	r.bg.prompt = l101Prompt(r.bg.transcript())
 	if _, err := r.bg.sendExpect("set cli screen-width 1000", 45*time.Second, junosOpPrompt); err != nil {
 		r.t.Fatalf("INVALID: %v", err)
 	}
@@ -137,11 +139,23 @@ func (r *l101Run) prepare() (done func()) {
 }
 
 func (r *l101Run) run() {
+	pick, partial := func(string) bool { return true }, ""
+	if os.Getenv("PORT49_LAB_L101_SHORT") == "1" {
+		pick, partial = l101Short, "This was a short run."
+	}
+	if list := os.Getenv("PORT49_LAB_L101_STEPS"); list != "" {
+		var err error
+		if pick, err = l101Pick(list); err != nil {
+			r.t.Fatal(err)
+		}
+		partial = "This run repeats single steps."
+		r.slug += "-steps" // a note of its own beside the full run's
+	}
 	defer r.prepare()()
 	defer r.restoreDaemon()
 	stop := r.l.capture(r.t, r.entry())
 	r.start = r.l.mark()
-	r.measure(os.Getenv("PORT49_LAB_L101_SHORT") == "1", func() {
+	r.measure(pick, partial, func() {
 		stop()
 		r.l.captureNote = r.l.stoppedCaptureLine(r.t)
 		r.note()
@@ -153,21 +167,21 @@ func (r *l101Run) run() {
 
 // measure walks the steps and then calls finish, also where a step ends the
 // test: the readings so far are worth their note.
-func (r *l101Run) measure(short bool, finish func()) {
-	r.short = short
+func (r *l101Run) measure(pick func(id string) bool, partial string, finish func()) {
+	r.partial = partial
 	defer finish()
 	defer r.closeOpen()
 	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
-		if short && !l101Short(s.ID) {
+		if !pick(s.ID) {
 			continue
+		}
+		if !l101InMove(s.ID) {
+			r.closeOpen() // the held sessions are the move's
 		}
 		r.stoppedAt = s.ID + ": the test ended inside this step"
 		if why := r.step(s); why != "" {
 			r.stoppedAt = s.ID + ": " + why
 			return
-		}
-		if s.ID == l101Move[len(l101Move)-1].ID {
-			r.closeOpen()
 		}
 	}
 	r.stoppedAt = ""
@@ -255,6 +269,9 @@ func (r *l101Run) step(s l101Step) string {
 		}
 	}
 	wantAdmin, wantRO := l101Want(s, r.got)
+	if s.CutOff {
+		return r.cutOffStep(s)
+	}
 	var got [2]string
 	for i, w := range []struct{ user, want string }{{l101Admin, wantAdmin}, {l101RO, wantRO}} {
 		rd, reply := r.newLogin(w.user, s.ID == "B0")
@@ -277,6 +294,58 @@ func (r *l101Run) step(s l101Step) string {
 		return "the start is not the one the plan needs, so no later step can be compared with it"
 	}
 	return ""
+}
+
+// cutOffStep reads a step in which the device is expected to cut the logins
+// off: three logins for each person, then the same step with the `remote` user
+// back, as the proof that it was missing (l101CutOff).
+func (r *l101Run) cutOffStep(s l101Step) string {
+	people := []string{l101Admin, l101RO}
+	tries, replies := map[string][]l101Try{}, map[string]string{}
+	for range l101Tries {
+		for _, user := range people {
+			rd, reply := r.newLogin(user, false)
+			tries[user] = append(tries[user], l101Try{Reading: rd, Permitted: r.permitted(reply)})
+			replies[user] = reply
+		}
+	}
+	r.keepDeviceLog(s.ID)
+	if err := r.device(l101DevRemote); err != nil {
+		return "the device did not take " + l101DevRemote + ": " + r.scrub(oneLine(err.Error()))
+	}
+	var got [2]string
+	for i, user := range people {
+		back, _ := r.newLogin(user, false)
+		extra := "each of the three logins"
+		if why := l101CutOff(tries[user], back); why != "" {
+			got[i], extra = l101Rights(tries[user][0].Reading), why
+		} else {
+			got[i] = l101Cut
+		}
+		extra += "; with `remote` back: " + l101Rights(back)
+		r.rows = append(r.rows, fmt.Sprintf("| %s | %s | `%s` | %s | %s | %s | %s |", s.ID, s.What, user, got[i],
+			l101Verdict("", got[i]), extra, replies[user]))
+	}
+	r.got[s.ID] = got
+	return ""
+}
+
+// permitted reads what l101Reply wrote: port49d's answer to the session.
+func (r *l101Run) permitted(reply string) bool { return strings.HasPrefix(reply, "permit ") }
+
+// keepDeviceLog keeps the device's own lines about the two people and remote.
+func (r *l101Run) keepDeviceLog(step string) {
+	out, err := r.ask(r.bg, "show log messages | match \"l101|remote\" | except UI_ | last 20 | no-more", false)
+	if err != nil {
+		r.deviceLog = append(r.deviceLog, step+": the log was not read: "+r.scrub(oneLine(err.Error())))
+		return
+	}
+	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		if ln = strings.TrimSpace(ln); ln == "" || strings.Contains(ln, "show log messages") || strings.Contains(ln, r.bg.prompt+"> ") {
+			continue
+		}
+		r.deviceLog = append(r.deviceLog, step+": "+r.scrub(ln))
+	}
 }
 
 // warnConfig is the conformance config with the session time warning on.
@@ -321,6 +390,8 @@ func (r *l101Run) device(d string) error {
 		return push(l101DeviceStart("super-user"))
 	case l101DevNoRemote:
 		return push([]string{"delete system login user remote"})
+	case l101DevRemote:
+		return push([]string{"set system login user remote class " + l101OldClass})
 	case l101DevStrict:
 		return push([]string{"set system tacplus-options strict-authorization"})
 	case l101DevNoNetops:
@@ -734,6 +805,10 @@ func (r *l101Run) noteText() (claim, text string) {
 	for _, f := range r.facts {
 		b.WriteString("- " + f + "\n")
 	}
+	if len(r.deviceLog) > 0 {
+		b.WriteString("\nWhat the device logged about the logins of T2 and T2s, lines that name a credential withheld:\n\n```\n" +
+			strings.Join(r.deviceLog, "\n") + "\n```\n\n")
+	}
 	b.WriteString("- Break-glass was not tried with port49d running. L4 has that: with `authentication-order tacplus` alone, Junos refuses it " +
 		"(`tests/lab/results/L4-juniper_vjunos-router.md`, `L4-juniper_vsrx.md`).\n")
 	b.WriteString("- port49d is stopped while the device changes and started again for the readings, with its sessions in memory.\n" +
@@ -743,8 +818,8 @@ func (r *l101Run) noteText() (claim, text string) {
 	}
 	if left := r.notRun(); len(left) > 0 {
 		why := ""
-		if r.short {
-			why = "This was a short run. "
+		if r.partial != "" {
+			why = r.partial + " "
 		}
 		fmt.Fprintf(&b, "\n**%sNot run: %s.** This note says nothing about them.\n", why, strings.Join(left, ", "))
 	}

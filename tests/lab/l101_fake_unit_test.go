@@ -50,6 +50,10 @@ type l101Junos struct {
 	syslog          string // said between every command and its answer
 	garble          bool   // the first `show version` of each session, typed at once, is garbled
 	closeAfter      int    // sessions end after this many commits
+	cuts            int    // logins cut off for want of a template user
+	cutOnce         bool   // only the first such login is cut off, the rest are refused
+	noRemoteRefuses bool   // such logins are refused in SSH's words
+	staysCut        bool   // logins stay cut off when the remote user is back
 	dieAt           int    // port49d's start number this ends the test
 	starts          int
 }
@@ -184,6 +188,8 @@ func (s *l101Session) line(cmd string, once bool) {
 				s.say(l)
 			}
 		}
+	case base == "show log messages":
+		s.say("Dec 19 05:55:55  srx1 sshd[42]: no template user remote for l101ro", "Dec 19 05:55:55  srx1 sshd[42]: password x for l101ro")
 	case strings.HasPrefix(base, "show system rollback "):
 		var n int
 		fmt.Sscanf(base, "show system rollback %d", &n)
@@ -366,7 +372,17 @@ func (j *l101Junos) login(user, _ string) (*cliConn, error) {
 		}
 	}
 	if s.class, s.perms = j.classOf(template); s.class == "" {
-		return nil, refused
+		j.cuts++
+		switch {
+		case j.cutOnce && j.cuts > 1:
+			return nil, refused
+		case j.noRemoteRefuses:
+			return nil, refused
+		}
+		return nil, errors.New("ssh: handshake failed: EOF")
+	}
+	if j.cuts > 0 && j.staysCut {
+		return nil, errors.New("ssh: handshake failed: EOF")
 	}
 	s.perms = append(slices.Clone(s.perms), strings.Fields(val["user-permissions"])...)
 	if v := val["deny-commands"]; v != "" {
@@ -422,10 +438,17 @@ func newL101Fake(t *testing.T) (*l101Run, *l101Junos) {
 
 // l101Walk runs the fake run and returns whether its end was called, after the steps.
 func l101Walk(r *l101Run, short bool) (finished bool) {
+	if short {
+		return l101WalkSteps(r, l101Short, "This was a short run.")
+	}
+	return l101WalkSteps(r, func(string) bool { return true }, "")
+}
+
+func l101WalkSteps(r *l101Run, pick func(string) bool, partial string) (finished bool) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		r.measure(short, func() { finished = len(r.bgRows) > 0 || r.stoppedAt != "" })
+		r.measure(pick, partial, func() { finished = len(r.bgRows) > 0 || r.stoppedAt != "" })
 	}()
 	<-done
 	return finished
@@ -452,6 +475,11 @@ func TestL101FakeRunsThePlan(t *testing.T) {
 	for _, row := range r.rows {
 		if !strings.Contains(row, "| as expected |") && !strings.Contains(row, "| measured, no prediction |") {
 			t.Error(row)
+		}
+	}
+	for step, want := range map[string]string{"T1s": "| view |", "T1w": "| everything |", "T2": "| " + l101Cut + " |", "T2s": "| " + l101Cut + " |"} {
+		if row := l101Row(r.rows, step, l101RO); !strings.Contains(row, want) {
+			t.Errorf("want %s: %s", want, row)
 		}
 	}
 	if want := 2 * (len(l101Move) - 1); len(r.openRows) != want {
@@ -642,7 +670,7 @@ func TestL101FakeAClosedSessionIsSaidOnce(t *testing.T) {
 func TestL101FakeTheNoteNamesWhatWasNotRun(t *testing.T) {
 	r, _ := newL101Fake(t)
 	l101Walk(r, true)
-	if _, text := r.noteText(); !strings.Contains(text, "**This was a short run. Not run: B2c, W2a, T1s, B3c, B3d, W2, T2, T2s, T3, T5, T5n, T4, T6, R2.**") {
+	if _, text := r.noteText(); !strings.Contains(text, "**This was a short run. Not run: B2c, W2a, T1s, T1w, B3c, B3d, W2, T2, T2s, T3, T5, T5n, T4, T6, R2.**") {
 		t.Errorf("the short run:\n%s", text)
 	}
 	r, _ = newL101Fake(t)
@@ -671,5 +699,44 @@ func TestL101FakeEvidenceHoldsEachRecordOnce(t *testing.T) {
 	}
 	if strings.Contains(string(got), "{user}") || !strings.Contains(string(got), l101Admin) || !strings.Contains(string(got), l101RO) {
 		t.Errorf("%s", got)
+	}
+}
+
+// A lost connection alone is no result: one part of the proof missing, and T2 is not observed.
+func TestL101FakeACutOffLoginNeedsItsProof(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		fault func(*l101Run, *l101Junos)
+		want  string
+	}{
+		{"proved", func(*l101Run, *l101Junos) {}, "| " + l101Cut + " | measured, no prediction | each of the three logins; with `remote` back: view |"},
+		{"cut off once", func(_ *l101Run, j *l101Junos) { j.cutOnce = true }, "login 1 ended another way: login refused"},
+		{"refused in SSH's words", func(_ *l101Run, j *l101Junos) { j.noRemoteRefuses = true }, "login 1 ended another way: login refused"},
+		{"still cut off with remote back", func(_ *l101Run, j *l101Junos) { j.staysCut = true }, "| not observed | the login with the `remote` user back says: not observed"},
+		{"no record", func(r *l101Run, j *l101Junos) {
+			start := r.startD
+			r.startD = func(cfg string) { start(cfg); j.silent = map[bool]string{true: l101RO}[j.starts > 1] }
+		}, "| not observed | login 1 has no permit from port49d"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, j := newL101Fake(t)
+			c.fault(r, j)
+			pick, err := l101Pick("T2 T2s")
+			if err != nil {
+				t.Fatal(err)
+			}
+			l101WalkSteps(r, pick, "x")
+			if r.stoppedAt != "" || len(r.rows) != 6 {
+				t.Fatalf("stopped at %q, %d rows", r.stoppedAt, len(r.rows))
+			}
+			row := l101Row(r.rows, "T2", l101RO)
+			if !strings.Contains(row, c.want) || c.name != "proved" && strings.Contains(row, l101Cut) {
+				t.Errorf("want %s: %s", c.want, row)
+			}
+			log := strings.Join(r.deviceLog, "\n")
+			if !strings.Contains(log, "T2: Dec 19 05:55:55  srx1 sshd[42]: no template user remote") || strings.Contains(log, "password") {
+				t.Errorf("the device's log:\n%s", log)
+			}
+		})
 	}
 }

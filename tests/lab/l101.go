@@ -38,6 +38,16 @@ const (
 	l101Own         = "homemade"
 )
 
+// l101TrialWide and l101NewWide are Trial and New with a reader whose role
+// permits `**`: the newer set sends that reader no deny.
+const (
+	l101TrialWide = "trial_wide"
+	l101NewWide   = "new_wide"
+)
+
+// l101WideReply is the newer set's reply for that reader, written by hand.
+var l101WideReply = []string{"user-permissions=view view-configuration"}
+
 // l101TrialReply is the newer set's reply for each person, written by hand.
 var l101TrialReply = map[string][]string{
 	l101Admin: {"user-permissions=all"},
@@ -54,17 +64,24 @@ func l101Attributes(name string, attrs ...string) string {
 
 // l101Policy is the policy file of one state.
 func l101Policy(state string) (string, error) {
-	set, platforms := "1.0.0", ""
+	set, platforms, reads := "1.0.0", "", "show **"
+	wide := state == l101TrialWide || state == l101NewWide
+	if wide {
+		reads = "**"
+	}
 	var admin, ro []string
 	netops := "local-user-name=" + l101Netops
 	switch state {
 	case l101Old:
 		admin = []string{l101Attributes(l101Shipped, netops)}
-	case l101TrialPolicy:
+	case l101TrialPolicy, l101TrialWide:
 		platforms = "platforms:\n  " + l101Trial + ": {based_on: " + l101Shipped + "}\n"
 		admin = []string{l101Attributes(l101Shipped, netops), l101Attributes(l101Trial, l101TrialReply[l101Admin]...)}
 		ro = []string{l101Attributes(l101Trial, l101TrialReply[l101RO]...)}
-	case l101New:
+		if wide {
+			ro = []string{l101Attributes(l101Trial, l101WideReply...)}
+		}
+	case l101New, l101NewWide:
 		set = l101NewSet
 	case l101Own:
 		set = l101NewSet
@@ -79,7 +96,7 @@ func l101Policy(state string) (string, error) {
   - {name: all_devices, match: {}}
 roles:
   - {name: l101_admin, privilege: admin, permit: ["**"]}
-  - {name: l101_read, privilege: readonly, permit: ["show **"]}
+  - {name: l101_read, privilege: readonly, permit: [%q]}
 subjects:
   - {name: l101_admin, identity: ["user:%s"], username: %s, token_ttl: 5m}
   - {name: l101_ro, identity: ["user:%s"], username: %s, token_ttl: 5m}
@@ -89,7 +106,7 @@ grants:
 keys:
   k:
     current: {version: 1, secret_ref: env:PORT49_KEY_RUN}
-`, set, platforms, l101AdminMail, l101Admin, l101ROMail, l101RO, strings.Join(admin, ", "), strings.Join(ro, ", ")), nil
+`, set, platforms, reads, l101AdminMail, l101Admin, l101ROMail, l101RO, strings.Join(admin, ", "), strings.Join(ro, ", ")), nil
 }
 
 // l101Inventory is the lab's inventory with node on platform.
@@ -161,6 +178,7 @@ const (
 	l101DevConfirm1 = "classes_unconfirmed" // the export, commit confirmed 1, still running
 	l101DevWait     = "wait_expiry"         // wait for classes_unconfirmed to run out
 	l101DevRollback = "rollback"            // the first rollback without p49-remote, committed
+	l101DevRemote   = "remote"              // put the remote user back, in the old class
 	l101DevNoRemote = "no_remote"           // delete the remote user
 	l101DevStrict   = "strict"              // set strict-authorization alone
 	l101DevNoNetops = "no_netops"           // delete the named template user
@@ -178,6 +196,7 @@ type l101Step struct {
 	Like             string
 	Open             bool
 	Netconf          bool // also ask NETCONF and report it
+	CutOff           bool // the device is expected to cut the login off: prove it (l101CutOff)
 	Warn             bool // port49d sends the session time warning with the reply
 }
 
@@ -210,11 +229,12 @@ var l101Traps = []l101Step{
 	{ID: "W2a", What: "classes loaded and confirmed, then `rollback`", Device: []string{l101DevStart, l101DevClasses, l101DevRollback}, Policy: l101Old, Platform: l101Shipped, Like: "B0"},
 	{ID: "T1", What: "the newer replies before the classes", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
 	{ID: "T1s", What: "the same, with `remote` in super-user", Device: []string{l101DevSuper}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, Netconf: true},
+	{ID: "T1w", What: "the same, and the reader's role permits `**`, for which the newer set sends no deny", Device: []string{l101DevSuper}, Policy: l101TrialWide, Platform: l101Trial, Open: true, Netconf: true},
 	{ID: "B3c", What: "`commit confirmed` ran out unnoticed, and the device gets the newer replies", Device: []string{l101DevStart, l101DevConfirm1, l101DevWait}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
 	{ID: "B3d", What: "the way out of B3c: the classes again", Device: []string{l101DevClasses}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "B3"},
 	{ID: "W2", What: "the way back in the wrong order: old classes first", Device: []string{l101DevStart}, Policy: l101TrialPolicy, Platform: l101Trial, Like: "T1"},
-	{ID: "T2", What: "no `remote` user, and no local-user-name in the reply", Device: []string{l101DevStart, l101DevNoRemote}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true},
-	{ID: "T2s", What: "the same, with strict-authorization", Device: []string{l101DevStrict}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true},
+	{ID: "T2", What: "no `remote` user, and no local-user-name in the reply", Device: []string{l101DevStart, l101DevNoRemote}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, CutOff: true},
+	{ID: "T2s", What: "the same, with strict-authorization", Device: []string{l101DevStart, l101DevNoRemote, l101DevStrict}, Policy: l101TrialPolicy, Platform: l101Trial, Open: true, CutOff: true},
 	{ID: "T3", What: "the old template user removed with the classes", Device: []string{l101DevStart, l101DevClasses, l101DevNoNetops}, Policy: l101Old, Platform: l101Shipped, Admin: l101Nothing, RO: l101Nothing},
 	{ID: "T5", What: "a platform of one's own on the newer set, strict-authorization on", Device: []string{l101DevStart, l101DevStrict}, Policy: l101Own, Platform: l101Homemade, Admin: l101Refused, RO: l101Refused},
 	{ID: "T5n", What: "the same without strict-authorization, old classes", Device: []string{l101DevStart}, Policy: l101Own, Platform: l101Homemade, Admin: l101View, RO: l101View},
@@ -262,6 +282,7 @@ type l101Reading struct {
 	Why         string // where it did not open, the client's words
 	Unproved    string // why the reading says nothing, "" where it does
 	Closed      bool   // the device ended a session that was open
+	Cut         bool   // the connection ended inside the SSH login
 	Class       string
 	Permissions []string
 	Cells       []string // in l101Probes' order
@@ -341,7 +362,43 @@ func l101LoginEnd(err string, closed bool) l101Reading {
 	case strings.Contains(err, "unable to authenticate"):
 		return l101Reading{Why: "SSH: unable to authenticate"}
 	}
-	return l101Reading{Unproved: "the login ended without an answer: " + err}
+	rd := l101Reading{Unproved: "the login ended without an answer: " + err}
+	// Only inside the handshake: the connection was there, so the network and the port were too.
+	rd.Cut = strings.Contains(err, "handshake failed: ") &&
+		(strings.HasSuffix(err, ": EOF") || strings.HasSuffix(err, "connection reset by peer"))
+	return rd
+}
+
+const l101Cut = "the device cuts the login off"
+
+// l101Try is one login of a step whose logins the device is expected to cut off.
+type l101Try struct {
+	Reading   l101Reading
+	Permitted bool // port49d accepted the token and permitted the session
+}
+
+const l101Tries = 3
+
+// l101CutOff says why the tries don't prove that the device cut the logins off
+// because of what the step changed, or "". A lost connection alone proves
+// nothing: each try needs port49d's permit and the same end, and the same
+// person must get in again once the change is undone.
+func l101CutOff(tries []l101Try, undone l101Reading) string {
+	if len(tries) < l101Tries {
+		return fmt.Sprintf("%d of %d logins tried", len(tries), l101Tries)
+	}
+	for i, t := range tries {
+		switch {
+		case !t.Permitted:
+			return fmt.Sprintf("login %d has no permit from port49d", i+1)
+		case !t.Reading.Cut:
+			return fmt.Sprintf("login %d ended another way: %s", i+1, l101Rights(t.Reading))
+		}
+	}
+	if !undone.Opened || undone.Closed || undone.Unproved != "" {
+		return "the login with the `remote` user back says: " + l101Rights(undone)
+	}
+	return ""
 }
 
 var l101PromptAt = regexp.MustCompile(`([A-Za-z0-9._-]+@[A-Za-z0-9._-]+)> `)
@@ -401,8 +458,31 @@ func l101RollbackWithout(shown []string) int {
 const l101WarnSession = "session: {staleness_ceiling: 0s, ceiling_warning: 24h, ceiling_warning_platforms: [" + l101Trial + "]}\n"
 
 // l101Short is the steps of a short run: the move, the way back and T1.
-func l101Short(id string) bool {
-	return id == "T1" || id != "B2c" && slices.ContainsFunc(l101Move, func(s l101Step) bool { return s.ID == id })
+func l101Short(id string) bool { return id == "T1" || id != "B2c" && l101InMove(id) }
+
+func l101InMove(id string) bool {
+	return slices.ContainsFunc(l101Move, func(s l101Step) bool { return s.ID == id })
+}
+
+// l101Pick reads the list of steps to repeat alone. B0 is always among them:
+// without the start nothing can be read.
+func l101Pick(list string) (func(id string) bool, error) {
+	ids := strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' })
+	for _, id := range ids {
+		if !l101InMove(id) && !slices.ContainsFunc(l101Traps, func(s l101Step) bool { return s.ID == id }) {
+			return nil, fmt.Errorf("L101 has no step %q", id)
+		}
+		if id == "B3d" && !slices.Contains(ids, "B3c") {
+			return nil, fmt.Errorf("step B3d goes on from B3c: name both")
+		}
+		if l101InMove(id) && id != "B0" {
+			return nil, fmt.Errorf("step %s is part of the move, whose steps go on from each other: run SHORT=1", id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no step named")
+	}
+	return func(id string) bool { return id == "B0" || slices.Contains(ids, id) }, nil
 }
 
 // The Oxidized cells (O0 to O3): the example's Junos role with a backup on

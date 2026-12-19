@@ -75,6 +75,10 @@ func TestL101HandWrittenRepliesAreTheNewerSets(t *testing.T) {
 			t.Errorf("%s on the device that stays: %q, was %q", mail, got, want)
 		}
 	}
+	if got, want := l101ReplyOf(t, l101Load(t, l101TrialWide, l101Trial), l101ROMail, "srx1"),
+		l101ReplyOf(t, l101Load(t, l101NewWide, l101Shipped), l101ROMail, "srx1"); !slices.Equal(got, l101WideReply) || !slices.Equal(got, want) {
+		t.Errorf("the reader with **: by hand %q, the newer set %q", got, want)
+	}
 	if got := l101ReplyOf(t, old, l101AdminMail, "srx1"); !slices.Equal(got, []string{"local-user-name=" + l101Netops}) {
 		t.Errorf("admin starts with %q", got)
 	}
@@ -85,7 +89,7 @@ func TestL101HandWrittenRepliesAreTheNewerSets(t *testing.T) {
 // before it, and either a prediction or none on purpose.
 func TestL101StepsAreWhole(t *testing.T) {
 	devs := []string{l101DevStart, l101DevSuper, l101DevClasses, l101DevNoStrict, l101DevExpire, l101DevConfirm1, l101DevWait,
-		l101DevRollback, l101DevNoRemote, l101DevStrict, l101DevNoNetops, l101DevNetops}
+		l101DevRollback, l101DevNoRemote, l101DevRemote, l101DevStrict, l101DevNoNetops, l101DevNetops}
 	seen := map[string]bool{}
 	for _, s := range append(slices.Clone(l101Move), l101Traps...) {
 		if seen[s.ID] {
@@ -108,14 +112,14 @@ func TestL101StepsAreWhole(t *testing.T) {
 		if n != 1 || s.Like != "" && !seen[s.Like] {
 			t.Errorf("%s: %d kinds of prediction, like %q", s.ID, n, s.Like)
 		}
-		if s.Platform == l101Trial && s.Policy != l101TrialPolicy || s.Platform == l101Homemade && s.Policy != l101Own {
+		if s.Platform == l101Trial && s.Policy != l101TrialPolicy && s.Policy != l101TrialWide || s.Platform == l101Homemade && s.Policy != l101Own {
 			t.Errorf("%s: platform %s under the policy %s", s.ID, s.Platform, s.Policy)
 		}
 		seen[s.ID] = true
 	}
 	// A trap starts from a device state of its own: the first action resets it, or the step continues the one before.
 	for _, s := range l101Traps {
-		if s.ID != "B3d" && s.ID != "T2s" && s.ID != "R2" && s.Device[0] != l101DevStart && s.Device[0] != l101DevSuper {
+		if s.ID != "B3d" && s.ID != "R2" && s.Device[0] != l101DevStart && s.Device[0] != l101DevSuper {
 			t.Errorf("%s does not start afresh", s.ID)
 		}
 	}
@@ -371,6 +375,41 @@ func TestL101Prompt(t *testing.T) {
 	} {
 		if got := l101Prompt(said); got != want {
 			t.Errorf("%q: %q, want %q", said, got, want)
+		}
+	}
+}
+
+func TestL101CutOff(t *testing.T) {
+	cut := l101Try{Reading: l101LoginEnd("ssh: handshake failed: EOF", false), Permitted: true}
+	in := l101Reading{Opened: true, Cells: []string{l101Ran, l101Ran, l101Denied}}
+	three := []l101Try{cut, cut, cut}
+	if why := l101CutOff(three, in); why != "" {
+		t.Errorf("a full proof: %s", why)
+	}
+	for name, why := range map[string]string{
+		"two tries":        l101CutOff(three[:2], in),
+		"no permit":        l101CutOff([]l101Try{cut, cut, {Reading: cut.Reading}}, in),
+		"a timeout":        l101CutOff([]l101Try{cut, {Reading: l101LoginEnd("ssh: handshake failed: read tcp: i/o timeout", false), Permitted: true}, cut}, in),
+		"no connection":    l101CutOff([]l101Try{cut, {Reading: l101LoginEnd("dial tcp: connection reset by peer", false), Permitted: true}, cut}, in),
+		"a refusal":        l101CutOff([]l101Try{{Reading: l101LoginEnd("ssh: unable to authenticate", false), Permitted: true}, cut, cut}, in),
+		"still cut off":    l101CutOff(three, cut.Reading),
+		"closed at login":  l101CutOff(three, l101LoginEnd("x", true)),
+		"back, not proved": l101CutOff(three, l101Reading{Opened: true, Unproved: "no record"}),
+	} {
+		if why == "" {
+			t.Errorf("%s: proved", name)
+		}
+	}
+}
+
+func TestL101Pick(t *testing.T) {
+	pick, err := l101Pick("T2, T2s T1w")
+	if err != nil || !pick("B0") || !pick("T2") || !pick("T1w") || pick("T1") || pick("B1") {
+		t.Errorf("%v", err)
+	}
+	for _, bad := range []string{"", "T9", "B3", "B3d"} {
+		if _, err := l101Pick(bad); err == nil {
+			t.Errorf("%q is taken", bad)
 		}
 	}
 }
