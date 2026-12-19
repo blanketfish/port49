@@ -3800,9 +3800,12 @@
 <h2 id="what-to-do">What to do<a class="headerlink" href="#what-to-do" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Check whether the device is one of the <a href="../#qualified-platforms">qualified platforms</a> under another name. If it is, map its slug in the inventory and the count falls to zero.</li>
-<li>If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's <code>platforms:</code> block, as <a href="../nokia-sr-linux/">Nokia SR Linux</a> and <a href="../cisco-ios-xr/">Cisco IOS XR</a> do for <code>priv-lvl</code> (<a href="../../platform-sets/">Platform sets</a> says how platform sets and blocks work).</li>
-<li>Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.</li>
-<li>If you can measure the device, <a href="../../../contributing/qualification/">qualification</a> says how to add it to the list.</li>
+<li>
+<p>If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's <code>platforms:</code> block, as <a href="../nokia-sr-linux/">Nokia SR Linux</a> and <a href="../cisco-ios-xr/">Cisco IOS XR</a> do for <code>priv-lvl</code> (<a href="../../platform-sets/">Platform sets</a> says how platform sets and blocks work).</p>
+<p>If the device runs Junos, write <code>based_on: juniper_junos</code> in the block. Junos asks for the service <code>junos-exec</code>, and a platform defined from nothing accepts only <code>shell</code>, so every login would be refused. <a href="../../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> and <code>check-config</code> report this as <code>junos_logins_refused</code>. If your policy uses platform set 1.1.0 or newer, read <a href="../../platform-sets/#junos-from-1-0-0">Junos and the platform set</a> first: the devices then get other replies.
+3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
+4. If you can measure the device, <a href="../../../contributing/qualification/">qualification</a> says how to add it to the list.</p>
+</li>
 </ol>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: an unqualified device</p>
