@@ -95,8 +95,8 @@ func startServiceSigning(t *testing.T, dir, addr string, key ed25519.PrivateKey)
 	} else {
 		verify = []ed25519.PublicKey{own.Public().(ed25519.PublicKey)}
 	}
-	cert, anchor, err := broker.LoadTLS(filepath.Join(s.pki(), testpki.InvServerCert),
-		filepath.Join(s.pki(), testpki.InvServerKey), filepath.Join(s.pki(), testpki.InvCA))
+	cert, cas, err := broker.LoadInventoryTLS(filepath.Join(s.pki(), testpki.InvServerCert),
+		filepath.Join(s.pki(), testpki.InvServerKey), filepath.Join(s.pki(), testpki.InvCA), filepath.Join(s.pki(), testpki.InvSyncerCA))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +113,8 @@ func startServiceSigning(t *testing.T, dir, addr string, key ed25519.PrivateKey)
 		t.Fatal(err)
 	}
 	api := &inventory.API{Syncer: s.syncer, Readers: []string{testpki.InvDaemonID},
-		Syncers: []string{"user:alice@slice.port49.test"}, Now: time.Now, Log: s.log, Metrics: m}
-	s.srv, err = inventory.Server(addr, cert, anchor, api.Handler(), log.New(s.log, "port49-inventory: api: ", 0))
+		Syncers: []string{"user:alice@slice.port49.test"}, CAs: cas, Now: time.Now, Log: s.log, Metrics: m}
+	s.srv, err = inventory.Server(addr, cert, cas, api.Handler(), log.New(s.log, "port49-inventory: api: ", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -583,7 +583,7 @@ func TestAFreshPort49dWithNothingWaitsForTheService(t *testing.T) {
 	}
 	out, _, _ := port49dOn(t, "https://"+addr, filepath.Join(dir, "pki"), filepath.Join(dir, "signing.pub"),
 		filepath.Join(safeDir(t), "state"), "")
-	waitFor(t, out, "port49d: inventory: no bundle yet")
+	waitFor(t, out, "port49d: inventory: there is no inventory yet")
 	if readyz(t, out) != http.StatusServiceUnavailable || strings.Contains(out.String(), "port49d: listening on") {
 		t.Fatalf("serving with no bundle: %s", out.String())
 	}

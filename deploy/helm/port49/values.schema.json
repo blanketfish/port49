@@ -132,11 +132,33 @@
         }
       }
     },
+    "inventoryService": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sync": {
+          "type": "array",
+          "items": {"type": "object", "required": ["name", "type"]}
+        },
+        "startOnly": {"type": "boolean"},
+        "existingSecret": {"type": "string"},
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"existingSecret": {"type": "string"}}
+        },
+        "signingPublicKey": {"type": "string"},
+        "backupSigningPublicKey": {"type": "string"},
+        "url": {"type": "string"},
+        "resources": {"type": "object"},
+        "state": {"type": "object"}
+      }
+    },
     "policy": {"type": "string"},
     "inventory": {"type": "string"},
     "config": {
       "type": "object",
-      "properties": {"port49d": {"type": "object"}, "broker": {"type": "object"}}
+      "properties": {"port49d": {"type": "object"}, "broker": {"type": "object"}, "inventory": {"type": "object"}}
     }
   }
 }

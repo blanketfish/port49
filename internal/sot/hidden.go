@@ -163,11 +163,14 @@ func (s *Source) LastPublished(devices []admission.Device) {
 	s.published = byName
 }
 
-// wasPublished is the published device raw names.
+// wasPublished is the published device raw names, also one that another source gave: someone may move a device here.
 func (s *Source) wasPublished(raw map[string]any) (admission.Device, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	d, ok := s.published[str(raw["name"])]
+	if !ok && s.fleet != nil {
+		d, ok = s.fleet.names[str(raw["name"])]
+	}
 	return d, ok
 }
 
@@ -199,10 +202,10 @@ func without(p Profile, w wanted, raws []map[string]any) []map[string]any {
 	return out
 }
 
-// seen is the GraphQL list, taken only when the token can see every field in use.
-func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) {
+// seen is the GraphQL list, taken only when the token can see every field in use, but for the few new devices to leave out of it.
+func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withheld, error) {
 	if err := s.stillStuck(ctx, p); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	sel := s.cfg.Mapping.selection(p)
 	uses := s.cfg.Mapping.inUse(p)
@@ -218,7 +221,7 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		}
 		i := slices.IndexFunc(uses, func(w wanted) bool { return w.key == null.key })
 		if i < 0 {
-			return nil, err
+			return nil, nil, err
 		}
 		found = append(found, hiddenField{wanted: uses[i]})
 		uses = slices.Delete(uses, i, i+1)
@@ -233,12 +236,12 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 	}
 	if err != nil {
 		if len(found) > 0 && ctx.Err() == nil {
-			return nil, s.hiddenLine(p, found, nil)
+			return nil, nil, s.hiddenLine(p, found, nil)
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	if p.hides == nil {
-		return raws, nil
+		return raws, nil, nil
 	}
 
 	type doubt struct {
@@ -254,10 +257,10 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		f, unsure, err := s.look(cctx, p, w, raws)
 		switch {
 		case ctx.Err() != nil:
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		case err != nil:
 			if gone := (*noSuchTag)(nil); errors.As(err, &gone) {
-				return nil, err
+				return nil, nil, err
 			}
 			broken[w.label] = err
 		case unsure || len(f.devices) > 0:
@@ -267,11 +270,23 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 			s.forget("unchecked " + w.label) // so that it is said again if the check breaks again
 		}
 	}
+	out := newWithheld()
+	first := raws
+	var left []hiddenField
+	if fields := make([]hiddenField, 0, len(doubts)); len(doubts) > 0 && len(found) == 0 && !slices.ContainsFunc(doubts, func(d doubt) bool { return d.unsure }) {
+		for _, d := range doubts {
+			fields = append(fields, d.field)
+		}
+		// With these asked for again, no field can be empty in a second read alone, and nothing is read twice at every sync.
+		if h := s.leaveOut(p, fields, raws); h != nil && s.stillHidden(ctx, p, h) {
+			out, left, doubts = h, fields, nil
+		}
+	}
 	if len(doubts) > 0 {
 		// Someone may have filled the field in between the two answers, so GraphQL is read once more, and that read
-		// is the one published. What is empty only in it waits for the next sync.
+		// is the one published. A new device that is empty only in it stays out until the next sync.
 		if raws, err = s.graphql(ctx, p, sel); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		byID := make(map[string]map[string]any, len(raws))
 		for _, raw := range raws {
@@ -282,7 +297,10 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 		for _, d := range doubts {
 			if d.unsure {
 				nulls := without(p, d.w, s.within(p, d.w, raws))
-				if n, err := s.countNone(again, p, d.w, raws); err == nil && len(nulls) > n {
+				n, err := s.countNone(again, p, d.w, raws)
+				if err != nil {
+					broken[d.w.label] = err // a new device without it must not come in
+				} else if len(nulls) > n {
 					d.field.n = len(nulls) - n
 					found = append(found, d.field)
 				}
@@ -292,7 +310,7 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 			for _, was := range d.field.devices {
 				raw := byID[keyOf(was, "id")]
 				if raw != nil && d.w.none(p, raw) && (d.w.byFilter || s.cfg.Mapping.keeps(p, "graphql", raw)) {
-					still = append(still, raw)
+					still = append(still, was) // REST's, which may name the address
 				}
 			}
 			if d.field.devices = still; len(still) > 0 {
@@ -303,20 +321,45 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, error) 
 	for _, w := range uses {
 		if err := broken[w.label]; err != nil {
 			if err := s.unchecked(p, w, raws, err); err != nil && len(found) == 0 {
-				return nil, err
+				return nil, nil, err
+			}
+			if err := s.leaveUnchecked(p, w, raws, err, out); err != nil && len(found) == 0 {
+				return nil, nil, err
+			}
+		}
+	}
+	if len(doubts) > 0 {
+		before := byKey(first)
+		for _, w := range uses {
+			late := slices.DeleteFunc(slices.Clone(raws), func(raw map[string]any) bool {
+				was := before[keyOf(raw, "id")]
+				return broken[w.label] != nil || was != nil && w.none(p, was) && (w.byFilter || s.cfg.Mapping.keeps(p, "graphql", was))
+			})
+			for _, raw := range without(p, w, s.within(p, w, late)) {
+				if s.loses(p, w, raw) && len(found) == 0 {
+					return nil, nil, fmt.Errorf("the %s of %s is gone, and port49 could not check whether the token may see it: %w. This sync "+
+						"changed nothing, and the next one tries again", w.label, namesOf(p, []map[string]any{raw}), errLate)
+				}
+			}
+			if err := s.leaveUnchecked(p, w, late, errLate, out); err != nil && len(found) == 0 {
+				return nil, nil, err
 			}
 		}
 	}
 	if f, err := s.interfaces(ctx, p, raws); err != nil && len(found) == 0 {
-		return nil, err
+		return nil, nil, err
 	} else if f != nil {
 		found = append(found, *f)
 	}
 	if len(found) > 0 {
-		return nil, s.hiddenLine(p, found, raws)
+		return nil, nil, s.hiddenLine(p, append(found, left...), raws)
 	}
-	return raws, nil
+	return raws, out, nil
 }
+
+// errLate is why a device that is empty only in the second read couldn't be checked: if it were published, a field that the token can't
+// see would fail every later sync.
+var errLate = errors.New("it was added or changed while port49 was reading")
 
 // noSuchTag is a tag of filter.tags that the source refuses to filter by, because it doesn't have it. Nautobot 2 and 3 answer
 // a tag made for other objects with an empty list (limits/nautobot-2). elsewhere is what isn't recorded of the other releases:
@@ -379,8 +422,19 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 			return f, cerr == nil && len(nulls) > n, cerr
 		}
 	}
+	// All are looked for only if they may be left out.
+	enough := func() bool {
+		in := s.inForce()
+		return len(f.devices) > 0 && (in == nil || !f.mayBeNew(p) || f.n > maxWithheld || len(f.devices) >= f.n ||
+			slices.ContainsFunc(f.devices, func(d map[string]any) bool { return in.has(str(d["name"])) }))
+	}
 	// The devices that had a value first, then the new ones, then the rest.
-	slices.SortStableFunc(nulls, func(a, b map[string]any) int { return s.rank(p, w, a) - s.rank(p, w, b) })
+	ranked := [3][]map[string]any{}
+	for _, raw := range nulls {
+		r := s.rank(p, w, raw)
+		ranked[r] = append(ranked[r], raw)
+	}
+	nulls = slices.Concat(ranked[0], ranked[1], ranked[2])
 	for batch := range slices.Chunk(nulls, p.idsPerRequest) {
 		q := url.Values{"limit": {strconv.Itoa(p.idsPerRequest)}}
 		for _, raw := range batch {
@@ -390,6 +444,9 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		}
 		_, devs, err := s.c.restListAt(ctx, p.kind().path, q)
 		if err != nil {
+			if len(f.devices) > 0 {
+				return f, false, nil
+			}
 			late := errors.Is(ctx.Err(), context.DeadlineExceeded)
 			if late && w.empty != "" && counted && len(nulls) > n {
 				return f, true, nil
@@ -411,7 +468,9 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 			case counted && len(nulls) > n:
 				f.n = len(nulls) - n
 			}
-			return f, false, nil
+			if enough() {
+				return f, false, nil
+			}
 		}
 	}
 	return f, false, nil
@@ -419,9 +478,16 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 
 // rank is the order in which w's empty devices are asked for.
 func (s *Source) rank(p Profile, w wanted, raw map[string]any) int {
-	switch _, was := s.wasPublished(raw); {
+	_, was := s.wasPublished(raw)
+	in := s.inForce()
+	switch {
 	case s.loses(p, w, raw):
 		return 0
+	case in != nil && !was:
+		if _, _, as := in.served(str(raw["name"]), s.addresses(p, raw, nil)); as != "" {
+			return 0 // the line has to name it
+		}
+		return 1
 	case !was:
 		return 1
 	}
@@ -587,9 +653,9 @@ func (s *Source) interfaces(ctx context.Context, p Profile, raws []map[string]an
 
 // hiddenAtDepth is what the REST list hides on a release that needs depth=1: an object without its name or address
 // (L99). It asks nothing more.
-func (s *Source) hiddenAtDepth(p Profile, raws []map[string]any) error {
+func (s *Source) hiddenAtDepth(p Profile, raws []map[string]any) (*withheld, error) {
 	if !p.depthOne {
-		return nil
+		return nil, nil
 	}
 	var found []hiddenField
 	for _, w := range s.cfg.Mapping.inUse(p) {
@@ -617,9 +683,14 @@ func (s *Source) hiddenAtDepth(p Profile, raws []map[string]any) error {
 		}
 	}
 	if len(found) == 0 {
-		return nil
+		return nil, nil
 	}
-	return s.hiddenLine(p, found, nil)
+	if h := s.leaveOut(p, found, raws); h != nil {
+		h.fail = func() error { return s.hiddenLine(p, found, nil) }
+		return h, nil
+	}
+	err := s.hiddenLine(p, found, nil)
+	return nil, &hiddenError{err.Error() + s.whyNow(p, found, raws)}
 }
 
 // stillStuck asks about the one device the last check found, before the whole list is read for nothing. Its error is
@@ -636,6 +707,9 @@ func (s *Source) stillStuck(ctx context.Context, p Profile) error {
 	ctx, cancel := checkContext(ctx)
 	defer cancel()
 	raw, err := s.c.graphqlDevice(ctx, p, s.cfg.Mapping.selection(p), at.id)
+	if in := s.inForce(); in != nil && raw != nil && !in.has(str(raw["name"])) {
+		return nil // it may be left out by now
+	}
 	if err != nil || raw == nil || !at.w.none(p, raw) || !at.w.byFilter && !s.cfg.Mapping.keeps(p, "graphql", raw) {
 		return nil
 	}
@@ -686,6 +760,11 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 				}
 			}
 		}
+		for _, d := range f.devices {
+			if _, _, as := s.inForce().served(str(d["name"]), s.addresses(p, d, d)); as != "" {
+				served[str(d["name"])] = true // also under another name
+			}
+		}
 		wayOut = wayOut && raws != nil && !wholeList && !f.byFilter && f.key != "interfaces" && len(f.devices) > 0
 	}
 	if len(scopes) > 0 {
@@ -704,7 +783,7 @@ func (s *Source) hiddenLine(p Profile, found []hiddenField, raws []map[string]an
 	case wayOut:
 		text += ". If you can't do that now, keep these " + p.kind().many + " out with " + filter + ", for example by status"
 	}
-	err := &hiddenError{text}
+	err := &hiddenError{text + s.whyNow(p, found, raws)}
 	if !p.machines && len(found) == 1 && len(found[0].devices) > 0 && found[0].key != "interfaces" && raws != nil {
 		if id := keyOf(found[0].devices[0], "id"); idShape.MatchString(id) {
 			s.mu.Lock()
@@ -775,7 +854,8 @@ func (c *client) restListAt(ctx context.Context, path string, q url.Values) (int
 	return *page.Count, page.Results, nil
 }
 
-// graphqlDevice is the device with id over GraphQL, nil when it isn't there (limits: device(id)).
+// graphqlDevice is the device or virtual machine with id over GraphQL, nil when it isn't there. limits recorded device(id). For
+// virtual_machine(id) there is no recording; if a release doesn't answer it, the whole list is read again.
 func (c *client) graphqlDevice(ctx context.Context, p Profile, sel selection, id string) (map[string]any, error) {
 	if !idShape.MatchString(id) {
 		return nil, errors.New("not an id")
@@ -783,7 +863,7 @@ func (c *client) graphqlDevice(ctx context.Context, p Profile, sel selection, id
 	if p.Product == "nautobot" {
 		id = strconv.Quote(id)
 	}
-	body, err := json.Marshal(map[string]string{"query": fmt.Sprintf("{ device(id: %s) { %s } }", id, sel)})
+	body, err := json.Marshal(map[string]string{"query": fmt.Sprintf("{ %s(id: %s) { %s } }", p.kind().graphql, id, sel)})
 	if err != nil {
 		return nil, err
 	}
@@ -793,12 +873,10 @@ func (c *client) graphqlDevice(ctx context.Context, p Profile, sel selection, id
 		return nil, err
 	}
 	var r struct {
-		Data struct {
-			Device map[string]any `json:"device"`
-		} `json:"data"`
+		Data map[string]map[string]any `json:"data"`
 	}
 	if a.status != http.StatusOK || json.Unmarshal(a.body, &r) != nil {
 		return nil, fmt.Errorf("%s gave no device", what(http.MethodPost, u))
 	}
-	return r.Data.Device, nil
+	return r.Data[p.kind().graphql], nil
 }

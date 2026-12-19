@@ -14,3 +14,15 @@ No policy is set (--set-file policy=policy.yaml): port49d refuses to serve one i
 
 The issuing CA: run deploy/helm/port49/scripts/copy-issuer.sh {{ .Release.Namespace }} {{ .Release.Name }} --from 0 once, then every broker is the same CA.
 {{- end }}
+{{- $s := include "port49.inventoryValues" . | fromYaml }}
+{{- if $s.sync }}
+
+{{ if $s.startOnly -}}
+{{ .Release.Name }}-inventory runs, and port49d and the brokers still take their devices from the value inventory. To switch them, set inventoryService.startOnly=false.
+{{- else -}}
+The devices come from {{ .Release.Name }}-inventory.{{ if .Values.inventory }} The value inventory isn't used.{{ end }} On a new install, port49d and the brokers are not ready until its first sync.
+{{- end }} If a sync fails, the reason is in its log:
+  kubectl -n {{ .Release.Namespace }} logs {{ .Release.Name }}-inventory-0
+
+Whoever may run `kubectl exec` in that pod can allow changes that port49 holds back.
+{{- end }}

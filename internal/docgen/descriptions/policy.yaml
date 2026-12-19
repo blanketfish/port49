@@ -124,6 +124,9 @@ defaults.per_login_mfa.applies_to_machines: &mfa_machines "Set `true` to require
 "acknowledge.[].platform": "Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together."
 "acknowledge.[].field": "The adapter key the edit changed."
 "acknowledge.[].sha256": "The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one."
+"acknowledge.[].key_from": "Names a move of devices to another shared key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it."
+"acknowledge.[].key_to": "The key set the devices move to."
+"acknowledge.[].devices": "The most devices that may move between the two key sets, 1 or more. If the edit moves more, the entry doesn't count."
 "acknowledge.[].reason": "Why the change is accepted. Required; review reads it beside the change."
 
 "key_groups.[].match.name": "Matches one device by its inventory name. A group matches on exactly one of `name`, `cidr` or `attributes`."

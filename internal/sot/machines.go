@@ -7,10 +7,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/blanketfish/port49/internal/admission"
 )
 
 // kind is what differs between a source's list of devices and its list of virtual machines, besides the fields.
 type kind struct {
+	graphql string // the query for one entry, by its id
 	// path is the REST list, and one and many what a line calls its entries.
 	path, one, many string
 	// filter is the configuration key of its filter.
@@ -22,9 +25,9 @@ type kind struct {
 }
 
 var (
-	deviceKind = kind{path: "/api/dcim/devices/", one: "device", many: "devices", filter: "filter", interfaces: "/api/dcim/interfaces/",
+	deviceKind = kind{path: "/api/dcim/devices/", graphql: "device", one: "device", many: "devices", filter: "filter", interfaces: "/api/dcim/interfaces/",
 		interfacePermission: "dcim.interface", place: []string{"location"}}
-	machineKind = kind{path: "/api/virtualization/virtual-machines/", one: "virtual machine", many: "virtual machines",
+	machineKind = kind{path: "/api/virtualization/virtual-machines/", graphql: "virtual_machine", one: "virtual machine", many: "virtual machines",
 		filter:     "virtual_machines.filter",
 		interfaces: "/api/virtualization/interfaces/", interfacePermission: "virtualization.vminterface",
 		place: []string{"cluster", "location"}}
@@ -103,14 +106,23 @@ type part struct {
 	names map[string]bool
 }
 
+// all is the devices of l, also the ones it leaves out.
+func (l listing) all() []admission.Device {
+	out := slices.Clone(l.inv.Devices)
+	for _, w := range l.inv.Withheld {
+		out = append(out, w.Device)
+	}
+	return out
+}
+
 // sameKept is the error for a name that a device and a virtual machine have, if the filters keep both.
 func sameKept(a, b listing) error {
 	kept := map[string]bool{}
-	for _, d := range a.inv.Devices {
+	for _, d := range a.all() {
 		kept[d.Name] = d.Name != ""
 	}
 	var both []map[string]any
-	for _, d := range b.inv.Devices {
+	for _, d := range b.all() {
 		if kept[d.Name] {
 			both = append(both, map[string]any{"name": d.Name})
 		}
@@ -149,7 +161,8 @@ func (s *Source) readMachines(ctx context.Context, p Profile, api string, l list
 	}
 	s.machines.sayNoMachine(p, len(m.inv.Devices))
 	l.inv.Devices = append(l.inv.Devices, m.inv.Devices...)
-	l.parts = append(l.parts, m.parts...)
+	l.inv.Withheld = append(l.inv.Withheld, m.inv.Withheld...)
+	l.parts, l.fail = append(l.parts, m.parts...), append(l.fail, m.fail...)
 	return l, nil
 }
 

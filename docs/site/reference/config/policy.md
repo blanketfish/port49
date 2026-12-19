@@ -172,6 +172,9 @@ list and the position.
 | <a id="acknowledge-platform"></a>`acknowledge.[].platform` | string | Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together. |
 | <a id="acknowledge-field"></a>`acknowledge.[].field` | string | The adapter key the edit changed. |
 | <a id="acknowledge-sha256"></a>`acknowledge.[].sha256` | string | The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one. |
+| <a id="acknowledge-key_from"></a>`acknowledge.[].key_from` | string | Names a move of devices to another shared key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it. |
+| <a id="acknowledge-key_to"></a>`acknowledge.[].key_to` | string | The key set the devices move to. |
+| <a id="acknowledge-devices"></a>`acknowledge.[].devices` | integer | The most devices that may move between the two key sets, 1 or more. If the edit moves more, the entry doesn't count. |
 | <a id="acknowledge-reason"></a>`acknowledge.[].reason` | string | Why the change is accepted. Required; review reads it beside the change. |
 
 ## `key_groups`

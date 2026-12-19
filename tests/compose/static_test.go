@@ -6,6 +6,7 @@
 package compose
 
 import (
+	"encoding/pem"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,6 +16,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/internal/edkey"
 )
 
 // secretName is an environment variable's name that says it holds a secret.
@@ -125,12 +128,14 @@ func TestNoSecretRefOrEnvironmentEntryIsAnEnvironmentSecret(t *testing.T) {
 			t.Error(c)
 		}
 	}
-	body, err := os.ReadFile(filepath.Join(dir, "compose.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range envEntries("compose.yaml", parse(t, "compose.yaml", body)) {
-		t.Error(c)
+	for _, name := range []string{"compose.yaml", "compose.inventory.yaml"} {
+		body, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range envEntries(name, parse(t, name, body)) {
+			t.Error(c)
+		}
 	}
 }
 
@@ -171,17 +176,23 @@ stores:
 }
 
 // onceFunc is setup.sh's once(), extracted, so its cases run with no Docker.
-func onceFunc(t *testing.T) string {
+func onceFunc(t *testing.T) string { return setupFunc(t, "once") }
+
+// setupFunc is the function name of setup.sh.
+func setupFunc(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile("../../deploy/compose/setup.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(b)
-	i := strings.Index(s, "once() {")
+	i := strings.Index(s, name+"() {")
+	if i < 0 {
+		t.Fatalf("setup.sh has no %s() function", name)
+	}
 	j := strings.Index(s[i:], "\n}\n")
-	if i < 0 || j < 0 {
-		t.Fatal("setup.sh has no once() function")
+	if j < 0 {
+		t.Fatalf("setup.sh has no %s() function", name)
 	}
 	return s[i : i+j+3]
 }
@@ -268,5 +279,328 @@ func TestTheSmokePrintsTheComposeLogsThroughTheSecretFilter(t *testing.T) {
 	}
 	if !regexp.MustCompile(`docker compose logs`).Match(src) {
 		t.Error("the smoke no longer prints the compose logs; update this check")
+	}
+}
+
+// setup.sh makes the key that signs the inventory once, and replaces it only when it is told to, with the old public key beside
+// the new one. A key that is gone after it was in use stops the stack: with a new one, port49d and the broker would refuse every
+// inventory.
+func TestSetupKeepsTheSigningKey(t *testing.T) {
+	d := t.TempDir()
+	at := func(name string) string { return filepath.Join(d, name) }
+	for _, name := range []string{"bin", "etc", "state", "copy", "port49d", "broker"} {
+		if err := os.Mkdir(at(name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// port49d key inventory --dir DIR, with a new text at each call.
+	fake := "#!/bin/sh\necho x >> " + at("calls") + "\nfor f in signing.key signing.pub; do " +
+		"{ echo -----BEGIN; printf %044d $(wc -l < " + at("calls") + ") | base64; echo -----END; } > \"$4/$f\"; done\n"
+	if err := os.WriteFile(at("bin/port49d"), []byte(fake), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	funcs := "pub() { cp \"$1\" \"$2\"; }\n"
+	for _, name := range []string{"signing", "newkey", "pubkeys", "keyid", "serviceold", "keyids", "accepted", "nokey", "replacekey", "forgetkey"} {
+		funcs += setupFunc(t, name)
+	}
+	run := func(script string) (string, error) {
+		cmd := exec.Command("sh", "-c", "set -eu\nU=$(id -u)\n"+funcs+script)
+		cmd.Dir, cmd.Env = d, append(os.Environ(), "PATH="+at("bin")+":"+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	ok := func(script string) {
+		t.Helper()
+		if out, err := run(script); err != nil {
+			t.Fatalf("%s: %v: %s", script, err, out)
+		}
+	}
+	read := func(name string) string {
+		t.Helper()
+		raw, err := os.ReadFile(at(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	// keys checks which key the service signs with, and which two each reader accepts.
+	keys := func(when, key, pub, old string) {
+		t.Helper()
+		if read("etc/signing/signing.key") != key {
+			t.Errorf("%s: another signing key", when)
+		}
+		for _, v := range []string{"port49d", "broker"} {
+			if read(v+"/inventory-signing.pub") != pub || read(v+"/inventory-signing-old.pub") != old {
+				t.Errorf("%s: %s has other public keys", when, v)
+			}
+		}
+	}
+	const (
+		up      = "signing etc/signing state copy port49d/inventory-signing.pub; serviceold etc state '' port49d broker; pubkeys etc/signing port49d broker"
+		replace = "replacekey etc state port49d broker"
+		forget  = "forgetkey etc state port49d broker"
+	)
+	if out, err := run(replace); err == nil || !strings.Contains(out, "there is no signing key to replace") {
+		t.Fatalf("a replacement before the first start: %v: %s", err, out)
+	}
+	ok(up)
+	first := read("etc/signing/signing.key")
+	ok(up)
+	keys("another up", first, first, first)
+
+	ok(replace)
+	second := read("etc/signing/signing.key")
+	if second == first || read("etc/signing-old.pub") != first {
+		t.Fatal("the replacement must make a new key and keep the old public one for the service")
+	}
+	ok(up)
+	keys("after the replacement", second, second, first)
+	if out, err := run(replace); err == nil || !strings.Contains(out, "run forget-old-signing-key first") {
+		t.Fatalf("a second replacement too early: %v: %s", err, out)
+	}
+	ok(forget)
+	ok(up)
+	keys("after the old key is forgotten", second, second, second)
+
+	// Anything that shows that a key was in use keeps setup from making another one.
+	if err := os.RemoveAll(at("etc/signing")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(at("copy/bundle"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, sign := range []string{"port49d/inventory-signing.pub", "copy", "state port49d/none copy"} {
+		if out, err := run("signing etc/signing " + sign); err == nil || !strings.Contains(out, "Restore the key from your backup, or make a new one") {
+			t.Errorf("a lost key with %s: %v: %s", sign, err, out)
+		}
+	}
+	if _, err := os.Stat(at("etc/signing")); err == nil {
+		t.Error("setup made a key in place of a lost one")
+	}
+	// A start that ended before anything was published leaves at most the socket.
+	if err := os.WriteFile(at("state/control.sock"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ok("signing etc/signing state port49d/none")
+	if err := os.RemoveAll(at("etc/signing")); err != nil {
+		t.Fatal(err)
+	}
+	ok(replace)
+	keys("a lost key is replaced", read("etc/signing/signing.key"), read("etc/signing/signing.pub"), second)
+}
+
+// hostFile is a file or directory of the host that a command of the docs writes: the target of a redirect, of install from
+// stdin, or of a directory that a container gets writable.
+var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin |mkdir -p |-v "?\$PWD/|compose cp [\w.-]+:\S+ )([\w./-]+)`)
+
+// hostFiles are the files that the shell commands in text write, relative to deploy/compose.
+func hostFiles(text string) []string {
+	var out []string
+	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
+		// what runs in setup's container writes there
+		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(block[1], ""), "\n") {
+			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
+				if m[1] != "/dev/null" && m[1] != "-" {
+					out = append(out, m[1])
+				}
+			}
+		}
+	}
+	return out
+}
+
+// No secret of the stack can get into a commit or an image. setup writes to volumes only, and every file that the docs let an
+// operator write beside compose.yaml is in local/ or is .env, which git and the image build both ignore.
+func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
+	read := func(p string) string {
+		t.Helper()
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for _, name := range []string{"compose.yaml", "compose.inventory.yaml"} {
+		var f struct {
+			Services map[string]struct{ Volumes []string }
+		}
+		if err := yaml.Unmarshal([]byte(read("../../deploy/compose/"+name)), &f); err != nil {
+			t.Fatal(err)
+		}
+		for svc, s := range f.Services {
+			for _, v := range s.Volumes {
+				if strings.ContainsAny(v[:1], "./$~") && !strings.HasSuffix(v, ":ro") {
+					t.Errorf("%s: %s can write to the host: %s", name, svc, v)
+				}
+			}
+		}
+	}
+
+	ignored := func(path string) bool {
+		clean := filepath.Clean(path)
+		return (clean == ".env" || strings.HasPrefix(clean+"/", "local/")) &&
+			exec.Command("git", "-C", "../../deploy/compose", "check-ignore", "-q", "--no-index", clean+"/x").Run() == nil
+	}
+	docker := "\n" + read("../../.dockerignore")
+	for _, rule := range []string{"deploy/compose/local/", "**/*.env"} {
+		if !strings.Contains(docker, "\n"+rule+"\n") {
+			t.Errorf(".dockerignore lacks %s", rule)
+		}
+	}
+
+	var tabs string // the container tabs of First sync and of the page about its keys
+	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/operate/inventory-keys.md"), `=== "`)[1:] {
+		if strings.HasPrefix(tab, "Containers") {
+			tabs += tab
+		}
+	}
+	for page, text := range map[string]string{"first-sync.md and inventory-keys.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
+		files := hostFiles(text)
+		if len(files) < 2 {
+			t.Errorf("%s: found only %q; the check no longer reads its commands", page, files)
+		}
+		for _, f := range files {
+			if !ignored(f) {
+				t.Errorf("%s writes %s, which git or the image build would pick up: use local/", page, f)
+			}
+		}
+	}
+	if got := hostFiles("```sh\n(umask 077; x - > port49-signing.tar)\na 2>&1 >/dev/null\n" +
+		"docker compose cp s:/etc/signing port49-signing\n```"); len(got) != 2 || ignored(got[0]) || ignored(got[1]) {
+		t.Errorf("the check must catch a key beside compose.yaml: %q", got)
+	}
+	if !ignored("local/port49-signing.tar") || !ignored(".env") {
+		t.Error("local/ and .env must be ignored")
+	}
+}
+
+// Whatever happens while the signing key is replaced, the service keeps the key that signed its saved inventory, and the output
+// says which keys port49d and the broker accept. The keys are real ones.
+func TestTheServiceKeepsTheKeyOfItsSavedInventory(t *testing.T) {
+	bin := t.TempDir()
+	if out, err := exec.Command("go", "build", "-o", bin+"/", "../../cmd/port49d").CombinedOutput(); err != nil {
+		t.Fatalf("building port49d: %v: %s", err, out)
+	}
+	funcs := "set -eu\nU=$(id -u)\npub() { cp \"$1\" \"$2\"; }\n"
+	for _, name := range []string{"newkey", "pubkeys", "keyid", "serviceold", "keyids", "accepted", "nokey", "replacekey", "forgetkey"} {
+		funcs += setupFunc(t, name)
+	}
+	const (
+		first   = "newkey etc/signing; serviceold etc state '' port49d broker; pubkeys etc/signing port49d broker; cp etc/signing/signing.pub first"
+		up      = "; serviceold etc state '' port49d broker; pubkeys etc/signing port49d broker"
+		replace = "; replacekey etc state port49d broker"
+		forget  = "; forgetkey etc state port49d broker"
+		second  = replace + "; cp etc/signing/signing.pub second"
+		// new-signing-key is interrupted after it has made the key
+		interrupted = "; pubkeys() { exit 0; }; (replacekey etc state port49d broker); cp etc/signing/signing.pub second"
+		// a service that wasn't stopped signs with the second key while the third is made
+		late = "; cp second.json state/published.json"
+	)
+	for name, c := range map[string]struct {
+		then   string // the commands after the first key is in use
+		says   string
+		stops  bool
+		old    string   // the key that the service keeps
+		accept []string // the keys that port49d and the broker accept; "now" is the one that the service signs with
+	}{
+		"the new key":                      {then: second, says: "accept: only OLD before, and NOW (new) and OLD (old) after the SIGHUP", old: "first", accept: []string{"now", "first"}},
+		"the old key is forgotten":         {then: second + forget, says: "only NOW after the SIGHUP", old: "first", accept: []string{"now", "now"}},
+		"a third key before a signature":   {then: second + forget + replace, old: "first", accept: []string{"now", "second"}},
+		"a third key after a signature":    {then: second + late + forget + replace, old: "second", accept: []string{"now", "second"}},
+		"the second key signs too late":    {then: second + forget + replace + forget + late + up, old: "second", accept: []string{"now", "now"}},
+		"the second key is lost":           {then: second + forget + "; rm -r etc/signing" + replace, old: "first", accept: []string{"now", "second"}},
+		"interrupted, then up":             {then: interrupted + up, old: "first", accept: []string{"now", "first"}},
+		"interrupted, then forgotten":      {then: interrupted + forget, says: "only NOW after the SIGHUP", old: "first", accept: []string{"now", "now"}},
+		"the keys' volume is lost":         {then: second + "; rm -r etc/*" + forget + replace, old: "first", accept: []string{"now", "second"}},
+		"only the history is left":         {then: second + forget + "; mkdir state/history; cp second.json state/history/9.json; mv state/published.json state/history/10.json" + replace, old: "first", accept: []string{"now", "second"}},
+		"a key that is not here":           {then: second + forget + "; cp other.json state/published.json" + replace, says: "and that key isn't here", old: "first", accept: []string{"now", "second"}},
+		"the first key from a backup":      {then: second + forget + "; rm etc/signing-old.pub" + up + "; cp first etc/old-backup.pub" + up, old: "first", accept: []string{"now", "now"}},
+		"a damaged inventory":              {then: "; echo '{\"document\":' > state/published.json" + replace, says: "Nothing was changed", stops: true, old: "first", accept: []string{"first", "first"}},
+		"damaged, the old key to go":       {then: second + "; echo > state/published.json" + forget, says: "Nothing was changed", stops: true, old: "first", accept: []string{"now", "first"}},
+		"damaged, and up":                  {then: "; echo > state/published.json" + up, old: "first", accept: []string{"first", "first"}},
+		"nothing saved":                    {then: "; rm state/published.json" + second, old: "first", accept: []string{"now", "first"}},
+		"everything but the state is gone": {then: "; rm -r etc/* port49d/* broker/*" + replace, says: "start afresh", stops: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := t.TempDir()
+			at := func(name string) string { return filepath.Join(d, name) }
+			for _, dir := range []string{"etc", "state", "port49d", "broker"} {
+				if err := os.Mkdir(at(dir), 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run := func(script string) (string, error) {
+				cmd := exec.Command("sh", "-c", funcs+script)
+				cmd.Dir, cmd.Env = d, append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+				out, err := cmd.CombinedOutput()
+				return string(out), err
+			}
+			id := func(name string) string {
+				t.Helper()
+				raw, err := os.ReadFile(at(name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				block, _ := pem.Decode(raw)
+				if block == nil {
+					t.Fatalf("%s isn't PEM", name)
+				}
+				return edkey.Ed25519KeyID(block.Bytes[12:])
+			}
+			save := func(name, id string) {
+				t.Helper()
+				if err := os.WriteFile(at(name), []byte(`{"document":"e30=","key_id":"`+id+`","signature":"AA=="}`), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if out, err := run(first); err != nil {
+				t.Fatalf("the first key: %v: %s", err, out)
+			}
+			save("state/published.json", id("first"))
+			save("other.json", "ed25519:0123456789abcdef")
+			then, secondOut := c.then, ""
+			var err error
+			if i := strings.Index(then, "cp etc/signing/signing.pub second"); i >= 0 {
+				i += len("cp etc/signing/signing.pub second")
+				if secondOut, err = run(strings.TrimPrefix(then[:i], ";")); err != nil {
+					t.Fatalf("the second key: %v: %s", err, secondOut)
+				}
+				save("second.json", id("second"))
+				then = then[i:]
+			}
+			out := ""
+			if then = strings.TrimPrefix(then, ";"); then != "" {
+				out, err = run(then)
+			} else {
+				out = secondOut
+			}
+			if (err != nil) != c.stops {
+				t.Fatalf("%v, want it to stop: %v: %s", err, c.stops, out)
+			}
+			if c.old == "" {
+				if !strings.Contains(out, c.says) {
+					t.Fatalf("it doesn't say %q: %s", c.says, out)
+				}
+				return
+			}
+			now := "etc/signing/signing.pub"
+			if says := strings.NewReplacer("NOW", id(now), "OLD", id("first")).Replace(c.says); !strings.Contains(out, says) {
+				t.Errorf("it doesn't say %q: %s", says, out)
+			}
+			if id("etc/signing-old.pub") != id(c.old) {
+				t.Errorf("the service must keep the %s key", c.old)
+			}
+			for _, v := range []string{"port49d", "broker"} {
+				for i, file := range []string{"/inventory-signing.pub", "/inventory-signing-old.pub"} {
+					want := c.accept[i]
+					if want == "now" {
+						want = now
+					}
+					if id(v+file) != id(want) {
+						t.Errorf("%s%s is another key than %s", v, file, c.accept[i])
+					}
+				}
+			}
+		})
 	}
 }

@@ -24,6 +24,8 @@ Without the subcommand, `curl <host>:9049/readyz` asks port49d and `curl <host>:
 broker. A 200 with the line `serving` means the process is up. Anything else is a 503 with a line that
 says why: `starting`, `waiting for the store` or `draining`.
 
+port49-inventory listens on 9051. Its `/readyz` is 200 once it has an inventory to serve and 503 before that, with no line.
+
 ## Which one to use
 
 | Use | For |

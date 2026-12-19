@@ -1,0 +1,53 @@
+# port49-inventory beside the stack of compose.yaml: the devices come from NetBox or Nautobot in
+# place of config/inventory.yaml. To use it, put this line into .env beside this file:
+#
+#   COMPOSE_FILE=compose.yaml:compose.inventory.yaml
+#
+# The page "First sync" of the docs has the steps. Without the line, the stack is as before.
+
+services:
+  # setup makes the service's volume, and writes inventory.service in place of inventory_file into
+  # the copies of both configs that the containers read. Your own files stay as they are.
+  setup:
+    environment: {PORT49_INVENTORY: service}
+    volumes:
+      - inventory-etc:/vol/inventory-etc
+      - inventory-state:/vol/inventory-state
+      - broker-inventory:/vol/broker-inventory
+
+  port49-inventory:
+    image: port49:dev
+    # port49-broker builds this tag
+    pull_policy: never
+    entrypoint: [/usr/local/bin/port49-inventory]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    networks: [port49]
+    ports: [127.0.0.1:9051:9051]
+    volumes:
+      - inventory-etc:/etc/port49-inventory:ro
+      # one service, one volume: never --scale
+      - inventory-state:/var/lib/port49-inventory
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/port49-inventory", "healthcheck", "--ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      setup: {condition: service_completed_successfully}
+
+  # Neither of the two waits for the service: logins go on while it is down. The label makes
+  # `up` recreate port49d, so that it reads its changed config; the broker has a new volume.
+  port49d:
+    labels: {port49.inventory: service}
+  port49-broker:
+    volumes:
+      - broker-inventory:/var/lib/port49-broker-inventory
+
+volumes:
+  inventory-etc: {}
+  inventory-state: {}
+  broker-inventory: {}
