@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
@@ -44,11 +45,39 @@ func signInFixture(t *testing.T, m *mfaLab, iss *oidctest.Issuer, brokerLines st
 	}
 	t.Setenv(userconfig.EnvConfig, cfg)
 	withTerminal(t, true)
-	savedBrowser, savedPaste := openBrowser, readPaste
-	openBrowser = func(u string) error { go func() { _ = iss.Browser()(u) }(); return nil }
-	readPaste = func() (string, error) { return "", io.EOF }
-	t.Cleanup(func() { openBrowser, readPaste = savedBrowser, savedPaste })
+	stubSignInBrowser(t, iss)
 	return as
+}
+
+// stubSignInBrowser makes the sign-in's browser the provider's and its paste an end of input, and puts both back at
+// the end of the test. The sign-in starts a goroutine that reads readPaste after the browser has answered, and the
+// command can return before it has run. Restoring readPaste while that read is still to come is a race, so the
+// clean-up waits until every browser opened has had its paste goroutine read the stub.
+func stubSignInBrowser(t *testing.T, iss *oidctest.Issuer) {
+	t.Helper()
+	savedBrowser, savedPaste := openBrowser, readPaste
+	var opened atomic.Int32
+	read := make(chan struct{}, 64)
+	openBrowser = func(u string) error {
+		opened.Add(1)
+		go func() { _ = iss.Browser()(u) }()
+		return nil
+	}
+	readPaste = func() (string, error) {
+		read <- struct{}{}
+		return "", io.EOF
+	}
+	t.Cleanup(func() {
+		defer func() { openBrowser, readPaste = savedBrowser, savedPaste }()
+		for range opened.Load() {
+			select {
+			case <-read:
+			case <-time.After(10 * time.Second):
+				t.Error("a sign-in's paste goroutine never read the paste stub")
+				return
+			}
+		}
+	})
 }
 
 // The sign-in's ID token goes to the broker the AGENT's session is with, the

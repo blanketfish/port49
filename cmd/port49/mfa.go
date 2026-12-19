@@ -84,17 +84,44 @@ func proveFlags(socket string) *sessionFlags {
 // challenge, once: a second requirement is the answer, never another
 // challenge. The error is the agent's, as mintFailed says it.
 func mintProved(ctx context.Context, sf *sessionFlags, req agent.TokenRequest, stderr io.Writer) (api.MintItem, error) {
+	return mintProvedState(ctx, sf, req, stderr, &proofState{})
+}
+
+// mintProvedState is mintProved for a command that mints more than once: st remembers whether the person proved.
+func mintProvedState(ctx context.Context, sf *sessionFlags, req agent.TokenRequest, stderr io.Writer, st *proofState) (api.MintItem, error) {
 	c := agent.NewClient(sf.socket)
-	item, err := c.Token(ctx, req)
+	return mintProvedWith(func(r agent.TokenRequest) (api.MintItem, error) { return c.Token(ctx, r) },
+		func(r api.PerLoginMFA) error { return prove(ctx, sf.socket, sf, r, stderr) }, req, st)
+}
+
+// proofState is what a command has already done about a second factor: whether the
+// person proved, and the challenge the proof answered. A command that retries a
+// mint keeps one, so the person is asked at most once.
+type proofState struct {
+	proved    bool
+	challenge string
+}
+
+// mintProvedWith is mintProved on its parts, and the one place that decides whether to ask.
+// Not asked yet: a requirement is proved, once, and the mint asked again naming the challenge.
+// Already asked: the mint carries the same challenge and is never proved again; a
+// requirement it still meets (the proof was spent) is the answer.
+func mintProvedWith(token func(agent.TokenRequest) (api.MintItem, error),
+	proveIt func(api.PerLoginMFA) error, req agent.TokenRequest, st *proofState) (api.MintItem, error) {
+	if st.proved {
+		req.PerLoginMFAChallenge = st.challenge
+	}
+	item, err := token(req)
 	var need *agent.MFARequiredError
-	if !errors.As(err, &need) {
+	if !errors.As(err, &need) || st.proved {
 		return item, err
 	}
-	if err := prove(ctx, sf.socket, sf, need.Requirement, stderr); err != nil {
+	if err := proveIt(need.Requirement); err != nil {
 		return api.MintItem{}, &mfaUnprovedError{Requirement: need.Requirement, Err: err}
 	}
-	req.PerLoginMFAChallenge = need.Requirement.Challenge
-	return c.Token(ctx, req)
+	st.proved, st.challenge = true, need.Requirement.Challenge
+	req.PerLoginMFAChallenge = st.challenge
+	return token(req)
 }
 
 // mfaUnprovedError is a requirement prove could not meet: Error is the
