@@ -11,6 +11,9 @@
 - **Capture pointer (the recordings):** `tests/lab/sot/fields/netbox-3.7/`, `tests/lab/sot/fields/netbox-4/`
 - **Second run, for limited permissions:** `run.sh netbox-3.7 limits` and `run.sh netbox-4 limits` at 57013083. Both ended
   with exit 0 and an empty `look-at.json`. Recordings: `tests/lab/sot/limits/netbox-3.7/`, `tests/lab/sot/limits/netbox-4/`
+- **Third run, for regions, site groups and one virtual machine by its id, measured 2026-12-19:** `run.sh netbox-3.7 places`
+  and `run.sh netbox-4 places` at ec4081ea. Both ended with exit 0 and an empty `look-at.json`. Recordings:
+  `tests/lab/sot/places/netbox-3.7/`, `tests/lab/sot/places/netbox-4/`
 - **Credentials:** every password and token was random per run. `run.sh` found none of the values it made in either
   recording. The view-only token, which NetBox issues to the recorder, is `<redacted>` in both.
 - **Status:** L99 closed — measured 2026-12-18 (spec §15, row L99)
@@ -100,6 +103,53 @@ GraphQL's `device(id: 1)` gives one device, hidden fields included as `null`.
 token` on 4.7.1. A missing permission is 403 `You do not have permission to perform this action.` over REST, and an empty
 list over GraphQL.
 
+## Observation: regions and site groups
+
+The regions are `emea` > `netherlands` > `amsterdam`, and `apac` > `amsterdam`. The site groups are `production` > `edge` >
+`edge-small`, and `test` > `edge-small`. Both kinds behaved alike wherever both were tried.
+
+| claim | 3.7.8 | 4.7.1 |
+|---|---|---|
+| one slug under two parents | taken (201), for regions and for site groups | the same |
+| a device's site with its region, the region's parent and that one's parent, in one GraphQL list of devices | taken | the same |
+| the same on the list of virtual machines, through `site` | taken | the same |
+| REST, the list of regions or site groups | each has `slug`, `_depth` and `parent` with its `slug` | the same |
+| REST, a device or a virtual machine | its `site` has no region or group | the same |
+| REST filter `region=emea` on sites, devices or virtual machines | counts the regions inside `emea` too | the same |
+| REST filter `region=amsterdam` | counts both regions with that slug | the same |
+| no region | `region_id=null`, or `region=null` | the same |
+| no site group | `group_id=null` on sites, `site_group_id=null` on devices and virtual machines | the same |
+| a cluster that belongs to a region | no such cluster: `scope` isn't a GraphQL field, and the seed's region was ignored | taken; GraphQL gives `cluster {scope {... on RegionType {slug}}}` |
+| a virtual machine in that cluster | `site` is `null` | `site` is `null`, and `region=emea` doesn't count it |
+
+**What a token that can't see a region gets**, over GraphQL with status 200 and no error:
+
+| the token may view | 3.7.8 | 4.7.1 |
+|---|---|---|
+| no region, without the permission or by a limit that matches none | the site's `region` is `null` | the same |
+| `amsterdam` alone, not its parents | `amsterdam` with **`parent: null`**, like an outermost region | `amsterdam` with its parent `netherlands` |
+| `emea` alone | `region` is `null` on the sites in the regions inside it | the same |
+
+Over REST the region that may be viewed names its parent on both releases, hidden or not: `amsterdam` has `_depth` 2 and
+the parent `netherlands`. The counts of devices and virtual machines without a region don't change with the permission, and
+with every permission they are the number of nulls over GraphQL: 3 devices and 5 virtual machines.
+
+**Changes**, as the superuser:
+
+- A renamed region keeps its sites, and they show the new slug.
+- If a region is deleted, the regions inside it are deleted too. Their sites stay, without a region. Site groups are the same.
+- 4.7.1 refuses to delete `emea` (409) while a virtual machine is in the cluster that belongs to it. Without the virtual
+  machine and the cluster the delete is answered 204.
+
+## Observation: one virtual machine by its id
+
+GraphQL's `virtual_machine(id: 1)` gives one virtual machine with the fields of the list, hidden ones as `null` or empty. One
+that is gone and one that the token may not view give the same answer, on both releases: status 200, no virtual machine, and
+the error `VirtualMachine matching query does not exist.` Over REST it is 404 for one that is gone or that a limit hides, and
+403 without the permission.
+
 ### Not observed
 
-- A region or a site group. The test site has neither.
+- Two outermost regions with one slug, which the run didn't try. In NetBox's source a region's slug is unique together with
+  its parent. 3.7.8 also has a rule for the slug alone where there is no parent, and 4.7.1 counts two empty parents as equal.
+  Both would refuse it. Site groups have the same rules.
