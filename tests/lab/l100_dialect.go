@@ -30,21 +30,23 @@ func l100XRPromptOf(seg, node string) (said, prompt string, ok bool) {
 	return "", "", false
 }
 
-// l100Asked is a line that asks the person something: NX-OS may, at an `aaa` line (a belief this entry measures). The
+// l100Asked is a line that asks the person something: NX-OS may, at an `aaa` line (a belief this entry measures), and XR does at `end` with lines uncommitted. The
 // harness neither answers it by chance with the next line nor waits for it for ever: it is its own result, "asked".
-var l100Asked = regexp.MustCompile(`(?i)\((?:yes/no|y/n)\)|\[(?:yes/no|y/n)\]`)
+var l100Asked = regexp.MustCompile(`(?i)\((?:yes/no(?:/cancel)?|y/n)\)|\[(?:yes/no|y/n)\]|\(yes/no/cancel\)`)
 
 // l100Classify is the grading of one line's answer for a platform family ("xr" or "nxos"): "refused", "asked" (NX-OS) or
 // "accepted". It is l98Classify with what each family adds: XR's failed commit (which reverts the change and says so in a
 // line that holds none of L98's phrases), and the asked result.
 func l100Classify(family string) func(said string) string {
 	extra := l73ExtraMarks(family)
+	if family == "xr" {
+		// XRd's own words when it refuses a command by itself, with no word to port49 (QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md).
+		extra = append(extra[:len(extra):len(extra)], "This command is not authorized")
+	}
 	return func(said string) string {
-		if family == "nxos" {
-			for _, ln := range strings.Split(said, "\n") {
-				if l100Asked.MatchString(ln) {
-					return "asked"
-				}
+		for _, ln := range strings.Split(said, "\n") {
+			if l100Asked.MatchString(ln) {
+				return "asked"
 			}
 		}
 		// l73's marks hold "Invalid command" (NX-OS) and "Failed to commit" (XR), which L98's phrases leave out.

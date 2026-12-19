@@ -34,7 +34,7 @@ var (
 	// XR's TACACS+ client holds on to a server for 24 to 46 s (L88), so a shorter wait would measure that and not the way back.
 	l100InventoryWait = 60 * time.Second
 	// l100RefusalWithin is how long a cell repeats a probe waiting for port49 to record a refusal, every l100ProbeEvery.
-	l100RefusalWithin = 3 * time.Minute
+	l100RefusalWithin = 90 * time.Second
 	l100ProbeEvery    = 10 * time.Second
 	// l100ConfirmTimer is the timer `commit confirmed` is given, and l100ConfirmSlack how long past it the cell waits before it
 	// judges.
@@ -406,19 +406,33 @@ func (v *l100Env) cellC() {
 	v.finishCell(c, o)
 }
 
-// refusalLoop repeats a read-only probe until port49 records a refusal of it, up to within, and says how many tries it took.
-// A probe that is answered with no record from port49 is the router answering by itself (XR holds a server for 24 to 46 s).
-func (v *l100Env) refusalLoop(c *cliConn, o *l100Obs, within time.Duration) (tries int, refused bool) {
+// The three results of the probe that follows the router's joining the inventory.
+const (
+	l100RefusedWithRecord = "refused_with_record"      // port49 recorded a denial of the probe
+	l100RefusedByRouter   = "refused_by_router_itself" // the router refused it in its own words, with no port49 record
+	l100RanWithoutRecord  = "ran_without_record"       // the probe ran and port49 recorded nothing for it
+)
+
+// refusalLoop repeats a read-only probe until port49 records a refusal of it, for at most within, and says which of the three
+// results the last tries gave and how many tries it took. A probe that is answered with no record from port49 is the router
+// answering by itself (XR holds a server for 24 to 46 s): the loop goes on, and ends with that result if no record ever comes.
+func (v *l100Env) refusalLoop(c *cliConn, o *l100Obs, within time.Duration) (tries int, result string) {
 	end := time.Now().Add(within)
+	result = l100RanWithoutRecord
 	for time.Now().Before(end) {
 		tries++
 		st := v.say(c, o, fmt.Sprintf("probe %d", tries), "show clock", 60*time.Second)
-		if st.denied() {
-			return tries, true
+		switch {
+		case st.denied():
+			return tries, l100RefusedWithRecord
+		case !st.Answered || v.classifyLine(st.Said) == "refused":
+			result = l100RefusedByRouter
+		default:
+			result = l100RanWithoutRecord
 		}
 		time.Sleep(l100ProbeEvery)
 	}
-	return tries, false
+	return tries, result
 }
 
 // afterOutThenIn is cell A and its variants: the file pasted and committed with the router outside the inventory, then the
@@ -452,9 +466,9 @@ func (v *l100Env) afterOutThenIn(id string, attempt []string) {
 		return
 	}
 	o.Inventory = v.inv
-	tries, refused := v.refusalLoop(c, o, l100RefusalWithin)
-	o.Facts = append(o.Facts, fmt.Sprintf("after the router joined the inventory, the pasting session was refused by port49: %v (%d tries)", refused, tries))
-	if refused && attempt != nil {
+	tries, result := v.refusalLoop(c, o, l100RefusalWithin)
+	o.Facts = append(o.Facts, fmt.Sprintf("after the router joined the inventory, a probe in the pasting session: %s (%d tries)", result, tries))
+	if result == l100RefusedWithRecord && attempt != nil {
 		for i, ln := range attempt {
 			v.say(c, o, fmt.Sprintf("attempt %d", i+1), ln, l100CommitWait)
 		}

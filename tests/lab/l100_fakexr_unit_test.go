@@ -34,6 +34,8 @@ type fakeXR struct {
 	logPath string
 	// refuseLogin makes the router answer no login at all (a router whose SSH is gone).
 	refuseLogin bool
+	// localRefuse makes the router refuse every command by itself, in its own words, and tell port49 nothing.
+	localRefuse bool
 	// confirmUndone is how many `commit confirmed` timers ran out.
 	confirmUndone int
 	// commitConfirms counts the `commit` lines taken while a confirmed commit was waiting.
@@ -157,6 +159,9 @@ func (s *fakeXRSess) authorized(cmd string) bool {
 	r := s.r
 	if !r.cmdAuth() || r.port49d != "up" || r.v.inv == "out" {
 		return true
+	}
+	if r.localRefuse {
+		return false
 	}
 	if s.portUser {
 		r.record("authorize_command", "permit", "ok", s.user)
@@ -525,7 +530,7 @@ func TestL100CellAUndoOnAFakeXR(t *testing.T) {
 	if v.inv != "in" {
 		t.Errorf("the router was not added to the inventory: %q", v.inv)
 	}
-	if !strings.Contains(strings.Join(o.Facts, "; "), "refused by port49: true") {
+	if !strings.Contains(strings.Join(o.Facts, "; "), "a probe in the pasting session: refused_with_record") {
 		t.Errorf("no recorded refusal: %v", o.Facts)
 	}
 	st := v.stepNamed(o, "attempt 2")
@@ -692,5 +697,23 @@ func TestL100WholeRunOnAFakeXR(t *testing.T) {
 	}
 	if strings.Contains(out, "labsecret") {
 		t.Error("the lab key is in the note")
+	}
+}
+
+// A router that refuses the probe in its own words and records nothing: the cell says so, and types no undo (there is no
+// recorded refusal to undo).
+func TestL100CellAUndoNamesARefusalByTheRouterItself(t *testing.T) {
+	v, r := fakeXREnv(t)
+	r.localRefuse = true
+	v.afterOutThenIn("A-undo", []string{"configure", "no aaa authorization commands default group port49 local", "commit"})
+	o := v.cell100("A-undo")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("the cell did not run: %+v", o)
+	}
+	if got := strings.Join(o.Facts, "; "); !strings.Contains(got, "a probe in the pasting session: "+l100RefusedByRouter) {
+		t.Errorf("the router's own refusal was not named: %s", got)
+	}
+	if v.stepNamed(o, "attempt 1") != nil {
+		t.Error("an undo was typed with no recorded refusal")
 	}
 }

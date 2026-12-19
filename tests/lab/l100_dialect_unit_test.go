@@ -155,3 +155,24 @@ func TestL100RedactLeavesOrdinaryOutputAlone(t *testing.T) {
 		}
 	}
 }
+
+// XRd's own refusal of a command (measured in QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md) is a refusal: port49 gets
+// no record of it, and a grading that reads it as accepted would count a locked-out session as working.
+func TestXRsOwnRefusalOfACommandIsRefused(t *testing.T) {
+	said := "% This command is not authorized"
+	if l98Classify(said) != "accepted" {
+		t.Fatal("L98's classifier is expected to read these words as accepted: if it does not, the mark is not needed")
+	}
+	if got := l100Classify("xr")(said); got != "refused" {
+		t.Fatalf("%q: %q", said, got)
+	}
+}
+
+// XR asks (yes/no/cancel) when a session leaves configuration mode with lines uncommitted; that is a question, never a line
+// that was taken, and the harness never answers it yes.
+func TestXRAskingYesNoCancelIsAsked(t *testing.T) {
+	said := "Uncommitted changes found, commit them before exiting(yes/no/cancel)? [cancel]:"
+	if got := l100Classify("xr")(said); got != "asked" {
+		t.Fatalf("%q: %q", said, got)
+	}
+}
