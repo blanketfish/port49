@@ -139,6 +139,9 @@ move together.
   until they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
 - People whose grant sets `local-user-name` keep working as before until step 6.
 - People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. `port49 policy test` names them.
+- An [Oxidized](workloads-oxidized.md) backup no longer has the two lines for the TACACS+ keys, so the first new backup
+  shows them as removed. They are still on the device. The keys were never in the backup: before, Junos showed
+  `/* SECRET-DATA */` in their place. Keep them somewhere else, because a device you restore needs them.
 
 **Before you start**
 
