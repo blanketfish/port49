@@ -394,7 +394,7 @@ lab-l98: build
 # whose name says so; it is for finding out early, not a replacement for the whole run.
 lab-l100: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261|nxos106|nxos"; exit 2; }
-	PORT49_L100_CELLS="$(CELLS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
+	PORT49_L100_CELLS="$(CELLS)" PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
 
 # L100's XRd console, alone (about 10 minutes): break-glass on the container's terminal before and after the commit.
 lab-l100-console: build

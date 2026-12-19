@@ -608,7 +608,10 @@ func (v *l100Env) nxStop(id string, d []string, n int) {
 // stopSurvey is a new break-glass SSH login and the console login, with port49d in the state the label names. With the fault on,
 // the SSH login counts only with its own `store_unavailable` record. "No session" is what a login that got none is called; it
 // says whether port49 recorded a denial, since a timeout is not a refusal.
-func (v *l100Env) stopSurvey(o *l100Obs, label string) {
+func (v *l100Env) stopSurvey(o *l100Obs, label string) { v.stopSurveyWith(o, label, l100Probe) }
+
+// stopSurveyWith is stopSurvey with the commands typed on the console.
+func (v *l100Env) stopSurveyWith(o *l100Obs, label string, cmds ...string) {
 	if strings.HasSuffix(label, "ERROR") {
 		o.Facts = append(o.Facts, label+": a new break-glass SSH login: "+v.sshOnErrorNX(o, label))
 	} else {
@@ -633,7 +636,7 @@ func (v *l100Env) stopSurvey(o *l100Obs, label string) {
 		}
 	}
 	before, off := len(o.Steps), v.l.mark()
-	got := v.consoleStep(o, label, false, l100Probe)
+	got := v.consoleStep(o, label, false, cmds...)
 	o.Facts = append(o.Facts, label+": break-glass on the console: "+got+"; commands on the console: "+v.consoleVerdicts(o, before)+"; "+v.consoleRecordCount(off))
 }
 
@@ -734,6 +737,9 @@ func (v *l100Env) runNX() {
 			v.cells = append(v.cells, l100Obs{ID: id, Inventory: "in", Port49d: "running", Missing: "not_run: " + why})
 		}
 	}
+	if os.Getenv("PORT49_L100_LINES") == "1" {
+		v.nxConsoleList(d)
+	}
 	v.finish100nx()
 }
 
@@ -833,11 +839,14 @@ func (v *l100Env) runNXCells(only map[string]bool, d, dRaw []string) {
 			v.nxStop(id, d, stops[key])
 		}
 	}
+	if only["L"] {
+		v.nxConsoleList(d)
+	}
 	v.finish100nx()
 }
 
 // l100NXCellNames are the cells PORT49_L100_CELLS may name.
-var l100NXCellNames = []string{"S", "C", "A", "B", "B0", "B1", "D", "F", "Stop-login", "Stop-commands", "Stop-config-commands"}
+var l100NXCellNames = []string{"S", "C", "A", "B", "B0", "B1", "D", "F", "Stop-login", "Stop-commands", "Stop-config-commands", "L"}
 
 // l100CellsTag checks PORT49_L100_CELLS and says what a partial run is called: "" for the whole run, else "-cells-D" and the like.
 // It is an error on XR (which has no such filter), for a name that is not a cell (the names are case-sensitive: a wrong one would
@@ -954,3 +963,74 @@ func (v *l100Env) nxSerialLook() string {
 
 // l100SerialWait is how long the serial console is read after the line ending.
 var l100SerialWait = 3 * time.Second
+
+// l100NXConsoleList is the candidate line for the NX-OS console. It is the lab's, not the shipped file's.
+const l100NXConsoleList = "aaa authentication login console local"
+
+// l100NXConsoleLines is the file with the console line after the login list, where break-glass can still type it.
+func l100NXConsoleLines(d []string) ([]string, error) {
+	for i, ln := range d {
+		if strings.HasPrefix(ln, "aaa authentication login default") {
+			out := append(append(append([]string(nil), d[:i+1]...), l100NXConsoleList), d[i+1:]...)
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("the file has no `aaa authentication login default` line to put the console line after")
+}
+
+// l100NXConsoleCmds are what is typed on the console in each state: the probe, then a harmless change in configuration mode, its
+// undo, and the save.
+var l100NXConsoleCmds = []string{l100Probe, "configure", "ip domain-name l100.example", "no ip domain-name l100.example", "end", "copy running-config startup-config"}
+
+// nxConsoleList is a measurement only: the file with `aaa authentication login console local` after the login list, and what the
+// console does with port49d answering, stopped and answering ERROR (login, `show version`, `configure`, a harmless change, the save),
+// whether a port49 user's token still gets in on the console, and what the switch's own help says about console lists. Whether the
+// line is shipped is not decided by this.
+func (v *l100Env) nxConsoleList(d []string) {
+	c, o := v.begin("L", true, true)
+	if c == nil {
+		v.finishCell(nil, o)
+		return
+	}
+	lines, err := l100NXConsoleLines(d)
+	if err != nil {
+		v.failIf(c, o, false, "file_not_usable: "+err.Error())
+		return
+	}
+	// The switch's own help comes before any claim.
+	if v.config(c) {
+		for _, q := range []string{"aaa authentication login ", "aaa authentication login console ", "aaa authorization ", "aaa authorization commands ", "aaa authorization config-commands ", "aaa accounting "} {
+			v.help(c, o, "asking the switch", q)
+		}
+		v.xrEnd(c, o)
+	}
+	if !v.pasteFile(c, o, lines) {
+		v.finishCell(c, o)
+		return
+	}
+	v.linesFact(o)
+	o.Facts = append(o.Facts, "the file was pasted in order D with `"+l100NXConsoleList+"` after the login list; that line is the lab's candidate and not part of the shipped file")
+	raw, who, ok := v.readAnyRaw(c, o, "read back")
+	o.Facts = append(o.Facts, fmt.Sprintf("the config read back by %s (read: %v): the console line is in it: %v; the shipped file's lines: %s", who, ok, strings.Contains(raw, l100NXConsoleList), v.stateOf(raw)))
+	o.Facts = append(o.Facts, "on the console the lab types: "+strings.Join(l100NXConsoleCmds, ", "))
+	v.stopSurveyWith(o, "port49d answering", l100NXConsoleCmds...)
+	user, secret := v.l.nextLogin(v.t)
+	v.secret(secret)
+	v.conUser, v.conPass = user, secret
+	before, off := len(o.Steps), v.l.mark()
+	got := v.consoleStep(o, "port49d answering, a port49 user", false, l100NXConsoleCmds...)
+	v.conUser, v.conPass = "", ""
+	o.Facts = append(o.Facts, "port49d answering: a port49 user's token on the console: "+got+"; commands on the console: "+v.consoleVerdicts(o, before)+"; "+v.consoleRecordCount(off))
+	if err := v.l.stopDaemon(); err != nil {
+		o.Facts = append(o.Facts, "port49d could not be stopped: "+v.x.say(err.Error()))
+		v.finishCell(c, o)
+		return
+	}
+	o.Port49d = "stopped"
+	v.stopSurveyWith(o, "port49d stopped", l100NXConsoleCmds...)
+	f := v.l87Daemon()
+	f.set(v.t, "store_unavailable")
+	o.Port49d = "answering ERROR"
+	v.stopSurveyWith(o, "port49d answering ERROR", l100NXConsoleCmds...)
+	v.finishCell(c, o)
+}

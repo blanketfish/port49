@@ -862,3 +862,50 @@ func TestL100NXNoteClaimsNothingAboutTheConsoleLogin(t *testing.T) {
 		}
 	}
 }
+
+func TestL100NXConsoleLinesPutTheListAfterTheLoginList(t *testing.T) {
+	d := []string{"feature tacacs+", "aaa authentication login default group port49 local", "aaa authorization commands default group port49 local"}
+	got, err := l100NXConsoleLines(d)
+	if err != nil || len(got) != 4 || got[2] != l100NXConsoleList || got[1] != d[1] || got[3] != d[2] {
+		t.Fatalf("%v %v", got, err)
+	}
+	if len(d) != 3 {
+		t.Error("the file's own slice was changed")
+	}
+	if _, err := l100NXConsoleLines([]string{"feature tacacs+"}); err == nil {
+		t.Error("a file with no login list was accepted")
+	}
+	if tag, err := l100CellsTag("nxos", "L"); tag != "-cells-L" || err != nil {
+		t.Errorf("%q %v", tag, err)
+	}
+}
+
+// Cell L on a fake switch: the switch is asked about console lists first, the file and the console line go in, the read-back says the
+// console line is there, and the console is tried in the three states with the commands the lab lists, and with a port49 user.
+func TestL100NXConsoleListCellOnAFakeNX(t *testing.T) {
+	v, r := fakeNXEnv(t)
+	withFakeConsole(t, v, r)
+	d, _ := l100NXOrderD(v.lines)
+	v.nxConsoleList(d)
+	o := v.cell100("L")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("%+v", o)
+	}
+	facts := strings.Join(o.Facts, "\n")
+	for _, w := range []string{"the console line is in it: true", "that line is the lab's candidate and not part of the shipped file",
+		"port49d answering: break-glass on the console", "port49d answering: a port49 user's token on the console", "port49d stopped: break-glass on the console",
+		"port49d answering ERROR: break-glass on the console"} {
+		if !strings.Contains(facts, w) {
+			t.Errorf("missing %q in:\n%s", w, facts)
+		}
+	}
+	helps := 0
+	for _, st := range o.Steps {
+		if st.Label == "asking the switch" {
+			helps++
+		}
+	}
+	if helps != 6 {
+		t.Errorf("%d help steps", helps)
+	}
+}
