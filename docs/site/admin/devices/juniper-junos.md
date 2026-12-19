@@ -16,7 +16,7 @@ Set `authentication-order tacplus` alone, as the reference file does, so that no
 
 Load [`juniper_junos.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set) (TACACS+ on port 49) or [`juniper_junos-tls.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set) (RFC 9887, Junos 26.2R1 or later on routing and switching platforms) with `load set terminal`. The [placeholders table](index.md#placeholders) says what each placeholder is. Create the break-glass account's password by hand: no file holds one.
 
-Junos answers `unknown command: #` to every comment line in the file. That is harmless, and the other lines are loaded. The lab tried it with the file for port 49 on vSRX 21.4R3.15 ([L88-comments-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-comments-juniper_vsrx.md)). After any other error, type `rollback 0` and find the cause before you commit.
+Junos answers `unknown command: #` to every comment line in the file. That is harmless, and the other lines are loaded. The lab tried it with the file for port 49 on vSRX 21.4R3.15 ([L88-comments-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-comments-juniper_vsrx.md)) and vJunos-router 23.4R2-S2.1 ([L88-comments-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-comments-juniper_vjunos-router.md)). After any other error, type `rollback 0` and find the cause before you commit.
 
 The lines that matter, quoted from the files:
 
