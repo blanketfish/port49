@@ -71,7 +71,7 @@ The codes are in [Client commands](../reference/client-commands.md#exit-codes).
 
 --8<-- "docs/site/_snippets/refusals.md"
 
-When the broker could not reach its store, `port49 token` tries again by itself, for up to 30 seconds, and prints a line each time on standard error. `--json` shows the same code and detail as before.
+When the broker could not reach its store, `port49 token` tries again by itself, for up to 30 seconds, and prints a line each time on standard error. With `--json` you get the code and the broker's detail instead of the sentence.
 
 ## 2. Get a token with port49 token
 
