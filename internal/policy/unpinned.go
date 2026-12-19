@@ -57,12 +57,12 @@ func (p *Policy) PlatformSetNotice() string {
 			says += fmt.Sprintf("Set %s, the newest, changes nothing for the devices you have now. ", platform.DefaultSet)
 		case changeChecksOnly:
 			says += fmt.Sprintf("Set %s, the newest, changes no reply for the devices you have now. "+
-				"port49 devices check-config reports more problems in their configuration. ", platform.DefaultSet)
+				"port49 devices check-config looks for more problems in their configuration. ", platform.DefaultSet)
 		}
 	}
 	return says + fmt.Sprintf("To use the newest settings, run port49 platform upgrade --policy FILE --inventory FILE "+
 		"--to %s --write on a copy of the policy: it adds the line platform_set: %s. It lists every setting that changes, "+
-		"also for platforms you have no devices on, and port49 policy diff asks you to acknowledge them", platform.DefaultSet, platform.DefaultSet)
+		"also for platforms you have no device on, and port49 policy diff asks you to acknowledge them", platform.DefaultSet, platform.DefaultSet)
 }
 
 func plural(n int, noun string) string {
