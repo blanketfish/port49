@@ -711,7 +711,18 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 		inLine := false
-		for _, ln := range strings.Split(string(b), "\n") {
+		lines := strings.Split(string(b), "\n")
+		if strings.HasPrefix(name, "cisco_iosxe") {
+			// The console's own lists ship commented out (decision 74): they are read as an operator who turns them on has them.
+			if slices.Contains(lines, l98XEConsoleLists[0]) {
+				t.Errorf("%s: the console's own lists ship active", name)
+			}
+			var err error
+			if lines, err = l98WithConsoleLists(lines); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, ln := range lines {
 			t := strings.TrimRight(ln, " \t")
 			switch {
 			case t == "" || strings.HasPrefix(t, "!"):
@@ -794,7 +805,12 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		}
 		body := string(b)
 		var cmds []string
-		for _, ln := range strings.Split(body, "\n") {
+		// With the console's own lists turned on: they ship commented out, in this order, ahead of `aaa authorization console`.
+		on, err := l98WithConsoleLists(strings.Split(body, "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ln := range on {
 			if t := strings.TrimRight(ln, " \t"); t != "" && !strings.HasPrefix(t, "!") {
 				cmds = append(cmds, t)
 			}
@@ -816,22 +832,18 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		if idx("aaa authorization console") > login || login > enable || cmds[len(cmds)-1] != "aaa authorization commands 15 default group port49 local" {
 			t.Errorf("%s: the console block, the login list, the enable line and the level-15 commands line are out of order", name)
 		}
-		for _, w := range []string{"is useless", "four times", "Keep pasting", "no aaa authorization console",
-			// The back-out leaves the console login lines (L97 measured it that way) and says why.
-			"Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`",
-			"the console login goes to port49 and is refused while port49d is running"} {
-			if !strings.Contains(strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " "), w) {
+		flat := strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " ")
+		for _, w := range []string{"is useless", "four times", "Keep pasting", "ship OFF", "To turn them on", "To turn them off again",
+			// Turning them off keeps the global line: the console then follows the default lists, as the file ships.
+			"Keep `aaa authorization console`"} {
+			if !strings.Contains(flat, w) {
 				t.Errorf("%s: the comment lacks %q", name, w)
 			}
 		}
-		flat := strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " ")
-		if strings.Contains(flat, "then `no login authentication CONSOLE`") || strings.Contains(flat, "then the lists with `no`") {
-			t.Errorf("%s: the back-out still takes the console login lines off", name)
-		}
-		// The back-out puts the old enable line back, then takes `aaa authorization console` off, then the line's lists.
-		if h, i, j := strings.Index(flat, l96EnableLine("iosxe", "old")), strings.Index(flat, "no aaa authorization console"),
-			strings.Index(flat, "no authorization exec CONSOLE"); h < 0 || i < h || j < i {
-			t.Errorf("%s: the back-out must be the old enable line, `no aaa authorization console`, then the line's lists", name)
+		// Off again: the line's own lists first, its login line last of them, then the lists.
+		if h, i, j := strings.Index(flat, "no authorization commands 15 CONSOLE"), strings.Index(flat, "no login authentication CONSOLE"),
+			strings.Index(flat, "no aaa authentication login CONSOLE local"); h < 0 || i < h || j < i {
+			t.Errorf("%s: turning the lists off must take the line's lists off, then its login line, then the lists", name)
 		}
 	}
 }

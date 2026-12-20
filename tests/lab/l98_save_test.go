@@ -93,7 +93,8 @@ func (v *l98Env) saveCheck(pasting *cliConn, o *l98Obs) {
 	}
 	try("the pasting session", func() (string, string, bool) { return v.writeMemory(pasting, pasting.send) })
 	try("a port49 user over SSH", func() (string, string, bool) { return v.writeMemory(rc, rc.send) })
-	if v.xe {
+	if v.xe && !v.conOff {
+		// With the console's own lists off, break-glass is refused on the console while port49d answers: nobody saves from it.
 		try("break-glass on the console", func() (string, string, bool) {
 			label := o.ID + ", the save check"
 			// Through the reader's session: by now port49 refuses `clear line console 0` from the pasting session.

@@ -401,9 +401,12 @@ lab-l97: build
 
 # L98: the first paste of the shipped file onto a router with no AAA, with port49d running. One image per run:
 # make lab-l98 PLATFORM=eos|iosxe|iosxe1718
+# On IOS XE the file ships with the console's own lists commented out, and the run writes L102 (its notes, its captures).
+# CONSOLE_LISTS=on turns the twelve lines on first, which is the file L98 measured, and the run writes L98 again
+# (that also needs PORT49_LAB_REMEASURE=L98). The same goes for lab-l98-stops and lab-l98-backout.
 lab-l98: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98 PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
+	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
 
 # L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
 # line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
@@ -427,16 +430,17 @@ lab-l100-console-lines: build
 lab-l100-console-tls: build
 	PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleTLS$$' -count=1 -v -timeout 90m
 
-# L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes).
+# L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes; on IOS XE
+# with the console's own lists off, as shipped, expect more: each refused console login is tried again after a minute).
 # make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718
 lab-l98-stops: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98StopPass$$' -count=1 -v -timeout 90m
+	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98StopPass$$' -count=1 -v -timeout 150m
 
 # L98's back-out on IOS XE (about 25 minutes): make lab-l98-backout PLATFORM=iosxe|iosxe1718
 lab-l98-backout: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-backout PLATFORM=iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98BackOut$$' -count=1 -v -timeout 60m
+	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98BackOut$$' -count=1 -v -timeout 60m
 
 lab-oxidized:
 	@set -e; \

@@ -635,3 +635,9 @@ Results notes: [L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port4
 **Closed**, measured 2026-12-19. Moving Junos devices that are in use from platform set 1.0.0 to a newer one, and back (#139).
 
 Results notes: [L101-oxidized-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-oxidized-juniper_vjunos-router.md), [L101-oxidized-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-oxidized-juniper_vsrx.md), [L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md), [L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md), [L101-vSRX3-21.4R3.15-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md), [L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md)
+
+### [L102](#l102): The IOS XE file with its console lines off {#l102}
+
+**Open.** The IOS XE reference file as it ships since decision 74: the console's own lists (twelve lines) commented out, so the console follows the default lists, with `aaa authorization console` in.
+
+No results note yet.

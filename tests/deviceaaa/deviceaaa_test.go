@@ -436,6 +436,16 @@ func TestReferencesPassTheirOwnConfigChecks(t *testing.T) {
 			}
 			lines = append([]string{"enable secret 9 made-up"}, lines...)
 		}
+		if name == "cisco_iosxe" {
+			// A router is fine with the console's own lists turned on, and with them off as the file ships.
+			on := []byte(strings.Join(iosxeWithConsoleLists(t, lines), "\n") + "\n")
+			if _, findings, err := d.ReadConfig(on); err != nil || len(findings) != 0 {
+				t.Errorf("with the console's own lists on: %v %+v", err, findings)
+			}
+			if missing, err := platform.Missing(on, d.DeviceConfig); err != nil || len(missing) != 0 {
+				t.Errorf("with the console's own lists on, required lines are missing: %v %q", err, missing)
+			}
+		}
 		cfg := []byte(strings.Join(lines, "\n") + "\n")
 		_, findings, err := d.ReadConfig(cfg)
 		if err != nil {
@@ -507,17 +517,12 @@ func TestTheIOSXEFileSaysWhatToExpect(t *testing.T) {
 				t.Errorf("%s: the file sets an enable secret itself", transport)
 			}
 		}
-		text, at := flat(body), -1
-		for _, step := range []string{"This doesn't remove port49 from the router", "Check that an enable secret is set", enable + " enable",
-			"no aaa authorization console", "Keep `aaa authentication login CONSOLE local` and `login authentication CONSOLE`"} {
-			i := strings.Index(text, step)
-			if i <= at {
-				t.Errorf("%s: the back-out lacks %q, or has it out of order", transport, step)
-			}
-			at = max(at, i)
+		text := flat(body)
+		if !slices.Contains(commands(t, "cisco_iosxe", transport, ".cfg"), enable) {
+			t.Errorf("%s: the file lacks %q", transport, enable)
 		}
 		for _, w := range []string{"four times", "Keep pasting", "With `aaa new-model` on and no `aaa authentication enable` line",
-			"right after `aaa new-model` the console asks for nothing", "until `login authentication CONSOLE` is in"} {
+			"right after `aaa new-model` the console asks for nothing", "until the default login list is in"} {
 			if !strings.Contains(text, w) {
 				t.Errorf("%s: the comments lack %q", transport, w)
 			}
@@ -525,52 +530,136 @@ func TestTheIOSXEFileSaysWhatToExpect(t *testing.T) {
 	}
 }
 
-// iosxeBackOut is every command of the IOS XE back-out, in the order L97 typed them: typed as printed they must work, so
-// `line con 0` and `exit` are part of it.
-var iosxeBackOut = []string{
-	"aaa authentication enable default group port49 enable",
-	"no aaa authorization console",
+// iosxeConsoleLists are the console's own lists, as L96 measured them (candidate B) and L98 pasted them: in the files they are
+// commented out, in this order, right ahead of `aaa authorization console`.
+var iosxeConsoleLists = []string{
+	"aaa authentication login CONSOLE local",
+	"aaa authorization exec CONSOLE local",
+	"aaa authorization commands 1 CONSOLE local",
+	"aaa authorization commands 7 CONSOLE local",
+	"aaa authorization commands 15 CONSOLE local",
 	"line con 0",
-	" no authorization exec CONSOLE",
-	" no authorization commands 1 CONSOLE",
-	" no authorization commands 7 CONSOLE",
+	" login authentication CONSOLE",
+	" authorization exec CONSOLE",
+	" authorization commands 1 CONSOLE",
+	" authorization commands 7 CONSOLE",
+	" authorization commands 15 CONSOLE",
+	"exit",
+}
+
+// iosxeConsoleListsOff is how to turn them off again: the console lines of the list that takes port49 off a router
+// (iosxeTakeOff, which TestL98BackOut typed), in its order, without `no aaa authorization console`, which the files keep.
+var iosxeConsoleListsOff = []string{
+	"line con 0",
 	" no authorization commands 15 CONSOLE",
+	" no authorization commands 7 CONSOLE",
+	" no authorization commands 1 CONSOLE",
+	" no authorization exec CONSOLE",
+	" no login authentication CONSOLE",
 	"exit",
 	"no aaa authorization commands 15 CONSOLE local",
 	"no aaa authorization commands 7 CONSOLE local",
 	"no aaa authorization commands 1 CONSOLE local",
 	"no aaa authorization exec CONSOLE local",
+	"no aaa authentication login CONSOLE local",
 }
 
-// The back-out an operator copies is complete and in the measured order, in both files and on the device page.
-func TestTheIOSXEBackOutIsWhatTheLabTyped(t *testing.T) {
-	commandLine := regexp.MustCompile(`^(aaa |no aaa |line con 0$| no authorization |exit$)`)
-	check := func(where, text, indent string) {
-		t.Helper()
-		_, text, ok := strings.Cut(text, "Then, in this order:")
-		if !ok {
-			t.Errorf("%s: no back-out", where)
-			return
-		}
-		text, _, _ = strings.Cut(text, "Keep `aaa authentication login CONSOLE local`")
-		var got []string
-		for _, l := range strings.Split(text, "\n") {
-			if c, ok := strings.CutPrefix(l, indent); ok && commandLine.MatchString(c) {
-				got = append(got, c)
-			}
-		}
-		if !slices.Equal(got, iosxeBackOut) {
-			t.Errorf("%s: the back-out is\n%s\nwant\n%s", where, strings.Join(got, "\n"), strings.Join(iosxeBackOut, "\n"))
-		}
+// iosxeWithConsoleLists is a file's commands with the console's own lists turned on, as an operator who removes the `! ` gets them.
+func iosxeWithConsoleLists(t *testing.T, cmds []string) []string {
+	t.Helper()
+	at := slices.Index(cmds, "aaa authorization console")
+	if at < 0 {
+		t.Fatal("the file has no `aaa authorization console`")
 	}
+	return slices.Concat(cmds[:at], iosxeConsoleLists, cmds[at:])
+}
+
+// The console's own lists ship commented out (decision 74): break-glass is for when port49 can't answer. With the `! ` removed
+// the file is the one the lab pasted, line for line, so turning them on needs no new order.
+func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 	for _, transport := range []string{"tcp", "tls"} {
-		check(transport, raw(t, "cisco_iosxe", transport, ".cfg"), "!        ")
+		t.Run(transport, func(t *testing.T) {
+			body := raw(t, "cisco_iosxe", transport, ".cfg")
+			var off strings.Builder
+			for _, l := range iosxeConsoleLists {
+				off.WriteString("! " + l + "\n")
+			}
+			if !strings.Contains(body, "\n"+off.String()+"aaa authorization console\n") {
+				t.Error("the twelve console lines are not commented out, in the measured order, right ahead of `aaa authorization console`")
+			}
+			cmds := commands(t, "cisco_iosxe", transport, ".cfg")
+			rendered, err := Render("cisco_iosxe", transport, labValues(), labKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range slices.Concat(cmds, rendered) {
+				if strings.Contains(c, "CONSOLE") || strings.HasPrefix(c, "line con") {
+					t.Errorf("a console line ships active: %q", c)
+				}
+			}
+			// The file with the lines on is the measured file: the lists, then `aaa authorization console`, then the default lists.
+			on := iosxeWithConsoleLists(t, cmds)
+			if at := slices.Index(on, "aaa authorization console"); at < len(iosxeConsoleLists) || on[at-1] != "exit" || on[at+1] != "aaa authentication login default group port49 local" {
+				t.Error("with the lines on, the file is not in the measured order")
+			}
+			// How to turn them off, as the lab typed it, and after how to turn them on.
+			_, text, ok := strings.Cut(body, "To turn them off again")
+			if !ok || strings.Index(body, "To turn them on") > strings.Index(body, "To turn them off again") {
+				t.Fatal("the file does not say how to turn the lines on and then off again")
+			}
+			text, _, _ = strings.Cut(text, "Keep `aaa authorization console`")
+			var got []string
+			for _, l := range strings.Split(text, "\n") {
+				if c, ok := strings.CutPrefix(l, "!        "); ok {
+					got = append(got, c)
+				}
+			}
+			if !slices.Equal(got, iosxeConsoleListsOff) {
+				t.Errorf("the lines that turn the console lists off are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(iosxeConsoleListsOff, "\n"))
+			}
+			for _, want := range []string{"ship OFF", "port49 recommends leaving them off", "A shared account doesn't say who logged in",
+				"any local account's password gets in on the console while port49 works", "check that an enable secret is set",
+				"take this router out of the inventory, or stop every port49d it uses", "was not measured"} {
+				if !strings.Contains(flat(body), want) {
+					t.Errorf("the file lacks %q", want)
+				}
+			}
+			// Nothing in the steps sends an operator to the console while port49 works.
+			steps, _, _ := strings.Cut(body, "\naaa new-model\n")
+			for _, never := range []string{"Log in on the console with break-glass", "or break-glass on the console", "but only on the console"} {
+				if strings.Contains(flat(steps), never) {
+					t.Errorf("the steps still say %q: with the lists off the console refuses break-glass while port49 works", never)
+				}
+			}
+		})
 	}
-	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	// The turn-off lines are the lab's: a run of the list that takes port49 off a router, less the line the files keep.
+	var typed []string
+	for _, l := range iosxeTakeOff {
+		if (strings.Contains(l, "CONSOLE") || l == "line con 0" || l == "exit") && l != "no aaa authorization console" {
+			typed = append(typed, l)
+		}
+	}
+	if !slices.Equal(typed, iosxeConsoleListsOff) {
+		t.Errorf("iosxeConsoleListsOff is not what the lab typed:\n%s", strings.Join(typed, "\n"))
+	}
+	// The device page gives the same lines, and sends nobody to the console while port49 works.
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("cisco-ios-xe.md", string(page), "")
+	_, text, _ := strings.Cut(string(b), "**To turn them off again:**")
+	_, text, _ = strings.Cut(text, "```text\n")
+	text, _, ok := strings.Cut(text, "\n```")
+	if !ok || !slices.Equal(strings.Split(text, "\n"), iosxeConsoleListsOff) {
+		t.Errorf("the page's lines that turn the console lists off are\n%s", text)
+	}
+	steps, _, _ := strings.Cut(string(b), "### The console")
+	for _, never := range []string{"Log in on the console with break-glass", "Break-glass on the console.", "but only on the console", "Keep a console path"} {
+		if strings.Contains(steps, never) || strings.Contains(string(b), "Keep a console path") {
+			t.Errorf("the page still says %q", never)
+		}
+	}
 }
 
 // The steps come before the first command: how to paste, who can save, and the way out of a paste that stopped halfway.
@@ -643,37 +732,40 @@ func pasteSteps(t *testing.T, where, text, device string) {
 }
 
 // The way to take port49 off a router is the one that TestL98BackOut typed on both versions, in its order.
+// iosxeTakeOff is every line that takes port49 off an IOS XE router, in the order TestL98BackOut typed them.
+var iosxeTakeOff = []string{
+	"no aaa authorization commands 15 default group port49 local",
+	"no aaa authorization config-commands",
+	"no aaa authorization commands 7 default group port49 local",
+	"no aaa authorization commands 1 default group port49 local",
+	"no privilege exec level 7 clear counters",
+	"no aaa accounting commands 15 default start-stop group port49",
+	"no aaa accounting commands 7 default start-stop group port49",
+	"no aaa accounting commands 1 default start-stop group port49",
+	"no aaa accounting exec default start-stop group port49",
+	"no aaa authentication enable default group port49",
+	"aaa authorization exec default local",
+	"aaa authentication login default local",
+	"no aaa authorization console",
+	"line con 0",
+	" no authorization commands 15 CONSOLE",
+	" no authorization commands 7 CONSOLE",
+	" no authorization commands 1 CONSOLE",
+	" no authorization exec CONSOLE",
+	" no login authentication CONSOLE",
+	"exit",
+	"no aaa authorization commands 15 CONSOLE local",
+	"no aaa authorization commands 7 CONSOLE local",
+	"no aaa authorization commands 1 CONSOLE local",
+	"no aaa authorization exec CONSOLE local",
+	"no aaa authentication login CONSOLE local",
+	"no aaa group server tacacs+ port49",
+	"no tacacs server port49-1",
+	"no tacacs server port49-2",
+}
+
 func TestThePageTakesPort49OffARouterAsTheLabDid(t *testing.T) {
-	want := []string{
-		"no aaa authorization commands 15 default group port49 local",
-		"no aaa authorization config-commands",
-		"no aaa authorization commands 7 default group port49 local",
-		"no aaa authorization commands 1 default group port49 local",
-		"no privilege exec level 7 clear counters",
-		"no aaa accounting commands 15 default start-stop group port49",
-		"no aaa accounting commands 7 default start-stop group port49",
-		"no aaa accounting commands 1 default start-stop group port49",
-		"no aaa accounting exec default start-stop group port49",
-		"no aaa authentication enable default group port49",
-		"aaa authorization exec default local",
-		"aaa authentication login default local",
-		"no aaa authorization console",
-		"line con 0",
-		" no authorization commands 15 CONSOLE",
-		" no authorization commands 7 CONSOLE",
-		" no authorization commands 1 CONSOLE",
-		" no authorization exec CONSOLE",
-		" no login authentication CONSOLE",
-		"exit",
-		"no aaa authorization commands 15 CONSOLE local",
-		"no aaa authorization commands 7 CONSOLE local",
-		"no aaa authorization commands 1 CONSOLE local",
-		"no aaa authorization exec CONSOLE local",
-		"no aaa authentication login CONSOLE local",
-		"no aaa group server tacacs+ port49",
-		"no tacacs server port49-1",
-		"no tacacs server port49-2",
-	}
+	want := iosxeTakeOff
 	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)

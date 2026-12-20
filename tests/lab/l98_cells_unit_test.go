@@ -24,7 +24,21 @@ func l98Values(eos bool) deviceaaa.Values {
 	return v
 }
 
+// l98Rendered is the file's lines as L98 measured them: on IOS XE with the console's own lists turned on. l98Shipped is the
+// file as it ships.
 func l98Rendered(t *testing.T, ref string) []string {
+	t.Helper()
+	lines := l98Shipped(t, ref)
+	if ref == "cisco_iosxe" {
+		var err error
+		if lines, err = l98WithConsoleLists(lines); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return lines
+}
+
+func l98Shipped(t *testing.T, ref string) []string {
 	t.Helper()
 	lines, err := deviceaaa.Render(ref, "tcp", l98Values(ref == "arista_eos"), "labsecret")
 	if err != nil {
@@ -32,6 +46,9 @@ func l98Rendered(t *testing.T, ref string) []string {
 	}
 	return lines
 }
+
+// l98ShippedConsole makes a test of the harness play the IOS XE file as it ships, with the console's own lists off.
+func l98ShippedConsole(t *testing.T) { t.Setenv(l98ConsoleListsEnv, "off") }
 
 func l98File(t *testing.T, name string) string {
 	t.Helper()
@@ -110,14 +127,23 @@ func TestL98BackOutIsReadFromTheFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"aaa authentication enable default group port49 enable", "no aaa authorization console", "line con 0",
-		" no authorization exec CONSOLE", "exit", "no aaa authorization commands 15 CONSOLE local", "no aaa authorization exec CONSOLE local"} {
+	// The lines that turn the console's own lists off again: each of the twelve undone, the line's own before the lists, and
+	// `aaa authorization console` kept.
+	for _, l := range l98XEConsoleLists {
+		want := "no " + l
+		switch {
+		case l == "line con 0" || l == "exit":
+			want = l
+		case strings.HasPrefix(l, " "):
+			want = " no " + strings.TrimSpace(l)
+		}
 		if !slices.Contains(xe, want) {
-			t.Errorf("the IOS XE back-out lacks %q: %q", want, xe)
+			t.Errorf("the IOS XE lines lack %q: %q", want, xe)
 		}
 	}
-	if xe[0] != "aaa authentication enable default group port49 enable" || xe[1] != "no aaa authorization console" {
-		t.Errorf("the back-out is out of the file's order: %q", xe)
+	if len(xe) != len(l98XEConsoleLists) || xe[0] != "line con 0" || slices.Contains(xe, "no aaa authorization console") ||
+		slices.Index(xe, " no login authentication CONSOLE") > slices.Index(xe, "no aaa authentication login CONSOLE local") {
+		t.Errorf("the lines that turn the console's own lists off are not the file's: %q", xe)
 	}
 	on, off, err := l98EOSBackOut(l98File(t, "arista_eos.cfg"))
 	if err != nil {
@@ -258,10 +284,14 @@ func TestGradeL98PasteCells(t *testing.T) {
 			t.Errorf("%s: %+v", name, c)
 		}
 	}
-	// A2 on a pasted router says what it did: the old enable line put back, the console authorization taken off, and that
-	// port49 is not removed.
-	if c := gradeL98Cell(pasted("A2", 4), r); c.Outcome != "PASS" || !strings.Contains(c.How, "the old enable line was put back") || !strings.Contains(c.How, "doesn't remove port49") {
+	// A2 on a pasted router says what it did: the console's own lists turned off again, and that port49 is not removed.
+	if c := gradeL98Cell(pasted("A2", 4), r); c.Outcome != "PASS" || !strings.Contains(c.How, "the console's own lists were turned off again") || !strings.Contains(c.How, "doesn't remove port49") {
 		t.Errorf("A2: %+v", c)
+	}
+	// The file as it ships has nothing to turn off: A2 is not needed, and the row does not wait on it.
+	off := l98Obs{ID: "A2", Platform: "iosxe", ConsoleOff: true, NotNeeded: true}
+	if c := gradeL98Cell(off, r); c.Outcome != "NOT NEEDED" || !strings.Contains(c.How, "nothing to turn off again") {
+		t.Errorf("A2 with the console's own lists off: %+v", c)
 	}
 	// With port49d stopped the config was read back another way, and the words say so.
 	stopped := pasted("B1", 3)

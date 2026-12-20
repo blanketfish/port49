@@ -595,7 +595,7 @@ func TestL98NoteWordingFaultsStayFixed(t *testing.T) {
 			t.Errorf("l98_test.go brings back %q", bad)
 		}
 	}
-	for _, want := range []string{"taken out of the inventory", "`commands all` last", `v.x.curID = "L98"`, "the console was not tried here"} {
+	for _, want := range []string{"taken out of the inventory", "`commands all` last", `v.x.curID = l98Entry(v.sel)`, "the console was not tried here"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("l98_test.go lacks %q", want)
 		}

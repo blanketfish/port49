@@ -68,8 +68,14 @@ func TestL98StopPassDryRunBeforeTheFirstDeploy(t *testing.T) {
 
 // l98DryRoot is a stand-in for the repository root that a real run finds: the tree's files are linked in, and the one
 // directory the harness writes under root (tests/lab/logs) is the test's own. Nothing is written outside the temp dir.
+//
+// A test of the harness on IOS XE plays the file with the console's own lists turned on, the file L98 measured, unless it
+// chose for itself (l98ShippedConsole): most of these tests are about that file's cells.
 func l98DryRoot(t *testing.T) string {
 	t.Helper()
+	if os.Getenv(l98ConsoleListsEnv) == "" {
+		t.Setenv(l98ConsoleListsEnv, "on")
+	}
 	real, err := repoRoot()
 	if err != nil {
 		t.Fatal(err)

@@ -204,7 +204,7 @@ func TestL98A2(t *testing.T) {
 		tag += "-" + r
 	}
 	e.n.test = "L98A2"
-	e.n.id, e.noteName = "L98-"+tag, strings.Replace(l98Notes[p.sel], "L98-", "L98-"+tag+"-", 1)
+	e.n.id, e.noteName = l98Entry(p.sel)+"-"+tag, strings.Replace(l98NoteName(p.sel), l98Entry(p.sel)+"-", l98Entry(p.sel)+"-"+tag+"-", 1)
 	v.only = map[string]bool{"A": true, "A1": true, "A2": true}
 	v.n.facts = nil
 	v.n.fact("This is a partial run, not L98's result: it ran cells A, A1 and A2 only, on " + p.sel + ", to find why the login after the inventory change in A2 did not work on 17.18. No row of the register rests on it. " +
@@ -229,7 +229,7 @@ func (v *l98Env) finishPartial(tag string) {
 		// Every row of a partial run is OBSERVED, whatever the cell graded to: the sentence says what it was.
 		v.n.cell(o.ID+" (partial run)", "OBSERVED", l98Sentence(o, c), l98LineTable(o))
 	}
-	v.n.cell("L98-"+tag, "OBSERVED", "a partial run of cells A, A1 and A2: it is not the result of L98 and closes nothing", "")
+	v.n.cell(l98Entry(v.sel)+"-"+tag, "OBSERVED", "a partial run of cells A, A1 and A2: it is not the result of "+l98Entry(v.sel)+" and closes nothing", "")
 }
 
 // sshHostPort is where the router's SSH is: a test of the harness points it at its own server.

@@ -210,7 +210,8 @@ func (r *fakeRouter) consoleOpen() bool {
 }
 
 // level is the level a login arrives at. Each rule names where it comes from; "not measured" says it is a guess.
-//   - IOS XE console: 1 until the console block's `authorization exec CONSOLE` is in, then 15 (L98 e-Bs1-*; G);
+//   - IOS XE console: 1 until the console block's `authorization exec CONSOLE` is in, then 15 (L98 e-Bs1-*; G); with the
+//     console's own lists off, 15 once `aaa authorization console` and the default exec list are in (not measured);
 //   - EOS console: 1 for break-glass in every state (L96, L98 Dstop);
 //   - SSH, either platform, without the default exec list: 1 (probe stops 5 and 6a on 17.13; EOS with no AAA, L98 EOS). For
 //     EOS with some lists in and not the exec list this is not measured;
@@ -219,6 +220,11 @@ func (r *fakeRouter) level(console bool) int {
 	switch {
 	case console && r.xe:
 		if r.has("authorization exec CONSOLE") {
+			return 15
+		}
+		// Not measured, expected: with `aaa authorization console` in and no list of its own, the console asks the default
+		// exec list, as SSH does (the file as it ships, L102).
+		if r.has("aaa authorization console") && !r.has("login authentication CONSOLE") && r.has("aaa authorization exec default ") {
 			return 15
 		}
 		return 1
