@@ -1376,3 +1376,22 @@ func TestL103TheNXOSDeadtimeOption(t *testing.T) {
 		}
 	})
 }
+
+// The group printed back goes into a note only line by line from a short list of harmless kinds. Any other line is not shown,
+// so that no key can reach the note whatever the device prints.
+func TestL103TheGroupInTheNoteIsAnAllowlist(t *testing.T) {
+	word := "w" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	shown := "nx1# show running-config | section \"aaa group server\"\naaa group server tacacs+ port49 \n  server 172.100.100.253 \n  deadtime 10 \n  " +
+		strings.Join([]string{"password", "7", word}, " ") + " \n  use-vrf management\n  source-interface mgmt0\n  something " + word + "\naaa group server radius other\n  server 10.0.0.1\nnx1# "
+	got := l103GroupOf(shown)
+	want := "aaa group server tacacs+ port49 / server 172.100.100.253 / deadtime 10 / (one more line, not shown) / use-vrf management / source-interface mgmt0 / (one more line, not shown)"
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if strings.Contains(got, word) || strings.Contains(got, "radius") {
+		t.Error("a line outside the list, or another group, is in it")
+	}
+	if l103GroupOf("nx1# \n") != "" {
+		t.Error("a group where none was printed")
+	}
+}

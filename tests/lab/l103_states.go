@@ -117,17 +117,26 @@ var (
 	l103DeadtimeShown = regexp.MustCompile(`(?m)^\s+deadtime 1\s*$`)
 )
 
-// l103GroupOf is the group `port49` in what the device printed: its head and the indented lines under it, on one line.
+// l103GroupLine is the kinds of line of a group that may go into a note: a server, the dead time, the VRF and the source
+// interface, each with one word after it. None of them can hold a key.
+var l103GroupLine = regexp.MustCompile(`^(server|deadtime|use-vrf|source-interface) \S+$`)
+
+// l103GroupOf is the group `port49` in what the device printed, on one line: its head and the indented lines under it that
+// are of a kind l103GroupLine lists. Any other line is only counted, never shown, whatever the device prints there.
 func l103GroupOf(shown string) string {
 	var out []string
 	for _, ln := range strings.Split(strings.ReplaceAll(shown, "\r", ""), "\n") {
+		in := strings.TrimSpace(ln)
 		switch {
-		case len(out) == 0 && strings.TrimSpace(ln) == "aaa group server tacacs+ port49" && !strings.HasPrefix(ln, " "):
-			out = append(out, strings.TrimSpace(ln))
-		case len(out) > 0 && strings.HasPrefix(ln, " ") && strings.TrimSpace(ln) != "":
-			out = append(out, strings.TrimSpace(ln))
-		case len(out) > 0:
+		case len(out) == 0 && in == "aaa group server tacacs+ port49" && !strings.HasPrefix(ln, " "):
+			out = append(out, in)
+		case len(out) == 0 || in == "":
+		case !strings.HasPrefix(ln, " "):
 			return strings.Join(out, " / ")
+		case l103GroupLine.MatchString(in):
+			out = append(out, in)
+		default:
+			out = append(out, "(one more line, not shown)")
 		}
 	}
 	return strings.Join(out, " / ")
