@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -401,9 +401,12 @@ lab-l97: build
 
 # L98: the first paste of the shipped file onto a router with no AAA, with port49d running. One image per run:
 # make lab-l98 PLATFORM=eos|iosxe|iosxe1718
+# On IOS XE the file ships with the console's own lists commented out, and the run writes L102 (its notes, its captures).
+# CONSOLE_LISTS=on turns the twelve lines on first, which is the file L98 measured, and the run writes L98 again
+# (that also needs PORT49_LAB_REMEASURE=L98). The same goes for lab-l98-stops and lab-l98-backout.
 lab-l98: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98 PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
+	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
 
 # L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
 # line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
@@ -427,16 +430,25 @@ lab-l100-console-lines: build
 lab-l100-console-tls: build
 	PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleTLS$$' -count=1 -v -timeout 90m
 
-# L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes).
+# L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes; on IOS XE
+# with the console's own lists off, as shipped, expect more: each refused console login is tried again after a minute).
 # make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718
 lab-l98-stops: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98StopPass$$' -count=1 -v -timeout 90m
+	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98StopPass$$' -count=1 -v -timeout 150m
 
-# L98's back-out on IOS XE (about 25 minutes): make lab-l98-backout PLATFORM=iosxe|iosxe1718
+# L102's cell T, alone (one deploy, about 20 minutes): the IOS XE file as it ships, then the console's own lists turned on and
+# off again by a port49 user as the file says, with port49's accounting records from the console counted.
+# make lab-l102-console-lists PLATFORM=iosxe|iosxe1718
+lab-l102-console-lists: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l102-console-lists PLATFORM=iosxe|iosxe1718"; exit 2; }
+	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL102ConsoleLists$$' -count=1 -v -timeout 60m
+
+# L98's back-out on IOS XE (about 25 minutes), with the console lists on as L98 measured it:
+# make lab-l98-backout PLATFORM=iosxe|iosxe1718 CONSOLE_LISTS=on
 lab-l98-backout: build
-	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-backout PLATFORM=iosxe|iosxe1718"; exit 2; }
-	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98BackOut$$' -count=1 -v -timeout 60m
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-backout PLATFORM=iosxe|iosxe1718 CONSOLE_LISTS=on"; exit 2; }
+	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98BackOut$$' -count=1 -v -timeout 60m
 
 lab-oxidized:
 	@set -e; \

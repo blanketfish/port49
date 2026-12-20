@@ -183,7 +183,7 @@ func TestL98StopPassDoesNotRunCellXB(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := strings.Index(string(src), "func (v *l98Env) runStopPass()")
-	j := strings.Index(string(src), "// l98ResumeAt")
+	j := strings.Index(string(src), "// l98ResumeCells")
 	if i < 0 || j < i || strings.Contains(string(src)[i:j], "cellXB") {
 		t.Error("runStopPass still runs cell XB")
 	}

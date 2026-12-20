@@ -51,7 +51,7 @@ func TestL98FakeRouterPlaysCellS(t *testing.T) {
 				if s.Must && s.Result == "open" {
 					// G: only at the two stops before `login authentication CONSOLE`, only on IOS XE, never a FAIL.
 					opens++
-					if !v.xe || !l98OpenConsoleExpected(v.xe, s.Label) || s.Level != 1 {
+					if !v.xe || !l98OpenConsoleExpected(v.xe, v.conOff, s.Label) || s.Level != 1 {
 						t.Errorf("an open console where it is not expected, or not at level 1: %s (level %d)", s.Label, s.Level)
 					}
 					continue
@@ -156,7 +156,7 @@ func TestL98FakeRouterLettingBreakGlassInByItselfIsNotProvedByTheEnableRecord(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	v.stopsCell("S", v.dLines, stops[:7], l98StatesFor)
+	v.stopsCell("S", v.dLines, stops[:7], l98StatesFor(l98EarlyStops(stops)))
 	o := v.cell("S")
 	if o == nil || o.Missing != "" {
 		t.Fatalf("the cell did not run: %+v", o)
@@ -213,7 +213,7 @@ func TestL98FakeRouterAnsweringByItselfAfterAStartLeavesNoRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.ownAfterStart = 3 // the first three logins after each start
-	v.stopsCell("S", v.dLines, stops[:7], l98StatesFor)
+	v.stopsCell("S", v.dLines, stops[:7], l98StatesFor(l98EarlyStops(stops)))
 	o := v.cell("S")
 	if o == nil {
 		t.Fatal("no cell S")

@@ -26,11 +26,16 @@ var l98Notes = map[string]string{
 	"iosxe1718": "L98-cisco_iosxe-iosxe1718.md",
 }
 
+// l98NoteName is the run's note: L98's names, under the entry the run writes.
+func l98NoteName(sel string) string {
+	return strings.Replace(l98Notes[sel], "L98-", l98Entry(sel)+"-", 1)
+}
+
 func l98CaptureName(sel string) string {
 	if optInPlatforms[sel] {
-		return "L98-" + sel
+		return l98Entry(sel) + "-" + sel
 	}
-	return "L98"
+	return l98Entry(sel)
 }
 
 // The waits a test of the harness itself (the fake router) shortens; a real run never changes them.
@@ -72,7 +77,7 @@ func l98Prepare(t *testing.T, chosen platform) (*l98Env, *l88Env, *lab) {
 	p := chosen
 	p.topo = "topologies/l98-" + p.sel + ".clab.yml"
 	l := &lab{p: p, noTACACSGate: true}
-	l.guardClosed(t, "L98")
+	l.guardClosed(t, l98Entry(p.sel))
 	pw, err := l73NewRootPassword()
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +88,7 @@ func l98Prepare(t *testing.T, chosen platform) (*l98Env, *l88Env, *lab) {
 	}
 	e := &l88Env{t: t, l: l, pw: pw, hash: hash}
 	e.n = newL88Note(p, "tcp", pw, hash)
-	e.n.id, e.noteName = "L98", l98Notes[p.sel]
+	e.n.id, e.noteName = l98Entry(p.sel), l98NoteName(p.sel)
 	return newL98Env(e), e, l
 }
 
@@ -161,7 +166,8 @@ type l98Env struct {
 	dLines  []string // the same lines in order D
 	legacy  []string // the same lines in the order of commit f5c8f341: what cell B pastes, so that it still shows a lockout
 	dRaw    []string // order D with the file's comments: what cell F sends in one write
-	backOut []string // IOS XE: the file's back-out
+	backOut []string // IOS XE with the console's own lists turned on: the file's lines that turn them off again
+	conOff  bool     // IOS XE: the file as it ships, with the console's own lists off (l98ConsoleOff)
 	eosOn   []string
 	eosOff  []string
 
@@ -222,6 +228,16 @@ func newL98Env(e *l88Env) *l98Env {
 	if err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file: %v", err)
 	}
+	v.conOff = l98ConsoleOff(v.sel)
+	switch {
+	case v.conOff && l98HasConsoleLists(v.lines):
+		e.t.Fatalf("INVALID: the shipped IOS XE file has the console's own lists on; this run would write %s, which is for the file with them off", l98Entry(v.sel))
+	case v.xe && !v.conOff:
+		// The lists turned on, as an operator who removes the `! ` has them: the file L98 measured.
+		if v.lines, err = l98WithConsoleLists(v.lines); err != nil {
+			e.t.Fatalf("INVALID: %v", err)
+		}
+	}
 	if v.dLines, err = l98OrderDFor(v.lines); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
@@ -232,6 +248,11 @@ func newL98Env(e *l88Env) *l98Env {
 	if err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file with its comments: %v", err)
 	}
+	if v.xe && !v.conOff {
+		if withComments, err = l98WithConsoleLists(withComments); err != nil {
+			e.t.Fatalf("INVALID: %v", err)
+		}
+	}
 	if v.dRaw, err = l98OrderDWithComments(withComments); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
@@ -239,9 +260,12 @@ func newL98Env(e *l88Env) *l98Env {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	if v.xe {
+	switch {
+	case v.conOff:
+		// The file as it ships has nothing to turn off again, and cell A2 is not needed.
+	case v.xe:
 		v.backOut, err = l98BackOutLines(string(raw))
-	} else {
+	default:
 		v.eosOn, v.eosOff, err = l98EOSBackOut(string(raw))
 	}
 	if err != nil {
@@ -297,12 +321,17 @@ func newL98Env(e *l88Env) *l98Env {
 	}
 	e.l.cfgOverride = v.cfgPath
 	v.x = newL96Env(e)
-	v.x.curID = "L98" // the device's words lines are written "<curID>: the device's words (...)": never an empty start
+	v.x.curID = l98Entry(v.sel) // the device's words lines are written "<curID>: the device's words (...)": never an empty start
 	sha := l98FileCommit(root, ref)
 	e.n.fact("The file pasted is deploy/device-aaa/" + ref + ".cfg rendered by tests/deviceaaa (the harness carries no copy), last changed in commit " + sha +
 		"; the two server addresses are 172.100.100.1 and 172.100.100.2, and port49d listens on 0.0.0.0:49 so both reach it (the second address is added to the bridge by the harness). In this test port49d listens on ALL interfaces of the lab machine; it declines every source address that is not in its inventory, the inventory holds only the lab's own devices, and the tokens are throwaway. The router starts with no AAA at all (tests/lab/configs/l98-*-startup.cfg), is deployed fresh for each of the cells " + l98FreshCells(v.sel) + ", and the config is saved only by the save check at the end of " + l98RunCells(v.sel, "D", "F", "A1") + " (who can `write memory`), which erases the startup config again before a try that would not be credited otherwise; the router is destroyed afterwards and never reloaded.")
 	e.n.fact("Changing the inventory under a running port49d: no reload of a running port49d is measured here. The harness writes the inventory file, stops port49d cleanly and starts it again on the same config, and waits until it listens and its own log names the number of devices the file holds. The time port49d was away is in the note, and the time it was listening again is where A1's wait for the first record starts.")
 	e.n.fact(l98OrderFact(v))
+	if v.conOff {
+		e.n.fact("This run pastes the IOS XE file as it ships: the console's own lists (twelve lines) are commented out, so the console follows the default lists, and `aaa authorization console` makes the router ask them for the level and the commands there too. With port49d answering, break-glass is expected to be refused on the console, as over SSH; the console is checked for that after the paste (A1, D, F), and nobody saves from it. Cell A2 is not needed: the file has nothing to turn off again. The file with the lists turned on is what L98 measured (PORT49_L98_CONSOLE_LISTS=on runs it again).")
+	} else if v.xe {
+		e.n.fact("This run pastes the IOS XE file with the console's own lists turned on (PORT49_L98_CONSOLE_LISTS=on): the twelve commented-out lines with the `! ` removed, as an operator who turns them on has them. Cell A2 types the file's lines that turn them off again.")
+	}
 	if v.xe {
 		e.n.fact("Before the paste the console line has `login local` and `exec-timeout 0 0` (from the startup file), so it asks for a local user. A console with no login line at all, as on a router nobody has configured, is not measured, and G speaks only for the first kind.")
 	}
@@ -910,7 +939,7 @@ func (v *l98Env) stepProof(need string, off int64) bool {
 }
 
 func (v *l98Env) base(id string) l98Obs {
-	return l98Obs{ID: id, Platform: v.sel, Inventory: v.inv, Port49d: "running", Want: len(v.lines)}
+	return l98Obs{ID: id, Platform: v.sel, Inventory: v.inv, Port49d: "running", Want: len(v.lines), ConsoleOff: v.conOff}
 }
 
 func (v *l98Env) add(o l98Obs) {
@@ -1525,6 +1554,11 @@ func (v *l98Env) cellA2() {
 		return
 	}
 	o := v.base("A2")
+	if v.conOff {
+		o.NotNeeded = true
+		v.add(o)
+		return
+	}
 	lines, err := v.setInventory(false)
 	v.n.fact("A2, the change of inventory: " + strings.Join(lines, " | "))
 	if err != nil {
@@ -2132,12 +2166,13 @@ func (v *l98Env) finish98() {
 		v.n.fact("Answer: " + a)
 	}
 	v.n.fact("Not covered: TLS, a hardware console, a login by line password, a port49 host that is silent instead of resetting the connection, and a second port49d (the lab has one, so a router that two servers know of is not tried: the operator changes the inventory on every port49d the router uses).")
-	v.n.cell("L98", g.Verdict, orWhy(g.Why), "")
+	entry := l98Entry(v.sel)
+	v.n.cell(entry, g.Verdict, orWhy(g.Why), "")
 	if g.Verdict == l96NotMeasured {
-		v.t.Errorf("L98 is NOT MEASURED on %s: %s", v.sel, g.Why)
+		v.t.Errorf("%s is NOT MEASURED on %s: %s", entry, v.sel, g.Why)
 	}
 	if g.Verdict == "FAIL" {
-		v.t.Errorf("L98 FAIL on %s: %s", v.sel, g.Why)
+		v.t.Errorf("%s FAIL on %s: %s", entry, v.sel, g.Why)
 	}
 }
 

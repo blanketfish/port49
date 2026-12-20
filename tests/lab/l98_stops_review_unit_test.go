@@ -17,10 +17,10 @@ func TestL98OpenConsoleIsExpectedOnlyAtTheFirstTwoStopsOfIOSXE(t *testing.T) {
 		"after the whole console block, with `aaa authorization console`, port49d up": false,
 		"after the default login list, port49d up":                                    false,
 	} {
-		if got := l98OpenConsoleExpected(true, where); got != want {
+		if got := l98OpenConsoleExpected(true, false, where); got != want {
 			t.Errorf("%s: %v, want %v", where, got, want)
 		}
-		if l98OpenConsoleExpected(false, where) {
+		if l98OpenConsoleExpected(false, false, where) {
 			t.Errorf("EOS: %s counted as an expected open console", where)
 		}
 	}
@@ -33,6 +33,10 @@ func TestL98StopsInShortNamesTheOpenConsole(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}
+	}
+	// The file as it ships has no console login line: the default login list is what closes the console.
+	if off := l98StopsInShort(l98StopsInShortInput{S: "OBSERVED", O: "OBSERVED", MustTotal: 20, MustRefused: 20, Open: 6, Closing: l98ClosingStop(true)}); !strings.Contains(off, "in 6 checks at the stops before the default login list") {
+		t.Errorf("%q", off)
 	}
 	steps := []l98Step{
 		{Label: "a", Must: true, Result: "open", Open: true, Level: 1},
@@ -64,13 +68,13 @@ func TestL98AfterUnintendedChecksTheLevel(t *testing.T) {
 		step("port49d stopped, break-glass over SSH, login", "in", 15),
 		step("port49d stopped, console, break-glass", "in", 15),
 	}
-	if un := l98AfterUnintended(good, true); len(un) > 0 {
+	if un := l98AfterUnintended(good, true, false); len(un) > 0 {
 		t.Errorf("IOS XE as intended came out %q", un)
 	}
 	bad := slicesCloneSteps(good)
 	bad[0].Level = 1
 	bad[2].Level = 1
-	un := l98AfterUnintended(bad, true)
+	un := l98AfterUnintended(bad, true, false)
 	if len(un) != 2 || !strings.Contains(un[0], "a port49 user over SSH") || !strings.Contains(un[0], "level 1") || !strings.Contains(un[1], "console") {
 		t.Errorf("%q", un)
 	}
@@ -83,16 +87,16 @@ func TestL98AfterUnintendedChecksTheLevel(t *testing.T) {
 		step("port49d stopped, console (before the SSH checks), break-glass", "in", 1),
 		step("port49d stopped, console (after the SSH checks), break-glass", "in", 1),
 	}
-	if un := l98AfterUnintended(eos, false); len(un) > 0 {
+	if un := l98AfterUnintended(eos, false, false); len(un) > 0 {
 		t.Errorf("EOS as intended came out %q", un)
 	}
 	eos[5].Level = 15
-	if un := l98AfterUnintended(eos, false); len(un) != 1 || !strings.Contains(un[0], "level 15, where level 1 was expected") {
+	if un := l98AfterUnintended(eos, false, false); len(un) != 1 || !strings.Contains(un[0], "level 15, where level 1 was expected") {
 		t.Errorf("%q", un)
 	}
 	// A level that was not read is not a result.
 	eos[5].Level = 0
-	if un := l98AfterUnintended(eos, false); len(un) != 0 {
+	if un := l98AfterUnintended(eos, false, false); len(un) != 0 {
 		t.Errorf("%q", un)
 	}
 }
@@ -159,16 +163,16 @@ func TestL98InShortSaysWhatTheThirdStopShowed(t *testing.T) {
 	step := func(result string) l98Step {
 		return l98Step{Label: "after `login authentication CONSOLE`, port49d up, console, wrong password", Must: true, Result: result}
 	}
-	if got := l98ThirdStopWords([]l98Step{step("refused"), step("refused")}); !strings.Contains(got, "closed it: all 2 wrong console passwords were refused") {
+	if got := l98ThirdStopWords([]l98Step{step("refused"), step("refused")}, l98ClosingStop(false)); !strings.Contains(got, "closed it: all 2 wrong console passwords were refused") {
 		t.Errorf("%q", got)
 	}
-	if got := l98ThirdStopWords([]l98Step{step("refused"), step("in")}); !strings.Contains(got, "did not close it") {
+	if got := l98ThirdStopWords([]l98Step{step("refused"), step("in")}, l98ClosingStop(false)); !strings.Contains(got, "did not close it") {
 		t.Errorf("%q", got)
 	}
-	if got := l98ThirdStopWords(nil); !strings.Contains(got, "were not measured") {
+	if got := l98ThirdStopWords(nil, l98ClosingStop(false)); !strings.Contains(got, "were not measured") {
 		t.Errorf("%q", got)
 	}
-	short := l98StopsInShort(l98StopsInShortInput{S: "OBSERVED", O: "OBSERVED", MustTotal: 4, MustRefused: 4, Open: 4, ThirdStop: l98ThirdStopWords([]l98Step{step("refused")})})
+	short := l98StopsInShort(l98StopsInShortInput{S: "OBSERVED", O: "OBSERVED", MustTotal: 4, MustRefused: 4, Open: 4, ThirdStop: l98ThirdStopWords([]l98Step{step("refused")}, l98ClosingStop(false))})
 	if strings.Contains(short, "must be closed") || !strings.Contains(short, "closed it") {
 		t.Errorf("%q", short)
 	}

@@ -94,7 +94,7 @@ func TestL98EOSStopPoints(t *testing.T) {
 // port49d answering ERROR is tried too.
 func TestL98StatesFor(t *testing.T) {
 	for i, want := range [][]string{{"up", "stopped"}, {"up", "stopped"}, {"up", "stopped"}, {"up", "stopped"}, {"up", "stopped", "error"}, {"up", "stopped", "error"}, {"up", "stopped", "error"}, {"up", "stopped", "error"}} {
-		if got := l98StatesFor(i); !slices.Equal(got, want) {
+		if got := l98StatesFor(4)(i); !slices.Equal(got, want) {
 			t.Errorf("stop %d: %v", i, got)
 		}
 	}

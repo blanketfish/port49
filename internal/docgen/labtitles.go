@@ -109,4 +109,5 @@ var labTitles = map[string]string{
 	"L99":  "NetBox and Nautobot tenants, sites, VMs and view-only tokens",
 	"L100": "The first paste on IOS XR and NX-OS",
 	"L101": "Moving Junos devices to a newer platform set",
+	"L102": "The IOS XE file with its console lines off",
 }
