@@ -483,7 +483,7 @@ func TestASourceThatRecoversIsAlwaysNamed(t *testing.T) {
 			rig.src.err = nil
 			syncOne("a")
 			got := rig.out.String()
-			if !strings.HasPrefix(got, "port49-inventory: source a can be read again\n") || strings.Contains(got, "both source") {
+			if !strings.HasPrefix(got, "port49-inventory: source a can be read again\n") || strings.Contains(got, "more than once") {
 				t.Errorf("said %q", got)
 			}
 		})
@@ -759,7 +759,7 @@ func TestADeviceInTwoSourcesIsRefused(t *testing.T) {
 	b.Devices[1].Name = "bad name"
 	rig.s.Sources = append(rig.s.Sources, &memSource{name: "b", inv: b})
 	if res := rig.sync(t); res.Outcome != "refused" || !strings.Contains(res.Reason,
-		"device leaf-01 is in both source a and source b") {
+		"leaf-01 (source a, #0; source b, #0)") {
 		t.Fatalf("%+v", res)
 	}
 	// Counted though the sync was refused: every source was read.

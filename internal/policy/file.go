@@ -42,13 +42,17 @@ type filePlatform struct {
 
 // fileAck is one acknowledge: entry (spec §12): the author's written word for
 // a removed or rewritten deny no test can flip, or for an edit to a
-// platform's adapter the gate reads (Diff.Adapters).
+// platform's adapter the gate reads (Diff.Adapters), or for a move of devices
+// to another shared key (bundle.KeyMove).
 type fileAck struct {
 	Role     string `yaml:"role"`
 	Rule     string `yaml:"rule"`
 	Platform string `yaml:"platform"`
 	Field    string `yaml:"field"`
 	Sha256   string `yaml:"sha256"`
+	KeyFrom  string `yaml:"key_from"`
+	KeyTo    string `yaml:"key_to"`
+	Devices  int    `yaml:"devices"`
 	Reason   string `yaml:"reason"`
 }
 

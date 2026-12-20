@@ -530,7 +530,7 @@ func TestRunWithNoBundleServesNoTACACSAndIsNotReady(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- run(ctx, cfgPath) }()
 	t.Cleanup(func() { cancel(); <-done })
-	waitFor(t, &out, "port49d: inventory: no bundle yet")
+	waitFor(t, &out, "port49d: inventory: there is no inventory yet")
 	metrics := regexp.MustCompile(`metrics on (127\.0\.0\.1:\d+)`).FindStringSubmatch(out.String())
 	if metrics == nil {
 		t.Fatalf("the metrics address is not said: %s", out.String())

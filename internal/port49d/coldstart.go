@@ -317,13 +317,13 @@ func coldCopies(ctx context.Context, proc string, svc *config.InventoryServiceCo
 		}
 		// port49-broker holds back its API, port49d TACACS+ (Task 15a
 		// review M-5).
-		held := "TACACS+"
+		held := "keeps its TACACS+ ports closed, and no device can log in through it"
 		if proc == "port49-broker" {
-			held = "the API"
+			held = "keeps its API closed, and nobody can log in to port49 through it"
 		}
-		if line := fmt.Sprintf(proc+": inventory: no bundle yet (persisted copy: %s; mirror: %s; service at %s: %s); "+
-			"%s is not served until one arrives, and /readyz answers 503 (spec §10, cold start)",
-			why["the persisted copy"], why["the mirror's copy"], svc.URL, oneLine(err), held); line != said {
+		if line := fmt.Sprintf(proc+": inventory: there is no inventory yet, so %s %s. /readyz answers 503. It asks port49-inventory at %s "+
+			"again every %s, so it needs no restart. Last answer: %s. Check that port49-inventory runs and read its log. Saved copy: %s. Mirror: %s",
+			proc, held, svc.URL, svc.PollInterval, oneLine(err), why["the persisted copy"], why["the mirror's copy"]); line != said {
 			fmt.Fprintln(stderr, line)
 			said = line
 		}

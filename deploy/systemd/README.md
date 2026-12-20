@@ -1,15 +1,16 @@
 # port49 on systemd
 
-port49 runs as two systemd units, `port49d` and `port49-broker`, on your own etcd. The `port49-server`
+port49 runs as two systemd units, `port49d` and `port49-broker`, on your own etcd. A third one, `port49-inventory`, is optional. The `port49-server`
 package installs them.
 
 <!-- --8<-- [start:install] -->
-The package installs two units. Neither is enabled or started until you do it.
+The package installs three units. None is enabled or started until you do it.
 
 | Unit | Runs as | Does |
 |---|---|---|
 | `port49d.service` | `port49d` | TACACS+ on 49 (and, if you turn it on, TACACS+ over TLS on 300) |
 | `port49-broker.service` | `port49-broker` | the login broker on 8443, the issuing CA, the directory |
+| `port49-inventory.service` | `port49-inventory` | optional: reads your devices from NetBox or Nautobot |
 
 The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
 ready.
@@ -24,14 +25,14 @@ gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port4
 sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm, with your rpm tool
 ```
 
-The verify command prints `Verification succeeded`. The package creates the two users and the directories under `/etc/port49`. To check, run:
+The verify command prints `Verification succeeded`. The package creates the three users and the directories under `/etc/port49`. To check, run:
 
 ```sh
 systemctl list-unit-files 'port49*'
-id port49d && id port49-broker
+id port49d && id port49-broker && id port49-inventory
 ```
 
-Both units show `disabled`, and `id` prints both users.
+All three units show `disabled`, and `id` prints the three users.
 
 ## 2. Install etcd
 
@@ -315,7 +316,8 @@ says what else to keep.
 
 ## 11. First device and first login
 
-Add the device to the [inventory](https://blanketfish.github.io/port49/latest/admin/inventory/) and log
+Add the device to `/etc/port49/inventory.yaml`. If your devices are in NetBox or Nautobot, do
+[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead. Then log
 in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To check, run:
 
 ```sh

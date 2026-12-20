@@ -575,7 +575,8 @@ func TestASwapThatMovesPrivilegeIsLogged(t *testing.T) {
 	if n := testutil.ToFloat64(rig.m.InventoryChanges.WithLabelValues("address_added")); n != 1 {
 		t.Fatalf("address_added = %v", n)
 	}
-	if n := testutil.ToFloat64(rig.m.InventoryChanges.WithLabelValues("scope_joined")); n != 1 {
+	// leaf2 is new, so its scope is a record and not a count: the ticket is for an edit of a device port49 knows.
+	if n := testutil.ToFloat64(rig.m.InventoryChanges.WithLabelValues("scope_joined")); n != 0 {
 		t.Fatalf("scope_joined = %v", n)
 	}
 	// Exactly these, and leaf2 added and admitted: one record per change.

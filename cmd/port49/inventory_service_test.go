@@ -27,6 +27,7 @@ import (
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/policy"
+	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
@@ -78,19 +79,19 @@ func startService(t *testing.T) *testService {
 		State: inventory.State{Dir: filepath.Join(dir, "state"), Keep: 64}}
 	api := &inventory.API{Syncer: s.syncer, Syncers: []string{"user:alice@slice.port49.test"}, Now: time.Now,
 		Log: io.Discard, Metrics: m}
-	s.url = serveTLS(t, pki, api.Handler())
+	s.url = serveTLS(t, pki, func(cas *inventory.ClientCAs) http.Handler { api.CAs = cas; return api.Handler() })
 	return s
 }
 
 // serveTLS serves h as the lab inventory PKI's service, and is its URL.
-func serveTLS(t *testing.T, pki string, h http.Handler) string {
+func serveTLS(t *testing.T, pki string, h func(*inventory.ClientCAs) http.Handler) string {
 	t.Helper()
-	cert, anchor, err := broker.LoadTLS(filepath.Join(pki, testpki.InvServerCert), filepath.Join(pki, testpki.InvServerKey),
-		filepath.Join(pki, testpki.InvCA))
+	cert, cas, err := broker.LoadInventoryTLS(filepath.Join(pki, testpki.InvServerCert), filepath.Join(pki, testpki.InvServerKey),
+		filepath.Join(pki, testpki.InvCA), filepath.Join(pki, testpki.InvSyncerCA))
 	if err != nil {
 		t.Fatal(err)
 	}
-	hs, err := inventory.Server("127.0.0.1:0", cert, anchor, h, log.New(io.Discard, "", 0))
+	hs, err := inventory.Server("127.0.0.1:0", cert, cas, h(cas), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +100,12 @@ func serveTLS(t *testing.T, pki string, h http.Handler) string {
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	return srv.URL
+}
+
+// serveAny is serveTLS for a handler that asks nobody's name.
+func serveAny(t *testing.T, pki string, h http.Handler) string {
+	t.Helper()
+	return serveTLS(t, pki, func(*inventory.ClientCAs) http.Handler { return h })
 }
 
 // writeSource writes "devices:" and body (device lines, or nothing).
@@ -178,9 +185,9 @@ func TestInventorySyncSaysHowLongItWaited(t *testing.T) {
 	if err := testpki.WriteInventoryLab(pki, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	url := serveTLS(t, pki, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
-	defer func(w time.Duration) { syncWait = w }(syncWait)
-	syncWait = 200 * time.Millisecond
+	url := serveAny(t, pki, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer func(w time.Duration) { synccmd.Wait = w }(synccmd.Wait)
+	synccmd.Wait = 200 * time.Millisecond
 	var out, errOut bytes.Buffer
 	code := run([]string{"inventory", "sync", "--service", url, "--ca", filepath.Join(pki, testpki.InvCA), "--cert",
 		filepath.Join(pki, testpki.InvOperatorCert), "--key", filepath.Join(pki, testpki.InvOperatorKey)}, &out, &errOut)
@@ -220,7 +227,7 @@ func TestInventorySyncToNoServiceSaysNoSyncWasAsked(t *testing.T) {
 // What the service says is printed as text, never as terminal control.
 func TestPrintResultPrintsNoControlCharacters(t *testing.T) {
 	var out bytes.Buffer
-	code := printResult(&out, inventory.Result{Outcome: "refused", Sequence: 3,
+	code := synccmd.PrintResult(&out, inventory.Result{Outcome: "refused", Sequence: 3,
 		Reason: "bad\x1b[2Jthing\nforged line\u2028and\u2029another\u202eflipped"}, true)
 	if code != 1 || strings.ContainsAny(out.String(), "\x1b\u2028\u2029\u202e") || strings.Count(out.String(), "\n") != 1 {
 		t.Fatalf("exit %d: %q", code, out.String())
@@ -253,7 +260,7 @@ func exportArgs(svc *testService, more ...string) []string {
 func TestInventoryExportWritesWhatTheOfflineToolsRead(t *testing.T) {
 	svc := startService(t)
 	svc.writeSource(t, leaf01+"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.0.2, \"2001:db8::2\"], "+
-		"attributes: {site: dc1}}\n")
+		"attributes: {site: dc1}}\n  - {name: leaf-03, platform: arista_eos, transport: tls, addresses: [10.0.0.3]}\n")
 	svc.sync(t)
 	dir := t.TempDir()
 	if err := os.Chmod(dir, 0o755); err != nil { // the fence refuses a directory others could write
@@ -262,7 +269,7 @@ func TestInventoryExportWritesWhatTheOfflineToolsRead(t *testing.T) {
 	out := filepath.Join(dir, "inventory.yaml")
 	var stdout, stderr bytes.Buffer
 	if code := run(exportArgs(svc, "--out", out), &stdout, &stderr); code != 0 ||
-		!strings.Contains(stderr.String(), "port49 inventory export: bundle 1, 2 device(s), written to "+out) {
+		!strings.Contains(stderr.String(), "port49 inventory export: bundle 1, 3 device(s), written to "+out) {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	fi, err := os.Stat(out)
@@ -279,7 +286,7 @@ func TestInventoryExportWritesWhatTheOfflineToolsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	inv, err := admission.ParseFile(raw, out)
-	if err != nil || len(inv.Devices) != 2 {
+	if err != nil || len(inv.Devices) != 3 || inv.Devices[2].Transport != "tls" {
 		t.Fatalf("%+v %v", inv, err)
 	}
 	pol, err := os.ReadFile(filepath.Join(svc.dir, "policy.yaml"))
@@ -353,7 +360,7 @@ func TestInventoryExportFromChecksTheSequence(t *testing.T) {
 	svc.writeSource(t, leaf01+"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.0.2]}\n")
 	svc.sync(t)
 	two := svc.syncer.Current().Raw
-	stub := serveTLS(t, filepath.Join(svc.dir, "pki"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	stub := serveAny(t, filepath.Join(svc.dir, "pki"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(two)
 	}))
@@ -389,7 +396,7 @@ func TestInventoryExportRefusesAForgedBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stub := serveTLS(t, filepath.Join(svc.dir, "pki"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	stub := serveAny(t, filepath.Join(svc.dir, "pki"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(forged)
 	}))
@@ -470,7 +477,7 @@ func TestInventoryExportHeaderNamesOnlyTheServiceHost(t *testing.T) {
 	svc := startService(t)
 	svc.sync(t)
 	raw := svc.syncer.Current().Raw
-	stub := serveTLS(t, filepath.Join(svc.dir, "pki"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	stub := serveAny(t, filepath.Join(svc.dir, "pki"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(raw)
 	}))
@@ -488,8 +495,8 @@ func TestInventorySyncPrintsASourceThatCannotBeRead(t *testing.T) {
 		var out bytes.Buffer
 		res := inventory.Result{Outcome: outcome, Sequence: 3, Held: []inventory.HeldChange{{Device: "leaf-01"}},
 			Unread: []inventory.UnreadSource{{Source: "netbox", Message: "source netbox can't be read"}}}
-		code := printResult(&out, res, false)
-		if code != want || syncCode(res) != want || !strings.Contains(out.String(), "\n  source netbox can't be read\n") {
+		code := synccmd.PrintResult(&out, res, false)
+		if code != want || synccmd.Code(res) != want || !strings.Contains(out.String(), "\n  source netbox can't be read\n") {
 			t.Errorf("%s: exit %d: %q", outcome, code, out.String())
 		}
 	}

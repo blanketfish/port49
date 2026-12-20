@@ -455,11 +455,15 @@ func policyKey(cfg config.Config) string {
 // and at every reload, so a file the start would refuse is a file a reload
 // refuses, with the same words. A file anyone but port49d's user or root
 // could have written is one of them (readPolicyFile). inventoryFrom names where the inventory came from, for
-// that refusal: "inventory_file <path>", or the inventory service's bundle.
+// that refusal: "inventory_file <path>", or the inventory service's bundle. A start that goes on with the last run's policy
+// has it in cfg.Policy.Start (chooseStart).
 func loadPolicy(cfg config.Config, inventoryFrom string) (*policy.Policy, error) {
-	raw, err := readPolicyFile(cfg.Policy.File)
-	if err != nil {
-		return nil, fmt.Errorf("%s %s: %w", policyKey(cfg), cfg.Policy.File, err)
+	raw := cfg.Policy.Start
+	if raw == nil {
+		var err error
+		if raw, err = readPolicyFile(cfg.Policy.File); err != nil {
+			return nil, fmt.Errorf("%s %s: %w", policyKey(cfg), cfg.Policy.File, err)
+		}
 	}
 	return startPolicy(cfg, raw, inventoryFrom)
 }
@@ -507,14 +511,23 @@ func startPolicy(cfg config.Config, raw []byte, inventoryFrom string) (*policy.P
 func fencedInventory(cfg config.Config) (admission.Inventory, string, error) {
 	raw, err := readInventoryFile(cfg.InventoryFile)
 	if err != nil {
-		return admission.Inventory{}, "", &bundle.InventoryError{Path: cfg.InventoryFile, Err: err}
+		return admission.Inventory{}, "", inventoryFault(cfg, err)
 	}
+	return parseInventory(cfg, raw)
+}
+
+func inventoryFault(cfg config.Config, err error) error {
+	return &bundle.InventoryError{Path: cfg.InventoryFile, Err: err}
+}
+
+// parseInventory is fencedInventory on raw, the bytes already read.
+func parseInventory(cfg config.Config, raw []byte) (admission.Inventory, string, error) {
 	inv, err := admission.ParseFile(raw, "") // the InventoryError names the file
 	if err == nil {
 		err = admission.Validate(inv.Devices)
 	}
 	if err != nil {
-		return admission.Inventory{}, "", &bundle.InventoryError{Path: cfg.InventoryFile, Err: quotesCut{err}}
+		return admission.Inventory{}, "", inventoryFault(cfg, quotesCut{err})
 	}
 	return inv, engine.HashOf(raw), nil
 }
@@ -862,13 +875,27 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// inventory.service there is no file: the cold start below takes its
 	// place, once the metrics listener is up.
 	var inventoryAtStart string
+	var inventoryRaw []byte
+	var files startFiles
 	inventoryFrom := "inventory_file " + cfg.InventoryFile
+	useStart := func(served []admission.Inventory) {
+		files = chooseStart(cfg, served)
+		if files.policy != nil {
+			p := *cfg.Policy
+			p.Start = files.policy
+			cfg.Policy = &p
+		}
+		for _, l := range files.lines {
+			fmt.Fprintf(stderr, "port49d: %s\n", l)
+		}
+	}
 	if cfg.Policy != nil && cfg.InventoryService == nil {
-		inv, v, err := fencedInventory(cfg)
+		useStart(nil)
+		inv, raw, v, err := files.loadInventory(cfg)
 		if err != nil {
 			return err
 		}
-		cfg.Inventory, inventoryAtStart = inv, v
+		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announce(stderr, &cfg)
 
@@ -928,6 +955,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	var startFrom string
 	var verifyKeysAtStart []ed25519.PublicKey
 	var client *inventory.Client
+	var moved movedFrom
+	var onFile bool
+	var movedErr error
 	if cfg.InventoryService != nil {
 		// Spec §10, cold start: a copy, or the service; until one, no
 		// listener and /readyz 503 (Decided 5). The verify keys and the
@@ -946,12 +976,27 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// age: NaN, never the 0 that reads as fresh, for however long the
 		// wait lasts. The reloader dates it from the document it starts from.
 		m.WatchInventoryAge(func() float64 { return math.NaN() })
+		moved, onFile, movedErr = lastFile(cfg)
+		sayMoved(cfg, moved, onFile, movedErr, m)
+	}
+	if onFile {
+		useStart([]admission.Inventory{moved.inv})
+		cfg.Inventory, inventoryRaw, inventoryAtStart = moved.inv, moved.raw, moved.version
+		inventoryFrom = "the inventory of the last run"
+	} else if cfg.InventoryService != nil {
 		picks, err := coldCopies(ctx, procOf(cfg), cfg.InventoryService, verifyKeysAtStart, client, m, rd)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil // stopped while waiting for a bundle: nothing was served
 			}
 			return err
+		}
+		if cfg.Policy != nil {
+			served := make([]admission.Inventory, len(picks))
+			for i, pk := range picks {
+				served[i] = pk.p.Inv
+			}
+			useStart(served)
 		}
 		// The copy the policy in force takes, the newer first; it is
 		// persisted only once buildBroker below has accepted it (I2).
@@ -964,6 +1009,17 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		cfg.Inventory = startDoc.Inv
 		inventoryFrom = fmt.Sprintf("the inventory service's bundle %d", startDoc.Doc.Sequence)
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
+	}
+
+	// A refused file that this start passed over is refused until the watch has judged it again.
+	if files.policyOf != nil {
+		m.PolicyFileRefused.Set(1)
+	}
+	if files.inventoryOf != nil {
+		m.InventoryFileRefused.Set(1)
+	}
+	if files.tookRefused {
+		m.StartTookRefusedFile.Set(1)
 	}
 
 	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
@@ -1629,7 +1685,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.generic.record(live.Load(), time.Now())
 		// The bundle in force is compared with the one this process last had
 		// in force (#86), before the fetcher or any swap can move it.
-		r.baseline = baselinePath(cfg)
+		r.startDocument(startDoc, startFrom)
+		r.baseline, r.lastPolicy = baselinePath(cfg), readLastPolicy(cfg)
+		r.fileUncompared = movedErr != nil
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
 		r.addHUP(known.reread)
@@ -1640,8 +1698,10 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			})
 		}
 		r.mfaUnavailable, r.adminTouch = mfaUnavailable, adminTouch
-		r.inventory, r.cfgPath = inventoryAtStart, cfgPath
-		r.startDocument(startDoc, startFrom)
+		r.inventory, r.cfgPath, r.onFile = inventoryAtStart, cfgPath, onFile
+		r.lastRun = &lastRunKeeper{cfg: cfg, policyRefused: files.policyOf, inventoryRefused: files.inventoryOf,
+			inventoryRaw: inventoryRaw, inventoryVersion: inventoryAtStart}
+		r.keepLastRun()
 		r.seen = seen
 		var fetchDone <-chan struct{}
 		if cfg.InventoryService != nil {
