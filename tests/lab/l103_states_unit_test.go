@@ -126,12 +126,12 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	}
 	p := rows[0]
 	l103NoDocker(t)
-	oldDial, oldWait, oldSettle, oldQuiet, oldCalm, oldBefore := l103Dial, l103Wait, l103Settle, l103Quiet, l103Calm, l103Before
+	oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery := l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery
 	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait, l103Settle, l103Quiet = 5*time.Second, 10*time.Millisecond, 60*time.Millisecond
-	l103Calm, l103Before = 400*time.Millisecond, 150*time.Millisecond
+	l103Before, l103CalmMax, l103CalmEvery = 150*time.Millisecond, 600*time.Millisecond, 50*time.Millisecond
 	t.Cleanup(func() {
-		l103Dial, l103Wait, l103Settle, l103Quiet, l103Calm, l103Before = oldDial, oldWait, oldSettle, oldQuiet, oldCalm, oldBefore
+		l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery = oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery
 	})
 	l := &lab{p: p}
 	d := &l103Device{host: l.hostName(), junos: l88Junos(p), wait: 300 * time.Millisecond, log: filepath.Join(t.TempDir(), "decisions.jsonl")}
@@ -141,6 +141,7 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	// The capture is written when it is flushed, its packets stamped a moment before: while the sessions ran.
 	flush := func() { l.capAbs = l103PcapAt(t, time.Now().Add(-100*time.Millisecond), time.Millisecond, d.pkts) }
 	x := &l103Run{e: &l88Env{t: t, l: l, n: newL88Note(p, "tcp")}, state: state, flush: flush,
+		quietly: func(time.Time, time.Time) (int, error) { return 0, nil }, // the device is quiet from the start
 		login: func() (string, string) {
 			n++
 			return "alice0" + string(rune('0'+n)), "token-of-the-test-" + string(rune('0'+n))
@@ -290,7 +291,7 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 			x.e.l.capAbs = l103PcapAt(t, began.Add(50*time.Millisecond), time.Millisecond, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[1], tcpSYN}})
 		}
 		problems := x.run()
-		if len(problems) != 1 || !strings.Contains(problems[0], "while the sessions ran") || l103Cell(t, x, "N1").verdict != "NOT MEASURED" {
+		if len(problems) == 0 || !strings.Contains(strings.Join(problems, "; "), "while the sessions ran") || l103Cell(t, x, "N1").verdict != "NOT MEASURED" {
 			t.Fatalf("problems: %v, N1 %+v", problems, l103Cell(t, x, "N1"))
 		}
 		if c := l103Cell(t, x, "N1"); strings.Contains(c.observation, "meanwhile: 2") {
@@ -306,6 +307,42 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		problems := x.run()
 		if len(problems) != 1 || !strings.Contains(problems[0], "still asking a silent server just before the first login") || l103Cell(t, x, "N2").verdict != "NOT MEASURED" {
 			t.Fatalf("problems: %v, N2 %+v", problems, l103Cell(t, x, "N2"))
+		}
+	})
+	t.Run("the device never goes quiet", func(t *testing.T) {
+		x, d := l103StateEnv(t, "vsrx", l103Both)
+		x.quietly = func(time.Time, time.Time) (int, error) { return 1, nil }
+		began := time.Now()
+		problems := x.run()
+		if len(problems) != 1 || !strings.Contains(problems[0], "never went 150ms without one") || len(x.sess) != 0 || len(d.typed) != 0 {
+			t.Fatalf("problems: %v, sessions %d", problems, len(x.sess))
+		}
+		if took := time.Since(began); took < l103CalmMax || took > l103CalmMax+2*time.Second {
+			t.Errorf("the wait took %s, want about %s", took, l103CalmMax)
+		}
+		if c := l103Cell(t, x, "N2"); c.verdict != "NOT MEASURED" {
+			t.Errorf("cell N2: %+v", c)
+		}
+	})
+	t.Run("the device goes quiet after a while", func(t *testing.T) {
+		x, _ := l103StateEnv(t, "vsrx", l103Both)
+		looks := 0
+		x.quietly = func(from, to time.Time) (int, error) {
+			looks++
+			if to.Sub(from) != l103Before {
+				t.Errorf("the look covered %s, want %s", to.Sub(from), l103Before)
+			}
+			if looks < 4 {
+				return 2, nil
+			}
+			return 0, nil
+		}
+		if problems := x.run(); len(problems) != 0 || looks != 4 || len(x.sess) != 2 {
+			t.Fatalf("problems: %v, looks %d, sessions %d", problems, looks, len(x.sess))
+		}
+		out, _ := x.e.n.render()
+		if !strings.Contains(out, "Before the first login the test waited ") || !strings.Contains(out, "until the capture had held no SYN of the device's to a silent address for 150ms") {
+			t.Errorf("the note does not name the wait:\n%s", out)
 		}
 	})
 	t.Run("port49 recorded a session", func(t *testing.T) {
@@ -368,7 +405,8 @@ func TestL103ARedrawnPromptUnmeasuresTheSession(t *testing.T) {
 		t.Fatalf("the sessions were not marked as closed too early: %+v", x.sess)
 	}
 	for _, id := range []string{"N1", "N2"} {
-		if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "a step was closed too early") {
+		if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "a step was closed too early") ||
+			!strings.Contains(c.observation, "3 prompt(s) in it") || !strings.Contains(c.observation, "xe1#") || !strings.Contains(c.observation, "Software version 1.2.3") {
 			t.Errorf("cell %s: %+v", id, c)
 		}
 	}

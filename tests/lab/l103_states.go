@@ -102,9 +102,13 @@ type l103Sess struct {
 	Steps     []l103Step
 	// Late names the line at whose step a step was seen to have been closed before the device had answered: more output came
 	// after it, or its own output holds more than one prompt. No time of the session can be believed then.
-	Late    string
-	Records []string // port49's records for the session: event, verdict, reason and user, counted
-	SYNs    int      // the device's SYNs to a silent address during the session, from the capture
+	Late string
+	// LateRaw is the raw output that showed it, scrubbed and masked as a level that cannot be read is (l96Raw), and LatePrompts
+	// the number of prompts in it: enough to see what the device drew without a second run.
+	LateRaw     string
+	LatePrompts int
+	Records     []string // port49's records for the session: event, verdict, reason and user, counted
+	SYNs        int      // the device's SYNs to a silent address during the session, from the capture
 }
 
 var (
@@ -112,12 +116,14 @@ var (
 	l103Version = regexp.MustCompile(`(?i)version|software`)
 )
 
-// l103Settle is how long port49's records are given after a session. l103Calm is how long the device is left alone before the
-// first login, and l103Before the time before that login in which the capture must hold no SYN to a silent address.
+// l103Settle is how long port49's records are given after a session. l103Before is how long the capture must have held no SYN
+// to a silent address before the first login, l103CalmMax how long the test waits for that at most, and l103CalmEvery how often
+// it looks.
 var (
-	l103Settle = 3 * time.Second
-	l103Calm   = 60 * time.Second
-	l103Before = 15 * time.Second
+	l103Settle    = 3 * time.Second
+	l103Before    = 15 * time.Second
+	l103CalmMax   = 3 * time.Minute
+	l103CalmEvery = 5 * time.Second
 )
 
 // l103Body is what a command printed: its answer without the echo, the prompts and blank lines.
@@ -203,7 +209,10 @@ type l103Run struct {
 	// login gives a port49 user and a new token; flush makes the capture whole on disk. A test of the harness plays both.
 	login func() (user, secret string)
 	flush func()
-	sess  []l103Sess
+	// quietly, in a test of the harness, is the SYNs the device sent a silent address between two times while the test waits
+	// for it to go quiet.
+	quietly func(from, to time.Time) (int, error)
+	sess    []l103Sess
 }
 
 // session logs user in over SSH, takes paging off, types `show version` three times and, with config, enters configuration
@@ -214,9 +223,16 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 	off := l.mark()
 	var c *cliConn
 	closed, closedCmd := -1, ""
+	flag := func(cmd, raw string) {
+		if s.Late != "" {
+			return
+		}
+		clean, _ := l96Scrub(raw, withRunSecrets(x.e.n.secrets))
+		s.Late, s.LateRaw, s.LatePrompts = cmd, x.e.n.mask(l96Raw(clean, 600)), l103PromptCount(raw, l.hostName())
+	}
 	late := func() {
-		if c != nil && closed >= 0 && s.Late == "" && strings.TrimSpace(c.transcript()[closed:]) != "" {
-			s.Late = closedCmd
+		if c != nil && closed >= 0 && strings.TrimSpace(c.transcript()[closed:]) != "" {
+			flag(closedCmd, c.transcript()[closed:])
 		}
 	}
 	defer func() {
@@ -256,10 +272,10 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 		late()
 		tail, took, err := l103Type(sh, cmd, wantOutput, also...)
 		closed, closedCmd = len(c.transcript()), cmd
-		if l103PromptCount(tail, l.hostName()) > 1 && s.Late == "" {
+		if l103PromptCount(tail, l.hostName()) > 1 {
 			// One line typed, one prompt after it. A second prompt is one drawn before the answer, here or left over from the
 			// line before, which was then closed before the device had answered it.
-			s.Late = cmd
+			flag(cmd, tail)
 		}
 		body := l103Body(tail, cmd, prompts)
 		st := l103Step{Cmd: cmd, Took: took, Answered: err == nil, Said: l88Brief(x.e.n.redact(l88Evidence(body))), Result: "done"}
@@ -387,6 +403,39 @@ func (s l103Sess) evidence() string {
 	return strings.Join(lines, "\n")
 }
 
+// calm waits until the capture has held no SYN of the device's to a silent address for l103Before, for at most l103CalmMax.
+// The capture started just before, so the first look comes after l103Before.
+func (x *l103Run) calm(silent []string) (waited time.Duration, quiet bool, err error) {
+	t0 := time.Now()
+	for {
+		time.Sleep(l103CalmEvery)
+		if time.Since(t0) >= l103Before {
+			now := time.Now()
+			n, err := x.syns(silent, now.Add(-l103Before), now)
+			if err != nil {
+				return time.Since(t0), false, err
+			}
+			if n == 0 {
+				return time.Since(t0), true, nil
+			}
+		}
+		if time.Since(t0) >= l103CalmMax {
+			return time.Since(t0), false, nil
+		}
+	}
+}
+
+// syns is the device's SYNs to a silent address in the capture between from and to, the capture flushed first. A test of the
+// harness plays it through quietly.
+func (x *l103Run) syns(silent []string, from, to time.Time) (int, error) {
+	if x.quietly != nil {
+		return x.quietly(from, to)
+	}
+	x.flush()
+	n, err := l103Count(x.e.l.capAbs, x.e.l.p.addr, silent, from, to)
+	return n.RouterSYN, err
+}
+
 // run is the state's sessions, the proof, and the note's cells. It returns what makes the run INVALID or a FAIL, for the test
 // to report once the note is written.
 func (x *l103Run) run() (problems []string) {
@@ -400,12 +449,26 @@ func (x *l103Run) run() (problems []string) {
 		}
 		e.n.fact(fmt.Sprintf("before the sessions a connection from the lab host to %s port 49: %s", a, how))
 	}
-	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). It is given time to
-	// stop before the first login, and the capture is then checked for the seconds before that login.
-	time.Sleep(l103Calm)
 	ids := []string{"N1", "N2"}
 	if x.state == l103First {
 		ids = []string{"H1", "H2", "H3"}
+	}
+	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). No login is made
+	// until the capture has held no SYN to a silent address for l103Before.
+	waited, quiet, err := x.calm(silent)
+	if err != nil || !quiet {
+		why := fmt.Sprintf("the device was still sending SYNs to a silent address %s after the file was loaded: it never went %s without one, so no session was opened", l103Secs(waited), l103Before)
+		if err != nil {
+			why = "the capture could not be read while waiting for the device to go quiet (" + e.n.redact(l88Err(err)) + "), so no session was opened"
+		}
+		for _, id := range ids {
+			e.n.cell(id, "NOT MEASURED", why, "")
+		}
+		e.n.factFirst("L103, state `" + x.state + "`: nothing was measured. " + why + ".")
+		return []string{"INVALID: " + why}
+	}
+	e.n.fact(fmt.Sprintf("Before the first login the test waited %s, until the capture had held no SYN of the device's to a silent address for %s.", l103Secs(waited), l103Before))
+	if x.state == l103First {
 		for _, who := range []string{"a port49 user, first session", "a port49 user, second session"} {
 			user, secret := x.login()
 			e.n.addSecret(secret)
@@ -455,8 +518,8 @@ func (x *l103Run) run() (problems []string) {
 				per = append(per, fmt.Sprintf("%d to %s", n.RouterSYN, a))
 			}
 		}
-		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count). While the sessions ran the device sent %d packets there, %d of them SYNs: %s. A SYN sent again counts again, and a packet seen on two interfaces counts twice. \"While the sessions ran\" is from the first login's dial to the end of the last session. The test waited %s before the first login, and in the %s before it the device sent %d SYNs to a silent address.",
-			all.Total, both, during.RouterTo, during.RouterSYN, strings.Join(per, ", "), l103Calm, l103Before, before.RouterSYN))
+		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count). While the sessions ran the device sent %d packets there, %d of them SYNs: %s. A SYN sent again counts again, and a packet seen on two interfaces counts twice. \"While the sessions ran\" is from the first login's dial to the end of the last session. In the %s before the first login the device sent %d SYNs to a silent address.",
+			all.Total, both, during.RouterTo, during.RouterSYN, strings.Join(per, ", "), l103Before, before.RouterSYN))
 		if before.RouterSYN > 0 {
 			unmeasured = fmt.Sprintf("the device was still sending SYNs to a silent address in the %s before the first login (%d of them), left from the session that loaded the file, so the sessions' own asking cannot be told from it", l103Before, before.RouterSYN)
 			problems = append(problems, "INVALID: the device was still asking a silent server just before the first login")
@@ -490,7 +553,7 @@ func (x *l103Run) run() (problems []string) {
 		case unmeasured != "":
 			verdict, obs = "NOT MEASURED", unmeasured+". What the session did: "+obs
 		case s.Late != "":
-			verdict, obs = "NOT MEASURED", "at `"+s.Late+"` the device drew its prompt more than once for one line, or printed more after the line was taken as answered: a step was closed too early, so the times below are not to be used. "+obs
+			verdict, obs = "NOT MEASURED", "at `"+s.Late+"` the device drew its prompt more than once for one line, or printed more after the line was taken as answered: a step was closed too early, so the times below are not to be used. "+fmt.Sprintf("What the device sent at that step, %d prompt(s) in it, control characters shown as they are: %s. ", s.LatePrompts, s.LateRaw)+obs
 			problems = append(problems, "INVALID: a step of `"+s.Who+"` was closed before the device had answered")
 		case x.state == l103Both && len(s.Records) > 0:
 			verdict, obs = "NOT MEASURED", "port49 recorded the session, so a server answered. "+obs
