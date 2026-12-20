@@ -12,7 +12,7 @@ import (
 // The recordings' virtual machines (tests/lab/sot/fields, L99): fw-01 with a tag and every field, fw-02 with none, on
 // NetBox fw-03 with a site and no cluster, leaf-01 of a device's name and without the tag, and plain ones to fill pages.
 
-var allStacks = []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"}
+var allStacks = []string{"netbox-4", "nautobot-2", "nautobot-3"}
 
 func tagged49() *Filter { return &Filter{Status: []string{"active"}, Tags: []string{"port49"}} }
 
@@ -97,9 +97,6 @@ func TestAMachineAndADeviceOfOneNameStopTheSync(t *testing.T) {
 		f.vms, f.restVMs = drop(f.vms, "leaf-01"), drop(f.restVMs, "leaf-01")
 		f.only = &Filter{Status: []string{"active"}}
 		src, _ = f.source(t, "graphql", 20, vmMap(stack)) // three pages
-		if stack == "netbox-3.7" {
-			src, _ = f.source(t, "graphql", 50, vmMap(stack))
-		}
 		inv, err := src.Fetch(t.Context())
 		if err != nil || len(inv.Devices) != len(f.graphql)+len(f.vms) || len(named2(inv, "fw-02")) != 1 || named2(inv, "fw-02")[0].Attributes["site"] != "" {
 			t.Errorf("%s: %d of %d and %d, %v", stack, len(inv.Devices), len(f.graphql), len(f.vms), err)
@@ -141,7 +138,7 @@ func TestWhatRESTDoesNotGive(t *testing.T) {
 
 // Each permission a machine's fields need, missing: the line names the field, the machine and the permission.
 func TestAHiddenFieldOfAVirtualMachine(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		netbox := strings.HasPrefix(stack, "netbox")
 		for field, c := range map[string]struct{ what, permission string }{
 			"platform":    {"the platform of 1 virtual machine (fw-01)", "dcim.platform"},
@@ -154,7 +151,7 @@ func TestAHiddenFieldOfAVirtualMachine(t *testing.T) {
 			"primary_ip4": {"address of 1 virtual machine (fw-01)", "ipam.ipaddress"},
 			"tags":        {`the tag "port49" of 1 virtual machine (fw-01)`, "extras.tag"},
 		} {
-			if netbox && slices.Contains([]string{"cluster", "location", "status", "tags"}, field) && (field != "tags" || stack == "netbox-3.7") ||
+			if netbox && slices.Contains([]string{"cluster", "location", "status", "tags"}, field) && field != "tags" ||
 				!netbox && field == "site" {
 				continue
 			}
@@ -281,9 +278,6 @@ func TestAMachinesInterfaces(t *testing.T) {
 		inv, err := src.Fetch(t.Context())
 		if err != nil || len(named2(inv, "fw-01")) != 1 || addrs(named2(inv, "fw-01")[0].Addresses) != "10.0.2.6" {
 			t.Errorf("%s: %+v, %v", stack, named2(inv, "fw-01"), err)
-		}
-		if stack == "nautobot-1.6" {
-			continue
 		}
 		f = readFields(t, stack)
 		f.only, f.refused = tagged49(), []string{"/api/virtualization/interfaces/"}

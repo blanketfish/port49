@@ -1,0 +1,373 @@
+package port49d
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/blanketfish/port49/internal/daemon/metrics"
+	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
+)
+
+// The write probe's schedule (spec §13, decision 35, the write probe; issue
+// #227). None of it is a setting.
+// writeProbeEvery is the time between scheduled probes. Each is one raft log
+// entry on etcd: 8,640 a day for each port49d. It is a variable only so that
+// a test of the whole process need not wait minutes.
+var writeProbeEvery = 10 * time.Second
+
+const (
+	// writeCloseAfter scheduled probes failed in a row close every listener,
+	// when the failure is not one that closes at once.
+	writeCloseAfter = 5
+	// writeOpenAfter probes accepted in a row open them again.
+	writeOpenAfter = 5
+)
+
+// storesPage is the operator's page on the stores.
+const storesPage = "https://blanketfish.github.io/port49/latest/operate/stores/"
+
+// writeCause is why etcd does not take port49d's writes while it answers reads.
+type writeCause string
+
+const (
+	causeFull    writeCause = "full"    // over its space quota (alarm NOSPACE)
+	causeCorrupt writeCause = "corrupt" // a member reported corruption (alarm CORRUPT)
+	causeRole    writeCause = "role"    // port49d's role may not write
+	causeHanging writeCause = "hanging" // the write got no answer in time
+)
+
+// writeCauseOf is the cause a failed probe's error names.
+func writeCauseOf(err error) writeCause {
+	switch {
+	case errors.Is(err, etcdstore.ErrNoSpace):
+		return causeFull
+	case errors.Is(err, etcdstore.ErrCorrupt):
+		return causeCorrupt
+	case errors.Is(err, etcdstore.ErrRefused):
+		return causeRole
+	}
+	return causeHanging
+}
+
+// atOnce says whether one refused probe is enough to close: the alarm is the
+// whole cluster's and stays until someone mends etcd. A refusal by the roles
+// can be a role being edited, and a timeout one slow moment.
+func (c writeCause) atOnce() bool { return c == causeFull || c == causeCorrupt }
+
+// what says what is wrong and what it costs. timeout is the probe's bound.
+func (c writeCause) what(timeout time.Duration) string {
+	switch c {
+	case causeFull:
+		return "etcd, the session store, is full: it answers reads and refuses writes, so no token login can work."
+	case causeCorrupt:
+		return "etcd, the session store, reports corruption: it refuses every write, so no token login works."
+	case causeRole:
+		return "etcd refuses port49d's writes to the session store: its role may not write there, so token logins fail."
+	}
+	return fmt.Sprintf("etcd, the session store, answers reads and does not finish port49d's writes within %v, "+
+		"so no token login can work.", timeout)
+}
+
+// steps says what to do. etcd's refusal by the roles does not name the key,
+// so the role's line names the command that prints every grant. Corruption
+// gets no steps here: the page has them.
+func (c writeCause) steps() string {
+	switch c {
+	case causeFull:
+		return "Compact and defragment etcd, then run 'etcdctl alarm disarm'."
+	case causeCorrupt:
+		return "Compacting does not help: see " + storesPage + "#etcd-corrupt"
+	case causeRole:
+		return "Give its role the grants 'port49d store-roles' prints."
+	}
+	return "Check that every etcd member is healthy and that its disk keeps up."
+}
+
+// byItself is the promise that nothing more is asked of the operator. It is
+// not made for corruption: a member restored from a snapshot comes under the
+// rules for a restored store.
+func (c writeCause) byItself() string {
+	if c == causeCorrupt {
+		return ""
+	}
+	return " port49d opens again by itself."
+}
+
+const (
+	writesClosed     = "port49d closed its listeners so devices use their local accounts."
+	writesStayClosed = "port49d keeps its listeners closed so devices use their local accounts."
+)
+
+// goneWhy is the store gone a close for c is told as. The run's own lines
+// go on from it with "; closing every listener ...", so it ends on no period.
+func (c writeCause) goneWhy(timeout time.Duration) string {
+	return strings.TrimSuffix(c.what(timeout)+" "+c.steps()+c.byItself(), ".")
+}
+
+// writesRefused is a start's probe that etcd did not accept, with the store
+// answering reads: an outage to the start's wait (it carries
+// store.ErrUnavailable), said in its own words.
+type writesRefused struct {
+	cause   writeCause
+	timeout time.Duration
+	err     error
+}
+
+func (e *writesRefused) Error() string {
+	return fmt.Sprintf("%s %s (%v)", e.cause.what(e.timeout), e.cause.steps(), e.err)
+}
+func (e *writesRefused) Unwrap() error { return e.err }
+
+// writeState is whether etcd takes port49d's writes, owned by `run` beside
+// the failed-check count, so that it outlives a run: the registry is per run,
+// and the run after a close must still read 0 and still know that it may
+// bind only after writeOpenAfter accepted probes.
+type writeState struct {
+	mu     sync.Mutex
+	cause  writeCause // "" while etcd takes writes
+	closed bool       // the listeners are closed for it, or kept closed
+	line   string     // what /readyz answers while closed
+	m      *metrics.Metrics
+}
+
+// bind points the state at a run's registry and gauges it at once. A cause
+// that closed nothing is the last run's and is dropped: one probe that timed
+// out as etcd went dark would otherwise read 0 through the whole outage,
+// beside the health checks' own count, with no watch running to clear it.
+func (s *writeState) bind(m *metrics.Metrics) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.m = m
+	if !s.closed {
+		s.cause = ""
+	}
+	s.gauge()
+}
+
+func (s *writeState) gauge() {
+	if s.m == nil {
+		return
+	}
+	if s.cause == "" {
+		s.m.StoreWritable.Set(1)
+	} else {
+		s.m.StoreWritable.Set(0)
+	}
+}
+
+// failing records a failed scheduled probe that has not closed anything yet.
+func (s *writeState) failing(c writeCause) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cause = c
+	s.gauge()
+}
+
+// close records that the listeners are closed for c.
+func (s *writeState) close(c writeCause, timeout time.Duration) { s.shut(c, timeout, writesClosed) }
+
+// keepClosed records that a start, or a wait to open, found c: the listeners
+// were closed already and stay so.
+func (s *writeState) keepClosed(c writeCause, timeout time.Duration) {
+	s.shut(c, timeout, writesStayClosed)
+}
+
+func (s *writeState) shut(c writeCause, timeout time.Duration, how string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cause, s.closed = c, true
+	s.line = c.what(timeout) + " " + how + " " + c.steps()
+	s.gauge()
+}
+
+// ok records that etcd takes writes: an accepted scheduled probe while the
+// listeners are open, or the last of the probes that open them.
+func (s *writeState) ok() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cause, s.closed, s.line = "", false, ""
+	s.gauge()
+}
+
+// isClosed says whether the listeners are closed for writes.
+func (s *writeState) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closed
+}
+
+// readyLine is what /readyz answers while the listeners are closed for
+// writes, and "" otherwise.
+func (s *writeState) readyLine() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.line
+}
+
+// writeWatch is port49d's write probe on the session store.
+type writeWatch struct {
+	every, timeout        time.Duration
+	closeAfter, openAfter int
+	probe                 func(context.Context) error
+	kicks                 chan struct{} // a login's write was refused: probe at once
+	state                 *writeState
+	out                   io.Writer
+	now                   func() time.Time
+	// ticker is the schedule; a test's is one it moves by hand.
+	ticker func(time.Duration) (<-chan time.Time, func())
+	// readsFailing, when set, says that the store health checks are failing
+	// now. A probe that got no answer then is not counted: an etcd that
+	// answers nothing is the health checks' to close on, at the window
+	// etcd.health sets, and it is not "reads answer and writes hang".
+	readsFailing func() bool
+	// said, when set, is told the line /readyz answers each time the wait to
+	// open finds another cause.
+	said func(line string)
+}
+
+// newWriteWatch is the watch at the fixed schedule, each probe bounded by
+// timeout (call_timeout).
+func newWriteWatch(probe func(context.Context) error, timeout time.Duration, state *writeState, out io.Writer) *writeWatch {
+	return &writeWatch{every: writeProbeEvery, timeout: timeout, closeAfter: writeCloseAfter, openAfter: writeOpenAfter,
+		probe: probe, kicks: make(chan struct{}, 1), state: state, out: out, now: time.Now,
+		ticker: func(d time.Duration) (<-chan time.Time, func()) {
+			t := time.NewTicker(d)
+			return t.C, t.Stop
+		}}
+}
+
+// follow has st's refused writes start a probe. It is given the session
+// store's handle alone: a full directory store returns the same refusal and
+// must not close port49d.
+func (w *writeWatch) follow(st interface{ OnWriteRefused(func(error)) }) {
+	st.OnWriteRefused(func(error) { w.kick() })
+}
+
+// kick asks for one probe at once. It never blocks: while one is already
+// asked for, another adds nothing.
+func (w *writeWatch) kick() {
+	select {
+	case w.kicks <- struct{}{}:
+	default:
+	}
+}
+
+// once is one probe within w.timeout.
+func (w *writeWatch) once(ctx context.Context) error {
+	cctx, cancel := context.WithTimeout(ctx, w.timeout)
+	defer cancel()
+	return w.probe(cctx)
+}
+
+// watch probes every w.every, and at once after a kick, until ctx ends, and
+// tells gone once, a storeGone:
+//
+//   - at once when any probe is refused for space or for corruption;
+//   - when closeAfter scheduled probes in a row failed any other way. A probe
+//     that got no answer while the health checks fail too is passed over: it
+//     neither counts nor starts the count again.
+//
+// A probe made after a kick changes nothing unless it closes at once: a few
+// refused logins while a role is edited would otherwise be five failures
+// within a second. The first failed scheduled probe is said, with the time
+// the listeners will close.
+func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
+	ticks, stop := w.ticker(w.every)
+	defer stop()
+	fails := 0
+	for {
+		scheduled := false
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks:
+			scheduled = true
+		case <-w.kicks:
+		}
+		err := w.once(ctx)
+		if ctx.Err() != nil {
+			return // the run ending is not the store refusing
+		}
+		if err == nil {
+			if scheduled {
+				if fails > 0 {
+					fmt.Fprintln(w.out, "port49d: store: etcd takes port49d's writes again; the listeners stay open")
+				}
+				fails = 0
+				w.state.ok()
+			}
+			continue
+		}
+		cause := writeCauseOf(err)
+		if cause.atOnce() {
+			w.state.close(cause, w.timeout)
+			gone(&storeGone{why: cause.goneWhy(w.timeout)})
+			return
+		}
+		if !scheduled {
+			continue
+		}
+		if cause == causeHanging && w.readsFailing != nil && w.readsFailing() {
+			continue // etcd answers nothing: the health checks' case
+		}
+		fails++
+		if fails >= w.closeAfter {
+			w.state.close(cause, w.timeout)
+			gone(&storeGone{why: cause.goneWhy(w.timeout)})
+			return
+		}
+		w.state.failing(cause)
+		if fails == 1 {
+			at := w.now().Add(time.Duration(w.closeAfter-1) * w.every)
+			fmt.Fprintf(w.out, "port49d: store: %s If the next %d probes fail too, port49d will close its listeners at %s, "+
+				"and open sessions end then. %s (%v)\n", cause.what(w.timeout), w.closeAfter-1, at.UTC().Format(time.RFC3339), cause.steps(), err)
+		}
+	}
+}
+
+// accepted probes every w.every until openAfter probes in a row were
+// accepted, and returns nil then, or ctx's error. A failed probe starts the
+// count again and is said once per run of failures. The state stays closed
+// until the way out, so port49_store_writable reads 0 and /readyz says why
+// for as long as the listeners are closed. It says the wait and its end.
+func (w *writeWatch) accepted(ctx context.Context) error {
+	fmt.Fprintf(w.out, "port49d: store: etcd takes a write again; the listeners open after %d consecutive write "+
+		"probes are accepted, one every %v\n", w.openAfter, w.every)
+	ticks, stop := w.ticker(w.every)
+	defer stop()
+	ok, failing := 0, false
+	for ok < w.openAfter {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticks:
+		}
+		err := w.once(ctx)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err == nil {
+			ok, failing = ok+1, false
+			continue
+		}
+		ok = 0
+		cause := writeCauseOf(err)
+		w.state.keepClosed(cause, w.timeout)
+		if w.said != nil {
+			w.said(w.state.readyLine())
+		}
+		if !failing {
+			fmt.Fprintf(w.out, "port49d: store: %s %s %s counting %d accepted write probes again (%v)\n",
+				cause.what(w.timeout), writesStayClosed, cause.steps(), w.openAfter, err)
+			failing = true
+		}
+	}
+	w.state.ok()
+	fmt.Fprintf(w.out, "port49d: store: %d consecutive write probes were accepted\n", w.openAfter)
+	return nil
+}

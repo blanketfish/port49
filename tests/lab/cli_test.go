@@ -214,6 +214,9 @@ func (l *lab) consoleCLI() (*cliConn, error) {
 	if l.simConsole != nil {
 		return l.simConsole()
 	}
+	if l.p.name == "cisco_xrd" {
+		return l.xrConsole() // XRd has no serial port: its console is the container's terminal (l100_console.go)
+	}
 	nc, err := net.DialTimeout("tcp", l.p.addr+":5000", 15*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("serial console %s:5000: %w", l.p.addr, err)
@@ -341,13 +344,13 @@ func (l *lab) junosCLI(user, password string) (*cliConn, error) {
 		return nil, fmt.Errorf("SSH CLI failed (%v) and the console did not open either: %w", sshErr, err)
 	}
 	c.name += " as root, after SSH as " + user + " failed (" + sshErr.Error() + ")"
-	out, err := c.sendExpect("", 90*time.Second, "login:", junosOpPrompt, "% ")
+	out, err := c.sendExpect("", 90*time.Second, "login:", junosOpPrompt, "% ", junosRootShell)
 	if err != nil {
 		c.Close()
 		return nil, err
 	}
 	if strings.Contains(out, "login:") {
-		if out, err = c.sendExpect("root", 90*time.Second, "% ", junosOpPrompt, "assword"); err != nil {
+		if out, err = c.sendExpect("root", 90*time.Second, "% ", junosRootShell, junosOpPrompt, "assword"); err != nil {
 			c.Close()
 			return nil, err
 		}
@@ -356,11 +359,11 @@ func (l *lab) junosCLI(user, password string) (*cliConn, error) {
 			// on some of them. An empty line answers it; if the device is in a
 			// state where root does have one, the only credential this lab knows
 			// is the break-glass password, so try that before giving up.
-			if out, err = c.sendExpect("", 90*time.Second, "% ", junosOpPrompt, "incorrect", "login:"); err != nil {
+			if out, err = c.sendExpect("", 90*time.Second, "% ", junosRootShell, junosOpPrompt, "incorrect", "login:"); err != nil {
 				c.Close()
 				return nil, err
 			}
-			if !strings.Contains(out, "% ") && !strings.Contains(out, junosOpPrompt) {
+			if !strings.Contains(out, "% ") && !strings.Contains(out, junosRootShell) && !strings.Contains(out, junosOpPrompt) {
 				if _, err = c.sendExpect(breakglassUser, 60*time.Second, "assword"); err != nil {
 					c.Close()
 					return nil, err
@@ -400,6 +403,7 @@ func (l *lab) junosCLI(user, password string) (*cliConn, error) {
 const (
 	junosOpPrompt  = "> "
 	junosCfgPrompt = "# "
+	junosRootShell = ":~ # " // root's shell on 21.4, `root@srx1:~ # `; configuration mode has no space before its #
 	eosCfgPrompt   = "(config)#"
 )
 

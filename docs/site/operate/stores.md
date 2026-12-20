@@ -164,9 +164,13 @@ Alert on [port49_store_health_failures_close](../reference/alerts.md#port49_stor
 on the broker's `/readyz`, because the broker's `/readyz` never shows a store outage.
 
 !!! warning "Some devices refuse break-glass in the first seconds"
-    Before port49d closes its listeners, it answers `ERROR`. IOS XE, IOS XR and Junos with `authentication-order tacplus` alone treat that as final and
-    refuse the local account until the listener closes ([L93](../reference/lab-register.md#l93)). Keep a
-    console way in. See [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+    Before port49d closes its listeners, it answers `ERROR`. IOS XE and Junos with `authentication-order tacplus` alone treat that as final and
+    refuse the local account until the listener closes. Keep a console way in. See
+    [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+
+    IOS XR refuses break-glass too, over SSH ([L93](../reference/lab-register.md#l93)) and
+    [on its console](../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers), until port49d stops listening.
+    The console is no way in there: wait, or stop port49d.
 
 ??? info "When port49d stops asking the store"
     When one kind of request to the store keeps failing, port49d stops sending that kind for a short while,
@@ -184,6 +188,83 @@ on the broker's `/readyz`, because the broker's `/readyz` never shows a store ou
       `outcome="deadline_on_entry"` on `port49_store_calls_total`. The request's time ran out before this call
       began. It does not count toward stopping a kind, so a rising count alone does not mean the store is
       unhealthy.
+
+### When etcd answers reads and takes no writes {#etcd-takes-no-writes}
+
+The checks above only read. etcd can answer every read and still take no write. A token login then fails at its
+write, and a typed password that is no token, break-glass included, is refused with `FAIL`. So port49d also asks
+the session store to write, every 10 seconds, and at once after etcd refused a login's write. The question writes
+nothing. When the answer is no, port49d closes every listener, as it does for a store that is down.
+
+| What is wrong | When port49d closes its listeners | What to do |
+|---|---|---|
+| etcd is full (alarm `NOSPACE`) | At the next question: within about 10 seconds. | Compact and defragment etcd, then run `etcdctl alarm disarm`. |
+| etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
+| port49d's etcd role may not write | After 5 questions in a row were refused: about 50 seconds. | Give the role the grants `port49d store-roles` prints. |
+| Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
+
+- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. For
+  a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
+  refused after a minute, stop every port49d the device uses.
+- **What you see.** port49d says the cause on stderr. `port49d healthcheck --ready` fails with the same sentence,
+  and `port49_store_writable` is 0. The alert
+  [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages on it.
+  For a role or for hanging writes, the first line names the time the listeners will close.
+- **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
+  accepted, about 50 seconds after etcd takes writes again. You do not restart it.
+- **Disarming is not enough.** `etcdctl alarm disarm` without compacting and defragmenting leaves etcd over its
+  quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
+  kilobytes under its quota, it can take small writes for a while: port49d then opens after about 50 seconds and
+  closes again at the next refused write.
+- **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
+  NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
+  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down.
+- **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
+  closes within about 10 seconds. A region with its own session etcd is not affected.
+- **A start.** A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
+  first start ends after `etcd.start_timeout`.
+- **A full directory store** does not close port49d: port49d does not write it.
+
+Each question is one entry in etcd's log: 8,640 a day for each port49d. It adds no revision and no data.
+
+#### etcd reports corruption {#etcd-corrupt}
+
+An etcd member found that its data differs from the other members' and raised the `CORRUPT` alarm. etcd then
+refuses every write on the whole cluster. Compacting does not help.
+
+port49 has no tested repair for this. Follow etcd's own guide for a corrupt member. port49d stays closed until
+etcd takes writes again.
+
+If the repair restores etcd from a snapshot, the rules for a restored session store apply: see
+[backup and restore](backup-and-restore.md) and
+[the session store was restored from a snapshot](troubleshooting/index.md#the-session-store-was-restored-from-a-snapshot).
+
+#### If you run your own etcd {#your-own-etcd}
+
+An etcd that never cleans up its history fills its quota. port49 cannot see from its side whether cleanup is on.
+
+- Turn on auto-compaction. The shipped examples use `auto-compaction-mode: periodic` with
+  `auto-compaction-retention: "10m"`.
+- Set the quota. The shipped examples use `quota-backend-bytes: 8589934592` (8 GiB). etcd's default is 2 GiB.
+- Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
+  80% of the quota, before anything is refused.
+
+### When port49d stays open although a store has trouble {#port49d-stays-open}
+
+At the defaults, port49d closes its listeners when 5 checks in a row fail, or when its token or command requests keep
+failing for 15 seconds. In the cases below it goes on answering, so a device that refuses break-glass while port49d
+answers goes on refusing it. To use break-glass there, stop every port49d in that device's server list. Until you start
+them again, nobody can log in with a token on any device that uses them.
+
+| What is wrong | Why port49d stays open |
+|---|---|
+| etcd fails on and off | Each passing check starts the count again. |
+| etcd is full: it answers reads and refuses writes | It stays open only until port49d's next write question, about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#etcd-takes-no-writes). |
+| port49d's etcd role can't read `meta/witness` | The checks read another key. Every login gets an `ERROR`. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
+| The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
+| You use the memory store | It runs inside port49d: there is no outside store to fail, and no checks. |
+
+This table comes from port49d's code, not from a test.
 
 ## `port49d store-status`
 

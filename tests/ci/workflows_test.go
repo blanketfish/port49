@@ -322,7 +322,7 @@ func TestGoReleaserIsThePinnedBinary(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^release-packages: bin/goreleaser-\$\(GORELEASER_VERSION\)\n\tbin/goreleaser-\$\(GORELEASER_VERSION\) release --clean$`).Match(mk) {
 		t.Error("make release-packages is not the pinned binary's release --clean")
 	}
-	if !regexp.MustCompile(`(?m)^bin/goreleaser-\$\(GORELEASER_VERSION\):\n(.*\n)*?\techo "\$\(GORELEASER_SHA256_LINUX_X64\)  bin/goreleaser.tar.gz" \| sha256sum -c -\n\ttar `).Match(mk) {
+	if !regexp.MustCompile(`(?m)^bin/goreleaser-\$\(GORELEASER_VERSION\):\n(.*\n)*?\techo "\$\(GORELEASER_SHA256_\$\(GORELEASER_ARCH\)\)  bin/goreleaser.tar.gz" \| sha256sum -c -\n\ttar `).Match(mk) {
 		t.Error("the binary is extracted before its sha256 is checked, or not checked")
 	}
 }

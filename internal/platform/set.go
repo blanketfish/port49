@@ -133,6 +133,9 @@ func parseVersion(v string) ([]int, bool) {
 	return out, len(out) > 0
 }
 
+// NewerSet is whether the version to is later than from.
+func NewerSet(from, to string) bool { return compareVersions(from, to) < 0 }
+
 func compareVersions(a, b string) int {
 	x, _ := parseVersion(a)
 	y, _ := parseVersion(b)

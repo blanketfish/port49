@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/decision"
 )
 
 // sshTestBin is the system's OpenSSH, 8.5 or later, or the test is skipped:
@@ -307,11 +309,38 @@ func TestATokenExpiredBeforeThePromptIsNeverSent(t *testing.T) {
 	r.set(agent.Status{}, stale, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "no_grants_matched"})
 	code, out, errb := r.run(t, "leaf1", "--", "show", "version")
 	if code != 255 || len(dev.attempts()) != 0 ||
-		!strings.Contains(errb, "past its expires_at ("+stale.ExpiresAt+"), and a fresh mint answered deny no_grants_matched") ||
+		!strings.Contains(errb, "past its expires_at ("+stale.ExpiresAt+"), and a fresh mint was refused: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)") ||
 		strings.Contains(errb, "port49 explain") {
 		t.Fatalf("code %d attempts %q stderr %q", code, dev.attempts(), errb)
 	}
 	tokenNowhere(t, out, errb)
+}
+
+// "Run port49 ssh again" is said only where a new try can change the answer:
+// the store could not be reached (or the mint failed), not for a refusal that
+// the next try meets again. The advice and "ask whoever manages the policy"
+// must never stand side by side.
+func TestRunItAgainIsSaidOnlyWhereANewTryCanHelp(t *testing.T) {
+	for _, e := range decision.PersonSaysTable() {
+		t.Run(string(e.Reason), func(t *testing.T) {
+			dev := startDeviceSSH(t, []string{"keyboard-interactive"}, "LOGINTOKEN", 0)
+			stale := sshPermit
+			stale.ExpiresAt = time.Now().Add(-time.Second).UTC().Format(time.RFC3339)
+			r := newSSHRig(t, dev, stale, 0, dev.key)
+			r.set(agent.Status{}, stale, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: string(e.Reason)})
+			code, _, errb := r.run(t, "leaf1", "--", "show", "version")
+			again := strings.Contains(errb, "Run `port49 ssh leaf1` again")
+			want := e.Reason == decision.StoreUnavailable
+			if code != 255 || len(dev.attempts()) != 0 || again != want || !strings.Contains(errb, e.Says) {
+				t.Fatalf("code %d attempts %q again %v want %v stderr %q", code, dev.attempts(), again, want, errb)
+			}
+		})
+	}
+	t.Run("a mint that failed", func(t *testing.T) {
+		if !newTryCanHelp(api.MintItem{}, errors.New("broker down")) {
+			t.Fatal("a failed mint says a new try cannot help")
+		}
+	})
 }
 
 // An OpenSSH older than 8.5 is refused before a mint: 8.4p1's

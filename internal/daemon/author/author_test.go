@@ -1080,6 +1080,23 @@ func TestAVariantIsAuthorizedAsItsBase(t *testing.T) {
 	}
 }
 
+// A platform the policy defines from nothing accepts shell alone, whatever keys
+// it copies, so Junos under such a name gets no session. `port49 policy test`
+// says so (policy.JunosLoginsRefused).
+func TestAPlatformOfItsOwnRefusesJunos(t *testing.T) {
+	h, log := setupOn(t, platform.Defaults())
+	own := authen.Peer{NAS: "leaf-01", NASAddr: "10.0.0.1", Platform: "junos_old", WirePlatform: "junos_old"}
+	if resp := h.Handle(context.Background(), own, req("alice", "", "service=junos-exec")); resp.Status != wire.AuthorStatusFail {
+		t.Fatalf("junos-exec: %+v", resp)
+	}
+	if r := lastRecord(t, log); r["reason"] != "service_unsupported" {
+		t.Fatalf("%v", r)
+	}
+	if resp := h.Handle(context.Background(), own, req("alice", "", "service=shell")); resp.Status != wire.AuthorStatusPassAdd {
+		t.Fatalf("shell: %+v", resp)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // The session ceiling: the warning, the grace window, the blob's lifetime
 // (spec §5.6; decision 33; plan 7b).

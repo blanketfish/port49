@@ -658,12 +658,22 @@ func TestPlatformExportClasses(t *testing.T) {
 		t.Fatalf("1.0.0: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
+	errb.Reset()
 	if code := run([]string{"platform", "export", "--classes", "--config", cfg, "juniper_junos"}, &out, &errb); code != 0 ||
-		!strings.Contains(out.String(), "platform set 1.4.0") ||
+		!strings.Contains(errb.String(), "platform set 1.4.0") ||
 		!strings.Contains(out.String(), "delete system login class p49-remote\n"+
 			"set system login class p49-remote idle-timeout 480\n") ||
 		!strings.Contains(out.String(), "set system login user remote class p49-remote\n") {
 		t.Fatalf("1.4.0: code %d\n%s%s", code, out.String(), errb.String())
+	}
+	// Junos answers `unknown command: #` to a comment, so what goes to the device holds none.
+	for _, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		if !strings.HasPrefix(line, "set system ") && !strings.HasPrefix(line, "delete system ") {
+			t.Errorf("stdout holds a line Junos doesn't take: %q", line)
+		}
+	}
+	if n := strings.Count(errb.String(), "\n"); n != 1 {
+		t.Errorf("the explanation is %d lines, want 1:\n%s", n, errb.String())
 	}
 	// Each level's template, where the delivery is one, is a replace too.
 	if d, _ := platform.DialectFor("juniper_junos"); d.BitDelivery == platform.BitDeliveryLocalUserName &&
@@ -713,7 +723,7 @@ func TestExportClassesCommentsARedactedLine(t *testing.T) {
 	for _, want := range []string{"\nset system tacplus-options strict-authorization\n",
 		"\n# set system tacplus-server 10.0.0.1 secret <set this yourself: redacted>\n",
 		"\n# set system tacplus-server 10.0.0.2 secret-file x\n"} {
-		if !strings.Contains(out.String(), want) {
+		if !strings.Contains("\n"+out.String(), want) {
 			t.Errorf("want %q in\n%s", want, out.String())
 		}
 	}
@@ -1130,7 +1140,7 @@ func TestExportSaysEachClassAge(t *testing.T) {
 		"juniper_junos"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d\n%s", code, errb.String())
 	}
-	header := strings.SplitN(out.String(), "\n", 2)[0]
+	header := errb.String()
 	for _, want := range []string{"p49-remote 1h0m0s (least ceiling landing in it)",
 		"Every juniper_junos session lands in p49-remote, so this is the least ceiling of any role on any " +
 			"juniper_junos device"} {
@@ -1154,8 +1164,8 @@ func TestExportSaysEachClassAge(t *testing.T) {
 		"juniper_junos"}, &out, &errb); code != 0 {
 		t.Fatalf("never: code %d\n%s", code, errb.String())
 	}
-	if !strings.Contains(out.String(), "p49-remote never") || strings.Contains(out.String(), "p49-remote idle-timeout") {
-		t.Errorf("never:\n%s", out.String())
+	if !strings.Contains(errb.String(), "p49-remote never") || strings.Contains(out.String(), "p49-remote idle-timeout") {
+		t.Errorf("never:\n%s%s", errb.String(), out.String())
 	}
 }
 
@@ -1168,7 +1178,7 @@ func TestExportWithoutAPolicySaysNoPolicyWasRead(t *testing.T) {
 	if code := run([]string{"platform", "export", "--classes", "--config", cfg, "juniper_junos"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d\n%s", code, errb.String())
 	}
-	header := strings.SplitN(out.String(), "\n", 2)[0]
+	header := errb.String()
 	for _, want := range []string{"No policy was read", "every class carries the default",
 		"p49-remote 8h0m0s", "holds each class to the policy's roles", "rerun with --policy"} {
 		if !strings.Contains(header, want) {

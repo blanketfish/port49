@@ -227,14 +227,13 @@ func goneID(kind string, i int) string {
 
 var listHead = regexp.MustCompile(`^\{\s*[a-z_]+\s*(\([^)]*\))?`)
 
-// oneDevice is list, a query for the device list, as the query for one device by its id.
-func (r *recorder) oneDevice(kind, list string) read {
-	id, _ := r.lookup("device.id")
+// byID is list, a query for a list, as the query called name for its one object with id, under the product's field for one.
+func byID(kind, name, field string, id any, list string) read {
 	arg := fmt.Sprintf("%q", fmt.Sprint(id))
 	if kind == "netbox" {
 		arg = fmt.Sprint(id)
 	}
-	return read{name: "device_by_id", query: listHead.ReplaceAllString(list, "{ device(id: "+arg+")")}
+	return read{name: name, query: listHead.ReplaceAllString(list, "{ "+field+"(id: "+arg+")")}
 }
 
 // countRead begins the name of each count, whose answer may well be 0 or a refusal.
@@ -286,18 +285,8 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	if _, errs := listed(last.Body); last.Status != 200 || errs != nil {
 		problems = append(problems, "GraphQL devices was refused in every form")
 	}
-	reads := append([]read{{name: "devices", query: sent.Query}, r.oneDevice(kind, sent.Query)}, limitsPaths(kind)...)
-	ask := func(rd read, auth string) exchange {
-		if rd.query != "" {
-			x, _ := r.callAs(rd.name, "POST", gqlPath, map[string]any{"query": rd.query}, auth, nil)
-			return x
-		}
-		r.mayDrop = rd.name == fiftyIDs
-		x, _ := r.callAs(rd.name, "GET", rd.path, nil, auth, nil)
-		r.mayDrop = false
-		return x
-	}
-
+	id, _ := r.lookup("device.id")
+	reads := append([]read{{name: "devices", query: sent.Query}, byID(kind, "device_by_id", "device", id, sent.Query)}, limitsPaths(kind)...)
 	// As the superuser alone: whether a release takes the filter doesn't depend on the token.
 	var vmAnswers []exchange
 	for _, path := range vmCounts(kind) {
@@ -311,7 +300,7 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 			if strings.HasPrefix(rd.name, countRead) {
 				continue
 			}
-			x := ask(rd, auth)
+			x := r.once(gqlPath, rd, auth)
 			if x.Status == 200 && rd.query == "" && rd.name != "status" {
 				problems = append(problems, fmt.Sprintf("%s answered a wrong token with 200", rd.path))
 			}
@@ -320,12 +309,38 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	}
 	r.write("wrong-token.json", wrong)
 
+	var types []string
+	for _, t := range fieldsPermissions(kind) {
+		if !strings.HasPrefix(t, "virtualization.") || t == "virtualization.vminterface" {
+			types = append(types, t)
+		}
+	}
+	recorded, more := r.limited(gqlPath, reads, types, limitCases(kind))
+	r.write("limits.json", recorded)
+	return append(problems, more...)
+}
+
+// once sends rd with auth, one time and without following a next.
+func (r *recorder) once(gqlPath string, rd read, auth string) exchange {
+	if rd.query != "" {
+		x, _ := r.callAs(rd.name, "POST", gqlPath, map[string]any{"query": rd.query}, auth, nil)
+		return x
+	}
+	r.mayDrop = rd.name == fiftyIDs
+	x, _ := r.callAs(rd.name, "GET", rd.path, nil, auth, nil)
+	r.mayDrop = false
+	return x
+}
+
+// limited makes the view-only user and gives what each of reads answers it: with a permission to view every one of types, with each
+// of limits in turn, and with none.
+func (r *recorder) limited(gqlPath string, reads []read, types []string, limits []limit) (recorded map[string]any, problems []string) {
 	user, auth, calls := r.viewOnly()
 	every := map[string]json.RawMessage{}
 	measure := func(name string, changes []int) limitCase {
 		c := limitCase{Case: name, Changes: changes}
 		for _, rd := range reads {
-			x := ask(rd, auth)
+			x := r.once(gqlPath, rd, auth)
 			a := limitAnswer{Read: rd.name, Path: x.Path, Status: x.Status, Body: x.Body}
 			a.Count, _ = listed(x.Body)
 			if want, ok := every[rd.name]; ok {
@@ -342,23 +357,17 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 	// Measured before any permission is granted, so there is nothing yet to compare it with.
 	none := measure("no permission", nil)
 
-	var types []string
-	for _, t := range fieldsPermissions(kind) {
-		if !strings.HasPrefix(t, "virtualization.") || t == "virtualization.vminterface" {
-			types = append(types, t)
-		}
-	}
 	have, made, refused := r.grant(types, user)
-	calls, problems = append(calls, made...), append(problems, refused...)
+	calls, problems = append(calls, made...), refused
 	all := measure("every permission", nil)
 	for _, a := range all.Answers {
 		every[a.Read] = a.Body
-		if !strings.HasPrefix(a.Read, countRead) && a.Read != fiftyIDs && (a.Status != 200 || a.Count == 0 && !strings.HasSuffix(a.Read, "_by_id")) {
+		if !strings.HasPrefix(a.Read, countRead) && a.Read != fiftyIDs && !strings.HasSuffix(a.Read, "_gone_by_id") && (a.Status != 200 || a.Count == 0 && !strings.HasSuffix(a.Read, "_by_id")) {
 			problems = append(problems, fmt.Sprintf("with every permission %s answered %d with %d object(s)", a.Read, a.Status, a.Count))
 		}
 	}
 	cases := []limitCase{all}
-	for _, l := range limitCases(kind) {
+	for _, l := range limits {
 		var changed []granted
 		var changes []int
 		for _, p := range have {
@@ -390,6 +399,5 @@ func (r *recorder) limits(gqlPath string) (problems []string) {
 			problems = append(problems, a.Read+" differs between the first run with every permission and the last")
 		}
 	}
-	r.write("limits.json", map[string]any{"calls": calls, "cases": append(cases, again, none)})
-	return problems
+	return map[string]any{"calls": calls, "cases": append(cases, again, none)}, problems
 }

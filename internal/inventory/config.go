@@ -581,7 +581,7 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 		}
 	}
 	if c.Profile != "" && !sot.KnownProfile(s.Type, c.Profile) {
-		return fail("profile must be one of %s", strings.Join(sot.ProfilesOf(s.Type), ", "))
+		return fail("profile must be %s, or left out", strings.Join(sot.ProfilesOf(s.Type), " or "))
 	}
 	switch c.API {
 	case "":

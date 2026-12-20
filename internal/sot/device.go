@@ -66,8 +66,8 @@ func (m Mapping) mapOf(p Profile) map[string]string {
 }
 
 // check says what m asks of p that p does not give over api, before
-// anything is read: a path the profile does not record, one it gives over
-// GraphQL only, or interfaces over REST.
+// anything is read: a path the profile does not record, one that only
+// GraphQL gives of a virtual machine, or interfaces over REST.
 func (m Mapping) check(p Profile, api string) error {
 	if api == "rest" && m.needsInterfaces() {
 		return fmt.Errorf("addresses names interfaces, which REST does not give in the device list (L27): use api: " +
@@ -85,12 +85,9 @@ func (m Mapping) check(p Profile, api string) error {
 				strings.Join(p.paths(), ", "))
 		}
 		if f.over(api) == nil {
-			if p.machines {
-				return fmt.Errorf("map.%s: %s is not read over REST for virtual machines on profile %s; read GraphQL, or map "+
-					"location_type.<type>", attr, path, p.Name)
-			}
-			return fmt.Errorf("map.%s: %s is not read over REST on profile %s; read GraphQL, or map another path",
-				attr, path, p.Name)
+			// Only a virtual machine has such a field (Profile.virtualMachines).
+			return fmt.Errorf("map.%s: %s is not read over REST for %s on profile %s; read GraphQL, or map "+
+				"location_type.<type>", attr, path, p.kind().many, p.Name)
 		}
 	}
 	return nil

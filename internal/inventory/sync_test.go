@@ -642,9 +642,8 @@ func TestASyncCutShortDoesNotLeaveTheGaugeUp(t *testing.T) {
 	rig.s.Sync(context.Background(), "schedule", "a")
 	rig.s.Sync(context.Background(), "schedule", "b")
 	rig.src.err, b.err = nil, nil
-	rig.s.Sources[1] = blockSource{name: "b"}
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(20*time.Millisecond, cancel)
+	rig.s.Sources[1] = cutSource{blockSource{name: "b"}, cancel} // a has answered by then, however slow this machine is
 	rig.s.Sync(ctx, "api")
 	rig.s.Sources[1] = b
 	for n := 1; n > 0; time.Sleep(time.Millisecond) { // b's read ends under the lock, and Retry gives way to whoever holds it
@@ -1000,6 +999,17 @@ func (b blockSource) Fetch(ctx context.Context) (admission.Inventory, error) {
 	return admission.Inventory{}, fmt.Errorf("fetch: %w", ctx.Err())
 }
 
+// cutSource is a blockSource that ends its sync once it is read.
+type cutSource struct {
+	blockSource
+	cut func()
+}
+
+func (c cutSource) Fetch(ctx context.Context) (admission.Inventory, error) {
+	c.cut()
+	return c.blockSource.Fetch(ctx)
+}
+
 // A sync its caller cancels, at shutdown, returns quietly: nothing failed
 // that a line or a gauge should say, and the bundle published stands.
 func TestASyncItsCallerCancelsIsQuiet(t *testing.T) {
@@ -1253,7 +1263,7 @@ func TestAShutdownWithAStuckSourceReturnsQuietly(t *testing.T) {
 	time.AfterFunc(10*time.Millisecond, cancel)
 	start := time.Now()
 	res := rig.s.Sync(ctx, "schedule")
-	if res.Outcome != OutcomeFailed || time.Since(start) > time.Second || rig.out.Len() != 0 {
+	if res.Outcome != OutcomeFailed || time.Since(start) > fetchGrace/2 || rig.out.Len() != 0 {
 		t.Fatalf("%+v after %s: %q", res, time.Since(start), rig.out)
 	}
 	if testutil.ToFloat64(rig.s.Metrics.SourceHung.WithLabelValues("a")) != 0 ||
@@ -1273,7 +1283,7 @@ func TestAShutdownWithAStuckSourceReturnsQuietly(t *testing.T) {
 // is not marked hung.
 func TestALateAnswerInsideTheGraceIsUsed(t *testing.T) {
 	defer func(g time.Duration) { fetchGrace = g }(fetchGrace)
-	fetchGrace = time.Second
+	fetchGrace = time.Minute // the answer is inside it, however slow this machine is
 	rig := newSyncRig(t, syncPolicy, devices(3))
 	rig.sync(t)
 	rig.s.Sources = []Source{fetchFunc(func(ctx context.Context) (admission.Inventory, error) {

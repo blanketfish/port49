@@ -22,8 +22,8 @@ aaa group server tacacs+ port49
   source-interface <SOURCE_INTERFACE>
 aaa authentication login default group port49 local
 aaa authorization commands default group port49 local
-aaa authorization config-commands default group port49 local
 aaa accounting default group port49
+aaa authorization config-commands default group port49 local
 ```
 
 Over TLS, the lines that differ:
@@ -35,6 +35,60 @@ tacacs-server host <PORT49_1> tls client-trustpoint <CERT_ID>
 ```
 
 There is no `deadtime` line, on purpose: see the traps below.
+
+## Pasting the file
+
+Paste the file in the order it has. `aaa accounting default group port49` comes **before** `aaa authorization config-commands ...`. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (`context_missing`), and the switch is left without accounting. The only sign is that one error line.
+
+With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)).
+
+After the paste, check that the line is there:
+
+```text
+show running-config aaa
+```
+
+It must show `aaa accounting default group port49`.
+
+What to expect after the last line:
+
+- `end` does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at `(config)#`. That is expected. It doesn't mean the paste failed.
+- Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
+- If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.
+- On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user `admin` and no address. Don't count them as changes of yours.
+
+The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
+
+### You pasted the file before the order changed
+
+Your switch may lack `aaa accounting default group port49`. port49 still decided every command and logged each decision; what is missing are the switch's own accounting records. The line is there if you pasted with port49d stopped, or before the switch was in the inventory.
+
+1. Search your configuration backups for switches that have `aaa authorization config-commands default group port49 local` and not `aaa accounting default group port49`. On one switch: `show running-config aaa`.
+2. Log in over SSH as a port49 user who may configure the switch. Break-glass is refused while port49d is healthy. If you have no such user, stop every port49d the switch uses and log in with break-glass.
+3. Type `configure terminal`, `aaa accounting default group port49`, `end`, `copy running-config startup-config`.
+4. Check with `show running-config aaa`.
+
+The new order changes nothing on a switch that already has the line. What was measured is a port49 user pasting the whole file again; the one line alone was not typed by itself.
+
+### Break-glass on the console
+
+At 3am:
+
+- port49d is up but nobody can get a token (identity provider down, wrong policy): break-glass is refused over SSH and on the console. Stop every port49d the switch uses, or take the switch out of the inventory.
+- port49d can't reach its store (`ERROR`): use the console. Login and commands work there; over SSH only the login does.
+- port49d stopped: both work.
+
+The file sets no list of its own for the console, so the console follows `aaa authentication login default`. Measured on 10.6(2)F and 10.4(2)F ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)):
+
+| port49d | Break-glass on the console |
+|---|---|
+| Answers, store healthy | Refused, from the moment the login list is in. port49 sees it as a `redeem` record with no address and port 3000 |
+| Answers `ERROR` | Login and commands work |
+| Stopped | Login and commands work |
+
+With the shipped file, break-glass on the console typed `show version` with port49d answering `ERROR` and with port49d stopped, and it was accepted, on both versions. `configure`, a change and its undo, `end` and `copy running-config startup-config` were accepted there too, but the lab typed them only with the console list described below in the file. Over SSH with `ERROR`, the login works. Once the file's `commands` authorization is in, `show version` is refused there; with only the login list in, it was accepted.
+
+Don't count on a console list of your own. The lab put `aaa authentication login console local` into the file after the login list. The switch accepted it, and went on asking port49 for the console: it refused break-glass there while port49d was healthy, on both versions. The shipped file does not have this line. A port49 user's token on the console logged in and the commands above were accepted, with that line in the file.
 
 ## What the lab measured
 

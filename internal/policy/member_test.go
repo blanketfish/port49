@@ -277,6 +277,41 @@ func TestComposingNeverRaisesTheEnableCeiling(t *testing.T) {
 	}
 }
 
+// The grants are asked before the username: with none on the device the answer
+// is the one an unknown device gets, so it names no device (design §17). With
+// one, the missing username is the answer whatever state the device is in, so
+// a refresh revokes a refused person's session on a quarantined device too.
+func TestAMemberWithNoUsernameIsJudgedAfterTheGrants(t *testing.T) {
+	p := memberPolicy(t, DirectoryOn)
+	m := Member{Principal: "user:bob@corp.example.com", Directory: true, GroupDNs: []string{"CN=netops-oncall,OU=G,DC=corp"}}
+	if _, err := p.ResolveMember(m, device(t, p, "spine-01"), now); !errors.Is(err, ErrNoGrants) {
+		t.Errorf("no grant selects spine-01: %v, want ErrNoGrants", err)
+	}
+	if _, err := p.ResolveMember(m, device(t, p, "leaf-01"), now); !errors.Is(err, ErrNoUsername) {
+		t.Errorf("a grant selects leaf-01: %v, want ErrNoUsername", err)
+	}
+	// A platform that does not define @loopback quarantines its devices.
+	q, err := loadText(t, strings.NewReplacer(`permit: ["show **"]}`, `permit: ["show **"], deny: [interface @loopback]}`,
+		`match: {role: leaf}}`, `match: {role: leaf}, on_missing: exclude}`).Replace(memberYAML), DirectoryOn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.GroupNames = []string{"netops-ro"}
+	asked := 0
+	for _, d := range q.Devices() {
+		if _, bad := q.Quarantined(d.Name, now); !bad {
+			continue
+		}
+		asked++
+		if _, err := q.ResolveMember(m, d, now); !errors.Is(err, ErrNoUsername) {
+			t.Errorf("%s is quarantined: %v, want ErrNoUsername", d.Name, err)
+		}
+	}
+	if asked == 0 {
+		t.Fatal("no device is quarantined, so nothing was asked")
+	}
+}
+
 // The directory gives the username: an empty one is refused, never filled in
 // from a declared name; replay, which has no directory, may.
 func TestADirectoryMemberWithNoUsernameIsRefused(t *testing.T) {

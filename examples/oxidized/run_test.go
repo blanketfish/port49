@@ -22,6 +22,7 @@ type fakeOxidized struct {
 	mu    sync.Mutex
 	calls []string
 	fail  map[string]bool // "METHOD /path" answered 500
+	delay time.Duration   // every answer waits this long
 }
 
 func (f *fakeOxidized) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -30,6 +31,7 @@ func (f *fakeOxidized) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.calls = append(f.calls, key)
 	failed := f.fail[key]
 	f.mu.Unlock()
+	time.Sleep(f.delay)
 	if failed {
 		http.Error(w, "no", http.StatusInternalServerError)
 		return
@@ -66,7 +68,12 @@ type scenario struct {
 	sshBin    string // OXIDIZED_SSH, when set (the fake otherwise)
 	khPath    string // OXIDIZED_KNOWN_HOSTS, when set
 	tsv2      string // what the fake port49 writes from its second call on, when set
-	res       *sshResult
+	script    string // the script to run, when it is not the example's own
+	models    string // OXIDIZED_MODELS, when set
+	// stderrGone: the reader of stderr goes away after the first line, and Oxidized answers 300 ms late, so that what the script says
+	// last is said to nobody
+	stderrGone bool
+	res        *sshResult
 }
 
 // sshResult is what the fake ssh and known_hosts held after a run.
@@ -181,13 +188,16 @@ exit 255
 		t.Fatal(err)
 	}
 	f := &fakeOxidized{fail: c.fail}
+	if c.stderrGone {
+		f.delay = 300 * time.Millisecond
+	}
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	fakeWrite := "0"
 	if write {
 		fakeWrite = "1"
 	}
-	cmd := exec.Command("bash", "port49-oxidized-run")
+	cmd := exec.Command("bash", firstNonEmpty(c.script, "port49-oxidized-run"))
 	cmd.Env = append(os.Environ(), "PORT49_BIN="+fake, "PORT49_BROKER=https://broker.example:8443",
 		"PORT49_BROKER_CA=/ca.pem", "PORT49_CERT=/w.pem", "PORT49_KEY=/w-key.pem", "OXIDIZED_NODES="+nodes,
 		"OXIDIZED_ROUTER_DB="+db, "OXIDIZED_REST="+srv.URL, "FAKE_TSV="+tsv, "FAKE_EXIT="+strconv.Itoa(exit),
@@ -195,6 +205,9 @@ exit 255
 		"OXIDIZED_KNOWN_HOSTS="+firstNonEmpty(c.khPath, khPath), "FAKE_TSV2="+c.tsv2, "FAKE_SSH_LOG="+sshLog, "FAKE_ORDER="+filepath.Join(dir, "order"), "FAKE_CONC="+conc, "FAKE_SSH_SLEEP="+c.sshSleep, "FAKE_KEY="+keyFields, "FAKE_SSH_SAVE="+map[bool]string{true: "0", false: "1"}[c.sshNoSave])
 	if c.scope != "" {
 		cmd.Env = append(cmd.Env, "PORT49_SCOPE="+c.scope)
+	}
+	if c.models != "" {
+		cmd.Env = append(cmd.Env, "OXIDIZED_MODELS="+c.models)
 	}
 	if c.jobs > 0 {
 		cmd.Env = append(cmd.Env, "OXIDIZED_HOSTKEY_JOBS="+strconv.Itoa(c.jobs))
@@ -204,6 +217,23 @@ exit 255
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
+	if c.stderrGone {
+		pr, pw, perr := os.Pipe()
+		if perr != nil {
+			t.Fatal(perr)
+		}
+		cmd.Stderr = pw
+		go func() {
+			buf := make([]byte, 1)
+			for {
+				if _, err := pr.Read(buf); err != nil || buf[0] == '\n' {
+					break // the first line, whole, and then nobody reads
+				}
+			}
+			_ = pr.Close()
+		}()
+		defer pw.Close()
+	}
 	err := cmd.Run()
 	code := 0
 	if ee, ok := err.(*exec.ExitError); ok {
@@ -256,14 +286,120 @@ func TestTheRunWritesRouterDBAndQueuesEachNode(t *testing.T) {
 	if fi, err := os.Stat(db); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("router.db mode: %v %v", fi, err)
 	}
-	if !strings.Contains(stderr, "fw7: platform paloalto_panos has no Oxidized model in this script; skipped") {
+	if !strings.Contains(stderr, "fw7 is NOT backed up: this script has no Oxidized model for platform paloalto_panos. Add paloalto_panos=<model> to OXIDIZED_MODELS") {
 		t.Fatalf("stderr %s", stderr)
+	}
+	if lines := strings.Split(strings.TrimSpace(stderr), "\n"); lines[len(lines)-1] != skippedLine {
+		t.Fatalf("the last line is %q", lines[len(lines)-1])
 	}
 	if strings.Join(calls, ",") != "GET /reload,PUT /node/next/leaf1,PUT /node/next/vjunos1" {
 		t.Fatalf("calls %v", calls)
 	}
 	if strings.Contains(stderr, "TOKEN") {
 		t.Fatalf("a token on stderr: %s", stderr)
+	}
+}
+
+const skippedLine = "port49-oxidized-run: 1 device(s) skipped and NOT backed up (no Oxidized model, or an unsafe name): see the lines above. Other lines may name more"
+
+const ownPlatform = "mx1\t10.0.0.21\tjunos_trial\tsvc-oxidized\tTOKENMX1\t2026-10-08T03:00:00Z\n"
+
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return lines[len(lines)-1]
+}
+
+// A device on a platform of one's own is skipped, and the run says that it is not backed up, what to add, and how many.
+func TestAPlatformOfOnesOwnIsSaidToBeUnbackedUp(t *testing.T) {
+	code, stderr, calls, _ := run(t, ownPlatform, 0, "")
+	if code != 1 || len(calls) != 0 ||
+		!strings.Contains(stderr, "mx1 is NOT backed up: this script has no Oxidized model for platform junos_trial. Add junos_trial=<model> to OXIDIZED_MODELS") ||
+		lastLine(stderr) != skippedLine {
+		t.Fatalf("exit %d calls %v stderr %s", code, calls, stderr)
+	}
+}
+
+// README 5b: OXIDIZED_MODELS adds the platform, with entries split by spaces, commas or lines, and an entry may replace a built-in.
+func TestOxidizedModelsBacksUpAPlatformOfOnesOwn(t *testing.T) {
+	code, stderr, calls, db := runCase(t, scenario{tsv: ownPlatform, models: "junos_trial=junos"})
+	raw, _ := os.ReadFile(db)
+	if code != 0 || string(raw) != "mx1\t10.0.0.21\tjunos\tsvc-oxidized\tTOKENMX1\n" || strings.Join(calls, ",") != "GET /reload,PUT /node/next/mx1" ||
+		strings.Contains(stderr, "NOT backed up") {
+		t.Fatalf("exit %d router.db %q calls %v stderr %s", code, raw, calls, stderr)
+	}
+	two := ownPlatform + "mx2\t10.0.0.22\tsrx_trial\tsvc-oxidized\tTOKENMX2\t2026-10-08T03:00:00Z\n" +
+		"j3\t10.0.0.23\tjuniper_junos\tsvc-oxidized\tTOKENJ3\t2026-10-08T03:00:00Z\n"
+	for _, models := range []string{"junos_trial=junos srx_trial=junos", "junos_trial=junos,srx_trial=junos", "  junos_trial=junos\n\tsrx_trial=junos,\n", "juniper_junos=junos_x junos_trial=junos,srx_trial=junos"} {
+		code, stderr, _, db := runCase(t, scenario{tsv: two, models: models})
+		raw, _ := os.ReadFile(db)
+		third := "junos"
+		if strings.HasPrefix(models, "juniper_junos") {
+			third = "junos_x" // an entry on top of a built-in replaces it
+		}
+		want := "mx1\t10.0.0.21\tjunos\tsvc-oxidized\tTOKENMX1\nmx2\t10.0.0.22\tjunos\tsvc-oxidized\tTOKENMX2\nj3\t10.0.0.23\t" + third + "\tsvc-oxidized\tTOKENJ3\n"
+		if code != 0 || string(raw) != want {
+			t.Errorf("%q: exit %d router.db %q stderr %s", models, code, raw, stderr)
+		}
+	}
+}
+
+// A malformed entry stops the run before anything is minted or touched. The message gives its position and the form to write, and
+// never the entry's own text: whatever someone pasted there stays out of the mail.
+func TestAMalformedModelsEntryStopsTheRunBeforeAnythingIsMinted(t *testing.T) {
+	long := strings.Repeat("ab12", 20)
+	for _, models := range []string{"hunter2", "=zzmodel", "zzplat=", "a=b=c", "junos_trial=ju/nos", "x=TOKENSECRETVALUE;", long, "junos_trial=junos secret99"} {
+		var res sshResult
+		code, stderr, calls, db := runCase(t, scenario{tsv: ownPlatform, models: models, oldDB: "old\tdb\n", res: &res})
+		raw, _ := os.ReadFile(db)
+		if code != 2 || len(calls) != 0 || len(res.order) != 0 || string(raw) != "old\tdb\n" ||
+			!strings.Contains(stderr, "OXIDIZED_MODELS has a malformed entry: entry ") || !strings.Contains(stderr, "write platform=model, for example junos_trial=junos") ||
+			!strings.Contains(stderr, "nothing was minted") {
+			t.Errorf("%q: exit %d minted %v calls %v router.db %q stderr %s", models, code, res.order, calls, raw, stderr)
+		}
+		for _, e := range strings.Fields(strings.ReplaceAll(models, ",", " ")) {
+			if e != "junos_trial=junos" && strings.Contains(stderr, e) {
+				t.Errorf("%q: the entry %q is in the message: %s", models, e, stderr)
+			}
+		}
+	}
+	_, stderr, _, _ := runCase(t, scenario{tsv: ownPlatform, models: "junos_trial=junos secret99"})
+	if !strings.Contains(stderr, "entry 2 of 2") {
+		t.Errorf("the position is not given: %s", stderr)
+	}
+}
+
+// The count is given only when the run reached its end: a refused reload means nothing was backed up, and a number would read as the total.
+func TestAFailedRunGivesNoCount(t *testing.T) {
+	code, stderr, _, _ := runCase(t, scenario{tsv: leafAndJunos + "fw7\t10.0.0.77\tpaloalto_panos\tsvc-oxidized\tTOKENFW7\t2026-10-08T03:00:00Z\n",
+		fail: map[string]bool{"GET /reload": true}})
+	if code != 75 || strings.Contains(stderr, "device(s) skipped") ||
+		lastLine(stderr) != "port49-oxidized-run: the run did not finish, so no count is given: the lines above say which devices were skipped and NOT backed up" {
+		t.Fatalf("exit %d stderr %s", code, stderr)
+	}
+}
+
+// If nobody reads stderr any more (cron's mail is gone, the terminal closed), the files that hold tokens are still deleted: the
+// trap deletes before it says anything.
+func TestNoTokenFileIsLeftWhenStderrIsGone(t *testing.T) {
+	_, _, _, db := runCase(t, scenario{tsv: minted, stderrGone: true, seed: []string{"10.0.0.11", "10.0.0.21"}})
+	entries, err := os.ReadDir(filepath.Dir(db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "router.db.") && e.Name() != "router.db.lock" {
+			t.Errorf("a file was left beside router.db: %s", e.Name())
+		}
+	}
+}
+
+// Nothing the run prints holds a token, whatever the platforms and entries are.
+func TestNoTokenIsEverPrintedWithModelsSet(t *testing.T) {
+	for _, models := range []string{"", "junos_trial=junos", "junos_trial", "x=y=z"} {
+		_, stderr, _, _ := runCase(t, scenario{tsv: minted + ownPlatform, models: models})
+		if strings.Contains(stderr, "TOKEN") {
+			t.Errorf("%q: a token on stderr: %s", models, stderr)
+		}
 	}
 }
 
@@ -333,6 +469,7 @@ func TestANodeNameOutsideTheSafeSetIsSkipped(t *testing.T) {
 		"leaf1\t10.0.0.11\tarista_eos\tsvc-oxidized\tTOKENLEAF1\t2026-10-08T03:00:00Z\n", 0, "")
 	if code != 1 || strings.Join(calls, ",") != "GET /reload,PUT /node/next/leaf1" ||
 		!strings.Contains(stderr, "core/sw#1: a node name outside A-Z a-z 0-9 . _ - is never put in a REST path; skipped") ||
+		lastLine(stderr) != skippedLine ||
 		strings.Contains(stderr, "TOKEN") {
 		t.Fatalf("exit %d calls %v stderr %s", code, calls, stderr)
 	}

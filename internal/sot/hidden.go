@@ -49,9 +49,6 @@ type wanted struct {
 
 // inUse is what m reads of p that a token may be forbidden to view, what the filter reads first.
 func (m Mapping) inUse(p Profile) []wanted {
-	if p.hides == nil {
-		return nil
-	}
 	var first, rest []wanted
 	for _, tag := range m.Filter.Tags {
 		first = append(first, wanted{related: related{key: "tags", value: p.tagKey, label: "tag " + strconv.Quote(tag),

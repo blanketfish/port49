@@ -36,6 +36,11 @@ session:
 accounting:
   spool_path: /tmp/port49-lab-acct.jsonl
 
+# The devices' own accounts and the probes' names (labcreds.Usernames): port49d
+# leaves a name it does not know out of its records, and the tests look for these.
+decision_log:
+  local_usernames: [breakglass, l97-probe, l88deny, l53-control, alice-otp, port49-liveness-probe]
+
 lab:
   # `shell:roles` is here because the N9Kv asks for it by name. Its session
   # authorization request is:
