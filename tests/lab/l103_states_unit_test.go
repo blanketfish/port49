@@ -1165,7 +1165,7 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 		if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, want) {
 			t.Errorf("H0: %s", h0.observation)
 		}
-		if !strings.Contains(strings.Join(x.e.n.facts, "\n"), "The last SYN to port49d before it was back is often the loading session's own logout") {
+		if !strings.Contains(strings.Join(x.e.n.facts, "\n"), "The last SYN to port49d before it was back can be the loading session's own logout") {
 			t.Error("the note does not say what the last SYN before the return usually is")
 		}
 	})

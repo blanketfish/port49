@@ -1197,7 +1197,7 @@ func (x *l103Run) run() (problems []string) {
 	var back *l103Back
 	if x.state == l103First {
 		back = x.back()
-		e.n.fact("Cell H0 is how long the device went on refusing port49 users after port49d was back. Not excluded: a try may itself keep the device from asking port49d again (a timer that starts again with each refused login), so a device left alone may take port49d back sooner or later than the cell says. The last SYN to port49d before it was back is often the loading session's own logout: the test closes that session and then starts port49d, which takes about half a second, so that time says nothing about the device.")
+		e.n.fact("Cell H0 is how long the device went on refusing port49 users after port49d was back. Not excluded: a try may itself keep the device from asking port49d again (a timer that starts again with each refused login), so a device left alone may take port49d back sooner or later than the cell says. The last SYN to port49d before it was back can be the loading session's own logout: the test closes that session and then starts port49d, which takes about half a second, so that time says nothing about the device.")
 		if !back.in() {
 			why := fmt.Sprintf("no port49 user got in within %s after port49d came back, so the sessions were not run", l103Secs(l103BackMax))
 			// Nobody in is a result only if the silent server was one throughout: the checks the sessions get.
