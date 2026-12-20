@@ -608,11 +608,11 @@ func TestL103PerPlatformParts(t *testing.T) {
 		}
 	}
 	rows, _, _ := selectPlatforms("iosxe")
-	if got := l103NoteName(rows[0], l103First, 0); got != "L103-first-silent-cisco_iosxe.md" {
+	if got := l103NoteName(rows[0], l103First, 0, false); got != "L103-first-silent-cisco_iosxe.md" {
 		t.Errorf("note name %q", got)
 	}
 	// A repeat of a state has its own note beside the first one, and only 2 to 9 is a repeat.
-	if got := l103NoteName(rows[0], l103Both, 2); got != "L103-both-silent-cisco_iosxe-run2.md" {
+	if got := l103NoteName(rows[0], l103Both, 2, false); got != "L103-both-silent-cisco_iosxe-run2.md" {
 		t.Errorf("note name of a repeat %q", got)
 	}
 	for in, want := range map[string]int{"": 0, "2": 2, "9": 9} {
@@ -1243,4 +1243,94 @@ func TestL103TheNoteSaysOneThingAboutTheTimeBeforeTheFirstLogin(t *testing.T) {
 	if c := l103Cell(t, x, "N1"); !strings.Contains(c.observation, "the device never went quiet") {
 		t.Errorf("N1 is not judged as on a busy device: %+v", c)
 	}
+}
+
+// A lab option for NX-OS only: the shipped file plus `deadtime 1` in the group, in its own note. The shipped file has no such
+// line, and the note says so first. The line counts as set only when the device prints it back in the group.
+func TestL103TheNXOSDeadtimeOption(t *testing.T) {
+	rows, _, _ := selectPlatforms("nxos")
+	nx := rows[0]
+	if got := l103NoteName(nx, l103First, 0, true); got != "L103-first-silent-cisco_nxos-deadtime1.md" {
+		t.Errorf("note name %q", got)
+	}
+	if got := l103NoteName(nx, l103Both, 2, true); got != "L103-both-silent-cisco_nxos-deadtime1-run2.md" {
+		t.Errorf("note name of a repeat %q", got)
+	}
+	for in, want := range map[string]bool{"": false, "1": true} {
+		if got, err := l103DeadtimeOf(in, nx); err != nil || got != want {
+			t.Errorf("%q on NX-OS: %v %v", in, got, err)
+		}
+	}
+	if _, err := l103DeadtimeOf("2", nx); err == nil {
+		t.Error("a dead time other than 1 was taken")
+	}
+	eos, _, _ := selectPlatforms("eos")
+	if _, err := l103DeadtimeOf("1", eos[0]); err == nil {
+		t.Error("the option was taken on EOS")
+	}
+	group := func(extra string) string {
+		return "aaa group server tacacs+ port49 \n  server " + l103Silent[0] + " \n  server " + l103Healthy + " \n" + extra + "  use-vrf management\n"
+	}
+	env := func(t *testing.T, shown string) (*l103Run, *[]string) {
+		x, d := l103StateEnv(t, "nxos", l103First)
+		d.wait, d.record, d.refuseBreakglass = 20*time.Millisecond, true, true
+		x.deadtime = true
+		var typed []string
+		x.config = func(_ *cliConn, lines []string) error { typed = append(typed, lines...); return nil }
+		x.show = func(*cliConn, string) (string, error) { return shown, nil }
+		x.flush = func() {
+			x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-3*time.Second), time.Second, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
+		}
+		return x, &typed
+	}
+	t.Run("set and printed back", func(t *testing.T) {
+		x, typed := env(t, group("  deadtime 1 \n"))
+		if err := x.afterLoad(nil); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(*typed, []string{"aaa group server tacacs+ port49", "deadtime 1", "exit"}) {
+			t.Errorf("typed %q", *typed)
+		}
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		first := x.e.n.facts[0]
+		if !strings.Contains(first, "not the file as shipped") || !strings.Contains(first, "`deadtime 1`") || strings.Contains(first, "no dead time was set") {
+			t.Errorf("the note's first sentence: %s", first)
+		}
+		if c := l103Cell(t, x, "H1"); c.verdict != "OBSERVED" {
+			t.Errorf("H1: %+v", c)
+		}
+	})
+	for name, shown := range map[string]string{"not printed back": group(""), "another value printed back": group("  deadtime 10 \n")} {
+		t.Run(name, func(t *testing.T) {
+			x, _ := env(t, shown)
+			_ = x.afterLoad(nil)
+			problems := x.run()
+			if len(problems) == 0 || len(x.sess) != 0 {
+				t.Errorf("problems %v, %d sessions", problems, len(x.sess))
+			}
+			for _, id := range []string{"H0", "H1", "H2", "H3"} {
+				if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "`deadtime 1`") {
+					t.Errorf("cell %s: %+v", id, c)
+				}
+			}
+		})
+	}
+	t.Run("the device refuses the line", func(t *testing.T) {
+		x, _ := env(t, group(""))
+		x.config = func(*cliConn, []string) error { return errors.New("% Invalid command: the device's own words") }
+		_ = x.afterLoad(nil)
+		if problems := x.run(); len(problems) == 0 || strings.Contains(l103Cell(t, x, "H1").observation, "own words") {
+			t.Errorf("problems %v, H1 %+v", problems, l103Cell(t, x, "H1"))
+		}
+	})
+	t.Run("without the option nothing is typed", func(t *testing.T) {
+		x, typed := env(t, group(""))
+		x.deadtime = false
+		_ = x.afterLoad(nil)
+		if len(*typed) != 0 || !strings.Contains(func() string { x.run(); return x.e.n.facts[0] }(), "no dead time was set") {
+			t.Errorf("typed %q", *typed)
+		}
+	})
 }

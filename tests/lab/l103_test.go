@@ -79,6 +79,10 @@ func TestL103(t *testing.T) {
 		t.Fatalf("INVALID: TestL103 runs one image at a time; the selection names %d of the images it can run (PORT49_LAB_PLATFORMS=xrd261, iosxe, eos, nxos or vsrx)", len(chosen))
 	}
 	p := chosen[0]
+	deadtime, err := l103DeadtimeOf(os.Getenv("PORT49_L103_DEADTIME"), p)
+	if err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
 	t.Run(p.name, func(t *testing.T) {
 		l := labFor(t, p)
 		l.guardClosed(t, "L103")
@@ -90,13 +94,16 @@ func TestL103(t *testing.T) {
 		l.capExtra = l103CaptureExtra(l103SilentOf(state))
 		// The capture starts before the file is loaded: what the loading session itself asks the servers is in it, which is
 		// what shows later that a device asked a silent server before it began to skip it.
-		x := &l103Run{state: state, repeat: repeat}
+		x := &l103Run{state: state, repeat: repeat, deadtime: deadtime}
 		label := "L103-" + state
+		if deadtime {
+			label += "-deadtime1"
+		}
 		if repeat > 0 {
 			label += "-run" + strconv.Itoa(repeat) // a repeat keeps its own capture too
 		}
 		stopCap := func() {}
-		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state, repeat), noDebug: true, noFacts: true,
+		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state, repeat, deadtime), noDebug: true, noFacts: true,
 			servers: l103ServersOf(state), clear: l103Clear,
 			early: func(e *l88Env) {
 				x.e, x.login, x.flush = e, func() (string, string) { return e.l.nextLogin(e.t) }, func() { e.l.flushCapture(e.t) }
@@ -104,7 +111,7 @@ func TestL103(t *testing.T) {
 				e.t.Cleanup(stopCap)
 				e.n.capture(e.l.evidencePath)
 			},
-			afterApply: func(c *cliConn) error { return x.readOrder(c) },
+			afterApply: func(c *cliConn) error { return x.afterLoad(c) },
 			cells: func(e *l88Env) {
 				defer stopCap()
 				for _, problem := range x.run() {

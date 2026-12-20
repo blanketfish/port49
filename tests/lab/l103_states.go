@@ -86,12 +86,52 @@ func l103ConfigCmds(p platform) (enter, leave, mark string) {
 }
 
 // l103NoteName is the note of a state on a platform, with the image's selector where an older image shares the platform's name.
-func l103NoteName(p platform, state string, repeat int) string {
+func l103NoteName(p platform, state string, repeat int, deadtime bool) string {
 	name := "L103-" + state + "-silent-" + strings.TrimPrefix(l88NoteName0(p), "L88-")
+	if deadtime {
+		name = strings.TrimSuffix(name, ".md") + "-deadtime1.md"
+	}
 	if repeat > 0 {
 		name = strings.TrimSuffix(name, ".md") + "-run" + strconv.Itoa(repeat) + ".md"
 	}
 	return name
+}
+
+// l103DeadtimeOf reads PORT49_L103_DEADTIME: empty is the file as shipped; 1, on NX-OS only, is a lab option that adds
+// `deadtime 1` to the group after the load. The shipped file has no such line, and the option's note has its own name.
+func l103DeadtimeOf(env string, p platform) (bool, error) {
+	switch {
+	case env == "":
+		return false, nil
+	case env != "1":
+		return false, fmt.Errorf("PORT49_L103_DEADTIME is %q; it is empty for the file as shipped, or 1 for the NX-OS option with `deadtime 1`", env)
+	case p.name != "cisco_nxos":
+		return false, fmt.Errorf("PORT49_L103_DEADTIME=1 is an option for NX-OS only, and this is %s; unset it", p.name)
+	}
+	return true, nil
+}
+
+// l103DeadtimeLines is what the option types in configuration mode, and l103DeadtimeShown how the device prints the line back.
+var (
+	l103DeadtimeLines = []string{"aaa group server tacacs+ port49", "deadtime 1", "exit"}
+	l103DeadtimeShown = regexp.MustCompile(`(?m)^\s+deadtime 1\s*$`)
+)
+
+// afterLoad runs in the session that loaded the file: the option's line first, then the read-back of the server list.
+func (x *l103Run) afterLoad(c *cliConn) error {
+	if x.deadtime {
+		var err error
+		if x.config != nil {
+			err = x.config(c, l103DeadtimeLines)
+		} else {
+			_, err = l73CiscoRun(c, l73Lines(l103DeadtimeLines...), nil, false, l73ExtraMarks(l88Family(x.e.l.p))...)
+		}
+		if err != nil {
+			// The device's words are not kept: a refusal may quote a line of the configuration.
+			x.deadtimeErr = "the device did not take the line `deadtime 1` in the group"
+		}
+	}
+	return x.readOrder(c)
 }
 
 // l103RepeatOf reads PORT49_L103_REPEAT: empty is the first run of a state, 2 to 9 a repeat of it on the same file, written to
@@ -249,6 +289,12 @@ type l103Run struct {
 	orderErr string
 	// repeat is which run of the state this is, when it is not the first.
 	repeat int
+	// deadtime is the NX-OS option: `deadtime 1` typed into the group after the load. deadtimeErr is why it was not taken,
+	// deadtimeShown whether the device printed the line back in the group. config, in a test of the harness, stands in for
+	// the typing.
+	deadtime, deadtimeShown bool
+	deadtimeErr             string
+	config                  func(c *cliConn, lines []string) error
 	// loaded is when the file had been loaded and its server list read back; backAt when the first try of H0 began.
 	loaded, backAt time.Time
 	// show, in a test of the harness, stands in for the device's answer to the read-back.
@@ -618,6 +664,7 @@ func (x *l103Run) readOrder(c *cliConn) error {
 		}
 		shown += out + "\n"
 	}
+	x.deadtimeShown = l103DeadtimeShown.MatchString(strings.ReplaceAll(shown, "\r", ""))
 	// Only the servers' names and addresses are taken from what was printed; a list that cannot be read gives a fixed sentence.
 	if order, err := l103ListOrder(p, shown); err != nil {
 		x.order, x.orderErr = nil, "`"+strings.Join(l103OrderCmds(p), "` and `")+"` showed no server of the port49 list"
@@ -972,6 +1019,21 @@ func (x *l103Run) run() (problems []string) {
 	if x.state == l103First {
 		ids = []string{"H1", "H2", "H3"}
 	}
+	if x.deadtime && (x.deadtimeErr != "" || !x.deadtimeShown) {
+		why := x.deadtimeErr
+		if why == "" {
+			why = "the group the device printed back does not hold the line `deadtime 1`"
+		}
+		why += ", so this is not the option's run and no session was opened"
+		if x.state == l103First {
+			e.n.cell("H0", "NOT MEASURED", why, "")
+		}
+		for _, id := range ids {
+			e.n.cell(id, "NOT MEASURED", why, "")
+		}
+		e.n.factFirst("L103, state `" + x.state + "`, with `deadtime 1`: nothing was measured. " + why + ".")
+		return []string{"INVALID: " + why}
+	}
 	ident, err := l103SilentIdent()
 	if err != nil {
 		why := fmt.Sprintf("%v before the sessions, so no session was opened", err)
@@ -1260,9 +1322,13 @@ func (x *l103Run) run() (problems []string) {
 		what = "the file's first server is " + l103Silent[0] + ", silent, and its second is port49d (" + l103Healthy + "), healthy"
 	}
 	if x.repeat > 0 {
-		what = fmt.Sprintf("run %d of this state, on a new deploy of the same file with the same servers (the first run is in %s). %s", x.repeat, l103NoteName(p, x.state, 0), what)
+		what = fmt.Sprintf("run %d of this state, on a new deploy of the same file with the same servers (the first run is in %s). %s", x.repeat, l103NoteName(p, x.state, 0, x.deadtime), what)
 	}
-	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, with two exceptions: in `first`, H3 (break-glass must be refused while a healthy port49d is in the list); in `both`, a break-glass login that gets no session is a FAIL, since with every server silent that is a lockout.")
+	file := "The shipped file is unchanged apart from the addresses: no timeout and no dead time was set."
+	if x.deadtime {
+		file = "This is a lab option and not the file as shipped: after the shipped file was loaded, with its addresses changed and nothing else, the test typed `deadtime 1` into the group `port49`, and the device printed the line back. The shipped file has no such line. No timeout was set."
+	}
+	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". " + file + " A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, with two exceptions: in `first`, H3 (break-glass must be refused while a healthy port49d is in the list); in `both`, a break-glass login that gets no session is a FAIL, since with every server silent that is a lockout.")
 	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login (the first session's from its login) to one second after its end, so a retry left over from the session before it is counted too.")
 	e.n.fact("Not covered: the first login right after a server stops answering (here the servers have been silent since the file was loaded, a minute or more before the first login), a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, how long a device goes on skipping a server it found dead, and SR Linux.")
 	return problems

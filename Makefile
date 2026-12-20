@@ -436,12 +436,14 @@ lab-l100-console-tls: build
 # and `first` (the first silent, port49d second: a port49 user's login and commands, timed, then break-glass, which must be
 # refused). The capture is counted by header for a packet from a silent address. About 20 minutes plus two boots. A state that
 # fails does not stop the other one; the target fails at the end.
-# make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx [STATE=both|first] [REPEAT=2..9]
+# make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx [STATE=both|first] [REPEAT=2..9] [DEADTIME=1]
 # REPEAT runs a state again and writes it to its own note (...-run2.md), so that the first one stays.
+# DEADTIME=1 is a lab option for PLATFORM=nxos only: `deadtime 1` typed into the group after the shipped file is loaded,
+# written to its own note (...-deadtime1.md). The shipped file has no such line.
 lab-l103: build
-	@test -n "$(PLATFORM)" || { echo "usage: make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx [STATE=both|first] [REPEAT=2..9]"; exit 2; }
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx [STATE=both|first] [REPEAT=2..9] [DEADTIME=1]"; exit 2; }
 	rc=0; for s in $(or $(STATE),both first); do \
-		PORT49_L103_REPEAT=$(REPEAT) PORT49_L103_STATE=$$s PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL103$$' -count=1 -v -timeout 90m || rc=1; \
+		PORT49_L103_DEADTIME=$(DEADTIME) PORT49_L103_REPEAT=$(REPEAT) PORT49_L103_STATE=$$s PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL103$$' -count=1 -v -timeout 90m || rc=1; \
 	done; exit $$rc
 
 # L103's first paste on XRd (one deploy, about 15 minutes): the same file pasted onto a router with no AAA, both servers silent:
