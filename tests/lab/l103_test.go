@@ -53,7 +53,8 @@ func TestL103Paste(t *testing.T) {
 }
 
 // TestL103 is one state of L103 on one platform (spec section 15): the shipped file with both of its servers silent
-// (PORT49_L103_STATE=both), or with the first silent and port49d second (first). One deploy, about 10 minutes after the boot. It
+// (PORT49_L103_STATE=both), or with the first silent and port49d second (first). In `first`, a port49 user is first tried
+// every 5 s until one is in (cell H0, 3 minutes at most), since a device may treat port49d as dead for a while after the load. One deploy, about 10 minutes after the boot. It
 // needs no sudo beyond the capture's, changes no firewall rule on the lab host and sets no timeout. Run by the lab owner, both states in turn:
 // make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx.
 func TestL103(t *testing.T) {

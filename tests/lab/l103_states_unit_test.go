@@ -31,6 +31,9 @@ type l103Device struct {
 	redraw           bool
 	twoPart          bool // `show version` answers in two parts, a moment apart
 	fastCmds         bool // a command is answered at once, whatever the login waited
+	deadTries        int  // the first logins of a port49 user are refused by the device itself, with no record at port49
+	denyTries        int  // the logins after those are refused by port49, with its record
+	tries            int
 	trail            bool // a few milliseconds after the prompt the device prints one more line and the prompt again
 	// pkts is what the capture holds once the sessions are over, stamped while they ran: one SYN to the first silent address
 	// unless a test says otherwise.
@@ -60,8 +63,21 @@ func (d *l103Device) open(user, pw string) (*cliConn, error) {
 			}
 			return nil, errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain")
 		}
-	} else if d.record {
-		d.rec("redeem", "allow", "ok", user)
+	} else {
+		d.mu.Lock()
+		d.tries++
+		n := d.tries
+		d.mu.Unlock()
+		refused := errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain")
+		switch {
+		case n <= d.deadTries:
+			return nil, refused
+		case n <= d.deadTries+d.denyTries:
+			d.rec("redeem", "deny", "token_not_found", user)
+			return nil, refused
+		case d.record:
+			d.rec("redeem", "allow", "ok", user)
+		}
 	}
 	out := &syncBuf{}
 	pr, pw2 := io.Pipe()
@@ -144,6 +160,9 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait, l103Settle, l103Quiet = 5*time.Second, 10*time.Millisecond, 60*time.Millisecond
 	l103Before, l103CalmMax, l103CalmEvery = 150*time.Millisecond, 600*time.Millisecond, 50*time.Millisecond
+	oldBackEvery, oldBackMax := l103BackEvery, l103BackMax
+	l103BackEvery, l103BackMax = 30*time.Millisecond, 400*time.Millisecond
+	t.Cleanup(func() { l103BackEvery, l103BackMax = oldBackEvery, oldBackMax })
 	t.Cleanup(func() {
 		l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103TimeoutOf = oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne
 	})
@@ -1004,5 +1023,134 @@ func TestL103ADeviceThatSkipsBothDeadServers(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// With the first server silent, port49d is stopped while the file is loaded, and a device may go on treating it as dead for a
+// while after it is back (XRd refused the first user in 0.1 s without asking it). Cell H0 says how long: a port49 user is tried
+// again and again until they are in, each try with a new token, and only then are H1 to H3 run.
+func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
+	env := func(t *testing.T, state string) (*l103Run, *l103Device) {
+		x, d := l103StateEnv(t, "xrd261", state)
+		d.wait, d.record, d.refuseBreakglass = 20*time.Millisecond, true, state == l103First
+		x.order = l103ServersOf(state)
+		x.flush = func() {
+			a := x.e.l.p.addr
+			x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-4*time.Second), time.Second, []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Silent[1], tcpSYN}, {a, l103Silent[0], tcpSYN}})
+		}
+		return x, d
+	}
+	t.Run("in after two tries the device refused and one port49 refused", func(t *testing.T) {
+		x, d := env(t, l103First)
+		d.deadTries, d.denyTries = 2, 1
+		tokens := map[string]bool{}
+		login := x.login
+		x.login = func() (string, string) {
+			u, pw := login()
+			if tokens[pw] {
+				t.Errorf("a token was used twice")
+			}
+			tokens[pw] = true
+			return u, pw
+		}
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		c := l103Cell(t, x, "H0")
+		if c.verdict != "OBSERVED" || !strings.Contains(c.observation, "a port49 user got in after ") || !strings.Contains(c.observation, "at try 4") ||
+			!strings.Contains(c.observation, "Before that 3 tries were refused, 2 of them without port49d being asked") {
+			t.Errorf("H0: %+v", c)
+		}
+		if strings.Count(c.evidence, "try ") != 4 || !strings.Contains(c.evidence, "port49 recorded nothing") || !strings.Contains(c.evidence, "redeem deny") {
+			t.Errorf("H0's evidence: %s", c.evidence)
+		}
+		if x.e.n.cells[0].id != "H0" || len(x.sess) != 3 || len(tokens) != 6 {
+			t.Errorf("first cell %s, %d sessions, %d tokens", x.e.n.cells[0].id, len(x.sess), len(tokens))
+		}
+		for id, verdict := range map[string]string{"H1": "OBSERVED", "H2": "OBSERVED", "H3": "PASS"} {
+			if c := l103Cell(t, x, id); c.verdict != verdict {
+				t.Errorf("cell %s: %+v", id, c)
+			}
+		}
+		if !strings.Contains(strings.Join(x.e.n.facts, "\n"), "Not excluded: a try may itself keep the device") {
+			t.Error("the note does not say what the tries do not exclude")
+		}
+	})
+	t.Run("in at the first try", func(t *testing.T) {
+		x, _ := env(t, l103First)
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		if c := l103Cell(t, x, "H0"); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "at the first try") || strings.Contains(c.observation, "Before that") {
+			t.Errorf("H0: %+v", c)
+		}
+	})
+	t.Run("nobody gets in", func(t *testing.T) {
+		x, d := env(t, l103First)
+		d.deadTries = 1000
+		problems := x.run()
+		if len(problems) == 0 || len(x.sess) != 0 {
+			t.Errorf("problems %v, %d sessions", problems, len(x.sess))
+		}
+		if c := l103Cell(t, x, "H0"); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "no port49 user got in") || !strings.Contains(c.observation, "without port49d being asked") {
+			t.Errorf("H0: %+v", c)
+		}
+		for _, id := range []string{"H1", "H2", "H3"} {
+			if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "no port49 user got in") {
+				t.Errorf("cell %s: %+v", id, c)
+			}
+		}
+	})
+	t.Run("a silent server that did not stay unmeasures it too", func(t *testing.T) {
+		x, _ := env(t, l103First)
+		n := 0
+		l103Dial = func(string) error {
+			if n++; n >= 3 {
+				return syscall.EHOSTUNREACH
+			}
+			return l103TimedOut
+		}
+		if problems := x.run(); len(problems) == 0 || l103Cell(t, x, "H0").verdict != "NOT MEASURED" {
+			t.Errorf("problems %v, H0 %+v", problems, l103Cell(t, x, "H0"))
+		}
+	})
+	t.Run("not with both silent", func(t *testing.T) {
+		x, d := env(t, l103Both)
+		d.record = false
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		for _, c := range x.e.n.cells {
+			if c.id == "H0" {
+				t.Error("a cell H0 with both servers silent")
+			}
+		}
+		if d.tries != 0 || len(x.e.n.cells) != 2 {
+			t.Errorf("%d logins of a port49 user, %d cells", d.tries, len(x.e.n.cells))
+		}
+	})
+}
+
+// The wait for a quiet device looks at the capture some seconds before the first login is dialled. What the note says about
+// the 15 s before the first login is counted once, from the finished capture: a device that sent SYNs in that time is not
+// said to have gone quiet.
+func TestL103TheNoteSaysOneThingAboutTheTimeBeforeTheFirstLogin(t *testing.T) {
+	x, d := l103StateEnv(t, "iosxe", l103Both)
+	d.wait = 300 * time.Millisecond
+	x.quietly = func(from, to time.Time) (int, error) { return 0, nil } // the look of the wait sees none
+	x.flush = func() {
+		a := x.e.l.p.addr
+		x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-100*time.Millisecond), 10*time.Millisecond, []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Silent[1], tcpSYN}, {a, l103Silent[0], tcpSYN}})
+	}
+	x.run()
+	facts := strings.Join(x.e.n.facts, "\n")
+	if strings.Contains(facts, "until the capture had held no SYN") {
+		t.Error("the note says the device went quiet")
+	}
+	if !strings.Contains(facts, "the finished capture holds 3 SYNs") || !strings.Contains(facts, "the device sent 3 SYNs") {
+		t.Errorf("the note does not say what the finished capture holds:\n%s", facts)
+	}
+	if c := l103Cell(t, x, "N1"); !strings.Contains(c.observation, "the device never went quiet") {
+		t.Errorf("N1 is not judged as on a busy device: %+v", c)
 	}
 }
