@@ -1075,10 +1075,18 @@ func (b *l103Back) said() string {
 			}
 			out += fmt.Sprintf(" It sent %s to the silent server (%s) in that time.", syns(b.AskedSilent), b.Silent)
 			switch {
-			case b.AskedPort49d > 0 && unasked > 0:
-				out += fmt.Sprintf(" So the device had tried port49d and got no answer, and the %d tries refused without a packet to port49d are how long it went on keeping port49d for dead.", unasked)
 			case b.AskedPort49d > 0:
-				out += " So the device had tried port49d and got no answer, and no try was refused without a packet to port49d: it took port49d back at once."
+				// Shown: the device tried port49d and was refused, and how many tries after the return went unasked. That the
+				// dead time is the cause is a reading, and the cell says so.
+				out += " So the device had tried port49d and was refused (port49d was stopped)"
+				if b.AfterLine == 0 {
+					out += "; all of those SYNs were sent before the line was taken, none after it"
+				}
+				if unasked > 0 {
+					out += fmt.Sprintf(". After port49d was back, %d tries in a row were refused without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`.", unasked)
+				} else {
+					out += fmt.Sprintf(". It let the first try in after %s, and no try was refused without a packet to port49d. That says nothing about the dead time if the last SYN to port49d was sent longer before the return than the dead time, one minute; here it was %s.", after, l103Secs(b.from().Sub(b.LastPort49d)))
+				}
 			case unasked > 0:
 				out += fmt.Sprintf(" So the capture does not show the device trying port49d while it was stopped. The %d tries refused without a packet to port49d still show that it was not asking port49d then; what made it stop asking is not shown.", unasked)
 			default:

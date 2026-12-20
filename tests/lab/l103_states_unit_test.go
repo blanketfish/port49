@@ -1179,12 +1179,12 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 	}{
 		"tried before the line, then eight refusals": {3, 8, "at try 9. Before that 8 tries were refused, 8 of them without port49d being asked|" +
 			"While port49d was stopped (2.0s, until it was listening again) the device sent 3 SYNs to its address (172.100.100.1): 3 before `deadtime 1` was taken and none in the 0.5s after it, the last one 1.4s before port49d was back. It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
-			"So the device had tried port49d and got no answer, and the 8 tries refused without a packet to port49d are how long it went on keeping port49d for dead."},
+			"So the device had tried port49d and was refused (port49d was stopped); all of those SYNs were sent before the line was taken, none after it. After port49d was back, 8 tries in a row were refused without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`."},
 		"no try in the capture, and eight refusals": {0, 8, "While port49d was stopped (2.0s, until it was listening again) the device sent no SYN to its address (172.100.100.1), before or after `deadtime 1` was taken (0.5s before port49d was back). It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
 			"So the capture does not show the device trying port49d while it was stopped. The 8 tries refused without a packet to port49d still show that it was not asking port49d then; what made it stop asking is not shown."},
 		"no try in the capture, in at the first try": {0, 0, "before or after `deadtime 1` was taken (0.5s before port49d was back). It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
 			"So the device did not try port49d while it was stopped, and this cell does not show how soon a dead server is taken back."},
-		"tried before the line, in at the first try": {3, 0, "So the device had tried port49d and got no answer, and no try was refused without a packet to port49d: it took port49d back at once."},
+		"tried before the line, in at the first try": {3, 0, "So the device had tried port49d and was refused (port49d was stopped); all of those SYNs were sent before the line was taken, none after it. It let the first try in after 0.0s, and no try was refused without a packet to port49d. That says nothing about the dead time if the last SYN to port49d was sent longer before the return than the dead time, one minute; here it was 1.4s."},
 	} {
 		t.Run("the option: "+name, func(t *testing.T) {
 			x, d := env(t, l103First)
