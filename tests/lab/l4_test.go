@@ -389,9 +389,8 @@ func l4NXOS(t *testing.T, l *lab) {
 			"what `aaa authentication login default group port49` is. If NX-OS still takes a local password " +
 			"under that list when port49 is unreachable, it behaves like Junos — \"TACACS+ only while the " +
 			"server answers\" — and if it refuses, it behaves like the spec assumes.\n\n" +
-			"Console access is unaffected either way: NX-OS keeps a separate `aaa authentication login console` " +
-			"list and with none configured it defaults to `local`, which is why the restore below can use the " +
-			"console when SSH is shut out.",
+			"Whether the console is affected is not shown here: L100 measured that with no console list configured " +
+			"the console follows the default login list, and refuses break-glass while port49d is healthy.",
 	})
 }
 
@@ -428,7 +427,7 @@ func l4IOSXE(t *testing.T, l *lab) {
 			"at all**.\n\n" +
 			"Setting that list on IOS-XE costs something no other platform here charges, and it is why " +
 			"`configs/iosxe-startup.cfg` carries an `aaa authentication login CONSOLE local` list pinned to " +
-			"`line con 0`. NX-OS keeps a console method list of its own that defaults to `local`; IOS-XE runs " +
+			"`line con 0`. Whether NX-OS keeps a console method list of its own is not shown here (L100 measured on 10.6(2)F that the console follows the default list); IOS-XE runs " +
 			"the console through the same `default` list as every vty, so `group port49` with the daemon " +
 			"stopped would shut out SSH and the console together and the restore below could not happen at " +
 			"all. The named list changes nothing this test measures -- every login here is over SSH, on a vty " +
@@ -499,8 +498,8 @@ func l4AAA(t *testing.T, l *lab, d l4AAADriver) {
 	//
 	// The default is to stop port49d and log in locally, which is what EOS,
 	// NX-OS and Junos allow. IOS-XE does not: under `group port49` with the
-	// daemon stopped, SSH has no method left, and unlike NX-OS its console runs
-	// the `default` list too -- the named CONSOLE list in
+	// daemon stopped, SSH has no method left, and its console runs
+	// the `default` list too (so does NX-OS's, L100) -- the named CONSOLE list in
 	// configs/iosxe-startup.cfg is what keeps the console usable at all, and on
 	// the 2026-09-20 run the console still did not reach a prompt inside 90s.
 	// So that platform supplies restoreOpen, which leaves the daemon UP and

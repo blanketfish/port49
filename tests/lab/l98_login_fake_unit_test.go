@@ -220,19 +220,23 @@ func TestL98LoginLoopGivesUpAfterTheWindow(t *testing.T) {
 	}
 }
 
-// What OnFail does (the console is asked there, each answer may take a minute) is not part of the window: a slow diagnosis
-// leaves the same number of tries as no diagnosis.
+// What OnFail does (the console is asked there, each answer may take a minute) is not part of the window: a slow diagnosis leaves
+// the same number of tries as no diagnosis. The loop runs on a clock of the test's own, so the count is exact: every try takes 50 ms
+// of it, every pause 10 ms, and the diagnosis whatever the test says.
 func TestL98LoginLoopWindowDoesNotRunWhileTheConsoleIsAsked(t *testing.T) {
 	count := func(slow time.Duration) int {
-		d := newFakeSSHD(t, "xe1", "nobanner")
+		clock := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+		advance := func(d time.Duration) { clock = clock.Add(d) }
 		_, tries, _ := l98LoginLoop(l98LoginRun{
 			Try: func() (*cliConn, string, error) {
-				return l98SSHStaged(d.addr(), "breakglass", "x", "xe1", 50*time.Millisecond)
+				advance(50 * time.Millisecond)
+				return nil, "banner", errors.New("no banner")
 			},
-			Sleep:  time.Sleep,
+			Sleep:  advance,
+			Now:    func() time.Time { return clock },
 			Every:  10 * time.Millisecond,
 			Window: 300 * time.Millisecond,
-			OnFail: func(l98LoginTry, bool) { time.Sleep(slow) },
+			OnFail: func(l98LoginTry, bool) { advance(slow) },
 		})
 		return len(tries)
 	}
@@ -240,7 +244,7 @@ func TestL98LoginLoopWindowDoesNotRunWhileTheConsoleIsAsked(t *testing.T) {
 	if slow != fast {
 		t.Errorf("a slow diagnosis left %d tries, a fast one %d", slow, fast)
 	}
-	if fast < 4 {
-		t.Errorf("only %d tries in the window", fast)
+	if fast != 6 {
+		t.Errorf("%d tries in the window; 50 ms tries and 10 ms pauses in 300 ms make 6", fast)
 	}
 }

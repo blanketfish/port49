@@ -63,6 +63,10 @@ const (
 	// neither asks port49 about a command nor has them projected into its
 	// session reply: they decide nothing there (spec §9, "CI").
 	FindingUnenforcedRules = "unenforced_rules"
+	// FindingDenyNotSent is a role's deny that does nothing on Junos, because
+	// the policy's platform set sends the devices no rules. port49d says it
+	// at a start and a reload as well (spec §12).
+	FindingDenyNotSent = "deny_not_sent"
 	// FindingPinAbsent is a scope pinning a name the inventory lacks: it
 	// selects nothing there. A warning, not a failure, since a device may be
 	// pinned before it is onboarded (spec §10).
@@ -250,6 +254,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	out = append(out, p.redundantOverrides()...)
 	out = append(out, p.Projections(now)...)
 	out = append(out, p.UnenforcedRules(now)...)
+	out = append(out, p.DeniesNotSent(now)...)
 	out = append(out, p.intersections(now)...)
 	if len(p.tests) == 0 {
 		add(FindingNoTests, "the policy has no tests: nothing in it acknowledges a shadowed deny, an expansion or "+
@@ -955,12 +960,25 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 		says = fmt.Sprintf("; %s is at least %d bytes, plus the %s port49d fills in at login", what, n,
 			strings.Join(unknown, " and "))
 	}
+	// port49d adds the session warning to some logins (SessionWarning).
+	most, bound := n, "up to"
+	if len(unknown) > 0 {
+		bound = "at least" // the names come on top
+	}
+	switch extra, known := p.sessionWarningBytes(d.Platform, res.SessionAge); {
+	case known && extra > 0:
+		most += extra
+		says += fmt.Sprintf(", and %s %d with the session warning", bound, most)
+	case !known && n <= 255 && n+extra > 255:
+		says += fmt.Sprintf(", and %s %d with the session warning, if your port49d.yaml sends it to this platform: "+
+			"pass --config to check", bound, n+extra)
+	}
 	shared := p.sharesDevice(sub, d, now)
 	if shared {
 		says += "; someone who also matches another subject gets another reply, which can be longer"
 	}
 	switch {
-	case n > 255 || len(unknown) > 0:
+	case most > 255 || len(unknown) > 0:
 		says += ReplySizeWarning
 	case shared:
 		says += ": see " + replySizePage

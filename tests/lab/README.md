@@ -183,8 +183,9 @@ line con 0
 
 They are there because of what L4 does. Its second cell sets `aaa authentication login default
 group port49` — a method list with no `local` method — and measures a login against it with
-port49d stopped. NX-OS survives that because it keeps a separate `aaa authentication login
-console` list which defaults to `local`; Junos survives it because the console is a root shell.
+port49d stopped. NX-OS 10.6(2)F does not keep a console list of its own: with none configured the console follows the
+`default` list (L100), so the claim that it survives this because of one is wrong, and what the restore used is not
+measured; Junos survives it because the console is a root shell.
 IOS-XE runs `line con 0` through the same `default` list as every vty, so without the named
 list above, that cell would lock out SSH and the console at the same moment and the device
 could not be put back without a redeploy.
@@ -331,12 +332,13 @@ before running the lab again**, or `make evidence` has nothing to verify them ag
 file is also why `labcreds.Secrets` reads it rather than this config.
 
 `longpw<N>` users are kept but unused. A seed cannot ask for a secret of a chosen length now
-that the daemon mints it — every token is 30 characters (design §8) — so `l8_test.go` measures
-password length without one: it types a probe of length N under a username that holds no token,
-and compares `auth.credential_sha256` on port49's refusal against the hash of every prefix of
+that the daemon mints it — every token is 30 characters (design §8) — so `l8_test.go` measured
+password length without one: it typed a probe of length N under a username that holds no token,
+and compared `auth.credential_sha256` on port49's refusal against the hash of every prefix of
 the probe. A match on all N characters means the password arrived intact; a shorter match is a
-truncation; no record means the device refused the password itself and never asked. The 30-character
-answer is not left to a probe: the test also logs in once with a real minted token.
+truncation; no record means the device refused the password itself and never asked. port49d no
+longer logs the hash of a refused password (spec §5.7), so the test is skipped until it has another
+way to see how many characters arrived.
 
 ## Captures
 

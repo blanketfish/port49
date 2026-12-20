@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout failure-matrix
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -149,7 +149,7 @@ LAB_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/*_unit_tes
 L62_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/l62/*_unit_test.go | sed 's/^func //' | paste -sd'|' -)
 
 lab-unit:
-	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1
+	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1 -timeout 20m
 	go test -tags lab ./tests/lab/l62/ -run '^($(L62_UNIT_TESTS))$$' -count=1
 
 # The L62 session's stand-up (runbooks/L62-ser8.md, P0): the lab Keycloak and
@@ -288,6 +288,12 @@ lab-l88: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l88 PLATFORM=<PORT49_LAB_PLATFORMS selector>"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL88$$' -count=1 -v -timeout 300m
 
+# L88, cell j: the Junos reference file pasted whole, with its comments. Nothing is committed on the device.
+#   make lab-l88-comments PLATFORM=vsrx
+lab-l88-comments: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l88-comments PLATFORM=vsrx|vjunos"; exit 2; }
+	PORT49_LAB_L88_COMMENTS=1 PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL88Comments$$' -count=1 -v -timeout 60m
+
 # L101: a Junos device moves from platform set 1.0.0 to a newer one and back, then a backup with Oxidized.
 # SHORT=1 runs the move, the way back and one trap; STEPS="T2 T2s" repeats single traps. One image per run:
 #   make lab-l101 PLATFORM=vjunos
@@ -398,6 +404,28 @@ lab-l97: build
 lab-l98: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98 PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
+
+# L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
+# line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
+# On NX-OS, CELLS=D (a comma list of S,C,A,B,B0,B1,D,F,Stop-login,Stop-commands,Stop-config-commands) runs just those cells and writes a note
+# whose name says so; it is for finding out early, not a replacement for the whole run.
+lab-l100: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261|nxos106|nxos"; exit 2; }
+	PORT49_L100_CELLS="$(CELLS)" PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
+
+# L100's XRd console, alone (about 10 minutes): break-glass on the container's terminal before and after the commit.
+lab-l100-console: build
+	PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100Console$$' -count=1 -v -timeout 60m
+
+# L100's console lines test (about 5 minutes): the shipped file plus a list of its own for the XRd console, with port49d answering,
+# answering ERROR and stopped.
+lab-l100-console-lines: build
+	PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleLines$$' -count=1 -v -timeout 60m
+
+# L100's console over RFC 9887 (about 20 minutes): the shipped TLS file on an enrolled XRd, with port49d answering, answering ERROR and
+# stopped. LINES=1 pastes the console lines of the console lines test as well.
+lab-l100-console-tls: build
+	PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleTLS$$' -count=1 -v -timeout 90m
 
 # L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes).
 # make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718

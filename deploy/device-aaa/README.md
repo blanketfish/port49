@@ -24,7 +24,7 @@ account by hand (with a password only you know: no file here holds one), and pas
 | `<SOURCE_INTERFACE>` | EOS, IOS XE, NX-OS and XR: the interface TACACS+ is sourced from. |
 | `<SOURCE_ADDRESS>` | Junos and SR Linux: the source address. |
 | `<MGMT_VRF>` | The management VRF or routing instance (`management`, `mgmt_junos`, `Mgmt-intf`...). |
-| `<BREAKGLASS_USER>` | The local account that works when port49 does not. |
+| `<BREAKGLASS_USER>` | The local account that works when port49 does not. Put the same name in `decision_log.local_usernames` in `port49d.yaml`, or port49's log leaves it out. |
 | `<TLS_PORT>` | port49d's RFC 9887 listener port. Always set it: the defaults differ (below). |
 | `<SERVER_NAME>` | This device's own name (hostname or FQDN), which its certificate carries. Not port49's hostname. |
 | `<CERT_ID>` | The device certificate's trustpoint or certificate id. |
@@ -131,12 +131,12 @@ Break-glass waits until go-dark closes the listener, about 5.5 s at the defaults
 logs in. A store restore does not add to the wait: port49d refuses a restored token with a `FAIL`, which is final for that login (the user mints again) and adds no wait to break-glass, and only a port49d that cannot read `meta/witness` answers `ERROR` (`port49_redemption_restore_unjudged`), which go-dark ends only when the store itself is failing; if the store answers and the daemon's role cannot read `meta/witness`, break-glass waits until that is fixed or port49d is stopped.
 
 Login classes are not in the file. Run
-`port49 platform export --classes --config port49d.yaml juniper_junos` and load its output;
+`port49 platform export --classes --config port49d.yaml juniper_junos` and load its `set` and `delete` lines;
 each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 | What | Measured | Note |
 |---|---|---|
-| A deny | Not confirmed here against a note line: that a denied login falls through to a local password when `password` is listed, and that it is refused with no fall-through under `tacplus` alone (the Junos page boxes both as unmeasured) | `tests/lab/results/L88-juniper_vjunos-router.md`, `L88-juniper_vsrx.md`, `L88-juniper_vjunos-router-vjunos26.md` (cell a) |
+| A deny | With `authentication-order [ tacplus password ]` the device accepts the local password after port49 replied FAIL; with `tacplus` alone it refuses the login with no fall-through (vSRX; the vJunos-router note shows the same) | `tests/lab/results/L4-juniper_vsrx.md`, `tests/lab/results/L4-juniper_vjunos-router.md` |
 | port49 stopped | Break-glass logs in. Junos asks port49 for no command authorization (decision 21), dark or not | `tests/lab/results/L41-juniper_vjunos-router.md`, `L41-juniper_vsrx.md`, `tests/lab/results/L4-juniper_vjunos-router.md`, under the reference: break-glass in 20 to 40 ms (L88 b) |
 | ERROR | Final until go-dark, then break-glass, on the measured images. On 26.2R1.7 the note records, with the store hung, the first break-glass login at +0 s and port49d's close line at +5.5 s (L88 c, `L88-juniper_vjunos-router-vjunos26.md`); it does not record what port49 answered the device in that window. The +7 s figures on 23.4 and on vSRX are not confirmed here against a note line | `tests/lab/results/L4-error-juniper_vjunos-router.md`; bound from L41; `tests/lab/results/L88-juniper_vjunos-router-vjunos26.md` (cell c), other L88 notes |
 | Dark | Break-glass logs in (L41, both images). Junos asks port49 for no command authorization (decision 21), dark or not. | `L41-juniper_vjunos-router.md`, `L41-juniper_vsrx.md`; under the reference: break-glass logs in and runs a command, 160 to 190 ms (L88 d) |
@@ -163,13 +163,17 @@ each class's `idle-timeout` is the least ceiling of the sessions landing in it.
 
 ### Cisco NX-OS
 
+Paste the file in its order: `aaa accounting` before `aaa authorization config-commands`, because after that line port49 decides every configuration line and refuses an accounting line that follows (L100, `tests/lab/results/L100-cisco_nxos-nxos106.md`, plain TCP; the TLS paste was not measured). After the paste, `show running-config aaa` must show the line. A switch pasted with the old file may lack it: see the NX-OS page, "You pasted the file before the order changed". `end` does not leave configuration mode for break-glass afterwards: expected. Save as a port49 user with `copy running-config startup-config`.
+
+The file sets no list for the console, so the console follows the default login list: with port49d healthy, break-glass is refused there too (10.6(2)F and 10.4(2)F, L100, `tests/lab/results/L100-cisco_nxos-nxos106.md`, `L100-cisco_nxos.md`). On an ERROR or with port49d stopped, the console logs in and takes `show version`. `configure`, a change and its undo, `end` and a save were accepted too, but typed only with `aaa authentication login console local` added to the file (cell L). The switch accepts that line, but it changes nothing for the console: it kept asking port49 and refused break-glass while port49d was healthy (cell L); the shipped file does not have it.
+
 No `deadtime`: with one configured the device does not ask a server again until its minute has passed after the server returns, measured at 50 to 67 s (`L4-error-cisco_nxos.md`, section d).
 
 | What | Measured | Note |
 |---|---|---|
 | A deny | Never falls through | `tests/lab/results/L4-cisco_nxos.md` |
 | port49 stopped | Break-glass in 140 to 210 ms under the reference (L88 b). While port49 is dark, commands in sessions already open ran under local authorization (L41 cell 3); a command port49 would deny is then decided locally | `tests/lab/results/L88-cisco_nxos.md`, `L41-cisco_nxos.md` |
-| ERROR | The break-glass login lands (5.2 s over TLS), then port49's authorization FAIL `store_unavailable` refuses its commands. Under the reference the login landed at once, in 2.1 s on 10.4 and 2.4 s on 10.6 (L88 c) | `tests/lab/results/L4-error-cisco_nxos.md`, `tests/lab/results/L73-cisco_nxos.md` |
+| ERROR | Over SSH the break-glass login lands (5.2 s over TLS), then port49's authorization FAIL `store_unavailable` refuses its commands. Under the reference the login landed at once, in 2.1 s on 10.4 and 2.4 s on 10.6 (L88 c) | `tests/lab/results/L4-error-cisco_nxos.md`, `tests/lab/results/L73-cisco_nxos.md` |
 | Dark | Break-glass logs in, about 1.1 to 1.3 s (L88 d). While port49 is dark, commands in sessions already open ran under local authorization (L41 cell 3); a command port49 would deny is then decided locally | L88 notes, `L41-cisco_nxos.md` |
 | Second server | Token login through the second in 1.1 s on 10.4 and 1.2 s on 10.6 (L88 f) | L88 notes |
 | Key retire / reload | Session survives; a served device's FAIL is final | `tests/lab/results/L29-reload-cisco_nxos.md` (10.4). On 10.6(2)F the commands after the reload printed, the next token login was refused for 30 s, and break-glass logged in (L88 g, `L88-cisco_nxos-nxos106.md`) |
@@ -201,7 +205,7 @@ Needs the `policy-platforms.yaml` block. XR enrols nothing until a `domain name`
 |---|---|---|
 | A deny | The denied user was tried once before an attempt reached port49, and logged in at +12 s without port49 seeing it (L88 cell a). After earlier failures XR answers locally for about 24 to 46 s and asks port49 nothing. In that window any local account's password logs in, including one whose user port49 denies, so keep local accounts to break-glass only | `tests/lab/results/L88-cisco_xrd.md`, `L88-cisco_xrd-named-vrf.md` |
 | port49 stopped | Break-glass in 120 ms (L88 b). Commands in sessions already open: unmeasured | L88 notes |
-| ERROR | Break-glass fails, over SSH and on the console: the console asks port49 too, so stop every port49d in the server list to get in. Over TLS: refused after a refused handshake and then an ERROR (L73, `L73-cisco_xrd.md`). Over plain TCP: refused in 3 of 3 tries while port49 answered ERROR (XR closed the SSH connection), and logged in once port49d was stopped (L93, `tests/lab/results/L93-cisco_xrd.md`). On the console, measured 2026-12-19 over plain TCP: refused while port49d answered, healthy or with an ERROR, and logged in once it was stopped. On the ERROR, XR accepted the local password there and port49 refused the exec request that followed; over SSH that is very likely too, but not measured yet. L88 c ran inside the device's dead window and did not exercise an ERROR, so it shows nothing about one | `tests/lab/results/L73-cisco_xrd.md`, `tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd.md`, `tests/qual/profiles/cisco_iosxr/XRd-control-plane-26.1.1.yaml` |
+| ERROR | Break-glass fails, over SSH and on the console: the console asks port49 too, so stop every port49d in the server list to get in. Over TLS: refused after a refused handshake and then an ERROR (L73, `L73-cisco_xrd.md`). Over plain TCP: refused in 3 of 3 tries while port49 answered ERROR (XR closed the SSH connection), and logged in once port49d was stopped (L93, `tests/lab/results/L93-cisco_xrd.md`). On the console, measured 2026-12-19 over plain TCP: refused while port49d answered, healthy or with an ERROR, and logged in once it was stopped. On the ERROR, XR accepted the local password, over SSH and on the console, and port49 refused the exec request that followed (L100, `tests/lab/results/L100-cisco_xrd-console.md`). L88 c ran inside the device's dead window and did not exercise an ERROR, so it shows nothing about one | `tests/lab/results/L100-cisco_xrd-console.md`, `tests/lab/results/L73-cisco_xrd.md`, `tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd.md`, `tests/qual/profiles/cisco_iosxr/XRd-control-plane-26.1.1.yaml` |
 | Dark | Break-glass logs in, 5.6 s (L88 d). Commands in sessions already open: unmeasured | L88 notes |
 | Second server | Token login through the second after 36 s of local answers (L88 f; 31 s with the named VRF; XR's dead window runs 24 to 46 s) | L88 notes |
 | Key retire / reload | The command in flight was refused (the reset hit an authorization packet), the second after 5 s, the next token login was refused and break-glass logged in (16 s for three commands) (L88 g) | `tests/lab/results/L88-cisco_xrd.md` |

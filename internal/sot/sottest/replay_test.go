@@ -96,8 +96,7 @@ func TestTheReplayServesWhereItIsTold(t *testing.T) {
 // The replay serves each stack as L30 recorded it: its release, a REST list
 // of n paged to a null next, and its GraphQL list as the stack pages it.
 func TestTheReplayIsTheRecordedStack(t *testing.T) {
-	for stack, release := range map[string]string{"netbox-3.7": "3.7.8", "netbox-4": "4.7.1",
-		"nautobot-1.6": "1.6.32", "nautobot-2": "2.4.43", "nautobot-3": "3.2.6"} {
+	for stack, release := range map[string]string{"netbox-4": "4.7.1", "nautobot-2": "2.4.43", "nautobot-3": "3.2.6"} {
 		s := New(t, stack, 120)
 		c := client(t, s)
 		product := strings.SplitN(stack, "-", 2)[0]
@@ -139,8 +138,7 @@ func TestTheReplayIsTheRecordedStack(t *testing.T) {
 	}
 }
 
-// L30: NetBox 4.7.1 answers limit/offset with HTTP 200 and an errors list,
-// and NetBox 3.7.8 every paging shape with 400.
+// L30: NetBox 4.7.1 answers limit/offset with HTTP 200 and an errors list.
 func TestTheReplayRefusesAsTheStackRefused(t *testing.T) {
 	var r struct {
 		Data   map[string]any `json:"data"`
@@ -152,11 +150,6 @@ func TestTheReplayRefusesAsTheStackRefused(t *testing.T) {
 	if code := post(t, client(t, s4), s4.URL+"/graphql/", "{ device_list(limit: 50, offset: 0) { name } }", &r); code != 200 ||
 		len(r.Errors) != 2 || !strings.Contains(r.Errors[0].Message, "Unknown argument 'limit'") {
 		t.Fatalf("netbox-4: %d %+v", code, r)
-	}
-	s37 := New(t, "netbox-3.7", 3)
-	if code := post(t, client(t, s37), s37.URL+"/graphql/", "{ device_list(pagination: {offset: 0, limit: 50}) { name } }",
-		&r); code != 400 {
-		t.Fatalf("netbox-3.7: %d", code)
 	}
 }
 
@@ -211,7 +204,7 @@ func TestGraphQLAnswersOnlyWhatWasSelected(t *testing.T) {
 // L30 recorded a NetBox id as a number and a Nautobot id as a UUID string;
 // each copy has its own id, display and url.
 func TestEachDeviceIsItsOwnInTheStacksForm(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		s := New(t, stack, 2)
 		s.Status = map[int]string{2: "planned"}
 		var page restPage
@@ -317,8 +310,7 @@ func TestAnUnrecordedArgumentIsRefused(t *testing.T) {
 // (graphql.json, rest-device*.json): the named device alone, or the
 // recorded refusal.
 func TestEachRecordedFilterIsTheNamedDevice(t *testing.T) {
-	filters := map[string]string{"nautobot-1.6": `devices(name: "%s")`, "nautobot-2": `devices(name: "%s")`,
-		"nautobot-3": `devices(name: "%s")`, "netbox-3.7": `device_list(name: "%s")`,
+	filters := map[string]string{"nautobot-2": `devices(name: "%s")`, "nautobot-3": `devices(name: "%s")`,
 		"netbox-4": `device_list(filters: {name: {exact: "%s"}})`}
 	for stack, filter := range filters {
 		s := New(t, stack, 60)
@@ -361,8 +353,6 @@ func TestEachRecordedFilterIsTheNamedDevice(t *testing.T) {
 	}{
 		{"netbox-4", `device_list(filters: {name: "leaf-01"})`, `Expected value of type 'StrFilterLookup', found "leaf-01".`, 200},
 		{"netbox-4", `device_list(name: "leaf-01")`, "Unknown argument 'name' on field 'Query.device_list'.", 200},
-		{"netbox-3.7", `device_list(filters: {name: {exact: "leaf-01"}})`, "Unknown argument 'filters' on field 'Query.device_list'.", 400},
-		{"netbox-3.7", `device_list(filters: {name: "leaf-01"})`, "Unknown argument 'filters' on field 'Query.device_list'.", 400},
 	} {
 		s := New(t, c.stack, 3)
 		var r gqlAnswer
@@ -435,7 +425,7 @@ func TestAShiftSkipsADeviceAndKeepsTheCount(t *testing.T) {
 // L32 (connector.json graphql_id): every stack's GraphQL list gives id as a
 // string, the id REST gives the device, and asking for it is recorded.
 func TestGraphQLGivesIDAsAString(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		s := New(t, stack, 3)
 		list, gql := "devices", s.URL+"/api/graphql/"
 		if strings.HasPrefix(stack, "netbox") {

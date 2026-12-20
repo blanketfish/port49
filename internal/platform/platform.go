@@ -10,7 +10,10 @@
 // translates between two spellings.
 package platform
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // sessionServices is the authorization `service` value each platform's
 // sessions arrive with. Every entry is measured, not assumed (spec §15, L10):
@@ -167,6 +170,15 @@ func IsExecRecord(platformName, cmd string) bool {
 		}
 	}
 	return false
+}
+
+// FailedLoginCommand reports whether an accounting record's `cmd` is the
+// platform reporting a failed login rather than a command somebody typed:
+// NX-OS writes `cmd=PAM: Authentication failed from <program>`
+// (tests/lab/results/L7-nxapi-cookie-cisco_nxos.md). The name on such a record
+// was never let in.
+func FailedLoginCommand(platformName, cmd string) bool {
+	return platformName == "cisco_nxos" && strings.HasPrefix(cmd, "PAM: ")
 }
 
 // systemUsers are the usernames a platform's own machinery writes accounting
