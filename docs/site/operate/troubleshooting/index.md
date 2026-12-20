@@ -196,8 +196,8 @@ the inventory. First see which case you are in.
     While IOS XR answers locally, it accepts any local account's password, including one port49 denies. Keep
     only break-glass accounts local on XR.
 
-On IOS XE the console refuses break-glass while port49d answers, as its file ships
-([The console](../../admin/devices/cisco-ios-xe.md#the-console)). On IOS XR the console
+On IOS XE the console refuses break-glass while port49d answers, as its file ships, and takes it at level 15 once
+port49d is stopped ([The console](../../admin/devices/cisco-ios-xe.md#the-console)). On IOS XR the console
 [refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, and so does the [NX-OS console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console) while port49d is healthy, so know
 how to stop every port49d in its server list. Test break-glass on each platform before you need it.
 

@@ -619,7 +619,8 @@ func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 			}
 			for _, want := range []string{"ship OFF", "port49 recommends leaving them off", "A shared account doesn't say who logged in",
 				"any local account's password gets in on the console while port49 works", "check that an enable secret is set",
-				"take this router out of the inventory, or stop every port49d it uses", "was not measured"} {
+				"take this router out of the inventory, or stop every port49d it uses", "break-glass logs in at level 15 (L102)",
+				"The console was not tried then", "did not try configuration mode"} {
 				if !strings.Contains(flat(body), want) {
 					t.Errorf("the file lacks %q", want)
 				}

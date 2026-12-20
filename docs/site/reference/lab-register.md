@@ -638,6 +638,6 @@ Results notes: [L101-oxidized-juniper_vjunos-router.md](https://github.com/blank
 
 ### [L102](#l102): The IOS XE file with its console lines off {#l102}
 
-**Open.** The IOS XE reference file as it ships since decision 74: the console's own lists (twelve lines) commented out, so the console follows the default lists, with `aaa authorization console` in.
+**Closed**, measured 2026-12-20. The IOS XE reference file as it ships since decision 74: the console's own lists (twelve lines) commented out, so the console follows the default lists, with `aaa authorization console` in.
 
-Results notes: [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), [L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md)
+Results notes: [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), [L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md), [L102-console-lists-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md), [L102-console-lists-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md), [L102-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md), [L102-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md)
