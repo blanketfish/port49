@@ -77,7 +77,6 @@ func l103StartSilent(addrs []string) error {
 	return nil
 }
 
-// l103RemoveSilent removes the silent containers this run started, each by its exact name. It is safe to call twice: the lab
 // l103SilentIdent is the ID and the creation time of each silent container this run started, and an error when one of them
 // is not running. Taken before and after the sessions, it shows that the same containers were there throughout: a container
 // started with --rm is gone once it stops, so the same ID still running is the same start. It asks docker's list of running
@@ -98,6 +97,7 @@ func l103SilentIdent() (string, error) {
 	return strings.Join(ident, "; "), nil
 }
 
+// l103RemoveSilent removes the silent containers this run started, each by its exact name. It is safe to call twice: the lab
 // test calls it when it ends, and the teardown calls it before the topology goes, also after a failure or a signal.
 func l103RemoveSilent() {
 	l103Mu.Lock()
