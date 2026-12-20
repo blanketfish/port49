@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -340,5 +341,34 @@ func TestL103NoPacketFromAServerAddressIsTheProof(t *testing.T) {
 	v.l.capAbs = filepath.Join(t.TempDir(), "gone.pcap")
 	if err := v.silentProof(); err == nil {
 		t.Error("a capture that cannot be read was taken as proof")
+	}
+}
+
+// The silent container runs the image the Dockerfile pins, by the same digest: the lab host has it, and nothing is pulled by tag.
+func TestL103TheSilentImageIsTheDockerfilesAlpine(t *testing.T) {
+	real, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(real, "Dockerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, digest, ok := strings.Cut(l82Alpine, "@")
+	if !ok || !strings.HasPrefix(digest, "sha256:") || len(digest) != len("sha256:")+64 {
+		t.Fatalf("the silent image is not named by a digest: %s", l82Alpine)
+	}
+	pinned := false
+	for _, ln := range strings.Split(string(raw), "\n") {
+		if f := strings.Fields(ln); len(f) >= 2 && f[0] == "FROM" && strings.HasPrefix(f[1], "alpine") {
+			pinned = pinned || strings.HasSuffix(f[1], "@"+digest)
+		}
+	}
+	if !pinned {
+		t.Errorf("no `FROM alpine...@%s` in the Dockerfile: the silent container and the Dockerfile must name the same Alpine image", digest)
+	}
+	calls := l103NoDocker(t)
+	if err := l103StartSilent(l103Silent[:1]); err != nil || !slices.Contains((*calls)[1], l82Alpine) {
+		t.Errorf("the container is not run from that image: %v, %v", err, *calls)
 	}
 }
