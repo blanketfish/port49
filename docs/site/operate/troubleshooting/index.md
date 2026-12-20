@@ -243,7 +243,8 @@ If that takes too long, use the first of these that your platform allows. They a
    with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
    limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
-3. **Stop every port49d in that device's server list**, and log in with break-glass. On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):
+3. **Stop every port49d in that device's server list**, and log in with break-glass. If a port49d host is down and
+   gives no answer at all, break-glass works too, but [each login and command waits a few seconds](../../admin/devices/index.md#no-answer). On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):
 
     === "systemd"
 
@@ -290,11 +291,8 @@ If that takes too long, use the first of these that your platform allows. They a
         not one.
 
         Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
-        in both cases on IOS XE, NX-OS, EOS and Junos. With no answer, the login takes up to 8 seconds and each
-        command about 5 on IOS XE, NX-OS and EOS ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md),
-        [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md),
-        [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md),
-        [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md)).
+        in both cases on IOS XE, NX-OS, EOS and Junos. With no answer,
+        [each login and command waits a few seconds](../../admin/devices/index.md#no-answer).
         XR and SR Linux are not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
 
 Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,

@@ -32,6 +32,28 @@ The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-
 times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. port49 doesn't recommend it. Each device page says what its
 console does.
 
+### When port49d's machine gives no answer {#no-answer}
+
+A power cut, a dead link or a firewall that drops packets gives the device no answer at all, where a stopped port49d
+refuses the connection at once. Break-glass still gets in, but the device first waits for an answer. Wait instead of
+giving up:
+
+| Platform | Break-glass login | Each command after it |
+|---|---|---|
+| IOS XE | up to 5 seconds | about 5 seconds |
+| NX-OS | about 5 seconds | about 5 seconds |
+| EOS | about 8 seconds | about 5 seconds |
+| Junos | at once | no wait: Junos asks port49 about no command |
+| IOS XR, SR Linux | not measured | not measured |
+
+- The 5 seconds are the device's TACACS+ timeout: `timeout 5` in `cisco_iosxe.cfg`, and the default on NX-OS and EOS.
+  The wait comes again in every new session.
+- It was measured with one server in the list, not with two
+  ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md),
+  [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md), [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md)).
+- On NX-OS, `deadtime 1` takes the wait away after the first timeout. Don't set it: token logins are then refused for
+  about a minute after port49d is back, and port49's log shows nothing of it. The reference file has no such line.
+
 ## How to read a device page
 
 Every device page has the same sections: the lead (the one thing that bites), Reference configuration (files under `deploy/device-aaa/`), What the lab measured, Traps, Unmeasured and Lab evidence.

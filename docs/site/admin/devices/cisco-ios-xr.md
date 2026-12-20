@@ -18,7 +18,9 @@ With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always s
 
     1. If port49 works, log in over SSH as a port49 user ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell e).
     2. If not, stop every port49d in the router's server list. Then log in with break-glass ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell b). Until you
-       start port49d again, nobody can log in with a token on any device that uses it.
+       start port49d again, nobody can log in with a token on any device that uses it. A port49d whose machine
+       gives no answer at all (a power cut, a dead link) is not measured on XR:
+       [When port49d's machine gives no answer](index.md#no-answer).
 
     On etcd, port49d also stops listening by itself,
     [about 5 seconds](../../operate/stores.md#when-the-session-store-is-the-one-that-is-down) after the store stops answering, and break-glass then

@@ -62,7 +62,9 @@ What you may see, and why:
 
 Log in again, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in the inventory, and port49d can keep running, if you have a port49 login over SSH that may configure the router. It works once the default exec list is in. This was measured on 17.13.01a and 17.18.02, over plain TCP, at three places where the paste had stopped ([L102-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md), [L102-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md), cells R2 to R4). After the login list alone, a port49 user arrived at level 1, `enable` with the router's own secret raised it, and every line was accepted, but the running config could not be read back (cell R1).
 
-Break-glass can't do it while port49d answers the router, on the console either.
+Break-glass can't do it while port49d answers the router, on the console either. If port49d's machine gives no answer at
+all (a power cut, a dead link), break-glass gets in, and each login and command takes up to 5 seconds ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md)):
+[When port49d's machine gives no answer](index.md#no-answer).
 
 If you have no such login:
 
