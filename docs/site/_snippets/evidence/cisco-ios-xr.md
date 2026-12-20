@@ -14,3 +14,4 @@
 | [L100 (open)](../../reference/lab-register.md#l100) | cisco_xrd | XRd control plane 26.1.1 | 2026-12-19 | [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md) |
 | [L100 (open)](../../reference/lab-register.md#l100) | cisco_xrd | XRd control plane 26.1.1 | 2026-12-19 | [L100-cisco_xrd-tls-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-tls-console-lines.md) |
 | [L100 (open)](../../reference/lab-register.md#l100) | cisco_xrd | XRd control plane 26.1.1 | 2026-12-19 | [L100-cisco_xrd-tls-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-tls-console.md) |
+| [L100 (open)](../../reference/lab-register.md#l100) | cisco_xrd | XRd control plane 26.1.1 | 2026-12-20 | [L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md) |
