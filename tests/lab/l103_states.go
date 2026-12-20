@@ -1091,7 +1091,17 @@ func (b *l103Back) said() string {
 					out += "; all of those SYNs were sent before the line was taken, none after it"
 				}
 				if unasked > 0 {
-					out += fmt.Sprintf(". After port49d was back, %s %s without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`.", unaskedTries, wereRefused)
+					out += fmt.Sprintf(". After port49d was back, %s %s without a packet to port49d: in those tries the device did not ask it.", unaskedTries, wereRefused)
+					if b.in() {
+						out += " That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`."
+					} else {
+						// Nobody in: no reading is offered. Past one minute the dead time alone does not explain it, and the cell says so.
+						out += fmt.Sprintf(" No user got in within %s", after)
+						if last.At.Add(last.Took).Sub(b.from()) > time.Minute {
+							out += ", which is longer than the dead time of one minute, so the dead time alone does not explain it"
+						}
+						out += "."
+					}
 				} else if !b.in() || len(b.Tries) > 1 {
 					out += ". No try was refused without a packet to port49d, so nothing here shows the device keeping away from port49d after its return."
 				} else {
