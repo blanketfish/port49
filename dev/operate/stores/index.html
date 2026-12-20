@@ -4279,7 +4279,8 @@ on the broker's <code>/readyz</code>, because the broker's <code>/readyz</code> 
 <div class="admonition warning">
 <p class="admonition-title">Some devices refuse break-glass in the first seconds</p>
 <p>Before port49d closes its listeners, it answers <code>ERROR</code>. IOS XE and Junos with <code>authentication-order tacplus</code> alone treat that as final and
-refuse the local account until the listener closes. Keep a console way in. See
+refuse the local account until the listener closes. On IOS XE the console is no way in as its file ships
+(<a href="../../admin/devices/cisco-ios-xe/#the-console">The console</a>): wait, or stop port49d. See
 <a href="../tls/#ios-xe-and-a-down-store">IOS XE and a down store</a>.</p>
 <p>IOS XR refuses break-glass too, over SSH (<a href="../../reference/lab-register/#l93">L93</a>) and
 <a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">on its console</a>, until port49d stops listening.

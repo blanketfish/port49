@@ -4319,7 +4319,7 @@ the inventory. First see which case you are in.</p>
 <tbody>
 <tr>
 <td>IOS XE, NX-OS, EOS</td>
-<td>A <code>FAIL</code> never falls through to the local account (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">IOS XE</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md">NX-OS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">EOS</a>). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96</a>). On IOS XE and EOS the console takes break-glass once the file's console lines are in (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">Enable and the console</a>). The NX-OS console refuses it too while port49d is healthy (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100</a>).</td>
+<td>A <code>FAIL</code> never falls through to the local account (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">IOS XE</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md">NX-OS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">EOS</a>). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96</a>). On EOS, and on IOS XE if you turned the console's own lists on, the console takes break-glass (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">Enable and the console</a>). As its file ships, the IOS XE console refuses break-glass while port49d answers (<a href="../../admin/devices/cisco-ios-xe/#the-console">The console</a>). The NX-OS console refuses it too while port49d is healthy (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100</a>).</td>
 <td><a href="#no-token-way-in">Stop every port49d in its server list, or take the device out of the inventory</a>.</td>
 </tr>
 <tr>
@@ -4381,7 +4381,8 @@ the inventory. First see which case you are in.</p>
 <p>While IOS XR answers locally, it accepts any local account's password, including one port49 denies. Keep
 only break-glass accounts local on XR.</p>
 </div>
-<p>Keep a console or second path for IOS XE. On IOS XR the console
+<p>On IOS XE the console refuses break-glass while port49d answers, as its file ships, and takes it at level 15 once
+port49d is stopped (<a href="../../admin/devices/cisco-ios-xe/#the-console">The console</a>). On IOS XR the console
 <a href="../../admin/devices/cisco-ios-xr/#break-glass-while-port49d-answers">refuses break-glass too</a> while port49d answers, and so does the <a href="../../admin/devices/cisco-nx-os/#break-glass-on-the-console">NX-OS console</a> while port49d is healthy, so know
 how to stop every port49d in its server list. Test break-glass on each platform before you need it.</p>
 <p><strong>Don't:</strong></p>
@@ -4415,8 +4416,8 @@ sessions stop sooner than others.</p>
 <h4 id="no-token-way-in">To get in with break-glass<a class="headerlink" href="#no-token-way-in" title="Permanent link">&para;</a></h4>
 <p>If that takes too long, use the first of these that your platform allows. They are in order of what they cost.</p>
 <ol>
-<li><strong>The console, on IOS XE and EOS with the file's console lines in.</strong> Break-glass works there while port49d
-   runs, and no other device loses anything (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">Enable and the console</a>). XR and NX-OS do not allow it: their consoles refuse break-glass while
+<li><strong>The console, only where you turned the console lines on: EOS, or IOS XE.</strong> Break-glass works there while port49d
+   runs, and no other device loses anything (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">Enable and the console</a>). As their files ship, IOS XE, XR and NX-OS do not allow it: their consoles refuse break-glass while
    port49d is healthy.</li>
 <li><strong>Take the device out of the inventory</strong> on every port49d it uses. It is measured on IOS XE, EOS and NX-OS
    (<a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md">IOS XE and EOS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_nxos.md">NX-OS</a>); on

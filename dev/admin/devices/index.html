@@ -3820,9 +3820,9 @@ the break-glass account by themselves.</p>
 <p>There are two reasons. A shared account such as <code>breakglass</code> or <code>admin</code> doesn't say who logged in. And where a
 device checks a login against its own lists, port49 decides nothing and its log has no decision for what that account
 did. What still reaches the log differs by platform, and each device page says it: for IOS XR, see
-<a href="cisco-ios-xr/#console-lines">the console lines</a>.</p>
-<p>You can let break-glass in on the console at all times on IOS XR and EOS: their files carry the lines, commented
-out. On NX-OS the lab found no line that does it. port49 doesn't recommend it. Each device page says what its
+<a href="cisco-ios-xr/#console-lines">the console lines</a>, and for IOS XE, <a href="cisco-ios-xe/#the-console">the console</a>.</p>
+<p>The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-glass in on the console at all
+times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. port49 doesn't recommend it. Each device page says what its
 console does.</p>
 <h2 id="how-to-read-a-device-page">How to read a device page<a class="headerlink" href="#how-to-read-a-device-page" title="Permanent link">&para;</a></h2>
 <p>Every device page has the same sections: the lead (the one thing that bites), Reference configuration (files under <code>deploy/device-aaa/</code>), What the lab measured, Traps, Unmeasured and Lab evidence.</p>
