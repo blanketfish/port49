@@ -101,11 +101,11 @@ TCP ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blo
 
 - Break-glass logs in on the console and configures, with port49d answering, answering `ERROR` or stopped ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
 - Over SSH nothing changes: break-glass is refused while port49d answers ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
-- Any local account's password gets in on the console, and port49 decides nothing there. Its log has no login and no command decision from the console, only accounting records while port49d can be reached ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
+- Any local account's password gets in on the console (the lab used the break-glass account), and port49 decides nothing there. Its log has no login and no command decision from the console, only accounting records while port49d can be reached ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
 - A port49 user can't log in on the console: the token was refused there ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
 
 To turn them on, remove the `! ` from the seven lines, paste them in configuration mode in the file's order, and
-`commit`. In the lab they were committed together with the rest of the file. To turn them off, paste the eight
+`commit`. In the lab they were committed together with the rest of the file. While port49d answers, a port49 user types them over SSH, because break-glass is refused then. To turn them off, paste the eight
 lines the file gives for it and `commit`; the lab did that on the console with port49d stopped ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
 
 The whole file, comments and the seven commented lines included, went in as one write over SSH, was committed,

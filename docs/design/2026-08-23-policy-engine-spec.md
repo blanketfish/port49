@@ -13071,12 +13071,12 @@ L100). A site that wants break-glass on the console at all times can turn it on,
 Ruling 2: both IOS XR references carry the console's own lists (`aaa authentication login`, `aaa authorization exec` and
 `aaa authorization commands CONSOLE local`, applied under `line console`) **commented out**, with what they do, what they cost
 and the lines that take them out again. L100 measured them on XRd 26.1.1 over plain TCP and over RFC 9887: with them on,
-break-glass logs in on the console and configures with port49d answering, answering ERROR or stopped; any local account's
+break-glass logs in on the console and configures with port49d answering, answering ERROR or stopped; any local account's (the lab used the break-glass account)
 password gets in there with no decision recorded by port49, which gets accounting records only; and a port49 user's token is
 refused on the console. With them off, the console asks port49 as SSH does. A test (`TestTheXRConsoleLinesShipOff`) fails if a
 line ships active or the measured order changes. Ruling 3, what this does not decide: the IOS XE reference has its console
-lines active under decision 70. Ryan has since ruled that they go off too; that is a change of its own, with its own lab
-runs, and the stance is worded so that it is true until then. Not measured: a hardware router's console (XRd is a container)
+lines active under decision 70. Ryan has since ruled that they go off too; that is decision 74, with its own lab
+runs (L102). Not measured: a hardware router's console (XRd is a container)
 and adding the lines to a router that already has the file. The file with its commented lines went in as one write on XRd
 26.1.1 over plain TCP (L100, cell F).
 
