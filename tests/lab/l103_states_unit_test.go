@@ -1108,24 +1108,37 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			t.Errorf("H0's evidence: %s", c.evidence)
 		}
 	})
-	// H0 says whether the device asked both servers while port49d was stopped: without a SYN to port49d's address in that
-	// time nothing shows that the device ever found port49d dead.
+	// H0 is how soon a dead server is taken back only if the device tried port49d while it was stopped. The cell counts the
+	// device's SYNs to port49d's address from the stop (with the NX-OS option: from the moment the line was taken) until
+	// port49d listened again, and says so plainly when there was none.
 	for name, c := range map[string]struct {
-		toPort49d int
-		want      string
+		during   int  // SYNs to port49d's address while it was stopped
+		deadtime bool // the option: the count starts when the line was taken
+		want     string
 	}{
-		"asked both while port49d was stopped":     {2, "Before port49d was back the device sent 1 SYN to 172.100.100.253 and 2 SYNs to port49d's address (172.100.100.1), so it had asked both while one was silent and port49d was stopped"},
-		"never asked port49d while it was stopped": {0, "Before port49d was back the device sent 1 SYN to 172.100.100.253 and 0 SYNs to port49d's address (172.100.100.1), so nothing shows that it had found port49d dead"},
+		"tried port49d while it was stopped":       {2, false, "While port49d was stopped (2.0s, until it was listening again) the device sent 2 SYNs to its address (172.100.100.1), the last one 0.4s before port49d was back, and 1 SYN to the silent server (172.100.100.253)."},
+		"did not try port49d while it was stopped": {0, false, "While port49d was stopped (2.0s, until it was listening again) the device sent no SYN to its address (172.100.100.1) and 1 SYN to the silent server (172.100.100.253): it did not try port49d while it was stopped, so this cell does not show how soon a dead server is taken back."},
+		"with the option, counted from the line":   {1, true, "From the moment `deadtime 1` was taken until port49d was listening again (1.0s) the device sent 1 SYN to its address (172.100.100.1), the last one 0.5s before port49d was back, and no SYN to the silent server (172.100.100.253)."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x, _ := env(t, l103First)
+			l := x.e.l
+			l.daemonBack = time.Now().Truncate(time.Millisecond)
+			l.daemonStopped = l.daemonBack.Add(-2 * time.Second)
+			if c.deadtime {
+				x.deadtime, x.deadtimeShown, x.deadtimeAt = true, true, l.daemonBack.Add(-time.Second)
+			}
 			x.flush = func() {
 				a := x.e.l.p.addr
+				// One SYN to each address before the stop, which is not counted; then the silent one at -1.5s and port49d's from -0.5s on.
+				x.e.l.capAbs = l103PcapAt(t, l.daemonStopped.Add(-time.Second), time.Millisecond, []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Healthy, tcpSYN}})
 				pk := []l103Packet{{a, l103Silent[0], tcpSYN}}
-				for i := 0; i < c.toPort49d; i++ {
-					pk = append(pk, l103Packet{a, l103Healthy, tcpSYN})
+				first := l103PcapAt(t, l.daemonBack.Add(-1500*time.Millisecond), time.Second, pk)
+				var late []l103Packet
+				for i := 0; i < c.during; i++ {
+					late = append(late, l103Packet{a, l103Healthy, tcpSYN})
 				}
-				x.e.l.capAbs = l103PcapAt(t, x.backAt.Add(-time.Second), 10*time.Millisecond, pk)
+				x.e.l.capAbs = l103Join(t, x.e.l.capAbs, first, l103PcapAt(t, l.daemonBack.Add(-500*time.Millisecond), 100*time.Millisecond, late))
 			}
 			x.run()
 			if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, c.want) {

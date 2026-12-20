@@ -318,6 +318,7 @@ func l88Admin(l *lab, fn func(c *cliConn) error) error {
 	if err := l.stopDaemon(); err != nil {
 		return err
 	}
+	l.daemonStopped = time.Now()
 	c, err := open(l)
 	var fnErr error
 	if err == nil {

@@ -374,8 +374,10 @@ type lab struct {
 	capAbs   string // absolute path of the raw capture, which is git-ignored
 	capExtra string // added to the capture's filter (L103: ICMP from its silent addresses)
 	// daemonBack is when port49d was last listening again after a load that stops it (l88Admin).
-	daemonBack   time.Time
-	evidencePath string // repo-relative, committed, redacted: what a note points at
+	daemonBack time.Time
+	// daemonStopped is when port49d was last stopped for such a load.
+	daemonStopped time.Time
+	evidencePath  string // repo-relative, committed, redacted: what a note points at
 }
 
 // ---------------------------------------------------------------------------

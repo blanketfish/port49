@@ -111,6 +111,27 @@ func l103Pcap(t *testing.T, pkts []l103Packet) string {
 	return l103PcapAt(t, time.Unix(1_700_000_000, 0), time.Second, pkts)
 }
 
+// l103Join is the captures at paths as one: the records of each, in the order given.
+func l103Join(t *testing.T, paths ...string) string {
+	t.Helper()
+	var b []byte
+	for i, p := range paths {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			raw = raw[24:]
+		}
+		b = append(b, raw...)
+	}
+	path := filepath.Join(t.TempDir(), "l103-joined.pcap")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 // l103PcapAt is l103Pcap with the first packet stamped at and each next one step later.
 func l103PcapAt(t *testing.T, at time.Time, step time.Duration, pkts []l103Packet) string {
 	t.Helper()
