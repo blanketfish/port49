@@ -1161,7 +1161,7 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			l.capAbs = l103PcapAt(t, l.daemonBack.Add(-5*time.Second), time.Second, old) // all before the commit
 		}
 		x.run()
-		want := "From the commit of the file until port49d was listening again (1.0s) the device sent no SYN to its address (172.100.100.1) and no SYN to the silent server (172.100.100.253): under the loaded file it did not try port49d before port49d was back (before the commit Junos asks its old servers), so this cell does not show how soon a dead server is taken back."
+		want := "From the commit of the file until port49d was listening again (1.0s) the device sent no SYN to its address (172.100.100.1) and no SYN to the silent server (172.100.100.253): it did not try port49d between the commit and port49d's return (before the commit Junos asks its old servers), so this cell does not show how soon a dead server is taken back."
 		if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, want) {
 			t.Errorf("H0: %s", h0.observation)
 		}
