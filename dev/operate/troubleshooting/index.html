@@ -4294,6 +4294,8 @@
 <p><strong>You see:</strong> a device refuses a local account. This is the device's own
 <a href="../../concepts/#glossary">break-glass</a> login. The offline revoke is a different thing, in
 <a href="../../admin/revocation/">Revoking access</a>.</p>
+<p>Break-glass is for when port49 can't answer, so a refusal while port49 works is
+<a href="../../admin/devices/#break-glass">what port49 intends</a>.</p>
 <p><strong>The commonest case is a healthy port49d.</strong> It answers a password it does not know with <code>FAIL</code>, and most
 platforms treat that as final. Break-glass is refused there until port49d stops listening or the device is out of
 the inventory. First see which case you are in.</p>
