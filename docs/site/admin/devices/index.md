@@ -34,9 +34,12 @@ console does.
 
 ### When port49d's machine gives no answer {#no-answer}
 
+Break-glass gets in only when no port49d in the device's list answers. If one machine is dead and another port49d in
+the list is healthy, the device waits for the dead one, asks the healthy one, and break-glass is refused as always.
+
 A power cut, a dead link or a firewall that drops packets gives the device no answer at all, where a stopped port49d
-refuses the connection at once. Break-glass still gets in, but the device first waits for an answer. Wait instead of
-giving up:
+refuses the connection at once. The device then waits for an answer before it takes break-glass. Wait instead of giving
+up. These times are for one server in the list, measured in September 2026:
 
 | Platform | Break-glass login | Each command after it |
 |---|---|---|
@@ -46,13 +49,16 @@ giving up:
 | Junos | at once | no wait: Junos asks port49 about no command |
 | IOS XR, SR Linux | not measured | not measured |
 
+- Our files list two servers, and the lab measured one. With both silent, expect the wait once per server, about
+  twice these times. That is not measured.
 - The 5 seconds are the device's TACACS+ timeout: `timeout 5` in `cisco_iosxe.cfg`, and the default on NX-OS and EOS.
   The wait comes again in every new session.
-- It was measured with one server in the list, not with two
+- Measured over plain TCP, logging in by SSH, on the images of September 2026. The TLS files were not run this way
   ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md),
   [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md), [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md)).
-- On NX-OS, `deadtime 1` takes the wait away after the first timeout. Don't set it: token logins are then refused for
-  about a minute after port49d is back, and port49's log shows nothing of it. The reference file has no such line.
+- On NX-OS, measured with one server in the group: `deadtime 1` takes the wait away after the first timeout, but token
+  logins are then refused for about a minute after port49d is back, and port49's log shows nothing of it. With two
+  servers it is not measured, and we don't recommend the line until it is. The reference file has no such line.
 
 ## How to read a device page
 

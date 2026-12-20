@@ -77,7 +77,7 @@ At 3am:
 - port49d is up but nobody can get a token (identity provider down, wrong policy): break-glass is refused over SSH and on the console. Stop every port49d the switch uses, or take the switch out of the inventory.
 - port49d can't reach its store (`ERROR`): use the console. Login and commands work there; over SSH only the login does.
 - port49d stopped: both work.
-- port49d's machine gives no answer at all (a power cut, a dead link): break-glass logs in after about 5 seconds, and each command takes about 5 ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md)): [When port49d's machine gives no answer](index.md#no-answer).
+- no port49d in the list gives any answer (a power cut, a dead link): break-glass logs in. With one server in the list that took about 5 seconds, and each command about 5 ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md)): [When port49d's machine gives no answer](index.md#no-answer).
 
 The file sets no list of its own for the console, so the console follows `aaa authentication login default`. Measured on 10.6(2)F and 10.4(2)F ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)):
 

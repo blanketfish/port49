@@ -62,9 +62,7 @@ What you may see, and why:
 
 Log in again, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret. The router can stay in the inventory, and port49d can keep running, if you have a port49 login over SSH that may configure the router. It works once the default exec list is in. This was measured on 17.13.01a and 17.18.02, over plain TCP, at three places where the paste had stopped ([L102-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md), [L102-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md), cells R2 to R4). After the login list alone, a port49 user arrived at level 1, `enable` with the router's own secret raised it, and every line was accepted, but the running config could not be read back (cell R1).
 
-Break-glass can't do it while port49d answers the router, on the console either. If port49d's machine gives no answer at
-all (a power cut, a dead link), break-glass gets in, and each login and command takes up to 5 seconds ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md)):
-[When port49d's machine gives no answer](index.md#no-answer).
+Break-glass can't do it while port49d answers the router, on the console either.
 
 If you have no such login:
 
@@ -95,6 +93,8 @@ So the console follows the same lists as SSH, and `aaa authorization console` ma
 - **port49d is stopped:** break-glass logs in on the console at level 15, and `configure terminal` opened configuration mode: after each paste the lab finished again (cells R2 to R4), and at the three places where it stopped a paste after the exec list (cell S) ([L102-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md), [L102-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md)). The level was 15 too after the lists were turned on and off ([L102-console-lists-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md), [L102-console-lists-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md)).
 - **port49d can't reach its store:** break-glass is refused on the console, as over SSH, until port49d closes its listeners. The lab saw the refusal at the four places where it stopped a paste after the login list ([L102-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md), [L102-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md), cell S).
 - **A wrong password** is refused on the console with port49d running and with it stopped ([L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md), [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), cell G).
+
+If no port49d in the router's list gives any answer (a power cut, a dead link), break-glass gets in over SSH after a wait. With one server in the list, each login and command took up to 5 seconds ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md)): [When port49d's machine gives no answer](index.md#no-answer).
 
 To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses. [Locked out partway](#locked-out-partway) has the steps.
 
