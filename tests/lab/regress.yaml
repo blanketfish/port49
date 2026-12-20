@@ -486,7 +486,7 @@ entries:
     run: '^TestL98BackOut$'
     platforms: iosxe
     rows: [L98]
-    env: {PORT49_LAB_REMEASURE: L98}
+    env: {PORT49_LAB_REMEASURE: L98, PORT49_L98_CONSOLE_LISTS: "on"}
     timeout_minutes: 60
     notes: [tests/lab/results/L98-backout-cisco_iosxe.md]
   - id: L98-backout-iosxe1718
@@ -495,7 +495,7 @@ entries:
     run: '^TestL98BackOut$'
     platforms: iosxe1718
     rows: [L98]
-    env: {PORT49_LAB_REMEASURE: L98}
+    env: {PORT49_LAB_REMEASURE: L98, PORT49_L98_CONSOLE_LISTS: "on"}
     timeout_minutes: 60
     notes: [tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md]
   # L101 takes one Junos image at a time. vjunos26 runs the main steps alone, and its row rests on that run.
