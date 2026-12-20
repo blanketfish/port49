@@ -114,9 +114,9 @@ func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *test
 		t.Fatalf("said %d times: %s", n, out)
 	}
 	inOrder(t, out, "refused; still serving", "a stolen device that you remove from it stays in port49", "gives 4 devices another "+
-		"shared key or transport, more than inventory.max_connection_changes (3): key k → core: 4 devices (sw4, sw5, sw6, sw7)",
+		"shared key, transport or address, more than inventory.max_connection_changes (3): key k → core: 4 devices (sw4, sw5, sw6, sw7)",
 		"undo the edit", "`port49 inventory diff`", "set inventory.allow_changes: ", "send SIGHUP")
-	if strings.Contains(out, "port49 inventory sync") {
+	if strings.Contains(out, "port49-inventory sync") {
 		t.Fatalf("a file has no service to ask: %s", out)
 	}
 	if testutil.ToFloat64(rig.m.InventoryFileRefused) != 1 {
@@ -144,7 +144,8 @@ func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *test
 		t.Fatal("port49_inventory_file_refused stayed 1")
 	}
 
-	// Left in the file, the ID lets nothing else through.
+	// Left in the file, the ID lets nothing else through. A day later the old key doesn't come back without leave either.
+	rig.now = rig.now.Add(25 * time.Hour)
 	rig.writeInventory(t, siteFile(atSite("room", 1, 18)...))
 	rig.pollTwice()
 	if rig.keyOf("sw1") != "core" {
@@ -187,7 +188,7 @@ func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
 		t.Fatalf("the old key is back: %s", rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "bundle 40, published ", "is not later than bundle 41 in force", "restored from an older copy",
-		"`port49 inventory sync --dry-run`", "`port49 inventory sync --allow-changes`")
+		"`port49-inventory sync --dry-run`", "`port49-inventory sync --allow-changes`")
 	if strings.Contains(rig.out.String(), "inventory.allow_changes") {
 		t.Fatalf("the line offers to give the devices their old key: %s", rig.out.String())
 	}
@@ -202,9 +203,9 @@ func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
 	}
 	_, out, _ := strings.Cut(rig.out.String(), "bundle 43) refused")
 	inOrder(t, out, "still serving", "a stolen device that you remove there stays in port49", "gives 50 devices another shared key",
-		"went back to or below 41", "a key they no longer have", "`port49 inventory sync --dry-run`",
-		"`port49 inventory sync --allow-changes`", "Only if it holds nothing", "set inventory.allow_changes: ",
-		"If they are old keys, that stops those logins")
+		"went back to or below 41", "a key or an address they no longer have", "`port49-inventory sync --dry-run`",
+		"`port49-inventory sync --allow-changes`", "Only if it holds nothing", "set inventory.allow_changes: ",
+		"If they are old ones, that stops those logins")
 	if testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 		t.Fatal("port49_inventory_bundle_refused is not 1")
 	}
@@ -283,11 +284,11 @@ func TestTheBrokerCountsNoChangeOfAKey(t *testing.T) {
 	}
 }
 
-// With both files edited, the list is the inventory's: a policy edit that moves a key group is not on it.
+// With both files edited, the list is the inventory's: a policy edit that moves a key group is not on it, and has its own entry.
 func TestBothFilesTogetherCountTheInventorysChangesOnly(t *testing.T) {
 	const swapped = "key_groups: [{match: {attributes: {site: room}}, key_ref: core}, {match: {attributes: {site: core}}, key_ref: core}]"
 	policy := strings.Replace(sitePolicy, "key_groups: [{match: {attributes: {site: room}}, key_ref: k}, {match: {attributes: {site: core}}, key_ref: core}]",
-		swapped, 1)
+		swapped, 1) + "acknowledge: [{key_from: k, key_to: core, devices: 20, reason: planned}]\n"
 	rig := newReloadRig(t, sitePolicy)
 	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
 	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))

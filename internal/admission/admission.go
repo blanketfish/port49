@@ -36,8 +36,8 @@ type Device struct {
 	Attributes map[string]string
 	KeyRef     string // tier 1 pin; empty when not pinned
 	Transport  string // "" is TransportTCP
-	// SourceID is the device's ID in NetBox or Nautobot, given only when its name can't be printed, so
-	// that a line can say which device it is. Such a device is never in a bundle.
+	// SourceID is the device's ID in NetBox or Nautobot, so that a line can say which record it means where the name
+	// doesn't. It is never in a bundle.
 	SourceID string
 }
 
@@ -63,6 +63,19 @@ type KeyGroup struct {
 type Inventory struct {
 	Devices   []Device
 	KeyGroups []KeyGroup
+	// Withheld is the devices that the inventory service's source names and leaves out of Devices. It is never published.
+	Withheld []Withheld
+}
+
+// Withheld is a new device that is left out, because the source's token can't see a field of it, or because port49 couldn't check
+// whether it can: without the field, a deny that matches on it wouldn't apply.
+type Withheld struct {
+	Device Device
+	// Fields is what is missing, such as "platform", and Permissions what the token needs for that in Product.
+	Fields, Permissions []string
+	Product             string
+	// Cause is why port49 couldn't check, "" if the token can't see the fields.
+	Cause string
 }
 
 type Resolved struct {

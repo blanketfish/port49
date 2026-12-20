@@ -146,6 +146,17 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			if strings.Contains(string(query), "virtual_machine") {
 				l, list = f.vms, map[string]string{"netbox": "virtual_machine_list", "nautobot": "virtual_machines"}[product]
 			}
+			// One entry by its id: recorded for a device (limits), and assumed to be the same for a virtual machine.
+			if m := regexp.MustCompile(`"\{ (device|virtual_machine)\(id: (?:\\")?([\w-]+)`).FindSubmatch(query); m != nil {
+				var one any
+				for _, o := range l {
+					if fmt.Sprint(o["id"]) == string(m[2]) {
+						one = o
+					}
+				}
+				answer(http.StatusOK, map[string]any{"data": map[string]any{string(m[1]): one}})
+				return
+			}
 			limit, offset := len(l), 0
 			if m := regexp.MustCompile(`limit: (\d+)`).FindSubmatch(query); m != nil {
 				limit, _ = strconv.Atoi(string(m[1]))

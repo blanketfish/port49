@@ -547,7 +547,7 @@ func compareWith(before, after *Policy, now time.Time, src sideSource) Diff {
 		}
 	}
 	for _, a := range after.acked {
-		if !c.usedAcks[a] {
+		if !c.usedAcks[a] && a.KeyFrom == "" { // bundle.KeyMoves judges a move to another key
 			c.d.StaleAcknowledgments = append(c.d.StaleAcknowledgments, a)
 		}
 	}

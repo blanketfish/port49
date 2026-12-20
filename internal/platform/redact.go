@@ -32,6 +32,8 @@ type Redaction struct {
 	From  *int     `yaml:"from,omitempty" json:"from,omitempty"`
 	// whole is After with no abbreviation of it taken for it (shortForms).
 	whole bool
+	// kept is the commands the pattern reads by whole words (keptCommands).
+	kept [][]string
 }
 
 // check refuses a pattern that could not do what it says, or could remove the
@@ -123,8 +125,59 @@ func Redactions(platformName string) []Redaction {
 	if platformName != "default" {
 		list = append(list, redactions[platformName]...)
 	}
+	if kept := keptCommands[platformName]; kept != nil {
+		for i := range list {
+			list[i].kept = kept
+		}
+	}
 	return list
 }
+
+// keptNumber stands in a kept command for one to five digits.
+const keptNumber = "<number>"
+
+// keptCommands are the commands a platform's built-in patterns read by whole
+// words, so that no abbreviation hides anything in them (spec §5.8; §13,
+// decision 72). On Junos `cli` begins `client-secret`, and these three hold
+// no secret: the words are fixed and the number is five digits at most. A
+// policy's own patterns carry no such list, and no other platform's records
+// are read with it.
+var keptCommands = map[string][][]string{
+	"juniper_junos": {
+		{"set", "cli", "screen-length", keptNumber},
+		{"set", "cli", "screen-width", keptNumber},
+		{"show", "cli", "authorization"},
+	},
+}
+
+// isKept reports whether elements are exactly one of kept: its words in lower
+// case and written out, one space between two words of an element and none
+// around them, and nothing after but the `<cr>` Junos ends a record with.
+// Anything else is not kept, and hides as it did.
+func isKept(kept [][]string, elements []string) bool {
+	var words []string
+	for _, e := range elements {
+		of := strings.Split(e, " ")
+		if e == "" || slices.Contains(of, "") || strings.ContainsFunc(e, func(r rune) bool { return r != ' ' && unicode.IsSpace(r) }) {
+			return false
+		}
+		words = append(words, of...)
+	}
+	if n := len(words); n > 0 && words[n-1] == "<cr>" {
+		words = words[:n-1]
+	}
+	return slices.ContainsFunc(kept, func(form []string) bool {
+		return slices.EqualFunc(form, words, func(want, got string) bool {
+			if want != keptNumber {
+				return want == got
+			}
+			return len(got) >= 1 && len(got) <= 5 && strings.Trim(got, "0123456789") == ""
+		})
+	})
+}
+
+// wholeWords reads a kept command: a word is a pattern's only written whole.
+var wholeWords = matcher{word: strings.EqualFold, keyword: strings.EqualFold}
 
 // Redact applies rules to a command's elements — a vector, or the values of
 // a record's cmd and cmd-arg pairs — and returns them with every removed word
@@ -262,6 +315,10 @@ func redact(m matcher, rules []Redaction, elements []string, seps string) ([]str
 		command = 1
 	}
 	for _, r := range rules {
+		m := m
+		if r.kept != nil && isKept(r.kept, elements) {
+			m = wholeWords
+		}
 		if !matchWords(m, r.Match, matched) {
 			continue
 		}
@@ -383,11 +440,20 @@ func option(w string) (lead, text string) {
 
 // AllRedactions is every built-in pattern, the default list and every
 // platform's: what redacts text that belongs to no one platform, such as a
-// line quoting a policy the daemon refused.
+// line quoting a policy the daemon refused. Such text may quote a rule for
+// any platform, so a command some platform keeps is read whole here too
+// (keptCommands): its words are the same whichever device the rule is for.
 func AllRedactions() []Redaction {
 	var all []Redaction
 	for _, name := range sortedKeys(redactions) {
 		all = append(all, redactions[name]...)
+	}
+	var kept [][]string
+	for _, name := range sortedKeys(keptCommands) {
+		kept = append(kept, keptCommands[name]...)
+	}
+	for i := range all {
+		all[i].kept = kept
 	}
 	return all
 }

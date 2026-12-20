@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/synccmd"
 )
 
 // The summary is printed by default, after a published sync and an unchanged one; the whole list
@@ -36,11 +37,25 @@ func TestPrintResultShowsTheDevicesPort49CannotServe(t *testing.T) {
 		WithoutAddress: []string{"source a: device pdu-001\nforged"}, LeftOutSummary: []string{"source a: 1 device\u2028 has"},
 		LostDevices: []string{"leaf-07 lost its address\x1b, so port49 no longer serves it"}}
 	var brief, full bytes.Buffer
-	printResult(&brief, res, false)
-	printResult(&full, res, true)
+	synccmd.PrintResult(&brief, res, false)
+	synccmd.PrintResult(&full, res, true)
 	if strings.Count(brief.String(), "\n") != 3 || strings.Count(full.String(), "\n") != 5 ||
 		!strings.Contains(full.String(), "  no address: source a: device pdu-001") ||
 		strings.ContainsAny(full.String(), "\x1b\u2028") {
+		t.Fatalf("brief %q\nfull %q", brief.String(), full.String())
+	}
+}
+
+// A sync refused over names that are there twice lists every record on request.
+func TestPrintResultListsTheDuplicates(t *testing.T) {
+	res := inventory.Result{Outcome: "refused", Reason: "source a: 1 device name is there more than once",
+		Duplicates: []string{"sw-1: source a, ID 12, site dc1\x1b[2J", "sw-1: source a, ID 57, site dc2"}}
+	var brief, full bytes.Buffer
+	if synccmd.PrintResult(&brief, res, false) != 1 || synccmd.PrintResult(&full, res, true) != 1 {
+		t.Error("a refused sync doesn't end with 1")
+	}
+	if strings.Count(brief.String(), "\n") != 1 || strings.Count(full.String(), "  more than once: sw-1: source a, ID ") != 2 ||
+		strings.Contains(full.String(), "\x1b") {
 		t.Fatalf("brief %q\nfull %q", brief.String(), full.String())
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/plainwords"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
 func secretRulePolicy(t *testing.T, permits, denies string) *Policy {
@@ -45,7 +46,7 @@ func TestAShorterDenyIsTheWayOutOfASecretRule(t *testing.T) {
 func TestARuleTakenForASecretIsExplained(t *testing.T) {
 	const marker = "MARKER9"
 	for _, c := range []struct{ name, permits, denies, want string }{
-		{"a short form that is no secret", `"show **", "set cli screen-length 0"`, "",
+		{"a short form that is no secret", `"show **", "set cli idle-timeout 5"`, "",
 			`subject "s" on juniper_junos can run only show ** there (secret_rule): port49 takes a rule of role "r" for one ` +
 				`with a secret, because a word in it is "client-secret" or can be short for it. juniper_junos gets its rules in the ` +
 				`login reply, and port49 logs that reply, so it doesn't send the rule. Remove the rule, or write it without the ` +
@@ -54,7 +55,7 @@ func TestARuleTakenForASecretIsExplained(t *testing.T) {
 			`because a word in it is "secret" or can be short for it. `},
 		{"a password in a URL has no keyword", `"show **", "request system software add http://u:` + marker + `@h.example/x"`, "",
 			`for one with a secret. juniper_junos gets`},
-		{"nothing is left to run", `"set cli screen-length 0"`, "", `subject "s" on juniper_junos can run nothing there (secret_rule): `},
+		{"nothing is left to run", `"set cli idle-timeout 5"`, "", `subject "s" on juniper_junos can run nothing there (secret_rule): `},
 		{"a deny", `"show **"`, `"show snmp community ` + marker + `"`,
 			`because a word in it is "community" or can be short for it. juniper_junos gets its rules in the login reply, and ` +
 				`port49 logs that reply, so it doesn't send the rule. This rule is a deny: if you remove it, the person may be able ` +
@@ -78,5 +79,34 @@ func TestARuleTakenForASecretIsExplained(t *testing.T) {
 				t.Errorf("says %q; use the plain words in docs/site/contributing/docs-style.md", words)
 			}
 		})
+	}
+}
+
+// Decision 72: the three Junos commands port49 reads whole are no secret, so
+// a rule with one is refused for what the lab has recorded, in those words,
+// and with the rule in full.
+func TestAKeptCommandIsNotTakenForASecret(t *testing.T) {
+	for _, rule := range []string{"set cli screen-length 0", "set cli screen-width 0", "show cli authorization"} {
+		p := secretRulePolicy(t, `"show version", "`+rule+`"`, "")
+		for _, f := range p.Projections(noon) {
+			t.Logf("%s: %s", rule, f.Message)
+			if strings.Contains(f.Message, "secret") || strings.Contains(f.Message, platform.Redacted) {
+				t.Errorf("%s: %s", rule, f.Message)
+			}
+		}
+	}
+	// The same rule with a word that is not the command's is still one.
+	p := secretRulePolicy(t, `"show version", "set cli screen-length MARKER9"`, "")
+	n := 0
+	for _, f := range p.Projections(noon) {
+		if strings.Contains(f.Message, "MARKER9") {
+			t.Errorf("prints the word: %s", f.Message)
+		}
+		if strings.Contains(f.Message, "(secret_rule)") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d secret_rule findings, want 1", n)
 	}
 }

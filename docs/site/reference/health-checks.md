@@ -26,6 +26,8 @@ says why: `starting`, `waiting for the store` or `draining`. When etcd answers r
 the line says which of four causes it is and what to do
 ([Stores](../operate/stores.md#etcd-takes-no-writes)).
 
+port49-inventory listens on 9051. Its `/readyz` is 200 once it has an inventory to serve and 503 before that, with no line.
+
 ## Which one to use
 
 | Use | For |

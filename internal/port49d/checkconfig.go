@@ -160,6 +160,15 @@ func checkStages(cfg config.Config) (errs []error, lines []startLine, noCopy boo
 			errs = append(errs, err)
 		}
 	}
+	var stateLines []startLine
+	if svc := cfg.InventoryService; svc != nil {
+		if path, err := inventory.CheckWritable(svc.StateDir); err != nil {
+			// A start goes on: persistStart says it and the alert fires.
+			stateLines = append(stateLines, startLine{text: fmt.Sprintf("inventory.service.state_dir %s: user %d can't write to %s: %s. %s "+
+				"runs without it, but can't save the inventory, so it couldn't restart while port49-inventory is down. As root, give "+
+				"the directory to the user %s runs as, with mode 0700", svc.StateDir, fence.Geteuid(), path, oneLine(err), procOf(cfg), procOf(cfg))})
+		}
+	}
 	m := metrics.New(prometheus.NewRegistry())
 	now := time.Now()
 	in, perrs := preflight(cfg, inventoryFrom, true, m)
@@ -204,7 +213,7 @@ func checkStages(cfg config.Config) (errs []error, lines []startLine, noCopy boo
 			oidcOK = false
 		}
 	}
-	return errs, append(offlineLines(cfg, in, inventoryFrom, set, oidcOK, m, now), identityLines...), noCopy
+	return errs, slices.Concat(stateLines, offlineLines(cfg, in, inventoryFrom, set, oidcOK, m, now), identityLines), noCopy
 }
 
 // notChecked is the not-checked lines, each without its "<bin> check-config: not checked (" lead, in the order

@@ -24,9 +24,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -X github.com/blanketfish/port49/internal/version.Version=${VERSION}" -o /out/ \
-      ./cmd/port49d ./cmd/port49-broker ./cmd/port49 ./cmd/port49-inventory
-# the three 0700 directories, as a tree COPY carries whole (see port49 below)
-RUN install -d -m 0700 /out/tree/var/lib/port49-broker /out/tree/var/spool/port49d /out/tree/run/port49
+      ./cmd/port49d ./cmd/port49-broker ./cmd/port49 ./cmd/port49-inventory ./deploy/compose/inventory-switch
+# the five 0700 directories, as a tree COPY carries whole (see port49 below)
+RUN install -d -m 0700 /out/tree/var/lib/port49-broker /out/tree/var/lib/port49-broker-inventory /out/tree/var/lib/port49-inventory /out/tree/var/spool/port49d /out/tree/run/port49
 # Yubico's PIV attestation roots, which the shipped broker configs name. Mode 0644 is set here, not
 # taken from the checkout: a builder's umask of 002 would make port49-broker refuse the file.
 RUN install -D -m 0644 packaging/yubico/yubico-piv-attestation-roots.pem /out/tree/usr/share/port49/yubico-piv-attestation-roots.pem
@@ -68,6 +68,6 @@ ENTRYPOINT ["/usr/local/bin/port49d"]
 # alpine:3.22
 FROM alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f AS setup
 COPY --from=etcd /usr/local/bin/etcdctl /usr/local/bin/etcdctl
-COPY --from=build /out/port49d /usr/local/bin/port49d
+COPY --from=build /out/port49d /out/inventory-switch /usr/local/bin/
 COPY --chmod=0755 deploy/compose/setup.sh deploy/compose/etcd-init.sh /usr/local/bin/
 ENTRYPOINT ["/bin/sh"]

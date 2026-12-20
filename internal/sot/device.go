@@ -168,11 +168,11 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	label := name
 	if !bundle.NameOK(name) {
 		label = "with an unusable name"
-		if id := keyOf(raw, "id"); idShape.MatchString(id) {
-			d.SourceID = id
-			if p.machines {
-				d.SourceID += " (virtual machine)" // NetBox numbers devices and virtual machines both from 1
-			}
+	}
+	if id := keyOf(raw, "id"); idShape.MatchString(id) {
+		d.SourceID = id
+		if p.machines {
+			d.SourceID += " (virtual machine)" // NetBox numbers devices and virtual machines both from 1
 		}
 	}
 	if !m.keeps(p, api, raw) {

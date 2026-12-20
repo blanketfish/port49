@@ -23,7 +23,10 @@ func TestBuiltInRedactionsLoad(t *testing.T) {
 		t.Fatal("a platform with no list of its own takes the default")
 	}
 	junos, all := Redactions("juniper_junos"), Redactions("arista_eos")
-	if len(junos) <= len(all) || !reflect.DeepEqual(junos[:len(all)], all) {
+	same := func(a, b Redaction) bool {
+		return slices.Equal(a.Match, b.Match) && a.After == b.After && a.From == b.From
+	}
+	if len(junos) <= len(all) || !slices.EqualFunc(junos[:len(all)], all, same) {
 		t.Fatalf("junos has the default list and its own after it: %+v", junos)
 	}
 	list := Redactions("arista_eos")
@@ -378,7 +381,9 @@ func TestAQuotedRuleIsRedactedInALine(t *testing.T) {
 	// Every platform's built-in list is in the union, not only the default.
 	for name := range redactions {
 		for _, r := range redactions[name] {
-			if !slices.ContainsFunc(all, func(a Redaction) bool { return reflect.DeepEqual(a, r) }) {
+			if !slices.ContainsFunc(all, func(a Redaction) bool {
+				return slices.Equal(a.Match, r.Match) && a.After == r.After && a.From == r.From
+			}) {
 				t.Fatalf("%s: %+v missing", name, r)
 			}
 		}
@@ -822,7 +827,8 @@ func TestRedactProseElementsSplitsOnUnicodeSpace(t *testing.T) {
 // where a word is what hides something.
 func TestHidingKeywordNamesTheTablesWord(t *testing.T) {
 	for rule, want := range map[string]string{
-		"set cli screen-length 0":          "client-secret",
+		"set cli idle-timeout 5":           "client-secret",
+		"set cli screen-length 0":          "",
 		"snmp-server community MARKER9 ro": "community",
 		"show version":                     "",
 		"copy http://u:MARKER9@h/x flash:": "",

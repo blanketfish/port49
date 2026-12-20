@@ -154,7 +154,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a null max_session_age", "roles:\n  - {name: r, max_session_age: null}\n" + subjOK, `role "r": max_session_age is null`},
 		{"an unknown key", scopeOK + roleOK + subjOK + "gratns: []\n", "line 7: an unknown field; check the key's spelling and indentation"},
 		{"an acknowledgment of two shapes", scopeOK + roleOK + subjOK +
-			"acknowledge: [{role: r, rule: x, platform: arista_eos, field: supports, reason: y}]\n", "one of the two"},
+			"acknowledge: [{role: r, rule: x, platform: arista_eos, field: supports, reason: y}]\n", "one of the three"},
 		{"an acknowledgment of no adapter key", scopeOK + roleOK + subjOK +
 			"acknowledge: [{platform: arista_eos, field: suports, reason: y}]\n", "field is one of an adapter's keys"},
 		{"an adapter acknowledgment with no digest", scopeOK + roleOK + subjOK +
@@ -162,7 +162,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"an adapter acknowledgment with a short digest", scopeOK + roleOK + subjOK +
 			"acknowledge: [{platform: arista_eos, field: supports, sha256: abc123, reason: y}]\n", "sha256 is required"},
 		{"a deny acknowledgment with a digest", scopeOK + roleOK + subjOK + "acknowledge: [{role: r, rule: x, sha256: " +
-			strings.Repeat("0", 64) + ", reason: y}]\n", "one of the two"},
+			strings.Repeat("0", 64) + ", reason: y}]\n", "one of the three"},
 		{"a second document", scopeOK + roleOK + subjOK + grantOK + "---\nscopes: []\n", "one YAML document"},
 		{"an empty file", "", "declares no subjects"},
 		{"a duration with no unit", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60}\n", "found a number where a duration with its unit, such as 60s, belongs"},
@@ -230,6 +230,13 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a test max_privilege that is not a level", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, max_privilege: root}\n", `max_privilege: "root" is not a privilege level`},
 		{"an acknowledgment with no reason", "acknowledge:\n  - {role: guard, rule: \"reload **\"}\n" + subjOK, "acknowledge[0]: reason is required"},
 		{"an acknowledgment with a blank reason", "acknowledge:\n  - {role: guard, rule: \"reload **\", reason: \"  \"}\n" + subjOK, "reason is required"},
+		{"a key move with no target", "acknowledge:\n  - {key_from: room, devices: 2, reason: why}\n" + subjOK, "acknowledge[0]: key_from and key_to are required"},
+		{"a key move to the same key", "acknowledge:\n  - {key_from: room, key_to: room, devices: 2, reason: why}\n" + subjOK, "name two different key sets"},
+		{"a key move with no number", "acknowledge:\n  - {key_from: room, key_to: core, reason: why}\n" + subjOK, "acknowledge[0]: devices is required"},
+		{"a key move with a negative number", "acknowledge:\n  - {key_from: room, key_to: core, devices: -1, reason: why}\n" + subjOK, "acknowledge[0]: devices is required"},
+		{"a key move with no reason", "acknowledge:\n  - {key_from: room, key_to: core, devices: 2}\n" + subjOK, "acknowledge[0]: reason is required"},
+		{"a key move and a deny in one", "acknowledge:\n  - {key_from: room, key_to: core, devices: 2, role: guard, reason: why}\n" + subjOK, "one of the three"},
+		{"two key moves of one pair", "acknowledge:\n  - {key_from: room, key_to: core, devices: 2, reason: a}\n  - {key_from: room, key_to: core, devices: 3, reason: b}\n" + subjOK, "acknowledge[1]: another entry names the same key_from and key_to"},
 		{"an acknowledgment with no rule", "acknowledge:\n  - {role: guard, reason: why}\n" + subjOK, "acknowledge[0]: role and rule are required"},
 		{"a test api right that is not a right", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, api: [root]}\n", `api[0] is not a right`},
 		{"a test error names its row", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, command: reload, expect: maybe}\n", `tests[0] (subject s, device leaf-01): `},

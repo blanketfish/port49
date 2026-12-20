@@ -98,7 +98,7 @@ list and the position.
 | <a id="scopes-name"></a>`scopes.[].name` | string | The scope's name. Required and unique. Grants refer to it. |
 | <a id="scopes-match"></a>`scopes.[].match` | map of string, list of string or comparison | Selects devices by inventory attribute: each key is an attribute (`site`, `role`, `platform`, `os_version` and so on), each value a string, a list of strings, or a comparison such as `{lt: "21.4R3-S5"}` or `{re: "..."}`. Empty selects every device. `name` takes names only, not a comparison. |
 | <a id="scopes-on_missing"></a>`scopes.[].on_missing` | string | What to do with a device that has no value for a match key: `include` or `exclude`. Required on a scope that attaches a deny or carries a grant with a deny, and where `per_login_mfa` is set. Default `exclude`. A grant on an `include` scope is refused, unless the scope matches every device or matches by name only. |
-| <a id="scopes-security_log"></a>`scopes.[].security_log` | boolean | Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`. It must be `true` where `per_login_mfa` is set, unless the scope matches every device or matches by name only. |
+| <a id="scopes-security_log"></a>`scopes.[].security_log` | boolean | Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`. A device that port49 already knew and that joins a scope that gives access is logged whatever this says. It must be `true` where `per_login_mfa` is set, unless the scope matches every device or matches by name only. |
 | <a id="scopes-attached_roles-humans"></a>`scopes.[].attached_roles.humans` | list of string | Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an `include` scope only roles with no permit, privilege or attributes are accepted. |
 | <a id="scopes-attached_roles-machines"></a>`scopes.[].attached_roles.machines` | list of string | Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an `include` scope. |
 | <a id="scopes-per_login_mfa-accept"></a>`scopes.[].per_login_mfa.accept` | list of string | The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement. |
@@ -172,6 +172,9 @@ list and the position.
 | <a id="acknowledge-platform"></a>`acknowledge.[].platform` | string | Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together. |
 | <a id="acknowledge-field"></a>`acknowledge.[].field` | string | The adapter key the edit changed. |
 | <a id="acknowledge-sha256"></a>`acknowledge.[].sha256` | string | The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one. |
+| <a id="acknowledge-key_from"></a>`acknowledge.[].key_from` | string | Names a move of devices to another shared key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it. |
+| <a id="acknowledge-key_to"></a>`acknowledge.[].key_to` | string | The key set the devices move to. |
+| <a id="acknowledge-devices"></a>`acknowledge.[].devices` | integer | The most devices that may move between the two key sets, 1 or more. If the edit moves more, the entry doesn't count. |
 | <a id="acknowledge-reason"></a>`acknowledge.[].reason` | string | Why the change is accepted. Required; review reads it beside the change. |
 
 ## `key_groups`
