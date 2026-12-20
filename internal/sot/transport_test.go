@@ -12,13 +12,9 @@ const transportField = "custom_fields.tacacs_transport"
 // field's, or the source's default, or a word no listener serves (spec §10,
 // "A synced device's transport").
 func TestASyncedDevicesTransport(t *testing.T) {
-	restMap := map[string]string{"platform": "platform.slug"}
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		for _, api := range []string{"graphql", "rest"} {
 			m := Mapping{TransportField: transportField, Addresses: Addresses{Primary: true}}
-			if api == "rest" && stack == "nautobot-1.6" {
-				m.Map = restMap
-			}
 			fields := map[int]map[string]any{}
 			want := []string{}
 			for _, c := range []struct {

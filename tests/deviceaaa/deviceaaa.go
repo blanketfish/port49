@@ -50,6 +50,16 @@ var leftover = regexp.MustCompile(`<[^<>\s]*>`)
 // appears in an error. A placeholder left over, or a value the file needs and v lacks, is
 // an error.
 func Render(platform, transport string, v Values, key string) ([]string, error) {
+	return render(platform, transport, v, key, false)
+}
+
+// RenderKeepingComments is Render with the file's comment and blank lines left in, placeholders filled, in the file's
+// order: what a person who pastes the whole file sends. L98's one-write cell uses it.
+func RenderKeepingComments(platform, transport string, v Values, key string) ([]string, error) {
+	return render(platform, transport, v, key, true)
+}
+
+func render(platform, transport string, v Values, key string, keep bool) ([]string, error) {
 	e, ok := ext[platform]
 	if !ok {
 		return nil, fmt.Errorf("deviceaaa: no reference for platform %q", platform)
@@ -93,13 +103,18 @@ func Render(platform, transport string, v Values, key string) ([]string, error) 
 		"<MGMT_VRF>", v.MgmtVRF, "<BREAKGLASS_USER>", v.BreakGlass,
 		"<TLS_PORT>", strconv.Itoa(v.TLSPort), "<SERVER_NAME>", v.ServerName, "<CERT_ID>", v.CertID)
 	var out []string
+	var comment []bool // keep mode: which kept lines are comments or blanks, which the leftover check skips
 	omitNext := false
-	for _, l := range strings.Split(string(body), "\n") {
+	for _, l := range strings.Split(strings.TrimSuffix(string(body), "\n"), "\n") {
 		if t := strings.TrimSpace(l); t == omitWhenDefaultVRF {
 			omitNext = v.MgmtVRF == "default"
 			continue
 		}
 		if t := strings.TrimSpace(l); t == "" || strings.HasPrefix(t, "!") || strings.HasPrefix(t, "#") {
+			if keep {
+				out = append(out, sub.Replace(l))
+				comment = append(comment, true)
+			}
 			continue
 		}
 		if omitNext {
@@ -111,8 +126,12 @@ func Render(platform, transport string, v Values, key string) ([]string, error) 
 		}
 		l = sub.Replace(l)
 		out = append(out, l)
+		comment = append(comment, false)
 	}
-	for _, l := range out {
+	for i, l := range out {
+		if keep && comment[i] {
+			continue
+		}
 		if m := leftover.FindString(strings.ReplaceAll(l, "<KEY>", "")); m != "" {
 			return nil, fmt.Errorf("deviceaaa: %s: placeholder %s left over", name, m)
 		}

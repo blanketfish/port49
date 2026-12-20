@@ -907,6 +907,28 @@ tests:
       - eval_time: 5m
         alertname: port49_store_health_failures_close
         exp_alerts: []
+  # port49_store_refuses_writes
+  - interval: 10s
+    input_series:
+      - {series: "port49_store_writable{instance=\"a\"}", values: "1x6 0x30"}
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: port49_store_refuses_writes
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: port49_store_refuses_writes
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "page"}
+            exp_annotations:
+              summary: "etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write: give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_refuses_writes"
+  - interval: 10s
+    input_series:
+      - {series: "port49_store_writable{instance=\"a\"}", values: "1x11 0x1 1x30"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: port49_store_refuses_writes
+        exp_alerts: []
   # port49_store_health_check_failing
   - interval: 1m
     input_series:

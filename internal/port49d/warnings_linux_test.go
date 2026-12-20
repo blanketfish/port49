@@ -169,8 +169,8 @@ func TestAnIdPSecondFactorNobodyIsAskedForIsAWarning(t *testing.T) {
 		t.Errorf("a policy that asks for a second factor is warned about:\n%s\n%s", start, check)
 	}
 
-	// Asked for on a scope no device is in: nobody is asked either.
-	const nobody = "\nscopes: [{name: core, match: {tier: core}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [idp_mfa]}}]\n"
+	// Asked for on a scope no device is in: nobody is asked either. A value no device has would add its own warning.
+	const nobody = "\nscopes: [{name: core, match: {os_version: {lt: \"1.0\"}}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [idp_mfa]}}]\n"
 	d = tree(t)
 	d.setPolicy(t, func(s string) string { return addScope(s, nobody) })
 	wantWarning(t, d, regexp.MustCompile(`broker\.identity\.per_login_mfa\.idp_mfa is set, but the policy's per_login_mfa `+

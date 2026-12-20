@@ -133,16 +133,50 @@ and all are true.
   [Junos and the platform set](https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-from-1-0-0)
   before you change the set.
 
-**A Junos backup on set 1.3.0 hasn't been tried.** One has run only under set 1.0.0 ([L49](https://blanketfish.github.io/port49/latest/reference/lab-register/#l49), vJunos-router
-23.4R2-S2.1 and vSRX), where port49 was asked about no command.
+**A Junos backup on set 1.4.0** was tested with this role on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15
+([L101](https://blanketfish.github.io/port49/latest/reference/lab-register/#l101)). It was whole, except for two lines:
 
-- **A long backup may be cut short.** The newer set refuses `set cli screen-length 0`, the command that
-  turns off paging, with this role. Whether Oxidized sends it isn't known. Compare the first backup with
-  the configuration on the device, to its last line.
-- **Passwords may be missing from it**, since port49 does not send Junos's `secret` permission for this
-  role.
-- Which commands Oxidized's `junos` model sends isn't measured either. Once you know them, you can
-  replace `show **` with them.
+- **The two lines for the TACACS+ keys are gone**, one under `tacplus-server` and one under `accounting`. The
+  first backup after the move from set 1.0.0 shows them as removed. They are still on the device. The keys were
+  never in the backup: before, Junos showed `/* SECRET-DATA */` in their place. Keep them somewhere else,
+  because a device you restore needs them.
+- **Passwords in the backup are hidden** on both sets: Junos shows `/* SECRET-DATA */` in their place.
+- **Paging doesn't cut a backup short.** The role doesn't permit `set cli screen-length 0`, but Oxidized runs
+  each command in an SSH channel of its own, where Junos doesn't page.
+- **What Oxidized's `junos` model sends:** `show version`, `show chassis fabric reachability`,
+  `show virtual-chassis`, `show chassis cluster status`, `show chassis hardware`, `show system license`,
+  `show system license keys` and `show configuration | display omit`. **Keep `show **` in the role all the
+  same.** With only these commands permitted, port49 doesn't send the right to read the configuration, and the
+  backup would lack it.
+
+## 5b. A platform of your own
+
+The script knows the models of `arista_eos`, `cisco_nxos`, `cisco_iosxe` and `juniper_junos`. If you give a
+device any other platform, such as one of your own from `platforms:` in your policy, **the script skips the
+device and it isn't backed up**. The run says so in one line for each device and exits 1. When it
+reaches its end, its last line gives the number of devices skipped this way:
+
+```
+port49-oxidized-run: srx1 is NOT backed up: this script has no Oxidized model for platform junos_trial. Add junos_trial=<model> to OXIDIZED_MODELS
+port49-oxidized-run: 1 device(s) skipped and NOT backed up (no Oxidized model, or an unsafe name): see the lines above. Other lines may name more
+```
+
+So before you change a device's platform, set `OXIDIZED_MODELS` in the cron job's environment, next to
+`PORT49_BROKER`. It is a list of `platform=model` entries, split by spaces, commas or lines. For a platform
+`junos_trial` based on `juniper_junos`:
+
+```
+OXIDIZED_MODELS="junos_trial=junos"
+```
+
+Several: `OXIDIZED_MODELS="junos_trial=junos srx_trial=junos"`. The entries are added to the four above; an entry
+for one of those four replaces it. An entry that isn't `platform=model` stops the run before anything is
+minted, with exit 2 and a line that gives the entry's position and the form to write; the entry's own text is never printed.
+Oxidized keeps its last `router.db`.
+
+The platform name is the one port49 has for the device. If your inventory comes from NetBox, it is the
+platform's slug; from Nautobot, the platform's network driver (after any `platform_aliases` of the source). Set it
+there, and add the same name here.
 
 ## 6. Check before cron
 
@@ -254,10 +288,14 @@ it listed and leaves it alone. Only IP literals are visited.
   `--broker-ca`, or the broker refused the workload's certificate: wrong CA, a clock off). Oxidized kept its last `router.db`. The stderr line says which.
 - **Exit 1**: a node was not permitted, was not minted after a final refusal, or was left out
   because its output line would hold a control character. Its line on stderr says why; the rest
-  are queued. A node whose platform has no Oxidized model in the script, or whose name is outside
-  `A-Z a-z 0-9 . _ -`, is skipped with a line and exits 1 the same way. A run that has both a
+  are queued. A node whose platform has no Oxidized model in the script (add one in `OXIDIZED_MODELS`,
+  section 5b), or whose name is outside `A-Z a-z 0-9 . _ -`, is skipped with a line and exits 1 the same
+  way; when the run reaches its end, its last line says how many devices were skipped and not backed up, and other
+  lines may name more. A run that stops before its end (75, 77, a fault) gives no number. A run that has both a
   node of this kind (1) and a failed queue or reload (75) exits 75: 75 takes precedence over 1,
   and the stderr lines name every node either way.
+- **Exit 2**: an entry of `OXIDIZED_MODELS` is malformed (nothing was minted), or `ssh`, `ssh-keygen` or
+  `timeout` is missing for the host-key step (`router.db` is untouched; the first mint was made).
 - **To stop the workload**: `port49 revoke --principal spiffe://...`, and revoke the certificate
   at the CA.
 

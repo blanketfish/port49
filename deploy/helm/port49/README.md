@@ -9,31 +9,45 @@ the release (the examples use `port49`).
 
 ## 1. Create the Secrets
 
-Make the sealing key, then the key for TACACS+, as yourself, in the current directory. The key for TACACS+
-encrypts the traffic between a device and port49d. Neither needs root, and the sealing command also writes a
-`broker-encryption.key` that this chart does not use:
+Keep the files with keys outside the repository, so that no key gets into a commit. Make the key for TACACS+, then the
+sealing key, as yourself. The key for TACACS+ encrypts the traffic between a device and port49d. Neither needs root, and the
+sealing command also writes a `broker-encryption.key` that this chart does not use:
 
 ```sh
-port49d key device core_v1 --dir . --device-owner "$(id -un)" --device-group "$(id -gn)"
-port49d key sealing --dir . --daemon-user "$(id -un)" --broker-user "$(id -un)"
+mkdir -m 0700 ~/port49-secrets
+port49d key device core_v1 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+port49d key sealing --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
 ```
 
-Create each Secret with `--from-file`, never `--from-literal`, so no secret reaches a shell history or a
-process list:
+Put the certificates and their keys into `~/port49-secrets` too, under the names below. Create each Secret with
+`--from-file`, never `--from-literal`, so no secret reaches a shell history or a process list:
 
 ```sh
-kubectl -n port49 create secret generic port49-device-keys --from-file=core_v1=./core_v1
-kubectl -n port49 create secret generic port49-encryption --from-file=encryption.key=./encryption.key
-kubectl -n port49 create secret generic port49-etcd-ca --from-file=ca.crt=./etcd-ca.crt
-kubectl -n port49 create secret generic port49-etcd-port49d --from-file=tls.crt=./port49d.crt --from-file=tls.key=./port49d.key
-kubectl -n port49 create secret generic port49-etcd-broker --from-file=tls.crt=./broker-etcd.crt --from-file=tls.key=./broker-etcd.key
-kubectl -n port49 create secret generic port49-broker-tls --from-file=tls.crt=./broker.crt --from-file=tls.key=./broker.key --from-file=ca.crt=./client-ca.crt
+kubectl -n port49 create secret generic port49-device-keys \
+  --from-file=core_v1="$HOME/port49-secrets/core_v1"
+kubectl -n port49 create secret generic port49-encryption \
+  --from-file=encryption.key="$HOME/port49-secrets/encryption.key"
+kubectl -n port49 create secret generic port49-etcd-ca \
+  --from-file=ca.crt="$HOME/port49-secrets/etcd-ca.crt"
+kubectl -n port49 create secret generic port49-etcd-port49d \
+  --from-file=tls.crt="$HOME/port49-secrets/port49d.crt" \
+  --from-file=tls.key="$HOME/port49-secrets/port49d.key"
+kubectl -n port49 create secret generic port49-etcd-broker \
+  --from-file=tls.crt="$HOME/port49-secrets/broker-etcd.crt" \
+  --from-file=tls.key="$HOME/port49-secrets/broker-etcd.key"
+kubectl -n port49 create secret generic port49-broker-tls \
+  --from-file=tls.crt="$HOME/port49-secrets/broker.crt" \
+  --from-file=tls.key="$HOME/port49-secrets/broker.key" \
+  --from-file=ca.crt="$HOME/port49-secrets/client-ca.crt"
 ```
 
 The `port49-device-keys` Secret holds one entry per version of the TACACS+ keys. Give each version its own name, such
 as `core_v1` and `core_v2`; the policy's `secret_ref` points at it. Never overwrite a version that is still in
 use. The encryption key is 32 bytes, the same in both pods. To check, run `kubectl -n port49 get secret`. All
 six are listed.
+
+Then save `~/port49-secrets` with your other secrets, and delete it here. Keep the sealing key as long as any backup:
+without it, nobody can open the backup's records.
 
 To sync the TACACS+ keys from Vault instead, use `examples/external-secret.yaml`: one Secret key per version
 (`core_v1`, `core_v2`), each from its own remote key, so adding a version adds a remote key and an entry.
@@ -127,6 +141,16 @@ Then pick the sign-in backend.
     [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/)
     and [The directory](https://blanketfish.github.io/port49/latest/admin/directory/) have the blocks and the
     Helm values.
+
+Name your devices' break-glass account, so that its logins are readable in the
+[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know).
+Put this in a values file and add it to the install with `-f`:
+
+```yaml
+config:
+  port49d:
+    decision_log: {local_usernames: [breakglass]}
+```
 
 To check, run:
 

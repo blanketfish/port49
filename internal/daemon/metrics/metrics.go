@@ -161,6 +161,12 @@ type Metrics struct {
 	// closed after a store gone.
 	StoreHealthChecks   *prometheus.CounterVec
 	StoreHealthFailures prometheus.Gauge
+	// StoreWritable is 1 unless port49d found that etcd does not take its
+	// writes while it answers reads (the write probe; spec §13, decision 35):
+	// 0 from the first failed probe until the listeners open again. It starts
+	// at 1, so a process that never probes (the memory store, port49-broker)
+	// reads 1. The state is the process's (writeState), as the failure count is.
+	StoreWritable prometheus.Gauge
 	// ContextCacheLookups counts the context cache's reads by outcome
 	// (hit, miss, stale; plan 7f): any increase of stale is a replica
 	// answering from contexts the store did not confirm.
@@ -261,6 +267,7 @@ type Metrics struct {
 	// watches, and it names no device.
 	DevicesGenericPlatform prometheus.GaugeFunc
 	genericPlatform        atomic.Pointer[func() int]
+	unknownUsernamesShown  atomic.Pointer[func() bool]
 	tlsDeviceLife          atomic.Pointer[func() (float64, bool)]
 	tlsServerLife          atomic.Pointer[func() float64]
 	devicesTransport       atomic.Pointer[func() map[string]int]
@@ -837,6 +844,8 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "port49d's store health checks, by outcome (pass, fail)."}, []string{"outcome"}),
 		StoreHealthFailures: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_health_failures",
 			Help: "port49d's failed store health checks in a row. When it reaches the session store's etcd.health.close_after, port49d closes every listener, so devices use their local login."}),
+		StoreWritable: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_writable",
+			Help: "1 while the session store takes port49d's writes, as far as port49d knows. 0 when etcd answers reads and refuses or does not finish writes: it is full, reports corruption, port49d's role may not write, or writes hang. port49d then closes every listener, so devices use their local login. It stays 0 until the listeners open again."}),
 		ContextCacheLookups: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_context_cache_lookups_total",
 			Help: "Reads of port49d's in-memory copies of login contexts, by outcome: hit, miss or stale. stale is a copy used past its time limit because the store failed."},
 			[]string{"outcome"}),
@@ -1130,10 +1139,11 @@ func New(reg prometheus.Registerer) *Metrics {
 	}
 	m.Unvalidated.WithLabelValues("unadmitted_source")
 	m.ConnectionsShed.WithLabelValues("global_cap") // the alarm's series exists before the first shed
+	m.registerUnknownUsernames(reg)
 	reg.MustRegister(m.ConnectionsMax, m.ConnectionsShed)
 	reg.MustRegister(m.Requests, m.Latency, m.Decisions, m.Unvalidated, m.KeyValidations,
 		m.Connections, m.ConnectionEvents, m.TLSHandshakes, m.TLSDeviceCertLifetime, m.TLSServerCertLifetime, m.AuthFailures, m.SpoolDepth, m.SpoolDrops, m.SpoolQuarantines, m.SpoolSyncSeconds,
-		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
+		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
 		m.BrokerHandshakeFailures, m.BrokerConnectionEvents, m.BrokerConnections, m.BlobCache,
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.CeilingWarnings,
@@ -1184,6 +1194,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	for _, c := range []string{"broker", "tls_listener"} {
 		m.CertStatusUnavailable.WithLabelValues(c) // an alarm on it has a zero to start from
 	}
+	m.StoreWritable.Set(1) // 0 only once a write probe has failed (writeState)
 	// process_start_time_seconds among them: the directory refresh alerts
 	// (port49_directory_refresh_stale and _half_ceiling) gate a refresh
 	// timestamp on uptime, so a fresh start does not fire them. No labels.

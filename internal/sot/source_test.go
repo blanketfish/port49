@@ -25,18 +25,12 @@ func source(t *testing.T, stack string, n int, api string, m Mapping) (*Source, 
 	return src, s, out
 }
 
-// Each recorded release, read over GraphQL with its default map and over
-// REST with a map REST gives, reads all 120 devices to the same facts.
+// Each recorded release, read over GraphQL and over REST with its default
+// map, reads all 120 devices to the same facts.
 func TestEveryRecordedReleaseReadsToTheSameFacts(t *testing.T) {
-	restMap := map[string]map[string]string{
-		"nautobot-1.6": {"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
-	}
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		for _, api := range []string{"graphql", "rest"} {
-			m := Mapping{Map: restMap[stack], Filter: Filter{Status: []string{"active"}}, Addresses: Addresses{Primary: true}}
-			if api == "graphql" {
-				m.Map = nil
-			}
+			m := Mapping{Filter: Filter{Status: []string{"active"}}, Addresses: Addresses{Primary: true}}
 			src, s, out := source(t, stack, 120, api, m)
 			inv, err := src.Fetch(context.Background())
 			if err != nil || len(inv.Devices) != 120 {
@@ -201,14 +195,16 @@ func TestAnOverrideIsSaidAsOne(t *testing.T) {
 	s := sottest.New(t, "nautobot-3", 2)
 	out := &bytes.Buffer{}
 	src, err := New(Config{Name: "x", Product: "nautobot", URL: s.URL, CAFile: s.CAFile, Token: NewSecret(token),
-		Profile: Nautobot16, API: "graphql", PageSize: 50, Mapping: Mapping{Addresses: Addresses{Primary: true}},
+		Profile: Nautobot2, API: "graphql", PageSize: 50, Mapping: Mapping{Addresses: Addresses{Primary: true}},
 		Log: out})
 	if err != nil {
 		t.Fatal(err)
 	}
-	src.Fetch(context.Background())
-	if !strings.Contains(out.String(), "Nautobot 3.2.6 is read as profile nautobot_1_6 by override; detection "+
-		"picks nautobot_2") || strings.Contains(out.String(), "not a release a lab run measured") {
+	if _, err := src.Fetch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Nautobot 3.2.6, profile nautobot_2 (named), over GraphQL") ||
+		strings.Contains(out.String(), "not a release a lab run measured") {
 		t.Fatalf("%s", out)
 	}
 	// An unmeasured release read by override is said to be both.

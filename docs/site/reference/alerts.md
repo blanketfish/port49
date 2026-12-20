@@ -761,6 +761,18 @@ port49_store_health_failures >= 5
 
 **Why this threshold:** 5 is the default of `close_after`; if you set another, use yours. A lower number would page for a single failed check, which happens while etcd defragments. The page stays until the listeners open again.
 
+### port49_store_refuses_writes {#port49_store_refuses_writes}
+
+**Severity:** page. **For:** 30s.
+
+etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write: give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
+
+```promql
+port49_store_writable == 0
+```
+
+**Why this threshold:** port49d asks every 10 seconds, so one question that got no answer in time reads 0 for 10 seconds, and 30s skips that with a scrape interval of 15 seconds or less. A full etcd closes the listeners at the first refused question, so do not wait longer. The page stays until the listeners open again.
+
 ### port49_store_health_check_failing {#port49_store_health_check_failing}
 
 **Severity:** ticket. **For:** none.

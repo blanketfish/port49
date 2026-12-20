@@ -183,8 +183,9 @@ line con 0
 
 They are there because of what L4 does. Its second cell sets `aaa authentication login default
 group port49` — a method list with no `local` method — and measures a login against it with
-port49d stopped. NX-OS survives that because it keeps a separate `aaa authentication login
-console` list which defaults to `local`; Junos survives it because the console is a root shell.
+port49d stopped. NX-OS 10.6(2)F does not keep a console list of its own: with none configured the console follows the
+`default` list (L100), so the claim that it survives this because of one is wrong, and what the restore used is not
+measured; Junos survives it because the console is a root shell.
 IOS-XE runs `line con 0` through the same `default` list as every vty, so without the named
 list above, that cell would lock out SSH and the console at the same moment and the device
 could not be put back without a redeploy.
@@ -274,7 +275,7 @@ bin/port49d init-revocations --config tests/lab/logs/port49d-byhand.yaml
 PORT49_LAB_KEY=labsecret PORT49_LAB_ENC_KEY=port49-lab-encryption-key-32byte \
   bin/port49d -config tests/lab/logs/port49d-byhand.yaml \
   > tests/lab/logs/decisions-byhand.jsonl 2> tests/lab/logs/port49d-byhand.log &
-sudo -n tcpdump --immediate-mode -i any -U -n -s 0 -w tests/lab/captures/<note-name>.pcap 'tcp port 49' &
+sudo -n tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w tests/lab/captures/<note-name>.pcap 'tcp port 49' &
 # a broker run only: open the session, then mint one token per device login
 bin/port49 login --broker https://127.0.0.1:8449 \
   --cert tests/lab/logs/slice-pki/client.pem --key tests/lab/logs/slice-pki/client-key.pem \
@@ -331,19 +332,24 @@ before running the lab again**, or `make evidence` has nothing to verify them ag
 file is also why `labcreds.Secrets` reads it rather than this config.
 
 `longpw<N>` users are kept but unused. A seed cannot ask for a secret of a chosen length now
-that the daemon mints it — every token is 30 characters (design §8) — so `l8_test.go` measures
-password length without one: it types a probe of length N under a username that holds no token,
-and compares `auth.credential_sha256` on port49's refusal against the hash of every prefix of
+that the daemon mints it — every token is 30 characters (design §8) — so `l8_test.go` measured
+password length without one: it typed a probe of length N under a username that holds no token,
+and compared `auth.credential_sha256` on port49's refusal against the hash of every prefix of
 the probe. A match on all N characters means the password arrived intact; a shorter match is a
-truncation; no record means the device refused the password itself and never asked. The 30-character
-answer is not left to a probe: the test also logs in once with a real minted token.
+truncation; no record means the device refused the password itself and never asked. port49d no
+longer logs the hash of a refused password (spec §5.7), so the test is skipped until it has another
+way to see how many characters arrived.
 
 ## Captures
 
-`tcpdump --immediate-mode -i any -U -n -s 0 -w captures/<test>-<platform>.pcap 'tcp port 49'`
+`tcpdump --immediate-mode -i any -U -n -s 65600 -B 65536 -w captures/<test>-<platform>.pcap 'tcp port 49'`
 runs around each test. Captures are git-ignored; the results note quotes the fields that
 matter, names the **evidence** file (see below), and reports how many packets in it are
 device traffic.
+
+`-s 65600 -B 65536` leaves room for about 1000 waiting packets. With `-s 0` and the default buffer it was 8, so a
+burst could lose packets, and the redactor refuses a capture with a gap. The test log says how many packets
+tcpdump dropped.
 
 `--immediate-mode` is not decoration. Without it libpcap hands tcpdump the kernel ring on a
 one-second read timeout, so a capture stopped within a second of its last packet loses that

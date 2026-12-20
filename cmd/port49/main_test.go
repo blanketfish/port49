@@ -112,7 +112,7 @@ func TestADenialIsAFailureWithItsReason(t *testing.T) {
 	var out, errb bytes.Buffer
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", p)
 	code := run([]string{"token", "leaf1"}, &out, &errb)
-	if code != 1 || out.Len() != 0 || !strings.Contains(errb.String(), "leaf1: deny no_grants_matched") {
+	if code != 1 || out.Len() != 0 || errb.String() != "port49 token: leaf1: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)\n" {
 		t.Fatalf("code %d stdout %s stderr %q", code, tokenOut(out.String()), errb.String())
 	}
 }
@@ -1033,7 +1033,7 @@ func TestASessionExpiredDenialSaysToRefresh(t *testing.T) {
 	var out, errb bytes.Buffer
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", p)
 	if code := run([]string{"token", "leaf1"}, &out, &errb); code != 1 || out.Len() != 0 ||
-		errb.String() != "port49 token: leaf1: deny session_expired: your session on leaf1 reached its ceiling; run 'port49 refresh'\n" {
+		errb.String() != "port49 token: leaf1: Your sign-in is too old for this device. Run `port49 refresh`. If that is refused, run `port49 login`. (session_expired)\n" {
 		t.Fatalf("code %d stdout %s stderr %q", code, tokenOut(out.String()), errb.String())
 	}
 }
@@ -1159,5 +1159,31 @@ func TestServerCommandsAreNotPort49s(t *testing.T) {
 		if strings.Contains(usage, gone) {
 			t.Errorf("usage still names %s", gone)
 		}
+	}
+}
+
+// A code the CLI has no sentence for, which a newer broker may send, is printed as it always was: the verdict, the code and the
+// item's detail.
+func TestADenialWithoutASentenceKeepsTheBareLine(t *testing.T) {
+	p := fakeAgent(t, http.StatusOK, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "a_reason_from_a_newer_broker",
+		Detail: "what the broker said"})
+	var out, errb bytes.Buffer
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", p)
+	code := run([]string{"token", "leaf1"}, &out, &errb)
+	if code != 1 || out.Len() != 0 || errb.String() != "port49 token: leaf1: deny a_reason_from_a_newer_broker: what the broker said\n" {
+		t.Fatalf("code %d stdout %s stderr %q", code, tokenOut(out.String()), errb.String())
+	}
+}
+
+// --json keeps the code and the broker's detail, whatever the terminal is told.
+func TestJSONKeepsTheCodeAndTheDetailOfADenial(t *testing.T) {
+	p := fakeAgent(t, http.StatusOK, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "session_expired",
+		Detail: "run 'port49 refresh'"})
+	var out, errb bytes.Buffer
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", p)
+	code := run([]string{"token", "--json", "leaf1"}, &out, &errb)
+	var f tokenFailure
+	if code != 1 || json.Unmarshal(out.Bytes(), &f) != nil || f.Reason != "session_expired" || f.Detail != "run 'port49 refresh'" {
+		t.Fatalf("code %d stdout %q", code, out.String())
 	}
 }

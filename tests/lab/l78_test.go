@@ -27,7 +27,7 @@ import (
 // hardware Junos.
 func TestL78(t *testing.T) {
 	if os.Getenv("PORT49_LAB_L78") != "1" {
-		t.Skip("opt-in: PORT49_LAB_L78=1 PORT49_LAB_PLATFORMS=vjunos (or vjunos26)")
+		t.Skip("opt-in: PORT49_LAB_L78=1 PORT49_LAB_PLATFORMS=vjunos (or vjunos26, vsrx)")
 	}
 	sel, _, err := platformSelection()
 	if err != nil {
@@ -37,8 +37,8 @@ func TestL78(t *testing.T) {
 		t.Fatalf("one platform at a time: PORT49_LAB_PLATFORMS names %d", len(sel))
 	}
 	p := sel[0]
-	if p.name != "juniper_vjunos-router" {
-		t.Fatalf("L78 is measured on vJunos-router (vjunos, vjunos26); %s is %s", p.sel, p.name)
+	if p.name != "juniper_vjunos-router" && p.name != "juniper_vsrx" {
+		t.Fatalf("L78 is measured on vJunos-router (vjunos, vjunos26) and vSRX (vsrx, for L101); %s is %s", p.sel, p.name)
 	}
 	if err := labOccupyForRun(labLockPath, fmt.Sprintf("TestL78 pid %d", os.Getpid())); err != nil {
 		t.Fatalf("INVALID: %v", err)

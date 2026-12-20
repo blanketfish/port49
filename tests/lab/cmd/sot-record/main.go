@@ -309,6 +309,7 @@ func main() {
 	proxy := flag.String("proxy", "", "L30: a reverse proxy's base URL in front of -url, to read one page through")
 	fields := flag.Bool("fields", false, "L99: record tenants, the location tree, virtual machines and a view-only token instead")
 	limits := flag.Bool("limits", false, "L99: record a view-only token whose permissions are limited, and a wrong token, instead")
+	places := flag.Bool("places", false, "record NetBox's regions and site groups, and one virtual machine by its id, instead")
 	flag.Parse()
 	token, secret := os.Getenv("L27_TOKEN"), os.Getenv("L27_WEBHOOK_SECRET")
 	if *product == "" || *base == "" || *out == "" || *listen == "" || token == "" || secret == "" {
@@ -391,6 +392,10 @@ func main() {
 	}
 	if *limits {
 		lookAt(r.limits(gqlPath))
+		return
+	}
+	if *places {
+		lookAt(r.places(gqlPath))
 		return
 	}
 	if *probeV1 {

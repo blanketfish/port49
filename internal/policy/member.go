@@ -151,8 +151,14 @@ func (p *Policy) ResolveMember(m Member, d admission.Device, now time.Time) (Res
 	}
 	// The directory gives the username (spec §2, decision 38); one it did not
 	// give is identity_unmapped at the broker, and nothing falls back to a
-	// declared name.
+	// declared name. The grants are asked first, as for every other refusal: a
+	// caller with none on the device is answered as for one that does not
+	// exist (design §17). It comes before the quarantine, so a refresh still
+	// revokes a person the directory refused on a quarantined device.
 	if m.Directory && m.Username == "" {
+		if len(p.composeAll(subs, d, now).grants) == 0 {
+			return Resolution{}, ErrNoGrants
+		}
 		return Resolution{}, ErrNoUsername
 	}
 	if len(subs) == 1 && !m.Directory {

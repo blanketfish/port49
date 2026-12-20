@@ -1,8 +1,8 @@
 #!/bin/bash
 # run.sh: record one L27 stack (spec §15 L27, plan 6a Task 2). See README.md.
 #
-#   tests/lab/sot/run.sh <stack> [legacy|l30|l32|l33|e2e|fields|limits]
-#   stack: netbox-3.7 | netbox-4 | nautobot-1.6 | nautobot-2 | nautobot-3
+#   tests/lab/sot/run.sh <stack> [l30|l32|l33|e2e|fields|limits|places]
+#   stack: netbox-4 | nautobot-2 | nautobot-3
 #
 # l30 (spec §15 L30, plan 6b Task 2) also seeds 120 devices, reads the list
 # 50 at a time to its end, reads one page through an nginx reverse proxy
@@ -21,6 +21,10 @@
 # can view devices alone, and a wrong token, into tests/lab/sot/limits/<stack>/
 # in the same way.
 #
+# places records NetBox's regions and site groups, and on every stack one
+# virtual machine read by its id, into tests/lab/sot/places/<stack>/ in the
+# same way.
+#
 # Generates fresh random lab credentials into a 0600 env file outside the
 # repository, brings the stack up, waits (10 minute deadline) for
 # /api/status/, runs the recorder (10 minute deadline) with the stack's auth
@@ -30,29 +34,25 @@
 # (or under `sg docker -c`).
 set -euo pipefail
 
-stack=${1:?usage: run.sh <netbox-3.7|netbox-4|nautobot-1.6|nautobot-2|nautobot-3> [legacy|l30|l32|l33|e2e|fields|limits]}
+stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|fields|limits|places]}
 legacy=${2:-}
 case $stack in
-netbox-3.7) product=netbox port=18037 project=port49-l27-netbox37 ;;
 netbox-4) product=netbox port=18080 project=port49-l27-netbox4 ;;
-nautobot-1.6) product=nautobot port=18016 project=port49-l27-nautobot16 ;;
 nautobot-2) product=nautobot port=18020 project=port49-l27-nautobot2 ;;
 nautobot-3) product=nautobot port=18030 project=port49-l27-nautobot3 ;;
-*) echo "run.sh: unknown stack $stack" >&2; exit 64 ;;
+*) echo "run.sh: unknown stack $stack. port49 supports NetBox 4.x and Nautobot 2.x and 3.x: netbox-4, nautobot-2 or nautobot-3" >&2; exit 64 ;;
 esac
 case $legacy in
-"" | legacy | l30 | l32 | l33 | e2e | fields | limits) ;;
-*) echo "run.sh: second argument is 'legacy', 'l30', 'l32', 'l33', 'e2e', 'fields', 'limits' or nothing" >&2; exit 64 ;;
+"" | l30 | l32 | l33 | e2e | fields | limits | places) ;;
+*) echo "run.sh: second argument is 'l30', 'l32', 'l33', 'e2e', 'fields', 'limits', 'places' or nothing" >&2; exit 64 ;;
 esac
 
 root=$(pwd)
 compose=$root/tests/lab/sot/compose/$stack.yml
 [ -f "$compose" ] || { echo "run.sh: run from the repository root ($compose not found)" >&2; exit 64; }
-suffix=""
-[ "$legacy" = legacy ] && suffix=-legacy
-out=$root/tests/lab/sot/fixtures/$stack$suffix
+out=$root/tests/lab/sot/fixtures/$stack
 mkdir -p "$root/tests/lab/logs"
-log=$root/tests/lab/logs/l27-$stack$suffix.log
+log=$root/tests/lab/logs/l27-$stack.log
 
 # The env file lives outside the repository. L27_ENV_DIR keeps it (for a
 # count-only secret audit after the run); otherwise it is deleted on exit.
@@ -61,7 +61,7 @@ log=$root/tests/lab/logs/l27-$stack$suffix.log
 envdir=${L27_ENV_DIR:-}
 keep=1
 if [ -z "$envdir" ]; then envdir=$(mktemp -d); keep=0; fi
-envf=$envdir/l27-$stack$suffix.env
+envf=$envdir/l27-$stack.env
 tmp=$(mktemp -d)
 bin=$tmp/sot-record
 hdr=$tmp/auth-header
@@ -74,7 +74,6 @@ netbox-4) scheme=Bearer; flags+=(-probe-v1-token) ;;
 nautobot-2) flags+=(-depth1-read) ;;
 nautobot-3) flags+=(-depth1-read) ;;
 esac
-[ "$legacy" = legacy ] && flags+=(-prefer-legacy)
 
 # The proxy service is in the compose files' l30 profile, but compose
 # interpolates every service, profiled or not: both variables are set on
@@ -89,8 +88,6 @@ if [ "$legacy" = l30 ]; then
 	out=$root/tests/lab/sot/l30/$stack
 	log=$root/tests/lab/logs/l30-$stack.log
 	flags+=(-devices 120 -page-limit 50 -proxy "http://127.0.0.1:$L30_PROXY_PORT")
-	# Nautobot 1.6 took only the legacy spelling (L27).
-	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	profile=(--profile l30)
 fi
 case $legacy in
@@ -100,15 +97,13 @@ l32 | l33 | e2e)
 	out=$root/tests/lab/logs/$legacy-$stack-seed
 	log=$root/tests/lab/logs/$legacy-$stack.log
 	flags+=(-devices 120 -page-limit 50)
-	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	profile=(--profile l32)
 	;;
-fields | limits)
+fields | limits | places)
 	out=$root/tests/lab/logs/$legacy-$stack
 	log=$root/tests/lab/logs/$legacy-$stack.log
 	flags=("-$legacy")
 	limit=1800 # about 20 permission runs of every read
-	[ "$stack" = nautobot-1.6 ] && flags+=(-prefer-legacy)
 	;;
 esac
 
@@ -127,7 +122,7 @@ cleanup() {
 		)
 		sed -i -f "$tmp/redact.sed" "$log.compose"
 		dc down -v >>"$log" 2>&1
-		echo "run.sh: $stack$suffix torn down at $(date -u +%FT%TZ)" >>"$log"
+		echo "run.sh: $stack torn down at $(date -u +%FT%TZ)" >>"$log"
 	fi
 	[ "$keep" = 1 ] || rm -rf "$envdir"
 	rm -rf "$tmp"
@@ -168,7 +163,7 @@ umask 077
 	fi
 	# The view-only user's token. NetBox issues its own over the API, to the
 	# recorder; Nautobot's API gives a token only to its own user.
-	if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
+	if [[ "$legacy" =~ ^(fields|limits|places)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
 } >"$envf"
 set -a
 . "$envf"
@@ -180,7 +175,7 @@ umask 022
 export L27_WEBHOOK_SECRET=l27-lab-webhook-secret # public, lab only: 6b's verifier is tested against it
 
 : >"$log"
-echo "run.sh: $stack$suffix up at $(date -u +%FT%TZ)" | tee -a "$log"
+echo "run.sh: $stack up at $(date -u +%FT%TZ)" | tee -a "$log"
 go build -o "$bin" ./tests/lab/cmd/sot-record
 dc up -d >>"$log" 2>&1 || { echo "run.sh: compose up failed; see $log" | tee -a "$log"; exit 1; }
 deadline=$(($(date +%s) + 600))
@@ -228,7 +223,7 @@ if [ "$rc" != 0 ]; then
 	grep -vE '^(sot-record: STOPPED: |panic: )' "$tmp/said" | tail -1 | sed 's/^sot-record: /run.sh: the last step was: /' || true
 	grep -E '^(sot-record: STOPPED: |panic: )' "$tmp/said" || echo "run.sh: the recorder gave no reason; see $log"
 fi
-if [[ "$legacy" =~ ^(fields|limits)$ ]] && [ "$rc" = 0 ]; then
+if [[ "$legacy" =~ ^(fields|limits|places)$ ]] && [ "$rc" = 0 ]; then
 	# The recorder redacts; this checks it, by count alone. The patterns are in a
 	# 0600 file, and no match is printed.
 	(umask 077; cut -d= -f2- "$envf" >"$tmp/values")

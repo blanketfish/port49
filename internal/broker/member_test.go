@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -611,6 +612,68 @@ func TestANoUsernameIsIdentityUnmapped(t *testing.T) {
 	r := decodeMint(t, f.mintOnPinned(a, `["nx1"]`))
 	if r.Results[0].Verdict != "deny" || r.Results[0].Reason != "identity_unmapped" {
 		t.Fatalf("%+v", r.Results)
+	}
+}
+
+// A directory member with no username learns nothing of a device their grants
+// do not select: the mint and explain answer a real one as they answer an
+// invented one, field by field, and a sweep of it as a sweep of a scope that
+// does not exist (design §17). The directory refuses an entry without a
+// username, so only the static resolver can give such a member; the order
+// must hold without that refusal. oncall's grant selects arista_eos alone:
+// nx1 is cisco_nxos, and bare has no platform.
+func TestANoUsernameLearnsNothingOfADeviceOutsideTheirGrants(t *testing.T) {
+	a := answerFor(corpAlice, "")
+	a.GroupNames, a.GroupDNs = []string{"oncall-group"}, nil
+	f, _ := groupFixture(t, map[string]directory.Answer{corpAlice: a}, nil)
+	logs := &lockedBuffer{}
+	prev := log.Writer()
+	log.SetOutput(logs)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	// The whole answer, with the name asked for taken out.
+	ask := func(path, body, name string) string {
+		w := f.call(f.pinned(a), f.state(f.alice), "POST", path, strings.ReplaceAll(body, "NAME", name))
+		return fmt.Sprintf("%d %s", w.Code, strings.ReplaceAll(w.Body.String(), name, "NAME"))
+	}
+	for _, tc := range []struct{ path, body string }{
+		{"/v1/tokens", `{"devices":["NAME"]}`},
+		{"/v1/explain", `{"device":"NAME"}`},
+	} {
+		invented := ask(tc.path, tc.body, "nosuch")
+		if !strings.HasPrefix(invented, "200 ") || !strings.Contains(invented, `"no_grants_matched"`) {
+			t.Fatalf("%s, an invented name: %s", tc.path, invented)
+		}
+		for _, real := range []string{"nx1", "bare"} {
+			if got := ask(tc.path, tc.body, real); got != invented {
+				t.Errorf("%s tells %s from an invented name:\n%s\n%s", tc.path, real, got, invented)
+			}
+		}
+	}
+	// A sweep past the one device granted, of a scope that still selects nx1.
+	const sweep = `{"scope":"NAME","after":"leaf1"}`
+	if got, want := ask("/v1/tokens", sweep, "all_devices"), ask("/v1/tokens", sweep, "nosuch"); got != want {
+		t.Errorf("a sweep tells a real scope from an invented one:\n%s\n%s", got, want)
+	}
+	// On the device they are granted they are told why, as before.
+	r := decodeMint(t, f.mintOnPinned(a, `["leaf1"]`))
+	if it := r.Results[0]; it.Verdict != "deny" || it.Reason != "identity_unmapped" {
+		t.Errorf("a device their grant selects: %+v", it)
+	}
+	// The operator's side: the record names the platform of a device that
+	// exists, and the process log says whose username is missing.
+	platforms := map[string]any{}
+	for _, rec := range eventsOf(f.records(t), "mint") {
+		if d, ok := rec["device"].(map[string]any); ok {
+			platforms[d["name"].(string)] = d["platform"]
+		}
+	}
+	if platforms["nx1"] != "cisco_nxos" || platforms["nosuch"] != "" {
+		t.Errorf("the records' platforms: %v", platforms)
+	}
+	before := len(logs.String())
+	f.mintOnPinned(a, `["nx1","nosuch"]`)
+	if got := strings.Count(logs.String()[before:], "gave no username for "+corpAlice); got != 1 {
+		t.Errorf("the missing username is said %d times in one request, want 1:\n%s", got, logs)
 	}
 }
 

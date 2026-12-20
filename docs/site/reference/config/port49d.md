@@ -133,6 +133,13 @@ If a store outage ends a run and a key or policy fault stops the next one, port4
 | <a id="accounting-spool_capacity"></a>`accounting.spool_capacity` | integer | Has no effect today: the spool file can grow past it. Must be at least `1`. Default `10000`. Needs a restart. |
 | <a id="accounting-spool_path"></a>`accounting.spool_path` | string | Path of the accounting spool file. Default `/var/lib/port49/acct.jsonl`. It may not be the same file as `broker.revocations_file`. Needs a restart. |
 
+## `decision_log`
+
+| Key | Type | Description |
+|---|---|---|
+| <a id="decision_log-local_usernames"></a>`decision_log.local_usernames` | list of string | The accounts that exist on your devices themselves, such as your break-glass account. port49d leaves a username it doesn't know out of the decision log, because [it may be a password](../decision-log.md#usernames-port49d-doesnt-know); these names stay readable there. `admin` and `root` are always included. SIGHUP re-reads this key. |
+| <a id="decision_log-show_unknown_usernames_until"></a>`decision_log.show_unknown_usernames_until` | string | For finding a fault: until this time port49d also logs the usernames it doesn't know. A password that somebody types as their username is then readable in the log. Write the time as `2026-12-20T14:00:00Z`, at most 24 hours ahead. Afterwards port49d leaves the names out again by itself. SIGHUP re-reads this key. Set it on each port49d. |
+
 ## `platforms`
 
 | Key | Type | Description |
@@ -389,6 +396,7 @@ If a store outage ends a run and a key or policy fault stops the next one, port4
 | `keys` | device keys are the policy file's keys: block |
 | `key_secret_refs` | port49-broker reads key names, never a key's secret |
 | `accounting` | accounting is port49d's |
+| `decision_log` | port49-broker never logs a username as it was typed |
 | `limits` | TACACS+ limits are port49d's |
 | `receipt_idle_ttl` | receipts are port49d's |
 | `receipt_max_age` | receipts are port49d's |

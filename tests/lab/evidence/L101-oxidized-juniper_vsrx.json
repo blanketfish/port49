@@ -1,0 +1,85 @@
+[
+  {
+    "step": "model",
+    "value": {
+      "commands": [
+        "show version",
+        "show chassis fabric reachability",
+        "show virtual-chassis",
+        "show chassis cluster status",
+        "show chassis hardware",
+        "show system license",
+        "show system license keys",
+        "show configuration | display omit",
+        "set cli screen-length 0",
+        "set cli screen-width 0",
+        "exit"
+      ],
+      "exec_channel": true
+    }
+  },
+  {
+    "step": "o0",
+    "value": {
+      "answer_form": "a list of lines",
+      "config_bytes": 10857,
+      "config_lines": 249,
+      "ended": true,
+      "fault": "",
+      "hidden": "5 line(s) marked SECRET-DATA, 0 part(s) ACCESS-DENIED",
+      "outline": "comments 96, version 1, system 122, interfaces 12, routing-instances 14",
+      "reply": "permit context_matched, no attributes",
+      "rights": "class `p49-l101-old`, permissions view view-configuration",
+      "secrets": "`system root-authentication plain-text-password-value` masked, `system login user * authentication plain-text-password-value` masked, a comment in `system` with a secret's word in its text (no hash, 9 characters), `system login user * authentication encrypted-password` masked, `system tacplus-server * secret` masked, `system accounting destination tacplus server * secret` masked",
+      "status": "success"
+    }
+  },
+  {
+    "step": "o1",
+    "value": {
+      "answer_form": "a list of lines",
+      "config_bytes": 10862,
+      "config_lines": 253,
+      "ended": true,
+      "fault": "2 line(s) aren't as in the first backup: `system tacplus-server * secret` is gone (it was masked), `system accounting destination tacplus server * secret` is gone (it was masked)",
+      "hidden": "3 line(s) marked SECRET-DATA, 0 part(s) ACCESS-DENIED",
+      "outline": "comments 96, version 1, system 126, interfaces 12, routing-instances 14",
+      "reply": "permit context_matched, user-permissions deny-commands allow-commands, 85 bytes of attributes",
+      "rights": "class `p49-remote`, permissions view view-configuration",
+      "secrets": "`system root-authentication plain-text-password-value` masked, `system login user * authentication plain-text-password-value` masked, a comment in `system` with a secret's word in its text (no hash, 9 characters), `system login user * authentication encrypted-password` masked",
+      "status": "success"
+    }
+  },
+  {
+    "step": "o2",
+    "value": {
+      "answer_form": "a list of lines",
+      "config_bytes": 10862,
+      "config_lines": 253,
+      "ended": true,
+      "fault": "2 line(s) aren't as in the first backup: `system tacplus-server * secret` is gone (it was masked), `system accounting destination tacplus server * secret` is gone (it was masked)",
+      "hidden": "3 line(s) marked SECRET-DATA, 0 part(s) ACCESS-DENIED",
+      "outline": "comments 96, version 1, system 126, interfaces 12, routing-instances 14",
+      "reply": "permit context_matched, user-permissions deny-commands allow-commands, 119 bytes of attributes",
+      "rights": "class `p49-remote`, permissions view view-configuration",
+      "secrets": "`system root-authentication plain-text-password-value` masked, `system login user * authentication plain-text-password-value` masked, a comment in `system` with a secret's word in its text (no hash, 9 characters), `system login user * authentication encrypted-password` masked",
+      "status": "success"
+    }
+  },
+  {
+    "step": "o3",
+    "value": {
+      "answer_form": "a list of lines",
+      "config_bytes": 10862,
+      "config_lines": 253,
+      "ended": true,
+      "fault": "2 line(s) aren't as in the first backup: `system tacplus-server * secret` is gone (it was masked), `system accounting destination tacplus server * secret` is gone (it was masked)",
+      "hidden": "3 line(s) marked SECRET-DATA, 0 part(s) ACCESS-DENIED",
+      "outline": "comments 96, version 1, system 126, interfaces 12, routing-instances 14",
+      "reply": "permit context_matched, user-permissions deny-commands allow-commands, 85 bytes of attributes",
+      "rights": "class `p49-remote`, permissions view view-configuration",
+      "secrets": "`system root-authentication plain-text-password-value` masked, `system login user * authentication plain-text-password-value` masked, a comment in `system` with a secret's word in its text (no hash, 9 characters), `system login user * authentication encrypted-password` masked",
+      "status": "success"
+    }
+  }
+]

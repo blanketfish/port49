@@ -110,6 +110,9 @@ context_idle_ttl: "How long a context with no activity is kept. Default `12h`; m
 accounting.spool_capacity: "Has no effect today: the spool file can grow past it. Must be at least `1`. Default `10000`. Needs a restart."
 accounting.spool_path: "Path of the accounting spool file. Default `/var/lib/port49/acct.jsonl`. It may not be the same file as `broker.revocations_file`. Needs a restart."
 
+decision_log.local_usernames: "The accounts that exist on your devices themselves, such as your break-glass account. port49d leaves a username it doesn't know out of the decision log, because [it may be a password](../decision-log.md#usernames-port49d-doesnt-know); these names stay readable there. `admin` and `root` are always included. SIGHUP re-reads this key."
+decision_log.show_unknown_usernames_until: "For finding a fault: until this time port49d also logs the usernames it doesn't know. A password that somebody types as their username is then readable in the log. Write the time as `2026-12-20T14:00:00Z`, at most 24 hours ahead. Afterwards port49d leaves the names out again by itself. SIGHUP re-reads this key. Set it on each port49d."
+
 platforms.<name>.session_services: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
 platforms.<name>.enable_username: "Moved to the `platforms:` block of the policy file, where `port49 policy test` reads it as port49d does. `principal`, the default, still loads with a notice; any other value is refused. Delete the line."
 

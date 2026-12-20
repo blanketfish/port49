@@ -236,7 +236,7 @@ Example:
 
 ```sh
 port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \
-  --cert backup.pem --key backup-key.pem --out tokens.tsv leaf1 leaf2
+  --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2
 ```
 
 Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.
@@ -311,7 +311,7 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that. |
+| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
 
@@ -570,7 +570,7 @@ port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFOR
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | Write every platform, one file each, in the directory --dir names. |
-| `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. Only for a platform that needs them, such as Junos. |
+| `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. The explanation goes to standard error. Only for a platform that needs them, such as Junos. |
 | `--config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--dir` | `EMPTY_DIR` | With --all: the directory to write to. It must exist and be empty. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
@@ -603,7 +603,7 @@ Without --write it changes nothing. Read the report first: a new set can change 
 Example:
 
 ```sh
-port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.3.0
+port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
 ### port49 devices check-config {#port49-devices-check-config}
