@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2228,6 +2288,17 @@
     <span class="md-ellipsis">
       
         acknowledge:
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#many-devices-get-another-shared-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Many devices get another shared key
       
     </span>
   </a>
@@ -3781,6 +3852,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#many-devices-get-another-shared-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Many devices get another shared key
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-ceiling-line" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3943,6 +4025,11 @@ lowering, such as a narrower permit or a dropped right, prints and passes. The l
 <td>an <a href="#acknowledge"><code>acknowledge:</code></a> entry</td>
 </tr>
 <tr>
+<td><code>KEYS</code></td>
+<td>more than 3 devices get another shared key</td>
+<td><a href="#many-devices-get-another-shared-key">an <code>acknowledge:</code> entry</a></td>
+</tr>
+<tr>
 <td><code>QUARANTINES</code>, <code>REFUSED</code>, <code>UNRESOLVED</code></td>
 <td>a device newly quarantined, a mint or admission newly refused, a composition not comparable</td>
 <td>fix the cause; no test clears these</td>
@@ -3962,6 +4049,25 @@ edit. The author acknowledges these in a top-level block that review reads besid
 digest <code>policy diff</code> prints for the key's new value, so it covers that edit and no later one. <code>reason</code> is required. An
 entry that matches nothing is reported as <code>acknowledge_stale</code> and acknowledges nothing, so delete it. Do not use it for
 an ordinary expansion: a test clears those.</p>
+<h3 id="many-devices-get-another-shared-key">Many devices get another shared key<a class="headerlink" href="#many-devices-get-another-shared-key" title="Permanent link">&para;</a></h3>
+<p>An edit of <code>key_groups:</code> can give many devices another key at once. Their logins fail until you change the devices, so <code>policy diff</code>
+fails and prints the entry to add if you planned it:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">acknowledge</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key_from</span><span class="p">:</span><span class="w"> </span><span class="nv">room</span><span class="p p-Indicator">,</span><span class="nt"> key_to</span><span class="p">:</span><span class="w"> </span><span class="nv">core</span><span class="p p-Indicator">,</span><span class="nt"> devices</span><span class="p">:</span><span class="w"> </span><span class="nv">412</span><span class="p p-Indicator">,</span><span class="nt"> reason</span><span class="p">:</span><span class="w"> </span><span class="s">"room</span><span class="nv"> </span><span class="s">moves</span><span class="nv"> </span><span class="s">to</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">new</span><span class="nv"> </span><span class="s">key"</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<ul>
+<li><code>devices</code> is the most devices that may move. If the edit moves one more, the entry doesn't count.</li>
+<li>The entry counts only in the edit that adds it, so put both into one merge. For a later move between the same keys, change the entry, for
+  example its reason.</li>
+<li>An entry that stays in the file does no harm. Delete it only once every port49d has the edit.</li>
+<li>Up to 3 devices pass without an entry. If your <code>port49d.yaml</code> sets <a href="../../reference/config/port49d/#inventory-max_connection_changes"><code>inventory.max_connection_changes</code></a>, give the file with <code>--config</code>.</li>
+</ul>
+<p>You often don't need an entry: <a href="../key-rotation/#device-keys">list the old key under <code>accept</code></a> of the new key set first. The devices can
+then log in with either key while you change them.</p>
+<p>Before you add the first entry, update port49d, port49-broker, port49-inventory and the <code>port49</code> in your CI. An older version refuses a policy with
+such an entry.</p>
+<p><code>policy diff</code> also prints a <code>keys:</code> line if a key set stops accepting its current version at once. That doesn't fail the run, because it is
+right after a leak. Otherwise list the old version under <code>accept</code> first.</p>
 <h3 id="the-ceiling-line">The ceiling line<a class="headerlink" href="#the-ceiling-line" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>session ceiling: netops on 1 devices: 8h0m0s or the default, whichever is less -&gt; 24h0m0s (may lengthen: depends on session.max_session_age_default)
 </code></pre></div>

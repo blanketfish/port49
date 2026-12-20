@@ -1092,6 +1092,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1146,6 +1150,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3670,7 +3730,7 @@ one your team already operates.</p>
 <tbody>
 <tr>
 <td>systemd</td>
-<td>the <code>port49-server</code> package (<code>.deb</code> or <code>.rpm</code>) with two units</td>
+<td>the <code>port49-server</code> package (<code>.deb</code> or <code>.rpm</code>) with a unit for each, and one for the optional <code>port49-inventory</code></td>
 <td><a href="../systemd/install/">Install with systemd</a></td>
 </tr>
 <tr>
@@ -3709,6 +3769,10 @@ one your team already operates.</p>
 <tr>
 <td>etcd</td>
 <td>three members, port49's own</td>
+</tr>
+<tr>
+<td><code>port49-inventory</code></td>
+<td>optional: <a href="../first-sync/">reads your devices from NetBox or Nautobot</a></td>
 </tr>
 <tr>
 <td>Device</td>

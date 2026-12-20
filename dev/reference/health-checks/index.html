@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3748,6 +3808,7 @@ broker. A 200 with the line <code>serving</code> means the process is up. Anythi
 says why: <code>starting</code>, <code>waiting for the store</code> or <code>draining</code>. When etcd answers reads and takes no writes,
 the line says which of four causes it is and what to do
 (<a href="../../operate/stores/#etcd-takes-no-writes">Stores</a>).</p>
+<p>port49-inventory listens on 9051. Its <code>/readyz</code> is 200 once it has an inventory to serve and 503 before that, with no line.</p>
 <h2 id="which-one-to-use">Which one to use<a class="headerlink" href="#which-one-to-use" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

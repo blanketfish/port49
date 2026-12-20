@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -5168,12 +5228,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-max_connection_changes"></a><code>inventory.max_connection_changes</code></td>
 <td>integer</td>
-<td>How many devices one reload of <a href="./#inventory_file"><code>inventory_file</code></a> may give another shared key or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With <code>inventory.service</code> the limit applies only when port49d <a href="../../../admin/inventory/#changed-keys">can't rely on the service's own count</a>. Default <code>3</code>; <code>0</code> refuses every such change. SIGHUP re-reads this key. Without a <code>broker:</code> or <code>policy:</code> block this key does nothing. <code>port49-broker</code> doesn't use it.</td>
+<td>How many devices one reload of <a href="./#inventory_file"><code>inventory_file</code></a> may give another shared key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With <code>inventory.service</code> the limit applies only when port49d <a href="../../../admin/inventory/#changed-keys">can't rely on the service's own count</a>. It applies to a reload of the policy too, where <a href="../../../admin/policy/#changed-keys">an entry in the policy</a> lets a planned change through. Default <code>3</code>; <code>0</code> refuses every such change. SIGHUP re-reads this key. Without a <code>broker:</code> or <code>policy:</code> block this key does nothing. <code>port49-broker</code> uses it only for the first inventory after a move from <a href="./#inventory_file"><code>inventory_file</code></a> to the service.</td>
 </tr>
 <tr>
 <td><a id="inventory-allow_changes"></a><code>inventory.allow_changes</code></td>
 <td>string</td>
-<td>The ID of one change that <a href="./#inventory-max_connection_changes"><code>inventory.max_connection_changes</code></a> refused, from port49d's log or from <a href="../../commands/#port49-inventory-diff"><code>port49 inventory diff</code></a>. It lets through exactly that list of devices, so it does no harm if you leave it in the file. With <code>inventory.service</code>, <a href="../../../admin/inventory/#changed-keys">look at the service first</a>: after a restore from an old copy, the list can give devices a key they no longer have. SIGHUP re-reads this key. Without a <code>broker:</code> or <code>policy:</code> block this key does nothing. <code>port49-broker</code> doesn't use it.</td>
+<td>The ID of one change that <a href="./#inventory-max_connection_changes"><code>inventory.max_connection_changes</code></a> refused, from port49d's log or from <a href="../../commands/#port49-inventory-diff"><code>port49 inventory diff</code></a>. It lets through exactly that list of devices, so it does no harm if you leave it in the file. With <code>inventory.service</code>, <a href="../../../admin/inventory/#changed-keys">look at the service first</a>: after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a <code>broker:</code> or <code>policy:</code> block this key does nothing. <code>port49-broker</code> uses it only for the first inventory after a move from <a href="./#inventory_file"><code>inventory_file</code></a> to the service.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-url"></a><code>inventory.service.url</code></td>
@@ -5183,17 +5243,17 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-service-ca_file"></a><code>inventory.service.ca_file</code></td>
 <td>string</td>
-<td>Absolute path of the PEM CA that verifies the service's certificate. Required; without it any public CA could vouch for the service. Needs a restart.</td>
+<td>Absolute path of the PEM CA that verifies the service's certificate. Default: the <code>etcd.ca_file</code> of the session store. Required if the stores are in memory. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-tls_cert_file"></a><code>inventory.service.tls_cert_file</code></td>
 <td>string</td>
-<td>Absolute path of port49d's client certificate for the service, presented over mutual TLS. Required. Needs a restart.</td>
+<td>Absolute path of port49d's client certificate for the service, presented over mutual TLS. Default: the certificate port49d or the broker shows etcd (<code>etcd.daemon.cert_file</code> or <code>etcd.broker.cert_file</code> of the session store). Set it together with <a href="../port49-inventory/#tls_key_file"><code>tls_key_file</code></a>, or set neither. Required if the stores are in memory. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-tls_key_file"></a><code>inventory.service.tls_key_file</code></td>
 <td>string</td>
-<td>Absolute path of the client certificate's key. Required; owned by port49's user or root, no group or other mode bit. Needs a restart.</td>
+<td>Absolute path of the client certificate's key. Default: the key of the certificate shown to etcd. Required if the stores are in memory. The file must be owned by port49's user or root, no group or other mode bit. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-verify_key_files"></a><code>inventory.service.verify_key_files</code></td>
@@ -5208,7 +5268,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-service-state_dir"></a><code>inventory.service.state_dir</code></td>
 <td>string</td>
-<td>Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Required, and outside <a href="../port49-inventory/#mirror_dir"><code>mirror_dir</code></a>. Needs a restart.</td>
+<td>Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: <code>inventory</code> in the directory of <a href="./#accounting-spool_path"><code>accounting.spool_path</code></a>, so <code>/var/lib/port49/inventory</code> if you don't set that either. Default for the broker: <a href="./#broker-state_dir"><code>broker.state_dir</code></a> with <code>-inventory</code> at its end, so <code>/var/lib/port49-broker-inventory</code> for <code>/var/lib/port49-broker</code>. It must be outside <a href="../port49-inventory/#mirror_dir"><code>mirror_dir</code></a>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-mirror_dir"></a><code>inventory.service.mirror_dir</code></td>

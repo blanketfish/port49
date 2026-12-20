@@ -1273,6 +1273,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1327,6 +1331,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3937,7 +3997,7 @@
 
 
 <h1 id="install-with-systemd">Install with systemd<a class="headerlink" href="#install-with-systemd" title="Permanent link">&para;</a></h1>
-<p>The package installs two units. Neither is enabled or started until you do it.</p>
+<p>The package installs three units. None is enabled or started until you do it.</p>
 <table>
 <thead>
 <tr>
@@ -3957,6 +4017,11 @@
 <td><code>port49-broker</code></td>
 <td>the login broker on 8443, the issuing CA, the directory</td>
 </tr>
+<tr>
+<td><code>port49-inventory.service</code></td>
+<td><code>port49-inventory</code></td>
+<td>optional: reads your devices from NetBox or Nautobot</td>
+</tr>
 </tbody>
 </table>
 <p>The <a href="https://blanketfish.github.io/port49/latest/operate/deploy/">Install overview</a> lists what to have
@@ -3967,11 +4032,11 @@ Check that the release workflow built it (this needs the <code>gh</code> CLI, lo
 <div class="highlight"><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49-server_&lt;version&gt;_amd64.deb<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
 sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_&lt;version&gt;_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm, with your rpm tool</span>
 </code></pre></div>
-<p>The verify command prints <code>Verification succeeded</code>. The package creates the two users and the directories under <code>/etc/port49</code>. To check, run:</p>
+<p>The verify command prints <code>Verification succeeded</code>. The package creates the three users and the directories under <code>/etc/port49</code>. To check, run:</p>
 <div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>list-unit-files<span class="w"> </span><span class="s1">'port49*'</span>
-id<span class="w"> </span>port49d<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>id<span class="w"> </span>port49-broker
+id<span class="w"> </span>port49d<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>id<span class="w"> </span>port49-broker<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>id<span class="w"> </span>port49-inventory
 </code></pre></div>
-<p>Both units show <code>disabled</code>, and <code>id</code> prints both users.</p>
+<p>All three units show <code>disabled</code>, and <code>id</code> prints the three users.</p>
 <h2 id="2-install-etcd">2. Install etcd<a class="headerlink" href="#2-install-etcd" title="Permanent link">&para;</a></h2>
 <p>port49 needs its own etcd cluster of three members, version 3.6.15 or later at <code>/usr/local/bin/etcd</code>.
 Do this on each etcd host, from <code>/usr/share/doc/port49-server/examples/systemd/</code> (<code>deploy/systemd/examples/</code>
@@ -4205,7 +4270,8 @@ systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> 
 <p>Each timer shows a next run. <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a>
 says what else to keep.</p>
 <h2 id="11-first-device-and-first-login">11. First device and first login<a class="headerlink" href="#11-first-device-and-first-login" title="Permanent link">&para;</a></h2>
-<p>Add the device to the <a href="https://blanketfish.github.io/port49/latest/admin/inventory/">inventory</a> and log
+<p>Add the device to <code>/etc/port49/inventory.yaml</code>. If your devices are in NetBox or Nautobot, do
+<a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a> instead. Then log
 in as a person (<a href="https://blanketfish.github.io/port49/latest/use/login/">Log in</a>). To check, run:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>ssh<span class="w"> </span>&lt;device&gt;<span class="w"> </span>--<span class="w"> </span>show<span class="w"> </span>version
 </code></pre></div>

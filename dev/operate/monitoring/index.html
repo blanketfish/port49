@@ -1092,6 +1092,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1146,6 +1150,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3807,8 +3867,8 @@
 fired or a log line worries you, go to the <a href="../troubleshooting/">3am index</a>; this page is what to set
 up before that.</p>
 <h2 id="scraping">Scraping<a class="headerlink" href="#scraping" title="Permanent link">&para;</a></h2>
-<p>Every process serves <code>/metrics</code> on its <code>metrics_listen</code> address: <code>port49d</code> on 9049 and <code>port49-broker</code> on
-9050. Three alert rules (<code>port49_target_down</code>, <code>port49_target_absent</code> and <code>port49_broker_target_absent</code>)
+<p>Every process serves <code>/metrics</code> on its <code>metrics_listen</code> address: <code>port49d</code> on 9049, <code>port49-broker</code> on
+9050 and <code>port49-inventory</code> on 9051. Three alert rules (<code>port49_target_down</code>, <code>port49_target_absent</code> and <code>port49_broker_target_absent</code>)
 read Prometheus's own <code>up</code> series by job name (<code>up{job="port49d"}</code> and <code>up{job="port49-broker"}</code>), so give
 your scrape jobs those names, or edit the rules:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">scrape_configs</span><span class="p">:</span>
@@ -3818,8 +3878,11 @@ your scrape jobs those names, or edit the rules:</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">job_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49-broker</span>
 <span class="w">    </span><span class="nt">static_configs</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"&lt;broker-host&gt;:9050"</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">job_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49-inventory</span><span class="w">   </span><span class="c1"># only if you run the inventory service</span>
+<span class="w">    </span><span class="nt">static_configs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">targets</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"&lt;inventory-host&gt;:9051"</span><span class="p p-Indicator">]</span>
 </code></pre></div>
-<p>On Helm, <code>prometheusRule.enabled: true</code> renders both with those job names
+<p>On Helm, <code>prometheusRule.enabled: true</code> renders a scrape for each of them with those job names
 (<a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options">Chart options</a>).</p>
 <p>The metrics ports listen on every address of the host or pod and need no credential. Restrict them to your
 Prometheus and, on Kubernetes, the kubelet, whose probes use the same port. The chart renders no

@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3839,9 +3899,10 @@
 <h1 id="deployment-design">Deployment design<a class="headerlink" href="#deployment-design" title="Permanent link">&para;</a></h1>
 <p>The choices behind the three deployments, for someone changing the units, the Compose stack or the chart.</p>
 <h2 id="systemd">systemd<a class="headerlink" href="#systemd" title="Permanent link">&para;</a></h2>
-<p>The <code>port49-server</code> package gives two units. <code>port49d.service</code> runs as <code>port49d</code> and
-<code>port49-broker.service</code> runs as <code>port49-broker</code>. The two users are separate on purpose, so no process
-holds both etcd identities. The package creates them with <code>sysusers.d</code>, and <code>tmpfiles.d</code> makes
+<p>The <code>port49-server</code> package gives three units. <code>port49d.service</code> runs as <code>port49d</code>,
+<code>port49-broker.service</code> as <code>port49-broker</code> and the optional <code>port49-inventory.service</code> as
+<code>port49-inventory</code>. The users are separate on purpose: no process holds both etcd identities, and only the
+inventory service can read the key that signs the inventory. The package creates them with <code>sysusers.d</code>, and <code>tmpfiles.d</code> makes
 <code>/etc/port49</code> and its <code>keys</code>, <code>secrets</code>, <code>etcd</code> and <code>broker</code> subdirectories.</p>
 <p><code>port49d</code> needs no file capability to bind port 49. The unit grants <code>CAP_NET_BIND_SERVICE</code> as an
 ambient capability and bounds the process to it.</p>

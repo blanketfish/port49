@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -4039,6 +4099,8 @@ file under a new version.</p>
 file is back or the policy no longer names the version</code>). A restart would take the new bytes on that replica alone,
 leaving two replicas with two secrets for one version.</p>
 </details>
+<p><strong>If a key leaked,</strong> also take its <code>secret_ref</code> out of the policy's <code>keys:</code>. Otherwise an edit of <code>key_groups:</code> alone can give devices the
+leaked key again.</p>
 <h3 id="phase-out-the-old-version">Phase out the old version<a class="headerlink" href="#phase-out-the-old-version" title="Permanent link">&para;</a></h3>
 <p><code>retire_after</code> is the last day (UTC) an <code>accept</code> version admits a device. What happens at the deadline:</p>
 <ol>
@@ -4351,23 +4413,9 @@ CA), restarting every broker after each. The alerts
 <a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>: list two while the key rotates, the old key's and the new key's, and SIGHUP
 re-reads the list. The fields are in the <a href="../../reference/config/port49-inventory/">service reference</a> and the
 <a href="../../reference/config/port49d/">port49d reference</a>.</p>
-<p>Make the new pair with <a href="../../reference/commands/#port49d-key-inventory"><code>port49d key inventory --dir &lt;new dir&gt;</code></a>. It refuses a directory that already holds one. Then, in this
-order:</p>
-<ol>
-<li>Add the new public key to <a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a> of every port49d and broker that reads from the service, and send
-   them SIGHUP.</li>
-<li>Add the old public key to <a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a> of port49-inventory, put the new <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a> in, and restart it when every source can be
-   read.</li>
-<li>Wait for <code>bundle N is the first one signed with the signing key</code> in its log. It comes after the first sync that works. If a source can't be
-   read or the sync is refused, the old key stays in use until that is solved.</li>
-<li>Wait until every port49d and broker shows the same <a href="../../reference/metrics/"><code>port49_inventory_bundle_sequence</code></a> as the service's
-   <code>port49_inventory_published_sequence</code>, with <code>port49_inventory_bundle_refused</code> and <code>port49_inventory_persist_failed</code> at 0. If you use a
-   mirror, <code>port49_inventory_mirror_behind</code> on the service must be 0 too. Then remove the old key everywhere. A port49d that loses the old key
-   too early can't open its saved inventory.</li>
-</ol>
-<p><strong>If the old key leaked,</strong> don't wait: after step 1, remove it from every port49d and broker at once and send SIGHUP. They go on with the
-inventory they have, and <code>port49_inventory_bundle_refused</code> is 1 until the service signs with the new key. Don't restart them before that:
-without the old key they can't open their saved inventory, and port49d serves no logins until it gets one it can open.</p>
+<p><a href="../../operate/inventory-keys/#new-signing-key">Make a new signing key</a> has the steps for systemd, containers and Helm. For a planned change, take the way for a key that is only
+lost: port49d and the broker accept both until the service has signed with the new one. If you use a <a href="../../reference/config/port49-inventory/#mirror_dir">mirror</a>, <code>port49_inventory_mirror_behind</code> on the service must be 0 too before
+you take the old key out.</p>
 <p><strong>If you restored the service from a backup</strong> made before the key change, don't add the old key to port49d again. port49d goes on with its own
 inventory until the service signs with the new key.</p>
 <p>A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list

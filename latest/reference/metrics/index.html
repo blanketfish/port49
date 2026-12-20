@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3700,6 +3760,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#store" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4410,6 +4481,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        start
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#store" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4768,6 +4850,13 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>port49_connection_changes_unconfirmed</code></td>
+<td>gauge</td>
+<td></td>
+<td>Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes.</td>
+<td><a href="../alerts/#port49_connection_changes_unconfirmed">port49_connection_changes_unconfirmed</a></td>
+</tr>
 <tr>
 <td><code>port49_connection_events_total</code></td>
 <td>counter</td>
@@ -5185,7 +5274,7 @@
 <td><code>port49_inventory_changes_total</code></td>
 <td>counter</td>
 <td><code>kind</code></td>
-<td>Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log.</td>
+<td>Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes of a new or a removed device are records only.</td>
 <td><a href="../alerts/#port49_inventory_transport_changed">port49_inventory_transport_changed</a>, <a href="../alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a>, <a href="../alerts/#port49_inventory_address_moved">port49_inventory_address_moved</a></td>
 </tr>
 <tr>
@@ -5199,14 +5288,21 @@
 <td><code>port49_inventory_devices_held</code></td>
 <td>gauge</td>
 <td></td>
-<td>Devices whose new shared key or transport the service holds back until someone allows or undoes the change. They keep working as before.</td>
+<td>Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. They keep working as before.</td>
 <td><a href="../alerts/#port49_inventory_changes_held">port49_inventory_changes_held</a></td>
+</tr>
+<tr>
+<td><code>port49_inventory_devices_hidden</code></td>
+<td>gauge</td>
+<td></td>
+<td>New devices the last sync left out, because the source's token can't see a field of theirs or port49 couldn't check whether it can.</td>
+<td><a href="../alerts/#port49_inventory_devices_hidden">port49_inventory_devices_hidden</a></td>
 </tr>
 <tr>
 <td><code>port49_inventory_devices_left_out</code></td>
 <td>gauge</td>
 <td></td>
-<td>Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on.</td>
+<td>Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on, or because they have the old address of a device whose change is held.</td>
 <td></td>
 </tr>
 <tr>
@@ -5236,6 +5332,13 @@
 <td></td>
 <td>Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings.</td>
 <td></td>
+</tr>
+<tr>
+<td><code>port49_inventory_held_addresses_claimed</code></td>
+<td>gauge</td>
+<td></td>
+<td>Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device.</td>
+<td><a href="../alerts/#port49_inventory_held_address_claimed">port49_inventory_held_address_claimed</a></td>
 </tr>
 <tr>
 <td><code>port49_inventory_last_good_sync_timestamp_seconds</code></td>
@@ -5306,6 +5409,13 @@
 <td></td>
 <td>Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts.</td>
 <td><a href="../alerts/#port49_inventory_served_device_lost">port49_inventory_served_device_lost</a></td>
+</tr>
+<tr>
+<td><code>port49_inventory_server_cert_expiry_timestamp_seconds</code></td>
+<td>gauge</td>
+<td><code>listener</code></td>
+<td>The Unix time when the inventory service's own certificate expires, by listener (api, webhook).</td>
+<td><a href="../alerts/#port49_inventory_server_cert_expiring">port49_inventory_server_cert_expiring</a></td>
 </tr>
 <tr>
 <td><code>port49_inventory_snapshot_age_seconds</code></td>
@@ -5712,6 +5822,34 @@
 <td><code>outcome</code></td>
 <td>Directory-password sign-ins by outcome: issued, refused, throttled, enrollment_started, enrolled, enrollment_closed, enrollment_store_lost, directory_unavailable or store_unavailable. Alert on a rise of throttled, on any enrollment_store_lost, and on enrolled when you are not enrolling people.</td>
 <td><a href="../alerts/#port49_sign_ins_throttled">port49_sign_ins_throttled</a>, <a href="../alerts/#port49_sign_ins_enrollment_store_lost">port49_sign_ins_enrollment_store_lost</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="start">start<a class="headerlink" href="#start" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Type</th>
+<th>Labels</th>
+<th>Meaning</th>
+<th>Alerts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>port49_start_took_refused_file</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file.</td>
+<td><a href="../alerts/#port49_start_took_refused_file">port49_start_took_refused_file</a></td>
+</tr>
+<tr>
+<td><code>port49_start_took_unchecked_inventory</code></td>
+<td>gauge</td>
+<td></td>
+<td>1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start.</td>
+<td><a href="../alerts/#port49_start_took_unchecked_inventory">port49_start_took_unchecked_inventory</a></td>
 </tr>
 </tbody>
 </table>

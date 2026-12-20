@@ -1092,6 +1092,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1146,6 +1150,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3916,10 +3976,24 @@ and the revocations are re-issued before any broker starts.</p>
 </tr>
 <tr>
 <td>port49d's accounting spool and <code>&lt;accounting.spool_path&gt;.restore.json</code></td>
-<td><code>restore.json</code> is port49d's record of the store's last state, so a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record.</td>
+<td><code>restore.json</code> is port49d's record of the store's last state, so a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. Beside them are copies of the policy and the inventory file in use (<code>.last_policy.yaml</code>, <code>.last_inventory.yaml</code>) and <code>.last_run.json</code>. You don't need to restore these: port49d uses them only if the file on disk is one it refused, or to check the first inventory after a move to the inventory service.</td>
 <td><code>/var/spool/port49d</code></td>
 <td>the <code>port49d-spool</code> volume</td>
 <td>the port49d PVC (<code>/var/spool/port49d/data</code>)</td>
+</tr>
+<tr>
+<td>port49-inventory's <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a>, if you take your devices from NetBox or Nautobot</td>
+<td>Optional. It has the last inventory and the record of changes that port49-inventory compares the next sync with. Without it, the service reads all devices again: <a href="../inventory-keys/#service-does-not-start">If port49-inventory doesn't start</a>. After a restore, start the service only when it can read NetBox or Nautobot: <a href="../../admin/inventory/#held-changes">Held changes</a> says why.</td>
+<td><code>/var/lib/port49-inventory</code></td>
+<td>the <code>inventory-state</code> volume</td>
+<td>the claim <code>data-&lt;release&gt;-inventory-0</code></td>
+</tr>
+<tr>
+<td>port49-inventory's signing key</td>
+<td>port49d and the broker accept only devices signed with it. Without a copy, a lost key means <a href="../inventory-keys/#new-signing-key">a new one</a>. Keep it in another place than the key of the service's certificate: whoever has both can give port49d other devices. The certificate's key needs no backup, because you can issue a new certificate.</td>
+<td><code>/etc/port49-inventory/signing</code></td>
+<td><code>local/port49-signing.tar</code>, from <a href="../first-sync/#4-start-it">First sync</a></td>
+<td><code>signing.key</code> in the Secret <code>port49-inventory</code></td>
 </tr>
 <tr>
 <td>On the memory store only: the directory holding <a href="../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a></td>
@@ -3939,8 +4013,10 @@ and the revocations are re-issued before any broker starts.</p>
 </table>
 <p>Each etcd cluster has its own snapshot: the directory's, and each region's session etcd. The configuration,
 the policy and the secrets are not on this list: they are in your configuration management and your
-secrets manager. Two cautions:</p>
+secrets manager. Three cautions:</p>
 <ul>
+<li><strong>Protect port49d's spool directory like the policy file.</strong> Whoever can write there as port49d's user can decide which policy port49d uses at its
+  next start. port49d doesn't use copies that another user owns or can write.</li>
 <li><strong>A backup is only restorable while every key that sealed its records is kept.</strong> Every record inside an
   etcd snapshot, a Velero backup or an enrollments export stays sealed under the <code>encryption:</code> key that was
   current when it was written. An enrollments export keeps each record's own seal and seals only its

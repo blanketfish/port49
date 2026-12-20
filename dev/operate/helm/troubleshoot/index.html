@@ -1163,6 +1163,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1217,6 +1221,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3759,6 +3819,11 @@ field or reference that is wrong, never a value.</p>
 <td>A broker pod crash-loops with <code>broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...</code> or <code>... read-only file system; ...</code></td>
 <td><code>kubectl logs --previous &lt;pod&gt;</code></td>
 <td><code>no space left on device</code>: the volume is full. Grow <code>broker.state.size</code> if the storage class allows expansion, or free space. <code>read-only file system</code>: the volume or its mount is read-only; use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with <code>Init:Error</code> (see that row).</td>
+</tr>
+<tr>
+<td><code>&lt;release&gt;-inventory-0</code> is not Ready</td>
+<td><code>kubectl logs &lt;release&gt;-inventory-0</code></td>
+<td>It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it.</td>
 </tr>
 <tr>
 <td>Admin call 503</td>

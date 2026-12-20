@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2041,6 +2101,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#who-may-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who may read and who may sync
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#when-a-sync-fails" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2087,6 +2158,17 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#duplicates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two devices with the same name or address
+      
+    </span>
+  </a>
   
 </li>
         
@@ -2208,21 +2290,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#making-the-signing-key" class="md-nav__link">
+  <a href="#setting-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Making the signing key
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pointing-port49d-at-the-service" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Pointing port49d at the service
+        Setting it up
       
     </span>
   </a>
@@ -2266,7 +2337,7 @@
   <a href="#held-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Held changes of a key or transport
+        Held changes of a key, transport or address
       
     </span>
   </a>
@@ -2277,7 +2348,7 @@
   <a href="#changed-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Changed keys in port49d: max_connection_changes
+        Changed keys and addresses in port49d: max_connection_changes
       
     </span>
   </a>
@@ -4007,6 +4078,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#who-may-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who may read and who may sync
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#when-a-sync-fails" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4053,6 +4135,17 @@
         
       </ul>
     </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#duplicates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two devices with the same name or address
+      
+    </span>
+  </a>
   
 </li>
         
@@ -4174,21 +4267,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#making-the-signing-key" class="md-nav__link">
+  <a href="#setting-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Making the signing key
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pointing-port49d-at-the-service" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Pointing port49d at the service
+        Setting it up
       
     </span>
   </a>
@@ -4232,7 +4314,7 @@
   <a href="#held-changes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Held changes of a key or transport
+        Held changes of a key, transport or address
       
     </span>
   </a>
@@ -4243,7 +4325,7 @@
   <a href="#changed-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Changed keys in port49d: max_connection_changes
+        Changed keys and addresses in port49d: max_connection_changes
       
     </span>
   </a>
@@ -4319,6 +4401,11 @@ reaches each kind of grant.</p>
   same writers can change.</li>
 <li>Give a connector's token view permission only, and only on what the source uses. <a href="#token-permissions">The token's
   permissions</a> lists them. A webhook's secret lets its holder trigger a sync and nothing else.</li>
+<li>An edit that gives a known device another key, platform or address, or puts it in a scope that gives access, opens a
+  ticket: <a href="../../reference/alerts/#port49_inventory_privilege_changes">port49_inventory_privilege_changes</a>. A new device
+  opens none, unless another device had its address in the last 30 days. Replacing a switch under a new name at its old
+  address therefore opens one: it may as well be the old switch, renamed to give other people access. If a device is
+  removed and added again within 30 days, port49 compares it with its old record.</li>
 <li>Review <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> for every change. It shows scope changes and added addresses. An address that moves
   between devices pages as <code>port49_inventory_address_moved</code>. This also covers edits that arrive with a restart:<ul>
 <li>A restart is compared with the bundle that process last had in force (kept beside its accounting spool, or in
@@ -4364,6 +4451,14 @@ reaches each kind of grant.</p>
 </tr>
 </tbody>
 </table>
+<p><strong>Moving from the file to the service:</strong> after the restart, port49d and port49-broker go on with the devices of your old
+file until the service answers. They compare its first inventory with them, under the limits on
+<a href="#a-deliberate-large-removal">removed devices</a> and <a href="#changed-keys">changed keys and addresses</a>. Over a limit they keep
+the old devices and raise <code>port49_inventory_bundle_refused</code>. The log names the devices and says how to allow the change. On
+a first installation there is nothing to compare, and the service's inventory applies at once.</p>
+<p>The move is done when <code>port49_inventory_bundle_sequence</code> is above 0 on port49d and on the broker. Until then, a device that you
+remove in NetBox or Nautobot stays in port49. If you allow a change by its ID, set it in <code>port49d.yaml</code> and in <code>port49-broker.yaml</code>: both check the
+same list.</p>
 <p>port49d takes exactly one: <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, or <code>inventory.service</code> with no <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>. Naming both is refused at
 start. Both need a policy: the bundle port49d serves is built from the inventory and the policy together.</p>
 <h2 id="the-inventory-file">The inventory file<a class="headerlink" href="#the-inventory-file" title="Permanent link">&para;</a></h2>
@@ -4403,14 +4498,58 @@ the previous inventory serving and raises <a href="../../reference/alerts/#port4
 <h2 id="the-inventory-service">The inventory service<a class="headerlink" href="#the-inventory-service" title="Permanent link">&para;</a></h2>
 <p><code>port49-inventory</code> reads one or more sources, checks the result against the policy and publishes a bundle signed with an
 Ed25519 key. port49d polls it (<a href="../../reference/config/port49d/#inventory-service-poll_interval"><code>inventory.service.poll_interval</code></a>, 30 seconds by default), verifies every bundle against
-<a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a> and applies one only when it is newer than the one in force. The service speaks
-mutual TLS. <code>readers</code> may fetch the bundle. <code>syncers</code> may also start a sync and
-<a href="#held-changes">allow a held change of a key or transport</a>, so check which automation accounts are in that list. Their names are exact: <code>user:&lt;email&gt;</code> in
-lower case, or a certificate's URI SAN such as <code>spiffe://...</code>. <code>*</code> is not a wildcard. It re-reads its configuration only
-at a restart; a SIGHUP starts a sync.</p>
+<a href="../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a> and applies one only when it is newer than the one in force. It re-reads its configuration only at a restart; a SIGHUP starts a sync. After an edit and before the restart, check it:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>check-config
+</code></pre></div>
+<h3 id="who-may-sync">Who may read and who may sync<a class="headerlink" href="#who-may-sync" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Who</th>
+<th>Certificate</th>
+<th>May</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>port49d and port49-broker</td>
+<td>the one they have for etcd, from <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a></td>
+<td>read the inventory</td>
+</tr>
+<tr>
+<td>You, on the service's host</td>
+<td>none</td>
+<td>start a sync, <a href="#held-changes">allow a held change</a></td>
+</tr>
+<tr>
+<td>People and automation elsewhere</td>
+<td>one from <a href="../../reference/config/port49-inventory/#syncer_ca_file"><code>syncer_ca_file</code></a>, with their name under <code>syncers</code></td>
+<td>the same as you</td>
+</tr>
+</tbody>
+</table>
+<p><strong>On the service's host,</strong> run <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync</code></a> as root:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync
+</code></pre></div>
+<p>With Helm, run <code>kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync</code>. Whoever may run <code>kubectl exec</code> in that pod can also allow held changes.</p>
+<p>The service's user can run it too, and nobody else. The log names the caller as <code>local</code>, with the number of the user. With <code>sudo</code>
+that is 0, and <code>sudo</code>'s own log has the person.</p>
+<p><strong>From another computer,</strong> use <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE</code></a>. For that, set two keys in
+<code>port49-inventory.yaml</code> and restart the service:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">syncer_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/people-ca.pem</span>
+<span class="nt">syncers</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p><a href="../../reference/config/port49-inventory/#syncer_ca_file"><code>syncer_ca_file</code></a> is the CA that issues people's certificates. Names are exact: <code>user:&lt;email&gt;</code> in lower case, or a certificate's URI
+SAN such as <code>spiffe://...</code>. <code>*</code> is not a wildcard. Whoever is in <code>syncers</code> can allow a held change, so check which automation accounts are there.</p>
+<div class="admonition danger">
+<p class="admonition-title">Never issue a person's certificate from etcd's CA</p>
+<p>etcd takes every certificate of its CA as a client. One with the common name <code>root</code> could act as its root user. The
+service refuses to start if both keys name the same CA, or if one CA signed the other.</p>
+</div>
 <p>A source is synced at its <code>interval</code> (default <code>10m</code>, <code>1m</code> to <code>24h</code>, on the service or on one source), at the service's
 start (which refuses to serve with no snapshot at all), when NetBox or Nautobot sends a webhook for a source that names
-a <code>webhook_secret_ref</code>, and on demand with <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE</code></a>.</p>
+a <code>webhook_secret_ref</code>, and on demand with <a href="#who-may-sync"><code>port49-inventory sync</code></a>. When <a href="../../reference/config/port49-inventory/#policy_file"><code>policy_file</code></a> changes, the service publishes
+the devices it has with the new policy. It doesn't read NetBox or Nautobot for that, so it works while they are down.</p>
 <p><strong>Size <code>interval</code> to how long a change may wait.</strong> No measured NetBox or Nautobot release sends a refused delivery again
 at its defaults (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-netbox.md">NetBox</a>,
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-nautobot.md">Nautobot</a>). When a webhook is lost,
@@ -4418,12 +4557,12 @@ a newly racked device cannot be admitted for up to one <code>interval</code>.</p
 <h3 id="when-a-sync-fails">When a source fails<a class="headerlink" href="#when-a-sync-fails" title="Permanent link">&para;</a></h3>
 <p>If a source fails, port49-inventory reads it again after 5 minutes, or at its <code>interval</code> if that is shorter, until it
 works again. It doesn't read the other sources more often. If a sync is refused, it reads all sources again that soon,
-because a device may have moved from one to another. If two sources have the same device name, it reads those two.
+because a device may have moved from one to another. If devices share a name or an address, it reads only their sources.
 With 20,000 devices and the default <code>page_size</code>, one read of NetBox or Nautobot is about 44 requests. Virtual machines are
 a second list, with requests of its own.</p>
 <p><strong>If NetBox, Nautobot or a proxy limits requests,</strong> it answers 429 or 503 and can say how long to wait (<code>Retry-After</code>).
 port49-inventory then leaves that source alone for that long, at most one hour. The log says until when the first time, and not for each further wait. A webhook waits too, and its
-change is read afterwards. <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> reads the source at once.</p>
+change is read afterwards. <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync</code></a> reads the source at once.</p>
 <p><strong>If one of several sources fails,</strong> port49 keeps the devices it last read from that source and goes on updating from the
 others. Logins go on, and
 <a href="../../reference/alerts/#port49_inventory_sync_failing">port49_inventory_sync_failing</a> stays at 1. This also holds after a
@@ -4442,7 +4581,7 @@ It also waits for the failing source if:</p>
 <p>Logins still go on. Get the source working again. If it is gone for good, take it out of <code>port49-inventory.yaml</code>. That removes
 its devices from port49, so it needs a <a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>
 of 100 in port49-inventory, and enough in each port49d's own limit. Set both back afterwards.</p>
-<p><strong><a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> goes on without a source that fails.</strong> If you took a stolen device out of a file while NetBox is
+<p><strong><a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync</code></a> goes on without a source that fails.</strong> If you took a stolen device out of a file while NetBox is
 down, run it, and the removal is published. It names each source that it has no answer from and exits 3. If a device moved from the failing source
 to another one, the sync is refused, and the message says how to let the other changes through. <code>--dry-run</code> and
 <code>--allow-changes</code> need an answer from every source.</p>
@@ -4507,8 +4646,8 @@ again by itself. If the output says that a source was not read because another o
 </table>
 <p>If one is missing, NetBox and Nautobot mostly answer with an empty value and no error. port49 compares the number
 of empty values with a second count at every sync. If the token can't see something that the source's <code>map</code>, <code>filter</code> or
-<code>addresses</code> uses, the sync fails, even for one device. The log names the field, some of the devices and the permission to
-add:</p>
+<code>addresses</code> uses, the sync fails, even for one device that port49 serves. The log names the field, some of the devices and the
+permission to add:</p>
 <div class="highlight"><pre><span></span><code>the token can't see the platform of 412 devices (leaf-01, leaf-02, leaf-03 and 409 more). If port49 went on, it could not
 serve these devices, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed.
 In NetBox, give the token's user view permission on dcim.platform.
@@ -4521,6 +4660,27 @@ In NetBox, give the token's user view permission on dcim.platform.
   refuses the whole list, whatever the filter says.</li>
 <li>If you don't need an attribute such as <code>role</code>, you can leave it out of <code>map</code> and don't need its permission.</li>
 </ul>
+<p><strong>Up to 3 new devices don't stop the sync.</strong> If someone adds a switch whose platform the token can't see, for example because its
+permission is limited to some platforms, port49 leaves that device out and goes on with the rest:</p>
+<div class="highlight"><pre><span></span><code>source netbox: 1 device is left out, because the token can't see its platform: sw-junos-1. Its logins through port49 fail. The token's user may not see every platform: in NetBox, widen the permission on dcim.platform so that it covers this one. The other devices go on as usual
+</code></pre></div>
+<p>The ticket alert <a href="../../reference/alerts/#port49_inventory_devices_hidden">port49_inventory_devices_hidden</a> fires after 10 minutes.
+The limit is for each source, virtual machines included. The sync still fails:</p>
+<ul>
+<li>at the first sync;</li>
+<li>if the filter reads the field;</li>
+<li>for <code>role</code> and <code>site</code> of devices on NetBox;</li>
+<li>on Nautobot, for a device below a location that the token can't see, if <code>map</code> uses <code>location_type.</code>;</li>
+<li>if port49 serves the device's name or address now, such as a switch that was replaced and renamed.</li>
+</ul>
+<p><strong>If port49 can't check,</strong> because NetBox or Nautobot doesn't answer that question, the sync goes on. New devices with an empty
+platform or attribute are left out until a check works, however many they are. Otherwise a deny that matches on the tenant
+could miss a device whose tenant is hidden. The sync fails if such a device has the address of a device that port49 serves, or
+if no device would be left.</p>
+<p>The log gives the reason, such as <code>HTTP 403</code>. If it doesn't go away, make sure that nothing between <code>port49-inventory</code> and
+NetBox or Nautobot blocks requests to <code>/api/dcim/devices/</code> and, for virtual machines,
+<code>/api/virtualization/virtual-machines/</code>. If you don't need an attribute such as <code>tenant</code>, you can leave it out of <code>map</code>, and
+port49 doesn't check it.</p>
 <p>port49 can't notice these, so check them after the first sync:</p>
 <ul>
 <li><strong>Devices that the token may not see at all</strong>, for example because its permission is limited to one site. Compare the
@@ -4535,10 +4695,10 @@ In NetBox, give the token's user view permission on dcim.platform.
 <p>port49 finds a device by its address and needs its platform. A device without a platform, or with a name port49 can't
 print safely, is left out of the inventory. A device without an address is kept, but no login on it can work. The
 service's log has one line for each reason. It appears once after each restart, and again when the devices change:</p>
-<div class="highlight"><pre><span></span><code>source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49 inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+<div class="highlight"><pre><span></span><code>source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 </code></pre></div>
 <p>When devices are added to the list, the line names the new ones. To see every device, run
-<a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --show-left-out</code></a> with the same flags as above.</p>
+<a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync --show-left-out</code></a> on the service's host.</p>
 <p>A device whose name can't be printed is shown by its ID: a number in NetBox, such as <code>ID 1234</code>, and a longer one in
 Nautobot, such as <code>ID 2f1c7a3e-0000-4000-8000-00000000000a</code>. To find it, open <code>dcim/devices/&lt;ID&gt;/</code> under the source's
 <code>url</code>. For <code>ID 7 (virtual machine)</code>, open <code>virtualization/virtual-machines/7/</code> instead. A device from a file source is
@@ -4554,7 +4714,8 @@ every device that port49 should serve and name that tag in <code>filter.tags</co
 <li><strong>A device without the tag is removed.</strong> A working device you forgot to tag loses its logins, and the log doesn't
   name it. The steps below help you find it first.</li>
 <li><strong><code>filter.has_primary_ip: true</code> hides a loss.</strong> A device that loses its primary IP is then removed by the filter.
-  The log doesn't name it, and the alert above doesn't fire.</li>
+  The log doesn't name it, and the alert above doesn't fire. port49 also can't see then that a name is there
+  <a href="#duplicates">twice</a>.</li>
 </ul>
 </div>
 <ol>
@@ -4567,6 +4728,26 @@ every device that port49 should serve and name that tag in <code>filter.tags</co
    device.</li>
 </ol>
 <p>If the sync isn't refused in step 1, go straight to step 4.</p>
+<h3 id="duplicates">Two devices with the same name or address<a class="headerlink" href="#duplicates" title="Permanent link">&para;</a></h3>
+<p>port49 tells devices apart by name and address, and who may log in depends on the name. If two devices share one, the sync
+publishes nothing, and every device stays as it was. NetBox allows both: the same name in two sites, and the same address
+in two VRFs. The log names them in one line:</p>
+<div class="highlight"><pre><span></span><code>source netbox: 2 device names are there more than once, so port49 can't tell the devices apart: pdu-1 (ID 12, site dc1; ID 57, site dc2, no address), sw-1 (ID 8, site dc1; ID 31, site dc2). Give each device its own name. ...
+</code></pre></div>
+<p>A longer list is cut. <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync --show-left-out</code></a> on the service's host lists every one.</p>
+<ul>
+<li><strong>Someone logs in to both:</strong> rename one, or give it its own address. If your policy names the device you rename, change
+  it there too. If port49 serves that device already, the new name at the old address raises
+  <a href="../../reference/alerts/#port49_inventory_address_moved">an alert</a>.
+  For a device on TLS, look at its certificate first: it must have
+  <a href="../../operate/tls/#how-a-device-is-identified">the device's name or address</a>. If it has only the one you change, port49d
+  refuses the device until it has a new certificate.</li>
+<li><strong>Nobody logs in to one of them:</strong> keep it out with <a href="#filter-devices"><code>filter.tags</code></a>. First tag every device that port49
+  should serve.</li>
+<li><strong>It is one device in two sources:</strong> take it out of one.</li>
+</ul>
+<p>Devices that share a name and all have no address don't stop the sync. They are left out, and listed with
+<a href="#left-out-devices">the others</a>. As soon as one gets an address, the sync stops until each has its own name.</p>
 <h3 id="a-netbox-or-nautobot-source">A NetBox or Nautobot source<a class="headerlink" href="#a-netbox-or-nautobot-source" title="Permanent link">&para;</a></h3>
 <p>Most fleets need no custom fields. This is enough to start:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
@@ -4656,8 +4837,8 @@ name.</p>
 <p><strong>Check these first.</strong> Each device needs a name without spaces, a platform and a primary IP.</p>
 <ul>
 <li>A device without a usable name or platform is left out, and one without an address can't log in. The service's log
-  <a href="#left-out-devices">says how many there are</a>, and <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --show-left-out</code></a> lists them.</li>
-<li>Two devices with the same name or the same address stop the whole sync. Nothing changes until you fix one.</li>
+  <a href="#left-out-devices">says how many there are</a>, and <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync --show-left-out</code></a> lists them.</li>
+<li>Two devices with the same name or the same address <a href="#duplicates">stop the whole sync</a>. Nothing changes until you fix it.</li>
 </ul>
 <p>To read only your network devices, tag them and set <code>filter.tags</code>. A device you forget to tag
 <a href="#filter-devices">loses its logins</a>.</p>
@@ -4730,7 +4911,7 @@ instead:</p>
 <ol>
 <li>Add the new value under another name, such as <code>main_site: location_type.Site</code>, and <strong>keep <code>site</code> as it is</strong>. Restart
    port49-inventory.</li>
-<li>Run <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> with <a href="#the-inventory-service">its flags</a>, and wait until every port49d uses the inventory it
+<li>Run <a href="#who-may-sync"><code>port49-inventory sync</code></a>, and wait until every port49d uses the inventory it
    names (<a href="../../reference/metrics/"><code>port49_inventory_bundle_sequence</code></a>). If the policy changes before that, its scopes
    match no device. Then save the inventory with
    <a href="../../reference/commands/#port49-inventory-export"><code>port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml</code></a>.</li>
@@ -4872,8 +5053,8 @@ one of its two servers declines it, and whether it tries the other, has not been
 <li>Write <code>tls</code> in the device's field.</li>
 <li>Wait for the next sync, which can take up to
    <a href="../../reference/config/port49-inventory/#interval"><code>interval</code></a> (10 minutes by default), and then for port49d's next
-   poll (30 seconds by default). To start the sync at once, run <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> with
-   <a href="#the-inventory-service">its flags</a>. From then on port49d declines the device on the old port, and the
+   poll (30 seconds by default). To start the sync at once, run
+   <a href="#who-may-sync"><code>port49-inventory sync</code></a>. From then on port49d declines the device on the old port, and the
    <a href="../../reference/alerts/#port49_inventory_transport_changed"><code>transport_changed</code></a> alert opens a ticket for the move.</li>
 <li>Log in. The login's record in the decision log names the device and has <code>device.transport: tls</code>. Then remove the old
    server, and log in once more before you close the console.</li>
@@ -4937,24 +5118,11 @@ published:</p>
 <p>A field that says <code>tls</code> is safe in the first three cases, so write it on every TLS device while the source's
 <code>transport</code> is <code>tcp</code>.</p>
 </div>
-<h3 id="making-the-signing-key">Making the signing key<a class="headerlink" href="#making-the-signing-key" title="Permanent link">&para;</a></h3>
-<p>Make the signing key once, on the service's host: <a href="../../reference/commands/#port49d-key-inventory"><code>port49d key inventory --dir /etc/port49-inventory</code></a>. It writes
-<code>signing.key</code> (0600, the service's <a href="../../reference/config/port49-inventory/#signing_key_file"><code>signing_key_file</code></a>) and <code>signing.pub</code> (copy it to each port49d's
-<a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a>), never over an old one, and prints the key's id.</p>
-<h3 id="pointing-port49d-at-the-service">Pointing port49d at the service<a class="headerlink" href="#pointing-port49d-at-the-service" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><span class="nt">inventory</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">service</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://port49-inventory.example.com:8443</span>
-<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/inventory-ca.pem</span>
-<span class="w">    </span><span class="nt">tls_cert_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/port49d.pem</span>
-<span class="w">    </span><span class="nt">tls_key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/port49d-key.pem</span>
-<span class="w">    </span><span class="nt">verify_key_files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">/etc/port49/inventory-signing.pub</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/lib/port49/inventory</span>
-</code></pre></div>
-<p><a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> holds the last bundle port49d applied, so a restart needs no service
-(<a href="../../reference/config/port49d/">the other keys</a>). A file <code>sequence_went_back</code> there means that the service
-<a href="#changed-keys">was restored or lost its state</a>. port49d removes it. List two <a href="../../reference/config/port49-inventory/#verify_key_files"><code>verify_key_files</code></a> while the service's signing key
-rotates (<a href="../key-rotation/#the-inventory-services-signing-key">Key rotation</a>).</p>
+<h3 id="setting-it-up">Setting it up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h3>
+<p><a href="../../operate/first-sync/">First sync</a> has the steps: the token, the certificate and the signing key, the configs, and the move from a file.</p>
+<p>port49d and the broker save the last inventory they applied in <a href="../../reference/config/port49d/#inventory-service-state_dir"><code>state_dir</code></a>, so a
+restart needs no service. A file <code>sequence_went_back</code> there means that the service
+<a href="#changed-keys">was restored or lost its state</a>. port49d removes it.</p>
 <p>If the service is down, no device is refused: the fleet keeps authenticating on the bundle in force. The
 <a href="../../reference/alerts/#inventory">alerts</a> tell you the service is failing, its bundle is refused or its snapshot is
 stale.</p>
@@ -4964,7 +5132,7 @@ every sync, and every inventory reload in port49d, is <strong>refused</strong> w
 devices in force out of service: removed, newly refused admission, or left with no address. The default is <strong>10</strong>, on
 the service (<a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, or a source's own <code>safety:</code>) and in port49d (<a href="../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a>).
 <code>0</code> refuses every removal and <code>100</code> turns the bound off.</p>
-<p>It doesn't count a device that gets another shared key or transport. Those are <a href="#held-changes">held</a>.</p>
+<p>It doesn't count a device that gets another shared key, transport or address. Those are <a href="#held-changes">held</a>.</p>
 <p>A refused change keeps the last good snapshot serving and raises <code>port49_inventory_sync_refused</code> on the service, or
 <code>port49_inventory_file_refused</code> or <code>port49_inventory_bundle_refused</code> in port49d. An empty inventory, and one the policy
 admits no device of, are refused whatever the bound says.</p>
@@ -4995,31 +5163,38 @@ inventory (inventory.max_removed_percent 20%)</code> and exit 0.</p>
 <p>Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to, so
 port49d's bound is then the only thing between a partial NetBox page and most of the fleet leaving admission. Do a
 deliberate removal in daytime, with the source's owner reachable.</p>
-<h2 id="held-changes">Held changes of a key or transport<a class="headerlink" href="#held-changes" title="Permanent link">&para;</a></h2>
-<p>A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. One edit
-in NetBox or Nautobot can do that to many devices, for example a new <code>site</code> that a key group matches. So port49-inventory
+<h2 id="held-changes">Held changes of a key, transport or address<a class="headerlink" href="#held-changes" title="Permanent link">&para;</a></h2>
+<p>A device that gets another shared key, moves between TCP and TLS, or gets another address can't log in until you change the device too.
+One edit in NetBox or Nautobot can do that to many devices, for example a new <code>site</code> that a key group matches, or wrong primary IPs. So port49-inventory
 lets 3 devices through in an hour
 (<a href="../../reference/config/port49-inventory/#safety-max_connection_changes"><code>safety.max_connection_changes</code></a>) and holds the change if more would come:</p>
 <ul>
 <li><strong>A held device goes on working.</strong> It keeps its old key, transport, platform and attributes, and the same people may log in
-  to it.</li>
+  to it. If only its address changed, it keeps the old address, and the rest of the edit applies at once.</li>
 <li>Everything else is published at once, also the removal of a stolen device.</li>
 <li>All the devices of such a change are held, the first 3 too. They stay held until someone allows or undoes the change,
   however long that takes, and later changes are held with them.</li>
 </ul>
-<p><a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --dry-run</code></a> lists the devices. The service's log counts them, and the ticket alert
+<p><a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> lists the devices. The service's log counts them, and the ticket alert
 <a href="../../reference/alerts/#port49_inventory_changes_held">port49_inventory_changes_held</a> fires after 10 minutes.</p>
 <div class="admonition warning">
 <p class="admonition-title">A held device also keeps its old access</p>
-<p>If the edit should take people's access away, they keep it while the device is held. If the new <code>site</code> has a deny, it
-doesn't apply yet either. To cut access at once, change the policy, or run <a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> for a person.</p>
+<p>If the edit also changes the key or transport and should take people's access away, they keep it while the device is held.
+If the new <code>site</code> has a deny, it doesn't apply yet either. To cut access at once, change the policy, or run <a href="../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> for a person.</p>
+</div>
+<div class="admonition danger">
+<p class="admonition-title">A held address that another device has now</p>
+<p>Three or fewer such changes in an hour go straight through, so you can swap two devices as usual. While a change is held, the address stays with the old device. If <code>edge-09</code> has the old address of the held
+<code>leaf-01</code> now, port49 still treats it as <code>leaf-01</code>: with the same shared key, whoever may log in to <code>leaf-01</code> gets into <code>edge-09</code>. The page
+<a href="../../reference/alerts/#port49_inventory_held_address_claimed">port49_inventory_held_address_claimed</a> fires at once. Allow or undo such a
+change first.</p>
 </div>
 <p><strong>If nobody planned it,</strong> undo the edit in NetBox or Nautobot. The next sync ends the hold.</p>
 <p><strong>If it is planned:</strong></p>
 <ol>
 <li>
-<p>Look at it. This publishes nothing, and takes <a href="#the-inventory-service">the same flags</a> as a sync:</p>
-<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--service<span class="w"> </span>URL<span class="w"> </span>--ca<span class="w"> </span>FILE<span class="w"> </span>--cert<span class="w"> </span>FILE<span class="w"> </span>--key<span class="w"> </span>FILE<span class="w"> </span>--dry-run
+<p>Look at it, on the host of port49-inventory. This publishes nothing:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
 </code></pre></div>
 </li>
 <li>
@@ -5031,6 +5206,7 @@ doesn't apply yet either. To cut access at once, change the policy, or run <a hr
 <li>Change the devices. <strong>Their logins through port49 fail between step 3 and this step,</strong> so keep the batch small and have the
    local login ready. For TLS, leave the old server on the device until the new one works.</li>
 </ol>
+<p>To do this from another computer, use <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> with the same flags (<a href="#who-may-sync">who may sync</a>).</p>
 <p>A script that changes a device before step 3 locks port49 out of it until then. With <code>--json</code>, the ID is in <code>allow_id</code>.</p>
 <p><strong>Example: move 40 switches to TLS.</strong> The switches trust port49's CA and have certificates
 (<a href="../../operate/tls/#migrating-a-device-from-tcp-to-tls">Migrating a device</a>).</p>
@@ -5040,8 +5216,8 @@ doesn't apply yet either. To cut access at once, change the policy, or run <a hr
    held, and nothing has changed for anyone.</li>
 <li>
 <p>See whether the list has your 40 switches and no other, let it through, and log in to one of them:</p>
-<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--service<span class="w"> </span>URL<span class="w"> </span>--ca<span class="w"> </span>FILE<span class="w"> </span>--cert<span class="w"> </span>FILE<span class="w"> </span>--key<span class="w"> </span>FILE<span class="w"> </span>--dry-run
-port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--service<span class="w"> </span>URL<span class="w"> </span>--ca<span class="w"> </span>FILE<span class="w"> </span>--cert<span class="w"> </span>FILE<span class="w"> </span>--key<span class="w"> </span>FILE<span class="w"> </span>--allow-changes<span class="w"> </span>ID
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--allow-changes<span class="w"> </span>ID
 port49<span class="w"> </span>ssh<span class="w"> </span>leaf-01
 </code></pre></div>
 </li>
@@ -5051,10 +5227,16 @@ port49<span class="w"> </span>ssh<span class="w"> </span>leaf-01
 </ol>
 <p><strong>One urgent device behind many held ones:</strong> add <code>--device NAME</code> in step 3. Only that device's change goes through. Or undo the
 big edit, or allow all of it.</p>
+<p><strong>If a device stays held although you named it,</strong> its new address still belongs to another held device. The command names every
+device to allow with it, and exits 1.</p>
+<p><strong>Example: renumber 200 devices.</strong> If you can, give port49 both addresses first, for example with <code>addresses.interfaces</code>: a device
+that keeps one of its addresses isn't held, so nobody loses a login. Otherwise the 200 are held. Let a few through with
+<code>--device</code>, change them, and go on with the next. A range that moves within itself goes through as a whole, or from its free end.</p>
 <p><strong>Keep the key groups for the old values</strong> until the change is allowed or undone, and don't delete them from the policy first.
-If one is gone, or another device has a held device's old address, port49-inventory can't hold that device any longer. It then
-publishes the new record, and the log names the device. If one is gone and another group matches the old values, for example
-by address range, the devices get that group's key, and their logins fail.</p>
+If one is gone, port49-inventory can't hold that device any longer. It then
+publishes the new record, and the log names the device. If another group matches the old values, for example
+by address range, the devices get that group's key, and their logins fail. port49-inventory logs these devices, and port49d
+<a href="../policy/#changed-keys">refuses that policy</a> if there are more than 3.</p>
 <p><strong>Not counted:</strong> a new version of the same key, and a key set that accepts every key of the old one under the same
 <code>secret_ref</code>. So you can move a site without failed logins: list the old key under <code>accept</code> in the new key set first
 (<a href="../key-rotation/#device-keys">Key rotation</a>).</p>
@@ -5067,22 +5249,38 @@ down during the restore, or starts without its own saved inventory, can take the
 old, port49-inventory uses that source's devices from the backup, with any that you removed since. port49d refuses that inventory
 and keeps its own until the source answers. But a port49d that was down during the restore, or starts without its own saved inventory,
 takes the removed devices back until then.</p>
+<p><strong>If both <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> and the copy in <a href="../../reference/config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a> are lost,</strong> port49-inventory no longer knows which devices port49d serves. If it
+also <a href="#token-permissions">can't check what the token may see</a> at that first sync, it leaves out every device with an empty field
+that <code>map</code> uses, such as a router that has no tenant. Logins through port49 fail on these devices until a check works. The log
+names them and the reason, and the alert <code>port49_inventory_devices_hidden</code> fires after 10 minutes. So before you start the
+service again, make sure that it can reach the REST API of NetBox or Nautobot.</p>
+<p><a id="missing-after-lost-state"></a>If more devices are missing than <a href="../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> allows, 10% by default, port49d refuses that inventory, and logins go
+on with the one it has. Its log offers to raise the limit. <strong>Don't raise it here:</strong> port49d would then take the inventory, and these logins
+would fail. Make the check work, and the next sync brings the devices back.</p>
 <p><strong>In the first hour without <code>connection_changes.json</code></strong> in <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a>, for example after the first update, every change of a
-key or transport is held, even of one device. It stays held until you allow it with <code>--allow-changes</code>.</p>
-<p>An edit of <code>key_groups:</code> in the policy can change many keys too, and this limit doesn't count it. Check it with
-<a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> and <code>--new-policy</code> first.</p>
-<p><strong>Changed addresses have no limit.</strong> A device whose address is wrong in the source of truth can't log in, so check the list before
-a bulk edit of addresses.</p>
-<h2 id="changed-keys">Changed keys in port49d: <code>max_connection_changes</code><a class="headerlink" href="#changed-keys" title="Permanent link">&para;</a></h2>
-<p>A device that gets another shared key, or moves between TCP and TLS, can't log in until you change the device too. So port49d
+key, transport or address is held, even of one device. It stays held until you allow it with <code>--allow-changes</code>.</p>
+<p>An edit of <code>key_groups:</code> in the policy can change many keys too. This limit doesn't count it, but <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> and port49d
+<a href="../policy/#changed-keys">refuse it</a>.</p>
+<p><strong>When an address counts:</strong> a device had IPv4 addresses and keeps none of them, or the same for IPv6. So if someone added
+wrong IPv6 addresses to devices with IPv4, taking them away again is held too, and needs the ID. Two cases don't count, so check
+them yourself before a bulk edit:</p>
+<ul>
+<li>The device keeps an address, but loses the one it connects from. Its logins fail. port49 can't tell which of its addresses a
+  device connects from, so it can't warn you.</li>
+<li>The device gets one more address that sorts before the others. <a href="../../reference/commands/#port49-ssh"><code>port49 ssh</code></a> then connects to that one.</li>
+</ul>
+<h2 id="changed-keys">Changed keys and addresses in port49d: <code>max_connection_changes</code><a class="headerlink" href="#changed-keys" title="Permanent link">&para;</a></h2>
+<p>A device that gets another shared key, moves between TCP and TLS, or gets another address can't log in until you change the device too. So port49d
 refuses a reload that does this to more than 3 devices
 (<a href="../../reference/config/port49d/#inventory-max_connection_changes"><code>inventory.max_connection_changes</code></a>). Logins go on with the
 previous inventory.</p>
 <div class="admonition warning">
 <p class="admonition-title">Removals wait too</p>
 <p>port49d refuses the whole inventory. While it does, a stolen device that you remove stays in port49. To let the removal
-through, undo the change of the keys, or allow it.</p>
+through, undo the change, or allow it.</p>
 </div>
+<p>If the refused inventory gives a device's address to another one, port49d still treats whoever connects from there as the old device. The page
+<a href="../../reference/alerts/#port49_inventory_held_address_claimed">port49_inventory_held_address_claimed</a> fires at once, and the log names both.</p>
 <p><strong>With <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>,</strong> port49d checks every reload. If nobody planned the change, undo the edit. If it is planned:</p>
 <ol>
 <li>
@@ -5101,22 +5299,27 @@ through, undo the change of the keys, or allow it.</p>
    local login ready.</p>
 </li>
 </ol>
+<p>If it was wrong, put the old file back. For 24 hours port49d takes it without an ID.</p>
 <p><a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> exits 1 for such a change, also in a CI job that passed before. Give the job <code>--config port49d.yaml</code>,
 so that it uses your limit and the ID in <a href="../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a>.</p>
 <p>The ID fits only that list of devices. After another edit, port49d prints a new one. You can leave an old ID in the file. If
 you change the policy and the inventory together, use the ID from port49d's log line: <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> checks one after
 the other, and can print a different one.</p>
-<p>Don't restart port49d while it refuses the file. A start has nothing to compare with, so it takes the file as it is.</p>
+<p>After a restart, port49d goes on with the previous inventory if the file on disk is still exactly the one it refused. If the file changed
+while port49d was down, port49d takes it as it is. It then logs the devices, and
+<a href="../../reference/alerts/#port49_connection_changes_unconfirmed">port49_connection_changes_unconfirmed</a> fires.</p>
 <p><strong>With <code>inventory.service</code>,</strong> port49d checks this only when it can't rely on the service's own count. Its log line says which case
 it is:</p>
 <ul>
 <li><strong>The service's sequence went back.</strong> It lost its state, or someone restored it from an old copy. Its new inventory can then
-  give devices <strong>a key they no longer have</strong>. Run <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --dry-run</code></a> there. If that shows
-  <a href="#held-changes">held changes</a>, let them through with <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --allow-changes ID</code></a>. Only if it holds nothing, or
-  you can't use the service, compare port49d's list with the devices. If the new keys are right, use
+  give devices <strong>a key or an address they no longer have</strong>. On its host, run <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a>. If that shows
+  <a href="#held-changes">held changes</a>, let them through with <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync --allow-changes ID</code></a>. Only if it holds nothing, or
+  you can't use the service, compare port49d's list with the devices. If the new values are right, use
   <a href="../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> as above.</li>
 <li><strong>The service's sequence went back and one of its sources can't be read.</strong> A device that you removed since the backup may be back
   in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by itself.</li>
+<li><strong>It is the first inventory after an <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>.</strong> The service had nothing to compare it with. If the new values are right, use
+  <a href="../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> as above. If not, correct them in the source of truth.</li>
 <li><strong>port49d and the service have different policies.</strong> Give both the same one. port49d then tries the inventory again.</li>
 </ul>
 <p>What isn't counted is <a href="#held-changes">the same as in the service</a>.</p>

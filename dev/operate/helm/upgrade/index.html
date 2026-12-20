@@ -1196,6 +1196,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1250,6 +1254,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3846,6 +3906,18 @@ with the one before, so it can lock out every device that the file leaves out.</
 <tr>
 <td><code>policy</code>, <code>inventory</code></td>
 <td>No restart. port49d and the brokers read the file again.</td>
+</tr>
+<tr>
+<td><code>inventory</code>, with <code>inventoryService.sync</code> filled</td>
+<td>Nothing. The devices come from NetBox or Nautobot.</td>
+</tr>
+<tr>
+<td><code>inventoryService</code> and <code>config.inventory</code></td>
+<td>port49-inventory restarts. Logins go on.</td>
+</tr>
+<tr>
+<td><code>inventoryService.signingPublicKey</code> or <code>inventoryService.url</code></td>
+<td>port49d and the brokers restart, one after the other. Follow <a href="https://blanketfish.github.io/port49/latest/operate/inventory-keys/">A lost or leaked inventory key</a>.</td>
 </tr>
 <tr>
 <td>A device key in its Secret</td>

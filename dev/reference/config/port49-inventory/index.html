@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3768,7 +3828,7 @@ a list.</p>
 <tr>
 <td><a id="metrics_listen"></a><code>metrics_listen</code></td>
 <td>string</td>
-<td>Address of <code>/metrics</code>, <code>/healthz</code> and <code>/readyz</code>, plain HTTP, carrying no fleet data. Default <code>:9050</code>.</td>
+<td>Address of <code>/metrics</code>, <code>/healthz</code> and <code>/readyz</code>, plain HTTP, carrying no fleet data. Default <code>:9051</code>, beside port49d's 9049 and port49-broker's 9050.</td>
 </tr>
 <tr>
 <td><a id="webhook_listen"></a><code>webhook_listen</code></td>
@@ -3788,7 +3848,7 @@ a list.</p>
 <tr>
 <td><a id="tls_cert_file"></a><code>tls_cert_file</code></td>
 <td>string</td>
-<td>Required. The API's server certificate.</td>
+<td>Required. The API's server certificate. The service looks at this file and <a href="./#tls_key_file"><code>tls_key_file</code></a> every minute, so a renewed certificate needs no restart.</td>
 </tr>
 <tr>
 <td><a id="tls_key_file"></a><code>tls_key_file</code></td>
@@ -3798,17 +3858,22 @@ a list.</p>
 <tr>
 <td><a id="client_ca_file"></a><code>client_ca_file</code></td>
 <td>string</td>
-<td>Required. The CA that issues the certificates of readers and syncers.</td>
+<td>Required. The CA that issued the certificates of port49d and port49-broker for etcd. A certificate of this CA can read the inventory and nothing more, whatever <code>syncers</code> says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart.</td>
+</tr>
+<tr>
+<td><a id="syncer_ca_file"></a><code>syncer_ca_file</code></td>
+<td>string</td>
+<td>The CA that issues the certificates of people and automation who may sync from another computer, such as the CA for <a href="../../commands/#port49-login"><code>port49 login</code></a> with certificates. The file holds exactly one. Never use etcd's CA here: etcd would then take a person's certificate too. The service refuses to start if this CA and one in <a href="./#client_ca_file"><code>client_ca_file</code></a> are the same, or one signed the other. Without this key nobody can sync over the network, and <a href="../../commands/#port49-inventory-sync"><code>port49-inventory sync</code></a> on the service's host still works. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="readers"></a><code>readers</code></td>
 <td>list of string</td>
-<td>Identities that may read the bundle: <code>user:&lt;email&gt;</code> in lowercase or a certificate's URI SAN such as <code>spiffe://...</code>. <code>readers</code> or <code>syncers</code> must name someone.</td>
+<td>Who may read the inventory, by the name in the certificate: <code>cn:</code> and the common name, a URI SAN such as <code>spiffe://...</code>, or <code>user:&lt;email&gt;</code> in lowercase. <code>user:</code> needs <a href="./#syncer_ca_file"><code>syncer_ca_file</code></a>. Default: <code>cn:port49d</code> and <code>cn:port49-broker</code>. A list of your own replaces the default. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="syncers"></a><code>syncers</code></td>
 <td>list of string</td>
-<td>Identities that may read the bundle, start a sync (<code>POST /v1/sync</code>), and <a href="../../../admin/inventory/#held-changes">allow a held change</a> of a device's key or transport. Check which automation accounts are in the list. Same form as <code>readers</code>.</td>
+<td>Who may read the inventory, start a sync (<code>POST /v1/sync</code>), and <a href="../../../admin/inventory/#held-changes">allow a held change</a> of a device's key, transport or address. Check which automation accounts are in the list. Names are <code>user:&lt;email&gt;</code> in lowercase or a URI SAN, and their certificates must come from <a href="./#syncer_ca_file"><code>syncer_ca_file</code></a>, which this key needs. Default: nobody. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="signing_key_file"></a><code>signing_key_file</code></td>
@@ -3865,7 +3930,7 @@ a list.</p>
 <tr>
 <td><a id="safety-max_connection_changes"></a><code>safety.max_connection_changes</code></td>
 <td>integer</td>
-<td>How many devices may get another shared key, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone <a href="../../../admin/inventory/#held-changes">allows or undoes the change</a>. Default <code>3</code>; <code>0</code> holds every change.</td>
+<td>How many devices may get another shared key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone <a href="../../../admin/inventory/#held-changes">allows or undoes the change</a>. Default <code>3</code>; <code>0</code> holds every change.</td>
 </tr>
 </tbody>
 </table>
@@ -3997,7 +4062,7 @@ a list.</p>
 <tr>
 <td><a id="sync-transport"></a><code>sync.[].transport</code></td>
 <td>string</td>
-<td><code>netbox</code> and <code>nautobot</code> only: how every device of this source speaks TACACS+. <code>tcp</code> (default) uses a shared key, and <code>tls</code> uses mutual TLS with no shared key. A change moves all its devices at once, except those with a value in <code>transport_field</code>, and <code>max_removed_percent</code> does not count a move. With <code>transport_field</code> set, a device with an empty field isn't moved off TLS: it is refused until its field says <code>tls</code> or <code>tcp</code>. Removing the line doesn't move a device off TLS either: without <code>transport_field</code>, only a written <code>transport: tcp</code> does.</td>
+<td><code>netbox</code> and <code>nautobot</code> only: how every device of this source speaks TACACS+. <code>tcp</code> (default) uses a shared key, and <code>tls</code> uses mutual TLS with no shared key. A change affects all its devices, except those with a value in <code>transport_field</code>. If that is more than <a href="./#safety-max_connection_changes"><code>safety.max_connection_changes</code></a> allows in an hour, the service <a href="../../../admin/inventory/#held-changes">holds the change</a> until someone allows it. With <code>transport_field</code> set, a device with an empty field isn't moved off TLS: it is refused until its field says <code>tls</code> or <code>tcp</code>. Removing the line doesn't move a device off TLS either: without <code>transport_field</code>, only a written <code>transport: tcp</code> does.</td>
 </tr>
 <tr>
 <td><a id="sync-transport_field"></a><code>sync.[].transport_field</code></td>

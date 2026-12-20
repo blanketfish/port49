@@ -1090,6 +1090,10 @@
         
       
         
+      
+        
+      
+        
           
         
       
@@ -1144,6 +1148,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First sync from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/inventory-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3995,7 +4055,7 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>inventory_change</code></td>
 <td>port49d and port49-broker</td>
-<td>A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The <code>change</code> block says what changed, and the <code>device</code> block says on which device. <code>port49_inventory_changes_total{kind}</code> counts them.</td>
+<td>A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The <code>change</code> block says what changed, and the <code>device</code> block says on which device. <code>port49_inventory_changes_total{kind}</code> counts them, except for the scopes of a new or a removed device.</td>
 </tr>
 <tr>
 <td><code>directory_forget</code></td>
@@ -4587,7 +4647,7 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>change.kind</code></td>
 <td>string</td>
-<td>What changed. Only changes that can affect who gets access are written: <code>device_added</code> (a new device that port49 serves), <code>admission_changed</code> (a device already in the inventory that port49 refused before and serves now), <code>address_added</code> (an address added to a device already in the inventory), <code>address_moved</code> (an address that moved from one device to another in the same change: <code>change.address</code>, <code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now), <code>key_ref_changed</code>, <code>transport_changed</code> and <code>platform_changed</code> (a device's key assignment, <code>transport</code> or <code>platform</code> changed), and <code>scope_joined</code> or <code>scope_left</code> (a device entering or leaving a scope with <code>security_log: true</code>).</td>
+<td>What changed. Only changes that can affect who gets access are written: <code>device_added</code> (a new device that port49 serves), <code>admission_changed</code> (a device already in the inventory that port49 refused before and serves now), <code>address_added</code> (an address added to a device already in the inventory), <code>address_moved</code> (an address that moved from one device to another in the same change: <code>change.address</code>, <code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now), <code>address_reused</code> (a new device at an address that another one had in the last 30 days, with the same fields), <code>key_ref_changed</code>, <code>transport_changed</code> and <code>platform_changed</code> (a device's key assignment, <code>transport</code> or <code>platform</code> changed), and <code>scope_joined</code> or <code>scope_left</code> (a device entering or leaving a scope with <code>security_log: true</code>, or a device already in the inventory entering a scope that a grant uses or that has an attached role with a permit, a privilege or attributes). A device that was removed and comes back within 30 days has <code>device_added</code> and what changed since.</td>
 </tr>
 <tr>
 <td><code>change.scope</code></td>
@@ -4602,12 +4662,12 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>change.from</code></td>
 <td>string</td>
-<td>The earlier value, on <code>key_ref_changed</code>, <code>transport_changed</code>, <code>platform_changed</code> and <code>admission_changed</code>; on <code>address_moved</code>, the device that held the address.</td>
+<td>The earlier value, on <code>key_ref_changed</code>, <code>transport_changed</code>, <code>platform_changed</code> and <code>admission_changed</code>; on <code>address_moved</code> and <code>address_reused</code>, the device that held the address.</td>
 </tr>
 <tr>
 <td><code>change.to</code></td>
 <td>string</td>
-<td>The later value, on those kinds and on <code>device_added</code>, where it is <code>admitted</code>; on <code>address_moved</code>, the device that holds the address now.</td>
+<td>The later value, on those kinds and on <code>device_added</code>, where it is <code>admitted</code>; on <code>address_moved</code> and <code>address_reused</code>, the device that holds the address now.</td>
 </tr>
 <tr>
 <td><code>change.from_bundle</code></td>
