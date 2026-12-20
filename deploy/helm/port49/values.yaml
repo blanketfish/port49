@@ -115,7 +115,33 @@ backup:
 policy: ""
 inventory: ""
 
+# port49-inventory: port49d and the brokers take their devices from NetBox or Nautobot, in place of
+# inventory. Filling sync turns it on; inventory may stay for the way back and isn't used meanwhile.
+# examples/values-inventory.yaml has a filled one, and the page "First sync" of the docs the steps.
+inventoryService:
+  # The sources, as under sync: in port49-inventory.yaml. The files of existingSecret are in
+  # /etc/port49/inventory.
+  sync: []
+  # true starts the service alone: port49d and the brokers stay on inventory, so that you can compare first.
+  startOnly: false
+  # signing.key (port49d key inventory), and the token and the CA of each source. Mounted in the
+  # service's pod only: whoever has signing.key can make an inventory that port49d accepts.
+  existingSecret: ""
+  # tls.crt and tls.key, for the name <release>-inventory.<namespace>.svc, from the CA in etcd.caSecret.
+  tls: {existingSecret: ""}
+  # The text of signing.pub: --set-file inventoryService.signingPublicKey=signing.pub
+  signingPublicKey: ""
+  # The text of the signing.pub before, while you replace the signing key or after the service's volume came back from
+  # a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.
+  backupSigningPublicKey: ""
+  # Where port49d and the brokers ask the service. Empty is https://<release>-inventory.<namespace>.svc:8443. Set it if the
+  # service needs another name, because the private key of its certificate leaked.
+  url: ""
+  resources: {}
+  state: {size: 1Gi, storageClassName: ""}
+
 # Merged into each rendered config (maps merge, values here win). snake_case, as the files are.
 config:
   port49d: {}
   broker: {}
+  inventory: {}   # port49-inventory.yaml, with inventoryService.sync

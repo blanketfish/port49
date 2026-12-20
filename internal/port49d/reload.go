@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -136,6 +137,20 @@ type reloader struct {
 	// feature off. baselineUnkept is the bundle whose failed write was said,
 	// so a baseline that cannot be kept is said once until a write succeeds.
 	baseline, baselineUnkept string
+	// keysBefore is the keys that devices had in the last 24 hours and may get back without leave, kept with the baseline;
+	// atStart is the changes of this start that port49_connection_changes_unconfirmed counts (connections.go).
+	keysBefore bundle.KeysBefore
+	// removed is the devices removed in the last 30 days, kept with the baseline.
+	removed []bundle.RemovedDevice
+	freed   []bundle.FreedAddress // and the addresses that no device has any more
+	// addressesClaimed is port49_inventory_held_addresses_claimed.
+	addressesClaimed int
+	// undone is the same for changes that were undone.
+	atStart, undone bundle.UnconfirmedChanges
+	// lastPolicy is the policy file of the last run, which a start compares with; nil without one (readLastPolicy).
+	lastPolicy []byte
+	// lastRun keeps what is in force and what was refused, for the next start (lastrun.go). Nil keeps nothing.
+	lastRun *lastRunKeeper
 	// cfgPath is port49d.yaml, whose inventory limits SIGHUP
 	// re-reads (plan 6a, I1); run sets it.
 	cfgPath string
@@ -178,6 +193,9 @@ type reloader struct {
 	// against, and mismatch the pair of hashes last said to differ, so a
 	// mismatch is said once per pair (sayPolicyMatch).
 	docPolicy, mismatch string
+	// onFile is set while the inventory in force is the inventory_file of the last run, although inventory.service is set: no
+	// inventory from the service has passed the limits yet. fileUncompared is set where that file couldn't be used.
+	onFile, fileUncompared bool
 	// wentBack is the sequence in force when a document with no higher one opened: the service lost its state, or got an
 	// older one back, so port49d counts changes of keys itself (connections). 0 is none; the next one applied ends it.
 	wentBack int64
@@ -471,7 +489,9 @@ func arm(timer *time.Timer, due, now time.Time) {
 // poll reads both files, the policy first; in service mode there is no
 // inventory file to read.
 func (r *reloader) poll(ctx context.Context) {
+	defer r.keepLastRun()
 	r.retryKeys(ctx, "")
+	r.settleUnconfirmed() // an undone change is settled by time
 	if now := r.now(); !now.Before(r.keyFilesNext) {
 		r.keyFilesNext = now.Add(keyRetryInterval)
 		r.rereadKeyFiles("poll")
@@ -495,9 +515,10 @@ func (r *reloader) pollPolicy(ctx context.Context) {
 		// not add up to the never-settles alarm.
 		alarmed := r.changing >= stillChangingAfter
 		r.pending, r.changing = "", 0
+		// Set whatever was said: a start on the copy of this file raised it too.
+		r.metrics.PolicyFileRefused.Set(0)
 		if r.refused != "" || alarmed {
 			r.refused = ""
-			r.metrics.PolicyFileRefused.Set(0)
 			r.sayf("policy: %s %s is the policy in force again (%s, bundle %s)\n", policyKey(r.cfg),
 				r.cfg.Policy.File, v, r.live.Load().Bundle)
 			r.retryInventory(ctx, "policy file put back")
@@ -553,6 +574,7 @@ func (r *reloader) pollInventory(ctx context.Context) {
 		// Set whatever was said: a retry may have cleared invRefused, and
 		// the file in force is refused by nothing.
 		r.metrics.InventoryFileRefused.Set(0)
+		r.claimed(0)
 		if r.invRefused != "" || alarmed {
 			r.invRefused = ""
 			r.sayf("inventory: inventory_file %s is the inventory in force again (bundle %s)\n",
@@ -587,6 +609,7 @@ func (r *reloader) pollInventory(ctx context.Context) {
 // alone, with its own fault, and the inventory is loaded as it would be
 // without it.
 func (r *reloader) reload(ctx context.Context, trigger string) {
+	defer r.keepLastRun()
 	r.rereadLimits()
 	r.rereadVerifyKeys()
 	r.rereadKeyFiles(trigger)
@@ -685,6 +708,7 @@ func (r *reloader) newInventory() (admission.Inventory, string, *received, bool)
 	if err != nil {
 		return admission.Inventory{}, "", nil, false
 	}
+	r.lastRun.sawInventory(raw, v)
 	return inv, v, nil, true
 }
 
@@ -710,7 +734,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	if err == nil {
 		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix)
 	}
-	allowed := ""
+	var taken keyChangesTaken
 	if err == nil {
 		// The change of a key that the new policy makes by itself is not the inventory's (spec §10).
 		alone, aerr := parseBundle(r.cfg, raw, old.Inventory())
@@ -721,7 +745,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		if d != nil {
 			doc = d.pub
 		}
-		allowed, err = r.connections(old, alone, pol, doc)
+		taken, err = r.connections(old, alone, pol, doc)
 	}
 	var kb keyBuild
 	if err == nil {
@@ -754,6 +778,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 			}
 			r.metrics.PolicyFileRefused.Set(1)
 			r.refused, r.pending = v, ""
+			r.lastRun.refusedPolicy(v, redactedLine(err, []*policy.Policy{old, pol}))
 		}
 		// A service document not in force was tried alone when it arrived.
 		if d != nil || from != fromPolicy || iv == r.invRefused {
@@ -764,17 +789,20 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 			} else {
 				r.invRefused, r.invPending = iv, ""
 				r.metrics.InventoryFileRefused.Set(1)
+				r.lastRun.refusedInventory(iv, redactedLine(err, []*policy.Policy{old, pol}))
 			}
 		}
 		if pair := v + " " + iv; say && (pair != r.together || note != "") {
 			r.together = pair
 			r.sayf("policy and inventory reload (%s) refused together; still serving %s "+
 				"(bundle %s): %s%s\n", trigger, old.Source, old.Bundle,
-				refusalLine(r.procName(), err, d == nil, old, pol), note)
+				r.atRestart(refusalLine(r.procName(), err, d == nil, old, pol)), note)
 		}
 		return false
 	}
 	r.refused, r.changing, r.pending, r.together = "", 0, "", ""
+	r.lastRun.refusedPolicy("", "")
+	r.metrics.StartTookRefusedFile.Set(0)
 	r.metrics.PolicyFileRefused.Set(0)
 	r.metrics.PolicyReloads.WithLabelValues("applied").Inc()
 	r.metrics.InventoryReloads.WithLabelValues("applied").Inc()
@@ -791,15 +819,18 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		r.setWentBack(0)
 	} else {
 		r.inventory, r.invRefused, r.invPending, r.invChanging = iv, "", "", 0
+		r.lastRun.refusedInventory("", "")
 		r.metrics.InventoryFileRefused.Set(0)
 	}
+	r.claimed(0)
+	r.tookService(false)
 	r.invSeen.Store(r.now().UnixNano())
 	now := r.swap(pol, kb)
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("policy and inventory reloaded together (%s): %s replaces %s; %s; %d device(s) "+
 		"quarantined now, %d before; %d refused admission\n", trigger, pol.Source, old.Source, rep.Summary(),
 		quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
-	r.sayAllowed(allowed)
+	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "policy and inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	return true
@@ -836,6 +867,14 @@ func (r *reloader) rereadLimits() {
 		r.sayf("SIGHUP: inventory.allow_changes is now %s (was %s)\n", idOrNotSet(l.AllowChanges), idOrNotSet(was.AllowChanges))
 	}
 	r.cfg.InventoryLimits = l
+	r.settleUnconfirmed()
+}
+
+// settleUnconfirmed judges the unconfirmed changes again and keeps what it finds for the next start.
+func (r *reloader) settleUnconfirmed() {
+	if r.judgeUnconfirmed() {
+		r.keepBaseline(bundle.BaselineOf(r.live.Load(), r.now()))
+	}
 }
 
 func idOrNotSet(id string) string {
@@ -886,6 +925,7 @@ func (r *reloader) receive(ctx context.Context, d received) {
 		}
 		return
 	}
+	defer r.keepLastRun() // a policy that waits may go through with it
 	r.latest = &d
 	if d.etag == rejudged && d.etag == r.docRefused {
 		return
@@ -917,6 +957,7 @@ func (r *reloader) confirmed() {
 	}
 	r.docRefused = ""
 	r.setWentBack(0)
+	r.claimed(0)
 	r.metrics.InventoryBundleRefused.Set(0)
 	if r.persistOwed && r.latestRaw != nil {
 		r.persist(r.latestRaw)
@@ -968,8 +1009,8 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	if !doc.PublishedAt.After(r.inForceAt) && !(doc.PublishedAt.Equal(r.inForceAt) && doc.Sequence > r.seq) {
 		return pub, fmt.Errorf("bundle %d, published %s, is not later than bundle %d in force, published %s: "+
 			"port49-inventory was restored from an older copy, or its clock went back, or someone sends an older document "+
-			"again. If it was restored, run `port49 inventory sync --dry-run`, and if that shows held changes, let them through "+
-			"with `port49 inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
+			"again. If it was restored, run `port49-inventory sync --dry-run` on its host, and if that shows held changes, let them through "+
+			"with `port49-inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
 			"answer as it", doc.Sequence, doc.PublishedAt.Format(time.RFC3339), r.seq,
 			r.inForceAt.Format(time.RFC3339))
 	}
@@ -1004,9 +1045,11 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	if err == nil {
 		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth")
 	}
-	allowed := ""
+	var taken keyChangesTaken
 	if err == nil {
-		allowed, err = r.connections(old, old, pol, pub)
+		taken, err = r.connections(old, old, pol, pub)
+	} else if opened {
+		r.stillClaimed(old, pub.Inv)
 	}
 	var kb keyBuild
 	if err == nil {
@@ -1030,6 +1073,10 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 		r.metrics.InventoryBundleRefused.Set(1)
 		if d.etag != r.docRefused {
 			r.docRefused = d.etag
+			if r.onFile && opened {
+				r.sayf("%s\n", r.refusedFirst(old, pub.Inv, err))
+				return
+			}
 			r.sayf("inventory reload (%s) refused; still serving bundle %s (%d): %s\n", label,
 				old.Bundle, r.seq, oneLine(quotesCut{err}))
 		}
@@ -1047,6 +1094,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.persist(d.raw) // before the gauge, as in loadBoth
 	r.metrics.InventoryBundleSequence.Set(float64(r.seq))
 	r.setWentBack(0)
+	r.tookService(pol.Bundle == old.Bundle)
 	if pol.Bundle == old.Bundle {
 		// The same devices under a new sequence: nothing to swap.
 		r.metrics.InventoryReloads.WithLabelValues("unchanged").Inc()
@@ -1056,10 +1104,10 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.metrics.InventoryReloads.WithLabelValues("applied").Inc()
 	now := r.swap(pol, kb)
 	r.refused = ""
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", label, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
-	r.sayAllowed(allowed)
+	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	r.retryKeys(ctx, "inventory reloaded")
@@ -1095,7 +1143,7 @@ func (r *reloader) rereadVerifyKeys() {
 	raw, err := config.ReadRegular(r.cfgPath, config.MaxConfigSize)
 	var svc *config.InventoryServiceConfig
 	if err == nil {
-		svc, err = config.InventoryServiceOf(raw)
+		svc, err = config.InventoryServiceOf(raw, r.cfg.Role)
 	}
 	if r.cfg.InventoryService == nil {
 		if err == nil && svc != nil {
@@ -1117,7 +1165,13 @@ func (r *reloader) rereadVerifyKeys() {
 			"start only; keeping the service and the keys in force\n", r.cfgPath)
 	default:
 		r.verifyKeys.Store(&keys)
-		r.sayf("SIGHUP: %d inventory verify key(s) in force\n", len(keys))
+		var ids []string
+		for _, k := range keys {
+			if id := bundle.KeyIDOf(k); !slices.Contains(ids, id) { // one key may be in two files
+				ids = append(ids, id)
+			}
+		}
+		r.sayf("SIGHUP: %d inventory verify key(s) in force: %s\n", len(ids), strings.Join(ids, ", "))
 		if cur := r.cfg.InventoryService; svc.URL != cur.URL || svc.CAFile != cur.CAFile ||
 			svc.TLSCertFile != cur.TLSCertFile || svc.TLSKeyFile != cur.TLSKeyFile || svc.StateDir != cur.StateDir ||
 			svc.MirrorDir != cur.MirrorDir || svc.PollInterval != cur.PollInterval {
@@ -1153,7 +1207,9 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 	old := r.live.Load()
 	var pol *policy.Policy
 	var kb keyBuild
-	forAdmission := false
+	var taken keyChangesTaken
+	// withInventory is set for a refusal that the waiting inventory may settle: of what the policy admits, or of the keys.
+	withInventory := false
 	if err == nil && v == old.Source {
 		// The bytes in force: nothing to compile, and nothing is refused
 		// that was loaded before (a SIGHUP with no edit).
@@ -1166,10 +1222,13 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 			// not log out the fleet (plan 6a, N1). A policy that admits no
 			// device is refused whatever the bound.
 			if err = bundle.CheckAdmission(old, pol, r.cfg.MaxRemovedPercent, r.now()); err != nil {
-				forAdmission = true
+				withInventory = true
+				err = fmt.Errorf("%s %s: %w", policyKey(r.cfg), r.cfg.Policy.File, err)
+			} else if taken, err = r.connections(old, pol, pol, nil); err != nil {
+				withInventory = true
 				err = fmt.Errorf("%s %s: %w", policyKey(r.cfg), r.cfg.Policy.File, err)
 			} else if err = mfaRefusal(old, pol); err != nil {
-				// Not forAdmission: no inventory settles levels that accept no
+				// Not withInventory: no inventory settles levels that accept no
 				// common method, so it is its own fault, said alone.
 				err = fmt.Errorf("%s %s: %w", policyKey(r.cfg), r.cfg.Policy.File, err)
 			} else if kb, err = r.keys.build(pol); err != nil {
@@ -1182,11 +1241,11 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 		err = fmt.Errorf("%s %s: %w", policyKey(r.cfg), r.cfg.Policy.File, err)
 	}
 	if err != nil {
-		// Refused alone for what it admits, it is tried with the inventory's
+		// Refused alone for what it admits or for its keys, it is tried with the inventory's
 		// settled version not in force, if there is one (spec §10). One that
 		// did not read or parse is its own fault, said alone: no inventory
 		// can fix it, and a pending inventory edit is not held up by it.
-		if forAdmission {
+		if withInventory {
 			if inv, iv, d, ok := r.settledInventory(); ok {
 				return r.loadBoth(ctx, trigger, fromPolicy, raw, v, inv, iv, d)
 			}
@@ -1194,10 +1253,11 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 		say, note := r.waitForKeys(v, trigger, err)
 		r.metrics.PolicyFileRefused.Set(1)
 		r.refused = v
+		r.lastRun.refusedPolicy(v, redactedLine(err, []*policy.Policy{old, pol}))
 		if say {
 			r.metrics.PolicyReloads.WithLabelValues("refused").Inc()
 			r.sayf("policy reload (%s) refused; still serving %s (bundle %s): %s%s\n", trigger,
-				old.Source, old.Bundle, refusalLine(r.procName(), err, false, old, pol), note)
+				old.Source, old.Bundle, r.atRestart(refusalLine(r.procName(), err, false, old, pol)), note)
 		}
 		return false
 	}
@@ -1210,6 +1270,8 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 		return false
 	}
 	r.metrics.PolicyReloads.WithLabelValues("applied").Inc()
+	r.lastRun.refusedPolicy("", "")
+	r.metrics.StartTookRefusedFile.Set(0)
 	now := r.swap(pol, kb)
 	// An inventory edit refused against the policy replaced — the key-group
 	// move done in the wrong order, say — is tried again against this one at
@@ -1217,7 +1279,8 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 	r.invRefused = ""
 	r.sayf("policy reloaded (%s): %s replaces %s (bundle %s); %d device(s) quarantined now, %d before\n",
 		trigger, pol.Source, old.Source, pol.Bundle, quarantinedAt(pol, now), quarantinedAt(old, now))
-	rep, base := swapDiff(old, pol, now)
+	r.tookConnections(taken, old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.after(ctx, "policy", rep, base, old, pol, now)
 	r.sayPolicyMatch()
 	return true
@@ -1231,16 +1294,17 @@ func (r *reloader) load(ctx context.Context, trigger string, raw []byte, v strin
 // is put back.
 func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte, v string, err error) {
 	r.invChanging = 0
+	r.lastRun.sawInventory(raw, v)
 	old := r.live.Load()
 	var pol *policy.Policy
 	var inv admission.Inventory
 	var kb keyBuild
-	allowed := ""
+	var taken keyChangesTaken
 	if err == nil {
 		inv, err = admission.ParseFile(raw, "") // the error below names the file
 		if err != nil {
 			err = fmt.Errorf("inventory_file %s: %w", r.cfg.InventoryFile, quotesCut{err})
-		} else if pol, allowed, err = r.inventoryBundle(old, inv); err != nil {
+		} else if pol, taken, err = r.inventoryBundle(old, inv); err != nil {
 			// Refused alone, a file that parses is tried with the policy's
 			// settled version not in force, if there is one (spec §10).
 			if praw, pv, ok := r.settledPolicy(); ok {
@@ -1257,11 +1321,14 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 		r.metrics.InventoryReloads.WithLabelValues("refused").Inc()
 		r.metrics.InventoryFileRefused.Set(1)
 		r.invRefused = v
+		r.lastRun.refusedInventory(v, oneLine(err))
 		r.sayf("inventory reload (%s) refused; still serving bundle %s: %s\n", trigger,
-			old.Bundle, oneLine(err))
+			old.Bundle, r.atRestart(oneLine(err)))
 		return
 	}
 	r.inventory, r.invRefused = v, ""
+	r.lastRun.refusedInventory("", "")
+	r.metrics.StartTookRefusedFile.Set(0)
 	r.invSeen.Store(r.now().UnixNano())
 	r.metrics.InventoryFileRefused.Set(0)
 	if pol.Bundle == old.Bundle {
@@ -1276,34 +1343,36 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 	// A policy edit refused against the inventory replaced is tried again
 	// against this one at the next polls, as the other way round (C3).
 	r.refused = ""
-	rep, base := swapDiff(old, pol, now)
+	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", trigger, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now),
 		len(pol.AdmissionRefusals()))
-	r.sayAllowed(allowed)
+	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "inventory", rep, base, old, pol, now)
 	r.retryKeys(ctx, "inventory reloaded")
 }
 
 // inventoryBundle is the bundle inv, the inventory file parsed, makes with
 // the policy in force, if it passes Check and the limit on changed keys
-// (connections, whose line for a change let through it returns). A fault is named as the
+// (connections, whose result it returns). A fault is named as the
 // inventory's, not the policy file's: the policy in force loaded before (plan
 // 6a, M5).
-func (r *reloader) inventoryBundle(old *policy.Policy, inv admission.Inventory) (*policy.Policy, string, error) {
+func (r *reloader) inventoryBundle(old *policy.Policy, inv admission.Inventory) (*policy.Policy, keyChangesTaken, error) {
 	pol, err := bundle.Parse(old.Raw(), inv, policyEnv(r.cfg))
 	if err == nil {
 		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent)
 	}
-	allowed := ""
+	var taken keyChangesTaken
 	if err == nil {
-		allowed, err = r.connections(old, old, pol, nil)
+		taken, err = r.connections(old, old, pol, nil)
+	} else {
+		r.stillClaimed(old, inv)
 	}
 	if err != nil {
-		return nil, "", fmt.Errorf("inventory_file %s, loaded against the policy in force: %w", r.cfg.InventoryFile,
+		return nil, taken, fmt.Errorf("inventory_file %s, loaded against the policy in force: %w", r.cfg.InventoryFile,
 			quotesCut{err})
 	}
-	return pol, allowed, nil
+	return pol, taken, nil
 }
 
 // swap puts pol in force and opens its span, as every reload does: Swap
@@ -1413,7 +1482,8 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 }
 
 // securityEvents writes one inventory_change record for each security change
-// the swap made, and counts it (spec §5.7, §10). It returns how many.
+// the swap made, and counts it (spec §5.7, §10), but for the scopes of a new
+// device. It returns how many records.
 func (r *reloader) securityEvents(rep bundle.Report, now time.Time) int {
 	changes := rep.Security()
 	for _, c := range changes {
@@ -1421,7 +1491,9 @@ func (r *reloader) securityEvents(rep bundle.Report, now time.Time) int {
 			Device: &decision.Device{Name: c.Device, Platform: c.Platform},
 			Change: &decision.Change{Kind: c.Kind, Scope: c.Scope, Address: c.Address, From: c.From, To: c.To,
 				FromBundle: rep.From, ToBundle: rep.To}})
-		r.metrics.InventoryChanges.WithLabelValues(c.Kind).Inc()
+		if !c.NotCounted {
+			r.metrics.InventoryChanges.WithLabelValues(c.Kind).Inc()
+		}
 	}
 	return len(changes)
 }
@@ -1438,6 +1510,7 @@ func (r *reloader) diffAtStart(now time.Time) {
 	pol := r.live.Load()
 	base := bundle.BaselineOf(pol, now)
 	old, ok, err := readBaseline(r.baseline)
+	r.removed, r.freed = old.RemovedAfter(base, now), old.FreedAfter(base, now)
 	switch {
 	case err != nil:
 		r.sayf("inventory at start: the earlier bundle at %s is passed over: %s; this start is not compared with "+
@@ -1446,21 +1519,29 @@ func (r *reloader) diffAtStart(now time.Time) {
 		r.sayf("inventory at start: no earlier bundle at %s; this start is not compared with one, and the next "+
 			"start is compared with this one\n", r.baseline)
 	case old.Bundle == pol.Bundle:
+		r.connectionsAtStart(old, now)
+		if len(old.AtStart.Changes) != len(r.atStart.Changes) || len(old.Undone.Changes) != len(r.undone.Changes) {
+			r.keepBaseline(base) // settled while port49d was down
+		}
 		return
 	default:
 		rep := bundle.DiffBaselines(old, base, now)
 		n := r.securityEvents(rep, now)
 		r.sayf("inventory at start: %s since the bundle last in force (%s); %d security change(s) written as "+
 			"inventory_change records (spec §10)\n", rep.Summary(), r.baseline, n)
+		r.connectionsAtStart(old, now)
 	}
 	r.keepBaseline(base)
 }
 
 // swapDiff is bundle.Diff(old, pol, now) and the baseline of pol it built,
 // which the swap's after keeps instead of building it a second time.
-func swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Baseline) {
-	base := bundle.BaselineOf(pol, now)
-	return bundle.DiffBaselines(bundle.BaselineOf(old, now), base, now), base
+// It compares a device that is here again with its record from before it was removed, and a new one with who had its addresses.
+func (r *reloader) swapDiff(old, pol *policy.Policy, now time.Time) (bundle.Report, bundle.Baseline) {
+	was, base := bundle.BaselineOf(old, now), bundle.BaselineOf(pol, now)
+	was.Removed, was.Freed = r.removed, r.freed
+	r.removed, r.freed = was.RemovedAfter(base, now), was.FreedAfter(base, now)
+	return bundle.DiffBaselines(was, base, now), base
 }
 
 // keepBaseline keeps base as the bundle this process last had in force. A
@@ -1472,6 +1553,7 @@ func (r *reloader) keepBaseline(base bundle.Baseline) {
 	if r.baseline == "" || len(base.Devices) == 0 {
 		return
 	}
+	base.KeysBefore, base.AtStart, base.Undone, base.Removed, base.Freed = r.keysBefore, r.atStart, r.undone, r.removed, r.freed
 	err := writeBaseline(r.cfg, r.baseline, base)
 	if err == nil {
 		r.baselineUnkept = ""
@@ -1716,6 +1798,7 @@ func redactedLine(err error, pols []*policy.Policy) string {
 func brokerWording(line string) string {
 	for _, r := range [][2]string{
 		{bundle.RaiseBound, strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml")},
+		{"in port49d.yaml and send SIGHUP", "in port49-broker.yaml and send SIGHUP"},
 		{bundle.StopFleet, "to take the whole fleet off deliberately, stop every port49d (port49-broker serves no device)"},
 	} {
 		line = strings.ReplaceAll(line, r[0], r[1])

@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -48,6 +49,8 @@ type Result struct {
 	WithoutAddress []string `json:"without_address,omitempty"`
 	// LeftOutSummary is one line for each source and reason, over both lists.
 	LeftOutSummary []string `json:"left_out_summary,omitempty"`
+	// Duplicates is a line for each record whose name or address another record has too, for a sync refused over them.
+	Duplicates []string `json:"duplicates,omitempty"`
 	// LostDevices is a line for each device served until this bundle, at most maxLostNamed.
 	LostDevices []string `json:"lost_devices,omitempty"`
 	groups      []unserved
@@ -55,15 +58,26 @@ type Result struct {
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
 	Reason  string            `json:"reason,omitempty"`
-	// Held is each change of a key or transport this sync held back, HeldID what allows them, and HeldSummary the line
-	// about them (spec §10, "Held changes of a key or transport").
+	// Held is each change of a key, transport or address this sync held back, HeldID what allows them, and HeldSummary the line
+	// about them (spec §10, "Held changes").
 	Held        []HeldChange `json:"held,omitempty"`
 	HeldID      string       `json:"allow_id,omitempty"`
 	HeldSummary string       `json:"held_summary,omitempty"`
+	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
+	// line about them.
+	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`
+	ClaimsSummary string         `json:"claimed_addresses_summary,omitempty"`
+	// StillHeld is each device whose change an operator allowed and that is held all the same, AllowWith the ones to allow together
+	// with them, and StillHeldSummary the line that says so.
+	StillHeld        []string `json:"still_held,omitempty"`
+	AllowWith        []string `json:"allow_with,omitempty"`
+	StillHeldSummary string   `json:"still_held_summary,omitempty"`
 	// Allowed is each change an operator let through with this sync, and Released a line for each device that could not
 	// be held any longer.
 	Allowed  []HeldChange `json:"allowed,omitempty"`
 	Released []string     `json:"released,omitempty"`
+	// KeysReplaced is the line about held devices that the policy gives another key than the one they were held on.
+	KeysReplaced string `json:"keys_replaced,omitempty"`
 	// Unread is each source this sync has no answer from, whose devices are the ones from before: published before the service
 	// started, or last read since.
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
@@ -77,7 +91,7 @@ type Result struct {
 	sourced bool
 	// same is the Reason without what may come and go while it is the same refusal, "" if that is all of it.
 	same string
-	// refusedBy is the sources to read again for a refusal: the two that share a device name, or every one.
+	// refusedBy is the sources to read again for a refusal: the ones whose devices share a name or an address, or every one.
 	refusedBy []string
 }
 
@@ -137,10 +151,13 @@ type Syncer struct {
 	Sources []Source
 	Bounds  map[string]int
 	Default int
-	// MaxConnectionChanges is how many devices may get another key or transport in an hour; more are held.
+	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string
-	Key                  ed25519.PrivateKey
+	// policyRead is the hash of the policy file the last sync read, and policyLook the one PolicyChanged saw last.
+	policyRead atomic.Value
+	policyLook string
+	Key        ed25519.PrivateKey
 	// VerifyKeys are the further keys the service's own state and mirror
 	// are read against: through a signing-key rotation, the old key's
 	// (pre-flight M6). Its own key's public half is always among them.
@@ -206,6 +223,7 @@ type Syncer struct {
 	changes    *changeState
 	changesSum [32]byte
 	heldSaid   string
+	claimsSaid []AddressClaim // as last logged
 	dry        bool
 	// goesOn is, in such a copy, each source a sync could do without.
 	goesOn map[string]bool
@@ -222,6 +240,31 @@ const maxPolicy = 1 << 20
 // port49d reads its own (final review Minor 1): whoever can write it decides
 // what the service's bound refuses.
 func readPolicy(path string) ([]byte, error) { return fence.Read(path, maxPolicy, "policy file") }
+
+// CheckPolicy is the sync's refusals of the policy file itself, with inv as the devices.
+func CheckPolicy(path string, inv admission.Inventory) error {
+	raw, err := readPolicy(path)
+	if err != nil {
+		return err
+	}
+	_, err = bundle.Parse(raw, inv, policy.Env{})
+	return err
+}
+
+func policyHash(raw []byte) string { return fmt.Sprintf("%x", sha256.Sum256(raw)) }
+
+// PolicyChanged is whether the policy file holds another policy than the last sync read, and held it at the last look too: an
+// edit that is still being written doesn't count. A file that can't be read is the next sync's to say. One caller at a time.
+func (s *Syncer) PolicyChanged() bool {
+	raw, err := readPolicy(s.PolicyFile)
+	if err != nil {
+		s.policyLook = ""
+		return false
+	}
+	was := s.policyLook
+	s.policyLook = policyHash(raw)
+	return s.policyLook == was && s.policyLook != s.policyRead.Load()
+}
 
 // fetchGrace is how long a source has, once its sync's deadline passes, to
 // return before it is abandoned (spec §10: every Fetch returns within
@@ -328,6 +371,13 @@ func (s *Syncer) fetch(ctx, caller context.Context, src Source, prev *Published)
 	}
 	if k, ok := src.(PublishedKeeper); ok {
 		k.LastPublished(publishedFrom(prev, name))
+	}
+	if k, ok := src.(FleetKeeper); ok {
+		if prev != nil {
+			k.PublishedAnywhere(prev.Inv.Devices, true)
+		} else {
+			k.PublishedAnywhere(nil, false)
+		}
 	}
 	ch, done := make(chan got, 1), make(chan struct{})
 	go func() {
@@ -476,6 +526,11 @@ func (s *Syncer) Restore(ctx context.Context) error {
 		return nil
 	}
 	s.publish(best)
+	// Until the first sync that works, which a source that can't be read may put off.
+	if st, err := s.State.readChanges(); err == nil {
+		s.Metrics.DevicesHeld.Set(float64(len(st.Held)))
+		s.Metrics.AddressesClaimed.Set(float64(len(st.Claims)))
+	}
 	fmt.Fprintf(s.Log, "port49-inventory: serving bundle %d (%s), published %s\n", best.Doc.Sequence,
 		best.Doc.Bundle, best.Doc.PublishedAt.Format(time.RFC3339))
 	if s.otherKey(best) {
@@ -502,6 +557,10 @@ func (s *Syncer) publish(p *Published) {
 	s.Metrics.PublishedAt.Set(float64(p.Doc.PublishedAt.Unix()))
 	s.Metrics.Devices.Set(float64(len(p.Inv.Devices)))
 }
+
+// LastReads, as the one name in Sync's only, is no source's name: the sync judges every source's latest fetch again and reads
+// only a source not fetched since start.
+const LastReads = ""
 
 // Sync runs one sync for trigger, under Timeout, says what it did, and
 // returns it. It fetches the sources named in only — every source when only
@@ -569,6 +628,7 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
 		s.keepReads()
 		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))
+		s.Metrics.AddressesClaimed.Set(float64(len(res.Claims)))
 		s.sayHeld(res, allow)
 	}
 	return res, false
@@ -589,6 +649,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	policyRaw, err := readPolicy(s.PolicyFile)
+	s.policyRead.Store(policyHash(policyRaw))
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "policy_file " + s.PolicyFile + ": " + oneLine(err)})
 	}
@@ -598,18 +659,17 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	var leftOut, bare []string
 	var groups []unserved
 	problems := map[string]problem{}
-	type owned struct {
-		src string
-		d   admission.Device
-	}
 	var kept []owned
+	hidden := 0
+	var unserved []admission.Device
 	read = s.readSources(ctx, caller, trigger, only, prev, allow != nil || s.dry)
 	if read.failed != "" {
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
 	unreads = append(s.unreadSources(prev, s.Now()), read.old...)
 	filled := map[string]bool{} // the devices of those sources
-	for _, src := range s.Sources {
+	lists := make([]admission.Inventory, len(s.Sources))
+	for i, src := range s.Sources {
 		got, ok := s.fetched[src.Name()]
 		if !ok {
 			got.Devices = publishedFrom(prev, src.Name())
@@ -617,6 +677,12 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				filled[d.Name] = true
 			}
 		}
+		lists[i] = got
+	}
+	bareTwins := twinsWithoutAddress(lists)
+	for n, src := range s.Sources {
+		got := lists[n]
+		_, readNow := s.fetched[src.Name()]
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
 			if why := bundle.DeviceProblem(d); why != "" {
@@ -632,19 +698,53 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, why))
 				groups = group(groups, src, why, label, key)
 				problems[d.Name] = problem{src.Name(), why}
+				d.Name = label // which can be printed
+				unserved = append(unserved, d)
+				continue
+			}
+			if bareTwins[d.Name] {
+				label, key := d.Name, noKey
+				if d.SourceID != "" {
+					label, key = d.Name+" (ID "+d.SourceID+")", "ID "+d.SourceID
+				}
+				leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, sameNameNoAddress))
+				groups = group(groups, src, sameNameNoAddress, label, key)
+				problems[d.Name] = problem{src.Name(), sameNameNoAddress}
 				continue
 			}
 			if len(d.Addresses) == 0 {
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
 				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
-			kept = append(kept, owned{src.Name(), d})
+			place := i
+			if !readNow {
+				place = -1
+			}
+			kept = append(kept, owned{src: src.Name(), d: d, place: place})
+		}
+		for i, w := range got.Withheld {
+			hidden++
+			d, key := w.Device, w.Device.Name
+			label := deviceLabel(i, d.Name)
+			if label != d.Name && d.SourceID != "" {
+				label, key = "ID "+d.SourceID, "ID "+d.SourceID
+			}
+			leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", src.Name(), label, withheldText(w, "its")))
+			groups = groupWithheld(groups, src, w, label, key)
+			// One without a platform, which port49 only couldn't check, is left out in any case, with no such check.
+			if comparedForDuplicates(w) {
+				kept = append(kept, owned{src: src.Name(), d: d, place: -1, out: true})
+			}
+			d.Name = label
+			unserved = append(unserved, d)
 		}
 	}
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	s.Metrics.WithoutAddress.Set(float64(len(bare)))
+	s.Metrics.DevicesHidden.Set(float64(hidden))
 	for i := range groups {
+		groups[i].blind = prev == nil
 		groups[i].compare(s.leftOutSaid)
 	}
 	withLists := func(r Result) Result {
@@ -652,20 +752,25 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.Unread, r.nothingRead, r.faults = unreads, read.nothing, read.faults
 		return r
 	}
+	var all []admission.Device
+	if dups := findDuplicates(kept); len(dups) > 0 {
+		same := s.duplicatesLine(dups)
+		return held(Result{Outcome: OutcomeRefused, Reason: same + s.movedFrom(read.faults, dups), same: same,
+			Duplicates: duplicateLines(dups), refusedBy: sourcesOf(dups)})
+	}
 	for _, k := range kept {
-		if o, dup := owner[k.d.Name]; dup {
-			same := fmt.Sprintf("device %s is in both source %s and source %s; a device name is one device", k.d.Name, o, k.src)
-			return held(Result{Outcome: OutcomeRefused, Reason: same + s.movedFrom(read.faults, k.d.Name, o, k.src), same: same,
-				refusedBy: []string{o, k.src}})
-		}
 		owner[k.d.Name] = k.src
+		all = append(all, k.d)
+		if k.out {
+			continue
+		}
 		inv.Devices = append(inv.Devices, k.d)
 		sources[k.src] = append(sources[k.src], k.d.Name)
 	}
 	for _, names := range sources {
 		slices.Sort(names)
 	}
-	if err := admission.Validate(inv.Devices); err != nil {
+	if err := admission.Validate(all); err != nil {
 		return held(Result{Outcome: OutcomeRefused, Reason: oneLine(err), refusedBy: s.names()})
 	}
 	// The service judges admission with the policy's own key names (its keys:
@@ -684,17 +789,37 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 	}
 	s.loadChanges(s.Now())
-	v, err := s.hold(policyRaw, prev, prevPol, next, inv, filled, allow, s.Now())
+	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, s.Now())
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
 	}
 	next, inv = v.next, v.inv
+	for _, k := range kept {
+		why, out := v.leftOut[k.d.Name]
+		if !out {
+			continue
+		}
+		sources[k.src] = slices.DeleteFunc(sources[k.src], func(name string) bool { return name == k.d.Name })
+		leftOut = append(leftOut, fmt.Sprintf("source %s: device %s %s", k.src, k.d.Name, why))
+		i := slices.IndexFunc(s.Sources, func(src Source) bool { return src.Name() == k.src })
+		groups = group(groups, s.Sources[i], oldAddressHeld, k.d.Name, k.d.Name)
+	}
+	for i := range groups {
+		if groups[i].why == oldAddressHeld {
+			groups[i].compare(s.leftOutSaid)
+		}
+	}
+	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	withHeld := func(r Result) Result {
 		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
 			s.Now().Before(v.state.FullUntil))
+		r.KeysReplaced = v.replaced
+		r.StillHeld, r.AllowWith = v.stillHeld(allow)
+		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
 		if len(v.held) > 0 {
 			r.HeldID = bundle.ChangeID(v.held)
+			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, s.claimsSaid, r.HeldID)
 		}
 		return withLists(r)
 	}
@@ -850,7 +975,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				mustEnd = true
 			case cached:
 				r.old = append(r.old, s.oldAnswer(name, "was not read, because "+why,
-					"The next sync reads "+name+" first, so run `port49 inventory sync` to have it read now"))
+					"The next sync reads "+name+" first, so run `port49-inventory sync` to have it read now"))
 			case s.unread[name] == nil:
 				s.unread[name] = &unread{why: "not asked, because " + why}
 			}
@@ -885,7 +1010,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			}
 			s.notBefore[name] = s.read[name].Add(wait)
 			why += ". It asks port49-inventory to wait, so the next read is after " + s.notBefore[name].UTC().Format(time.RFC3339) +
-				". If it asks again then, port49-inventory waits again and doesn't log it. `port49 inventory sync` reads it sooner"
+				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
 		if !cached && !all && s.fills(name, prev) {
@@ -916,7 +1041,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 	if mustEnd || r.nothing && len(r.faults) > 0 {
 		r.failed, r.old = strings.Join(reasons, "; "), nil
 		if len(unasked) > 0 {
-			r.failed += ". Run `port49 inventory sync` again: it reads " + strings.Join(unasked, ", ") + " first"
+			r.failed += ". Run the sync again: it reads " + strings.Join(unasked, ", ") + " first"
 		}
 	}
 	return r
@@ -950,21 +1075,38 @@ func (s *Syncer) oldAnswer(name, what, until string) UnreadSource {
 	return u
 }
 
-// movedFrom is what to do about device, which the sources a and b both have, when one of them can't be read: the device may have
-// moved from that one. Called under mu.
-func (s *Syncer) movedFrom(faults []fault, device, a, b string) string {
+// movedFrom is what to do about the names in dups that two sources have when one of them can't be read: the devices may have moved from
+// that one. Called under mu.
+func (s *Syncer) movedFrom(faults []fault, dups []duplicate) string {
 	fails := func(name string) bool {
 		_, bad := s.failing[name]
 		return bad || s.unread[name] != nil || slices.ContainsFunc(faults, func(f fault) bool { return f.source == name })
 	}
-	if fails(b) {
-		a, b = b, a
+	var from, to string
+	var moved []string
+	for _, dup := range dups {
+		if len(dup.records) != 2 || dup.address.IsValid() {
+			continue
+		}
+		a, b := dup.records[0].src, dup.records[1].src
+		if fails(b) {
+			a, b = b, a
+		}
+		if !fails(a) || fails(b) || from != "" && (a != from || b != to) {
+			continue
+		}
+		from, to = a, b
+		moved = append(moved, dup.name)
 	}
-	if !fails(a) || fails(b) {
+	if len(moved) == 0 {
 		return ""
 	}
-	return fmt.Sprintf(". Source %s can't be read, so its devices are the ones from before. If %s moved to %s, take it out of %s again "+
-		"until %s answers. That lets the other changes through", a, device, b, b, a)
+	them := "it"
+	if len(moved) > 1 {
+		them = "them"
+	}
+	return fmt.Sprintf(". Source %s can't be read, so its devices are the ones from before. If %s moved to %s, take %s out of %s again "+
+		"until %s answers. That lets the other changes through", from, firstOf(moved), to, them, to, from)
 }
 
 // fails keeps that source name failed, and why. Called under mu.
@@ -1171,7 +1313,7 @@ func (s *Syncer) Retry(ctx context.Context) {
 		}
 	}
 	if len(together)+len(alone) == 0 && s.unsourced && s.Now().Sub(s.tried) >= every {
-		together = []string{""} // no source has this name, so each one's last fetch is judged again
+		together = []string{LastReads}
 	}
 	s.mu.Unlock()
 	if len(together) > 0 {

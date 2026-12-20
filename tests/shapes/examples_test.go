@@ -1,8 +1,11 @@
 package shapes
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,14 +16,17 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/pivattest"
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
 // The systemd roots the shipped files name, each moved under a temporary
 // directory by a plain string replacement, as the lab's unit tests do
 // (tests/lab/directory_e2e_unit_test.go).
-var roots = []string{"/etc/port49", "/var/spool/port49d", "/var/lib/port49-broker", "/usr/share/port49"}
+var roots = []string{"/etc/port49", "/var/spool/port49d", "/var/lib/port49-broker", "/var/lib/port49-inventory", "/usr/share/port49"}
 
 // yubicoRoots is where every shipped broker config looks for Yubico's attestation roots.
 const yubicoRoots = "/usr/share/port49/yubico-piv-attestation-roots.pem"
@@ -146,6 +152,89 @@ func TestTheSystemdConfigsLoad(t *testing.T) {
 	}
 	if d.TLSListener != nil {
 		t.Error("tls_listener is on in the shipped file; it ships commented out")
+	}
+}
+
+// The switch to port49-inventory: the shipped service config loads, and the two others load with their commented block in
+// place of inventory_file, and with nothing else to fill in but the URL.
+func TestTheInventoryServiceConfigsLoad(t *testing.T) {
+	tr := newTree(t)
+	tr.load("deploy/systemd/config") // the files the three name
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, pub, err := edkey.EncodeEd25519(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.mkdir("/etc/port49-inventory", 0o755)
+	tr.mkdir("/etc/port49-inventory/signing", 0o700)
+	tr.write("/etc/port49-inventory/signing/signing.key", string(key), 0o600)
+	tr.write("/etc/port49/inventory-signing.pub", string(pub), 0o644)
+	tr.write("/etc/port49-inventory/netbox-token", "not-a-real-token", 0o400)
+	svc, err := inventory.Load(tr.install("deploy/systemd/config/port49-inventory.yaml", "/etc/port49-inventory/port49-inventory.yaml"))
+	if err != nil {
+		t.Fatalf("port49-inventory.yaml does not load: %v", err)
+	}
+	for name, load := range map[string]func(string) (config.Config, error){"port49d.yaml": config.Load, "port49-broker.yaml": config.LoadBroker} {
+		body, err := shapetest.UseInventoryService(read(t, "deploy/systemd/config/"+name))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		tr.write("/etc/port49/"+name, tr.move(body), 0o644)
+		c, err := load(filepath.Join(tr.dir, "/etc/port49", name))
+		if err != nil {
+			t.Fatalf("%s with inventory.service: %v", name, err)
+		}
+		is := c.InventoryService
+		if c.InventoryFile != "" || is == nil {
+			t.Fatalf("%s: inventory_file %q, service %v", name, c.InventoryFile, is)
+		}
+		if is.CAFile != svc.ClientCAFile {
+			t.Errorf("%s trusts %s for the service, which trusts %s for it: the page says both are etcd's CA", name, is.CAFile, svc.ClientCAFile)
+		}
+		// The service listens where the two ask, on a port the broker does not have.
+		if _, port, _ := net.SplitHostPort(svc.Listen); !strings.HasSuffix(is.URL, ":"+port) || c.Broker != nil && c.Broker.Listen == svc.Listen {
+			t.Errorf("%s: url %s, and the service listens on %s", name, is.URL, svc.Listen)
+		}
+		// Each directory is one that tmpfiles.d makes, or port49d's own in its spool.
+		want := map[string]string{"port49d.yaml": "/var/spool/port49d/inventory", "port49-broker.yaml": "/var/lib/port49-broker-inventory"}[name]
+		if is.StateDir != filepath.Join(tr.dir, want) {
+			t.Errorf("%s: state_dir %s, want %s", name, is.StateDir, want)
+		}
+	}
+}
+
+// The compose stack's service config loads with the files that setup.sh writes beside it.
+func TestTheComposeInventoryConfigLoads(t *testing.T) {
+	tr := newTree(t)
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, _, err := edkey.EncodeEd25519(priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.mkdir("/etc/port49-inventory/signing", 0o700)
+	tr.write("/etc/port49-inventory/signing/signing.key", string(key), 0o600)
+	tr.write("/etc/port49-inventory/netbox-token", "not-a-real-token", 0o600)
+	tr.install("deploy/compose/config/policy.yaml", "/etc/port49-inventory/policy.yaml")
+	svc, err := inventory.Load(tr.install("deploy/compose/config/port49-inventory.yaml", "/etc/port49-inventory/port49-inventory.yaml"))
+	if err != nil {
+		t.Fatalf("port49-inventory.yaml does not load: %v", err)
+	}
+	setup := read(t, "deploy/compose/setup.sh")
+	for _, f := range []string{svc.TLSCertFile, svc.TLSKeyFile, svc.ClientCAFile, svc.PolicyFile} {
+		if name := filepath.Base(f); !strings.Contains(setup, `"$I/`+name+`"`) {
+			t.Errorf("setup.sh doesn't write %s", name)
+		}
+	}
+	// The address that inventory-switch writes into the two other configs.
+	if _, port, _ := net.SplitHostPort(svc.Listen); !strings.Contains(read(t, "deploy/compose/inventory-switch/main.go"), `"https://port49-inventory:`+port+`"`) ||
+		!strings.Contains(read(t, "deploy/compose/compose.inventory.yaml"), "\n  port49-inventory:\n") {
+		t.Errorf("port49d and the broker don't ask where the service listens, %s", svc.Listen)
 	}
 }
 
@@ -337,7 +426,8 @@ func TestComposeIsPinnedAndHardenedLikeTheChart(t *testing.T) {
 	if want == "" || !strings.Contains(compose, want) {
 		t.Errorf("compose's etcd is not pinned to the chart's %q", want)
 	}
-	for _, svc := range []string{"port49-broker", "port49d"} {
+	compose += read(t, "deploy/compose/compose.inventory.yaml")
+	for _, svc := range []string{"port49-broker", "port49d", "port49-inventory"} {
 		i := strings.Index(compose, "\n  "+svc+":\n")
 		if i < 0 {
 			t.Fatalf("no %s service", svc)

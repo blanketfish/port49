@@ -1,0 +1,175 @@
+package shapetest
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/internal/sot/sottest"
+	"github.com/blanketfish/port49/internal/testpki"
+)
+
+var (
+	fileLine     = regexp.MustCompile(`(?m)^inventory_file: .*\n`)
+	serviceBlock = regexp.MustCompile(`(?m)^# inventory:\n(?:#  +[^\n]*\n)+`)
+)
+
+// UseInventoryService is the shipped port49d.yaml or port49-broker.yaml after the step of "First sync" that moves it to
+// port49-inventory: inventory_file is gone, and the commented inventory: block is in force.
+func UseInventoryService(body string) (string, error) {
+	block := serviceBlock.FindString(body)
+	if len(fileLine.FindAllString(body, -1)) != 1 || block == "" {
+		return "", errors.New("shapetest: the config has no inventory_file line, or no commented inventory: block after it")
+	}
+	live := regexp.MustCompile(`(?m)^# `).ReplaceAllString(block, "")
+	return fileLine.ReplaceAllString(strings.Replace(body, block, live, 1), ""), nil
+}
+
+// WithKeyGroup is policy with one more key group at the end: the addresses of cidr use the key set ref.
+func WithKeyGroup(policy, cidr, ref string) (string, error) {
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(policy), &doc); err != nil {
+		return "", err
+	}
+	groups, ok := doc["key_groups"].([]any)
+	if !ok {
+		return "", errors.New("shapetest: the policy has no key_groups: list")
+	}
+	doc["key_groups"] = append(groups, map[string]any{"match": map[string]any{"cidr": cidr}, "key_ref": ref})
+	b, err := yaml.Marshal(doc)
+	return string(b), err
+}
+
+// WithNetBox is a shipped port49-inventory.yaml with the NetBox at url.
+func WithNetBox(body, url string) (string, error) {
+	out := strings.Replace(body, "url: https://netbox.example.com\n", "url: "+url+"\n", 1)
+	if out == body {
+		return "", errors.New("shapetest: port49-inventory.yaml names no NetBox to rewrite")
+	}
+	return out, nil
+}
+
+// NetBoxToken is what the cells write as the token: the recorded NetBox takes any.
+const NetBoxToken = "not-a-real-token\n"
+
+// NetBox is the recorded NetBox on one of this host's addresses, which a container or a unit in one reaches.
+type NetBox struct {
+	URL string
+	CA  []byte // PEM
+	*sottest.Server
+	serve func(devices int) *sottest.Server
+}
+
+// NewNetBox is a NetBox at ip and port that doesn't answer until Serve.
+func NewNetBox(t *testing.T, ip, port string) *NetBox {
+	t.Helper()
+	from, until := time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour)
+	ca, err := testpki.NewCA("netbox CA", from, until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := ca.Issue(testpki.Leaf{CommonName: "netbox", IPs: []net.IP{net.ParseIP(ip)}, NotBefore: from, NotAfter: until})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := net.JoinHostPort(ip, port)
+	return &NetBox{URL: "https://" + addr, CA: ca.PEM(), serve: func(devices int) *sottest.Server {
+		t.Helper()
+		l, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Fatalf("a NetBox at %s: %v", addr, err)
+		}
+		return sottest.NewOn(t, "netbox-4", devices, l, cert)
+	}}
+}
+
+// Serve answers from now on with the first devices of the fleet. self is the address that this host has for port49d: the first
+// device, leaf-01, has it.
+func (n *NetBox) Serve(devices int, self string) {
+	if n.Server == nil {
+		n.Server = n.serve(devices)
+	}
+	n.SetDevices(devices)
+	n.SetAddr(1, self+"/32")
+}
+
+// FleetCIDR has the addresses of the fleet's devices, all but the first.
+const FleetCIDR = "10.5.0.0/16"
+
+// FleetFile is an inventory file with this host, at self, as smoke1, and eleven devices that the NetBox has too.
+func FleetFile(self string) string {
+	file := "devices:\n  - {name: smoke1, platform: arista_eos, addresses: [" + self + "]}\n"
+	for i := 2; i <= 12; i++ {
+		file += fmt.Sprintf("  - {name: %s, platform: arista_eos, addresses: [%s]}\n", sottest.Name(i), strings.TrimSuffix(sottest.Addr(i, 5), "/32"))
+	}
+	return file
+}
+
+// Move is a running install that has just been switched from FleetFile to port49-inventory.
+type Move struct {
+	NetBox         *NetBox // serving two devices
+	Self           string  // this host's address for port49d
+	Daemon, Broker string  // metrics addresses
+	// Login logs in on device, and fails the test if that isn't accepted.
+	Login func(when, device string)
+	// Sync is `port49-inventory sync` with args on the service's own host.
+	Sync func(args ...string) (string, error)
+}
+
+// Taken waits until port49d and the broker have the same inventory, newer than number after, and returns its number.
+func (m Move) Taken(t *testing.T, after float64) float64 {
+	t.Helper()
+	var seq float64
+	WaitFor(t, fmt.Sprintf("port49d and the broker to take an inventory after %v", after), 2*time.Minute, func() bool {
+		seq = Gauge(t, m.Daemon, "port49_inventory_bundle_sequence")
+		return seq > after && Gauge(t, m.Broker, "port49_inventory_bundle_sequence") == seq &&
+			Gauge(t, m.Daemon, "port49_inventory_bundle_refused") == 0 && Gauge(t, m.Broker, "port49_inventory_bundle_refused") == 0
+	})
+	return seq
+}
+
+// Run takes the move from a NetBox that shows too few devices to one that shows them all. It returns the
+// number of the inventory.
+func (m Move) Run(t *testing.T, filtered func(string) string) float64 {
+	t.Helper()
+	// Two devices in place of twelve: both readers refuse that inventory and go on.
+	for _, at := range []string{m.Daemon, m.Broker} {
+		WaitFor(t, "the reader at "+at+" to refuse an inventory without most devices", 2*time.Minute, func() bool {
+			return Gauge(t, at, "port49_inventory_bundle_refused") == 1
+		})
+	}
+	m.Login("with a NetBox that has too few devices", "smoke1")
+
+	// The token sees them all now. smoke1 goes, and leaf-01, which no file had, comes.
+	m.NetBox.Serve(12, m.Self)
+	if out, err := m.Sync(); err != nil {
+		t.Fatalf("sync: %v: %s", err, filtered(out))
+	}
+	seq := m.Taken(t, 0)
+	m.Login("on a device that only NetBox has", "leaf-01")
+	return seq
+}
+
+// Held gives four devices another address, one more than the limit, so the service holds them until someone allows it. seq is
+// the number of the inventory before, and Held returns the new one.
+func (m Move) Held(t *testing.T, seq float64, filtered func(string) string) float64 {
+	t.Helper()
+	for i := 2; i <= 5; i++ {
+		m.NetBox.SetAddr(i, fmt.Sprintf("10.5.9.%d/32", i))
+	}
+	out, err := m.Sync("--dry-run", "--json")
+	id := regexp.MustCompile(`"allow_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
+	if err == nil || id == nil {
+		t.Fatalf("the dry run must hold the four changes (%v): %s", err, filtered(out))
+	}
+	if out, err := m.Sync("--allow-changes", id[1]); err != nil {
+		t.Fatalf("allowing the held changes: %v: %s", err, filtered(out))
+	}
+	return m.Taken(t, seq)
+}

@@ -57,8 +57,8 @@ seccompProfile:
 
 {{/*
 A data directory's two initContainers, in this order: data-dir (root, the inodes) and data-dir-owner
-(65532, the descent). Each is called with (dict "root" . "dir" "/var/lib/port49-broker/state"
-"mount" "/var/lib/port49-broker").
+(65532, the descent). Each is called with (dict "root" . "dirs" (list "/var/lib/port49-broker/state")
+"mount" "/var/lib/port49-broker"), and makes every directory in dirs.
 */}}
 {{- /*
 Why the root is made 3770 and the directory repaired (fsgroup-analysis.md, kubelet v1.33.1
@@ -80,9 +80,13 @@ CAP_FSETID keeps the setgid bit when chmod runs as root outside the directory's 
 a real kubelet by the kind smoke's two-generation cell.
 */ -}}
 {{- define "port49.dataInit" -}}
+{{- $cmd := printf "chown 0:65532 %s && chmod 3770 %s" .mount .mount -}}
+{{- range .dirs -}}
+{{- $cmd = printf "%s && { [ ! -L %s ] || { echo \"data-dir: %s is a symlink; refusing\" >&2; exit 1; }; } && install -d -m 0700 -o 65532 -g 65532 %s && chown -h 65532:65532 %s && chmod 0700 %s && chmod g-s %s" $cmd . . . . . . -}}
+{{- end -}}
 name: data-dir
 image: {{ .root.Values.initImage }}
-command: [sh, -c, {{ printf "chown 0:65532 %s && chmod 3770 %s && { [ ! -L %s ] || { echo \"data-dir: %s is a symlink; refusing\" >&2; exit 1; }; } && install -d -m 0700 -o 65532 -g 65532 %s && chown -h 65532:65532 %s && chmod 0700 %s && chmod g-s %s" .mount .mount .dir .dir .dir .dir .dir .dir | quote }}]
+command: [sh, -c, {{ $cmd | quote }}]
 securityContext:
   runAsNonRoot: false
   runAsUser: 0
@@ -104,13 +108,91 @@ volumeMounts:
 {{- end }}
 
 {{- define "port49.dataInitOwner" -}}
+{{- $cmd := "set -o pipefail" -}}
+{{- $then := ";" -}}
+{{- range .dirs -}}
+{{- $cmd = printf "%s%s { bad=$(find %s ! -user 65532 | head -n 1); if [ -n \"$bad\" ]; then echo \"data-dir-owner: $bad is not owned by uid 65532 (a restore done as root?), so the fence would refuse it. As root on the volume run: chown -R 65532:65532 %s\"; exit 1; fi; chmod -R go-rwx %s && chmod -R g-s %s || { echo \"data-dir-owner: chmod failed inside %s; a directory there may be mode 0000 (find or chmod named it above): chmod u+rwx it, then restart\"; exit 1; }; } 2>&1 | sed 's/[^[:print:]]/?/g' >&2" $cmd $then . . . . . -}}
+{{- $then = " &&" -}}
+{{- end -}}
 name: data-dir-owner
 image: {{ .root.Values.initImage }}
-command: [sh, -c, {{ printf "set -o pipefail; { bad=$(find %s ! -user 65532 | head -n 1); if [ -n \"$bad\" ]; then echo \"data-dir-owner: $bad is not owned by uid 65532 (a restore done as root?), so the fence would refuse it. As root on the volume run: chown -R 65532:65532 %s\"; exit 1; fi; chmod -R go-rwx %s && chmod -R g-s %s || { echo \"data-dir-owner: chmod failed inside %s; a directory there may be mode 0000 (find or chmod named it above): chmod u+rwx it, then restart\"; exit 1; }; } 2>&1 | sed 's/[^[:print:]]/?/g' >&2" .dir .dir .dir .dir .dir | quote }}]
+command: [sh, -c, {{ $cmd | quote }}]
 securityContext:
   {{- include "port49.containerSecurity" .root | nindent 2 }}
 volumeMounts:
   - {name: data, mountPath: {{ .mount }}}
+{{- end }}
+
+{{/*
+inventoryService with its defaults, as YAML. After an upgrade with --reuse-values from a chart that didn't have it, .Values
+doesn't either, so no template reads .Values.inventoryService itself.
+*/}}
+{{- define "port49.inventoryValues" -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- end }}
+
+{{/*
+port49-inventory, on with inventoryService.sync. Each value that is missing or wrong is named, and no value is printed.
+*/}}
+{{- define "port49.inventoryCheck" -}}
+{{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{- if $s.sync }}
+{{- if not $s.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.existingSecret: the Secret with signing.key, and the token and the CA of each source" }}{{ end }}
+{{- if not $s.tls.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.tls.existingSecret: the Secret with the service's certificate (tls.crt, tls.key)" }}{{ end }}
+{{- if not $s.signingPublicKey }}{{ fail "inventoryService.sync needs inventoryService.signingPublicKey: --set-file inventoryService.signingPublicKey=signing.pub" }}{{ end }}
+{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
+{{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
+{{- end }}
+{{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8443. Without it, port49d and the brokers don't start" }}{{ end }}
+{{- if and (not $s.startOnly) (or (index .Values.config.port49d "inventory_file") (index .Values.config.broker "inventory_file")) }}{{ fail "inventoryService.sync is on, so config.port49d and config.broker can't name an inventory_file: remove it" }}{{ end }}
+{{- end }}
+{{- end }}
+
+{{/* Whether port49d and the brokers ask the service: "true" or empty. */}}
+{{- define "port49.inventoryUsed" -}}
+{{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{- if and $s.sync (not $s.startOnly) }}true{{ end }}
+{{- end }}
+
+{{/* Where port49d and the brokers take their devices from. Called with (dict "root" . "stateDir" ""). */}}
+{{- define "port49.inventorySource" -}}
+{{- include "port49.inventoryCheck" .root -}}
+{{- if include "port49.inventoryUsed" .root -}}
+{{- $url := (include "port49.inventoryValues" .root | fromYaml).url -}}
+inventory:
+  service:
+    url: {{ $url | default (printf "https://%s-inventory.%s.svc:8443" .root.Release.Name .root.Release.Namespace) | toJson }}
+    verify_key_files:
+      - /etc/port49/config/inventory-signing.pub
+    {{- if .stateDir }}
+    state_dir: {{ .stateDir }}
+    {{- end }}
+{{- else -}}
+inventory_file: /etc/port49/config/inventory.yaml
+{{- end }}
+{{- end }}
+
+{{/*
+A config with the file and a service: port49d and the broker refuse to start with it, so the upgrade stops before a pod does.
+For them, null is no service, and {} is one.
+Called with (dict "name" "port49d" "config" its config).
+*/}}
+{{- define "port49.inventoryOneSource" -}}
+{{- if and (index .config "inventory_file") (ne (index (index .config "inventory" | default dict) "service" | toJson) "null") }}{{ fail (printf "config.%s.inventory.service is set while %s takes its devices from the inventory file, and it doesn't start with both. Take it out of your values. If your command has --reuse-values, which always brings it back, put --reset-then-reuse-values --set config.%s.inventory.service=null in its place (Helm 3.14 or newer). If it was for another name of port49-inventory, set inventoryService.url instead" .name .name .name) }}{{ end }}
+{{- end }}
+
+{{/* The public key as a file of a ConfigMap: public, unlike the Secret that only the service's pod mounts. */}}
+{{- define "port49.inventoryKey" -}}
+{{- with include "port49.inventoryValues" . | fromYaml -}}
+{{- if .sync -}}
+inventory-signing.pub: {{ .signingPublicKey | toJson }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/* The public key as port49d and the brokers read it at their start, for the checksum that restarts them. */}}
+{{- define "port49.inventoryKeyRead" -}}
+{{- if include "port49.inventoryUsed" . }}{{ include "port49.inventoryKey" . }}{{ end }}
 {{- end }}
 
 {{/*

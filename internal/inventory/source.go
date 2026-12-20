@@ -41,6 +41,12 @@ type TLSKeeper interface {
 	WasOnTLS(names map[string]bool)
 }
 
+// FleetKeeper is a Source that may leave out a new device whose field its token can't see, and so has to know every device that port49
+// serves now, whichever source it came from. ok is whether an inventory is published. The syncer gives them before each Fetch.
+type FleetKeeper interface {
+	PublishedAnywhere(devices []admission.Device, ok bool)
+}
+
 // PublishedKeeper is a Source that must not take a value from a served device when it can't check whether its token may
 // see that value (sot.Source). Before each Fetch the syncer gives it the devices the bundle in force holds from it; none
 // before the first.
@@ -52,6 +58,7 @@ var (
 	_ Confirmer       = (*sot.Source)(nil)
 	_ TLSKeeper       = (*sot.Source)(nil)
 	_ PublishedKeeper = (*sot.Source)(nil)
+	_ FleetKeeper     = (*sot.Source)(nil)
 )
 
 // maxSourceFile bounds a file source's read as inventory_file's is bounded.

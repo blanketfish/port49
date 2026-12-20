@@ -254,6 +254,7 @@ func writeLab(dir, email string, others, dns []string, serverIPs []net.IP, now t
 // client certificate names.
 const (
 	InvCA           = "inventory-ca.pem"
+	InvSyncerCA     = "inventory-syncer-ca.pem"
 	InvServerCert   = "inventory.pem"
 	InvServerKey    = "inventory-key.pem"
 	InvDaemonCert   = "port49d.pem"
@@ -266,8 +267,9 @@ const (
 // WriteInventoryLab writes the inventory service's lab PKI into dir, as
 // WriteLab writes the slice's: one CA that is both the service's client trust
 // anchor and the issuer of its server certificate (for 127.0.0.1); a client
-// certificate for port49d, named by the URI SAN InvDaemonID; and one for an
-// operator, named by the email alice@slice.port49.test. Everything is valid
+// certificate for port49d, named by the URI SAN InvDaemonID; and, from a CA
+// of its own, InvSyncerCA, one for an operator, named by the email
+// alice@slice.port49.test. Everything is valid
 // for a day from now. Keys are 0600.
 func WriteInventoryLab(dir string, now time.Time) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -281,22 +283,27 @@ func WriteInventoryLab(dir string, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	syncerCA, err := NewCA("port49 lab people CA", nb, na)
+	if err != nil {
+		return err
+	}
 	daemonID, err := url.Parse(InvDaemonID)
 	if err != nil {
 		return err
 	}
-	files := map[string][]byte{InvCA: ca.PEM()}
+	files := map[string][]byte{InvCA: ca.PEM(), InvSyncerCA: syncerCA.PEM()}
 	for _, l := range []struct {
+		ca        *CA
 		leaf      Leaf
 		cert, key string
 	}{
-		{Leaf{CommonName: "port49 lab inventory", IPs: Loopback()}, InvServerCert, InvServerKey},
-		{Leaf{CommonName: "port49d", URIs: []*url.URL{daemonID}, Client: true}, InvDaemonCert, InvDaemonKey},
-		{Leaf{CommonName: "alice", Emails: []string{"alice@slice.port49.test"}, Client: true}, InvOperatorCert,
+		{ca, Leaf{CommonName: "port49 lab inventory", IPs: Loopback()}, InvServerCert, InvServerKey},
+		{ca, Leaf{CommonName: "port49d", URIs: []*url.URL{daemonID}, Client: true}, InvDaemonCert, InvDaemonKey},
+		{syncerCA, Leaf{CommonName: "alice", Emails: []string{"alice@slice.port49.test"}, Client: true}, InvOperatorCert,
 			InvOperatorKey},
 	} {
 		l.leaf.NotBefore, l.leaf.NotAfter = nb, na
-		c, err := ca.Issue(l.leaf)
+		c, err := l.ca.Issue(l.leaf)
 		if err != nil {
 			return err
 		}

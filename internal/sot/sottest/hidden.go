@@ -12,6 +12,9 @@ import (
 // (L99). A related object is named as the profiles name it: platform, role, site, location, status, primary_ip4,
 // primary_ip6, tags or interfaces.
 type View struct {
+	// Names is device i's name where it isn't Name(i), so that two can have one name, as NetBox allows in two sites. Not recorded: no
+	// run seeded such devices.
+	Names map[int]string
 	// None is the related objects device i doesn't have, over GraphQL and REST.
 	None map[int][]string
 	// Hidden says whether the token may not view device i's object of that name. GraphQL then gives null or an empty

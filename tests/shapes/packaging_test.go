@@ -274,7 +274,7 @@ func TestThePreremoveStopsOnRemovalOnly(t *testing.T) {
 			t.Fatalf("preremove %q: %v", arg, err)
 		}
 		got := calls(t, log)
-		if stops != strings.Contains(got, "systemctl disable --now port49d.service port49-broker.service") {
+		if stops != strings.Contains(got, "systemctl disable --now port49d.service port49-broker.service port49-inventory.service") {
 			t.Errorf("preremove %q: stops=%v, calls %q", arg, stops, got)
 		}
 	}
@@ -287,7 +287,7 @@ func TestThePreremoveStopsOnRemovalOnly(t *testing.T) {
 	if err != nil {
 		t.Errorf("a unit that will not stop blocks the removal: %v", err)
 	}
-	if !strings.Contains(out, "stop and disable port49d and port49-broker yourself") {
+	if !strings.Contains(out, "stop and disable port49d, port49-broker and port49-inventory yourself") {
 		t.Errorf("a unit that will not stop is not said: %q", out)
 	}
 }
