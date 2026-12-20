@@ -36,6 +36,8 @@
 
 ## Operate
 
+- [First sync from NetBox or Nautobot](https://blanketfish.github.io/port49/latest/operate/first-sync/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
+- [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
 - [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, the single-site and multi-region recipes, and what each looks like when a store is down.
 - [TLS (RFC 9887)](https://blanketfish.github.io/port49/latest/operate/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 - [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/): Where port49's secrets live, who may read them, and how they are mounted on each deployment.
