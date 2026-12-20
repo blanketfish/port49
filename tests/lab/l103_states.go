@@ -1083,7 +1083,9 @@ func (b *l103Back) said() string {
 					out += "; all of those SYNs were sent before the line was taken, none after it"
 				}
 				if unasked > 0 {
-					out += fmt.Sprintf(". After port49d was back, %d tries in a row were refused without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`.", unasked)
+					out += fmt.Sprintf(". After port49d was back, %d tries were refused without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`.", unasked)
+				} else if !b.in() || len(b.Tries) > 1 {
+					out += ". No try was refused without a packet to port49d, so nothing here shows the device keeping away from port49d after its return."
 				} else {
 					out += fmt.Sprintf(". It let the first try in after %s, and no try was refused without a packet to port49d. That says nothing about the dead time if the last SYN to port49d was sent longer before the return than the dead time, one minute; here it was %s.", after, l103Secs(b.from().Sub(b.LastPort49d)))
 				}
@@ -1092,6 +1094,9 @@ func (b *l103Back) said() string {
 			default:
 				out += " So the device did not try port49d while it was stopped, and this cell does not show how soon a dead server is taken back."
 			}
+		case b.AskedPort49d == 0 && b.Commit:
+			// Before the commit Junos did ask port49d, as one of its old servers: only the time under the loaded file counts.
+			out += fmt.Sprintf(" %s the device sent no SYN to its address (%s) and %s to the silent server (%s): under the loaded file it did not try port49d before port49d was back (before the commit Junos asks its old servers), so this cell does not show how soon a dead server is taken back.", span, l103Healthy, syns(b.AskedSilent), b.Silent)
 		case b.AskedPort49d == 0:
 			out += fmt.Sprintf(" %s the device sent no SYN to its address (%s) and %s to the silent server (%s): it did not try port49d while it was stopped, so this cell does not show how soon a dead server is taken back.", span, l103Healthy, syns(b.AskedSilent), b.Silent)
 		default:

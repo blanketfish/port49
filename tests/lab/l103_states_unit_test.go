@@ -1161,7 +1161,7 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			l.capAbs = l103PcapAt(t, l.daemonBack.Add(-5*time.Second), time.Second, old) // all before the commit
 		}
 		x.run()
-		want := "From the commit of the file until port49d was listening again (1.0s) the device sent no SYN to its address (172.100.100.1) and no SYN to the silent server (172.100.100.253): it did not try port49d while it was stopped, so this cell does not show how soon a dead server is taken back."
+		want := "From the commit of the file until port49d was listening again (1.0s) the device sent no SYN to its address (172.100.100.1) and no SYN to the silent server (172.100.100.253): under the loaded file it did not try port49d before port49d was back (before the commit Junos asks its old servers), so this cell does not show how soon a dead server is taken back."
 		if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, want) {
 			t.Errorf("H0: %s", h0.observation)
 		}
@@ -1179,16 +1179,21 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 	}{
 		"tried before the line, then eight refusals": {3, 8, "at try 9. Before that 8 tries were refused, 8 of them without port49d being asked|" +
 			"While port49d was stopped (2.0s, until it was listening again) the device sent 3 SYNs to its address (172.100.100.1): 3 before `deadtime 1` was taken and none in the 0.5s after it, the last one 1.4s before port49d was back. It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
-			"So the device had tried port49d and was refused (port49d was stopped); all of those SYNs were sent before the line was taken, none after it. After port49d was back, 8 tries in a row were refused without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`."},
+			"So the device had tried port49d and was refused (port49d was stopped); all of those SYNs were sent before the line was taken, none after it. After port49d was back, 8 tries were refused without a packet to port49d: for that long the device did not ask it. That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`."},
 		"no try in the capture, and eight refusals": {0, 8, "While port49d was stopped (2.0s, until it was listening again) the device sent no SYN to its address (172.100.100.1), before or after `deadtime 1` was taken (0.5s before port49d was back). It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
 			"So the capture does not show the device trying port49d while it was stopped. The 8 tries refused without a packet to port49d still show that it was not asking port49d then; what made it stop asking is not shown."},
 		"no try in the capture, in at the first try": {0, 0, "before or after `deadtime 1` was taken (0.5s before port49d was back). It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
 			"So the device did not try port49d while it was stopped, and this cell does not show how soon a dead server is taken back."},
 		"tried before the line, in at the first try": {3, 0, "So the device had tried port49d and was refused (port49d was stopped); all of those SYNs were sent before the line was taken, none after it. It let the first try in after 0.0s, and no try was refused without a packet to port49d. That says nothing about the dead time if the last SYN to port49d was sent longer before the return than the dead time, one minute; here it was 1.4s."},
+		// A try that port49 refused, with its record, is no try "refused without a packet": the user got in at try 2, so the
+		// cell must not say the first try was let in.
+		"tried before the line, port49 refused the first try": {3, -1, "So the device had tried port49d and was refused (port49d was stopped); all of those SYNs were sent before the line was taken, none after it. No try was refused without a packet to port49d, so nothing here shows the device keeping away from port49d after its return."},
 	} {
 		t.Run("the option: "+name, func(t *testing.T) {
 			x, d := env(t, l103First)
-			d.deadTries = c.dead
+			if d.deadTries = c.dead; c.dead < 0 {
+				d.deadTries, d.denyTries = 0, 1
+			}
 			l := x.e.l
 			l.daemonBack = time.Now().Truncate(time.Millisecond)
 			l.daemonStopped = l.daemonBack.Add(-2 * time.Second)
