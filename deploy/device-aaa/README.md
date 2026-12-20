@@ -97,7 +97,8 @@ The steps and the order of the lines were measured over plain TCP only (L98), on
 L88 loaded these files on every lab image, plain TCP and RFC 9887, and they worked (the notes
 below cite them). The enable and console lines of the IOS XE and EOS files, and the order of their lines, changed after that. L98 pasted the
 new order over plain TCP, on IOS XE with the console's own lists turned on. The IOS XE files now ship those twelve lines
-commented out, and no run has pasted them that way yet (L102, open). Still unshown: the Junos TLS enrolment through the PKI store, which the lab
+commented out. The first paste of that file is measured on 17.13.01a and 17.18.02 over plain TCP
+(`tests/lab/results/L102-cisco_iosxe.md`, `L102-cisco_iosxe-iosxe1718.md`); where a paste of it can stop is not yet (L102, open). Still unshown: the Junos TLS enrolment through the PKI store, which the lab
 did through a root shell.
 
 Two device facts the lab found: the Junos `source-address` must be an address the box holds

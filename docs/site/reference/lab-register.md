@@ -640,4 +640,4 @@ Results notes: [L101-oxidized-juniper_vjunos-router.md](https://github.com/blank
 
 **Open.** The IOS XE reference file as it ships since decision 74: the console's own lists (twelve lines) commented out, so the console follows the default lists, with `aaa authorization console` in.
 
-No results note yet.
+Results notes: [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), [L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md)

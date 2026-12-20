@@ -46,7 +46,7 @@ On a router that doesn't use port49 yet:
 2. Log in over SSH with break-glass and type `configure terminal`. Keep that session open.
 3. Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows `% Invalid input detected`: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste again.
 4. If the router isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS.
-5. Log in over SSH as a port49 user, and save with `write memory`. Do that before you close the session you pasted in. Break-glass can't save: once port49 serves the router, it refuses break-glass's commands over SSH, also in the session you pasted in, and it refuses break-glass on the console.
+5. Log in over SSH as a port49 user, and save with `write memory`. Do that before you close the session you pasted in. Break-glass can't save: once port49 serves the router, it refuses break-glass's commands over SSH, also in the session you pasted in, and it refuses break-glass on the console. In the lab `write memory` was refused in the pasting session, and a port49 user saved over SSH ([L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md), [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), cells A1, D and F).
 
 On a router that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was measured only after a paste that had broken off, not on a router that already had a finished file. If you have no such login, follow [Locked out partway](#locked-out-partway).
 
@@ -56,7 +56,7 @@ What you may see, and why:
 - Paste without a pause, because right after `aaa new-model` the console asks for nothing. Anyone at it gets a prompt at level 1. Expect that until the default login list is in. This is also why the enable secret comes first ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), cell G).
 - The enable line comes after the login and exec lists. With it ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing. In this order, break-glass gets full control over SSH while port49d is stopped (17.13.01a and 17.18.02, [L98-stops-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md), [L98-stops-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md)).
 - The wait is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP ([L88-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)), and 57 to 67 s over TLS, measured once ([L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md)).
-- These steps were measured with the console's own lists turned on in the file. [The console](#the-console) says what that changes.
+- These steps were measured with the file as it ships, on 17.13.01a and 17.18.02 over plain TCP: every line was accepted with port49d stopped, with the router out of the inventory, and with the router in the inventory from the start, and the whole file went in as one write ([L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md), [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), cells C, A, D and F). Where a paste can stop was measured only with the console's own lists turned on: see [The console](#the-console).
 
 ### Locked out partway
 
@@ -85,21 +85,21 @@ What break-glass can do over SSH meanwhile, measured on 17.13.01a and 17.18.02, 
 
 ### The console {#the-console}
 
-Break-glass is for when port49 can't answer. While port49 works, everybody logs in through port49, on the console too. A shared account such as `breakglass` doesn't say who logged in.
+Break-glass is for when port49 can't answer. While port49 works, everybody logs in through port49, on the console too. A shared account such as `breakglass` doesn't say who logged in. [Break-glass](index.md#break-glass) has the whole reason.
 
 So the console follows the same lists as SSH, and `aaa authorization console` makes the router ask them for the level and for each command there too:
 
-- **port49d answers the router:** break-glass is refused on the console, as over SSH. The lab saw this on a router whose console had no list of its own, after a paste in an earlier order had broken off ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), [L98-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md), cell B1).
-- **A wrong password** is refused on the console with port49d running and with it stopped ([L98-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md), cell G).
+- **port49d answers the router:** break-glass is refused on the console, as over SSH. The lab saw this after each finished paste of the file as it ships ([L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md), [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), cells A1, D and F).
+- **A wrong password** is refused on the console with port49d running and with it stopped ([L102-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md), [L102-cisco_iosxe-iosxe1718.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md), cell G).
 
 To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses. [Locked out partway](#locked-out-partway) has the steps.
 
 !!! warning "Unmeasured: the console as the file ships"
-    The lab pasted this file with the console's own lists turned on. With them off, three things are expected and not measured yet ([L102](../../reference/lab-register.md#l102), open):
+    The first paste of the file as it ships is measured. Where a paste can stop was measured only with the console's own lists turned on. With them off, three things are expected and not measured yet ([L102](../../reference/lab-register.md#l102), open):
 
     - With port49d stopped or out of reach, or the router out of the inventory, break-glass logs in on the console and gets full control.
     - While port49d can't reach its store, the console refuses break-glass until port49d closes its listeners, as SSH does.
-    - The paste steps and [Locked out partway](#locked-out-partway) work the same without the console lines.
+    - A paste that stops partway leaves the same ways in over SSH as with the console lines, and [Locked out partway](#locked-out-partway) works from every stop.
 
 #### Break-glass on the console at all times
 
