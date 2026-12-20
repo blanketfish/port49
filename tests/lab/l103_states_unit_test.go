@@ -1145,6 +1145,30 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			}
 		})
 	}
+	// Junos keeps its old server list until the commit, and port49d is stopped before the file is loaded. So on Junos the
+	// count starts at the commit: a SYN to port49d from before it was sent under the old list and shows nothing about the file.
+	t.Run("on Junos the count starts at the commit", func(t *testing.T) {
+		x, _ := l103StateEnv(t, "vsrx", l103First)
+		x.e.l.simSSH = (&l103Device{host: x.e.l.hostName(), junos: true, wait: 20 * time.Millisecond, record: true, refuseBreakglass: true, log: x.e.l.logPath}).open
+		x.order = l103ServersOf(l103First)
+		l := x.e.l
+		l.daemonBack = time.Now().Truncate(time.Millisecond)
+		l.daemonStopped = l.daemonBack.Add(-8 * time.Second)
+		x.active = l.daemonBack.Add(-time.Second)
+		x.flush = func() {
+			a := l.p.addr
+			old := []l103Packet{{a, l103Healthy, tcpSYN}, {a, l103Healthy, tcpSYN}, {a, l103Healthy, tcpSYN}}
+			l.capAbs = l103PcapAt(t, l.daemonBack.Add(-5*time.Second), time.Second, old) // all before the commit
+		}
+		x.run()
+		want := "From the commit of the file until port49d was listening again (1.0s) the device sent no SYN to its address (172.100.100.1) and no SYN to the silent server (172.100.100.253): it did not try port49d while it was stopped, so this cell does not show how soon a dead server is taken back."
+		if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, want) {
+			t.Errorf("H0: %s", h0.observation)
+		}
+		if !strings.Contains(strings.Join(x.e.n.facts, "\n"), "The last SYN to port49d before it was back is often the loading session's own logout") {
+			t.Error("the note does not say what the last SYN before the return usually is")
+		}
+	})
 	// With the NX-OS option the cell gives both counts, from the stop to the line and from the line to port49d's return, and
 	// its last sentence follows from them and from the refused tries. As measured on NX-OS 10.4: the line taken 0.5 s before
 	// port49d was back, no SYN to port49d after it, four to the silent server, and eight tries refused without a packet to

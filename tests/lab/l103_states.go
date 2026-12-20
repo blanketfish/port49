@@ -144,6 +144,7 @@ func l103GroupOf(shown string) string {
 
 // afterLoad runs in the session that loaded the file: the option's line first, then the read-back of the server list.
 func (x *l103Run) afterLoad(c *cliConn) error {
+	x.active = time.Now()
 	if x.deadtime {
 		var err error
 		if x.config != nil {
@@ -325,6 +326,8 @@ type l103Run struct {
 	deadtime, deadtimeShown bool
 	deadtimeErr             string
 	deadtimeAt              time.Time // when the line had been taken
+	// active is when the loaded file was in force: the moment the load returned (on Junos, after its commit).
+	active time.Time
 	// group is the group `port49` as the device printed it back, its own lines and no other, for the note of an option that
 	// was not taken.
 	group  string
@@ -871,6 +874,7 @@ type l103Back struct {
 	// with the capture. With the NX-OS option, Line is when `deadtime 1` was taken, and AfterLine the device's SYNs to
 	// port49d's address from then until port49d was back.
 	Down      time.Time
+	Commit    bool // Down is the commit of the file: Junos keeps its old server list until then
 	Option    bool
 	Line      time.Time
 	AfterLine int
@@ -936,6 +940,11 @@ func (x *l103Run) back() *l103Back {
 	b := &l103Back{Since: time.Now(), Loaded: x.loaded, Up: l.daemonBack, Down: l.daemonStopped, Order: x.order, Silent: l103SilentOf(x.state)[0]}
 	if x.deadtime {
 		b.Option, b.Line = true, x.deadtimeAt
+	}
+	if l88Junos(l.p) && !x.active.IsZero() {
+		// port49d is stopped before the file is loaded, and Junos asks its old servers until the commit. A SYN from before
+		// the commit was sent under the old list, so the count starts there.
+		b.Down, b.Commit = x.active, true
 	}
 	x.backAt = b.Since
 	prompts := []string{l.hostName() + "#", l.hostName() + ">"}
@@ -1044,7 +1053,10 @@ func (b *l103Back) said() string {
 			return fmt.Sprintf("%d SYNs", n)
 		}
 		span := "Before port49d was listening again"
-		if !b.Down.IsZero() {
+		switch {
+		case b.Commit:
+			span = fmt.Sprintf("From the commit of the file until port49d was listening again (%s)", l103Secs(b.from().Sub(b.Down)))
+		case !b.Down.IsZero():
 			span = fmt.Sprintf("While port49d was stopped (%s, until it was listening again)", l103Secs(b.from().Sub(b.Down)))
 		}
 		switch {
@@ -1177,7 +1189,7 @@ func (x *l103Run) run() (problems []string) {
 	var back *l103Back
 	if x.state == l103First {
 		back = x.back()
-		e.n.fact("Cell H0 is how long the device went on refusing port49 users after port49d was back. Not excluded: a try may itself keep the device from asking port49d again (a timer that starts again with each refused login), so a device left alone may take port49d back sooner or later than the cell says.")
+		e.n.fact("Cell H0 is how long the device went on refusing port49 users after port49d was back. Not excluded: a try may itself keep the device from asking port49d again (a timer that starts again with each refused login), so a device left alone may take port49d back sooner or later than the cell says. The last SYN to port49d before it was back is often the loading session's own logout: the test closes that session and then starts port49d, which takes about half a second, so that time says nothing about the device.")
 		if !back.in() {
 			why := fmt.Sprintf("no port49 user got in within %s after port49d came back, so the sessions were not run", l103Secs(l103BackMax))
 			// Nobody in is a result only if the silent server was one throughout: the checks the sessions get.
