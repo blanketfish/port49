@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +34,14 @@ func TestL102ConsoleLists(t *testing.T) {
 	v.runConsoleLists()
 	e.finish()
 }
+
+// l102AcctWait is how long after the last command port49's records are read: a router may send its accounting late. A test of
+// the harness shortens it.
+var l102AcctWait = 10 * time.Second
+
+// l102Records reads port49's records since mark. A test of the harness puts made-up records here, because the fake router
+// sends no accounting.
+var l102Records = func(v *l98Env, mark int64) []map[string]any { return v.l.recordsSince(mark) }
 
 // runConsoleLists is the whole of cell T and its row.
 func (v *l98Env) runConsoleLists() {
@@ -77,6 +84,10 @@ func (v *l98Env) runConsoleLists() {
 	if len(unexpected) > 0 {
 		how = "UNEXPECTED: " + strings.Join(unexpected, "; ") + ". " + how
 		v.t.Errorf("T: %s", strings.Join(unexpected, "; "))
+	}
+	if r.OnConsole.Result == "in" && !r.Acct.Measured() {
+		how = "The accounting count is NOT MEASURED; the rest is observed. " + how
+		v.t.Errorf("T: the accounting count is not measured: no accounting record from the router in the window")
 	}
 	var table []string
 	for _, s := range o.Steps {
@@ -159,8 +170,12 @@ func (v *l98Env) consoleLists(o *l98Obs, on, off []string) l102Lists {
 				r.Typed++
 			}
 		}
-		time.Sleep(4 * l98Settle)
-		r.Decisions, r.Accounting, r.From = v.breakGlassRecords(mark)
+		// The control: one `show` by the port49 user over SSH in the same window. Its accounting record shows that the
+		// router's accounting reaches port49 and is counted here.
+		_, _ = sc.sendExpect("show privilege", 30*time.Second, v.node+"#")
+		time.Sleep(l102AcctWait)
+		r.AcctWait = l102AcctWait
+		r.Acct = l102CountAccounting(l102Records(v, mark), v.node, breakglassUser, user)
 	}
 
 	// Off again, by the same port49 user, with the file's own lines.
@@ -204,27 +219,4 @@ func (v *l98Env) consoleLists(o *l98Obs, on, off []string) l102Lists {
 	}
 	o.Steps = append(o.Steps, r.AfterStop)
 	return r
-}
-
-// breakGlassRecords counts port49's records since mark that name this router and break-glass: the decisions, the accounting
-// records, and where the accounting records say they came from. Nothing but the console is used by break-glass in that time.
-func (v *l98Env) breakGlassRecords(mark int64) (decisions, accounting int, from []string) {
-	for _, m := range v.l.recordsSince(mark) {
-		sess, _ := m["session"].(map[string]any)
-		dev, _ := m["device"].(map[string]any)
-		if sess == nil || dev == nil || dev["name"] != v.node || sess["username"] != breakglassUser {
-			continue
-		}
-		if ev, _ := m["event"].(string); ev != "account" {
-			decisions++
-			continue
-		}
-		accounting++
-		rem, _ := sess["rem_addr"].(string)
-		port, _ := sess["port"].(string)
-		if w := fmt.Sprintf("rem_addr %q port %q", rem, port); !slices.Contains(from, w) {
-			from = append(from, w)
-		}
-	}
-	return decisions, accounting, from
 }

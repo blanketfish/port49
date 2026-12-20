@@ -2,7 +2,9 @@ package lab
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 )
 
 // L102, the console's own lists turned on and off again on an IOS XE router that keeps port49. The files tell an operator how
@@ -25,14 +27,77 @@ type l102Lists struct {
 	OnShown             string // "all", "missing" or "unread": the running config against the file with the lines on
 	Warnings            int    // how often the router said `aaa authorization console` was missing
 	OnWrong, OnConsole  l98Step
-	Typed               int      // commands break-glass typed on the console with the lines on
-	Accounting          int      // port49's accounting records for break-glass in that window
-	Decisions           int      // port49's decisions for break-glass in that window
-	From                []string // where the accounting records say they came from
+	Typed               int // commands break-glass typed on the console with the lines on
+	Acct                l102Acct
+	AcctWait            time.Duration // how long after the last command the records were read
 	OffLines, OffRefuse int
 	OffFirst            string
 	OffGone             string // "all", "left" or "unread": the twelve lines gone, and the shipped file still whole
 	AfterUp, AfterStop  l98Step
+}
+
+// l102Acct is what port49 recorded from the router in the window in which break-glass used only the console.
+type l102Acct struct {
+	Total      int      // every accounting record from the router
+	BreakGlass int      // those that name break-glass
+	Control    int      // those that name the port49 user who typed the control `show`
+	Decisions  int      // records that name break-glass and are not accounting: port49 was asked to decide
+	Who        []string // each user, `rem_addr` and `port` the accounting records carry, once
+	From       []string // the `rem_addr` and `port` of break-glass's accounting records, once
+}
+
+// Measured says whether the count can be believed: with no accounting record from the router at all, the control's included,
+// a zero for break-glass shows nothing (the router may send its accounting late, or the window or the filter may be wrong).
+func (a l102Acct) Measured() bool { return a.Total > 0 }
+
+// l102CountAccounting reads port49's records (as the decision log has them) for one router: all its accounting records, those
+// of break-glass and of the control user, and break-glass's other records. A record of another device is not counted.
+func l102CountAccounting(records []map[string]any, node, breakGlass, control string) l102Acct {
+	var a l102Acct
+	for _, m := range records {
+		dev, _ := m["device"].(map[string]any)
+		if dev == nil || dev["name"] != node {
+			continue
+		}
+		sess, _ := m["session"].(map[string]any)
+		user, _ := sess["username"].(string)
+		rem, _ := sess["rem_addr"].(string)
+		port, _ := sess["port"].(string)
+		if ev, _ := m["event"].(string); ev != "account" {
+			if user == breakGlass {
+				a.Decisions++
+			}
+			continue
+		}
+		a.Total++
+		where := fmt.Sprintf("rem_addr %q port %q", rem, port)
+		if w := fmt.Sprintf("user %q %s", user, where); !slices.Contains(a.Who, w) {
+			a.Who = append(a.Who, w)
+		}
+		switch user {
+		case breakGlass:
+			a.BreakGlass++
+			if !slices.Contains(a.From, where) {
+				a.From = append(a.From, where)
+			}
+		case control:
+			a.Control++
+		}
+	}
+	return a
+}
+
+// l102AcctWords is the count in the note's words.
+func l102AcctWords(a l102Acct) string {
+	if !a.Measured() {
+		return fmt.Sprintf("Accounting: NOT MEASURED. port49 has no accounting record from the router in that time at all, the control's included, so nothing shows whether the console's commands are accounted. Decisions recorded for break-glass: %d", a.Decisions)
+	}
+	out := fmt.Sprintf("Of %d accounting records from the router in that time, %d name break-glass", a.Total, a.BreakGlass)
+	if len(a.From) > 0 {
+		out += " (from: " + strings.Join(a.From, "; ") + ")"
+	}
+	out += fmt.Sprintf(" and %d the port49 user; all of them: %s. Decisions recorded for break-glass: %d", a.Control, strings.Join(a.Who, "; "), a.Decisions)
+	return out
 }
 
 // l102StepShort is a console login in a few words.
@@ -78,12 +143,9 @@ func l102ListsRow(r l102Lists) (how string, unexpected []string) {
 	}
 	parts = append(parts, con)
 	if r.OnConsole.Result == "in" {
-		acct := fmt.Sprintf("Break-glass typed %d commands there; port49 recorded %d decisions and %d accounting records for it in that time", r.Typed, r.Decisions, r.Accounting)
-		if len(r.From) > 0 {
-			acct += " (the accounting records came from: " + strings.Join(r.From, "; ") + ")"
-		}
-		parts = append(parts, acct)
-		if r.Decisions > 0 {
+		parts = append(parts, fmt.Sprintf("Break-glass typed %d commands there, and the port49 user one `show` over SSH as a control; port49's records were read %s after the last command. %s",
+			r.Typed, r.AcctWait.Round(time.Second), l102AcctWords(r.Acct)))
+		if r.Acct.Decisions > 0 {
 			unexpected = append(unexpected, "port49 was asked to decide for break-glass on the console with the lines on")
 		}
 	}
