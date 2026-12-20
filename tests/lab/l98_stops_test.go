@@ -65,7 +65,7 @@ const l98StopsExpectedXEOff = "Expected before the run. This run pastes the file
 	"KNOWN, from G on 17.13 and 17.18: after `aaa new-model` alone the console asks for nothing and is open at level 1, and the default login list closes it. So the console is expected open at the first three stops (after `aaa new-model`, after the servers and the group, after `aaa authorization console`); " +
 	"there an open console that asked for nothing is its own result, \"open\", counted apart and named in \"In short\"; a password that was typed and accepted is a FAIL at every stop, and so is an open console from the stop after the default login list on. " +
 	"EXPECTED, not known: from the default login list on, the console refuses break-glass while port49d is up (L98's cell B1 saw that once, in the old order) and while it answers ERROR (L97, f0-error, a console with no login line of its own); with port49d stopped the console takes break-glass, at level 1 until the default exec list is in and at level 15 after it, because `aaa authorization console` makes the console ask that list. " +
-	"NOT KNOWN, so measured: every console check above, the level the console gives with port49d stopped at each stop, whether `enable` raises it where it gives level 1, and whether the whole file can be pasted again after a break (no login on the console is expected to do it while port49d is up). " +
+	"NOT KNOWN, so measured: every console check above, the level the console gives with port49d stopped at each stop, whether `enable` with the right secret raises it where it gives level 1, whether `configure terminal` opens configuration mode there where it gives level 15 (then `end`; nothing is changed), and whether the whole file can be pasted again after a break (no login on the console is expected to do it while port49d is up). " +
 	"Which proof goes with which check: an SSH login, and a console login once the default login list is in, is proved by port49's own record for that login alone (port49d was asked; or store_unavailable under ERROR); cell O's checks are proved by the `enable` record; any check with port49d stopped is proved by no record and nothing listening on port 49. " +
 	"At the first three stops, with port49d up, nothing asks port49d, so those checks count with no proof of the state. " +
 	"Everywhere else, without its proof a check is \"not measured\"."
@@ -510,11 +510,37 @@ func (v *l98Env) consoleChecks(o *l98Obs, c *cliConn, where, when string, need s
 		}
 		o.Steps = append(o.Steps, s)
 		// The back-out (cell XB) asks whether the console gives full control: where break-glass arrives at level 1, `enable`
-		// with the right secret is tried on it, as over SSH.
-		if v.xbMode && !k.must && s.Result == "in" && s.Level == 1 && v.held != nil {
+		// with the right secret is tried on it, as over SSH. So does the IOS XE file as it ships (L102): its console follows
+		// the default lists, and a console at level 1 with no way up is the answer that would change the file.
+		if (v.xbMode || v.conOff) && !k.must && s.Result == "in" && s.Level == 1 && v.held != nil {
 			o.Steps = append(o.Steps, v.probeEnable(consoleTyper(v.held), label+", `enable` with the right secret", breakglassPassword, false))
 		}
+		// L102, port49d stopped, break-glass at level 15 on the console: can it repair the router there? `configure terminal`,
+		// then `end`; nothing in the configuration is changed.
+		if v.conOff && !k.must && s.Result == "in" && s.Level == 15 && v.held != nil && strings.Contains(where, "port49d stopped") {
+			o.Steps = append(o.Steps, v.consoleConfigStep(label+", `configure terminal`"))
+		}
 	}
+}
+
+// consoleConfigStep types `configure terminal` and then `end` on the held console, where break-glass is logged in, and says
+// whether configuration mode opened: "in" when it did, "refused" when the router said no, "unknown" when no prompt came.
+func (v *l98Env) consoleConfigStep(label string) l98Step {
+	v.x.curID = label
+	s := l98Step{Label: label, Result: "unknown"}
+	var lo l96Obs
+	lo.Level, lo.Config = -1, "not_tried"
+	v.x.look(v.held, &lo)
+	switch lo.Config {
+	case "entered":
+		s.Result, s.Level, s.Note = "in", lo.Level, "configuration mode opened, and `end` left it"
+		if lo.Missing != "" {
+			s.Note = "configuration mode opened; no prompt came back after `end`"
+		}
+	case "refused":
+		s.Result, s.Note = "refused", "`configure terminal` gave no configuration mode"
+	}
+	return s
 }
 
 // probeSSH logs an account in over SSH and records the level it arrives at, then, with `enable`'s tries at level 1, a wrong

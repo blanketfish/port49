@@ -224,19 +224,23 @@ func TestL102FakeRouterPlaysCellS(t *testing.T) {
 		t.Errorf("%d open-console checks, want 6 (three stops, port49d up and stopped)", opens)
 	}
 	want := map[string]string{
-		"after the default login list, port49d up, break-glass over SSH, login":              "refused",
-		"after the default login list, port49d up, console, wrong password":                  "refused",
-		"after the default login list, port49d up, console, break-glass":                     "refused",
-		"after the default login list, port49d answering ERROR, console, break-glass":        "refused",
-		"after the default login list, port49d stopped, console, wrong password":             "refused",
-		"after the default login list, port49d stopped, console, break-glass":                "in at level 1",
-		"after the default exec list, port49d stopped, console, break-glass":                 "in at level 15",
-		"after the default exec list, port49d up, console, break-glass":                      "refused",
-		"after `commands 1` and `7`, port49d stopped, console, break-glass":                  "in at level 15",
-		"after `commands 1` and `7`, port49d answering ERROR, console, break-glass":          "refused",
-		"after the default exec list, port49d stopped, break-glass over SSH, login":          "in at level 15",
-		"after the default exec list, port49d up, port49 user over SSH, login":               "in at level 15",
-		"after the default login list, port49d answering ERROR, break-glass over SSH, login": "refused",
+		"after the default login list, port49d up, break-glass over SSH, login":       "refused",
+		"after the default login list, port49d up, console, wrong password":           "refused",
+		"after the default login list, port49d up, console, break-glass":              "refused",
+		"after the default login list, port49d answering ERROR, console, break-glass": "refused",
+		"after the default login list, port49d stopped, console, wrong password":      "refused",
+		"after the default login list, port49d stopped, console, break-glass":         "in at level 1",
+		"after the default exec list, port49d stopped, console, break-glass":          "in at level 15",
+		"after the default exec list, port49d up, console, break-glass":               "refused",
+		"after `commands 1` and `7`, port49d stopped, console, break-glass":           "in at level 15",
+		// A console at level 1 is asked for `enable`, and one at level 15 with port49d stopped for configuration mode.
+		"after the default login list, port49d stopped, console, break-glass, `enable` with the right secret": "in at level 15",
+		"after the default exec list, port49d stopped, console, break-glass, `configure terminal`":            "in at level 15, configuration mode opened",
+		"after `commands 1` and `7`, port49d stopped, console, break-glass, `configure terminal`":             "in at level 15, configuration mode opened",
+		"after `commands 1` and `7`, port49d answering ERROR, console, break-glass":                           "refused",
+		"after the default exec list, port49d stopped, break-glass over SSH, login":                           "in at level 15",
+		"after the default exec list, port49d up, port49 user over SSH, login":                                "in at level 15",
+		"after the default login list, port49d answering ERROR, break-glass over SSH, login":                  "refused",
 	}
 	for _, s := range o.Steps {
 		if w, ok := want[s.Label]; ok {
