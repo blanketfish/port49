@@ -1118,7 +1118,6 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 	}{
 		"tried port49d while it was stopped":       {2, false, "While port49d was stopped (2.0s, until it was listening again) the device sent 2 SYNs to its address (172.100.100.1), the last one 0.4s before port49d was back, and 1 SYN to the silent server (172.100.100.253)."},
 		"did not try port49d while it was stopped": {0, false, "While port49d was stopped (2.0s, until it was listening again) the device sent no SYN to its address (172.100.100.1) and 1 SYN to the silent server (172.100.100.253): it did not try port49d while it was stopped, so this cell does not show how soon a dead server is taken back."},
-		"with the option, counted from the line":   {1, true, "From the moment `deadtime 1` was taken until port49d was listening again (1.0s) the device sent 1 SYN to its address (172.100.100.1), the last one 0.5s before port49d was back, and no SYN to the silent server (172.100.100.253)."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x, _ := env(t, l103First)
@@ -1143,6 +1142,49 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			x.run()
 			if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, c.want) {
 				t.Errorf("H0: %+v", h0)
+			}
+		})
+	}
+	// With the NX-OS option the cell gives both counts, from the stop to the line and from the line to port49d's return, and
+	// its last sentence follows from them and from the refused tries. As measured on NX-OS 10.4: the line taken 0.5 s before
+	// port49d was back, no SYN to port49d after it, four to the silent server, and eight tries refused without a packet to
+	// port49d before the ninth got in.
+	for name, c := range map[string]struct {
+		before, dead int // SYNs to port49d between the stop and the line; tries the device refused by itself
+		want         string
+	}{
+		"tried before the line, then eight refusals": {3, 8, "at try 9. Before that 8 tries were refused, 8 of them without port49d being asked|" +
+			"While port49d was stopped (2.0s, until it was listening again) the device sent 3 SYNs to its address (172.100.100.1): 3 before `deadtime 1` was taken and none in the 0.5s after it, the last one 1.4s before port49d was back. It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
+			"So the device had tried port49d and got no answer, and the 8 tries refused without a packet to port49d are how long it went on keeping port49d for dead."},
+		"no try in the capture, and eight refusals": {0, 8, "While port49d was stopped (2.0s, until it was listening again) the device sent no SYN to its address (172.100.100.1), before or after `deadtime 1` was taken (0.5s before port49d was back). It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
+			"So the capture does not show the device trying port49d while it was stopped. The 8 tries refused without a packet to port49d still show that it was not asking port49d then; what made it stop asking is not shown."},
+		"no try in the capture, in at the first try": {0, 0, "before or after `deadtime 1` was taken (0.5s before port49d was back). It sent 4 SYNs to the silent server (172.100.100.253) in that time. " +
+			"So the device did not try port49d while it was stopped, and this cell does not show how soon a dead server is taken back."},
+		"tried before the line, in at the first try": {3, 0, "So the device had tried port49d and got no answer, and no try was refused without a packet to port49d: it took port49d back at once."},
+	} {
+		t.Run("the option: "+name, func(t *testing.T) {
+			x, d := env(t, l103First)
+			d.deadTries = c.dead
+			l := x.e.l
+			l.daemonBack = time.Now().Truncate(time.Millisecond)
+			l.daemonStopped = l.daemonBack.Add(-2 * time.Second)
+			x.deadtime, x.deadtimeShown, x.deadtimeAt = true, true, l.daemonBack.Add(-500*time.Millisecond)
+			x.flush = func() {
+				a := x.e.l.p.addr
+				var own []l103Packet
+				for i := 0; i < c.before; i++ {
+					own = append(own, l103Packet{a, l103Healthy, tcpSYN})
+				}
+				silent := []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Silent[0], tcpSYN}, {a, l103Silent[0], tcpSYN}, {a, l103Silent[0], tcpSYN}}
+				x.e.l.capAbs = l103Join(t, l103PcapAt(t, l.daemonBack.Add(-400*time.Millisecond), 50*time.Millisecond, silent),
+					l103PcapAt(t, l.daemonBack.Add(-1600*time.Millisecond), 100*time.Millisecond, own))
+			}
+			x.run()
+			h0 := l103Cell(t, x, "H0")
+			for _, part := range strings.Split(c.want, "|") {
+				if !strings.Contains(h0.observation, part) {
+					t.Errorf("H0 lacks %q:\n%s", part, h0.observation)
+				}
 			}
 		})
 	}

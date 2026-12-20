@@ -867,10 +867,13 @@ type l103Back struct {
 	Up     time.Time // when port49d was listening again; zero in a test of the harness
 	Order  []string  // the device's own server list, read back
 	Tries  []l103Try
-	// Down is when port49d was stopped for the load or, with the NX-OS option, when `deadtime 1` was taken; Option says
-	// which. Zero in a test of the harness that sets no time: the count then starts with the capture.
-	Down   time.Time
-	Option bool
+	// Down is when port49d was stopped for the load. Zero in a test of the harness that sets no time: the count then starts
+	// with the capture. With the NX-OS option, Line is when `deadtime 1` was taken, and AfterLine the device's SYNs to
+	// port49d's address from then until port49d was back.
+	Down      time.Time
+	Option    bool
+	Line      time.Time
+	AfterLine int
 	// Silent is the silent server's address. AskedSilent and AskedPort49d are the device's SYNs to it and to port49d's own
 	// address from Down until port49d was back, from the finished capture, and LastPort49d is when the last of those to
 	// port49d was sent. counted says they were taken.
@@ -907,6 +910,13 @@ func (b *l103Back) count(path, router string) error {
 	if err != nil {
 		return err
 	}
+	if b.Option {
+		after, err := l103Count(path, router, []string{l103Healthy}, b.Line, b.from())
+		if err != nil {
+			return err
+		}
+		b.AfterLine = after.RouterSYN
+	}
 	b.AskedSilent, b.AskedPort49d, b.LastPort49d, b.counted = silent.RouterSYN, own.RouterSYN, last, true
 	return nil
 }
@@ -925,7 +935,7 @@ func (x *l103Run) back() *l103Back {
 	l := x.e.l
 	b := &l103Back{Since: time.Now(), Loaded: x.loaded, Up: l.daemonBack, Down: l.daemonStopped, Order: x.order, Silent: l103SilentOf(x.state)[0]}
 	if x.deadtime {
-		b.Down, b.Option = x.deadtimeAt, true // before the line the device had no dead time to keep
+		b.Option, b.Line = true, x.deadtimeAt
 	}
 	x.backAt = b.Since
 	prompts := []string{l.hostName() + "#", l.hostName() + ">"}
@@ -1034,15 +1044,37 @@ func (b *l103Back) said() string {
 			return fmt.Sprintf("%d SYNs", n)
 		}
 		span := "Before port49d was listening again"
-		switch {
-		case b.Option:
-			span = fmt.Sprintf("From the moment `deadtime 1` was taken until port49d was listening again (%s)", l103Secs(b.from().Sub(b.Down)))
-		case !b.Down.IsZero():
+		if !b.Down.IsZero() {
 			span = fmt.Sprintf("While port49d was stopped (%s, until it was listening again)", l103Secs(b.from().Sub(b.Down)))
 		}
-		if b.AskedPort49d == 0 {
+		switch {
+		case b.Option:
+			// The option's cell gives both counts, before and after the line, and says what they and the refused tries show.
+			sinceLine := l103Secs(b.from().Sub(b.Line))
+			afterLine := "none"
+			if b.AfterLine > 0 {
+				afterLine = strconv.Itoa(b.AfterLine)
+			}
+			if b.AskedPort49d == 0 {
+				out += fmt.Sprintf(" %s the device sent no SYN to its address (%s), before or after `deadtime 1` was taken (%s before port49d was back).", span, l103Healthy, sinceLine)
+			} else {
+				out += fmt.Sprintf(" %s the device sent %s to its address (%s): %d before `deadtime 1` was taken and %s in the %s after it, the last one %s before port49d was back.",
+					span, syns(b.AskedPort49d), l103Healthy, b.AskedPort49d-b.AfterLine, afterLine, sinceLine, l103Secs(b.from().Sub(b.LastPort49d)))
+			}
+			out += fmt.Sprintf(" It sent %s to the silent server (%s) in that time.", syns(b.AskedSilent), b.Silent)
+			switch {
+			case b.AskedPort49d > 0 && unasked > 0:
+				out += fmt.Sprintf(" So the device had tried port49d and got no answer, and the %d tries refused without a packet to port49d are how long it went on keeping port49d for dead.", unasked)
+			case b.AskedPort49d > 0:
+				out += " So the device had tried port49d and got no answer, and no try was refused without a packet to port49d: it took port49d back at once."
+			case unasked > 0:
+				out += fmt.Sprintf(" So the capture does not show the device trying port49d while it was stopped. The %d tries refused without a packet to port49d still show that it was not asking port49d then; what made it stop asking is not shown.", unasked)
+			default:
+				out += " So the device did not try port49d while it was stopped, and this cell does not show how soon a dead server is taken back."
+			}
+		case b.AskedPort49d == 0:
 			out += fmt.Sprintf(" %s the device sent no SYN to its address (%s) and %s to the silent server (%s): it did not try port49d while it was stopped, so this cell does not show how soon a dead server is taken back.", span, l103Healthy, syns(b.AskedSilent), b.Silent)
-		} else {
+		default:
 			out += fmt.Sprintf(" %s the device sent %s to its address (%s), the last one %s before port49d was back, and %s to the silent server (%s).", span, syns(b.AskedPort49d), l103Healthy, l103Secs(b.from().Sub(b.LastPort49d)), syns(b.AskedSilent), b.Silent)
 		}
 	}
