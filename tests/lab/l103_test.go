@@ -1,0 +1,87 @@
+//go:build lab
+
+package lab
+
+import (
+	"os"
+	"strconv"
+	"testing"
+)
+
+// l103Set makes L100's harness L103's for one test: the file is rendered with the two silent addresses, the guard and the note
+// are L103's, and `end` and the console's password prompt are given as long as any other step.
+func l103Set(t *testing.T) {
+	t.Helper()
+	oldServers, oldEntry, oldEnd, oldUser := l100Servers, l100Entry, l100EndWait, l100ConUserWait
+	l100Servers, l100Entry, l100EndWait, l100ConUserWait = l103Silent, "L103", l103Wait, l103Wait
+	t.Cleanup(func() { l100Servers, l100Entry, l100EndWait, l100ConUserWait = oldServers, oldEntry, oldEnd, oldUser })
+}
+
+// TestL103Paste is the first paste on XRd when no port49d machine answers (spec section 15, L103): the shipped file onto a router
+// with no AAA, the pasting session after the commit, and break-glass over SSH and on the console. One deploy, one cell, about 15
+// minutes. It needs no sudo beyond the capture's and changes no firewall rule: the file's two servers are addresses nothing has.
+// Run by the lab owner: make lab-l103-paste.
+func TestL103Paste(t *testing.T) {
+	l103Set(t)
+	v := l100Start(t, "TestL103Paste")
+	if v.fam != "xr" {
+		t.Fatal("INVALID: TestL103Paste is XRd's (PORT49_LAB_PLATFORMS=xrd261)")
+	}
+	v.n.test = "L103Paste"
+	v.noteName = "L103-paste-cisco_xrd.md"
+	l := v.l
+	labsMu.Lock()
+	labs[l.p.name] = l
+	active = l
+	labsMu.Unlock()
+	l.once.Do(func() {})
+	defer v.closePaste()
+	stopCap := l.capture(t, "L103-paste-"+l.p.sel)
+	v.n.capture(l.evidencePath)
+	defer stopCap()
+	v.cellSilent()
+	proof := v.silentProof()
+	v.finishSilent()
+	v.finish()
+	if proof != nil {
+		t.Errorf("INVALID: %v; the note says so and its cell is NOT MEASURED", proof)
+	}
+}
+
+// TestL103 is one state of L103 on one platform (spec section 15): the shipped file with both of its servers silent
+// (PORT49_L103_STATE=both), or with the first silent and port49d second (first). One deploy, about 10 minutes after the boot. It
+// needs no sudo beyond the capture's, changes no firewall rule and sets no timeout. Run by the lab owner, both states in turn:
+// make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx.
+func TestL103(t *testing.T) {
+	state := os.Getenv("PORT49_L103_STATE")
+	if state != l103Both && state != l103First {
+		t.Fatalf("INVALID: PORT49_L103_STATE is %q; it is `both` (both servers silent) or `first` (the first silent, port49d second)", state)
+	}
+	if os.Getenv("PORT49_L88_TLS") != "" || os.Getenv("PORT49_L88_XR_VRF") != "" || os.Getenv("PORT49_L88_CELLS") != "" {
+		t.Fatal("INVALID: L103 is plain TCP in the default VRF, whole (unset PORT49_L88_TLS, PORT49_L88_XR_VRF and PORT49_L88_CELLS)")
+	}
+	var chosen []platform
+	for _, p := range l88Start(t, "TestL103 pid "+strconv.Itoa(os.Getpid())) {
+		if l103Runs[p.name] {
+			chosen = append(chosen, p)
+		}
+	}
+	if len(chosen) != 1 {
+		t.Fatalf("INVALID: TestL103 runs one image at a time; the selection names %d of the images it can run (PORT49_LAB_PLATFORMS=xrd261, iosxe, eos, nxos or vsrx)", len(chosen))
+	}
+	p := chosen[0]
+	t.Run(p.name, func(t *testing.T) {
+		l := labFor(t, p)
+		l.guardClosed(t, "L103")
+		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state), noDebug: true, noFacts: true,
+			servers: l103ServersOf(state), clear: l103Clear, cells: func(e *l88Env) {
+				stopCap := e.l.capture(e.t, "L103-"+state)
+				e.n.capture(e.l.evidencePath)
+				defer stopCap()
+				x := &l103Run{e: e, state: state, login: func() (string, string) { return e.l.nextLogin(e.t) }, flush: func() { e.l.flushCapture(e.t) }}
+				for _, problem := range x.run() {
+					e.t.Errorf("%s; the note says so", e.n.mask(problem))
+				}
+			}})
+	})
+}

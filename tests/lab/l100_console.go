@@ -176,6 +176,10 @@ var l100ConWake = 3 * time.Second
 // l100ConQuiet is how long what the console printed must stand still before its end is believed.
 var l100ConQuiet = 400 * time.Millisecond
 
+// l100ConUserWait is how long the console is given to ask for the password after the name. L103 gives it longer: XR may ask a
+// server before it asks for the password.
+var l100ConUserWait = 30 * time.Second
+
 // conWait waits until the console stands at one of the wanted kinds (any kind when none is given) and has been still for
 // l100ConQuiet; it returns the kind, and the text since from.
 func (v *l100Env) conWait(c *cliConn, from int, within time.Duration, want ...string) (kind, tail string) {
@@ -259,17 +263,23 @@ func (v *l100Env) conLogin() (c *cliConn, outcome, said string, recs []string) {
 	mark := v.l.mark()
 	from = len(c.transcript())
 	user, pass := v.conCreds()
+	v.conUserWait, v.conPassWait = 0, 0
+	t0 := time.Now()
 	if c.send(user) != nil {
 		return c, "prompt_timeout", "the console was closed", nil
 	}
-	if k, _ := v.conWait(c, from, 30*time.Second, "password"); k != "password" {
+	k, _ := v.conWait(c, from, l100ConUserWait, "password")
+	v.conUserWait = max(time.Since(t0)-l100ConQuiet, 0)
+	if k != "password" {
 		return c, "prompt_timeout", v.l100KnownWords(v.words(c, from), k), nil
 	}
 	from = len(c.transcript())
 	if c.send(pass) != nil {
 		return c, "prompt_timeout", "the console was closed", nil
 	}
+	t0 = time.Now()
 	kind, tail := v.conWait(c, from, 90*time.Second, "prompt", "config", "username", "return")
+	v.conPassWait = max(time.Since(t0)-l100ConQuiet, 0)
 	said = v.l100KnownWords(tail, kind)
 	switch {
 	case kind == "prompt" || kind == "config":
@@ -326,7 +336,8 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 	for {
 		c, outcome, said, recs := v.conLogin()
 		o.Steps = append(o.Steps, v.conBeforeStep(label))
-		st := l100Step{Label: label + ": " + v.conWho() + " on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused"}
+		st := l100Step{Label: label + ": " + v.conWho() + " on the console", Said: outcome + ": " + said, Records: recs, Answered: outcome == "session" || outcome == "refused",
+			Took: v.conUserWait + v.conPassWait}
 		hasRecord := false
 		for _, r := range recs {
 			if v.conWantRec != "" {

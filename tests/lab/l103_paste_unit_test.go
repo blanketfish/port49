@@ -1,0 +1,273 @@
+//go:build lab
+
+package lab
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/tests/lab/labpcap"
+)
+
+// l103FakeEnv is L103's environment on a fake XR router whose servers never answer: the file is rendered with the two silent
+// addresses, as TestL103 renders it, and a connection from the lab host to either gets no answer.
+func l103FakeEnv(t *testing.T) (*l100Env, *fakeXR) {
+	t.Helper()
+	l103Set(t)
+	oldDial, oldWait := l103Dial, l103Wait
+	l103Dial = func(string) error { return syscall.EHOSTUNREACH }
+	l103Wait = 5 * time.Second
+	t.Cleanup(func() { l103Dial, l103Wait = oldDial, oldWait })
+	v, r := fakeXREnv(t)
+	withFakeConsole(t, v, r)
+	r.silent, r.silentWait = true, 300*time.Millisecond
+	return v, r
+}
+
+// l103Packet is one TCP packet of an Ethernet savefile.
+type l103Packet struct {
+	src, dst string
+	flags    byte
+}
+
+// l103Pcap writes pkts as tcpdump would, port 49 on the server's side of each.
+func l103Pcap(t *testing.T, pkts []l103Packet) string {
+	t.Helper()
+	return l103PcapAt(t, time.Unix(1_700_000_000, 0), pkts)
+}
+
+// l103PcapAt is l103Pcap with the first packet stamped at and each next one a second later.
+func l103PcapAt(t *testing.T, at time.Time, pkts []l103Packet) string {
+	t.Helper()
+	var b bytes.Buffer
+	hdr := make([]byte, 24)
+	binary.LittleEndian.PutUint32(hdr[0:], 0xa1b2c3d4)
+	binary.LittleEndian.PutUint16(hdr[4:], 2)
+	binary.LittleEndian.PutUint16(hdr[6:], 4)
+	binary.LittleEndian.PutUint32(hdr[16:], 262144)
+	binary.LittleEndian.PutUint32(hdr[20:], uint32(labpcap.LinkEthernet))
+	b.Write(hdr)
+	for i, p := range pkts {
+		pkt := make([]byte, 14+20+20)
+		binary.BigEndian.PutUint16(pkt[12:], 0x0800)
+		ip := pkt[14:]
+		ip[0] = 0x45
+		binary.BigEndian.PutUint16(ip[2:], 40)
+		ip[8], ip[9] = 64, 6
+		copy(ip[12:16], net.ParseIP(p.src).To4())
+		copy(ip[16:20], net.ParseIP(p.dst).To4())
+		tcp := ip[20:]
+		binary.BigEndian.PutUint16(tcp[0:], 40000)
+		binary.BigEndian.PutUint16(tcp[2:], 49)
+		tcp[12], tcp[13] = 5<<4, p.flags
+		rec := make([]byte, 16)
+		binary.LittleEndian.PutUint32(rec[0:], uint32(at.Unix()+int64(i)))
+		binary.LittleEndian.PutUint32(rec[8:], uint32(len(pkt)))
+		binary.LittleEndian.PutUint32(rec[12:], uint32(len(pkt)))
+		b.Write(rec)
+		b.Write(pkt)
+	}
+	path := filepath.Join(t.TempDir(), "l103.pcap")
+	if err := os.WriteFile(path, b.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The cell pastes the file with the two silent addresses as its servers, and times a login and each command over SSH and on the
+// console.
+func TestL103TheCellTimesBreakGlassOnAFakeXR(t *testing.T) {
+	v, r := l103FakeEnv(t)
+	file := strings.Join(v.lines, "\n")
+	for _, a := range l103Silent {
+		if !strings.Contains(file, "tacacs-server host "+a+" ") || !strings.Contains(file, " server "+a) {
+			t.Errorf("the file does not name %s as a server:\n%s", a, v.n.mask(file))
+		}
+	}
+	for _, a := range l88Servers {
+		if strings.Contains(file, "host "+a+" ") {
+			t.Errorf("the file still names %s, where port49d or the lab host answers", a)
+		}
+	}
+	if v.n.id != "L103" {
+		t.Errorf("the note is %s's, not L103's", v.n.id)
+	}
+	v.cellSilent()
+	o := v.cell100("N")
+	if o == nil || o.Missing != "" {
+		t.Fatalf("the cell did not run: %+v", o)
+	}
+	if !r.aaaLogin() || !r.cmdAuth() {
+		t.Fatalf("the router's config does not hold the file: %v", r.running)
+	}
+	slow := func(label string, n int) {
+		t.Helper()
+		got := 0
+		for _, s := range o.Steps {
+			if s.Label != label {
+				continue
+			}
+			got++
+			if !s.Answered || s.Took < r.silentWait {
+				t.Errorf("%s (`%s`): answered %v after %s, want an answer after at least %s", label, s.Cmd, s.Answered, s.Took, r.silentWait)
+			}
+		}
+		if got != n {
+			t.Errorf("%d steps named %q, want %d", got, label, n)
+		}
+	}
+	slow("the pasting session after the commit", 1)
+	slow("SSH: break-glass login", 1)
+	slow("SSH: show version", 3)
+	slow("SSH: configure", 1)
+	slow("SSH: commit", 1)
+	slow("console: break-glass on the console", 1)
+	slow("console: on the console", 6) // three show version, configure, the harmless line, commit
+	if s := v.stepNamed(o, "before the paste, no AAA"); s == nil || !s.Answered {
+		t.Errorf("no command was timed before the paste: %+v", s)
+	}
+	if !slicesContain(r.running, l103Harmless+" ssh") || !slicesContain(r.running, l103Harmless+" console") {
+		t.Errorf("the harmless lines were not committed over SSH and on the console: %v", r.running)
+	}
+	wantFacts(t, o, "the commit of the file was accepted", "over SSH break-glass logged in after", "on the console break-glass: session",
+		"port49 recorded nothing from the router", "before the paste a connection from the lab host to 172.100.100.253 port 49",
+		"after the cell a connection from the lab host to 172.100.100.254 port 49")
+	if ev := l100Evidence(*o); !strings.Contains(ev, "SSH: show version (`show version`)") || !strings.Contains(ev, "[took ") {
+		t.Errorf("the evidence does not show the times: %s", ev)
+	}
+}
+
+func slicesContain(lines []string, want string) bool {
+	for _, ln := range lines {
+		if strings.TrimSpace(ln) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// An address something answers on is no silent server: the cell stops before it pastes anything.
+func TestL103AnAddressInUseStopsTheCellBeforeThePaste(t *testing.T) {
+	for name, dial := range map[string]error{"accepted": nil, "refused": syscall.ECONNREFUSED} {
+		t.Run(name, func(t *testing.T) {
+			v, r := l103FakeEnv(t)
+			l103Dial = func(addr string) error {
+				if addr == l103Silent[1] {
+					return dial
+				}
+				return syscall.EHOSTUNREACH
+			}
+			v.cellSilent()
+			o := v.cell100("N")
+			if o == nil || !strings.HasPrefix(o.Missing, "server_address_in_use: "+l103Silent[1]) {
+				t.Fatalf("the cell ran, or said something else: %+v", o)
+			}
+			if len(r.running) != 0 || len(o.Lines) != 0 {
+				t.Errorf("lines were pasted: %v", r.running)
+			}
+		})
+	}
+}
+
+// What a connection to a silent address may end as: no route (ARP unanswered) or a timeout. Anything else is an answer or unknown.
+func TestL103UnansweredReadsTheDialError(t *testing.T) {
+	old := l103Dial
+	t.Cleanup(func() { l103Dial = old })
+	for _, c := range []struct {
+		err  error
+		want string
+		bad  bool
+	}{
+		{syscall.EHOSTUNREACH, "no route to host", false},
+		{&net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}, "no answer within", false},
+		{nil, "", true},
+		{syscall.ECONNREFUSED, "", true},
+		{errors.New("network is down"), "", true},
+	} {
+		l103Dial = func(string) error { return c.err }
+		how, err := l103Unanswered("172.100.100.253")
+		if (err != nil) != c.bad || !strings.Contains(how, c.want) {
+			t.Errorf("%v: got %q, %v", c.err, how, err)
+		}
+	}
+}
+
+// The count reads addresses and flags only: packets from a server address, and the router's packets to one.
+func TestL103CountsPacketsByAddress(t *testing.T) {
+	router := "172.100.100.61"
+	path := l103Pcap(t, []l103Packet{
+		{router, l103Silent[0], tcpSYN}, {router, l103Silent[0], tcpSYN}, {router, l103Silent[1], tcpSYN},
+		{"172.100.100.1", l103Silent[0], tcpSYN}, // the lab host's own check, not the router's
+		{router, "172.100.100.1", tcpSYN}, {"127.0.0.1", "127.0.0.1", tcpSYN},
+	})
+	got, err := l103Count(path, router, l103Silent, time.Time{}, time.Time{})
+	if err != nil || got != (l103Counts{Total: 6, From: 0, RouterTo: 3, RouterSYN: 3, OtherTo: 1}) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	path = l103Pcap(t, []l103Packet{{router, l103Silent[1], tcpSYN}, {l103Silent[1], router, tcpRST | tcpACK}})
+	got, err = l103Count(path, router, l103Silent, time.Time{}, time.Time{})
+	if err != nil || got.From != 1 {
+		t.Errorf("a packet from a server address was not counted: %+v, %v", got, err)
+	}
+	// A window keeps only the packets taken inside it: the fake capture stamps one packet a second from 1700000000.
+	at := time.Unix(1_700_000_000, 0)
+	path = l103Pcap(t, []l103Packet{{router, l103Silent[0], tcpSYN}, {router, l103Silent[0], tcpSYN}, {router, l103Silent[0], tcpSYN}})
+	if got, err = l103Count(path, router, l103Silent, at.Add(500*time.Millisecond), at.Add(1500*time.Millisecond)); err != nil || got.RouterSYN != 1 {
+		t.Errorf("the window kept %+v, %v; want the one SYN inside it", got, err)
+	}
+	if _, err := l103Count(filepath.Join(t.TempDir(), "none.pcap"), router, l103Silent, time.Time{}, time.Time{}); err == nil {
+		t.Error("a capture that is not there was counted")
+	}
+}
+
+// A packet from a server address means something answered: the cell is not measured and the run is told so.
+func TestL103APacketFromAServerAddressUnmeasuresTheCell(t *testing.T) {
+	v, _ := l103FakeEnv(t)
+	v.cellSilent()
+	v.flushCap = func() bool { return true }
+	v.l.capAbs = l103Pcap(t, []l103Packet{{v.addr, l103Silent[0], tcpSYN}, {l103Silent[0], v.addr, tcpSYN | tcpACK}})
+	if err := v.silentProof(); err == nil {
+		t.Fatal("a capture with an answer from a server address was taken as proof")
+	}
+	if o := v.cell100("N"); o == nil || !strings.HasPrefix(o.Missing, "a_server_address_answered") {
+		t.Errorf("the cell still counts: %+v", o)
+	}
+}
+
+// With no packet from either address the proof holds, and the note says what the capture held.
+func TestL103NoPacketFromAServerAddressIsTheProof(t *testing.T) {
+	v, _ := l103FakeEnv(t)
+	v.cellSilent()
+	flushed := 0
+	v.flushCap = func() bool { flushed++; return true }
+	v.l.capAbs = l103Pcap(t, []l103Packet{{v.addr, l103Silent[0], tcpSYN}, {v.addr, l103Silent[1], tcpSYN}})
+	if err := v.silentProof(); err != nil || flushed != 1 {
+		t.Fatalf("the proof failed: %v (flushed %d times)", err, flushed)
+	}
+	if o := v.cell100("N"); o == nil || o.Missing != "" {
+		t.Fatalf("the cell does not count: %+v", o)
+	}
+	v.finishSilent()
+	out, err := v.n.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"# L103:", "L103's first paste on IOS XR", "no packet came from 172.100.100.253 or 172.100.100.254", "2 packets to them, 2 of them SYNs", "| N | OBSERVED |", "[took "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the note lacks %q:\n%s", want, out)
+		}
+	}
+	// A capture that cannot be read is no proof.
+	v.l.capAbs = filepath.Join(t.TempDir(), "gone.pcap")
+	if err := v.silentProof(); err == nil {
+		t.Error("a capture that cannot be read was taken as proof")
+	}
+}

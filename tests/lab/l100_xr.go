@@ -55,6 +55,15 @@ var (
 	l100HelpQuiet = 1500 * time.Millisecond
 	// l100OneWrite is how long the file in one write is given, as L98 gives cell F.
 	l100OneWrite = 5 * time.Minute
+	// l100EndWait is how long `end` is given. L103 gives it longer: with no server answering, XR waits for each before it answers.
+	l100EndWait = 30 * time.Second
+)
+
+// l100Servers are the two server addresses the shipped file is rendered with, and l100Entry the register entry the run writes
+// (its guard and its note's title). L103 sets both: its servers are two addresses nothing has.
+var (
+	l100Servers = l88Servers
+	l100Entry   = "L100"
 )
 
 // l100Step is one command the harness typed and what came of it.
@@ -66,6 +75,9 @@ type l100Step struct {
 	Records []string
 	// Answered is false when the device said nothing before the wait ended, or the session was closed.
 	Answered bool
+	// Took is from the line typed to the prompt that followed it (read every 100 ms), or from a login's start to its prompt. A
+	// cell's evidence shows it only when the cell is timed.
+	Took time.Duration
 }
 
 // l100Obs is one cell.
@@ -78,6 +90,7 @@ type l100Obs struct {
 	Facts     []string
 	Missing   string
 	OK        bool  // C and NX-OS C: the control passed
+	Timed     bool  // the evidence shows how long each step took (L103)
 	off       int64 // the decision log's size when the cell began
 }
 
@@ -97,6 +110,9 @@ type l100Env struct {
 	shownConsole map[string]bool
 	// conUser and conPass, when set, are who logs in on the console in place of break-glass.
 	conUser, conPass string
+	// conUserWait and conPassWait are how long the last conLogin waited after the name for the password prompt, and after the
+	// password for what came next, each less the stillness conWait asks for.
+	conUserWait, conPassWait time.Duration
 	// conBefore is what the console showed before the login of the last conLogin; conWalked whether it had to end a session first.
 	conBefore string
 	conWalked bool
@@ -146,10 +162,10 @@ func newL100(e *l88Env) *l100Env {
 	v.classify = l100Classify(fam)
 	ref := l88Refs[e.l.p.name]
 	var err error
-	if v.lines, err = deviceaaa.Render(ref, l100Transport(), l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
+	if v.lines, err = deviceaaa.Render(ref, l100Transport(), l88Values(e.l.p, l100Servers), labKeyDefault); err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file: %v", err)
 	}
-	if v.dRaw, err = deviceaaa.RenderKeepingComments(ref, l100Transport(), l88Values(e.l.p, l88Servers), labKeyDefault); err != nil {
+	if v.dRaw, err = deviceaaa.RenderKeepingComments(ref, l100Transport(), l88Values(e.l.p, l100Servers), labKeyDefault); err != nil {
 		e.t.Fatalf("INVALID: rendering the shipped file with its comments: %v", err)
 	}
 	dir, err := labPrivateSub("l100")
@@ -165,7 +181,7 @@ func newL100(e *l88Env) *l100Env {
 	}
 	e.l.cfgOverride = v.cfgPath
 	v.x = newL96Env(e)
-	v.x.curID = "L100"
+	v.x.curID = l100Entry
 	v.keepGuard = l100KeepGuard
 	addRunSecret(breakglassPassword)
 	return &l100Env{l98Env: v, fam: fam}
@@ -202,8 +218,9 @@ func (v *l100Env) say(c *cliConn, o *l100Obs, label, cmd string, within time.Dur
 		o.Steps = append(o.Steps, st)
 		return st
 	}
+	t0 := time.Now()
 	said, prompt, ok := v.waitPrompt(c, from, within)
-	st.Answered, st.Prompt = ok, prompt
+	st.Answered, st.Prompt, st.Took = ok, prompt, time.Since(t0)
 	if ok {
 		st.Said = said
 	} else {
@@ -309,7 +326,8 @@ func (v *l100Env) xrEnd(c *cliConn, o *l100Obs) bool {
 		o.Steps = append(o.Steps, st)
 		return false
 	}
-	deadline := time.Now().Add(30 * time.Second)
+	t0 := time.Now()
+	deadline := t0.Add(l100EndWait)
 	for time.Now().Before(deadline) {
 		seg := c.transcript()[from:]
 		if strings.Contains(seg, "yes/no/cancel") || strings.Contains(seg, "(yes/no") {
@@ -321,7 +339,7 @@ func (v *l100Env) xrEnd(c *cliConn, o *l100Obs) bool {
 			return !strings.Contains(l96LastLine(c.transcript()), "(config")
 		}
 		if said, prompt, ok := v.waitPrompt(c, from, 100*time.Millisecond); ok {
-			st.Said, st.Prompt, st.Answered = said, prompt, true
+			st.Said, st.Prompt, st.Answered, st.Took = said, prompt, true, time.Since(t0)
 			if o.Port49d != "stopped" {
 				time.Sleep(l98Settle)
 				st.Records = v.l100Records(off)
@@ -334,7 +352,7 @@ func (v *l100Env) xrEnd(c *cliConn, o *l100Obs) bool {
 			return true
 		}
 	}
-	st.Said = "no prompt within 30s"
+	st.Said = "no prompt within " + l100EndWait.String()
 	o.Steps = append(o.Steps, st)
 	return false
 }
@@ -677,6 +695,9 @@ func l100Evidence(o l100Obs) string {
 		}
 		if len(s.Records) > 0 {
 			p += " [port49: " + strings.Join(s.Records, ", ") + "]"
+		}
+		if o.Timed && s.Took > 0 {
+			p += fmt.Sprintf(" [took %.1fs]", s.Took.Seconds())
 		}
 		parts = append(parts, p)
 	}

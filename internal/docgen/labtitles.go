@@ -110,4 +110,5 @@ var labTitles = map[string]string{
 	"L100": "The first paste on IOS XR and NX-OS",
 	"L101": "Moving Junos devices to a newer platform set",
 	"L102": "The IOS XE file with its console lines off",
+	"L103": "Servers that give no answer at all",
 }

@@ -29,7 +29,7 @@ func l100Prepare(t *testing.T, chosen platform) *l100Env {
 	p := chosen
 	p.topo = "topologies/l100-" + p.sel + ".clab.yml"
 	l := &lab{p: p, noTACACSGate: true}
-	l.guardClosed(t, "L100")
+	l.guardClosed(t, l100Entry)
 	pw, err := l73NewRootPassword()
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func l100Prepare(t *testing.T, chosen platform) *l100Env {
 	}
 	e := &l88Env{t: t, l: l, pw: pw, hash: hash}
 	e.n = newL88Note(p, l100Transport(), pw, hash)
-	e.n.id, e.noteName = "L100", l100Notes[p.sel]
+	e.n.id, e.noteName = l100Entry, l100Notes[p.sel]
 	return newL100(e)
 }
 

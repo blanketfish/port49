@@ -87,6 +87,13 @@ type l88Variant struct {
 	// noDebug leaves the device's debug off: L93 grades on the SSH answer, and XR's session debug cannot show
 	// another session's login.
 	noDebug bool
+	// servers, when set, are the two server addresses the reference is rendered with in place of l88Servers, and the bridge is
+	// given no second address. clear, when set, is the lines that take the lab startup config's own servers off first, on every
+	// platform (l88Clear's when nil). noFacts leaves out the break-glass sessions that read the device's own facts. L103 sets all
+	// three: its servers do not answer, so every extra session waits for them.
+	servers []string
+	clear   func(platform) []string
+	noFacts bool
 }
 
 func l88RunAs(t *testing.T, l *lab, v l88Variant) {
@@ -108,8 +115,24 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	}
 	e.n = newL88Note(l.p, transport, pw, hash)
 	e.n.id, e.noteName = v.id, v.noteName
+	servers := l88Servers
+	if v.servers != nil {
+		servers = v.servers
+	}
+	clear := l88Clear
+	if v.clear != nil {
+		clear = v.clear
+	}
+	if l88Junos(l.p) && v.clear != nil {
+		if lines := clear(l.p); len(lines) > 0 {
+			e.must("clearing the lab's own server lines", l88Admin(l, func(c *cliConn) error {
+				_, err := junosConfigure(c, lines...)
+				return err
+			}))
+		}
+	}
 	if !l88Junos(l.p) && l.p.name != "nokia_srlinux" {
-		if lines := l88Clear(l.p); len(lines) > 0 {
+		if lines := clear(l.p); len(lines) > 0 {
 			e.must("clearing the lab's own server lines", l88Admin(l, func(c *cliConn) error {
 				_, err := l73CiscoRun(c, l88WithCommit(l.p, l73Lines(lines...)), nil, true, l73ExtraMarks(l88Family(l.p))...)
 				if err != nil {
@@ -119,7 +142,9 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 			}))
 		}
 	}
-	e.addSecondAddress()
+	if v.servers == nil {
+		e.addSecondAddress()
+	}
 	undoVRF := func() {}
 	if l.p.name == "nokia_srlinux" {
 		e.srFacts()
@@ -221,14 +246,21 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	if e.tls {
 		e.enrolTLS()
 	}
-	e.must("applying the reference", l88Apply(l, transport))
+	e.must("applying the reference", l88ApplyServers(l, transport, servers))
 	shown := transport
 	if l.p.name == "nokia_srlinux" {
 		shown = "tcp, then tls-profile and port 300 added by the harness"
 	}
-	e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
-		strings.Join(l88Servers, ", ") + "; the second is an address on the bridge where nothing listens")
-	e.deviceFacts()
+	if v.servers != nil {
+		e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
+			strings.Join(servers, ", ") + ", in that order; the lab startup config's own server lines were taken off first")
+	} else {
+		e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
+			strings.Join(l88Servers, ", ") + "; the second is an address on the bridge where nothing listens")
+	}
+	if !v.noFacts {
+		e.deviceFacts()
+	}
 	if !v.noDebug {
 		e.debugOn()
 	}
