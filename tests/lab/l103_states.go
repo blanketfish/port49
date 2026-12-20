@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -225,6 +226,8 @@ type l103Run struct {
 	// file; orderErr is why it could not be read.
 	order    []string
 	orderErr string
+	// show, in a test of the harness, stands in for the device's answer to the read-back.
+	show func(c *cliConn) (string, error)
 }
 
 // session logs user in over SSH, takes paging off, types `show version` three times and, with config, enters configuration
@@ -345,7 +348,7 @@ func l103FastSaid(p platform, s l103Sess, least time.Duration) string {
 	case !s.fastCommands(least):
 		return ""
 	case l88Junos(p):
-		return "Its commands were faster than a timeout: Junos decides about a command by its own classes and asks no server for it (decision 21; tests/lab/results/L41-juniper_vsrx.md). "
+		return "Its commands were faster than a timeout: Junos decides about a command by its own classes and asks no server whether a command is allowed (decision 21; tests/lab/results/L41-juniper_vsrx.md). "
 	}
 	return "Its commands were faster than a timeout: after the login the device did not wait for a silent server for each of them. "
 }
@@ -542,26 +545,37 @@ func l103ListOrder(p platform, shown string) ([]string, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("no server of the port49 list was found in what the device printed")
+		return nil, errors.New(l103NoServerShown)
 	}
 	return out, nil
 }
+
+// The two reasons a server list was not read back. They are fixed sentences: a read that stops early comes back with what the
+// device printed so far, and a running configuration holds key lines, so nothing of the device's goes into the reason.
+const (
+	l103NoReadBack    = "the device's answer to the read of its configuration did not end at a prompt"
+	l103NoServerShown = "no server of the port49 list was found in what the device printed"
+)
 
 // readOrder reads the device's own server list back, over the session that loaded the file.
 func (x *l103Run) readOrder(c *cliConn) error {
 	p := x.e.l.p
 	var shown string
 	var err error
-	if l88Junos(p) {
+	if x.state != l103First {
+		return nil // only the state with one silent server uses the order
+	}
+	if x.show != nil {
+		shown, err = x.show(c)
+	} else if l88Junos(p) {
 		shown, err = junosShow(c, "show configuration system tacplus-server | display set")
 	} else {
 		shown, err = c.sendExpect("show running-config", 120*time.Second, c.prompt)
 	}
-	if err == nil {
-		x.order, err = l103ListOrder(p, shown)
-	}
 	if err != nil {
-		x.orderErr = x.e.n.redact(l88Err(err))
+		x.orderErr = l103NoReadBack
+	} else if x.order, err = l103ListOrder(p, shown); err != nil {
+		x.orderErr = l103NoServerShown
 	}
 	return nil // a list that cannot be read makes a result uncounted later; it does not stop the run
 }
@@ -591,7 +605,7 @@ func (x *l103Run) remembers(silent []string, started time.Time) (said string, mi
 	if len(missing) > 0 {
 		return "", missing
 	}
-	return fmt.Sprintf("The device sent no SYN to the silent address during the sessions: it remembers the dead server and skips it. Shown by three things: before the first login it sent %d SYNs to %s and none was answered, the last one %s before the first login; its own server list, read back from the device after the file was loaded, has that address first (%s); and port49 recorded each session.",
+	return fmt.Sprintf("The device sent no SYN to the silent address during the sessions: it did not ask the dead server in these sessions. That reads as a device that remembers a dead server and skips it; how long it goes on skipping is not measured. Shown by three things: before the first login it sent %d SYNs to %s and none was answered, the last one %s before the first login; its own server list, read back from the device after the file was loaded, has that address first (%s); and port49 recorded each session.",
 		n, silent[0], l103Secs(started.Sub(last)), strings.Join(x.order, ", ")), nil
 }
 
@@ -766,7 +780,7 @@ func (x *l103Run) run() (problems []string) {
 		if during.RouterSYN == 0 && remembered == "" {
 			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
 			if len(missing) > 0 {
-				unmeasured += ". It does not count as a device that remembers the dead server either: " + strings.Join(missing, "; ")
+				unmeasured += ". It does not count as a device that skips a dead server either: " + strings.Join(missing, "; ")
 			}
 			problems = append(problems, "INVALID: no SYN of the device's to "+both+" is in the capture while the sessions ran")
 		}
@@ -847,6 +861,6 @@ func (x *l103Run) run() (problems []string) {
 	}
 	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, with two exceptions: in `first`, H3 (break-glass must be refused while a healthy port49d is in the list); in `both`, a break-glass login that gets no session is a FAIL, since with every server silent that is a lockout.")
 	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login (the first session's from its login) to one second after its end, so a retry left over from the session before it is counted too.")
-	e.n.fact("Not covered: the first login right after a server stops answering (here the servers have been silent since the file was loaded, a minute or more before the first login), a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
+	e.n.fact("Not covered: the first login right after a server stops answering (here the servers have been silent since the file was loaded, a minute or more before the first login), a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, how long a device goes on skipping a server it found dead, and SR Linux.")
 	return problems
 }

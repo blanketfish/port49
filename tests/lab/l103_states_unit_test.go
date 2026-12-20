@@ -336,7 +336,7 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 	// The vSRX did this with both servers silent: logins of 6.3 s, commands of 0.1 s. The login is the proof; the cell says that
 	// the commands were fast, and on Junos why.
 	t.Run("a busy device whose login waited and whose commands were fast", func(t *testing.T) {
-		for sel, why := range map[string]string{"vsrx": "Junos decides about a command by its own classes and asks no server for it", "iosxe": "after the login the device did not wait for a silent server for each of them"} {
+		for sel, why := range map[string]string{"vsrx": "Junos decides about a command by its own classes and asks no server whether a command is allowed", "iosxe": "after the login the device did not wait for a silent server for each of them"} {
 			x, d := l103StateEnv(t, sel, l103Both)
 			d.fastCmds = true
 			x.quietly = func(time.Time, time.Time) (int, error) { return 12, nil }
@@ -701,7 +701,7 @@ func TestL103ADeviceThatSkipsTheDeadServer(t *testing.T) {
 		}
 		for id, verdict := range map[string]string{"H1": "OBSERVED", "H2": "OBSERVED", "H3": "PASS"} {
 			c := l103Cell(t, x, id)
-			if c.verdict != verdict || !strings.Contains(c.observation, "it remembers the dead server and skips it") ||
+			if c.verdict != verdict || !strings.Contains(c.observation, "reads as a device that remembers a dead server and skips it; how long it goes on skipping is not measured") ||
 				!strings.Contains(c.observation, "it sent 2 SYNs to 172.100.100.253 and none was answered, the last one 2.0s before the first login") ||
 				!strings.Contains(c.observation, "has that address first (172.100.100.253, 172.100.100.1)") {
 				t.Errorf("cell %s: %+v", id, c)
@@ -725,7 +725,7 @@ func TestL103ADeviceThatSkipsTheDeadServer(t *testing.T) {
 			x, d := env(t)
 			breakIt(x, d)
 			problems := x.run()
-			if len(problems) == 0 || l103Cell(t, x, "H1").verdict != "NOT MEASURED" || strings.Contains(l103Cell(t, x, "H1").observation, "it remembers the dead server") {
+			if len(problems) == 0 || l103Cell(t, x, "H1").verdict != "NOT MEASURED" || strings.Contains(l103Cell(t, x, "H1").observation, "remembers a dead server") {
 				t.Fatalf("problems: %v, H1 %+v", problems, l103Cell(t, x, "H1"))
 			}
 		})
@@ -766,5 +766,42 @@ func TestL103TimeoutOfEachPlatform(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(real, "tests", "lab", "results", note)); err != nil {
 			t.Errorf("a cited note is not there: %v", err)
 		}
+	}
+}
+
+// A read-back that stops before the prompt comes back with what the device printed so far, and a running configuration holds
+// key lines. None of it may reach the note: the reason is a fixed sentence.
+func TestL103AListThatCannotBeReadPutsNoDeviceTextInTheNote(t *testing.T) {
+	x, _ := l103StateEnv(t, "eos", l103First)
+	// The key line is put together here so that the leak check does not read this test as a configuration with a key in it.
+	printed := "tacacs-server host 172.100.100.253 " + "key" + " 7 0123456789\nsnmp-server community of_the_test ro\n --More-- "
+	x.show = func(*cliConn) (string, error) {
+		return printed, errors.New("no prompt within 2m0s; the device printed: " + printed)
+	}
+	if err := x.readOrder(nil); err != nil {
+		t.Fatalf("a list that cannot be read does not stop the run: %v", err)
+	}
+	if x.orderErr != l103NoReadBack {
+		t.Errorf("the reason is %q, want the fixed sentence %q", x.orderErr, l103NoReadBack)
+	}
+	for _, device := range []string{"key 7", "0123456789", "community", "of_the_test", "More"} {
+		if strings.Contains(x.orderErr, device) {
+			t.Errorf("the reason holds the device's text %q", device)
+		}
+	}
+	// A list that was printed whole but names no server is its own fixed sentence, with nothing of the device's in it either.
+	x.orderErr = ""
+	x.show = func(*cliConn) (string, error) { return "snmp-server community of_the_test ro\n", nil }
+	_ = x.readOrder(nil)
+	if x.orderErr == "" || strings.Contains(x.orderErr, "of_the_test") {
+		t.Errorf("the reason for a list with no server in it is %q", x.orderErr)
+	}
+	// With both servers silent nothing uses the order, so the device is not asked for it.
+	y, _ := l103StateEnv(t, "eos", l103Both)
+	asked := false
+	y.show = func(*cliConn) (string, error) { asked = true; return "", nil }
+	_ = y.readOrder(nil)
+	if asked || y.orderErr != "" {
+		t.Errorf("with both silent the list was read back (asked %v, reason %q)", asked, y.orderErr)
 	}
 }
