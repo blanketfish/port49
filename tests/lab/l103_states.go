@@ -376,16 +376,22 @@ func l103Records(recs []map[string]any) []string {
 	return out
 }
 
-// l103OneTimeout is the least a step takes that waited for a silent server: under the shortest timeout a shipped file or a
-// platform's default has (5 s).
+// l103OneTimeout is the least a step takes that waited for a silent server, a little under one timeout. The timeouts known
+// from the lab are 5 s: `timeout 5` in cisco_iosxe.cfg, and the default on NX-OS and EOS (the L4-error notes). The XR and Junos
+// files set none, and no note has their default: a default under 4 s there would make a busy device's sessions NOT MEASURED,
+// which says so and costs a rerun, not a false time.
 var l103OneTimeout = 4 * time.Second
 
-// waited is whether the session's own steps show that it asked a silent server: it logged in, and the login and every
-// `show version` took at least one timeout. A device that asks by itself all the time has SYNs in every window, so on such a
-// device this, and not the SYN count, is what shows the session's own asking.
+// waited is whether the session's own steps show that it asked a silent server. A device that asks by itself all the time has
+// SYNs in every window, so on such a device this, and not the SYN count, is what shows the session's own asking.
+//   - A session that logged in: the login and every `show version` took at least one timeout.
+//   - A login that was refused, or got no session: it took at least one timeout. There are no commands to ask about.
 func (s l103Sess) waited() bool {
-	if s.NoSession != "" || s.Login < l103OneTimeout {
+	if s.Login < l103OneTimeout {
 		return false
+	}
+	if s.NoSession != "" {
+		return true
 	}
 	n := 0
 	for _, st := range s.Steps {
@@ -589,8 +595,13 @@ func (x *l103Run) run() (problems []string) {
 			// The device asks a silent server by itself, so a SYN in a session's window is not proof that the session asked. Each
 			// session is then judged by its own steps (l103Sess.waited) or by port49's records.
 			busy = fmt.Sprintf("the device never went quiet: %d SYNs to a silent address in the %s before the first login", before.RouterSYN, l103Before)
-			syns, ports, _ := l103Opens(e.l.capAbs, p.addr, silent, started.Add(-time.Minute), started.Add(-time.Microsecond))
-			e.n.fact(fmt.Sprintf("What kept the device busy, from the capture's headers (times, ports and flags only): in the minute before the first login it sent %d SYNs to a silent address from %d different source ports. One port with many SYNs is one connection tried again; many ports are new connections, one after another, as a record sent again and again makes them.", syns, ports))
+			e.n.fact("The times of this run were taken while the device was also sending its own requests to the silent servers. A login or a command may have waited behind them, so a time here can be longer than the same step on a device that is doing nothing else, and two logins of one run can differ for that reason alone.")
+			syns, ports, err := l103Opens(e.l.capAbs, p.addr, silent, started.Add(-time.Minute), started.Add(-time.Microsecond))
+			if err != nil {
+				e.n.fact("What kept the device busy could not be counted from the capture: " + e.n.redact(l88Err(err)) + ".")
+			} else {
+				e.n.fact(fmt.Sprintf("What kept the device busy, from the capture's headers (times, ports and flags only): in the minute before the first login it sent %d SYNs to a silent address from %d different source ports. One port with many SYNs is one connection tried again; many ports are new connections, one after another, as a record sent again and again makes them.", syns, ports))
+			}
 		}
 		if during.RouterSYN == 0 {
 			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
@@ -622,8 +633,15 @@ func (x *l103Run) run() (problems []string) {
 			switch {
 			case ids[i] == "H3":
 				obs = busy + ". " + obs
+			case s.waited() && s.NoSession != "":
+				obs = fmt.Sprintf("%s. The login counts because it waited itself: it ended with no session after %s, at least one timeout (%s). %s", busy, l103Secs(s.Login), l103OneTimeout, obs)
 			case s.waited():
 				obs = fmt.Sprintf("%s. The session counts because its own steps waited: the login and every `show version` took at least %s, one timeout. %s", busy, l103OneTimeout, obs)
+			case s.NoSession != "" && !(x.state == l103First && len(s.Records) > 0):
+				notWaited = append(notWaited, i)
+				obs = fmt.Sprintf("%s, and the login ended with no session after %s, less than one timeout (%s), so nothing shows that this login asked a silent server itself. %s", busy, l103Secs(s.Login), l103OneTimeout, obs)
+			case s.NoSession != "":
+				obs = fmt.Sprintf("%s, and the login ended with no session after %s, less than one timeout (%s). It counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103Secs(s.Login), l103OneTimeout, s.RecFirst, s.RecLast, obs)
 			case x.state == l103First && s.has("redeem allow"):
 				obs = fmt.Sprintf("%s, and the session's own steps did not all take %s. The session counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103OneTimeout, s.RecFirst, s.RecLast, obs)
 			default:

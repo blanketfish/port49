@@ -26,6 +26,7 @@ type l103Device struct {
 	wait             time.Duration
 	refuseBreakglass bool
 	record           bool // port49 answers: it records a port49 user's login and commands
+	silentRefusal    bool // a refused break-glass login leaves no port49 record: the device refused by itself
 	redraw           bool
 	twoPart          bool // `show version` answers in two parts, a moment apart
 	trail            bool // a few milliseconds after the prompt the device prints one more line and the prompt again
@@ -52,7 +53,9 @@ func (d *l103Device) open(user, pw string) (*cliConn, error) {
 	time.Sleep(d.wait)
 	if user == breakglassUser {
 		if d.refuseBreakglass {
-			d.rec("redeem", "deny", "token_not_found", user)
+			if !d.silentRefusal {
+				d.rec("redeem", "deny", "token_not_found", user)
+			}
 			return nil, errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain")
 		}
 	} else if d.record {
@@ -340,6 +343,34 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		out, _ := x.e.n.render()
 		if !strings.Contains(out, "It never did: the device keeps asking by itself") {
 			t.Errorf("the note does not say that the device never went quiet:\n%s", out)
+		}
+	})
+	// A login that is refused has no commands; on a busy device it counts when the refusal itself took a timeout.
+	t.Run("a busy device that refuses the login after a wait", func(t *testing.T) {
+		x, d := l103StateEnv(t, "nxos", l103Both)
+		d.refuseBreakglass, d.silentRefusal = true, true
+		x.quietly = func(time.Time, time.Time) (int, error) { return 7, nil }
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		if c := l103Cell(t, x, "N1"); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "The login counts because it waited itself: it ended with no session after 0.3s") {
+			t.Errorf("cell N1: %+v", c)
+		}
+		out, _ := x.e.n.render()
+		if !strings.Contains(out, "were taken while the device was also sending its own requests to the silent servers") {
+			t.Errorf("the note does not say that the times were taken on a busy device:\n%s", out)
+		}
+	})
+	t.Run("a busy device that refuses the login at once", func(t *testing.T) {
+		x, d := l103StateEnv(t, "nxos", l103Both)
+		d.wait, d.refuseBreakglass, d.silentRefusal = 20*time.Millisecond, true, true
+		x.quietly = func(time.Time, time.Time) (int, error) { return 7, nil }
+		x.flush = func() { // the sessions are over in a moment: stamp the SYN inside them
+			x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(time.Millisecond), time.Millisecond, d.pkts)
+		}
+		problems := x.run()
+		if len(problems) != 2 || l103Cell(t, x, "N2").verdict != "NOT MEASURED" || !strings.Contains(l103Cell(t, x, "N2").observation, "the login ended with no session after 0.0s, less than one timeout") {
+			t.Fatalf("problems: %v, N2 %+v", problems, l103Cell(t, x, "N2"))
 		}
 	})
 	t.Run("a busy device with the first server silent and fast steps", func(t *testing.T) {
