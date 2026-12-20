@@ -112,8 +112,13 @@ var (
 	l103Version = regexp.MustCompile(`(?i)version|software`)
 )
 
-// l103Settle is how long port49's records are given after a session.
-var l103Settle = 3 * time.Second
+// l103Settle is how long port49's records are given after a session. l103Calm is how long the device is left alone before the
+// first login, and l103Before the time before that login in which the capture must hold no SYN to a silent address.
+var (
+	l103Settle = 3 * time.Second
+	l103Calm   = 60 * time.Second
+	l103Before = 15 * time.Second
+)
 
 // l103Body is what a command printed: its answer without the echo, the prompts and blank lines.
 func l103Body(tail, cmd string, prompts []string) string {
@@ -387,7 +392,6 @@ func (s l103Sess) evidence() string {
 func (x *l103Run) run() (problems []string) {
 	e, p := x.e, x.e.l.p
 	silent := l103SilentOf(x.state)
-	started := time.Now()
 	for _, a := range silent {
 		how, err := l103Unanswered(a)
 		if err != nil {
@@ -396,6 +400,9 @@ func (x *l103Run) run() (problems []string) {
 		}
 		e.n.fact(fmt.Sprintf("before the sessions a connection from the lab host to %s port 49: %s", a, how))
 	}
+	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). It is given time to
+	// stop before the first login, and the capture is then checked for the seconds before that login.
+	time.Sleep(l103Calm)
 	ids := []string{"N1", "N2"}
 	if x.state == l103First {
 		ids = []string{"H1", "H2", "H3"}
@@ -436,21 +443,34 @@ func (x *l103Run) run() (problems []string) {
 	default:
 		// What validates the run is what the device sent while the sessions ran: the capture starts right after the session that
 		// loaded the file, and that session's own retries are not the sessions' asking.
+		started := ended
+		if len(x.sess) > 0 {
+			started = x.sess[0].At // the first login's dial: nothing before it is a session's asking
+		}
 		during, _ := l103Count(e.l.capAbs, p.addr, silent, started, ended)
+		before, _ := l103Count(e.l.capAbs, p.addr, silent, started.Add(-l103Before), started.Add(-time.Microsecond))
 		var per []string
 		for _, a := range silent {
 			if n, err := l103Count(e.l.capAbs, p.addr, []string{a}, started, ended); err == nil {
 				per = append(per, fmt.Sprintf("%d to %s", n.RouterSYN, a))
 			}
 		}
-		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count). While the sessions ran the device sent %d packets there, %d of them SYNs: %s. A SYN sent again counts again, and a packet seen on two interfaces counts twice.",
-			all.Total, both, during.RouterTo, during.RouterSYN, strings.Join(per, ", ")))
+		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count). While the sessions ran the device sent %d packets there, %d of them SYNs: %s. A SYN sent again counts again, and a packet seen on two interfaces counts twice. \"While the sessions ran\" is from the first login's dial to the end of the last session. The test waited %s before the first login, and in the %s before it the device sent %d SYNs to a silent address.",
+			all.Total, both, during.RouterTo, during.RouterSYN, strings.Join(per, ", "), l103Calm, l103Before, before.RouterSYN))
+		if before.RouterSYN > 0 {
+			unmeasured = fmt.Sprintf("the device was still sending SYNs to a silent address in the %s before the first login (%d of them), left from the session that loaded the file, so the sessions' own asking cannot be told from it", l103Before, before.RouterSYN)
+			problems = append(problems, "INVALID: the device was still asking a silent server just before the first login")
+		}
 		if during.RouterSYN == 0 {
 			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
 			problems = append(problems, "INVALID: no SYN of the device's to "+both+" is in the capture while the sessions ran")
 		}
 		for i := range x.sess {
-			if n, err := l103Count(e.l.capAbs, p.addr, silent, x.sess[i].At.Add(-time.Second), x.sess[i].End.Add(time.Second)); err == nil {
+			from := x.sess[i].At.Add(-time.Second)
+			if i == 0 {
+				from = x.sess[i].At // nothing before the first login is counted for it
+			}
+			if n, err := l103Count(e.l.capAbs, p.addr, silent, from, x.sess[i].End.Add(time.Second)); err == nil {
 				x.sess[i].SYNs = n.RouterSYN
 			}
 		}
@@ -489,7 +509,7 @@ func (x *l103Run) run() (problems []string) {
 		what = "the file's first server is " + l103Silent[0] + ", silent, and its second is port49d (" + l103Healthy + "), healthy"
 	}
 	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, except H3 (break-glass must be refused while a healthy port49d is in the list).")
-	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login to one second after its end, so a retry left over from the session before it is counted too.")
+	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login (the first session's from its login) to one second after its end, so a retry left over from the session before it is counted too.")
 	e.n.fact("Not covered: a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
 	return problems
 }

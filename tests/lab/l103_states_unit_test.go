@@ -126,10 +126,13 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	}
 	p := rows[0]
 	l103NoDocker(t)
-	oldDial, oldWait, oldSettle, oldQuiet := l103Dial, l103Wait, l103Settle, l103Quiet
+	oldDial, oldWait, oldSettle, oldQuiet, oldCalm, oldBefore := l103Dial, l103Wait, l103Settle, l103Quiet, l103Calm, l103Before
 	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait, l103Settle, l103Quiet = 5*time.Second, 10*time.Millisecond, 60*time.Millisecond
-	t.Cleanup(func() { l103Dial, l103Wait, l103Settle, l103Quiet = oldDial, oldWait, oldSettle, oldQuiet })
+	l103Calm, l103Before = 400*time.Millisecond, 150*time.Millisecond
+	t.Cleanup(func() {
+		l103Dial, l103Wait, l103Settle, l103Quiet, l103Calm, l103Before = oldDial, oldWait, oldSettle, oldQuiet, oldCalm, oldBefore
+	})
 	l := &lab{p: p}
 	d := &l103Device{host: l.hostName(), junos: l88Junos(p), wait: 300 * time.Millisecond, log: filepath.Join(t.TempDir(), "decisions.jsonl")}
 	l.simSSH, l.logPath = d.open, d.log
@@ -278,15 +281,31 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 			t.Fatalf("problems: %v, H1 %+v", problems, l103Cell(t, x, "H1"))
 		}
 	})
-	t.Run("the only SYNs are from before the sessions", func(t *testing.T) {
-		// The session that loaded the file can still be retrying when the capture starts: its SYNs validate nothing.
+	t.Run("the only SYNs are from before the first login", func(t *testing.T) {
+		// The session that loaded the file can still be retrying when run starts: SYNs between then and the first login validate
+		// nothing. Here they stop well before the login.
 		x, _ := l103StateEnv(t, "nxos", l103Both)
+		began := time.Now()
 		x.flush = func() {
-			x.e.l.capAbs = l103PcapAt(t, time.Now().Add(-time.Hour), time.Millisecond, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[1], tcpSYN}})
+			x.e.l.capAbs = l103PcapAt(t, began.Add(50*time.Millisecond), time.Millisecond, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[1], tcpSYN}})
 		}
 		problems := x.run()
 		if len(problems) != 1 || !strings.Contains(problems[0], "while the sessions ran") || l103Cell(t, x, "N1").verdict != "NOT MEASURED" {
 			t.Fatalf("problems: %v, N1 %+v", problems, l103Cell(t, x, "N1"))
+		}
+		if c := l103Cell(t, x, "N1"); strings.Contains(c.observation, "meanwhile: 2") {
+			t.Errorf("SYNs from before the first login were counted for it: %s", c.observation)
+		}
+	})
+	t.Run("the device is still asking just before the first login", func(t *testing.T) {
+		x, _ := l103StateEnv(t, "nxos", l103Both)
+		x.flush = func() {
+			at := x.sess[0].At
+			x.e.l.capAbs = l103PcapAt(t, at.Add(-50*time.Millisecond), 100*time.Millisecond, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
+		}
+		problems := x.run()
+		if len(problems) != 1 || !strings.Contains(problems[0], "still asking a silent server just before the first login") || l103Cell(t, x, "N2").verdict != "NOT MEASURED" {
+			t.Fatalf("problems: %v, N2 %+v", problems, l103Cell(t, x, "N2"))
 		}
 	})
 	t.Run("port49 recorded a session", func(t *testing.T) {
