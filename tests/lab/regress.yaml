@@ -407,24 +407,25 @@ entries:
   # files are in order D (spec §15, L98). The stop pass and the back-out have no row of their own: they ride on L98, which
   # is why the files' order guard (TestTheFilesAreTheMeasuredLinesInTheMeasuredOrder) tells you to rerun TestL98 and TestL98StopPass.
   # Rerun TestL98BackOut when a line of the file changes.
-  - id: L98-iosxe
-    measured_minutes: 20.2
+  # On IOS XE, TestL98 and TestL98StopPass measure the file as it ships since decision 74 (console lists off) and write L102 notes.
+  - id: L102-iosxe
+    measured_minutes: 17.7
     target: lab-l98
     run: '^TestL98$'
     platforms: iosxe
-    rows: [L98]
-    env: {PORT49_LAB_REMEASURE: L98}
+    rows: [L102]
+    env: {PORT49_LAB_REMEASURE: L102}
     timeout_minutes: 120
-    notes: [tests/lab/results/L98-cisco_iosxe.md]
-  - id: L98-iosxe1718
-    measured_minutes: 23.0
+    notes: [tests/lab/results/L102-cisco_iosxe.md]
+  - id: L102-iosxe1718
+    measured_minutes: 20.4
     target: lab-l98
     run: '^TestL98$'
     platforms: iosxe1718
-    rows: [L98]
-    env: {PORT49_LAB_REMEASURE: L98}
+    rows: [L102]
+    env: {PORT49_LAB_REMEASURE: L102}
     timeout_minutes: 120
-    notes: [tests/lab/results/L98-cisco_iosxe-iosxe1718.md]
+    notes: [tests/lab/results/L102-cisco_iosxe-iosxe1718.md]
   - id: L98-eos
     measured_minutes: 12.0
     target: lab-l98
@@ -434,24 +435,24 @@ entries:
     env: {PORT49_LAB_REMEASURE: L98}
     timeout_minutes: 120
     notes: [tests/lab/results/L98-arista_eos.md]
-  - id: L98-stops-iosxe
-    measured_minutes: 43.5
+  - id: L102-stops-iosxe
+    measured_minutes: 54.7
     target: lab-l98-stops
     run: '^TestL98StopPass$'
     platforms: iosxe
-    rows: [L98]
-    env: {PORT49_LAB_REMEASURE: L98}
-    timeout_minutes: 90
-    notes: [tests/lab/results/L98-stops-cisco_iosxe.md]
-  - id: L98-stops-iosxe1718
-    measured_minutes: 46.9
+    rows: [L102]
+    env: {PORT49_LAB_REMEASURE: L102}
+    timeout_minutes: 150
+    notes: [tests/lab/results/L102-stops-cisco_iosxe.md]
+  - id: L102-stops-iosxe1718
+    measured_minutes: 57.5
     target: lab-l98-stops
     run: '^TestL98StopPass$'
     platforms: iosxe1718
-    rows: [L98]
-    env: {PORT49_LAB_REMEASURE: L98}
-    timeout_minutes: 90
-    notes: [tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md]
+    rows: [L102]
+    env: {PORT49_LAB_REMEASURE: L102}
+    timeout_minutes: 150
+    notes: [tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md]
   - id: L98-stops-eos
     measured_minutes: 29.8
     target: lab-l98-stops
@@ -461,6 +462,24 @@ entries:
     env: {PORT49_LAB_REMEASURE: L98}
     timeout_minutes: 90
     notes: [tests/lab/results/L98-stops-arista_eos.md]
+  - id: L102-console-lists-iosxe
+    measured_minutes: 5.0
+    target: lab-l102-console-lists
+    run: '^TestL102ConsoleLists$'
+    platforms: iosxe
+    rows: [L102]
+    env: {PORT49_LAB_REMEASURE: L102}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L102-console-lists-cisco_iosxe.md]
+  - id: L102-console-lists-iosxe1718
+    measured_minutes: 5.5
+    target: lab-l102-console-lists
+    run: '^TestL102ConsoleLists$'
+    platforms: iosxe1718
+    rows: [L102]
+    env: {PORT49_LAB_REMEASURE: L102}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md]
   - id: L98-backout-iosxe
     measured_minutes: 24.5
     target: lab-l98-backout
