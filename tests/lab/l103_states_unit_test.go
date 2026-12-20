@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -558,4 +559,34 @@ func l103Shipped(t *testing.T, p platform) string {
 		}
 	}
 	return strings.Join(keep, "\n")
+}
+
+// On Junos the lab's own server is deleted in the same candidate as the shipped file, before it, with `commit check` last: a
+// commit of the deletes alone fails for want of a server (the vSRX run of 2026-12-20). Without clear lines nothing is added.
+func TestL103JunosClearsInTheFilesOwnCandidate(t *testing.T) {
+	rows, _, err := selectPlatforms("vsrx")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("%v %v", rows, err)
+	}
+	file := []string{"set system tacplus-server 172.100.100.253 secret x", "set system authentication-order tacplus"}
+	got := l88JunosCandidate(l103Clear(rows[0]), file)
+	want := append(append(l103Clear(rows[0]), file...), "commit check")
+	if !slices.Equal(got, want) || !strings.HasPrefix(got[0], "delete system tacplus-server 172.100.100.1") {
+		t.Errorf("the candidate: %v", got)
+	}
+	if got := l88JunosCandidate(nil, file); !slices.Equal(got, file) {
+		t.Errorf("L88's own candidate changed: %v", got)
+	}
+	// The run must not commit the clear lines by themselves: l88RunAs hands them to the apply.
+	real, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(filepath.Join(real, "tests", "lab", "l88_test.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), "l88ApplyClearing(l, transport, servers, junosFirst)") || strings.Contains(string(src), "junosConfigure(c, lines...)") {
+		t.Error("l88RunAs commits the Junos clear lines apart from the file again")
+	}
 }

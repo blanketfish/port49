@@ -123,13 +123,11 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	if v.clear != nil {
 		clear = v.clear
 	}
+	// On Junos the clear lines go into the same candidate as the file (below): a commit that only took the lab's server away
+	// fails, since the accounting destination and the authentication order would be left with no server.
+	var junosFirst []string
 	if l88Junos(l.p) && v.clear != nil {
-		if lines := clear(l.p); len(lines) > 0 {
-			e.must("clearing the lab's own server lines", l88Admin(l, func(c *cliConn) error {
-				_, err := junosConfigure(c, lines...)
-				return err
-			}))
-		}
+		junosFirst = clear(l.p)
 	}
 	if !l88Junos(l.p) && l.p.name != "nokia_srlinux" {
 		if lines := clear(l.p); len(lines) > 0 {
@@ -246,7 +244,7 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	if e.tls {
 		e.enrolTLS()
 	}
-	e.must("applying the reference", l88ApplyServers(l, transport, servers))
+	e.must("applying the reference", l88ApplyClearing(l, transport, servers, junosFirst))
 	shown := transport
 	if l.p.name == "nokia_srlinux" {
 		shown = "tcp, then tls-profile and port 300 added by the harness"
