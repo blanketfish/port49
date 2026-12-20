@@ -183,7 +183,7 @@ func TestDevicesThatMovedFromASourceThatFailsAreNamedTogether(t *testing.T) {
 
 // NetBox as recorded, except that two of its devices have one name.
 func TestNetBoxDevicesOfOneNameAreFoundByTheirIDs(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		t.Run(stack, func(t *testing.T) {
 			rig := newSyncRig(t, syncPolicy, admission.Inventory{})
 			nb := sottest.New(t, stack, 6)

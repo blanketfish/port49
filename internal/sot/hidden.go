@@ -237,9 +237,6 @@ func (s *Source) seen(ctx context.Context, p Profile) ([]map[string]any, *withhe
 		}
 		return nil, nil, err
 	}
-	if p.hides == nil {
-		return raws, nil, nil
-	}
 
 	type doubt struct {
 		w      wanted
