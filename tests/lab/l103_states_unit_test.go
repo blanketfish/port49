@@ -126,12 +126,13 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	}
 	p := rows[0]
 	l103NoDocker(t)
-	oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery := l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery
+	oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne := l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103OneTimeout
+	l103OneTimeout = 200 * time.Millisecond // the fake device waits 300 ms where a real one waits a timeout
 	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait, l103Settle, l103Quiet = 5*time.Second, 10*time.Millisecond, 60*time.Millisecond
 	l103Before, l103CalmMax, l103CalmEvery = 150*time.Millisecond, 600*time.Millisecond, 50*time.Millisecond
 	t.Cleanup(func() {
-		l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery = oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery
+		l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103OneTimeout = oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne
 	})
 	l := &lab{p: p}
 	d := &l103Device{host: l.hostName(), junos: l88Junos(p), wait: 300 * time.Millisecond, log: filepath.Join(t.TempDir(), "decisions.jsonl")}
@@ -298,30 +299,67 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 			t.Errorf("SYNs from before the first login were counted for it: %s", c.observation)
 		}
 	})
-	t.Run("the device is still asking just before the first login", func(t *testing.T) {
-		x, _ := l103StateEnv(t, "nxos", l103Both)
+	// A device that asks a silent server by itself all the time (IOS XE did: 64 SYNs in the 15 s before the first login). The
+	// SYN count proves nothing then, so a session counts by its own steps: the login and every `show version` waited a timeout.
+	t.Run("a busy device whose sessions waited", func(t *testing.T) {
+		x, _ := l103StateEnv(t, "iosxe", l103Both)
 		x.flush = func() {
 			at := x.sess[0].At
 			x.e.l.capAbs = l103PcapAt(t, at.Add(-50*time.Millisecond), 100*time.Millisecond, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
 		}
-		problems := x.run()
-		if len(problems) != 1 || !strings.Contains(problems[0], "still asking a silent server just before the first login") || l103Cell(t, x, "N2").verdict != "NOT MEASURED" {
-			t.Fatalf("problems: %v, N2 %+v", problems, l103Cell(t, x, "N2"))
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		for _, id := range []string{"N1", "N2"} {
+			if c := l103Cell(t, x, id); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "the device never went quiet: 1 SYNs to a silent address in the 150ms before the first login") ||
+				!strings.Contains(c.observation, "The session counts because its own steps waited") {
+				t.Errorf("cell %s: %+v", id, c)
+			}
+		}
+		out, _ := x.e.n.render()
+		if !strings.Contains(out, "it sent 1 SYNs to a silent address from 1 different source ports") {
+			t.Errorf("the note does not say what kept the device busy:\n%s", out)
 		}
 	})
-	t.Run("the device never goes quiet", func(t *testing.T) {
-		x, d := l103StateEnv(t, "vsrx", l103Both)
-		x.quietly = func(time.Time, time.Time) (int, error) { return 1, nil }
+	t.Run("a busy device whose sessions did not wait", func(t *testing.T) {
+		x, d := l103StateEnv(t, "iosxe", l103Both)
+		d.wait = 20 * time.Millisecond
+		x.quietly = func(time.Time, time.Time) (int, error) { return 64, nil }
 		began := time.Now()
 		problems := x.run()
-		if len(problems) != 1 || !strings.Contains(problems[0], "never went 150ms without one") || len(x.sess) != 0 || len(d.typed) != 0 {
+		if took := time.Since(began); took < l103CalmMax {
+			t.Errorf("the wait for quiet took %s, want %s", took, l103CalmMax)
+		}
+		if len(problems) != 2 || !strings.Contains(problems[0], "never went quiet and a step of") || len(x.sess) != 2 {
 			t.Fatalf("problems: %v, sessions %d", problems, len(x.sess))
 		}
-		if took := time.Since(began); took < l103CalmMax || took > l103CalmMax+2*time.Second {
-			t.Errorf("the wait took %s, want about %s", took, l103CalmMax)
+		if c := l103Cell(t, x, "N1"); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "never went quiet: 64 SYNs") || !strings.Contains(c.observation, "took less than 200ms, one timeout") {
+			t.Errorf("cell N1: %+v", c)
 		}
-		if c := l103Cell(t, x, "N2"); c.verdict != "NOT MEASURED" {
-			t.Errorf("cell N2: %+v", c)
+		out, _ := x.e.n.render()
+		if !strings.Contains(out, "It never did: the device keeps asking by itself") {
+			t.Errorf("the note does not say that the device never went quiet:\n%s", out)
+		}
+	})
+	t.Run("a busy device with the first server silent and fast steps", func(t *testing.T) {
+		x, d := l103StateEnv(t, "eos", l103First)
+		d.wait, d.record, d.refuseBreakglass = 20*time.Millisecond, true, true
+		x.quietly = func(time.Time, time.Time) (int, error) { return 9, nil }
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		if c := l103Cell(t, x, "H1"); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "The session counts because port49 recorded it (between 20") {
+			t.Errorf("cell H1: %+v", c)
+		}
+		if c := l103Cell(t, x, "H3"); c.verdict != "PASS" || !strings.Contains(c.observation, "never went quiet: 9 SYNs") {
+			t.Errorf("cell H3: %+v", c)
+		}
+		// With no record either, a fast session shows nothing.
+		x, d = l103StateEnv(t, "eos", l103First)
+		d.wait, d.refuseBreakglass = 20*time.Millisecond, true
+		x.quietly = func(time.Time, time.Time) (int, error) { return 9, nil }
+		if problems := x.run(); len(problems) != 2 || l103Cell(t, x, "H2").verdict != "NOT MEASURED" {
+			t.Fatalf("problems: %v, H2 %+v", problems, l103Cell(t, x, "H2"))
 		}
 	})
 	t.Run("the device goes quiet after a while", func(t *testing.T) {

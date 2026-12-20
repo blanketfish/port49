@@ -292,6 +292,10 @@ func TestL103CountsPacketsByAddress(t *testing.T) {
 	if got, err = l103Count(path, router, l103Silent, at.Add(500*time.Millisecond), at.Add(1500*time.Millisecond)); err != nil || got.RouterSYN != 1 {
 		t.Errorf("the window kept %+v, %v; want the one SYN inside it", got, err)
 	}
+	// SYNs and the different source ports they came from (every packet of the fake capture has the same port).
+	if syns, ports, err := l103Opens(path, router, l103Silent, at, at.Add(time.Hour)); err != nil || syns != 3 || ports != 1 {
+		t.Errorf("opens: %d SYNs from %d ports, %v; want 3 from 1", syns, ports, err)
+	}
 	if _, err := l103Count(filepath.Join(t.TempDir(), "none.pcap"), router, l103Silent, time.Time{}, time.Time{}); err == nil {
 		t.Error("a capture that is not there was counted")
 	}

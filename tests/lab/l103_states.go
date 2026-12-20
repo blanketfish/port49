@@ -4,10 +4,14 @@ package lab
 
 import (
 	"fmt"
+	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/blanketfish/port49/tests/lab/labpcap"
 )
 
 // L103's two states (TestL103), on every platform the L88 plumbing loads the shipped file on. The file lists two servers:
@@ -108,7 +112,9 @@ type l103Sess struct {
 	LateRaw     string
 	LatePrompts int
 	Records     []string // port49's records for the session: event, verdict, reason and user, counted
-	SYNs        int      // the device's SYNs to a silent address during the session, from the capture
+	// RecFirst and RecLast are the times of the first and the last of them.
+	RecFirst, RecLast string
+	SYNs              int // the device's SYNs to a silent address during the session, from the capture
 }
 
 var (
@@ -243,7 +249,11 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 			c.Close()
 		}
 		time.Sleep(l103Settle)
-		s.Records = l103Records(l.recordsSince(off))
+		recs := l.recordsSince(off)
+		s.Records = l103Records(recs)
+		if len(recs) > 0 {
+			s.RecFirst, s.RecLast = str(recs[0], "ts"), str(recs[len(recs)-1], "ts")
+		}
 		x.sess = append(x.sess, s)
 	}()
 	prompts := []string{l.hostName() + "#", l.hostName() + ">"}
@@ -323,6 +333,31 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 	step(leave, false)
 }
 
+// l103Opens is the device's SYNs to servers between from and to, and from how many different source ports they came. Headers only.
+func l103Opens(path, router string, servers []string, from, to time.Time) (syns, ports int, err error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	f, err := labpcap.Parse(raw)
+	if err != nil {
+		return 0, 0, err
+	}
+	seen := map[uint16]bool{}
+	for i, r := range f.Records {
+		if at := f.TimeOf(i); at.Before(from) || at.After(to) {
+			continue
+		}
+		fl, ok := labpcap.FlowOf(f.Link, f.Bytes(r))
+		if !ok || !fl.SYN() || fl.Src.String() != router || !slices.Contains(servers, fl.Dst.String()) {
+			continue
+		}
+		syns++
+		seen[fl.SrcPort] = true
+	}
+	return syns, len(seen), nil
+}
+
 // l103Records counts port49's records by event, verdict, reason and user.
 func l103Records(recs []map[string]any) []string {
 	count := map[string]int{}
@@ -339,6 +374,30 @@ func l103Records(recs []map[string]any) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// l103OneTimeout is the least a step takes that waited for a silent server: under the shortest timeout a shipped file or a
+// platform's default has (5 s).
+var l103OneTimeout = 4 * time.Second
+
+// waited is whether the session's own steps show that it asked a silent server: it logged in, and the login and every
+// `show version` took at least one timeout. A device that asks by itself all the time has SYNs in every window, so on such a
+// device this, and not the SYN count, is what shows the session's own asking.
+func (s l103Sess) waited() bool {
+	if s.NoSession != "" || s.Login < l103OneTimeout {
+		return false
+	}
+	n := 0
+	for _, st := range s.Steps {
+		if st.Cmd != "show version" {
+			continue
+		}
+		n++
+		if !st.Answered || st.Took < l103OneTimeout {
+			return false
+		}
+	}
+	return n > 0
 }
 
 // has is whether one of the session's records starts with prefix.
@@ -405,7 +464,7 @@ func (s l103Sess) evidence() string {
 
 // calm waits until the capture has held no SYN of the device's to a silent address for l103Before, for at most l103CalmMax.
 // The capture started just before, so the first look comes after l103Before.
-func (x *l103Run) calm(silent []string) (waited time.Duration, quiet bool, err error) {
+func (x *l103Run) calm(silent []string) (waited time.Duration, quiet bool, last int, err error) {
 	t0 := time.Now()
 	for {
 		time.Sleep(l103CalmEvery)
@@ -413,14 +472,14 @@ func (x *l103Run) calm(silent []string) (waited time.Duration, quiet bool, err e
 			now := time.Now()
 			n, err := x.syns(silent, now.Add(-l103Before), now)
 			if err != nil {
-				return time.Since(t0), false, err
+				return time.Since(t0), false, 0, err
 			}
-			if n == 0 {
-				return time.Since(t0), true, nil
+			if last = n; n == 0 {
+				return time.Since(t0), true, 0, nil
 			}
 		}
 		if time.Since(t0) >= l103CalmMax {
-			return time.Since(t0), false, nil
+			return time.Since(t0), false, last, nil
 		}
 	}
 }
@@ -455,19 +514,20 @@ func (x *l103Run) run() (problems []string) {
 	}
 	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). No login is made
 	// until the capture has held no SYN to a silent address for l103Before.
-	waited, quiet, err := x.calm(silent)
-	if err != nil || !quiet {
-		why := fmt.Sprintf("the device was still sending SYNs to a silent address %s after the file was loaded: it never went %s without one, so no session was opened", l103Secs(waited), l103Before)
-		if err != nil {
-			why = "the capture could not be read while waiting for the device to go quiet (" + e.n.redact(l88Err(err)) + "), so no session was opened"
-		}
+	waited, quiet, lastLook, err := x.calm(silent)
+	if err != nil {
+		why := "the capture could not be read while waiting for the device to go quiet (" + e.n.redact(l88Err(err)) + "), so no session was opened"
 		for _, id := range ids {
 			e.n.cell(id, "NOT MEASURED", why, "")
 		}
 		e.n.factFirst("L103, state `" + x.state + "`: nothing was measured. " + why + ".")
 		return []string{"INVALID: " + why}
 	}
-	e.n.fact(fmt.Sprintf("Before the first login the test waited %s, until the capture had held no SYN of the device's to a silent address for %s.", l103Secs(waited), l103Before))
+	if quiet {
+		e.n.fact(fmt.Sprintf("Before the first login the test waited %s, until the capture had held no SYN of the device's to a silent address for %s.", l103Secs(waited), l103Before))
+	} else {
+		e.n.fact(fmt.Sprintf("Before the first login the test waited %s for the capture to hold no SYN of the device's to a silent address for %s. It never did: the device keeps asking by itself. The sessions were opened all the same, and each counts only by the rule its cell names.", l103Secs(waited), l103Before))
+	}
 	if x.state == l103First {
 		for _, who := range []string{"a port49 user, first session", "a port49 user, second session"} {
 			user, secret := x.login()
@@ -490,6 +550,8 @@ func (x *l103Run) run() (problems []string) {
 	}
 
 	// The proof, by header only: no packet from a silent address in the whole capture.
+	busy := ""
+	var notWaited []int
 	x.flush()
 	both := strings.Join(silent, " or ")
 	unmeasured := ""
@@ -520,9 +582,15 @@ func (x *l103Run) run() (problems []string) {
 		}
 		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count). While the sessions ran the device sent %d packets there, %d of them SYNs: %s. A SYN sent again counts again, and a packet seen on two interfaces counts twice. \"While the sessions ran\" is from the first login's dial to the end of the last session. In the %s before the first login the device sent %d SYNs to a silent address.",
 			all.Total, both, during.RouterTo, during.RouterSYN, strings.Join(per, ", "), l103Before, before.RouterSYN))
+		if !quiet && before.RouterSYN == 0 {
+			before.RouterSYN = lastLook // the last look of the wait saw them
+		}
 		if before.RouterSYN > 0 {
-			unmeasured = fmt.Sprintf("the device was still sending SYNs to a silent address in the %s before the first login (%d of them), left from the session that loaded the file, so the sessions' own asking cannot be told from it", l103Before, before.RouterSYN)
-			problems = append(problems, "INVALID: the device was still asking a silent server just before the first login")
+			// The device asks a silent server by itself, so a SYN in a session's window is not proof that the session asked. Each
+			// session is then judged by its own steps (l103Sess.waited) or by port49's records.
+			busy = fmt.Sprintf("the device never went quiet: %d SYNs to a silent address in the %s before the first login", before.RouterSYN, l103Before)
+			syns, ports, _ := l103Opens(e.l.capAbs, p.addr, silent, started.Add(-time.Minute), started.Add(-time.Microsecond))
+			e.n.fact(fmt.Sprintf("What kept the device busy, from the capture's headers (times, ports and flags only): in the minute before the first login it sent %d SYNs to a silent address from %d different source ports. One port with many SYNs is one connection tried again; many ports are new connections, one after another, as a record sent again and again makes them.", syns, ports))
 		}
 		if during.RouterSYN == 0 {
 			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
@@ -549,9 +617,26 @@ func (x *l103Run) run() (problems []string) {
 
 	for i, s := range x.sess {
 		verdict, obs := "OBSERVED", s.observation(p)
+		if busy != "" {
+			// A busy device: say so in every cell, and by which rule the session counts or does not.
+			switch {
+			case ids[i] == "H3":
+				obs = busy + ". " + obs
+			case s.waited():
+				obs = fmt.Sprintf("%s. The session counts because its own steps waited: the login and every `show version` took at least %s, one timeout. %s", busy, l103OneTimeout, obs)
+			case x.state == l103First && s.has("redeem allow"):
+				obs = fmt.Sprintf("%s, and the session's own steps did not all take %s. The session counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103OneTimeout, s.RecFirst, s.RecLast, obs)
+			default:
+				notWaited = append(notWaited, i)
+				obs = fmt.Sprintf("%s, and the session's login or one of its `show version` took less than %s, one timeout, so nothing shows that this session asked a silent server itself. %s", busy, l103OneTimeout, obs)
+			}
+		}
 		switch {
 		case unmeasured != "":
 			verdict, obs = "NOT MEASURED", unmeasured+". What the session did: "+obs
+		case slices.Contains(notWaited, i):
+			verdict = "NOT MEASURED"
+			problems = append(problems, "INVALID: the device never went quiet and a step of `"+s.Who+"` did not wait a timeout")
 		case s.Late != "":
 			verdict, obs = "NOT MEASURED", "at `"+s.Late+"` the device drew its prompt more than once for one line, or printed more after the line was taken as answered: a step was closed too early, so the times below are not to be used. "+fmt.Sprintf("What the device sent at that step, %d prompt(s) in it, control characters shown as they are: %s. ", s.LatePrompts, s.LateRaw)+obs
 			problems = append(problems, "INVALID: a step of `"+s.Who+"` was closed before the device had answered")
@@ -573,6 +658,6 @@ func (x *l103Run) run() (problems []string) {
 	}
 	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, except H3 (break-glass must be refused while a healthy port49d is in the list).")
 	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login (the first session's from its login) to one second after its end, so a retry left over from the session before it is counted too.")
-	e.n.fact("Not covered: a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
+	e.n.fact("Not covered: the first login right after a server stops answering (here the servers have been silent since the file was loaded, a minute or more before the first login), a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
 	return problems
 }
