@@ -46,6 +46,13 @@ type Record struct {
 	// Purpose is what a mint's caller said its tokens are for, cleaned (spec
 	// §5.7). Nothing is decided by it.
 	Purpose string `json:"purpose,omitempty"`
+	// StoreCall and StoreOutcome are on a record refused store_unavailable because a call to the store failed: what the
+	// broker was doing (one of StoreCalls) and how the call ended, in the words of port49_store_calls_total's outcome.
+	// Neither holds the store's own error. Only a request for a token writes them, and those that share its sign-in
+	// checks: on any other record their absence says nothing. One with a call but no outcome did not learn how it ended
+	// (spec §5.7).
+	StoreCall    string `json:"store_call,omitempty"`
+	StoreOutcome string `json:"store_outcome,omitempty"`
 	// Revocation is the revoke record's body (spec §5.7).
 	Revocation *Revocation `json:"revocation,omitempty"`
 	// Explain is an explain record's own (spec §5.7): who asked, and whether
@@ -165,7 +172,14 @@ type Auth struct {
 	// secret, so any hash it could compute would join to nothing. A blank join
 	// key is worse than an absent one: it is present on every mint record in
 	// the fleet and therefore joins everything to everything.
+	//
+	// It is written only for a credential known to be a port49 token or, under
+	// CHAP, made from one. A password can be guessed from its plain SHA-256.
 	CredentialSHA256 string `json:"credential_sha256,omitempty"`
+	// CredentialUnrecognized says why a login's record has no
+	// CredentialSHA256: what was presented is not a port49 token as far as
+	// port49d can tell, so it may be a password (spec §5.7).
+	CredentialUnrecognized bool `json:"credential_unrecognized,omitempty"`
 	// Fingerprint is the sha256 of a client certificate the trust anchor
 	// verified and the broker then refused (expired since, no clientAuth, no
 	// one email SAN): on a `mint deny trust_domain_unresolved` it says whose
@@ -254,9 +268,13 @@ type Device struct {
 type Session struct {
 	CtxID    string `json:"ctx_id"`
 	Username string `json:"username,omitempty"`
-	// UsernameRedacted is set where the device sent a token-shaped username,
-	// which the log never carries.
+	// UsernameRedacted is set where the device sent a username the log does not
+	// carry: a token-shaped one, or one port49 does not know.
 	UsernameRedacted bool `json:"username_redacted,omitempty"`
+	// UsernameUnknown is set where port49d does not know the name the device
+	// sent, so it may be a password (internal/daemon/names). Username is then
+	// empty, unless decision_log.show_unknown_usernames_until is in force.
+	UsernameUnknown bool `json:"username_unknown,omitempty"`
 	// ReplacedCtxID is set on a redeem that replaced an existing context for
 	// the same (nas, username) rather than joining it: another principal under
 	// the same username, or the same principal's context past its session

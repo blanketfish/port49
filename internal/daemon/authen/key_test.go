@@ -158,16 +158,18 @@ func TestReceiptIsScopedToNASUsernameAndCredential(t *testing.T) {
 	// The receipt key's own NAS leg, isolated. Isolating it needs the SAME
 	// credential hash presented on two devices, which no tagged token can do:
 	// the tag is the first six bytes, so one secret cannot carry two devices'
-	// tags. A credential that is not token-shaped skips the device check
-	// entirely, so the same bytes reach the receipt lookup on both devices and
-	// the NAS is the only leg left that can refuse the second one. Drop NAS
-	// from ReceiptKey and this replays as PASS at leaf-02.
+	// tags. A CHAP exchange shows no tag, so the same bytes reach the receipt
+	// lookup on both devices and the NAS is the only leg left that can refuse
+	// the second one. Drop NAS from ReceiptKey and this replays as PASS at
+	// leaf-02.
+	carol := f.tag() + "carocarocarocarocarocaro"
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "carol"},
-		store.Token{ID: "tc", Secret: []byte("not-token-shaped"), Kind: store.KindLogin,
+		store.Token{ID: "tc", Secret: []byte(carol), Kind: store.KindLogin,
 			Principal: "user:carol@example.com", ExpiresAt: f.now.Add(15 * time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
-	plain := papStart("carol", "ssh", "172.100.100.1", "not-token-shaped")
+	plain := papStart("carol", "ssh", "172.100.100.1", "")
+	plain.AuthenType, plain.Data = wire.AuthenTypeCHAP, chapExchange(carol)
 	if reply, _ := f.h.NewSession(f.peer).Start(context.Background(), plain); reply.Status != wire.AuthenStatusPass {
 		t.Fatalf("carol's first redemption: %+v", reply)
 	}
@@ -223,7 +225,8 @@ func TestReceiptCarryingAnotherCredentialIsRefused(t *testing.T) {
 		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, labTags)
 
 	reply, done := h.NewSession(Peer{NAS: "leaf-01", NASAddr: "10.20.0.7", Platform: "arista_eos"}).
-		Start(context.Background(), papStart("alice", "ssh", "172.100.100.1", "not-a-token"))
+		Start(context.Background(), papStart("alice", "ssh", "172.100.100.1",
+			token.Tag(labTagKey, "leaf-01")+"tok1tok1tok1tok1tok1tok1"))
 	if !done || reply.Status != wire.AuthenStatusFail {
 		t.Fatalf("%+v", reply)
 	}

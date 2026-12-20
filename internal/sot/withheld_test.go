@@ -40,7 +40,7 @@ func namesIn(out []admission.Withheld) string {
 // The token may see one platform only, and someone adds a few switches with another one: they wait, and the rest goes on. A fourth
 // one, or a published device among them, fails the sync.
 func TestAFewNewDevicesWithAHiddenFieldAreLeftOut(t *testing.T) {
-	for _, c := range []struct{ stack, api string }{{"netbox-3.7", "graphql"}, {"netbox-4", "graphql"}, {"nautobot-2", "graphql"},
+	for _, c := range []struct{ stack, api string }{{"netbox-4", "graphql"}, {"nautobot-2", "graphql"},
 		{"nautobot-3", "graphql"}, {"nautobot-3", "rest"}} {
 		what := c.stack + " " + c.api
 		src, s, _ := source(t, c.stack, 8, c.api, activeOnly)

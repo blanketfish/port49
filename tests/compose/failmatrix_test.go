@@ -91,6 +91,17 @@ func composeUp(t *testing.T) matrix {
 
 func (m matrix) mint() string { return shapetest.Mint(m.s.t, m.brokerDir, brokerAddr, "smoke1") }
 
+// mintPatient is mint for a subtest that isn't about the store: refused store_unavailable, it tries again as `port49 token` does, and
+// the log has each time it had to. One etcd write that takes longer than call_timeout is enough for such a refusal (#202's CI).
+func (m matrix) mintPatient() string {
+	m.s.t.Helper()
+	tok, retries, took := shapetest.MintRetrying(m.s.t, m.brokerDir, brokerAddr, "smoke1")
+	if retries > 0 {
+		m.s.t.Logf("mint: refused store_unavailable %d time(s), then granted, %v in all", retries, took)
+	}
+	return tok
+}
+
 // passes is a login that is answered PASS.
 func (m matrix) passes(tok string) bool {
 	st, err := m.dev.TryLogin("alice", tok)
@@ -788,19 +799,27 @@ func retiredKey(m matrix) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok := m.mint()
+	tok := m.mintPatient()
 	// The version 1 policy goes back whatever happens below, or every later subtest meets a retired key.
 	t.Cleanup(func() {
 		if err := c.WritePolicy(policy); err != nil {
-			t.Logf("putting the version 1 policy back: %v", err)
+			t.Errorf("putting the version 1 policy back: %v", err)
 			return
 		}
 		// port49d reads the file at its watch interval, and a strike holds the
 		// source for its backoff: the next subtest starts when v1 logs in again,
 		// or its own policy edit meets a reload still pending.
-		deadline := time.Now().Add(45 * time.Second)
-		for !m.passes(m.mint()) && time.Now().Before(deadline) {
-			time.Sleep(time.Second)
+		// A new token only every 15s: a login under the wrong key redeems none, and one token a second would
+		// reach token.candidate_cap before port49d has read the file.
+		start, minted := time.Now(), time.Now()
+		for tok := m.mintPatient(); !m.passes(tok); time.Sleep(time.Second) {
+			if time.Since(start) > 45*time.Second {
+				t.Errorf("no version 1 login within 45s of putting the version 1 policy back")
+				return
+			}
+			if time.Since(minted) > 15*time.Second { // one redeemed without an answer is spent
+				tok, minted = m.mintPatient(), time.Now()
+			}
 		}
 	})
 	if err := c.WritePolicy(next); err != nil {
@@ -812,7 +831,7 @@ func retiredKey(m matrix) {
 	misses := counter(t, daemonMetrics, `port49_connection_events_total{event="key_miss_closed"}`)
 	held := counter(t, daemonMetrics, `port49_connection_events_total{event="held_refused"}`)
 	dv2 := shapetest.Device{T: t, Addr: tacacsAddr, Key: []byte(v2)}
-	tok2 := m.mint()
+	tok2 := m.mintPatient()
 	// The strike's first backoff is limits.malformed_backoff_base, 100ms: the
 	// version 2 retry follows the miss at once, before anything else is read.
 	st, err := m.dev.TryLogin("alice", tok)
@@ -848,7 +867,7 @@ func retiredKey(m matrix) {
 	if err := c.WritePolicy(policy); err != nil { // the version 1 policy back, and v1 logins waited for
 		t.Fatal(err)
 	}
-	next2 := m.mint()
+	next2 := m.mintPatient()
 	shapetest.WaitFor(t, "a version 1 login after the policy is back and the backoff has passed", 30*time.Second,
 		func() bool { return m.passes(next2) })
 }

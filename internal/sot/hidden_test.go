@@ -80,7 +80,7 @@ func TestAMissingPermissionFailsTheSync(t *testing.T) {
 		{"nautobot", "location", "the location of 3 devices", "dcim.location", activeOnly},
 		{"nautobot", "status", "the status of 3 devices", "extras.status", activeOnly},
 	} {
-		for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-2", "nautobot-3"} {
+		for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 			product := strings.SplitN(stack, "-", 2)[0]
 			if !strings.Contains(c.stacks, product) {
 				continue
@@ -98,15 +98,6 @@ func TestAMissingPermissionFailsTheSync(t *testing.T) {
 				t.Errorf("%s: asked for %v, which no run recorded", stack, bad)
 			}
 		}
-	}
-}
-
-// Nautobot 1.6 hides nothing (L99), so it is asked nothing more.
-func TestNautobot16IsNotChecked(t *testing.T) {
-	src, s, _ := source(t, "nautobot-1.6", 3, "graphql", activeOnly)
-	s.View.None = map[int][]string{2: {"platform"}}
-	if n, err := fetch(src); err != nil || n != 3 || len(s.Requests()) != 4 {
-		t.Errorf("%d devices, %v, %d requests", n, err, len(s.Requests()))
 	}
 }
 
@@ -147,7 +138,7 @@ func TestTwoMissingPermissionsAreOneLine(t *testing.T) {
 
 // A device that really has no platform, tenant or address publishes, for one small request a field, whatever the size.
 func TestAReallyEmptyFieldPublishes(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		none := map[int][]string{}
 		for i := 2; i <= 200; i++ {
 			none[i] = []string{"platform", "primary_ip4"}

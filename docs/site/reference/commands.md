@@ -311,7 +311,7 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml, if it sets key_secret_refs, which says where key secrets may live. The config file in the packages sets it. Nothing else in it is checked: use `port49d check-config` for that. |
+| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
 
@@ -570,7 +570,7 @@ port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFOR
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | Write every platform, one file each, in the directory --dir names. |
-| `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. Only for a platform that needs them, such as Junos. |
+| `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. The explanation goes to standard error. Only for a platform that needs them, such as Junos. |
 | `--config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--dir` | `EMPTY_DIR` | With --all: the directory to write to. It must exist and be empty. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |

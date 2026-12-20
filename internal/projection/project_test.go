@@ -310,7 +310,9 @@ func TestSecretsAndBudget(t *testing.T) {
 		deny("show snmp community hunter2"))
 	in.Secret = func(rule string) bool { return strings.Contains(rule, "hunter2") }
 	if res, err := Project(in); err != nil || res.FailClosed != FailSecretRule ||
-		!strings.Contains(res.Refusal.Why, "redaction hides") ||
+		res.Refusal.Why != `port49 takes a rule of role "d" for one with a secret. juniper_junos gets its rules in the login `+
+			`reply, and port49 logs that reply, so it doesn't send the rule. This rule is a deny: if you remove it, the person may be `+
+			`able to run the command. End it before the secret and add **, which denies more` ||
 		!reflect.DeepEqual(res.Attributes, []string{"deny-commands=^.*$"}) {
 		t.Fatalf("secret: %+v %v", res, err)
 	}

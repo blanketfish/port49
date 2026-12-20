@@ -40,9 +40,8 @@ func TestThePlatformSetNotice(t *testing.T) {
 	}{
 		{"four Junos devices", "", env(), []string{"names no platform_set", "set 1.0.0, the oldest",
 			"4 devices on juniper_junos are not sent", "permit and deny rules", "login class", "any attributes: in this policy",
-			". Do not add platform_set to a live policy yet: moving Junos devices already in use has not been measured, and the " +
-				"wrong order can lock people out. First try it apart from the live system, with its own broker and store, and " +
-				"one device: " + JunosSetPage},
+			". Do not just add platform_set to a live policy: the login classes on these devices have to change first. In the " +
+				"wrong order, people can be locked out or get more rights than before. The steps are here: " + JunosSetPage},
 			// No command to run: half the steps here could lock people out.
 			[]string{"changes nothing", "--write", "--classes", "port49 platform", "port49 policy"}},
 		{"one Junos device", "", one, []string{"1 device on juniper_junos is not sent"}, []string{"1 devices"}},

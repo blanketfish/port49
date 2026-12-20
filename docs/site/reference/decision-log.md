@@ -67,7 +67,8 @@ A report event is not a decision, so it has no verdict.
 | `reason` | string | Why the verdict is what it is: one of the [reason codes](reason-codes.md). |
 | `principal` | string | Who the decision was about. |
 | `auth.method` | string | How the caller authenticated. |
-| `auth.credential_sha256` | string | The SHA-256 of the credential the device sent. The credential itself is never logged. A `mint` record has `mint.token_sha256` instead, for each token it issued. |
+| `auth.credential_sha256` | string | The SHA-256 of the port49 token the device sent, or under CHAP of the exchange made from it. The token itself is never logged. Absent when what was sent is not a token: see `auth.credential_unrecognized`. A `mint` record has `mint.token_sha256` instead, for each token it issued. |
+| `auth.credential_unrecognized` | boolean | `true` when port49d did not recognize a port49 token in what was typed, for example because it was a password. Nothing about what was typed is logged, because a password can be guessed from its hash. |
 | `auth.fingerprint` | string | The SHA-256 of a client certificate that came from a trusted CA but that the broker refused. It tells you which certificate it was. It is not a secret. |
 | `auth.directory.source` | string | Where the directory membership this decision used came from: `fresh` (read from a server for this request) or `grace` (the saved membership, because no server answered). |
 | `auth.directory.verified_at` | string | When the membership was last verified against the directory. |
@@ -98,8 +99,9 @@ A report event is not a decision, so it has no verdict.
 | `device.transport` | string | `tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records. |
 | `device.cert_sha256` | string | On a TLS record, the SHA-256 of the device's verified leaf certificate. |
 | `session.ctx_id` | string | The id of the context (the session state port49 holds for a login). It joins the records of one login. |
-| `session.username` | string | The username the device sent. Left empty when the device sent a username that looks like a token, which the log never carries. |
-| `session.username_redacted` | boolean | `true` when the device sent a username that looks like a token and it was left out of `session.username`. |
+| `session.username` | string | The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it [may be a password](#usernames-port49d-doesnt-know). |
+| `session.username_redacted` | boolean | `true` when the device sent a username and it was left out of `session.username`. |
+| `session.username_unknown` | boolean | `true` when port49d [doesn't know the username](#usernames-port49d-doesnt-know) the device sent. `session.username` is then left out, unless `decision_log.show_unknown_usernames_until` is in force. |
 | `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set. |
 | `session.replaced_unreadable` | boolean | `true` when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in `encryption:`, or it is damaged. |
 | `session.revoked_at` | string | On a `redeem` refused `credential_revoked`, when the revocation that refused it was made. |
@@ -184,6 +186,8 @@ A report event is not a decision, so it has no verdict.
 | `sweep.scope` | string | On a `mint` record from a request for every device in a scope (a sweep), the scope. |
 | `sweep.after` | string | A sweep gets its devices a page at a time. This is where the page started. |
 | `purpose` | string | On a `mint` record, what the caller said the tokens are for (`port49 workload token --purpose`). port49 logs it and decides nothing by it. It is cut after 200 bytes and marked `…`, and a line break or control character is logged as `?`. `«redacted»` replaces text that looked like a port49 token, and a password or token in a URL. |
+| `store_call` | string | On a record refused `store_unavailable` because a call to the store failed, what the broker was doing: `reserve_idempotency_key`, `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`, `check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or `confirm_no_revocation`. Only records from a request for a token carry it, and those that share its sign-in checks. On any other record, its absence says nothing: see [A login was refused with store_unavailable](../operate/troubleshooting/index.md#a-login-was-refused-with-store_unavailable). |
+| `store_outcome` | string | How the failed call named by `store_call` ended, in the words of the `outcome` label of `port49_store_calls_total`: `timeout`, `deadline`, `deadline_on_entry`, `unavailable`, `refused`, `canceled`, `saturated`, `circuit_open`, `feed_behind` or `error`. The store's own error is never logged. If it is missing, port49 does not know how the call ended. |
 | `revocation.by` | string | What the revocation was made by, such as a principal or a certificate. |
 | `revocation.issuer` | string | The issuer of a certificate revoked by serial. |
 | `revocation.serial` | string | The serial of a certificate revoked by serial. |
@@ -270,4 +274,37 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 ## What the log never holds
 
-The log never contains a token, a password, a challenge or a response. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.
+The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username is left out, and `session.username_redacted` is `true`.
+
+`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
+
+**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.
+
+### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
+
+People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out of the log, and the record has `session.username_unknown: true` instead. The time, the device, the source address and the reason are still there.
+
+port49d knows a username if:
+
+- it is a `username:` in your policy
+- it is in [`decision_log.local_usernames`](config/port49d.md), or is `admin` or `root`
+- this port49d has let that person in, or a device has reported a session or a command of theirs, since port49d started
+- port49 has a token or a session for that person on that device
+
+A person whose name comes from your directory can be missing from a refused login if they haven't used this port49d since it started. Ask them when and where they tried, and look for the record by time and device.
+
+**To see the names while you look for a fault**, set `decision_log.show_unknown_usernames_until` in `port49d.yaml` to a time at most 24 hours ahead, then send port49d SIGHUP (`systemctl reload port49d`). With Helm, set it under `config.port49d`; the pods restart. The records written until then have the name and `username_unknown: true`. Treat them as secret, because a name in them can be a password.
+
+### Where a password can still end up
+
+- **A username in a command or session start record.** port49d always logs it, so that you can see who typed the command. A device that lets people in without checking their name (`authen_method` is `none`, `line` or `enable`) accepts a password there too.
+- **A command.** If somebody types a password as a command, it is in `request` or `record`.
+- **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow requests. Protect etcd's log like the decision log.
+- **The device's own log.**
+- **Logs written before this change (December 2026)**, under `session.username`.
+
+If that happens:
+
+1. Change the password everywhere it is used.
+2. Find the record by the device and the time of the login. A search for the password as it was typed can miss it, because `session.username` is in lower case and has no `DOMAIN\` prefix and no `@suffix`. Don't type the password into a command or a search field: it would then be in your shell's history or in another log.
+3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to.

@@ -471,6 +471,12 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		b.answerRefusal(w, r, ref)
 		return
 	}
+	if m.Directory && m.Username == "" {
+		// Said here, once a request: a device they hold no grant on is
+		// answered and recorded no_grants_matched, which does not say it.
+		b.logf("broker: the directory gave no username for %s, so no token is minted for it; its directory entry "+
+			"needs one value in the attribute broker.directory.username_attribute names", printsafe.Line(principal, 300))
+	}
 
 	// No token exists that a logout cannot find (Ruling 11).
 	if c.oidc != nil {
@@ -478,8 +484,9 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		err := b.noteOwner(octx, *c.oidc)
 		ocancel()
 		if err != nil {
-			b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
-				Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
+			b.emit(withStoreCause(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
+				Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose},
+				decision.StoreCallRecordOIDCOwner, err))
 			writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 				"the broker could not record your session for a logout to find, so it minted nothing; try again")
 			return
@@ -530,8 +537,9 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		b.Metrics.BrokerIdempotency.WithLabelValues("store_error").Inc()
-		b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
-			Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose})
+		b.emit(withStoreCause(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
+			Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth(), Sweep: sweepOf(req), Purpose: req.Purpose},
+			decision.StoreCallReserveIdempotencyKey, err))
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 			"the broker could not reserve the Idempotency-Key, so it minted nothing; retry under the same key")
 		return
@@ -901,9 +909,10 @@ func (b *Broker) authenticate(w http.ResponseWriter, r *http.Request, event, not
 		cancelCheck()
 		switch {
 		case err != nil:
-			b.emit(decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny,
+			b.emit(withStoreCause(decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny,
 				Reason: decision.StoreUnavailable, Principal: named,
-				Auth: &decision.Auth{Method: cred.Method, OIDC: viaOIDC, DirectoryPassword: viaDir}})
+				Auth: &decision.Auth{Method: cred.Method, OIDC: viaOIDC, DirectoryPassword: viaDir}},
+				decision.StoreCallReadRevocations, err))
 			writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 				"the broker could not read the revocations in force, so it "+nothing+"; try again")
 			return true
@@ -1071,8 +1080,9 @@ func (b *Broker) revokedSince(w http.ResponseWriter, r *http.Request, c caller, 
 				b.supersede(ctx, store.TokenKey{NAS: it.Device, Username: it.Username}, now)
 			}
 		}
-		b.emit(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
-			Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth()})
+		b.emit(withStoreCause(decision.Record{TS: now, Event: decision.EventMint, Verdict: decision.VerdictDeny,
+			Reason: decision.StoreUnavailable, Principal: principal, Auth: c.auth()},
+			decision.StoreCallConfirmNoRevocation, err))
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable), "the broker could not "+
 			"confirm that no revocation landed during this mint, so it returns nothing; try again")
 		return true
@@ -1424,14 +1434,23 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	// once the requirement is judged, so a deny after it carries it too.
 	var mfaRec *decision.PerLoginMFA
 	ca := c.auth()
-	deny := func(reason decision.Reason, platform string) api.MintItem {
+	// refuse is the item's refusal, with the store call that caused it when there is one.
+	refuse := func(reason decision.Reason, platform, call string, cause error) api.MintItem {
 		rec := decision.Record{TS: b.Now(), Event: decision.EventMint, Verdict: decision.VerdictDeny, Reason: reason,
 			Principal: principal, Auth: &decision.Auth{Method: c.cred.Method, Directory: directoryAuth(answer),
 				OIDC: ca.OIDC, K8s: ca.K8s, DirectoryPassword: ca.DirectoryPassword},
 			Device: &decision.Device{Name: name, Platform: platform}, Sweep: sweepOf(req), Purpose: req.Purpose, PerLoginMFA: mfaRec}
 		rec.Policy = &decision.Policy{Bundle: pol.Bundle, Subjects: res.Subjects}
+		if call != "" {
+			rec = withStoreCause(rec, call, cause)
+		}
 		b.emitTo(buf, rec)
 		return api.MintItem{Device: name, Verdict: decision.VerdictDeny, Reason: string(reason)}
+	}
+	deny := func(reason decision.Reason, platform string) api.MintItem { return refuse(reason, platform, "", nil) }
+	// denyStore is store_unavailable because the store call named failed with cause.
+	denyStore := func(call string, cause error, platform string) api.MintItem {
+		return refuse(decision.StoreUnavailable, platform, call, cause)
 	}
 	dev, ok := pol.Device(name)
 	if !ok {
@@ -1446,8 +1465,8 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		return deny(decision.NoGrantsMatched, dev.Platform), nil
 	case errors.Is(err, policy.ErrNoUsername):
 		// The directory gave this principal no username: nothing falls back
-		// to a declared name (spec §2, decision 38).
-		b.logf("broker: %v", err)
+		// to a declared name (spec §2, decision 38). Asked after the grants;
+		// the request's one log line names the principal (tokens).
 		return deny(decision.IdentityUnmapped, dev.Platform), nil
 	case errors.Is(err, policy.ErrCompositionRefused):
 		// The principal's subjects compose here to a reply a joint check
@@ -1524,7 +1543,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	if hold != nil { // only a request under an Idempotency-Key can be replayed
 		var err error
 		if supersededAt, err = b.supersededAt(ctx, store.TokenKey{NAS: name, Username: res.Username}); err != nil {
-			return deny(decision.StoreUnavailable, dev.Platform), nil
+			return denyStore(decision.StoreCallReadSupersedeMark, err, dev.Platform), nil
 		}
 	}
 	// A replay is answered before the requirement is read: a retry whose
@@ -1538,6 +1557,11 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		v := b.judgeMFA(ctx, c, mf, name, res.PerLoginMFA, b.Now(), nil)
 		mf.mu.Unlock()
 		mfaRec = v.rec
+		if v.reason == decision.StoreUnavailable {
+			item = denyStore(decision.StoreCallCheckSecondFactor, v.err, dev.Platform)
+			item.Detail, item.PerLoginMFA = v.detail, v.item
+			return item, true
+		}
 		if v.reason != "" {
 			item = deny(v.reason, dev.Platform)
 			item.Detail, item.PerLoginMFA = v.detail, v.item
@@ -1563,7 +1587,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		return b.fault(name, "broker_error", "the broker could not compile this device's policy; tell the operator"), nil
 	}
 	if err := b.putBlob(ctx, buf, hash, body, blobTTL(age, b.MaxSessionAge)); err != nil {
-		return deny(decision.StoreUnavailable, dev.Platform), nil
+		return denyStore(decision.StoreCallWritePolicyBlob, err, dev.Platform), nil
 	}
 	mint := func(replayOnly bool) (token.Result, error) {
 		return b.Minter.Mint(ctx, token.Request{
@@ -1601,7 +1625,21 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		b.logf("broker: minting for %s on %q: %v", principal, name, err)
 		return b.fault(name, "broker_error", "the broker could not mint for this device; tell the operator"), nil
 	case err != nil:
-		return deny(decision.StoreUnavailable, dev.Platform), nil
+		switch classMintFailure(err) {
+		case mintFailsOnStore:
+			call, _ := mintStoreCause(err)
+			return refuse(decision.StoreUnavailable, dev.Platform, call, err), nil
+		case mintFailsOnName:
+			// A stored directory name the mint cannot carry (a platform's system user, say): the case spec §5.7 gives
+			// as identity_unmapped, found here when the entry was stored by an older version. The operator fixes the
+			// entry, so the line names it.
+			b.logf("broker: minting for %s on %q: the user name %q cannot be used (%v); fix that entry in the directory",
+				principal, name, res.Username, err)
+			return deny(decision.IdentityUnmapped, dev.Platform), nil
+		default:
+			b.logf("broker: minting for %s on %q failed in the broker, not in the store: %v", principal, name, err)
+			return b.fault(name, "broker_error", "the broker could not mint for this device; tell the operator"), nil
+		}
 	}
 	// The minter emitted the permit record; the counter is the broker's. An
 	// idempotent replay is counted again: it is a permit answered.
@@ -1857,3 +1895,47 @@ func writeError(w http.ResponseWriter, code int, errCode, detail string) {
 // store_unavailable, as a store that refused would be. Ten seconds is long for
 // a healthy store and short for an operator waiting on a reload.
 var holdTimeout = 10 * time.Second
+
+// withStoreCause is rec, refused store_unavailable, with the store call that failed (one of decision.StoreCalls) and how
+// it ended. The store's own error is not written anywhere: only the outcome word the guard counted for the call, when
+// the error came through the guard.
+func withStoreCause(rec decision.Record, call string, err error) decision.Record {
+	rec.StoreCall, rec.StoreOutcome = storeCause(call, err)
+	return rec
+}
+
+// storeCause is call, and the outcome of the failed call err came from: "" when err did not come through the guard, or
+// carries a word the store package does not name. A missing outcome means port49 does not know how the call ended.
+func storeCause(call string, err error) (string, string) { return call, store.OutcomeOf(err) }
+
+// mintStoreCause is the call and outcome of a mint that failed on a store call, and neither for a mint refused for any
+// other reason.
+func mintStoreCause(err error) (string, string) {
+	var step *token.StepError
+	if !errors.As(err, &step) {
+		return "", ""
+	}
+	return storeCause(step.Step, err)
+}
+
+// mintFailureKind is what an error from Minter.Mint says went wrong.
+type mintFailureKind int
+
+const (
+	mintFailsInBroker mintFailureKind = iota // the broker's own fault: a failed read of random bytes, a missing reservation
+	mintFailsOnStore                         // a call to the store failed, in a step the minter names
+	mintFailsOnName                          // the user name or principal is one a token cannot carry
+)
+
+// classMintFailure sorts err. Only a failed store step is store_unavailable: any other error is not the store's, and an
+// operator told "store" looks at etcd for nothing.
+func classMintFailure(err error) mintFailureKind {
+	var step *token.StepError
+	switch {
+	case errors.As(err, &step):
+		return mintFailsOnStore
+	case errors.Is(err, token.ErrUsernameNotCanonical), errors.Is(err, token.ErrUsernameReserved), errors.Is(err, token.ErrNoPrincipal):
+		return mintFailsOnName
+	}
+	return mintFailsInBroker
+}

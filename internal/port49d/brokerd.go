@@ -227,7 +227,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	e := cfg.Stores.Session.Etcd
 	say := crypt.OnUnopenable(unopenableSayer("port49-broker", keys, out, time.Now))
 	ledger.Fence().OnTimeout(m.StoreFenceTimeouts.Inc)
-	b, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, false, "nothing is served yet")
+	b, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, false, "nothing is served yet", nil)
 	if err != nil {
 		return brokerStores{}, err
 	}
@@ -300,7 +300,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 				break
 			}
 			fmt.Fprintln(out, noSnapshotLine("port49-broker", directoryRef(cfg), derr, serr, ceiling))
-			if dirRaw, derr = waitForStore(ctx, cfg, directoryRef(cfg), m, out, false, "nothing is served yet"); derr != nil {
+			if dirRaw, derr = waitForStore(ctx, cfg, directoryRef(cfg), m, out, false, "nothing is served yet", nil); derr != nil {
 				return fail(derr)
 			}
 		default:

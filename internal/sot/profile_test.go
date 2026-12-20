@@ -24,11 +24,10 @@ func statusOf(t *testing.T, stack string) map[string]any {
 	return rec.Body
 }
 
-// L27 and L30: the release is read from /api/status/, and every release they
-// measured has its profile.
+// L27 and L30: the release is read from /api/status/, and every supported
+// release they measured has its profile.
 func TestEachMeasuredReleaseHasItsProfile(t *testing.T) {
-	for stack, want := range map[string]string{"netbox-3.7": NetBox37, "netbox-4": NetBox4,
-		"nautobot-1.6": Nautobot16, "nautobot-2": Nautobot2, "nautobot-3": Nautobot2} {
+	for stack, want := range map[string]string{"netbox-4": NetBox4, "nautobot-2": Nautobot2, "nautobot-3": Nautobot2} {
 		product := strings.SplitN(stack, "-", 2)[0]
 		v, err := versionOf(statusOf(t, stack), product)
 		if err != nil {
@@ -57,31 +56,61 @@ func TestAnUnmeasuredMinorIsReadWithItsMajorsProfile(t *testing.T) {
 	}
 }
 
-// Spec §10: an explicit override is available; without it, a major no lab
-// run measured is refused.
+// Spec §10: an explicit override is available; without it, a newer major no
+// lab run measured is refused.
 func TestAnUnmeasuredMajorIsRefusedUnlessAProfileIsNamed(t *testing.T) {
-	for _, v := range []Version{{"netbox", "3.6.9", 3, 6}, {"netbox", "5.0.0", 5, 0}, {"nautobot", "1.5.20", 1, 5},
-		{"nautobot", "4.0.0", 4, 0}} {
-		if _, _, err := Detect(v, ""); err == nil || !strings.Contains(err.Error(), "no lab run measured") ||
-			!strings.Contains(err.Error(), "set profile") {
+	for v, want := range map[Version]string{
+		{"netbox", "5.0.0", 5, 0}: "NetBox 5.0.0 is newer than the releases port49 has been tested with (NetBox 4.7). To read it " +
+			"anyway, set profile: netbox_4 on this source in port49-inventory.yaml and restart port49-inventory. Until then " +
+			"the last good inventory, if there is one, stays in use",
+		{"nautobot", "4.0.0", 4, 0}: "Nautobot 4.0.0 is newer than the releases port49 has been tested with (Nautobot 2.4, " +
+			"Nautobot 3.2). To read it anyway, set profile: nautobot_2 on this source in port49-inventory.yaml and restart " +
+			"port49-inventory. Until then the last good inventory, if there is one, stays in use",
+	} {
+		if _, _, err := Detect(v, ""); err == nil || err.Error() != want {
 			t.Errorf("%s: %v", v.Text, err)
 		}
 	}
-	p, measured, err := Detect(Version{"netbox", "3.6.9", 3, 6}, NetBox37)
-	if err != nil || p.Name != NetBox37 || measured {
+	p, measured, err := Detect(Version{"netbox", "5.0.0", 5, 0}, NetBox4)
+	if err != nil || p.Name != NetBox4 || measured {
 		t.Fatalf("override: %s %v %v", p.Name, measured, err)
 	}
 	if _, _, err := Detect(Version{"netbox", "4.7.1", 4, 7}, Nautobot2); err == nil ||
 		!strings.Contains(err.Error(), "is not a netbox profile") {
 		t.Fatalf("a Nautobot profile for NetBox: %v", err)
 	}
-	// A measured release read with a profile the lab did not pair with it is
-	// off the measured path; the profile detection would pick stays on it.
-	if _, measured, err := Detect(Version{"nautobot", "2.4.43", 2, 4}, Nautobot16); err != nil || measured {
-		t.Fatalf("2.4.43 as nautobot_1_6: measured=%v %v", measured, err)
-	}
+	// A measured release named with the profile detection picks stays measured.
 	if _, measured, err := Detect(Version{"netbox", "4.7.1", 4, 7}, NetBox4); err != nil || !measured {
 		t.Fatalf("4.7.1 as netbox_4: measured=%v %v", measured, err)
+	}
+}
+
+// Decision 71: a release older than the ones port49 supports fails the sync
+// in plain words, and no profile reads it.
+func TestAnOlderReleaseIsRefusedInPlainWords(t *testing.T) {
+	const supports = " is too old. port49 supports NetBox 4.x and Nautobot 2.x and 3.x. Upgrade "
+	const until = ", or keep its devices in an inventory file (a source of type: file) until then"
+	// The releases L27 and L30 recorded, by their own /api/status/.
+	for stack, want := range map[string]string{
+		"netbox-3.7":   "NetBox 3.7.8" + supports + "NetBox" + until,
+		"nautobot-1.6": "Nautobot 1.6.32" + supports + "Nautobot" + until,
+	} {
+		product := strings.SplitN(stack, "-", 2)[0]
+		v, err := versionOf(statusOf(t, stack), product)
+		if err != nil {
+			t.Fatalf("%s: %v", stack, err)
+		}
+		for _, profile := range append([]string{""}, ProfilesOf(product)...) {
+			if _, _, err := Detect(v, profile); err == nil || err.Error() != want {
+				t.Errorf("%s, profile %q: %v", stack, profile, err)
+			}
+		}
+	}
+	for _, v := range []Version{{"netbox", "3.6.9", 3, 6}, {"netbox", "2.11.12", 2, 11}, {"nautobot", "1.5.20", 1, 5},
+		{"nautobot", "0.9.0", 0, 9}} {
+		if _, _, err := Detect(v, ""); err == nil || !strings.Contains(err.Error(), v.Text+supports) {
+			t.Errorf("%s: %v", v.Text, err)
+		}
 	}
 }
 
@@ -127,14 +156,11 @@ func TestTheVocabularyIsWhatWasRecorded(t *testing.T) {
 	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "platform.slug,role.slug,site.slug,tenant.slug" {
 		t.Fatalf("%v", p.paths())
 	}
-	if f := profiles[Nautobot16].fields["platform.network_driver"]; f.over("graphql") == nil || f.over("rest") != nil {
-		t.Fatal("Nautobot 1.6 gives network_driver over GraphQL only (L27)")
-	}
 	if !KnownProfile("nautobot", Nautobot2) || KnownProfile("netbox", Nautobot2) || KnownProfile("netbox", "netbox_5") {
 		t.Fatal("KnownProfile")
 	}
-	if strings.Join(ProfilesOf("netbox"), ",") != "netbox_3_7,netbox_4" ||
-		strings.Join(ProfilesOf("nautobot"), ",") != "nautobot_1_6,nautobot_2" {
+	if strings.Join(ProfilesOf("netbox"), ",") != "netbox_4" || strings.Join(ProfilesOf("nautobot"), ",") != "nautobot_2" ||
+		KnownProfile("netbox", "netbox_3_7") || KnownProfile("nautobot", "nautobot_1_6") {
 		t.Fatalf("ProfilesOf: %v %v", ProfilesOf("netbox"), ProfilesOf("nautobot"))
 	}
 }
