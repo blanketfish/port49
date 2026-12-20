@@ -17,6 +17,20 @@ port49 serves unmodified network devices, so what a device does when port49 answ
 | Nokia SR Linux | [Nokia SR Linux](nokia-sr-linux.md) |
 | Anything else | [Other platforms](other-platforms.md) |
 
+## Break-glass {#break-glass}
+
+Break-glass is for when port49 can't answer. While port49 works, everybody logs in through port49, on the console
+too. When port49d is stopped, can't be reached, or has closed its listeners because its store is gone, devices take
+the break-glass account by themselves.
+
+There are two reasons. A shared account such as `breakglass` or `admin` doesn't say who logged in. And where a
+device checks a login against its own lists, port49 decides nothing and its log has no decision for what that account
+did. What still reaches the log differs by platform, and each device page says it: for IOS XR, see
+[the console lines](cisco-ios-xr.md#console-lines).
+
+You can let break-glass in on the console at all times. port49 doesn't recommend it, and our files for IOS XR, EOS
+and NX-OS leave it off. Each device page says what its console does and how to change it.
+
 ## How to read a device page
 
 Every device page has the same sections: the lead (the one thing that bites), Reference configuration (files under `deploy/device-aaa/`), What the lab measured, Traps, Unmeasured and Lab evidence.
