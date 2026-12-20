@@ -69,7 +69,7 @@ func TestTheReplayServesWhereItIsTold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := NewOn(t, "netbox-3.7", 2, l, cert)
+	s := NewOn(t, "netbox-4", 2, l, cert)
 	if want := "https://" + l.Addr().String(); s.URL != want {
 		t.Fatalf("%s, want %s", s.URL, want)
 	}
