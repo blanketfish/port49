@@ -772,6 +772,69 @@ func TestTheEOSConsoleLinesShipOff(t *testing.T) {
 	}
 }
 
+// The XR console lines ship commented out (L100, decision 73). Active, they let any local account in on the console
+// with no decision recorded by port49, and refuse port49 users there. The commented-out lines stay in the file, in the
+// order the lab committed them, with what they cost and how to take them out again.
+func TestTheXRConsoleLinesShipOff(t *testing.T) {
+	lines := []string{
+		"aaa authentication login CONSOLE local",
+		"aaa authorization exec CONSOLE local",
+		"aaa authorization commands CONSOLE local",
+		"line console",
+		" login authentication CONSOLE",
+		" authorization exec CONSOLE",
+		" authorization commands CONSOLE",
+	}
+	backOut := []string{
+		"line console",
+		" no login authentication CONSOLE",
+		" no authorization exec CONSOLE",
+		" no authorization commands CONSOLE",
+		"!",
+		"no aaa authentication login CONSOLE local",
+		"no aaa authorization exec CONSOLE local",
+		"no aaa authorization commands CONSOLE local",
+	}
+	for _, transport := range []string{"tcp", "tls"} {
+		t.Run(transport, func(t *testing.T) {
+			body := raw(t, "cisco_iosxr", transport, ".cfg")
+			var off strings.Builder
+			for _, l := range lines {
+				off.WriteString("! " + l + "\n")
+			}
+			if !strings.HasSuffix(body, "\n"+off.String()) {
+				t.Errorf("the file does not end with the seven console lines, commented out, in the measured order:\n%s", off.String())
+			}
+			var out strings.Builder
+			for _, l := range backOut {
+				out.WriteString("!   " + l + "\n")
+			}
+			if !strings.Contains(body, "\n"+out.String()) {
+				t.Errorf("the file does not give the measured lines that take the console lines out again:\n%s", out.String())
+			}
+			for _, want := range []string{"ship OFF", "Any local account's password gets in on the console",
+				"port49 users can't log in on the console", "Not measured on a hardware router"} {
+				if !strings.Contains(body, want) {
+					t.Errorf("the file does not say %q", want)
+				}
+			}
+			active := func(cs []string, what string) {
+				for _, c := range cs {
+					if strings.Contains(c, "CONSOLE") || strings.HasPrefix(strings.TrimSpace(c), "line console") {
+						t.Errorf("%s carries a console line: %q", what, c)
+					}
+				}
+			}
+			active(commands(t, "cisco_iosxr", transport, ".cfg"), "the file")
+			rendered, err := Render("cisco_iosxr", transport, labValues(), labKey)
+			if err != nil {
+				t.Fatal(err)
+			}
+			active(rendered, "a rendered file")
+		})
+	}
+}
+
 // The EOS console steps check the open case and say how to back out, and every file that says break-glass reaches level
 // 15 over SSH says it is while port49d is stopped (L96: with port49d up or answering ERROR there is no SSH session). The
 // steps come before the reasons.
