@@ -628,7 +628,7 @@ Results notes: [L99-nautobot.md](https://github.com/blanketfish/port49/blob/main
 
 **Open.** The first paste of the shipped AAA file onto a router with no AAA, in the shipped order, with a bad line, with a cut session and with `commit confirmed`, the router outside and inside the inventory: what break-glass, a port49 user and the console can do at …
 
-Results notes: [L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)
+Results notes: [L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), [L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md), [L100-cisco_xrd-tls-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-tls-console-lines.md), [L100-cisco_xrd-tls-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-tls-console.md), [L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md)
 
 ### [L101](#l101): Moving Junos devices to a newer platform set {#l101}
 

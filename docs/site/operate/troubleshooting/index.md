@@ -158,6 +158,9 @@ The person's answer does not carry these two fields. They see only that port49 c
 [break-glass](../../concepts/index.md#glossary) login. The offline revoke is a different thing, in
 [Revoking access](../../admin/revocation.md).
 
+Break-glass is for when port49 can't answer, so a refusal while port49 works is
+[what port49 intends](../../admin/devices/index.md#break-glass).
+
 **The commonest case is a healthy port49d.** It answers a password it does not know with `FAIL`, and most
 platforms treat that as final. Break-glass is refused there until port49d stops listening or the device is out of
 the inventory. First see which case you are in.
