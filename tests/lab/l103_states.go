@@ -626,8 +626,10 @@ func (x *l103Run) readOrder(c *cliConn) error {
 	return nil // a list that cannot be read makes a result uncounted later; it does not stop the run
 }
 
-// remembers is whether a `first` run with no SYN to the silent address during its sessions counts as a device that remembers
-// the dead server and skips it. said is the sentence for the cells when it does; missing is what is lacking when it does not.
+// remembers is whether a run with no SYN to a silent address during its sessions counts as a device that skips a server it
+// found dead. said is the sentence for the cells when it does; missing is what is lacking when it does not. With one silent
+// server the rule is here: the device asked it before the sessions, lists it first, and port49 recorded each session. With
+// both silent it is skipsBoth's.
 func (x *l103Run) remembers(silent []string, started, ended time.Time) (said string, missing []string) {
 	e, p := x.e, x.e.l.p
 	if x.state == l103Both {
@@ -689,7 +691,9 @@ func (x *l103Run) skipsBoth(silent []string, started, ended time.Time) (said str
 			missing = append(missing, "port49 has a record for `"+s.Who+"`, so the device reached a port49d")
 		}
 	}
-	if own, err := l103Count(e.l.capAbs, p.addr, []string{l103Healthy}, started, ended); err != nil || own.RouterTo > 0 {
+	if own, err := l103Count(e.l.capAbs, p.addr, []string{l103Healthy}, started, ended); err != nil {
+		missing = append(missing, "the capture could not be read for packets to port49d's own address")
+	} else if own.RouterTo > 0 {
 		missing = append(missing, "the device sent packets to port49d's own address while the sessions ran")
 	}
 	if len(missing) > 0 {
