@@ -94,6 +94,11 @@ type l88Variant struct {
 	servers []string
 	clear   func(platform) []string
 	noFacts bool
+	// early, when set, runs right before the reference is loaded (L103 starts its capture there, so that the loading session's
+	// own requests to the servers are in it). afterApply, when set, runs in the session that loaded the reference, after the
+	// push and its read-back (L103 reads the order of the servers back from the device).
+	early      func(e *l88Env)
+	afterApply func(c *cliConn) error
 }
 
 func l88RunAs(t *testing.T, l *lab, v l88Variant) {
@@ -244,7 +249,10 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	if e.tls {
 		e.enrolTLS()
 	}
-	e.must("applying the reference", l88ApplyClearing(l, transport, servers, junosFirst))
+	if v.early != nil {
+		v.early(e)
+	}
+	e.must("applying the reference", l88ApplyClearing(l, transport, servers, junosFirst, v.afterApply))
 	shown := transport
 	if l.p.name == "nokia_srlinux" {
 		shown = "tcp, then tls-profile and port 300 added by the harness"

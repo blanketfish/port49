@@ -83,12 +83,21 @@ func TestL103(t *testing.T) {
 			t.Fatalf("INVALID: %v", err)
 		}
 		l.capExtra = l103CaptureExtra(l103SilentOf(state))
+		// The capture starts before the file is loaded: what the loading session itself asks the servers is in it, which is
+		// what shows later that a device asked a silent server before it began to skip it.
+		x := &l103Run{state: state}
+		stopCap := func() {}
 		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state), noDebug: true, noFacts: true,
-			servers: l103ServersOf(state), clear: l103Clear, cells: func(e *l88Env) {
-				stopCap := e.l.capture(e.t, "L103-"+state)
+			servers: l103ServersOf(state), clear: l103Clear,
+			early: func(e *l88Env) {
+				x.e, x.login, x.flush = e, func() (string, string) { return e.l.nextLogin(e.t) }, func() { e.l.flushCapture(e.t) }
+				stopCap = e.l.capture(e.t, "L103-"+state)
+				e.t.Cleanup(stopCap)
 				e.n.capture(e.l.evidencePath)
+			},
+			afterApply: func(c *cliConn) error { return x.readOrder(c) },
+			cells: func(e *l88Env) {
 				defer stopCap()
-				x := &l103Run{e: e, state: state, login: func() (string, string) { return e.l.nextLogin(e.t) }, flush: func() { e.l.flushCapture(e.t) }}
 				for _, problem := range x.run() {
 					e.t.Errorf("%s; the note says so", e.n.mask(problem))
 				}

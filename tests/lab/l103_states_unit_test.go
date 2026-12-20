@@ -29,6 +29,7 @@ type l103Device struct {
 	silentRefusal    bool // a refused break-glass login leaves no port49 record: the device refused by itself
 	redraw           bool
 	twoPart          bool // `show version` answers in two parts, a moment apart
+	fastCmds         bool // a command is answered at once, whatever the login waited
 	trail            bool // a few milliseconds after the prompt the device prints one more line and the prompt again
 	// pkts is what the capture holds once the sessions are over, stamped while they ran: one SYN to the first silent address
 	// unless a test says otherwise.
@@ -84,11 +85,17 @@ func (d *l103Device) open(user, pw string) (*cliConn, error) {
 			if d.redraw {
 				say(prompt)
 			}
-			time.Sleep(d.wait)
+			if d.fastCmds {
+				time.Sleep(10 * time.Millisecond)
+			} else {
+				time.Sleep(d.wait)
+			}
 			if user != breakglassUser && d.record {
 				d.rec("authorize_command", "permit", "permit_dominates", user)
 			}
 			switch {
+			case cmd == "show version" && d.junos:
+				say("Hostname: " + d.host + "\r\nModel: vsrx\r\nJunos: 21.4R3.15\r\n") // as a vSRX prints it: no line says "version"
 			case cmd == "show version":
 				say("\r\nSoftware version 1.2.3\r\n")
 				if d.twoPart {
@@ -130,13 +137,14 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	}
 	p := rows[0]
 	l103NoDocker(t)
-	oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne := l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103OneTimeout
-	l103OneTimeout = 200 * time.Millisecond // the fake device waits 300 ms where a real one waits a timeout
+	oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne := l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103TimeoutOf
+	// The fake device waits 300 ms where a real one waits a timeout.
+	l103TimeoutOf = func(platform) (time.Duration, string) { return 200 * time.Millisecond, "the fake device's" }
 	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait, l103Settle, l103Quiet = 5*time.Second, 10*time.Millisecond, 60*time.Millisecond
 	l103Before, l103CalmMax, l103CalmEvery = 150*time.Millisecond, 600*time.Millisecond, 50*time.Millisecond
 	t.Cleanup(func() {
-		l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103OneTimeout = oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne
+		l103Dial, l103Wait, l103Settle, l103Quiet, l103Before, l103CalmMax, l103CalmEvery, l103TimeoutOf = oldDial, oldWait, oldSettle, oldQuiet, oldBefore, oldMax, oldEvery, oldOne
 	})
 	l := &lab{p: p}
 	d := &l103Device{host: l.hostName(), junos: l88Junos(p), wait: 300 * time.Millisecond, log: filepath.Join(t.TempDir(), "decisions.jsonl")}
@@ -316,13 +324,29 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		}
 		for _, id := range []string{"N1", "N2"} {
 			if c := l103Cell(t, x, id); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "the device never went quiet: 1 SYNs to a silent address in the 150ms before the first login") ||
-				!strings.Contains(c.observation, "The session counts because its own steps waited") {
+				!strings.Contains(c.observation, "The session counts because its own login waited: 0.3s, at least one timeout (0.2s or more counts: the fake device's)") {
 				t.Errorf("cell %s: %+v", id, c)
 			}
 		}
 		out, _ := x.e.n.render()
 		if !strings.Contains(out, "it sent 1 SYNs to a silent address from 1 different source ports") {
 			t.Errorf("the note does not say what kept the device busy:\n%s", out)
+		}
+	})
+	// The vSRX did this with both servers silent: logins of 6.3 s, commands of 0.1 s. The login is the proof; the cell says that
+	// the commands were fast, and on Junos why.
+	t.Run("a busy device whose login waited and whose commands were fast", func(t *testing.T) {
+		for sel, why := range map[string]string{"vsrx": "Junos decides about a command by its own classes and asks no server for it", "iosxe": "after the login the device did not wait for a silent server for each of them"} {
+			x, d := l103StateEnv(t, sel, l103Both)
+			d.fastCmds = true
+			x.quietly = func(time.Time, time.Time) (int, error) { return 12, nil }
+			if problems := x.run(); len(problems) != 0 {
+				t.Fatalf("%s: problems: %v", sel, problems)
+			}
+			if c := l103Cell(t, x, "N1"); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "The session counts because its own login waited") ||
+				!strings.Contains(c.observation, "Its commands were faster than a timeout: "+why) || !strings.Contains(c.observation, "three `show version`: ran ") {
+				t.Errorf("%s, cell N1: %+v", sel, c)
+			}
 		}
 	})
 	t.Run("a busy device whose sessions did not wait", func(t *testing.T) {
@@ -334,10 +358,10 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		if took := time.Since(began); took < l103CalmMax {
 			t.Errorf("the wait for quiet took %s, want %s", took, l103CalmMax)
 		}
-		if len(problems) != 2 || !strings.Contains(problems[0], "never went quiet and a step of") || len(x.sess) != 2 {
+		if len(problems) != 2 || !strings.Contains(problems[0], "never went quiet and the login of") || len(x.sess) != 2 {
 			t.Fatalf("problems: %v, sessions %d", problems, len(x.sess))
 		}
-		if c := l103Cell(t, x, "N1"); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "never went quiet: 64 SYNs") || !strings.Contains(c.observation, "took less than 200ms, one timeout") {
+		if c := l103Cell(t, x, "N1"); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "never went quiet: 64 SYNs") || !strings.Contains(c.observation, "login took 0.0s, less than one timeout (0.2s or more counts") {
 			t.Errorf("cell N1: %+v", c)
 		}
 		out, _ := x.e.n.render()
@@ -618,7 +642,129 @@ func TestL103JunosClearsInTheFilesOwnCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), "l88ApplyClearing(l, transport, servers, junosFirst)") || strings.Contains(string(src), "junosConfigure(c, lines...)") {
+	if !strings.Contains(string(src), "l88ApplyClearing(l, transport, servers, junosFirst, ") || strings.Contains(string(src), "junosConfigure(c, lines...)") {
 		t.Error("l88RunAs commits the Junos clear lines apart from the file again")
+	}
+}
+
+// The device's own server list, in its order, from what each platform prints.
+func TestL103ListOrder(t *testing.T) {
+	row := func(sel string) platform {
+		rows, _, err := selectPlatforms(sel)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%s: %v %v", sel, rows, err)
+		}
+		return rows[0]
+	}
+	for _, c := range []struct {
+		sel, shown string
+		want       []string
+	}{
+		{"iosxe", "tacacs server port49-2\r\n address ipv4 172.100.100.1\r\n timeout 5\r\ntacacs server port49-1\r\n address ipv4 172.100.100.253\r\n timeout 5\r\n!\r\naaa group server tacacs+ port49\r\n server name port49-1\r\n server name port49-2\r\n ip vrf forwarding clab-mgmt\r\n!\r\n",
+			[]string{"172.100.100.253", "172.100.100.1"}},
+		{"eos", "tacacs-server host 172.100.100.1\ntacacs-server host 172.100.100.253\n!\naaa group server tacacs+ port49\n   server 172.100.100.253\n   server 172.100.100.1\n!\naaa authentication login default group port49 local\n",
+			[]string{"172.100.100.253", "172.100.100.1"}},
+		{"nxos", "tacacs-server host 172.100.100.1\naaa group server tacacs+ port49 \n  server 172.100.100.1 \n  server 172.100.100.253 \n  use-vrf management\n",
+			[]string{"172.100.100.1", "172.100.100.253"}},
+		{"xrd261", "tacacs-server host 172.100.100.253 port 49\n!\naaa group server tacacs+ port49\n server 172.100.100.253\n server 172.100.100.254\n!\n",
+			[]string{"172.100.100.253", "172.100.100.254"}},
+		{"vsrx", "set system tacplus-server 172.100.100.253 secret \"x\"\nset system tacplus-server 172.100.100.253 routing-instance mgmt_junos\nset system tacplus-server 172.100.100.1 secret \"x\"\n",
+			[]string{"172.100.100.253", "172.100.100.1"}},
+	} {
+		got, err := l103ListOrder(row(c.sel), c.shown)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %v, %v; want %v", c.sel, got, err, c.want)
+		}
+	}
+	if _, err := l103ListOrder(row("eos"), "hostname leaf1\n"); err == nil {
+		t.Error("a text with no server list gave an order")
+	}
+}
+
+// A device that sends no SYN to the silent address during the sessions (EOS did, with the first server silent): it counts as
+// "remembers the dead server and skips it" only with its SYNs to the address before the first login, its own list with the
+// address first, and a port49 record for each session.
+func TestL103ADeviceThatSkipsTheDeadServer(t *testing.T) {
+	env := func(t *testing.T) (*l103Run, *l103Device) {
+		x, d := l103StateEnv(t, "eos", l103First)
+		d.wait, d.record, d.refuseBreakglass = 20*time.Millisecond, true, true
+		x.order = l103ServersOf(l103First)
+		x.flush = func() { // two SYNs to the silent address, the last one two seconds before the first login; none later
+			x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-3*time.Second), time.Second, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
+		}
+		return x, d
+	}
+	t.Run("all three", func(t *testing.T) {
+		x, _ := env(t)
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		for id, verdict := range map[string]string{"H1": "OBSERVED", "H2": "OBSERVED", "H3": "PASS"} {
+			c := l103Cell(t, x, id)
+			if c.verdict != verdict || !strings.Contains(c.observation, "it remembers the dead server and skips it") ||
+				!strings.Contains(c.observation, "it sent 2 SYNs to 172.100.100.253 and none was answered, the last one 2.0s before the first login") ||
+				!strings.Contains(c.observation, "has that address first (172.100.100.253, 172.100.100.1)") {
+				t.Errorf("cell %s: %+v", id, c)
+			}
+		}
+	})
+	for name, breakIt := range map[string]func(x *l103Run, d *l103Device){
+		"no SYN before the first login": func(x *l103Run, d *l103Device) {
+			x.flush = func() { x.e.l.capAbs = l103Pcap(t, []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}}) }
+		},
+		"the list has port49d first": func(x *l103Run, d *l103Device) { x.order = []string{l103Healthy, l103Silent[0]} },
+		"the list was not read back": func(x *l103Run, d *l103Device) { x.order, x.orderErr = nil, "no prompt" },
+		"port49 recorded no session": func(x *l103Run, d *l103Device) { d.record = false },
+		"a packet came from the address": func(x *l103Run, d *l103Device) {
+			x.flush = func() {
+				x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-3*time.Second), time.Second, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {l103Silent[0], x.e.l.p.addr, tcpSYN | tcpACK}})
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x, d := env(t)
+			breakIt(x, d)
+			problems := x.run()
+			if len(problems) == 0 || l103Cell(t, x, "H1").verdict != "NOT MEASURED" || strings.Contains(l103Cell(t, x, "H1").observation, "it remembers the dead server") {
+				t.Fatalf("problems: %v, H1 %+v", problems, l103Cell(t, x, "H1"))
+			}
+		})
+	}
+	// With both servers silent nothing changes: no SYN during the sessions is NOT MEASURED, whatever came before.
+	x, d := l103StateEnv(t, "eos", l103Both)
+	d.wait = 20 * time.Millisecond
+	x.order = l103Silent
+	x.flush = func() {
+		x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-3*time.Second), time.Second, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}})
+	}
+	if problems := x.run(); len(problems) == 0 || l103Cell(t, x, "N1").verdict != "NOT MEASURED" {
+		t.Errorf("both silent: problems %v, N1 %+v", problems, l103Cell(t, x, "N1"))
+	}
+}
+
+// One timeout per platform, and where it is known from: Junos' is shorter than the others'.
+func TestL103TimeoutOfEachPlatform(t *testing.T) {
+	for sel, want := range map[string]time.Duration{"vsrx": 2500 * time.Millisecond, "vjunos": 2500 * time.Millisecond, "iosxe": 4 * time.Second, "eos": 4 * time.Second, "nxos": 4 * time.Second, "xrd261": 4 * time.Second} {
+		rows, _, err := selectPlatforms(sel)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%s: %v %v", sel, rows, err)
+		}
+		least, source := l103TimeoutOf(rows[0])
+		if least != want || source == "" {
+			t.Errorf("%s: %s (%s), want %s", sel, least, source, want)
+		}
+		if l88Junos(rows[0]) != strings.Contains(source, "tests/lab/results/L13-juniper_vjunos-router.md") {
+			t.Errorf("%s: the source is %q", sel, source)
+		}
+	}
+	// The notes the sentences cite are in the tree.
+	real, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, note := range []string{"L13-juniper_vjunos-router.md", "L41-juniper_vsrx.md", "L4-error-cisco_nxos.md", "L4-error-arista_eos.md"} {
+		if _, err := os.Stat(filepath.Join(real, "tests", "lab", "results", note)); err != nil {
+			t.Errorf("a cited note is not there: %v", err)
+		}
 	}
 }

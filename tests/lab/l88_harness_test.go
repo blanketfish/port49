@@ -289,18 +289,23 @@ func l88Apply(l *lab, transport string) error {
 }
 
 func l88ApplyServers(l *lab, transport string, servers []string) error {
-	return l88ApplyClearing(l, transport, servers, nil)
+	return l88ApplyClearing(l, transport, servers, nil, nil)
 }
 
-// l88ApplyClearing is l88ApplyServers; on Junos, first is typed before the file in the same candidate (l88JunosPush).
-func l88ApplyClearing(l *lab, transport string, servers, first []string) error {
+// l88ApplyClearing is l88ApplyServers; on Junos, first is typed before the file in the same candidate (l88JunosPush). after,
+// when set, runs in the same session once the file is on the device.
+func l88ApplyClearing(l *lab, transport string, servers, first []string, after func(c *cliConn) error) error {
 	return l88Admin(l, func(c *cliConn) error {
-		return l88ApplyWith(l.p, transport, servers, func(lines []string) error {
+		err := l88ApplyWith(l.p, transport, servers, func(lines []string) error {
 			if l88Junos(l.p) && len(first) > 0 {
 				return l88JunosPush(c, first, lines)
 			}
 			return l88Push(l.p, c, lines)
 		})
+		if err == nil && after != nil {
+			err = after(c)
+		}
+		return err
 	})
 }
 

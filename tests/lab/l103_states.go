@@ -120,7 +120,8 @@ type l103Sess struct {
 
 var (
 	l103Refused = regexp.MustCompile(`(?i)authorization (failed|denied)|not authorized|permission denied`)
-	l103Version = regexp.MustCompile(`(?i)version|software`)
+	// l103Version is what `show version` prints, on Junos too (`Hostname:`, `Model:`, `Junos:`; no line says "version").
+	l103Version = regexp.MustCompile(`(?i)version|software|\bjunos:|\bmodel:`)
 )
 
 // l103Settle is how long port49's records are given after a session. l103Before is how long the capture must have held no SYN
@@ -220,6 +221,10 @@ type l103Run struct {
 	// for it to go quiet.
 	quietly func(from, to time.Time) (int, error)
 	sess    []l103Sess
+	// order is the servers of the device's own list, in its order, read back from the device in the session that loaded the
+	// file; orderErr is why it could not be read.
+	order    []string
+	orderErr string
 }
 
 // session logs user in over SSH, takes paging off, types `show version` three times and, with config, enters configuration
@@ -334,6 +339,17 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 	step(leave, false)
 }
 
+// l103FastSaid is the sentence for a session on a busy device whose login waited and whose commands did not.
+func l103FastSaid(p platform, s l103Sess, least time.Duration) string {
+	switch {
+	case !s.fastCommands(least):
+		return ""
+	case l88Junos(p):
+		return "Its commands were faster than a timeout: Junos decides about a command by its own classes and asks no server for it (decision 21; tests/lab/results/L41-juniper_vsrx.md). "
+	}
+	return "Its commands were faster than a timeout: after the login the device did not wait for a silent server for each of them. "
+}
+
 // l103Opens is the device's SYNs to servers between from and to, and from how many different source ports they came. Headers only.
 func l103Opens(path, router string, servers []string, from, to time.Time) (syns, ports int, err error) {
 	raw, err := os.ReadFile(path)
@@ -377,34 +393,40 @@ func l103Records(recs []map[string]any) []string {
 	return out
 }
 
-// l103OneTimeout is the least a step takes that waited for a silent server, a little under one timeout. The timeouts known
-// from the lab are 5 s: `timeout 5` in cisco_iosxe.cfg, and the default on NX-OS and EOS (the L4-error notes). The XR and Junos
-// files set none, and no note has their default: a default under 4 s there would make a busy device's sessions NOT MEASURED,
-// which says so and costs a rerun, not a false time.
-var l103OneTimeout = 4 * time.Second
+// l103TimeoutOf is the least a login takes that waited for one silent server on a platform, a little under its timeout, and
+// where the timeout is known from.
+//   - Junos: the reply timeout was measured at about 3.3 s (between 2 s and 3.3 s) on vJunos-router, and the shipped file sets
+//     none. The least is 2.5 s.
+//   - IOS XE: `timeout 5` in the shipped file. NX-OS and EOS: 5 s by default, measured in the L4-error notes. IOS XR: no note has
+//     its default; 5 s is taken as on the others, and a shorter one would make a busy XR's sessions NOT MEASURED, which says so.
+//     The least is 4 s.
+var l103TimeoutOf = func(p platform) (least time.Duration, source string) {
+	if l88Junos(p) {
+		return 2500 * time.Millisecond, "Junos' reply timeout was measured at about 3.3 s in tests/lab/results/L13-juniper_vjunos-router.md, and the shipped file sets none"
+	}
+	if p.name == "cisco_iosxr" || p.name == "cisco_xrd" {
+		return 4 * time.Second, "no note has IOS XR's default timeout; 5 s is taken, as on the other platforms"
+	}
+	if p.name == "cisco_iosxe" {
+		return 4 * time.Second, "`timeout 5` in the shipped file"
+	}
+	return 4 * time.Second, "the default timeout is 5 s, measured in this platform's L4-error note"
+}
 
-// waited is whether the session's own steps show that it asked a silent server. A device that asks by itself all the time has
-// SYNs in every window, so on such a device this, and not the SYN count, is what shows the session's own asking.
-//   - A session that logged in: the login and every `show version` took at least one timeout.
-//   - A login that was refused, or got no session: it took at least one timeout. There are no commands to ask about.
-func (s l103Sess) waited() bool {
-	if s.Login < l103OneTimeout {
-		return false
-	}
-	if s.NoSession != "" {
-		return true
-	}
-	n := 0
+// waited is whether the session's own login shows that it asked a silent server: it took at least one timeout, whether it
+// ended in a session or not. A device that asks by itself all the time has SYNs in every window, so on such a device this, and
+// not the SYN count, is what shows the session's own asking. The commands are not asked the same: a device may stop waiting
+// after the login, and Junos asks no server about a command at all.
+func (s l103Sess) waited(least time.Duration) bool { return s.Login >= least }
+
+// fastCommands is whether the session ran a `show version` in less than one timeout.
+func (s l103Sess) fastCommands(least time.Duration) bool {
 	for _, st := range s.Steps {
-		if st.Cmd != "show version" {
-			continue
-		}
-		n++
-		if !st.Answered || st.Took < l103OneTimeout {
-			return false
+		if st.Cmd == "show version" && st.Answered && st.Took < least {
+			return true
 		}
 	}
-	return n > 0
+	return false
 }
 
 // has is whether one of the session's records starts with prefix.
@@ -467,6 +489,137 @@ func (s l103Sess) evidence() string {
 		lines = append(lines, fmt.Sprintf("`%s`: %s, %s: %s", st.Cmd, st.Result, l103Secs(st.Took), st.Said))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// l103ListOrder is the addresses of the port49 server list in a device's own configuration text, in the device's order.
+//   - Junos (`show configuration system tacplus-server | display set`): each address at its first line.
+//   - IOS XE (`show running-config`): the `server name` lines of the group, each with the address of its `tacacs server` block.
+//   - EOS, NX-OS, IOS XR (`show running-config`): the `server` lines of the group.
+func l103ListOrder(p platform, shown string) ([]string, error) {
+	lines := strings.Split(strings.ReplaceAll(shown, "\r", ""), "\n")
+	var out []string
+	add := func(a string) {
+		if a != "" && !slices.Contains(out, a) {
+			out = append(out, a)
+		}
+	}
+	if l88Junos(p) {
+		for _, ln := range lines {
+			if f := strings.Fields(ln); len(f) >= 4 && f[0] == "set" && f[1] == "system" && f[2] == "tacplus-server" {
+				add(f[3])
+			}
+		}
+	} else {
+		// block is the indented lines under the line that is head.
+		block := func(head string) []string {
+			for i, ln := range lines {
+				if strings.TrimSpace(ln) != head || strings.HasPrefix(ln, " ") {
+					continue
+				}
+				var in []string
+				for _, next := range lines[i+1:] {
+					if !strings.HasPrefix(next, " ") {
+						break
+					}
+					in = append(in, strings.TrimSpace(next))
+				}
+				return in
+			}
+			return nil
+		}
+		for _, ln := range block("aaa group server tacacs+ port49") {
+			f := strings.Fields(ln)
+			switch {
+			case len(f) >= 3 && f[0] == "server" && f[1] == "name":
+				for _, in := range block("tacacs server " + f[2]) {
+					if a := strings.Fields(in); len(a) >= 3 && a[0] == "address" && a[1] == "ipv4" {
+						add(a[2])
+					}
+				}
+			case len(f) >= 2 && f[0] == "server":
+				add(f[1])
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no server of the port49 list was found in what the device printed")
+	}
+	return out, nil
+}
+
+// readOrder reads the device's own server list back, over the session that loaded the file.
+func (x *l103Run) readOrder(c *cliConn) error {
+	p := x.e.l.p
+	var shown string
+	var err error
+	if l88Junos(p) {
+		shown, err = junosShow(c, "show configuration system tacplus-server | display set")
+	} else {
+		shown, err = c.sendExpect("show running-config", 120*time.Second, c.prompt)
+	}
+	if err == nil {
+		x.order, err = l103ListOrder(p, shown)
+	}
+	if err != nil {
+		x.orderErr = x.e.n.redact(l88Err(err))
+	}
+	return nil // a list that cannot be read makes a result uncounted later; it does not stop the run
+}
+
+// remembers is whether a `first` run with no SYN to the silent address during its sessions counts as a device that remembers
+// the dead server and skips it. said is the sentence for the cells when it does; missing is what is lacking when it does not.
+func (x *l103Run) remembers(silent []string, started time.Time) (said string, missing []string) {
+	e, p := x.e, x.e.l.p
+	n, last, err := l103LastOpen(e.l.capAbs, p.addr, silent, started)
+	switch {
+	case err != nil:
+		missing = append(missing, "the capture could not be read for the time before the first login")
+	case n == 0:
+		missing = append(missing, "the capture holds no SYN of the device's to "+silent[0]+" before the first login, so nothing shows that it ever asked it")
+	}
+	switch {
+	case x.orderErr != "":
+		missing = append(missing, "the device's own server list could not be read back ("+x.orderErr+")")
+	case len(x.order) == 0 || x.order[0] != silent[0]:
+		missing = append(missing, fmt.Sprintf("the device's own server list, read back, does not have %s first: %s", silent[0], strings.Join(x.order, ", ")))
+	}
+	for _, s := range x.sess {
+		if len(s.Records) == 0 {
+			missing = append(missing, "port49 recorded nothing for `"+s.Who+"`")
+		}
+	}
+	if len(missing) > 0 {
+		return "", missing
+	}
+	return fmt.Sprintf("The device sent no SYN to the silent address during the sessions: it remembers the dead server and skips it. Shown by three things: before the first login it sent %d SYNs to %s and none was answered, the last one %s before the first login; its own server list, read back from the device after the file was loaded, has that address first (%s); and port49 recorded each session.",
+		n, silent[0], l103Secs(started.Sub(last)), strings.Join(x.order, ", ")), nil
+}
+
+// l103LastOpen is the device's SYNs to servers before a time, and when the last of them was. Headers only.
+func l103LastOpen(path, router string, servers []string, before time.Time) (syns int, last time.Time, err error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0, last, err
+	}
+	f, err := labpcap.Parse(raw)
+	if err != nil {
+		return 0, last, err
+	}
+	for i, r := range f.Records {
+		at := f.TimeOf(i)
+		if !at.Before(before) {
+			continue
+		}
+		fl, ok := labpcap.FlowOf(f.Link, f.Bytes(r))
+		if !ok || !fl.SYN() || fl.Src.String() != router || !slices.Contains(servers, fl.Dst.String()) {
+			continue
+		}
+		syns++
+		if at.After(last) {
+			last = at
+		}
+	}
+	return syns, last, nil
 }
 
 // calm waits until the capture has held no SYN of the device's to a silent address for l103Before, for at most l103CalmMax.
@@ -557,8 +710,9 @@ func (x *l103Run) run() (problems []string) {
 	}
 
 	// The proof, by header only: no packet from a silent address in the whole capture.
-	busy := ""
+	busy, remembered := "", ""
 	var notWaited []int
+	var missing []string
 	x.flush()
 	both := strings.Join(silent, " or ")
 	unmeasured := ""
@@ -604,8 +758,16 @@ func (x *l103Run) run() (problems []string) {
 				e.n.fact(fmt.Sprintf("What kept the device busy, from the capture's headers (times, ports and flags only): in the minute before the first login it sent %d SYNs to a silent address from %d different source ports. One port with many SYNs is one connection tried again; many ports are new connections, one after another, as a record sent again and again makes them.", syns, ports))
 			}
 		}
-		if during.RouterSYN == 0 {
+		if during.RouterSYN == 0 && x.state == l103First {
+			// No SYN during the sessions may be a device that remembers the dead server and skips it. That counts only with all
+			// three: it asked the address before, unanswered; its own config lists the address first; port49 recorded each session.
+			remembered, missing = x.remembers(silent, started)
+		}
+		if during.RouterSYN == 0 && remembered == "" {
 			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
+			if len(missing) > 0 {
+				unmeasured += ". It does not count as a device that remembers the dead server either: " + strings.Join(missing, "; ")
+			}
 			problems = append(problems, "INVALID: no SYN of the device's to "+both+" is in the capture while the sessions ran")
 		}
 		for i := range x.sess {
@@ -627,27 +789,31 @@ func (x *l103Run) run() (problems []string) {
 		}
 	}
 
+	least, source := l103TimeoutOf(p)
 	for i, s := range x.sess {
 		verdict, obs := "OBSERVED", s.observation(p)
-		if busy != "" {
+		if remembered != "" {
+			obs = remembered + " " + obs
+		}
+		if busy != "" && remembered == "" {
 			// A busy device: say so in every cell, and by which rule the session counts or does not.
 			switch {
 			case ids[i] == "H3":
 				obs = busy + ". " + obs
-			case s.waited() && s.NoSession != "":
-				obs = fmt.Sprintf("%s. The login counts because it waited itself: it ended with no session after %s, at least one timeout (%s). %s", busy, l103Secs(s.Login), l103OneTimeout, obs)
-			case s.waited():
-				obs = fmt.Sprintf("%s. The session counts because its own steps waited: the login and every `show version` took at least %s, one timeout. %s", busy, l103OneTimeout, obs)
+			case s.waited(least) && s.NoSession != "":
+				obs = fmt.Sprintf("%s. The login counts because it waited itself: it ended with no session after %s, at least one timeout (%s or more counts: %s). %s", busy, l103Secs(s.Login), l103Secs(least), source, obs)
+			case s.waited(least):
+				obs = fmt.Sprintf("%s. The session counts because its own login waited: %s, at least one timeout (%s or more counts: %s). %s%s", busy, l103Secs(s.Login), l103Secs(least), source, l103FastSaid(p, s, least), obs)
 			case s.NoSession != "" && !(x.state == l103First && len(s.Records) > 0):
 				notWaited = append(notWaited, i)
-				obs = fmt.Sprintf("%s, and the login ended with no session after %s, less than one timeout (%s), so nothing shows that this login asked a silent server itself. %s", busy, l103Secs(s.Login), l103OneTimeout, obs)
+				obs = fmt.Sprintf("%s, and the login ended with no session after %s, less than one timeout (%s or more counts: %s), so nothing shows that this login asked a silent server itself. %s", busy, l103Secs(s.Login), l103Secs(least), source, obs)
 			case s.NoSession != "":
-				obs = fmt.Sprintf("%s, and the login ended with no session after %s, less than one timeout (%s). It counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103Secs(s.Login), l103OneTimeout, s.RecFirst, s.RecLast, obs)
+				obs = fmt.Sprintf("%s, and the login ended with no session after %s, less than one timeout (%s or more counts: %s). It counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103Secs(s.Login), l103Secs(least), source, s.RecFirst, s.RecLast, obs)
 			case x.state == l103First && s.has("redeem allow"):
-				obs = fmt.Sprintf("%s, and the session's own steps did not all take %s. The session counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103OneTimeout, s.RecFirst, s.RecLast, obs)
+				obs = fmt.Sprintf("%s, and the session's login took %s, less than one timeout (%s or more counts: %s). The session counts because port49 recorded it (between %s and %s): the healthy server answered. %s", busy, l103Secs(s.Login), l103Secs(least), source, s.RecFirst, s.RecLast, obs)
 			default:
 				notWaited = append(notWaited, i)
-				obs = fmt.Sprintf("%s, and the session's login or one of its `show version` took less than %s, one timeout, so nothing shows that this session asked a silent server itself. %s", busy, l103OneTimeout, obs)
+				obs = fmt.Sprintf("%s, and the session's login took %s, less than one timeout (%s or more counts: %s), so nothing shows that this session asked a silent server itself. %s", busy, l103Secs(s.Login), l103Secs(least), source, obs)
 			}
 		}
 		switch {
@@ -655,7 +821,7 @@ func (x *l103Run) run() (problems []string) {
 			verdict, obs = "NOT MEASURED", unmeasured+". What the session did: "+obs
 		case slices.Contains(notWaited, i):
 			verdict = "NOT MEASURED"
-			problems = append(problems, "INVALID: the device never went quiet and a step of `"+s.Who+"` did not wait a timeout")
+			problems = append(problems, "INVALID: the device never went quiet and the login of `"+s.Who+"` did not wait a timeout")
 		case s.Late != "":
 			verdict, obs = "NOT MEASURED", "at `"+s.Late+"` the device drew its prompt more than once for one line, or printed more after the line was taken as answered: a step was closed too early, so the times below are not to be used. "+fmt.Sprintf("What the device sent at that step, %d prompt(s) in it, control characters shown as they are: %s. ", s.LatePrompts, s.LateRaw)+obs
 			problems = append(problems, "INVALID: a step of `"+s.Who+"` was closed before the device had answered")
