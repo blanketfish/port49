@@ -170,7 +170,7 @@ Paste the file in its order: `aaa accounting` before `aaa authorization config-c
 
 The file sets no list for the console, so the console follows the default login list: with port49d healthy, break-glass is refused there too (10.6(2)F and 10.4(2)F, L100, `tests/lab/results/L100-cisco_nxos-nxos106.md`, `L100-cisco_nxos.md`). On an ERROR or with port49d stopped, the console logs in and takes `show version`. `configure`, a change and its undo, `end` and a save were accepted too, but typed only with `aaa authentication login console local` added to the file (cell L). The switch accepts that line, but it changes nothing for the console: it kept asking port49 and refused break-glass while port49d was healthy (cell L); the shipped file does not have it.
 
-No `deadtime`: with one configured the device does not ask a server again until its minute has passed after the server returns, measured at 50 to 67 s (`L4-error-cisco_nxos.md`, section d).
+No `deadtime`: with one configured the device does not ask a server again until its minute has passed after the server returns, measured at 50 to 67 s (`L4-error-cisco_nxos.md`, section d). It is an opt-in: the NX-OS page of the docs says what you gain and lose.
 
 | What | Measured | Note |
 |---|---|---|
