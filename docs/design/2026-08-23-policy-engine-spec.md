@@ -3142,9 +3142,10 @@ five digits. The command must be exactly that: lower case, every word written ou
 between words, and nothing after it but the `<cr>` Junos ends a record with. Anything else after
 `cli` is hidden as before: `set cli X`, `set cli prompt X`, `set cli screen-length X`, `set cli
 screen-length 0 X`, `set cl screen-length 0`, `SET CLI SCREEN-LENGTH 0`. A pattern still hides
-what follows a keyword that a kept command writes whole, a policy's own `redact:` patterns read it
-as they read every command, and text that belongs to no one platform is read without the
-exception. No other platform has one.
+what follows a keyword that a kept command writes whole, and a policy's own `redact:` patterns read
+it as they read every command. No other platform's records have the exception. Text that belongs
+to no one platform, such as a report that quotes a rule, may quote a Junos rule, so it reads the
+three commands as Junos does.
 Junos sends a whole command line as one `cmd`, so each element is split into words first.
 Whatever the patterns say, a word holding a URL with a password in its userinfo —
 `copy running-config scp://admin:X@10.0.0.9/r.cfg`, an archive `path`, in any scheme — has
@@ -12970,8 +12971,10 @@ somebody who shortens `client-secret` types `set cli <secret>`, and `set cli pro
 digits is no secret, and the other words are fixed. In doubt it hides. Ruling 3: the exception is the built-in
 table's. A policy's `platforms.<name>.redact` adds patterns and cannot add an exception, its patterns read a kept
 command as any other, and a built-in pattern still hides what follows a keyword written whole. Ruling 4: no other
-platform has an exception, and text that is printed for no one platform, such as a line that quotes a refused policy,
-is read without it. Ruling 5: this lets nobody run the commands. A Junos reply still leaves out a rule with words the
+platform's records have the exception. Text that is printed for no one platform, such as a `port49 policy test` report
+or a line that quotes a refused policy, may quote a rule for a Junos device, and it has no platform to ask. It reads
+the three commands whole too, since their words are the same whichever device the rule is for; otherwise a report
+would hide the very words it has to name, and every `0` beside them. Ruling 5: this lets nobody run the commands. A Junos reply still leaves out a rule with words the
 lab has not recorded after `set cli`, and says so (L101).
 
 ---
