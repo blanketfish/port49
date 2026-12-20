@@ -34,6 +34,7 @@ type l103Device struct {
 	deadTries        int  // the first logins of a port49 user are refused by the device itself, with no record at port49
 	denyTries        int  // the logins after those are refused by port49, with its record
 	tries            int
+	resetTries       int  // the very first logins of a port49 user are reset, as a device over its SSH rate limit does
 	trail            bool // a few milliseconds after the prompt the device prints one more line and the prompt again
 	// pkts is what the capture holds once the sessions are over, stamped while they ran: one SYN to the first silent address
 	// unless a test says otherwise.
@@ -70,9 +71,11 @@ func (d *l103Device) open(user, pw string) (*cliConn, error) {
 		d.mu.Unlock()
 		refused := errors.New("ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain")
 		switch {
-		case n <= d.deadTries:
+		case n <= d.resetTries:
+			return nil, errors.New("ssh: handshake failed: read tcp 172.100.100.1:40000->172.100.100.11:22: read: connection reset by peer")
+		case n <= d.resetTries+d.deadTries:
 			return nil, refused
-		case n <= d.deadTries+d.denyTries:
+		case n <= d.resetTries+d.deadTries+d.denyTries:
 			d.rec("redeem", "deny", "token_not_found", user)
 			return nil, refused
 		case d.record:
@@ -1105,12 +1108,51 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			t.Errorf("H0's evidence: %s", c.evidence)
 		}
 	})
+	// Only "unable to authenticate" is the device's answer to a login. A reset, an EOF or a timeout has no record at port49
+	// either, and says nothing about port49d: it is counted apart and named.
+	t.Run("two tries reset and one refused", func(t *testing.T) {
+		x, d := env(t, l103First)
+		d.resetTries, d.deadTries = 2, 1
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		c := l103Cell(t, x, "H0")
+		if c.verdict != "OBSERVED" || !strings.Contains(c.observation, "at try 4. Before that 1 try was refused, 1 of them without port49d being asked") ||
+			!strings.Contains(c.observation, "2 tries ended another way (reset: 2)") || !strings.Contains(c.observation, "not the device's answer to the login") {
+			t.Errorf("H0: %+v", c)
+		}
+		if strings.Count(c.evidence, "ended with no answer to the login after") != 2 || strings.Count(c.evidence, "refused after") != 1 {
+			t.Errorf("H0's evidence: %s", c.evidence)
+		}
+		if !strings.Contains(strings.Join(x.e.n.facts, "\n"), "H1 to H3 ran after H0's tries: the first of them was dialled ") {
+			t.Error("the note does not say when H1 to H3 ran")
+		}
+	})
+	// The first try is made before anything else that takes time, so that its time is from port49d's return.
+	t.Run("the first try comes before the check of the silent addresses", func(t *testing.T) {
+		x, d := env(t, l103First)
+		dialsBeforeTry := -1
+		dials := 0
+		l103Dial = func(string) error { dials++; return l103TimedOut }
+		login := x.login
+		x.login = func() (string, string) {
+			if dialsBeforeTry < 0 {
+				dialsBeforeTry = dials
+			}
+			return login()
+		}
+		_ = d
+		x.run()
+		if dialsBeforeTry != 0 {
+			t.Errorf("%d checks of a silent address were made before the first try", dialsBeforeTry)
+		}
+	})
 	// Nobody in is a result only if the silent server was one throughout: the same checks as after the sessions.
 	for name, breakIt := range map[string]func(x *l103Run){
 		"nobody gets in and the silent address is gone": func(x *l103Run) {
 			n := 0
 			l103Dial = func(string) error {
-				if n++; n >= 2 {
+				if n++; n >= 1 {
 					return syscall.EHOSTUNREACH
 				}
 				return l103TimedOut

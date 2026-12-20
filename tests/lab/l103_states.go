@@ -5,6 +5,7 @@ package lab
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -768,7 +769,7 @@ type l103Try struct {
 	At      time.Time
 	Took    time.Duration
 	In      bool
-	Shape   string   // how a refused try ended
+	Shape   string   // how a try that got no session ended; only "unable to authenticate" is the device's answer to the login
 	Records []string // what port49 recorded for it
 	// ToPort49d is the device's packets to port49d's address while the try ran, from the finished capture. A refused try
 	// with none and no record is the device refusing by itself; with some and no record it is not known whose refusal it was.
@@ -840,14 +841,21 @@ func (x *l103Run) back() *l103Back {
 	}
 }
 
+// refused is whether the device answered the login with a refusal. A reset, an EOF or a timeout is not that: a device over its
+// SSH rate limit resets a session, and such a try says nothing about port49d.
+func (t l103Try) refused() bool { return !t.In && t.Shape == "unable to authenticate" }
+
 func (b *l103Back) in() bool { return len(b.Tries) > 0 && b.Tries[len(b.Tries)-1].In }
 
 // said is the cell's sentence.
 func (b *l103Back) said() string {
 	refused, unasked, unknown := 0, 0, 0
+	other := map[string]int{}
 	for _, t := range b.Tries {
 		switch {
 		case t.In:
+		case !t.refused():
+			other[t.Shape]++
 		case len(t.Records) == 0 && t.ToPort49d == 0:
 			refused++
 			unasked++
@@ -866,13 +874,25 @@ func (b *l103Back) said() string {
 	if unknown > 0 {
 		were += fmt.Sprintf(". In %d of them the device sent port49d packets and port49 recorded nothing: whose refusal that was is not shown, and it is not counted as the device's", unknown)
 	}
+	if len(other) > 0 {
+		n, names := 0, []string{}
+		for _, shape := range slices.Sorted(maps.Keys(other)) {
+			n += other[shape]
+			names = append(names, fmt.Sprintf("%s: %d", shape, other[shape]))
+		}
+		ended := fmt.Sprintf("%d tries ended another way", n)
+		if n == 1 {
+			ended = "1 try ended another way"
+		}
+		were += fmt.Sprintf(". %s (%s): that is not the device's answer to the login, and it says nothing about port49d", ended, strings.Join(names, ", "))
+	}
 	var out string
 	last := b.Tries[len(b.Tries)-1]
 	after := l103Secs(last.At.Add(last.Took).Sub(b.from()))
 	switch {
 	case !b.in():
 		out = fmt.Sprintf("After port49d came back, no port49 user got in within %s: %s.", after, were)
-	case refused == 0:
+	case len(b.Tries) == 1:
 		out = fmt.Sprintf("After port49d came back, a port49 user got in after %s, at the first try.", after)
 	default:
 		out = fmt.Sprintf("After port49d came back, a port49 user got in after %s, at try %d. Before that %s.", after, len(b.Tries), were)
@@ -898,7 +918,11 @@ func (b *l103Back) evidence() string {
 		if t.In {
 			ln += "logged in after " + l103Secs(t.Took)
 		} else {
-			ln += "refused after " + l103Secs(t.Took) + " (" + t.Shape + ")"
+			if t.refused() {
+				ln += "refused after " + l103Secs(t.Took) + " (" + t.Shape + ")"
+			} else {
+				ln += "ended with no answer to the login after " + l103Secs(t.Took) + " (" + t.Shape + ")"
+			}
 		}
 		ln += fmt.Sprintf("; the device sent port49d %d packets", t.ToPort49d)
 		if len(t.Records) == 0 {
@@ -944,14 +968,6 @@ func (x *l103Run) stayed(silent []string, ident, when string) (notSilent string,
 func (x *l103Run) run() (problems []string) {
 	e, p := x.e, x.e.l.p
 	silent := l103SilentOf(x.state)
-	for _, a := range silent {
-		how, err := l103Unanswered(a)
-		if err != nil {
-			e.n.fact(fmt.Sprintf("before the sessions a connection from the lab host to %s port 49 was answered (%v): nothing was measured", a, err))
-			return []string{fmt.Sprintf("INVALID: %v", err)}
-		}
-		e.n.fact(fmt.Sprintf("before the sessions a connection from the lab host to %s port 49: %s", a, how))
-	}
 	ids := []string{"N1", "N2"}
 	if x.state == l103First {
 		ids = []string{"H1", "H2", "H3"}
@@ -1003,6 +1019,20 @@ func (x *l103Run) run() (problems []string) {
 		if back != nil {
 			e.n.cell("H0", "NOT MEASURED", e.n.redact(why+". What the tries did: "+back.said()), e.n.redact(back.evidence()))
 		}
+	}
+	// The silent addresses are looked at after H0's tries, so that the first try is made as soon as port49d is back.
+	for _, a := range silent {
+		how, err := l103Unanswered(a)
+		if err != nil {
+			why := fmt.Sprintf("before the sessions %v, so no session was opened", err)
+			notRun(why)
+			for _, id := range ids {
+				e.n.cell(id, "NOT MEASURED", why, "")
+			}
+			e.n.factFirst("L103, state `" + x.state + "`: nothing was measured. " + why + ".")
+			return []string{"INVALID: " + why}
+		}
+		e.n.fact(fmt.Sprintf("before the sessions a connection from the lab host to %s port 49: %s", a, how))
 	}
 	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). No login is made
 	// until the capture has held no SYN to a silent address for l103Before.
@@ -1160,6 +1190,10 @@ func (x *l103Run) run() (problems []string) {
 		}
 	}
 	// H0 needs only that the silent server was a silent server throughout; the rules about the sessions' own SYNs are not its.
+	if back != nil && len(x.sess) > 0 {
+		last := back.Tries[len(back.Tries)-1]
+		e.n.fact(fmt.Sprintf("H1 to H3 ran after H0's tries: the first of them was dialled %s after the last try ended.", l103Secs(x.sess[0].At.Sub(last.At.Add(last.Took)))))
+	}
 	if back != nil && hard == "" {
 		if err := back.count(e.l.capAbs, p.addr); err != nil {
 			hard = "the capture could not be read for the tries"
