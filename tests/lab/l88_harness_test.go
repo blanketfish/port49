@@ -328,7 +328,9 @@ func l88Admin(l *lab, fn func(c *cliConn) error) error {
 	}
 	base, cerr := l.configPath()
 	if cerr == nil {
-		cerr = l.startDaemonWith(base, true)
+		if cerr = l.startDaemonWith(base, true); cerr == nil {
+			l.daemonBack = time.Now()
+		}
 	}
 	return errors.Join(err, fnErr, cerr)
 }

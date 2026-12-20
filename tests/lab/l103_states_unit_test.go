@@ -1058,10 +1058,11 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 		}
 		c := l103Cell(t, x, "H0")
 		if c.verdict != "OBSERVED" || !strings.Contains(c.observation, "a port49 user got in after ") || !strings.Contains(c.observation, "at try 4") ||
-			!strings.Contains(c.observation, "Before that 3 tries were refused, 2 of them without port49d being asked") {
+			!strings.Contains(c.observation, "Before that 3 tries were refused, 2 of them without port49d being asked (the device sent port49d no packet during the try, and port49 recorded nothing)") ||
+			strings.Contains(c.observation, "sent port49d packets and port49 recorded nothing") || !strings.Contains(c.observation, "The device's own server list, read back: 172.100.100.253, 172.100.100.1") {
 			t.Errorf("H0: %+v", c)
 		}
-		if strings.Count(c.evidence, "try ") != 4 || !strings.Contains(c.evidence, "port49 recorded nothing") || !strings.Contains(c.evidence, "redeem deny") {
+		if strings.Count(c.evidence, "try ") != 4 || strings.Count(c.evidence, "the device sent port49d 0 packets; port49 recorded nothing") != 2 || !strings.Contains(c.evidence, "redeem deny") {
 			t.Errorf("H0's evidence: %s", c.evidence)
 		}
 		if x.e.n.cells[0].id != "H0" || len(x.sess) != 3 || len(tokens) != 6 {
@@ -1085,9 +1086,56 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			t.Errorf("H0: %+v", c)
 		}
 	})
+	// A try with no record at port49 is the device's own refusal only when the capture shows that it sent port49d nothing.
+	t.Run("a try with no record in which the device did send port49d packets", func(t *testing.T) {
+		x, d := env(t, l103First)
+		d.deadTries = 2
+		x.flush = func() {
+			a := x.e.l.p.addr
+			pk := []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Healthy, tcpSYN}, {a, l103Healthy, tcpSYN}, {a, l103Healthy, tcpSYN}}
+			x.e.l.capAbs = l103PcapAt(t, x.backAt.Add(-time.Millisecond), 2*time.Millisecond, pk) // the three are inside the first try
+		}
+		x.run()
+		c := l103Cell(t, x, "H0")
+		if c.verdict != "OBSERVED" || !strings.Contains(c.observation, "Before that 2 tries were refused, 1 of them without port49d being asked") ||
+			!strings.Contains(c.observation, "In 1 of them the device sent port49d packets and port49 recorded nothing") {
+			t.Errorf("H0: %+v", c)
+		}
+		if !strings.Contains(c.evidence, "the device sent port49d 3 packets; port49 recorded nothing") {
+			t.Errorf("H0's evidence: %s", c.evidence)
+		}
+	})
+	// Nobody in is a result only if the silent server was one throughout: the same checks as after the sessions.
+	for name, breakIt := range map[string]func(x *l103Run){
+		"nobody gets in and the silent address is gone": func(x *l103Run) {
+			n := 0
+			l103Dial = func(string) error {
+				if n++; n >= 2 {
+					return syscall.EHOSTUNREACH
+				}
+				return l103TimedOut
+			}
+		},
+		"nobody gets in and a packet came from the silent address": func(x *l103Run) {
+			x.flush = func() {
+				x.e.l.capAbs = l103Pcap(t, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {l103Silent[0], x.e.l.p.addr, tcpSYN | tcpACK}})
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x, d := env(t, l103First)
+			d.deadTries = 1000
+			x.flush = func() { x.e.l.capAbs = l103Pcap(t, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}}) }
+			breakIt(x)
+			if problems := x.run(); len(problems) == 0 || l103Cell(t, x, "H0").verdict != "NOT MEASURED" {
+				t.Errorf("problems %v, H0 %+v", problems, l103Cell(t, x, "H0"))
+			}
+		})
+	}
 	t.Run("nobody gets in", func(t *testing.T) {
 		x, d := env(t, l103First)
 		d.deadTries = 1000
+		x.flush = func() { x.e.l.capAbs = l103Pcap(t, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}}) }
 		problems := x.run()
 		if len(problems) == 0 || len(x.sess) != 0 {
 			t.Errorf("problems %v, %d sessions", problems, len(x.sess))

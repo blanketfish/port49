@@ -248,8 +248,8 @@ type l103Run struct {
 	orderErr string
 	// repeat is which run of the state this is, when it is not the first.
 	repeat int
-	// loaded is when the file had been loaded and its server list read back.
-	loaded time.Time
+	// loaded is when the file had been loaded and its server list read back; backAt when the first try of H0 began.
+	loaded, backAt time.Time
 	// show, in a test of the harness, stands in for the device's answer to the read-back.
 	show func(c *cliConn, cmd string) (string, error)
 }
@@ -769,21 +769,48 @@ type l103Try struct {
 	Took    time.Duration
 	In      bool
 	Shape   string   // how a refused try ended
-	Records []string // what port49 recorded for it; none means the device did not ask port49d
+	Records []string // what port49 recorded for it
+	// ToPort49d is the device's packets to port49d's address while the try ran, from the finished capture. A refused try
+	// with none and no record is the device refusing by itself; with some and no record it is not known whose refusal it was.
+	ToPort49d int
 }
 
 // l103Back is cell H0: the tries from the moment port49d was back until a port49 user was in.
 type l103Back struct {
 	Since  time.Time
 	Loaded time.Time // when the file had been loaded and read back, port49d still stopped
+	Up     time.Time // when port49d was listening again; zero in a test of the harness
+	Order  []string  // the device's own server list, read back
 	Tries  []l103Try
+}
+
+// count fills in each try's packets to port49d from the finished capture, by header only.
+func (b *l103Back) count(path, router string) error {
+	for i := range b.Tries {
+		t := &b.Tries[i]
+		n, err := l103Count(path, router, []string{l103Healthy}, t.At, t.At.Add(t.Took))
+		if err != nil {
+			return err
+		}
+		t.ToPort49d = n.RouterTo
+	}
+	return nil
+}
+
+// from is the moment the cell's times are counted from: port49d listening again, or the first try where that is not known.
+func (b *l103Back) from() time.Time {
+	if !b.Up.IsZero() {
+		return b.Up
+	}
+	return b.Since
 }
 
 // back tries a port49 user's login every l103BackEvery until one is in, for l103BackMax at most. Each try has a new token, so
 // that a spent token is never taken for the device's refusal. A try only logs in and leaves: it types nothing.
 func (x *l103Run) back() *l103Back {
 	l := x.e.l
-	b := &l103Back{Since: time.Now(), Loaded: x.loaded}
+	b := &l103Back{Since: time.Now(), Loaded: x.loaded, Up: l.daemonBack, Order: x.order}
+	x.backAt = b.Since
 	prompts := []string{l.hostName() + "#", l.hostName() + ">"}
 	for {
 		user, secret := x.login()
@@ -817,33 +844,48 @@ func (b *l103Back) in() bool { return len(b.Tries) > 0 && b.Tries[len(b.Tries)-1
 
 // said is the cell's sentence.
 func (b *l103Back) said() string {
-	refused, unasked := 0, 0
+	refused, unasked, unknown := 0, 0, 0
 	for _, t := range b.Tries {
-		if !t.In {
+		switch {
+		case t.In:
+		case len(t.Records) == 0 && t.ToPort49d == 0:
 			refused++
-			if len(t.Records) == 0 {
-				unasked++
-			}
+			unasked++
+		case len(t.Records) == 0:
+			refused++
+			unknown++
+		default:
+			refused++
 		}
 	}
 	were := fmt.Sprintf("%d tries were refused", refused)
 	if refused == 1 {
 		were = "1 try was refused"
 	}
-	were += fmt.Sprintf(", %d of them without port49d being asked (port49 recorded nothing for them)", unasked)
+	were += fmt.Sprintf(", %d of them without port49d being asked (the device sent port49d no packet during the try, and port49 recorded nothing)", unasked)
+	if unknown > 0 {
+		were += fmt.Sprintf(". In %d of them the device sent port49d packets and port49 recorded nothing: whose refusal that was is not shown, and it is not counted as the device's", unknown)
+	}
 	var out string
 	last := b.Tries[len(b.Tries)-1]
+	after := l103Secs(last.At.Add(last.Took).Sub(b.from()))
 	switch {
 	case !b.in():
-		out = fmt.Sprintf("After port49d came back, no port49 user got in within %s: %s.", l103Secs(last.At.Add(last.Took).Sub(b.Since)), were)
+		out = fmt.Sprintf("After port49d came back, no port49 user got in within %s: %s.", after, were)
 	case refused == 0:
-		out = fmt.Sprintf("After port49d came back, a port49 user got in after %s, at the first try.", l103Secs(last.At.Add(last.Took).Sub(b.Since)))
+		out = fmt.Sprintf("After port49d came back, a port49 user got in after %s, at the first try.", after)
 	default:
-		out = fmt.Sprintf("After port49d came back, a port49 user got in after %s, at try %d. Before that %s.", l103Secs(last.At.Add(last.Took).Sub(b.Since)), len(b.Tries), were)
+		out = fmt.Sprintf("After port49d came back, a port49 user got in after %s, at try %d. Before that %s.", after, len(b.Tries), were)
 	}
 	out += fmt.Sprintf(" A try is a login alone, one every %s, each with a new token.", l103Secs(l103BackEvery))
-	if !b.Loaded.IsZero() {
+	switch {
+	case !b.Up.IsZero():
+		out += fmt.Sprintf(" The times are counted from the moment port49d was listening again; the first try began %s after it.", l103Secs(b.Since.Sub(b.Up)))
+	case !b.Loaded.IsZero():
 		out += fmt.Sprintf(" The tries began %s after the file had been loaded and read back; port49d is stopped while the file is loaded and was started again in between, so \"after port49d came back\" is counted from the first try.", l103Secs(b.Since.Sub(b.Loaded)))
+	}
+	if len(b.Order) > 0 {
+		out += " The device's own server list, read back: " + strings.Join(b.Order, ", ") + "."
 	}
 	return out
 }
@@ -858,6 +900,7 @@ func (b *l103Back) evidence() string {
 		} else {
 			ln += "refused after " + l103Secs(t.Took) + " (" + t.Shape + ")"
 		}
+		ln += fmt.Sprintf("; the device sent port49d %d packets", t.ToPort49d)
 		if len(t.Records) == 0 {
 			ln += "; port49 recorded nothing"
 		} else {
@@ -866,6 +909,34 @@ func (b *l103Back) evidence() string {
 		lines = append(lines, ln)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// stayed looks at the silent servers once more, when the sessions (or the tries) are over: each address still unanswered, and
+// the containers the ones that were started, still running. notSilent is why not, for the cells.
+func (x *l103Run) stayed(silent []string, ident, when string) (notSilent string, problems []string) {
+	e := x.e
+	for _, a := range silent {
+		how, err := l103Unanswered(a)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("INVALID: %s %v", when, err))
+			how = "answered: " + err.Error()
+			notSilent = fmt.Sprintf("%s %v, so nothing shows that the address was a silent server throughout", when, err)
+		}
+		e.n.fact(fmt.Sprintf("%s a connection from the lab host to %s port 49: %s", when, a, how))
+	}
+	if identEnd, err := l103SilentIdent(); err != nil || identEnd != ident {
+		if err == nil {
+			err = errors.New("a silent container at the end of the run is not the one that was started: its ID or creation time differs")
+		}
+		problems = append(problems, fmt.Sprintf("INVALID: %v", err))
+		e.n.fact(fmt.Sprintf("The silent containers did not stay as they were started: %v.", err))
+		if notSilent == "" {
+			notSilent = fmt.Sprintf("%v, so nothing shows that the address was a silent server throughout", err)
+		}
+	} else if ident != "" {
+		e.n.fact("The silent containers at the end of the run are the ones that were started, still running (same ID and creation time).")
+	}
+	return notSilent, problems
 }
 
 // run is the state's sessions, the proof, and the note's cells. It returns what makes the run INVALID or a FAIL, for the test
@@ -902,18 +973,35 @@ func (x *l103Run) run() (problems []string) {
 		e.n.fact("Cell H0 is how long the device went on refusing port49 users after port49d was back. Not excluded: a try may itself keep the device from asking port49d again (a timer that starts again with each refused login), so a device left alone may take port49d back sooner or later than the cell says.")
 		if !back.in() {
 			why := fmt.Sprintf("no port49 user got in within %s after port49d came back, so the sessions were not run", l103Secs(l103BackMax))
-			e.n.cell("H0", "OBSERVED", back.said(), back.evidence())
+			// Nobody in is a result only if the silent server was one throughout: the checks the sessions get.
+			hard, problems := x.stayed(silent, ident, "after the tries")
+			x.flush()
+			if all, err := l103Count(e.l.capAbs, p.addr, silent, time.Time{}, time.Time{}); err != nil {
+				hard = "the capture could not be read: with no capture nothing shows that no silent address answered"
+				problems = append(problems, "INVALID: the capture could not be read")
+			} else if all.From > 0 {
+				hard = fmt.Sprintf("a silent address answered: %d packet(s) in the capture came from %s", all.From, strings.Join(silent, " or "))
+				problems = append(problems, "INVALID: "+hard)
+			} else if err := back.count(e.l.capAbs, p.addr); err != nil {
+				hard = "the capture could not be read for the tries"
+				problems = append(problems, "INVALID: "+hard)
+			}
+			if hard != "" {
+				e.n.cell("H0", "NOT MEASURED", e.n.redact(hard+". What the tries did: "+back.said()), e.n.redact(back.evidence()))
+			} else {
+				e.n.cell("H0", "OBSERVED", e.n.redact(back.said()), e.n.redact(back.evidence()))
+			}
 			for _, id := range ids {
 				e.n.cell(id, "NOT MEASURED", why, "")
 			}
 			e.n.factFirst("L103, state `" + x.state + "`: H1 to H3 were not measured. " + why + ".")
-			return []string{"INVALID: " + why}
+			return append(problems, "INVALID: "+why)
 		}
 	}
 	// notRun writes H0 when the run stops before the sessions.
 	notRun := func(why string) {
 		if back != nil {
-			e.n.cell("H0", "NOT MEASURED", why+". What the tries did: "+back.said(), back.evidence())
+			e.n.cell("H0", "NOT MEASURED", e.n.redact(why+". What the tries did: "+back.said()), e.n.redact(back.evidence()))
 		}
 	}
 	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). No login is made
@@ -962,29 +1050,8 @@ func (x *l103Run) run() (problems []string) {
 		x.session("break-glass, second session", breakglassUser, breakglassPassword, true)
 	}
 	ended := time.Now()
-	notSilent := ""
-	for _, a := range silent {
-		how, err := l103Unanswered(a)
-		if err != nil {
-			problems = append(problems, fmt.Sprintf("INVALID: after the sessions %v", err))
-			how = "answered: " + err.Error()
-			notSilent = fmt.Sprintf("after the sessions %v, so nothing shows that the address was a silent server while they ran", err)
-		}
-		e.n.fact(fmt.Sprintf("after the sessions a connection from the lab host to %s port 49: %s", a, how))
-	}
-
-	if identEnd, err := l103SilentIdent(); err != nil || identEnd != ident {
-		if err == nil {
-			err = errors.New("a silent container at the end of the run is not the one that was started: its ID or creation time differs")
-		}
-		problems = append(problems, fmt.Sprintf("INVALID: %v", err))
-		e.n.fact(fmt.Sprintf("The silent containers did not stay as they were started: %v.", err))
-		if notSilent == "" {
-			notSilent = fmt.Sprintf("%v, so nothing shows that the address was a silent server throughout", err)
-		}
-	} else if ident != "" {
-		e.n.fact("The silent containers at the end of the run are the ones that were started, still running (same ID and creation time).")
-	}
+	notSilent, stayedProblems := x.stayed(silent, ident, "after the sessions")
+	problems = append(problems, stayedProblems...)
 
 	// The proof, by header only: no packet from a silent address in the whole capture.
 	busy, remembered := "", ""
@@ -1093,6 +1160,11 @@ func (x *l103Run) run() (problems []string) {
 		}
 	}
 	// H0 needs only that the silent server was a silent server throughout; the rules about the sessions' own SYNs are not its.
+	if back != nil && hard == "" {
+		if err := back.count(e.l.capAbs, p.addr); err != nil {
+			hard = "the capture could not be read for the tries"
+		}
+	}
 	if back != nil && hard != "" {
 		e.n.cell("H0", "NOT MEASURED", e.n.redact(hard+". What the tries did: "+back.said()), e.n.redact(back.evidence()))
 	} else if back != nil {
