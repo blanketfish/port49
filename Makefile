@@ -460,9 +460,10 @@ lab-l102-console-lists: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l102-console-lists PLATFORM=iosxe|iosxe1718"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL102ConsoleLists$$' -count=1 -v -timeout 60m
 
-# L98's back-out on IOS XE (about 25 minutes): make lab-l98-backout PLATFORM=iosxe|iosxe1718
+# L98's back-out on IOS XE (about 25 minutes), with the console lists on as L98 measured it:
+# make lab-l98-backout PLATFORM=iosxe|iosxe1718 CONSOLE_LISTS=on
 lab-l98-backout: build
-	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-backout PLATFORM=iosxe|iosxe1718"; exit 2; }
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98-backout PLATFORM=iosxe|iosxe1718 CONSOLE_LISTS=on"; exit 2; }
 	PORT49_L98_CONSOLE_LISTS="$(CONSOLE_LISTS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98BackOut$$' -count=1 -v -timeout 60m
 
 lab-oxidized:
