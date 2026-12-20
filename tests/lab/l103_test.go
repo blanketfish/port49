@@ -64,6 +64,10 @@ func TestL103(t *testing.T) {
 	if os.Getenv("PORT49_L88_TLS") != "" || os.Getenv("PORT49_L88_XR_VRF") != "" || os.Getenv("PORT49_L88_CELLS") != "" {
 		t.Fatal("INVALID: L103 is plain TCP in the default VRF, whole (unset PORT49_L88_TLS, PORT49_L88_XR_VRF and PORT49_L88_CELLS)")
 	}
+	repeat, err := l103RepeatOf(os.Getenv("PORT49_L103_REPEAT"))
+	if err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
 	var chosen []platform
 	for _, p := range l88Start(t, "TestL103 pid "+strconv.Itoa(os.Getpid())) {
 		if l103Runs[p.name] {
@@ -85,13 +89,17 @@ func TestL103(t *testing.T) {
 		l.capExtra = l103CaptureExtra(l103SilentOf(state))
 		// The capture starts before the file is loaded: what the loading session itself asks the servers is in it, which is
 		// what shows later that a device asked a silent server before it began to skip it.
-		x := &l103Run{state: state}
+		x := &l103Run{state: state, repeat: repeat}
+		label := "L103-" + state
+		if repeat > 0 {
+			label += "-run" + strconv.Itoa(repeat) // a repeat keeps its own capture too
+		}
 		stopCap := func() {}
-		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state), noDebug: true, noFacts: true,
+		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state, repeat), noDebug: true, noFacts: true,
 			servers: l103ServersOf(state), clear: l103Clear,
 			early: func(e *l88Env) {
 				x.e, x.login, x.flush = e, func() (string, string) { return e.l.nextLogin(e.t) }, func() { e.l.flushCapture(e.t) }
-				stopCap = e.l.capture(e.t, "L103-"+state)
+				stopCap = e.l.capture(e.t, label)
 				e.t.Cleanup(stopCap)
 				e.n.capture(e.l.evidencePath)
 			},

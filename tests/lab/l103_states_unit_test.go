@@ -586,8 +586,22 @@ func TestL103PerPlatformParts(t *testing.T) {
 		}
 	}
 	rows, _, _ := selectPlatforms("iosxe")
-	if got := l103NoteName(rows[0], l103First); got != "L103-first-silent-cisco_iosxe.md" {
+	if got := l103NoteName(rows[0], l103First, 0); got != "L103-first-silent-cisco_iosxe.md" {
 		t.Errorf("note name %q", got)
+	}
+	// A repeat of a state has its own note beside the first one, and only 2 to 9 is a repeat.
+	if got := l103NoteName(rows[0], l103Both, 2); got != "L103-both-silent-cisco_iosxe-run2.md" {
+		t.Errorf("note name of a repeat %q", got)
+	}
+	for in, want := range map[string]int{"": 0, "2": 2, "9": 9} {
+		if got, err := l103RepeatOf(in); err != nil || got != want {
+			t.Errorf("repeat %q: %d %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"0", "1", "10", "x", "-2", "2 "} {
+		if _, err := l103RepeatOf(in); err == nil {
+			t.Errorf("repeat %q was taken", in)
+		}
 	}
 	if got := l103ServersOf(l103First); got[0] != l103Silent[0] || got[1] != "172.100.100.1" || len(l103SilentOf(l103First)) != 1 || len(l103SilentOf(l103Both)) != 2 {
 		t.Errorf("servers of the first state: %v", got)
@@ -807,13 +821,14 @@ func TestL103AListThatCannotBeReadPutsNoDeviceTextInTheNote(t *testing.T) {
 			t.Errorf("the reason names none of the commands: %q", x.orderErr)
 		})
 	}
-	// With both servers silent nothing uses the order, so the device is not asked for it.
+	// With both servers silent the order is read back too: the rule for a device that skips both needs it.
 	y, _ := l103StateEnv(t, "eos", l103Both)
-	asked := false
-	y.show = func(*cliConn, string) (string, error) { asked = true; return "", nil }
+	y.show = func(*cliConn, string) (string, error) {
+		return "aaa group server tacacs+ port49\n server " + l103Silent[0] + "\n server " + l103Silent[1] + "\n", nil
+	}
 	_ = y.readOrder(nil)
-	if asked || y.orderErr != "" {
-		t.Errorf("with both silent the list was read back (asked %v, reason %q)", asked, y.orderErr)
+	if !slices.Equal(y.order, l103Silent) || y.orderErr != "" {
+		t.Errorf("with both silent the list was not read back: %v %q", y.order, y.orderErr)
 	}
 }
 
@@ -919,4 +934,75 @@ func TestL103ASilentServerThatDidNotStayUnmeasuresEveryCell(t *testing.T) {
 			t.Errorf("problems %v, H1 %+v", problems, l103Cell(t, x, "H1"))
 		}
 	})
+}
+
+// With both servers silent, a device that sends no SYN to either during the sessions (XRd did) counts only with all of: its
+// unanswered SYNs to both addresses before the first login, its own list with exactly these two, no record at port49 and no
+// packet to port49d, and silent servers that stayed silent.
+func TestL103ADeviceThatSkipsBothDeadServers(t *testing.T) {
+	env := func(t *testing.T) (*l103Run, *l103Device) {
+		x, d := l103StateEnv(t, "xrd261", l103Both)
+		d.wait = 20 * time.Millisecond
+		x.order = slices.Clone(l103Silent)
+		x.flush = func() {
+			a := x.e.l.p.addr
+			x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-4*time.Second), time.Second, []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Silent[1], tcpSYN}, {a, l103Silent[0], tcpSYN}})
+		}
+		return x, d
+	}
+	t.Run("all of them", func(t *testing.T) {
+		x, _ := env(t)
+		if problems := x.run(); len(problems) != 0 {
+			t.Fatalf("problems: %v", problems)
+		}
+		for _, id := range []string{"N1", "N2"} {
+			c := l103Cell(t, x, id)
+			if c.verdict != "OBSERVED" || !strings.Contains(c.observation, "it asked both before the sessions and neither during them. How long it goes on skipping them is not measured") ||
+				!strings.Contains(c.observation, "2 SYNs to 172.100.100.253") || !strings.Contains(c.observation, "1 SYN to 172.100.100.254") ||
+				!strings.Contains(c.observation, "holds exactly these two (172.100.100.253, 172.100.100.254)") {
+				t.Errorf("cell %s: %+v", id, c)
+			}
+		}
+		// A record at port49 for one of the sessions: the device reached a port49d, so it is no such device.
+		x.sess[0].Records = []string{"a record"}
+		if said, missing := x.skipsBoth(l103Silent, x.sess[0].At, time.Now()); said != "" || len(missing) != 1 || !strings.Contains(missing[0], "port49 has a record") {
+			t.Errorf("with a record at port49: %q %v", said, missing)
+		}
+	})
+	for name, breakIt := range map[string]func(x *l103Run, d *l103Device){
+		"SYNs to one address only before": func(x *l103Run, d *l103Device) {
+			x.flush = func() {
+				x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-3*time.Second), time.Second, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
+			}
+		},
+		"a third server in the list": func(x *l103Run, d *l103Device) { x.order = append(slices.Clone(l103Silent), l103Healthy) },
+		"one server in the list":     func(x *l103Run, d *l103Device) { x.order = l103Silent[:1] },
+		"the list was not read back": func(x *l103Run, d *l103Device) { x.order, x.orderErr = nil, "no prompt" },
+		"a packet went to port49d during the sessions": func(x *l103Run, d *l103Device) {
+			x.flush = func() {
+				a, at := x.e.l.p.addr, x.sess[0].At
+				x.e.l.capAbs = l103PcapAt(t, at.Add(-1500*time.Millisecond), 500*time.Millisecond, []l103Packet{{a, l103Silent[0], tcpSYN}, {a, l103Silent[1], tcpSYN}, {a, l103Silent[0], tcpSYN}, {a, l103Healthy, tcpSYN}, {a, l103Healthy, tcpSYN}})
+			}
+		},
+		"the silent address is gone after the sessions": func(x *l103Run, d *l103Device) {
+			n := 0
+			l103Dial = func(string) error {
+				if n++; n > 2*len(l103Silent) {
+					return syscall.EHOSTUNREACH
+				}
+				return l103TimedOut
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x, d := env(t)
+			breakIt(x, d)
+			problems := x.run()
+			for _, id := range []string{"N1", "N2"} {
+				if c := l103Cell(t, x, id); len(problems) == 0 || c.verdict != "NOT MEASURED" || strings.Contains(c.observation, "neither during them") {
+					t.Errorf("cell %s: %+v (problems %v)", id, c, problems)
+				}
+			}
+		})
+	}
 }

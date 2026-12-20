@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,8 +85,24 @@ func l103ConfigCmds(p platform) (enter, leave, mark string) {
 }
 
 // l103NoteName is the note of a state on a platform, with the image's selector where an older image shares the platform's name.
-func l103NoteName(p platform, state string) string {
-	return "L103-" + state + "-silent-" + strings.TrimPrefix(l88NoteName0(p), "L88-")
+func l103NoteName(p platform, state string, repeat int) string {
+	name := "L103-" + state + "-silent-" + strings.TrimPrefix(l88NoteName0(p), "L88-")
+	if repeat > 0 {
+		name = strings.TrimSuffix(name, ".md") + "-run" + strconv.Itoa(repeat) + ".md"
+	}
+	return name
+}
+
+// l103RepeatOf reads PORT49_L103_REPEAT: empty is the first run of a state, 2 to 9 a repeat of it on the same file, written to
+// its own note so that the first one stays.
+func l103RepeatOf(env string) (int, error) {
+	if env == "" {
+		return 0, nil
+	}
+	if len(env) != 1 || env[0] < '2' || env[0] > '9' {
+		return 0, fmt.Errorf("PORT49_L103_REPEAT is %q; it is empty for the first run of a state, or 2 to 9 for a repeat that gets its own note", env)
+	}
+	return int(env[0] - '0'), nil
 }
 
 // l103Step is one line typed in a session.
@@ -226,6 +243,8 @@ type l103Run struct {
 	// file; orderErr is why it could not be read.
 	order    []string
 	orderErr string
+	// repeat is which run of the state this is, when it is not the first.
+	repeat int
 	// show, in a test of the harness, stands in for the device's answer to the read-back.
 	show func(c *cliConn, cmd string) (string, error)
 }
@@ -573,9 +592,6 @@ const l103OrderWait = 120 * time.Second
 // readOrder reads the device's own server list back, over the session that loaded the file.
 func (x *l103Run) readOrder(c *cliConn) error {
 	p := x.e.l.p
-	if x.state != l103First {
-		return nil // only the state with one silent server uses the order
-	}
 	var shown string
 	for _, cmd := range l103OrderCmds(p) {
 		var out string
@@ -606,8 +622,11 @@ func (x *l103Run) readOrder(c *cliConn) error {
 
 // remembers is whether a `first` run with no SYN to the silent address during its sessions counts as a device that remembers
 // the dead server and skips it. said is the sentence for the cells when it does; missing is what is lacking when it does not.
-func (x *l103Run) remembers(silent []string, started time.Time) (said string, missing []string) {
+func (x *l103Run) remembers(silent []string, started, ended time.Time) (said string, missing []string) {
 	e, p := x.e, x.e.l.p
+	if x.state == l103Both {
+		return x.skipsBoth(silent, started, ended)
+	}
 	n, last, err := l103LastOpen(e.l.capAbs, p.addr, silent, started)
 	switch {
 	case err != nil:
@@ -631,6 +650,47 @@ func (x *l103Run) remembers(silent []string, started time.Time) (said string, mi
 	}
 	return fmt.Sprintf("The device sent no SYN to the silent address during the sessions: it asked this server before the sessions, lists it first, and did not ask it during them. How long it goes on skipping the server is not measured. Shown by three things: before the first login it sent %d SYNs to %s and none was answered, the last one %s before the first login; its own server list, read back from the device after the file was loaded, has that address first (%s); and port49 recorded each session.",
 		n, silent[0], l103Secs(started.Sub(last)), strings.Join(x.order, ", ")), nil
+}
+
+// skipsBoth is remembers with both servers silent: the device asked both addresses before the first login, unanswered; its
+// own list holds exactly these two; port49 recorded nothing and no packet went to port49d while the sessions ran. That the
+// silent servers stayed silent is the run's own check, which unmeasures every result when it fails.
+func (x *l103Run) skipsBoth(silent []string, started, ended time.Time) (said string, missing []string) {
+	e, p := x.e, x.e.l.p
+	var asked []string
+	for _, a := range silent {
+		n, last, err := l103LastOpen(e.l.capAbs, p.addr, []string{a}, started)
+		switch {
+		case err != nil:
+			missing = append(missing, "the capture could not be read for the time before the first login")
+		case n == 0:
+			missing = append(missing, "the capture holds no SYN of the device's to "+a+" before the first login, so nothing shows that it ever asked it")
+		case n == 1:
+			asked = append(asked, fmt.Sprintf("1 SYN to %s, %s before the first login", a, l103Secs(started.Sub(last))))
+		default:
+			asked = append(asked, fmt.Sprintf("%d SYNs to %s, the last one %s before the first login", n, a, l103Secs(started.Sub(last))))
+		}
+	}
+	want, got := slices.Sorted(slices.Values(silent)), slices.Sorted(slices.Values(x.order))
+	switch {
+	case x.orderErr != "":
+		missing = append(missing, "the device's own server list could not be read back ("+x.orderErr+")")
+	case !slices.Equal(want, got):
+		missing = append(missing, fmt.Sprintf("the device's own server list, read back, is not exactly the two silent servers: %s", strings.Join(x.order, ", ")))
+	}
+	for _, s := range x.sess {
+		if len(s.Records) > 0 {
+			missing = append(missing, "port49 has a record for `"+s.Who+"`, so the device reached a port49d")
+		}
+	}
+	if own, err := l103Count(e.l.capAbs, p.addr, []string{l103Healthy}, started, ended); err != nil || own.RouterTo > 0 {
+		missing = append(missing, "the device sent packets to port49d's own address while the sessions ran")
+	}
+	if len(missing) > 0 {
+		return "", missing
+	}
+	return fmt.Sprintf("The device sent no SYN to a silent address during the sessions: it asked both before the sessions and neither during them. How long it goes on skipping them is not measured. Shown by this: before the first login it sent %s, and none was answered; its own server list, read back from the device after the file was loaded, holds exactly these two (%s); port49 recorded nothing and no packet went to port49d while the sessions ran; and both addresses were still silent when they were looked at right before the first login and after the sessions.",
+		strings.Join(asked, " and "), strings.Join(x.order, ", ")), nil
 }
 
 // l103LastOpen is the device's SYNs to servers before a time, and when the last of them was. Headers only.
@@ -832,10 +892,11 @@ func (x *l103Run) run() (problems []string) {
 				e.n.fact(fmt.Sprintf("What kept the device busy, from the capture's headers (times, ports and flags only): in the minute before the first login it sent %d SYNs to a silent address from %d different source ports. One port with many SYNs is one connection tried again; many ports are new connections, one after another, as a record sent again and again makes them.", syns, ports))
 			}
 		}
-		if during.RouterSYN == 0 && x.state == l103First {
-			// No SYN during the sessions may be a device that remembers the dead server and skips it. That counts only with all
-			// three: it asked the address before, unanswered; its own config lists the address first; port49 recorded each session.
-			remembered, missing = x.remembers(silent, started)
+		if during.RouterSYN == 0 {
+			// No SYN during the sessions may be a device that skips a server it found dead. With one silent server that counts
+			// only with all three: it asked the address before, unanswered; its own config lists the address first; port49
+			// recorded each session. With both silent: it asked both before, its list is exactly these two, and port49 saw nothing.
+			remembered, missing = x.remembers(silent, started, ended)
 		}
 		if during.RouterSYN == 0 && remembered == "" {
 			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
@@ -868,6 +929,9 @@ func (x *l103Run) run() (problems []string) {
 		// A silent address that answered, or was gone, when it was looked at again: whatever the capture says, the run shows
 		// nothing about a silent server.
 		unmeasured = notSilent
+	}
+	if notSilent != "" {
+		remembered = "" // its sentence says the servers stayed silent
 	}
 	for i, s := range x.sess {
 		verdict, obs := "OBSERVED", s.observation(p)
@@ -923,6 +987,9 @@ func (x *l103Run) run() (problems []string) {
 	what := "both servers of the file are silent: " + strings.Join(l103Silent, " and ")
 	if x.state == l103First {
 		what = "the file's first server is " + l103Silent[0] + ", silent, and its second is port49d (" + l103Healthy + "), healthy"
+	}
+	if x.repeat > 0 {
+		what = fmt.Sprintf("run %d of this state, on a new deploy of the same file with the same servers (the first run is in %s). %s", x.repeat, l103NoteName(p, x.state, 0), what)
 	}
 	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, with two exceptions: in `first`, H3 (break-glass must be refused while a healthy port49d is in the list); in `both`, a break-glass login that gets no session is a FAIL, since with every server silent that is a lockout.")
 	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login (the first session's from its login) to one second after its end, so a retry left over from the session before it is counted too.")
