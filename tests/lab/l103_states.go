@@ -1010,9 +1010,9 @@ func (b *l103Back) said() string {
 		were = "no try was refused"
 	}
 	// unaskedTries is "the 1 try" or "the N tries" that were refused without a packet to port49d.
-	unaskedTries, wereRefused, stillShow := fmt.Sprintf("%d tries", unasked), "were refused", "show"
+	unaskedTries, wereRefused, stillShow, inThose := fmt.Sprintf("%d tries", unasked), "were refused", "show", "in those tries"
 	if unasked == 1 {
-		unaskedTries, wereRefused, stillShow = "1 try", "was refused", "shows"
+		unaskedTries, wereRefused, stillShow, inThose = "1 try", "was refused", "shows", "in that try"
 	}
 	if unknown > 0 {
 		were += fmt.Sprintf(". In %d of them the device sent port49d packets and port49 recorded nothing: whose refusal that was is not shown, and it is not counted as the device's", unknown)
@@ -1091,7 +1091,7 @@ func (b *l103Back) said() string {
 					out += "; all of those SYNs were sent before the line was taken, none after it"
 				}
 				if unasked > 0 {
-					out += fmt.Sprintf(". After port49d was back, %s %s without a packet to port49d: in those tries the device did not ask it.", unaskedTries, wereRefused)
+					out += fmt.Sprintf(". After port49d was back, %s %s without a packet to port49d: %s the device did not ask it.", unaskedTries, wereRefused, inThose)
 					if b.in() {
 						out += " That reads as the dead time at work, and it is a reading. The comparison is the note of the same state without the line: this note's name without `-deadtime1`."
 					} else {
