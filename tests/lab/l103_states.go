@@ -100,8 +100,11 @@ type l103Sess struct {
 	Refused   bool          // the SSH answer was a refusal (an authentication failure or a closed connection)
 	Arrived   string        // the prompt the session arrived at: # or >
 	Steps     []l103Step
-	Records   []string // port49's records for the session: event, verdict, reason and user, counted
-	SYNs      int      // the device's SYNs to a silent address during the session, from the capture
+	// Late names the line at whose step a step was seen to have been closed before the device had answered: more output came
+	// after it, or its own output holds more than one prompt. No time of the session can be believed then.
+	Late    string
+	Records []string // port49's records for the session: event, verdict, reason and user, counted
+	SYNs    int      // the device's SYNs to a silent address during the session, from the capture
 }
 
 var (
@@ -109,12 +112,8 @@ var (
 	l103Version = regexp.MustCompile(`(?i)version|software`)
 )
 
-// l103Settle is how long port49's records are given after a session, and l103PromptSettle how long a configuration prompt is
-// given to be whole before the next line is typed.
-var (
-	l103Settle       = 3 * time.Second
-	l103PromptSettle = time.Second
-)
+// l103Settle is how long port49's records are given after a session.
+var l103Settle = 3 * time.Second
 
 // l103Body is what a command printed: its answer without the echo, the prompts and blank lines.
 func l103Body(tail, cmd string, prompts []string) string {
@@ -135,25 +134,60 @@ func l103Body(tail, cmd string, prompts []string) string {
 	return strings.Join(keep, "\n")
 }
 
-// l103Type types cmd and waits for a prompt (or one of also). With wantOutput it waits on while only the echo and a prompt
-// have come: a pty may draw the prompt again before the answer. The time is from the line typed to the prompt, read every 250 ms.
-func l103Type(sh *labShell, cmd string, wantOutput bool, also ...string) (tail string, took time.Duration, err error) {
+// l103Quiet is how long the transcript must stand still at a prompt before a step is taken as answered. It is not counted in
+// the step's time.
+var l103Quiet = 500 * time.Millisecond
+
+// l103Final is whether what came since a line was typed ends at a prompt: its last line that is not blank ends with one of
+// prompts, or holds one of marks and ends with `#` (a configuration prompt, which a platform writes its own way).
+func l103Final(tail string, prompts, marks []string) bool {
+	lines := strings.Split(strings.ReplaceAll(tail, "\r", ""), "\n")
+	last := ""
+	for i := len(lines) - 1; i >= 0 && last == ""; i-- {
+		last = strings.TrimSpace(lines[i])
+	}
+	for _, p := range prompts {
+		if strings.HasSuffix(last, strings.TrimSpace(p)) {
+			return true
+		}
+	}
+	for _, m := range marks {
+		if strings.Contains(last, m) && strings.HasSuffix(last, "#") {
+			return true
+		}
+	}
+	return false
+}
+
+// l103PromptCount is how many prompts of host a text holds: exec, user and configuration prompts.
+func l103PromptCount(text, host string) int {
+	return strings.Count(text, host+"#") + strings.Count(text, host+">") + strings.Count(text, host+"(config")
+}
+
+// l103Type types cmd and waits until the transcript ends at a prompt and has stood still for l103Quiet; with wantOutput the
+// command must also have printed something by then, since a pty may draw the prompt again before the answer. The time is from
+// the line typed to the last byte that came, read every 20 ms. A line that prints nothing cannot be told from an echo and a
+// redrawn prompt by looking: the session checks before the next line that nothing more came (l103Sess.Late).
+func l103Type(sh *labShell, cmd string, wantOutput bool, marks ...string) (tail string, took time.Duration, err error) {
 	t0 := time.Now()
 	from := len(sh.c.transcript())
 	if err := sh.c.send(cmd); err != nil {
 		return "", 0, err
 	}
-	deadline := t0.Add(l103Wait)
+	deadline, last, changed := t0.Add(l103Wait), -1, t0
 	for {
-		tail, err = sh.c.expectFrom(from, time.Until(deadline), append(also, sh.prompts...)...)
-		took = time.Since(t0)
-		if err != nil || !wantOutput || l103Body(tail, cmd, sh.prompts) != "" {
-			return tail, took, err
+		tr := sh.c.transcript()
+		if len(tr) != last {
+			last, changed = len(tr), time.Now()
+		}
+		tail = tr[min(from, len(tr)):]
+		if l103Final(tail, sh.prompts, marks) && (!wantOutput || l103Body(tail, cmd, sh.prompts) != "") && time.Since(changed) >= l103Quiet {
+			return tail, changed.Sub(t0), nil
 		}
 		if time.Now().After(deadline) {
-			return tail, took, fmt.Errorf("`%s` printed nothing within %s", cmd, l103Wait)
+			return tail, time.Since(t0), fmt.Errorf("`%s` did not end at a prompt within %s", cmd, l103Wait)
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -173,18 +207,32 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 	l := x.e.l
 	s := l103Sess{Who: who, User: user, At: time.Now()}
 	off := l.mark()
+	var c *cliConn
+	closed, closedCmd := -1, ""
+	late := func() {
+		if c != nil && closed >= 0 && s.Late == "" && strings.TrimSpace(c.transcript()[closed:]) != "" {
+			s.Late = closedCmd
+		}
+	}
 	defer func() {
 		s.End = time.Now()
+		if c != nil {
+			time.Sleep(2 * l103Quiet)
+			late()
+			c.Close()
+		}
 		time.Sleep(l103Settle)
 		s.Records = l103Records(l.recordsSince(off))
 		x.sess = append(x.sess, s)
 	}()
 	prompts := []string{l.hostName() + "#", l.hostName() + ">"}
-	c, err := l.sshCLI(user, pw)
+	var err error
+	c, err = l.sshCLI(user, pw)
 	if err == nil {
 		var out string
 		if out, err = c.expect(l103Wait, prompts...); err != nil {
 			c.Close()
+			c = nil
 			err = fmt.Errorf("the login was taken and no prompt came within %s", l103Wait)
 		} else if s.Arrived = ">"; strings.Contains(out, prompts[0]) {
 			s.Arrived = "#"
@@ -195,12 +243,19 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 		shape := l93ShapeOf(err)
 		s.Refused = l93Refusal(shape)
 		s.NoSession = shape + ": " + x.e.n.redact(l73Err(err))
+		c = nil
 		return
 	}
-	defer c.Close()
 	sh := &labShell{c: c, prompts: prompts}
 	step := func(cmd string, wantOutput bool, also ...string) (l103Step, string) {
+		late()
 		tail, took, err := l103Type(sh, cmd, wantOutput, also...)
+		closed, closedCmd = len(c.transcript()), cmd
+		if l103PromptCount(tail, l.hostName()) > 1 && s.Late == "" {
+			// One line typed, one prompt after it. A second prompt is one drawn before the answer, here or left over from the
+			// line before, which was then closed before the device had answered it.
+			s.Late = cmd
+		}
 		body := l103Body(tail, cmd, prompts)
 		st := l103Step{Cmd: cmd, Took: took, Answered: err == nil, Said: l88Brief(x.e.n.redact(l88Evidence(body))), Result: "done"}
 		if err != nil {
@@ -244,8 +299,6 @@ func (x *l103Run) session(who, user, pw string, config bool) {
 		return
 	}
 	last.Result = "entered"
-	// The wait ended at the mark, which may be before the prompt was whole: let it come, so that the next line is not typed into it.
-	time.Sleep(l103PromptSettle)
 	step(leave, false)
 }
 
@@ -312,6 +365,9 @@ func (s l103Sess) observation(p platform) string {
 		recs = strings.Join(s.Records, ", ")
 	}
 	fmt.Fprintf(&b, "; port49's records: %s; the device's SYNs to a silent address in the capture meanwhile: %d", recs, s.SYNs)
+	if s.SYNs == 0 {
+		b.WriteString(" (the device asked no silent server in this session)")
+	}
 	return b.String()
 }
 
@@ -378,17 +434,20 @@ func (x *l103Run) run() (problems []string) {
 		e.n.fact(fmt.Sprintf("The capture holds %d packet(s) from %s: something answered there.", all.From, both))
 		problems = append(problems, fmt.Sprintf("INVALID: %d packet(s) in the capture came from %s", all.From, both))
 	default:
+		// What validates the run is what the device sent while the sessions ran: the capture starts right after the session that
+		// loaded the file, and that session's own retries are not the sessions' asking.
+		during, _ := l103Count(e.l.capAbs, p.addr, silent, started, ended)
 		var per []string
 		for _, a := range silent {
-			if n, err := l103Count(e.l.capAbs, p.addr, []string{a}, time.Time{}, time.Time{}); err == nil {
+			if n, err := l103Count(e.l.capAbs, p.addr, []string{a}, started, ended); err == nil {
 				per = append(per, fmt.Sprintf("%d to %s", n.RouterSYN, a))
 			}
 		}
-		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count); the device sent %d packets there, %d of them SYNs: %s (a packet seen on two interfaces counts twice).",
-			all.Total, both, all.RouterTo, all.RouterSYN, strings.Join(per, ", ")))
-		if all.RouterSYN == 0 {
-			unmeasured = "no SYN of the device's to a silent address is in the capture, so nothing shows that it asked one"
-			problems = append(problems, "INVALID: no SYN of the device's to "+both+" is in the capture")
+		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count). While the sessions ran the device sent %d packets there, %d of them SYNs: %s. A SYN sent again counts again, and a packet seen on two interfaces counts twice.",
+			all.Total, both, during.RouterTo, during.RouterSYN, strings.Join(per, ", ")))
+		if during.RouterSYN == 0 {
+			unmeasured = "no SYN of the device's to a silent address is in the capture while the sessions ran, so nothing shows that it asked one"
+			problems = append(problems, "INVALID: no SYN of the device's to "+both+" is in the capture while the sessions ran")
 		}
 		for i := range x.sess {
 			if n, err := l103Count(e.l.capAbs, p.addr, silent, x.sess[i].At.Add(-time.Second), x.sess[i].End.Add(time.Second)); err == nil {
@@ -410,6 +469,9 @@ func (x *l103Run) run() (problems []string) {
 		switch {
 		case unmeasured != "":
 			verdict, obs = "NOT MEASURED", unmeasured+". What the session did: "+obs
+		case s.Late != "":
+			verdict, obs = "NOT MEASURED", "at `"+s.Late+"` the device drew its prompt more than once for one line, or printed more after the line was taken as answered: a step was closed too early, so the times below are not to be used. "+obs
+			problems = append(problems, "INVALID: a step of `"+s.Who+"` was closed before the device had answered")
 		case x.state == l103Both && len(s.Records) > 0:
 			verdict, obs = "NOT MEASURED", "port49 recorded the session, so a server answered. "+obs
 			problems = append(problems, "INVALID: port49 recorded a session with both listed servers silent")
@@ -427,7 +489,7 @@ func (x *l103Run) run() (problems []string) {
 		what = "the file's first server is " + l103Silent[0] + ", silent, and its second is port49d (" + l103Healthy + "), healthy"
 	}
 	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, except H3 (break-glass must be refused while a healthy port49d is in the list).")
-	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, both read every 250 ms. The first line of a session takes paging off and is timed like any other.")
+	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login to one second after its end, so a retry left over from the session before it is counted too.")
 	e.n.fact("Not covered: a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
 	return problems
 }

@@ -176,6 +176,9 @@ var l100ConWake = 3 * time.Second
 // l100ConQuiet is how long what the console printed must stand still before its end is believed.
 var l100ConQuiet = 400 * time.Millisecond
 
+// l100ConCmdWait is how long a command typed on the console is given. L103 gives it longer.
+var l100ConCmdWait = 60 * time.Second
+
 // l100ConUserWait is how long the console is given to ask for the password after the name. L103 gives it longer: XR may ask a
 // server before it asks for the password.
 var l100ConUserWait = 30 * time.Second
@@ -362,7 +365,7 @@ func (v *l100Env) consoleStep(o *l100Obs, label string, wantRecord bool, cmds ..
 					v.say(&cc, o, label+": on the console", "terminal length 0", 60*time.Second)
 				}
 				for _, cmd := range cmds {
-					v.say(&cc, o, label+": on the console", cmd, 60*time.Second)
+					v.say(&cc, o, label+": on the console", cmd, l100ConCmdWait)
 				}
 				v.conLogout(c, o, &cc)
 			}

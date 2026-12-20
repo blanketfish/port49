@@ -26,9 +26,14 @@ type l103Device struct {
 	refuseBreakglass bool
 	record           bool // port49 answers: it records a port49 user's login and commands
 	redraw           bool
-	log              string
-	mu               sync.Mutex
-	typed            []string
+	twoPart          bool // `show version` answers in two parts, a moment apart
+	trail            bool // a few milliseconds after the prompt the device prints one more line and the prompt again
+	// pkts is what the capture holds once the sessions are over, stamped while they ran: one SYN to the first silent address
+	// unless a test says otherwise.
+	pkts  []l103Packet
+	log   string
+	mu    sync.Mutex
+	typed []string
 }
 
 func (d *l103Device) rec(event, verdict, reason, user string) {
@@ -82,6 +87,10 @@ func (d *l103Device) open(user, pw string) (*cliConn, error) {
 			switch {
 			case cmd == "show version":
 				say("\r\nSoftware version 1.2.3\r\n")
+				if d.twoPart {
+					time.Sleep(d.wait / 2)
+					say("uptime is 1 day\r\n")
+				}
 			case cmd == "configure terminal" || (cmd == "configure" && !d.junos):
 				mode = "(config)"
 			case cmd == "configure":
@@ -89,6 +98,11 @@ func (d *l103Device) open(user, pw string) (*cliConn, error) {
 				mode = "cfg"
 			case cmd == "end" || cmd == "exit configuration-mode":
 				mode = ""
+			}
+			if d.trail {
+				say(d.host + "#")
+				time.Sleep(10 * time.Millisecond)
+				say("\r\na line that came after the prompt\r\n")
 			}
 			switch {
 			case mode == "cfg":
@@ -112,16 +126,18 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 	}
 	p := rows[0]
 	l103NoDocker(t)
-	oldDial, oldWait, oldSettle, oldPrompt := l103Dial, l103Wait, l103Settle, l103PromptSettle
+	oldDial, oldWait, oldSettle, oldQuiet := l103Dial, l103Wait, l103Settle, l103Quiet
 	l103Dial = func(string) error { return l103TimedOut }
-	l103Wait, l103Settle, l103PromptSettle = 5*time.Second, 10*time.Millisecond, 10*time.Millisecond
-	t.Cleanup(func() { l103Dial, l103Wait, l103Settle, l103PromptSettle = oldDial, oldWait, oldSettle, oldPrompt })
+	l103Wait, l103Settle, l103Quiet = 5*time.Second, 10*time.Millisecond, 60*time.Millisecond
+	t.Cleanup(func() { l103Dial, l103Wait, l103Settle, l103Quiet = oldDial, oldWait, oldSettle, oldQuiet })
 	l := &lab{p: p}
 	d := &l103Device{host: l.hostName(), junos: l88Junos(p), wait: 300 * time.Millisecond, log: filepath.Join(t.TempDir(), "decisions.jsonl")}
 	l.simSSH, l.logPath = d.open, d.log
-	l.capAbs = l103Pcap(t, []l103Packet{{p.addr, l103Silent[0], tcpSYN}})
+	d.pkts = []l103Packet{{p.addr, l103Silent[0], tcpSYN}}
 	n := 0
-	x := &l103Run{e: &l88Env{t: t, l: l, n: newL88Note(p, "tcp")}, state: state, flush: func() {},
+	// The capture is written when it is flushed, its packets stamped a moment before: while the sessions ran.
+	flush := func() { l.capAbs = l103PcapAt(t, time.Now().Add(-100*time.Millisecond), time.Millisecond, d.pkts) }
+	x := &l103Run{e: &l88Env{t: t, l: l, n: newL88Note(p, "tcp")}, state: state, flush: flush,
 		login: func() (string, string) {
 			n++
 			return "alice0" + string(rune('0'+n)), "token-of-the-test-" + string(rune('0'+n))
@@ -175,7 +191,7 @@ func TestL103BothSilentTimesBreakGlassOnEveryPlatform(t *testing.T) {
 			}
 			for _, id := range []string{"N1", "N2"} {
 				if c := l103Cell(t, x, id); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "three `show version`: ran ") ||
-					!strings.Contains(c.observation, "SYNs to a silent address in the capture meanwhile: 0") {
+					!strings.Contains(c.observation, "SYNs to a silent address in the capture meanwhile: ") {
 					t.Errorf("cell %s: %+v", id, c)
 				}
 			}
@@ -183,7 +199,7 @@ func TestL103BothSilentTimesBreakGlassOnEveryPlatform(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{"L103, state `both`", "no packet came from 172.100.100.253 or 172.100.100.254", "1 of them SYNs", "sent 0 packets to port49d's own address"} {
+			for _, want := range []string{"L103, state `both`", "no packet came from 172.100.100.253 or 172.100.100.254", "1 of them SYNs: 1 to 172.100.100.253, 0 to 172.100.100.254", "sent 0 packets to port49d's own address", "(the device asked no silent server in this session)"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("the note lacks %q:\n%s", want, out)
 				}
@@ -242,8 +258,8 @@ func TestL103BreakGlassGettingInBesideAHealthyServerIsAFail(t *testing.T) {
 // an address that answers the lab host: nothing counts.
 func TestL103WhatUnmeasuresAState(t *testing.T) {
 	t.Run("a packet from a silent address", func(t *testing.T) {
-		x, _ := l103StateEnv(t, "iosxe", l103Both)
-		x.e.l.capAbs = l103Pcap(t, []l103Packet{{l103Silent[1], x.e.l.p.addr, tcpSYN | tcpACK}})
+		x, d := l103StateEnv(t, "iosxe", l103Both)
+		d.pkts = []l103Packet{{l103Silent[1], x.e.l.p.addr, tcpSYN | tcpACK}}
 		problems := x.run()
 		if len(problems) != 1 || !strings.HasPrefix(problems[0], "INVALID: 1 packet(s) in the capture came from") {
 			t.Fatalf("problems: %v", problems)
@@ -255,11 +271,22 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		}
 	})
 	t.Run("no SYN of the device's to a silent address", func(t *testing.T) {
-		x, _ := l103StateEnv(t, "eos", l103First)
-		x.e.l.capAbs = l103Pcap(t, []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}})
+		x, d := l103StateEnv(t, "eos", l103First)
+		d.pkts = []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}}
 		problems := x.run()
 		if len(problems) == 0 || !strings.HasPrefix(problems[0], "INVALID: no SYN of the device's") || l103Cell(t, x, "H1").verdict != "NOT MEASURED" {
 			t.Fatalf("problems: %v, H1 %+v", problems, l103Cell(t, x, "H1"))
+		}
+	})
+	t.Run("the only SYNs are from before the sessions", func(t *testing.T) {
+		// The session that loaded the file can still be retrying when the capture starts: its SYNs validate nothing.
+		x, _ := l103StateEnv(t, "nxos", l103Both)
+		x.flush = func() {
+			x.e.l.capAbs = l103PcapAt(t, time.Now().Add(-time.Hour), time.Millisecond, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[1], tcpSYN}})
+		}
+		problems := x.run()
+		if len(problems) != 1 || !strings.Contains(problems[0], "while the sessions ran") || l103Cell(t, x, "N1").verdict != "NOT MEASURED" {
+			t.Fatalf("problems: %v, N1 %+v", problems, l103Cell(t, x, "N1"))
 		}
 	})
 	t.Run("port49 recorded a session", func(t *testing.T) {
@@ -271,14 +298,8 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		}
 	})
 	t.Run("the device still asked port49d", func(t *testing.T) {
-		x, _ := l103StateEnv(t, "xrd261", l103Both)
-		x.e.l.capAbs = filepath.Join(t.TempDir(), "later.pcap")
-		x.flush = func() { // the packet is stamped while the sessions ran
-			raw := l103PcapAt(t, time.Now().Add(-time.Second), []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
-			if err := os.Rename(raw, x.e.l.capAbs); err != nil {
-				t.Fatal(err)
-			}
-		}
+		x, d := l103StateEnv(t, "xrd261", l103Both)
+		d.pkts = []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}}
 		problems := x.run()
 		if len(problems) != 1 || !strings.Contains(problems[0], "still sent packets to port49d") || l103Cell(t, x, "N2").verdict != "NOT MEASURED" {
 			t.Fatalf("problems: %v, N2 %+v", problems, l103Cell(t, x, "N2"))
@@ -294,18 +315,91 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 	})
 }
 
-// A pty that draws the prompt again before the answer: the command's time runs until its answer, not until that prompt.
-func TestL103ACommandIsTimedUntilItsAnswer(t *testing.T) {
+// An answer in two parts, a moment apart: each command's time runs to the prompt after the whole answer, and no command takes the
+// rest of another's answer for its own.
+func TestL103ACommandIsTimedUntilThePromptAfterItsAnswer(t *testing.T) {
 	x, d := l103StateEnv(t, "iosxe", l103Both)
-	d.redraw = true
-	x.session("break-glass", breakglassUser, breakglassPassword, false)
-	if len(x.sess) != 1 || len(x.sess[0].Steps) != 4 {
+	d.twoPart = true
+	x.session("break-glass", breakglassUser, breakglassPassword, true)
+	if len(x.sess) != 1 || len(x.sess[0].Steps) != 6 || x.sess[0].Late != "" {
 		t.Fatalf("%+v", x.sess)
 	}
-	for _, st := range x.sess[0].Steps[1:] {
-		if st.Result != "ran" || st.Took < d.wait {
-			t.Errorf("`%s`: %s after %s, want ran after at least %s", st.Cmd, st.Result, st.Took, d.wait)
+	s := x.sess[0]
+	if st := s.Steps[0]; st.Cmd != "terminal length 0" || st.Took < d.wait || st.Took > d.wait+250*time.Millisecond {
+		t.Errorf("the paging line took %s, want about %s", st.Took, d.wait)
+	}
+	for _, st := range s.Steps[1:4] {
+		if st.Result != "ran" || st.Took < d.wait+d.wait/2 || !strings.Contains(st.Said, "Software version 1.2.3 uptime is 1 day") {
+			t.Errorf("`%s`: %s after %s, said %q; want the whole answer after at least %s", st.Cmd, st.Result, st.Took, st.Said, d.wait+d.wait/2)
 		}
+	}
+	if st := s.Steps[4]; st.Result != "entered" || st.Took < d.wait {
+		t.Errorf("`%s`: %s after %s", st.Cmd, st.Result, st.Took)
+	}
+}
+
+// A pty that draws the prompt again before the answer. A command with output is still timed to the prompt after its answer. A
+// line that prints nothing cannot be told from done at the redrawn prompt, so the session says a step was closed too early, and
+// the cell is NOT MEASURED: no false time and no false "not entered" is printed as a result.
+func TestL103ARedrawnPromptUnmeasuresTheSession(t *testing.T) {
+	x, d := l103StateEnv(t, "iosxe", l103Both)
+	d.redraw = true
+	problems := x.run()
+	if len(x.sess) != 2 || x.sess[0].Late != "show version" || x.sess[1].Late == "" {
+		t.Fatalf("the sessions were not marked as closed too early: %+v", x.sess)
+	}
+	for _, id := range []string{"N1", "N2"} {
+		if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "a step was closed too early") {
+			t.Errorf("cell %s: %+v", id, c)
+		}
+	}
+	if len(problems) != 2 || !strings.HasPrefix(problems[0], "INVALID: a step of") {
+		t.Errorf("problems: %v", problems)
+	}
+}
+
+// A prompt is believed only once the transcript has stood still: what the device prints a moment after it still belongs to the
+// step, and the quiet time is not in the step's time.
+func TestL103AStepWaitsForTheTranscriptToStandStill(t *testing.T) {
+	x, d := l103StateEnv(t, "iosxe", l103Both)
+	d.trail = true
+	c, err := d.open(breakglassUser, breakglassPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	sh := &labShell{c: c, prompts: []string{x.e.l.hostName() + "#", x.e.l.hostName() + ">"}}
+	if _, err := c.expect(time.Second, sh.prompts...); err != nil {
+		t.Fatal(err)
+	}
+	tail, took, err := l103Type(sh, "show version", true)
+	if err != nil || !strings.Contains(tail, "a line that came after the prompt") {
+		t.Errorf("the step ended at the first prompt: %q, %v", tail, err)
+	}
+	if took < d.wait || took > d.wait+l103Quiet {
+		t.Errorf("the step took %s, want %s and a little, without the quiet time of %s", took, d.wait, l103Quiet)
+	}
+}
+
+// What ends a step: a prompt on the last line, or a configuration prompt; not an echo after a prompt, and not an answer in progress.
+func TestL103FinalPrompt(t *testing.T) {
+	prompts := []string{"xe1#", "xe1>"}
+	for tail, want := range map[string]bool{
+		"show version\r\nSoftware\r\nxe1#":                true,
+		"show version\r\nSoftware\r\nxe1# \r\n\r\n":       true,
+		"show version\r\nxe1#show version":                false,
+		"show version\r\nSoftware version":                false,
+		"configure terminal\r\nxe1(config)#":              true,
+		"configure\r\n[edit]\r\nbreakglass@xe1# ":         true,
+		"show version\r\nxe1(config)# is not a prompt, x": false,
+		"": false,
+	} {
+		if got := l103Final(tail, prompts, []string{"(config"}); got != want {
+			t.Errorf("%q: final %v, want %v", tail, got, want)
+		}
+	}
+	if l103Final("configure terminal\r\nxe1(config)#", prompts, nil) {
+		t.Error("a configuration prompt ended a step that named no mark")
 	}
 }
 

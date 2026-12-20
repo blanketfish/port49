@@ -108,11 +108,11 @@ type l103Packet struct {
 // l103Pcap writes pkts as tcpdump would, port 49 on the server's side of each.
 func l103Pcap(t *testing.T, pkts []l103Packet) string {
 	t.Helper()
-	return l103PcapAt(t, time.Unix(1_700_000_000, 0), pkts)
+	return l103PcapAt(t, time.Unix(1_700_000_000, 0), time.Second, pkts)
 }
 
-// l103PcapAt is l103Pcap with the first packet stamped at and each next one a second later.
-func l103PcapAt(t *testing.T, at time.Time, pkts []l103Packet) string {
+// l103PcapAt is l103Pcap with the first packet stamped at and each next one step later.
+func l103PcapAt(t *testing.T, at time.Time, step time.Duration, pkts []l103Packet) string {
 	t.Helper()
 	var b bytes.Buffer
 	hdr := make([]byte, 24)
@@ -136,7 +136,9 @@ func l103PcapAt(t *testing.T, at time.Time, pkts []l103Packet) string {
 		binary.BigEndian.PutUint16(tcp[2:], 49)
 		tcp[12], tcp[13] = 5<<4, p.flags
 		rec := make([]byte, 16)
-		binary.LittleEndian.PutUint32(rec[0:], uint32(at.Unix()+int64(i)))
+		stamp := at.Add(time.Duration(i) * step)
+		binary.LittleEndian.PutUint32(rec[0:], uint32(stamp.Unix()))
+		binary.LittleEndian.PutUint32(rec[4:], uint32(stamp.Nanosecond()/1000))
 		binary.LittleEndian.PutUint32(rec[8:], uint32(len(pkt)))
 		binary.LittleEndian.PutUint32(rec[12:], uint32(len(pkt)))
 		b.Write(rec)

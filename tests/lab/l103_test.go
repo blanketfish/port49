@@ -9,12 +9,14 @@ import (
 )
 
 // l103Set makes L100's harness L103's for one test: the file is rendered with the two silent addresses, the guard and the note
-// are L103's, and `end` and the console's password prompt are given as long as any other step.
+// are L103's, and `end`, the console's password prompt and a command on the console are given as long as any other step.
 func l103Set(t *testing.T) {
 	t.Helper()
-	oldServers, oldEntry, oldEnd, oldUser := l100Servers, l100Entry, l100EndWait, l100ConUserWait
-	l100Servers, l100Entry, l100EndWait, l100ConUserWait = l103Silent, "L103", l103Wait, l103Wait
-	t.Cleanup(func() { l100Servers, l100Entry, l100EndWait, l100ConUserWait = oldServers, oldEntry, oldEnd, oldUser })
+	oldServers, oldEntry, oldEnd, oldUser, oldCmd := l100Servers, l100Entry, l100EndWait, l100ConUserWait, l100ConCmdWait
+	l100Servers, l100Entry, l100EndWait, l100ConUserWait, l100ConCmdWait = l103Silent, "L103", l103Wait, l103Wait, l103Wait
+	t.Cleanup(func() {
+		l100Servers, l100Entry, l100EndWait, l100ConUserWait, l100ConCmdWait = oldServers, oldEntry, oldEnd, oldUser, oldCmd
+	})
 }
 
 // TestL103Paste is the first paste on XRd when no port49d machine answers (spec section 15, L103): the shipped file onto a router
