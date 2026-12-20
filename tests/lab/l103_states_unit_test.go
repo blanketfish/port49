@@ -1108,6 +1108,31 @@ func TestL103APort49UserIsTriedUntilTheyAreIn(t *testing.T) {
 			t.Errorf("H0's evidence: %s", c.evidence)
 		}
 	})
+	// H0 says whether the device asked both servers while port49d was stopped: without a SYN to port49d's address in that
+	// time nothing shows that the device ever found port49d dead.
+	for name, c := range map[string]struct {
+		toPort49d int
+		want      string
+	}{
+		"asked both while port49d was stopped":     {2, "Before port49d was back the device sent 1 SYN to 172.100.100.253 and 2 SYNs to port49d's address (172.100.100.1), so it had asked both while one was silent and port49d was stopped"},
+		"never asked port49d while it was stopped": {0, "Before port49d was back the device sent 1 SYN to 172.100.100.253 and 0 SYNs to port49d's address (172.100.100.1), so nothing shows that it had found port49d dead"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x, _ := env(t, l103First)
+			x.flush = func() {
+				a := x.e.l.p.addr
+				pk := []l103Packet{{a, l103Silent[0], tcpSYN}}
+				for i := 0; i < c.toPort49d; i++ {
+					pk = append(pk, l103Packet{a, l103Healthy, tcpSYN})
+				}
+				x.e.l.capAbs = l103PcapAt(t, x.backAt.Add(-time.Second), 10*time.Millisecond, pk)
+			}
+			x.run()
+			if h0 := l103Cell(t, x, "H0"); !strings.Contains(h0.observation, c.want) {
+				t.Errorf("H0: %+v", h0)
+			}
+		})
+	}
 	// Only "unable to authenticate" is the device's answer to a login. A reset, an EOF or a timeout has no record at port49
 	// either, and says nothing about port49d: it is counted apart and named.
 	t.Run("two tries reset and one refused", func(t *testing.T) {
@@ -1314,6 +1339,10 @@ func TestL103TheNXOSDeadtimeOption(t *testing.T) {
 				if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, "`deadtime 1`") {
 					t.Errorf("cell %s: %+v", id, c)
 				}
+			}
+			// What the device did print for the group is in the note, the group alone, for the lab owner to read.
+			if facts := strings.Join(x.e.n.facts, "\n"); !strings.Contains(facts, "The group as the device printed it back: aaa group server tacacs+ port49 / server 172.100.100.253 / server 172.100.100.1 /") || !strings.Contains(facts, "use-vrf management") {
+				t.Errorf("the note does not show the group:\n%s", facts)
 			}
 		})
 	}

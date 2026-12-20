@@ -117,6 +117,22 @@ var (
 	l103DeadtimeShown = regexp.MustCompile(`(?m)^\s+deadtime 1\s*$`)
 )
 
+// l103GroupOf is the group `port49` in what the device printed: its head and the indented lines under it, on one line.
+func l103GroupOf(shown string) string {
+	var out []string
+	for _, ln := range strings.Split(strings.ReplaceAll(shown, "\r", ""), "\n") {
+		switch {
+		case len(out) == 0 && strings.TrimSpace(ln) == "aaa group server tacacs+ port49" && !strings.HasPrefix(ln, " "):
+			out = append(out, strings.TrimSpace(ln))
+		case len(out) > 0 && strings.HasPrefix(ln, " ") && strings.TrimSpace(ln) != "":
+			out = append(out, strings.TrimSpace(ln))
+		case len(out) > 0:
+			return strings.Join(out, " / ")
+		}
+	}
+	return strings.Join(out, " / ")
+}
+
 // afterLoad runs in the session that loaded the file: the option's line first, then the read-back of the server list.
 func (x *l103Run) afterLoad(c *cliConn) error {
 	if x.deadtime {
@@ -294,7 +310,10 @@ type l103Run struct {
 	// the typing.
 	deadtime, deadtimeShown bool
 	deadtimeErr             string
-	config                  func(c *cliConn, lines []string) error
+	// group is the group `port49` as the device printed it back, its own lines and no other, for the note of an option that
+	// was not taken.
+	group  string
+	config func(c *cliConn, lines []string) error
 	// loaded is when the file had been loaded and its server list read back; backAt when the first try of H0 began.
 	loaded, backAt time.Time
 	// show, in a test of the harness, stands in for the device's answer to the read-back.
@@ -665,6 +684,9 @@ func (x *l103Run) readOrder(c *cliConn) error {
 		shown += out + "\n"
 	}
 	x.deadtimeShown = l103DeadtimeShown.MatchString(strings.ReplaceAll(shown, "\r", ""))
+	if x.deadtime {
+		x.group = l103GroupOf(shown)
+	}
 	// Only the servers' names and addresses are taken from what was printed; a list that cannot be read gives a fixed sentence.
 	if order, err := l103ListOrder(p, shown); err != nil {
 		x.order, x.orderErr = nil, "`"+strings.Join(l103OrderCmds(p), "` and `")+"` showed no server of the port49 list"
@@ -830,6 +852,11 @@ type l103Back struct {
 	Up     time.Time // when port49d was listening again; zero in a test of the harness
 	Order  []string  // the device's own server list, read back
 	Tries  []l103Try
+	// Silent is the silent server's address. AskedSilent and AskedPort49d are the device's SYNs to it and to port49d's own
+	// address from the start of the capture until port49d was back, from the finished capture; counted says they were taken.
+	Silent                    string
+	AskedSilent, AskedPort49d int
+	counted                   bool
 }
 
 // count fills in each try's packets to port49d from the finished capture, by header only.
@@ -842,6 +869,17 @@ func (b *l103Back) count(path, router string) error {
 		}
 		t.ToPort49d = n.RouterTo
 	}
+	// What the device sent while port49d was stopped: the capture starts before the file is loaded.
+	start := time.Unix(1, 0)
+	silent, err := l103Count(path, router, []string{b.Silent}, start, b.from())
+	if err != nil {
+		return err
+	}
+	own, err := l103Count(path, router, []string{l103Healthy}, start, b.from())
+	if err != nil {
+		return err
+	}
+	b.AskedSilent, b.AskedPort49d, b.counted = silent.RouterSYN, own.RouterSYN, true
 	return nil
 }
 
@@ -857,7 +895,7 @@ func (b *l103Back) from() time.Time {
 // that a spent token is never taken for the device's refusal. A try only logs in and leaves: it types nothing.
 func (x *l103Run) back() *l103Back {
 	l := x.e.l
-	b := &l103Back{Since: time.Now(), Loaded: x.loaded, Up: l.daemonBack, Order: x.order}
+	b := &l103Back{Since: time.Now(), Loaded: x.loaded, Up: l.daemonBack, Order: x.order, Silent: l103SilentOf(x.state)[0]}
 	x.backAt = b.Since
 	prompts := []string{l.hostName() + "#", l.hostName() + ">"}
 	for {
@@ -954,6 +992,24 @@ func (b *l103Back) said() string {
 	if len(b.Order) > 0 {
 		out += " The device's own server list, read back: " + strings.Join(b.Order, ", ") + "."
 	}
+	if b.counted {
+		// port49d is stopped while the file is loaded. Only a device that asked it then can have found it dead.
+		syns := func(n int) string {
+			if n == 1 {
+				return "1 SYN"
+			}
+			return fmt.Sprintf("%d SYNs", n)
+		}
+		out += fmt.Sprintf(" Before port49d was back the device sent %s to %s and %s to port49d's address (%s), ", syns(b.AskedSilent), b.Silent, syns(b.AskedPort49d), l103Healthy)
+		switch {
+		case b.AskedPort49d == 0:
+			out += "so nothing shows that it had found port49d dead."
+		case b.AskedSilent == 0:
+			out += "so nothing shows that it had asked the silent server by then."
+		default:
+			out += "so it had asked both while one was silent and port49d was stopped."
+		}
+	}
 	return out
 }
 
@@ -1030,6 +1086,11 @@ func (x *l103Run) run() (problems []string) {
 		}
 		for _, id := range ids {
 			e.n.cell(id, "NOT MEASURED", why, "")
+		}
+		if x.group != "" {
+			e.n.fact("The group as the device printed it back: " + e.n.redact(x.group))
+		} else {
+			e.n.fact("The device printed no group `port49` back.")
 		}
 		e.n.factFirst("L103, state `" + x.state + "`, with `deadtime 1`: nothing was measured. " + why + ".")
 		return []string{"INVALID: " + why}
