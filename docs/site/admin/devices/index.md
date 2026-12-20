@@ -28,8 +28,9 @@ device checks a login against its own lists, port49 decides nothing and its log 
 did. What still reaches the log differs by platform, and each device page says it: for IOS XR, see
 [the console lines](cisco-ios-xr.md#console-lines).
 
-You can let break-glass in on the console at all times. port49 doesn't recommend it, and our files for IOS XR, EOS
-and NX-OS leave it off. Each device page says what its console does and how to change it.
+You can let break-glass in on the console at all times on IOS XR and EOS: their files carry the lines, commented
+out. On NX-OS the lab found no line that does it. port49 doesn't recommend it. Each device page says what its
+console does.
 
 ## How to read a device page
 

@@ -79,8 +79,8 @@ tacacs-server host <PORT49_1> port <TLS_PORT> single-connection
 ### Break-glass while port49d answers {#break-glass-while-port49d-answers}
 
 Both columns are XRd 26.1.1 with the reference configuration, over plain TCP. The SSH results are in [L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md). The console
-results are in [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md), cell B. Over RFC 9887 the console and SSH gave the
-same three answers ([L100-cisco_xrd-tls-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-tls-console.md), cell B).
+results are in [L100-cisco_xrd-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md), cell B. Over RFC 9887 the console gave the
+same three answers, and SSH the same answer on an `ERROR` ([L100-cisco_xrd-tls-console.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-tls-console.md), cell B).
 
 | port49d | Over SSH | On the console |
 |---|---|---|
@@ -108,10 +108,29 @@ To turn them on, remove the `! ` from the seven lines, paste them in configurati
 `commit`. In the lab they were committed together with the rest of the file. To turn them off, paste the eight
 lines the file gives for it and `commit`; the lab did that on the console with port49d stopped ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md), cell L).
 
+The whole file, comments and the seven commented lines included, went in as one write over SSH, was committed,
+and read back with every line ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell F, XRd 26.1.1 over plain TCP).
+
+!!! warning "Unmeasured: a paste of these lines that stops partway"
+    `commit` only when all seven lines are in, or all eight when you turn them off. If the paste stopped partway,
+    type `abort` and start again. After you turn them on, keep your SSH session open and log in on the console as
+    break-glass, with port49d running, before you close it. This is read from the lines: a list with no line
+    that uses it, or a line that names a list that isn't there, is not what the lab committed.
+
 !!! warning "Unmeasured: a hardware router's console, and adding the lines later"
     XRd is a container, and its console is not a serial port. Nothing here says what the lines do on a hardware
-    router. Adding the lines to a router that already has the file, and pasting the file with its commented lines,
-    were not measured either.
+    router. Adding the lines to a router that already has the file was not measured.
+
+### The first paste {#first-paste}
+
+Measured on XRd 26.1.1 over plain TCP, as break-glass over SSH, on a router with no AAA ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md)).
+
+- Paste the whole file and `commit` once. With port49d stopped every line was accepted and read back ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell C). So did the file with its comments in one write, with port49d running and the router in the inventory ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell F).
+- Nothing changes before the `commit`. A session that closed before it left none of the file's lines ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B-cut).
+- After the `commit`, with the router in the inventory, the session you pasted in can do nothing more: port49 refuses its commands. It could not undo the command authorization line, and `rollback configuration last 1` was refused ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cells A, A-undo, A-roll). Break-glass is refused on the console too ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell A). A port49 user logs in and works ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell F).
+- A wrong line doesn't stop the `commit`. One of eleven lines was refused with `% Invalid input detected`, and `show configuration`, `show configuration failed` and `show configuration merge` did not show it. The `commit` was accepted without that line. Break-glass could not repair it. A port49 user committed the corrected file ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B-bad). So read the paste for `% Invalid input` before you `commit`.
+- The way out when no port49 user can log in: take the router out of the inventory on every port49d, wait a minute, and log in again as break-glass. The lab removed the command authorization line that way, 1 minute 54 seconds after the change ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B1).
+- Don't use `commit confirmed` for this paste. With the router in the inventory the session that typed it can't confirm: its `commit` was refused. A port49 user's own `commit` was accepted and said `No configuration changes to commit`, and the file was gone after the timer all the same. In all four tries the timer took the file off again ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cells E1 to E4).
 
 ## Traps
 
