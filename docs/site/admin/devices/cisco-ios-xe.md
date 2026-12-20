@@ -178,7 +178,7 @@ After the last line, the router doesn't ask port49 any more, even if it is still
 
 **If you stop partway:**
 
-- On the console, break-glass can log in after every block of lines, with port49d running or stopped.
+- With the console's own lists turned on, break-glass can log in on the console after every block of lines, with port49d running or stopped. As the file ships, expect the console to do as SSH does (next line); that wasn't measured.
 - Over SSH, break-glass is refused while the router is in the inventory and port49d runs, until `aaa authentication login default local` is in. From then on it gets full control.
 - A port49 user can't log in any more once `aaa authorization exec default local` is in.
 
