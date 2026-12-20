@@ -3134,6 +3134,17 @@ Redaction therefore errs toward hiding: some non-secret arguments — `aaa authe
 keyword (`authentication-key`, `area-password`, `domain-password`) counts as its
 abbreviation. The record still carries the command word, so an auditor sees that an `aaa
 authentication` change happened and can read the rest from the device.
+**Three Junos commands are kept whole** (§13, decision 72). `cli` begins `client-secret`, so
+everything after `set cli` and `show cli` is hidden. On `juniper_junos` alone the built-in patterns
+read three commands by whole words, so no abbreviation hides anything in them: `set cli
+screen-length <n>`, `set cli screen-width <n>` and `show cli authorization`, where `<n>` is one to
+five digits. The command must be exactly that: lower case, every word written out, one space
+between words, and nothing after it but the `<cr>` Junos ends a record with. Anything else after
+`cli` is hidden as before: `set cli X`, `set cli prompt X`, `set cli screen-length X`, `set cli
+screen-length 0 X`, `set cl screen-length 0`, `SET CLI SCREEN-LENGTH 0`. A pattern still hides
+what follows a keyword that a kept command writes whole, a policy's own `redact:` patterns read it
+as they read every command, and text that belongs to no one platform is read without the
+exception. No other platform has one.
 Junos sends a whole command line as one `cmd`, so each element is split into words first.
 Whatever the patterns say, a word holding a URL with a password in its userinfo —
 `copy running-config scp://admin:X@10.0.0.9/r.cfg`, an archive `path`, in any scheme — has
@@ -12948,6 +12959,20 @@ and a newer major that no lab run measured, are handled as before (decision 31):
 is refused unless the source names a `profile`. Ruling 4: what L27, L30, L32, L33 and L99 measured on NetBox 3.7.8 and
 Nautobot 1.6.32 stands in §15, in their notes and in their recordings, as history. No rule reads from it any more, and
 the lab harness no longer starts those releases.
+
+**72. Three Junos commands are not taken for a secret** (#205, 2026-12-20; the owner approved showing them in full).
+Ruling 1: on `juniper_junos` the built-in redaction patterns read `set cli screen-length <n>`, `set cli screen-width
+<n>` and `show cli authorization` by whole words, `<n>` being one to five digits, so `cli` is not read there as short
+for `client-secret`. The log, the accounting records and the secret check of a rule show them in full. Ruling 2: the
+exception is for the exact command and nothing near it. Another word after `cli`, more words after the number, a
+letter in upper case, a short form of any word, a tab or a second space, each hides as before. In configuration mode
+somebody who shortens `client-secret` types `set cli <secret>`, and `set cli prompt` takes free text; a number of five
+digits is no secret, and the other words are fixed. In doubt it hides. Ruling 3: the exception is the built-in
+table's. A policy's `platforms.<name>.redact` adds patterns and cannot add an exception, its patterns read a kept
+command as any other, and a built-in pattern still hides what follows a keyword written whole. Ruling 4: no other
+platform has an exception, and text that is printed for no one platform, such as a line that quotes a refused policy,
+is read without it. Ruling 5: this lets nobody run the commands. A Junos reply still leaves out a rule with words the
+lab has not recorded after `set cli`, and says so (L101).
 
 ---
 
