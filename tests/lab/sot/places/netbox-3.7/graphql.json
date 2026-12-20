@@ -1,0 +1,1278 @@
+[
+  {
+    "step": "virtual_machines_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name status platform { slug } role { slug } tenant { slug } site { slug } cluster { name } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "132",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "8e5400a7-6850-4988-809d-f4b9a57bdd77"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.virtual_machine_list'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 24
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "virtual_machines_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list { id name status platform { slug } role { slug } tenant { slug } site { slug } cluster { name } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "2139",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "a41377fe-8ee8-4214-a7e6-cd5050711b61"
+    },
+    "body": {
+      "data": {
+        "virtual_machine_list": [
+          {
+            "id": "1",
+            "name": "fw-01",
+            "status": "ACTIVE",
+            "platform": {
+              "slug": "eos"
+            },
+            "role": {
+              "slug": "leaf"
+            },
+            "tenant": {
+              "slug": "blue"
+            },
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": {
+              "address": "10.0.2.5/32"
+            },
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": "10.2"
+            },
+            "tags": [
+              {
+                "slug": "port49"
+              }
+            ],
+            "interfaces": [
+              {
+                "name": "loopback",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.2.6/32"
+                  }
+                ]
+              },
+              {
+                "name": "mgmt",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.2.5/32"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "2",
+            "name": "fw-02",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": null,
+            "cluster": {
+              "name": "cluster-nowhere"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "4",
+            "name": "fw-03",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "7",
+            "name": "fw-amsterdam",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "site-amsterdam"
+            },
+            "cluster": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "8",
+            "name": "fw-cluster-emea",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": null,
+            "cluster": {
+              "name": "cluster-emea"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "5",
+            "name": "fw-emea",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "site-emea"
+            },
+            "cluster": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "6",
+            "name": "fw-netherlands",
+            "status": "ACTIVE",
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "site-netherlands"
+            },
+            "cluster": null,
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "3",
+            "name": "leaf-01",
+            "status": "ACTIVE",
+            "platform": {
+              "slug": "eos"
+            },
+            "role": null,
+            "tenant": null,
+            "site": {
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "custom_fields": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "devices_places_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list(pagination: {offset: 0, limit: 50}) { id name site { id slug region { id name slug parent { id slug parent { id slug parent { id slug } } } } group { id name slug parent { id slug parent { id slug parent { id slug } } } } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "148",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "00c1eac8-216e-490b-9d9f-5efcbec549b9"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.device_list'. Did you mean 'position'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 15
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "devices_places_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list { id name site { id slug region { id name slug parent { id slug parent { id slug parent { id slug } } } } group { id name slug parent { id slug parent { id slug parent { id slug } } } } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "1444",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "090ea3a5-e17f-4cf7-a39a-13625dbecee3"
+    },
+    "body": {
+      "data": {
+        "device_list": [
+          {
+            "id": "1",
+            "name": "leaf-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1",
+              "region": null,
+              "group": null
+            }
+          },
+          {
+            "id": "2",
+            "name": "leaf-02",
+            "site": {
+              "id": "1",
+              "slug": "dc1",
+              "region": null,
+              "group": null
+            }
+          },
+          {
+            "id": "6",
+            "name": "leaf-amsterdam",
+            "site": {
+              "id": "4",
+              "slug": "site-amsterdam",
+              "region": {
+                "id": "3",
+                "name": "amsterdam",
+                "slug": "amsterdam",
+                "parent": {
+                  "id": "2",
+                  "slug": "netherlands",
+                  "parent": {
+                    "id": "1",
+                    "slug": "emea",
+                    "parent": null
+                  }
+                }
+              },
+              "group": {
+                "id": "3",
+                "name": "edge-small",
+                "slug": "edge-small",
+                "parent": {
+                  "id": "2",
+                  "slug": "edge",
+                  "parent": {
+                    "id": "1",
+                    "slug": "production",
+                    "parent": null
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "4",
+            "name": "leaf-emea",
+            "site": {
+              "id": "2",
+              "slug": "site-emea",
+              "region": {
+                "id": "1",
+                "name": "emea",
+                "slug": "emea",
+                "parent": null
+              },
+              "group": {
+                "id": "1",
+                "name": "production",
+                "slug": "production",
+                "parent": null
+              }
+            }
+          },
+          {
+            "id": "5",
+            "name": "leaf-netherlands",
+            "site": {
+              "id": "3",
+              "slug": "site-netherlands",
+              "region": {
+                "id": "2",
+                "name": "netherlands",
+                "slug": "netherlands",
+                "parent": {
+                  "id": "1",
+                  "slug": "emea",
+                  "parent": null
+                }
+              },
+              "group": {
+                "id": "2",
+                "name": "edge",
+                "slug": "edge",
+                "parent": {
+                  "id": "1",
+                  "slug": "production",
+                  "parent": null
+                }
+              }
+            }
+          },
+          {
+            "id": "7",
+            "name": "leaf-twin",
+            "site": {
+              "id": "5",
+              "slug": "site-twin",
+              "region": {
+                "id": "5",
+                "name": "Amsterdam in apac",
+                "slug": "amsterdam",
+                "parent": {
+                  "id": "4",
+                  "slug": "apac",
+                  "parent": null
+                }
+              },
+              "group": {
+                "id": "5",
+                "name": "Edge small in test",
+                "slug": "edge-small",
+                "parent": {
+                  "id": "4",
+                  "slug": "test",
+                  "parent": null
+                }
+              }
+            }
+          },
+          {
+            "id": "3",
+            "name": "pdu-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1",
+              "region": null,
+              "group": null
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_machines_places_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name site { id slug region { id name slug parent { id slug parent { id slug parent { id slug } } } } group { id name slug parent { id slug parent { id slug parent { id slug } } } } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "132",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "b9553329-b102-4045-8abf-e434677f4c05"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.virtual_machine_list'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 24
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "virtual_machines_places_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list { id name site { id slug region { id name slug parent { id slug parent { id slug parent { id slug } } } } group { id name slug parent { id slug parent { id slug parent { id slug } } } } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "1234",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "e2a34a68-8032-4692-8e45-9321945711d7"
+    },
+    "body": {
+      "data": {
+        "virtual_machine_list": [
+          {
+            "id": "1",
+            "name": "fw-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1",
+              "region": null,
+              "group": null
+            }
+          },
+          {
+            "id": "2",
+            "name": "fw-02",
+            "site": null
+          },
+          {
+            "id": "4",
+            "name": "fw-03",
+            "site": {
+              "id": "1",
+              "slug": "dc1",
+              "region": null,
+              "group": null
+            }
+          },
+          {
+            "id": "7",
+            "name": "fw-amsterdam",
+            "site": {
+              "id": "4",
+              "slug": "site-amsterdam",
+              "region": {
+                "id": "3",
+                "name": "amsterdam",
+                "slug": "amsterdam",
+                "parent": {
+                  "id": "2",
+                  "slug": "netherlands",
+                  "parent": {
+                    "id": "1",
+                    "slug": "emea",
+                    "parent": null
+                  }
+                }
+              },
+              "group": {
+                "id": "3",
+                "name": "edge-small",
+                "slug": "edge-small",
+                "parent": {
+                  "id": "2",
+                  "slug": "edge",
+                  "parent": {
+                    "id": "1",
+                    "slug": "production",
+                    "parent": null
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "8",
+            "name": "fw-cluster-emea",
+            "site": null
+          },
+          {
+            "id": "5",
+            "name": "fw-emea",
+            "site": {
+              "id": "2",
+              "slug": "site-emea",
+              "region": {
+                "id": "1",
+                "name": "emea",
+                "slug": "emea",
+                "parent": null
+              },
+              "group": {
+                "id": "1",
+                "name": "production",
+                "slug": "production",
+                "parent": null
+              }
+            }
+          },
+          {
+            "id": "6",
+            "name": "fw-netherlands",
+            "site": {
+              "id": "3",
+              "slug": "site-netherlands",
+              "region": {
+                "id": "2",
+                "name": "netherlands",
+                "slug": "netherlands",
+                "parent": {
+                  "id": "1",
+                  "slug": "emea",
+                  "parent": null
+                }
+              },
+              "group": {
+                "id": "2",
+                "name": "edge",
+                "slug": "edge",
+                "parent": {
+                  "id": "1",
+                  "slug": "production",
+                  "parent": null
+                }
+              }
+            }
+          },
+          {
+            "id": "3",
+            "name": "leaf-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1",
+              "region": null,
+              "group": null
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "sites_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ site_list(pagination: {offset: 0, limit: 50}) { id name slug region { id slug } group { id slug } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "121",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "97ac0b69-8d4c-443d-a46d-33753db1c828"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.site_list'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 13
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "sites_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ site_list { id name slug region { id slug } group { id slug } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "728",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "098c78da-b11e-4a3d-ad71-9cc270575376"
+    },
+    "body": {
+      "data": {
+        "site_list": [
+          {
+            "id": "1",
+            "name": "dc1",
+            "slug": "dc1",
+            "region": null,
+            "group": null
+          },
+          {
+            "id": "4",
+            "name": "site-amsterdam",
+            "slug": "site-amsterdam",
+            "region": {
+              "id": "3",
+              "slug": "amsterdam"
+            },
+            "group": {
+              "id": "3",
+              "slug": "edge-small"
+            }
+          },
+          {
+            "id": "2",
+            "name": "site-emea",
+            "slug": "site-emea",
+            "region": {
+              "id": "1",
+              "slug": "emea"
+            },
+            "group": {
+              "id": "1",
+              "slug": "production"
+            }
+          },
+          {
+            "id": "3",
+            "name": "site-netherlands",
+            "slug": "site-netherlands",
+            "region": {
+              "id": "2",
+              "slug": "netherlands"
+            },
+            "group": {
+              "id": "2",
+              "slug": "edge"
+            }
+          },
+          {
+            "id": "6",
+            "name": "site-region-only",
+            "slug": "site-region-only",
+            "region": {
+              "id": "2",
+              "slug": "netherlands"
+            },
+            "group": null
+          },
+          {
+            "id": "5",
+            "name": "site-twin",
+            "slug": "site-twin",
+            "region": {
+              "id": "5",
+              "slug": "amsterdam"
+            },
+            "group": {
+              "id": "5",
+              "slug": "edge-small"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "regions_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ region_list(pagination: {offset: 0, limit: 50}) { id name slug parent { id slug } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "149",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "d92b9c0a-cc70-4240-a77d-764dc244b262"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.region_list'. Did you mean 'parent__n'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 15
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "regions_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ region_list { id name slug parent { id slug } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "400",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "3bdf417c-9ab5-4d5c-af22-851b76dd5c6c"
+    },
+    "body": {
+      "data": {
+        "region_list": [
+          {
+            "id": "4",
+            "name": "apac",
+            "slug": "apac",
+            "parent": null
+          },
+          {
+            "id": "5",
+            "name": "Amsterdam in apac",
+            "slug": "amsterdam",
+            "parent": {
+              "id": "4",
+              "slug": "apac"
+            }
+          },
+          {
+            "id": "1",
+            "name": "emea",
+            "slug": "emea",
+            "parent": null
+          },
+          {
+            "id": "2",
+            "name": "netherlands",
+            "slug": "netherlands",
+            "parent": {
+              "id": "1",
+              "slug": "emea"
+            }
+          },
+          {
+            "id": "3",
+            "name": "amsterdam",
+            "slug": "amsterdam",
+            "parent": {
+              "id": "2",
+              "slug": "netherlands"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "site_groups_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ site_group_list(pagination: {offset: 0, limit: 50}) { id name slug parent { id slug } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "153",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "165bb794-e3aa-4e6d-802e-02db19d34e43"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.site_group_list'. Did you mean 'parent__n'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 19
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "site_groups_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ site_group_list { id name slug parent { id slug } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "405",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "0c355fc3-9821-47d8-93e5-2c8a25e2b931"
+    },
+    "body": {
+      "data": {
+        "site_group_list": [
+          {
+            "id": "1",
+            "name": "production",
+            "slug": "production",
+            "parent": null
+          },
+          {
+            "id": "2",
+            "name": "edge",
+            "slug": "edge",
+            "parent": {
+              "id": "1",
+              "slug": "production"
+            }
+          },
+          {
+            "id": "3",
+            "name": "edge-small",
+            "slug": "edge-small",
+            "parent": {
+              "id": "2",
+              "slug": "edge"
+            }
+          },
+          {
+            "id": "4",
+            "name": "test",
+            "slug": "test",
+            "parent": null
+          },
+          {
+            "id": "5",
+            "name": "Edge small in test",
+            "slug": "edge-small",
+            "parent": {
+              "id": "4",
+              "slug": "test"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "clusters_scope_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ cluster_list { id name scope { __typename ... on RegionType { id slug } ... on SiteGroupType { id slug } ... on SiteType { id slug } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "144",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "f948c4bc-5f76-470b-be7c-09bc7d11009a"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Cannot query field 'scope' on type 'ClusterType'. Did you mean 'site' or 'type'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 26
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "clusters_scope_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ cluster_list { id name } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "128",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "443693d0-9bb4-4ec8-817c-391c97341fca"
+    },
+    "body": {
+      "data": {
+        "cluster_list": [
+          {
+            "id": "1",
+            "name": "cluster-dc1"
+          },
+          {
+            "id": "3",
+            "name": "cluster-emea"
+          },
+          {
+            "id": "2",
+            "name": "cluster-nowhere"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_machines_scope_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name cluster { id name scope { __typename ... on RegionType { id slug } ... on SiteGroupType { id slug } ... on SiteType { id slug } } } } }"
+    },
+    "status": 400,
+    "headers": {
+      "Content-Length": "264",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "35c950a4-ceac-4f6a-81f9-455d48a0d642"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "Unknown argument 'pagination' on field 'Query.virtual_machine_list'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 24
+            }
+          ]
+        },
+        {
+          "message": "Cannot query field 'scope' on type 'ClusterType'. Did you mean 'site' or 'type'?",
+          "locations": [
+            {
+              "line": 1,
+              "column": 88
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "virtual_machines_scope_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list { id name cluster { id name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "506",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "ca8805d6-a93e-4a98-a977-b97584dba91b"
+    },
+    "body": {
+      "data": {
+        "virtual_machine_list": [
+          {
+            "id": "1",
+            "name": "fw-01",
+            "cluster": {
+              "id": "1",
+              "name": "cluster-dc1"
+            }
+          },
+          {
+            "id": "2",
+            "name": "fw-02",
+            "cluster": {
+              "id": "2",
+              "name": "cluster-nowhere"
+            }
+          },
+          {
+            "id": "4",
+            "name": "fw-03",
+            "cluster": null
+          },
+          {
+            "id": "7",
+            "name": "fw-amsterdam",
+            "cluster": null
+          },
+          {
+            "id": "8",
+            "name": "fw-cluster-emea",
+            "cluster": {
+              "id": "3",
+              "name": "cluster-emea"
+            }
+          },
+          {
+            "id": "5",
+            "name": "fw-emea",
+            "cluster": null
+          },
+          {
+            "id": "6",
+            "name": "fw-netherlands",
+            "cluster": null
+          },
+          {
+            "id": "3",
+            "name": "leaf-01",
+            "cluster": {
+              "id": "1",
+              "name": "cluster-dc1"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "vm_by_id_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine(id: 1){ id name status platform { slug } role { slug } tenant { slug } site { slug } cluster { name } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "462",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "4ae3a65a-d9cb-4852-a362-172610e0b6b9"
+    },
+    "body": {
+      "data": {
+        "virtual_machine": {
+          "id": "1",
+          "name": "fw-01",
+          "status": "ACTIVE",
+          "platform": {
+            "slug": "eos"
+          },
+          "role": {
+            "slug": "leaf"
+          },
+          "tenant": {
+            "slug": "blue"
+          },
+          "site": {
+            "slug": "dc1"
+          },
+          "cluster": {
+            "name": "cluster-dc1"
+          },
+          "primary_ip4": {
+            "address": "10.0.2.5/32"
+          },
+          "primary_ip6": null,
+          "custom_fields": {
+            "os_version": "10.2"
+          },
+          "tags": [
+            {
+              "slug": "port49"
+            }
+          ],
+          "interfaces": [
+            {
+              "name": "loopback",
+              "ip_addresses": [
+                {
+                  "address": "10.0.2.6/32"
+                }
+              ]
+            },
+            {
+              "name": "mgmt",
+              "ip_addresses": [
+                {
+                  "address": "10.0.2.5/32"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "step": "vm_gone_by_id",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine(id: 900000){ id name status platform { slug } role { slug } tenant { slug } site { slug } cluster { name } primary_ip4 { address } primary_ip6 { address } custom_fields tags { slug } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Length": "167",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sat, 19 Dec 2026 00:11:54 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "Unit/1.31.1",
+      "Vary": "HX-Request, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "c25b75d1-e2c2-4084-8c2f-056c91808a86"
+    },
+    "body": {
+      "errors": [
+        {
+          "message": "VirtualMachine matching query does not exist.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 3
+            }
+          ],
+          "path": [
+            "virtual_machine"
+          ]
+        }
+      ],
+      "data": {
+        "virtual_machine": null
+      }
+    }
+  }
+]

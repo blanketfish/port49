@@ -26,6 +26,7 @@ import (
 	"github.com/blanketfish/port49/internal/store/memory"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/internal/token"
 )
 
 var loopback = netip.MustParseAddr("127.0.0.1")
@@ -48,11 +49,15 @@ type tlsFixture struct {
 var leaf01TLS = admission.Device{Name: "leaf-01", Platform: "arista_eos", Transport: admission.TransportTLS,
 	Addresses: []netip.Addr{loopback}}
 
+// aliceToken is alice's token on leaf-01. It has a real token's form, so that
+// a second login with it finds the receipt of the first.
+var aliceToken = token.Tag(token.TagKey([]byte("server_test")), "leaf-01") + "p49e2ep49e2ep49e2ep49e2e"
+
 func seededStore(t *testing.T) store.Store {
 	t.Helper()
 	st := memory.New(time.Now)
 	if _, err := st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
-		store.Token{ID: "e2e", Secret: []byte("p49_e2e"), Kind: store.KindLogin, Principal: "user:alice@example.com",
+		store.Token{ID: "e2e", Secret: []byte(aliceToken), Kind: store.KindLogin, Principal: "user:alice@example.com",
 			ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +190,7 @@ func (c *tlsClient) recv() (wire.Header, []byte, error) {
 }
 
 var aliceLogin = wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP,
-	Service: wire.AuthenServiceLogin, User: []byte("alice"), Data: []byte("p49_e2e")}.Encode()
+	Service: wire.AuthenServiceLogin, User: []byte("alice"), Data: []byte(aliceToken)}.Encode()
 
 // login dials as cert and logs alice in; any refusal is the error.
 func (f *tlsFixture) login(t *testing.T, cert *tls.Certificate, adjust func(*tls.Config)) (wire.Header, wire.AuthenReply, error) {
@@ -611,7 +616,7 @@ func TestTLSRecordsNeverHoldABody(t *testing.T) {
 	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"malformed_after_validation"`) }) {
 		t.Fatalf("log: %s", log.String())
 	}
-	if log.contains("body_sha256") || strings.Contains(log.String(), "p49_e2e") {
+	if log.contains("body_sha256") || strings.Contains(log.String(), aliceToken) {
 		t.Fatalf("a TLS record held a body or a credential: %s", log.String())
 	}
 }

@@ -36,7 +36,12 @@ const (
 	supersededCancel = "${{ github.event_name == 'pull_request' }}"
 )
 
-var hostedRunner = regexp.MustCompile(`^ubuntu-\d\d\.\d\d$`)
+// hostedRunner is a label of GitHub's own runners, such as ubuntu-24.04, or ubuntu-24.04-arm on arm64. GitHub
+// lists both as standard runners for public repositories:
+// https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+// A larger runner has a name its organization chose, so no other ending passes, and neither does a group
+// or a list of labels, which can mean a runner somebody keeps.
+var hostedRunner = regexp.MustCompile(`^ubuntu-\d\d\.\d\d(-arm)?$`)
 
 // concurrencyProblems is what is wrong with the concurrency of the workflow named name.
 func concurrencyProblems(name string, raw []byte) []string {
@@ -113,11 +118,19 @@ func TestTheConcurrencyRulesCatchEachMistake(t *testing.T) {
 	if p := concurrencyProblems("test.yml", []byte(good)); len(p) != 0 {
 		t.Fatalf("the good fixture: %v", p)
 	}
+	if p := concurrencyProblems("test.yml", []byte(strings.Replace(good, "ubuntu-24.04", "ubuntu-24.04-arm", 1))); len(p) != 0 {
+		t.Fatalf("GitHub's arm64 runner: %v", p)
+	}
 	for _, c := range []struct{ name, file, old, new, want string }{
 		{"main cancelled too", "test.yml", supersededCancel, "true", "cancel-in-progress"},
 		{"main's runs in one group", "test.yml", "github.run_id", "github.ref", "want group"},
 		{"a release trigger", "test.yml", "  pull_request:\n", "  pull_request:\n  workflow_dispatch:\n", "only a workflow"},
 		{"a runner that is kept", "test.yml", "ubuntu-24.04", "self-hosted", "leaves things behind"},
+		{"a larger runner named like GitHub's", "test.yml", "ubuntu-24.04", "ubuntu-24.04-arm-big", "leaves things behind"},
+		{"a runner that only ends in -arm", "test.yml", "ubuntu-24.04", "my-arm", "leaves things behind"},
+		{"a runner group", "test.yml", "ubuntu-24.04", "{group: ours}", "leaves things behind"},
+		{"a group with GitHub's label", "test.yml", "ubuntu-24.04", "{group: ours, labels: ubuntu-24.04-arm}", "leaves things behind"},
+		{"a list of labels", "test.yml", "ubuntu-24.04", "[self-hosted, ubuntu-24.04-arm]", "leaves things behind"},
 		{"the release", "release.yml", "", "", "must never be cancelled: it publishes"},
 		{"the docs deploy", "docs.yml", "", "", "must never be cancelled: it deploys"},
 		{"a new workflow", "new.yml", "", "", "neither list"},

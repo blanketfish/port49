@@ -59,10 +59,9 @@ func TestASelectionIsSortedAndNested(t *testing.T) {
 
 // L30: each profile pages as its release took it, and the query is the
 // recorded shape: NetBox 4.7.1 pagination: {offset, limit}, Nautobot
-// limit/offset, NetBox 3.7.8 nothing.
+// limit/offset.
 func TestEveryStackListsOverGraphQLAsItPages(t *testing.T) {
-	for stack, want := range map[string]int{"netbox-3.7": 1, "netbox-4": 3, "nautobot-1.6": 3, "nautobot-2": 3,
-		"nautobot-3": 3} {
+	for stack, want := range map[string]int{"netbox-4": 3, "nautobot-2": 3, "nautobot-3": 3} {
 		s, c, p := replay(t, stack, 120)
 		devs, err := c.graphqlDevices(context.Background(), p, basic(p), 50)
 		if err != nil || len(devs) != 120 {
@@ -228,7 +227,7 @@ func TestAListNamingADeviceTwiceFails(t *testing.T) {
 			w.Write([]byte(`{"data": {"device_list": ` + body + `}}`))
 		}))
 		c, _ := newClient(srv.URL, ca, NewSecret(token), "netbox")
-		if _, err := c.graphqlDevices(context.Background(), profiles[NetBox37], basic(profiles[NetBox37]), 50); err == nil ||
+		if _, err := c.graphqlDevices(context.Background(), profiles[NetBox4], basic(profiles[NetBox4]), 50); err == nil ||
 			!strings.Contains(err.Error(), "GraphQL gave one device twice "+want) {
 			t.Errorf("%s: got %v", want, err)
 		}
@@ -237,7 +236,7 @@ func TestAListNamingADeviceTwiceFails(t *testing.T) {
 		w.Write([]byte(`{"data": {"device_list": [{"id": "1", "name": null}, {"id": "2", "name": null}]}}`))
 	}))
 	c, _ := newClient(srv.URL, ca, NewSecret(token), "netbox")
-	if devs, err := c.graphqlDevices(context.Background(), profiles[NetBox37], basic(profiles[NetBox37]), 50); err != nil ||
+	if devs, err := c.graphqlDevices(context.Background(), profiles[NetBox4], basic(profiles[NetBox4]), 50); err != nil ||
 		len(devs) != 2 {
 		t.Fatalf("two unnamed devices: %d, %v", len(devs), err)
 	}
@@ -249,7 +248,7 @@ func TestAListNamingADeviceTwiceFails(t *testing.T) {
 // list select id, a string), the read fails at the page that repeats it,
 // with I1's cause, rather than at admission or not at all.
 func TestARenameAcrossPagesFailsAtThePage(t *testing.T) {
-	for _, stack := range []string{"netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		s, c, p := replay(t, stack, 120)
 		s.RenameAfterPage = 1
 		devs, err := c.graphqlDevices(context.Background(), p, basic(p), 50)

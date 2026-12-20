@@ -22,6 +22,7 @@ var labID = regexp.MustCompile(`^L[0-9]+[a-z]?$`)
 func LabRegister(spec []byte) (map[string]LabRow, error) {
 	rows := map[string]LabRow{}
 	in := false
+	header := 0 // the header row's cell count: every row must have as many
 	for _, line := range strings.Split(string(spec), "\n") {
 		if strings.HasPrefix(line, "## ") {
 			if in {
@@ -39,7 +40,13 @@ func LabRegister(spec []byte) (map[string]LabRow, error) {
 		}
 		id := strings.TrimSpace(strings.ReplaceAll(cells[0], "**", ""))
 		if !labID.MatchString(id) {
+			if id == "ID" {
+				header = len(cells)
+			}
 			continue // the header and the separator
+		}
+		if header > 0 && len(cells) != header {
+			return nil, fmt.Errorf("lab register: %s has %d cells and the table has %d (a short row puts its platforms and status under the wrong heads)", id, len(cells), header)
 		}
 		if _, dup := rows[id]; dup {
 			return nil, fmt.Errorf("lab register: %s appears twice", id)

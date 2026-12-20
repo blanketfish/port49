@@ -18,6 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/token"
 	"github.com/blanketfish/port49/tests/lab/labpcap"
 )
 
@@ -391,14 +392,13 @@ func l94C2Valid(timing string, tries int) error {
 // replays its stored decision (PERMIT receipt_replayed) for receipt_idle_ttl,
 // up to receipt_max_age (spec §5.1.1; §13 "a sliding receipt", ruled
 // 2026-09-22), so it is never a
-// FAIL. This is 26 base32 characters, not token.Len, so token.Parse refuses
-// it and the device-tag check (internal/daemon/authen/authen.go:268, which
-// would be device_mismatch) is skipped; no receipt holds its hash (receipts
-// are written only for a token that matched, authen.go:573), so GetReceipt
-// misses and no candidate matches: authen.go:462 fail(token_not_found), whose
-// delay is authen.go:1033-1054. base = max = l94Delay, so escalation adds
-// nothing.
-func l94RefusedCredential() string { return rand.Text() }
+// FAIL. It has a token's form, because a record carries credential_sha256 only
+// for one (spec §5.7), and the cells find A's records by it. tag is this
+// device's own, the first token.TagLen characters of any token minted for it:
+// another tag would be device_mismatch. No receipt holds its hash and no
+// candidate matches, so port49 answers token_not_found after the failure
+// delay. base = max = l94Delay, so escalation adds nothing.
+func l94RefusedCredential(tag string) string { return tag + rand.Text()[:token.SecretLen] }
 
 // l94AValid is whether port49 refused each of A's credentials (creds are
 // their credential_sha256) as the cell needs: every redeem it recorded for

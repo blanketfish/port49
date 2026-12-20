@@ -112,7 +112,7 @@ to decide.
 ## Errors
 
 A failed lookup raises an Ansible error that names the device and port49's code, for example
-`port49: leaf2: deny no_grants_matched: no grant`. It never carries a token or the CLI's output.
+`port49: leaf2: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`: the sentence `port49 token` prints, then the code. A code the library has no sentence for is shown as `port49: leaf2: deny <reason>: <detail>`. It never carries a token or the CLI's output.
 The library's README lists the codes and what to do for each.
 
 - **A refusal fails that host only.** A deny, a second factor the lookup cannot give (a person runs

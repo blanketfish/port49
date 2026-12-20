@@ -55,6 +55,7 @@ type Segment struct {
 type Stream struct {
 	Key        string
 	Conn       string
+	ConnID     int // the same for the two directions of one TCP connection, new at each SYN on a reused four-tuple
 	SrcPort    uint16
 	FromDevice bool
 	Payload    []byte
@@ -74,6 +75,10 @@ type Stream struct {
 func (s *Stream) add(seq uint32, rec, payloadOff int, payload []byte) {
 	if !s.started {
 		s.started, s.baseSeq = true, seq
+		if s.hasSyn {
+			// The stream starts one past the SYN, so a segment seen first is not taken for the start.
+			s.baseSeq = s.synSeq + 1
+		}
 	}
 	off := int(int32(seq - s.baseSeq))
 	s.Segments = append(s.Segments, Segment{
@@ -83,6 +88,9 @@ func (s *Stream) add(seq uint32, rec, payloadOff int, payload []byte) {
 		return
 	}
 	switch {
+	case off < 0:
+		// Before the stream's start: nothing would frame it, so nothing would overwrite it.
+		s.Gap = true
 	case off == len(s.Payload):
 		s.Payload = append(s.Payload, payload...)
 	case off < len(s.Payload):
@@ -125,6 +133,7 @@ type Decode struct {
 // Packet is one TACACS+ packet lifted out of a capture.
 type Packet struct {
 	Stream     int // index into Decode.Streams
+	ConnID     int // the stream's ConnID: both directions of one connection share it
 	Conn       string
 	SrcPort    uint16
 	FromDevice bool
@@ -198,8 +207,13 @@ func (f *File) Decode(key string, subnet *net.IPNet) (*Decode, error) {
 			if !fromDevice {
 				shownPort = fl.DstPort
 			}
+			connID := len(d.Streams)
+			if rev := live[reverse]; rev != nil {
+				connID = rev.ConnID
+			}
 			s = &Stream{
 				Key:        k,
+				ConnID:     connID,
 				Conn:       fmt.Sprintf("%s:%d", fl.Src, fl.SrcPort),
 				SrcPort:    shownPort,
 				FromDevice: fromDevice,
@@ -230,7 +244,7 @@ func (f *File) Decode(key string, subnet *net.IPNet) (*Decode, error) {
 			}
 			body := s.Payload[i+wire.HeaderLen : end]
 			p := Packet{
-				Stream: idx, Conn: s.Conn, SrcPort: s.SrcPort, FromDevice: s.FromDevice,
+				Stream: idx, ConnID: s.ConnID, Conn: s.Conn, SrcPort: s.SrcPort, FromDevice: s.FromDevice,
 				Header: h, BodyOff: i + wire.HeaderLen, At: s.timeOf(f, end-1),
 			}
 			if h.Flags&wire.FlagUnencrypted == 0 {

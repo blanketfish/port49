@@ -254,7 +254,7 @@ func TestL94GapsAreReadFromRecordTimes(t *testing.T) {
 	}
 	// Junos asks about no command: B's token login is what is ordered, not
 	// its command accounting (round 7, TestL94JunosC2IsGradedOnBsLogin).
-	bSHA := decision.CredentialHash([]byte(l94RefusedCredential()))
+	bSHA := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	bRec := l94Rec(t0.Add(2400*time.Millisecond), "redeem", "permit", "")
 	bRec["auth"] = map[string]any{"method": "ascii", "credential_sha256": bSHA}
 	jrecs := []map[string]any{
@@ -331,7 +331,7 @@ func TestL94C2GradesTheEvidenceShapes(t *testing.T) {
 // 105ms apart (11.534, 11.639).
 func TestL94JunosC2IsGradedOnBsLogin(t *testing.T) {
 	cmds := []string{"show version | no-more", "show system users"}
-	b := decision.CredentialHash([]byte(l94RefusedCredential()))
+	b := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	shape := func(ts string) []l94Event {
 		evs := []l94Event{{TS: l94At(t, "08:34:11.534"), Event: "redeem", Verdict: "deny", Reason: "token_not_found"}}
 		if ts != "" {
@@ -351,14 +351,14 @@ func TestL94JunosC2IsGradedOnBsLogin(t *testing.T) {
 	// second attempt) is not B: c2 grades "none", the wait goes on, and
 	// the B-login check finds no B login inside A's delay.
 	stray := shape("")
-	stray = append(stray, l94Event{TS: l94At(t, "08:34:11.639"), Event: "redeem", Verdict: "permit", Cred: decision.CredentialHash([]byte(l94RefusedCredential()))})
+	stray = append(stray, l94Event{TS: l94At(t, "08:34:11.639"), Event: "redeem", Verdict: "permit", Cred: decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))})
 	if gaps, _ := l94Gaps("juniper_junos", stray, cmds, b); l94C2Timing(gaps) != "none" {
 		t.Errorf("a stray permit timed as B: gaps %v", gaps)
 	}
 	if l94LoginInsideDelay(stray, b) {
 		t.Error("a stray permit taken for B's login inside A's delay")
 	}
-	strayA := decision.CredentialHash([]byte(l94RefusedCredential()))
+	strayA := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	stray[0].Cred = strayA
 	if l94C2Recorded("juniper_junos", stray, strayA, b) {
 		t.Error("a stray permit ended the wait for B's login")
@@ -397,7 +397,7 @@ func TestL94JunosC2IsGradedOnBsLogin(t *testing.T) {
 	}
 	// The loop's wait ends when A's redeem is in and, where no command is
 	// asked, B's login too; where commands are asked, A's alone, as before.
-	a := decision.CredentialHash([]byte(l94RefusedCredential()))
+	a := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	aOnly := []l94Event{{TS: l94At(t, "08:34:11.534"), Event: "redeem", Verdict: "deny", Cred: a}}
 	both := append(slices.Clone(aOnly), l94Event{TS: l94At(t, "08:34:11.639"), Event: "redeem", Verdict: "permit", Cred: b})
 	if l94C2Recorded("juniper_junos", aOnly, a, b) || !l94C2Recorded("juniper_junos", both, a, b) {
@@ -459,7 +459,7 @@ func TestL94NXOSC2EvidenceRegradesTheSame(t *testing.T) {
 // A's read and under l94Delay less 250ms later.
 func TestL94LoginInsideDelayIsFromAsRead(t *testing.T) {
 	a := l94At(t, "04:57:29.730")
-	bSHA := decision.CredentialHash([]byte(l94RefusedCredential()))
+	bSHA := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	evs := func(b time.Duration) []l94Event {
 		return []l94Event{{TS: a, Event: "redeem", Verdict: "deny"}, {TS: a.Add(b), Event: "redeem", Verdict: "permit", Cred: bSHA}}
 	}
@@ -474,18 +474,16 @@ func TestL94LoginInsideDelayIsFromAsRead(t *testing.T) {
 	}
 }
 
-// A's credential is a password port49 refuses after the full delay: never a
-// minted token (a spent token replays its receipt, spec §5.1.1) and never
-// token-shaped (that is device_mismatch, not token_not_found). Fresh each call.
-func TestL94RefusedCredentialIsNeverTokenShaped(t *testing.T) {
+// A's credential is one port49 refuses after the full delay: never a minted
+// token (a spent token replays its receipt, spec §5.1.1), but with a token's
+// form and the device's own tag, or its record would carry no
+// credential_sha256 or say device_mismatch. Fresh each call.
+func TestL94RefusedCredentialHasATokensForm(t *testing.T) {
 	seen := map[string]bool{}
 	for range 200 {
-		c := l94RefusedCredential()
-		if c == "" {
-			t.Fatal("an empty credential")
-		}
-		if _, ok := token.Parse([]byte(c)); ok {
-			t.Fatal("a refused credential parsed as a token")
+		c := l94RefusedCredential("L94tag")
+		if tag, ok := token.Parse([]byte(c)); !ok || tag != "L94tag" {
+			t.Fatalf("a refused credential without a token's form or the device's tag (form %v)", ok)
 		}
 		if seen[c] {
 			t.Fatal("a refused credential repeated")
@@ -506,8 +504,8 @@ func l94ARec(ts time.Time, verdict, reason, sha string) map[string]any {
 // cell says so by name instead of "none of B's commands reached port49".
 func TestL94AReplayedPermitIsInvalidNamingIt(t *testing.T) {
 	t0 := time.Now()
-	a := decision.CredentialHash([]byte(l94RefusedCredential()))
-	b := decision.CredentialHash([]byte(l94RefusedCredential()))
+	a := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
+	b := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	replayed := l94Events([]map[string]any{
 		l94ARec(t0, "permit", "receipt_replayed", a),
 		l94Rec(t0.Add(time.Second), "authorize_command", "permit", "show version"),
@@ -1215,7 +1213,7 @@ func TestL94C3Stops(t *testing.T) {
 func TestL94JunosHoldsABLoginDuringTheFails(t *testing.T) {
 	t0 := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
 	p, _ := l94PlatformFor("vjunos26")
-	bSHA := decision.CredentialHash([]byte(l94RefusedCredential()))
+	bSHA := decision.CredentialHash([]byte(l94RefusedCredential("L94tag")))
 	for _, cell := range []string{"c2", "c3"} {
 		fails := 1
 		if cell == "c3" {

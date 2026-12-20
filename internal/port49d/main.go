@@ -676,6 +676,11 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
 			r.Refused)
 	}
+	// A deny that the policy's platform set does not send to Junos does
+	// nothing there (spec §12); say which role's.
+	for _, f := range pol.DeniesNotSent(now) {
+		add(fault, "policy: %s", f.Message)
+	}
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)
 	}
@@ -775,8 +780,12 @@ func run(parent context.Context, cfgPath string) error {
 	// alert "above 0 for three intervals" would resolve at the close while the
 	// store is still down (plan 7f, I-1; the shape of the key alarm's gauge).
 	hs := &healthState{}
+	// And so is whether etcd takes writes: the run after a close for writes
+	// reads 0 on its new registry and binds only after the write probes
+	// (decision 35; issue #227).
+	ws := &writeState{}
 	return runLoop(parent, func(again bool) error {
-		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs)
+		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs, ws)
 	}, startAgainEvery)
 }
 
@@ -832,7 +841,7 @@ func runLoop(parent context.Context, once func(again bool) error, every time.Dur
 // package comment gives. again says a store gone ended the run before.
 // authMarks and restored are the process's (run).
 func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again bool, ledger *crypt.Ledger,
-	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState) (err error) {
+	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState, ws *writeState) (err error) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return err
@@ -900,6 +909,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// the store (openStores' retry), so the alert holds through the whole
 	// outage and resolves only when the listeners open again (passes sets 0).
 	hs.bind(m)
+	ws.bind(m)
 	if cfg.Stores.Session.Backend == config.BackendEtcd {
 		tellFresh(dc.fresh, m)
 	}
@@ -1059,7 +1069,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// on the process's ledger, which denies a context another login wrote
 	// at a key (decision 35).
 	sts, err := openStores(ctx, cfg, keys, m, stderr, rd, again, func(e error) { cancelRun(e) }, ledger, alarm,
-		authMarks, dc)
+		authMarks, dc, ws)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil // stopped while waiting for the store: nothing was served, as coldCopies says
@@ -1070,6 +1080,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	defer sts.close()
 	if sts.health != nil {
 		sts.health.state = hs
+	}
+	if sts.writes != nil {
+		// A probe that gets no answer counts only while reads answer: a dark
+		// etcd closes on the health checks and their settings alone.
+		sts.writes.readsFailing = func() bool { return hs.count() > 0 }
 	}
 	if sts.follow != nil {
 		// The ledger follows the store from the start's scan at once, before
@@ -1373,6 +1388,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		return fmt.Errorf("config: %w", err)
 	}
 	m.ConnectionsMax.Set(float64(capN))
+	known := newKnownNames(cfg, cfgPath, live, time.Now)
+	m.WatchUnknownUsernames(known.Shown)
 	from := capSource(cfg.Limits.MaxConnections, limit)
 	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections at once (%s); past it each new connection is reset "+
 		"at Accept\n", procOf(cfg), capN, from)
@@ -1383,7 +1400,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// The context cache is authorization's alone (plan 7f, Ruling 5): a
 		// login's join reads the store.
 		Authen: authen.New(handlerStore, log, lim, m, time.Now, newCtxID, cfg.ReceiptIdleTTL, cfg.ReceiptMaxAge,
-			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).
+			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
 		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the
@@ -1397,13 +1414,13 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// to the operator's own list.
 		Author: author.New(labHandlerStore(sts.author, fault), authz, log, m, time.Now, cfg.SessionServices,
 			cfg.Session.StalenessCeiling, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
-			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks),
+			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
 		// The system-user table is injected rather than looked up through a
 		// package global, so nothing can mutate a security rule at run time.
 		// It carries `root` for juniper_junos and nothing else
 		// (internal/platform). No idle TTL: accounting does not extend one
 		// (spec §5.8).
-		Acct:   acct.New(handlerStore, spool, m, time.Now, platform.SystemUsers()).WithRedactor(redactorFor(live)),
+		Acct:   acct.New(handlerStore, spool, m, time.Now, platform.SystemUsers()).WithRedactor(redactorFor(live)).WithNames(known.Names),
 		Limits: lim, Metrics: m, Log: log, Now: time.Now, IdleTimeout: cfg.Limits.IdleTimeout,
 		PacketDeadline: cfg.Stores.Session.PacketDeadline,
 		// A store gone resets the held connections (re-check R-M0).
@@ -1448,6 +1465,20 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			return nil
 		}
 		fmt.Fprintf(stderr, "port49d: store: %d consecutive health checks passed\n", sts.health.openAfter)
+	}
+	// After a close for writes, or a start that found etcd taking none,
+	// TACACS+ binds only once write probes were accepted in a row: an alarm
+	// disarmed without room made comes back at the next write, and port49d
+	// must not open and close with it (decision 35; issue #227).
+	if sts.writes != nil && ws.isClosed() {
+		rd.set(ws.readyLine())
+		sts.writes.said = rd.set                         // another cause found while it waits
+		if err := sts.writes.accepted(ctx); err != nil { // it says the wait and its end itself
+			closeMetrics()
+			stopSpool()
+			<-spoolDone
+			return nil
+		}
 	}
 	var ln, tln net.Listener
 	closeListeners := func() {
@@ -1538,6 +1569,14 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		go func() { defer close(healthDone); sts.health.watch(hctx, func(e error) { cancelRun(e) }) }()
 		defer func() { stopHealth(); <-healthDone }()
 	}
+	if sts.writes != nil {
+		// And from the bind on, a session store that answers reads and takes
+		// no write ends the run as a store gone too (decision 35; issue #227).
+		wctx, stopWrites := context.WithCancel(ctx)
+		writesDone := make(chan struct{})
+		go func() { defer close(writesDone); sts.writes.watch(wctx, func(e error) { cancelRun(e) }) }()
+		defer func() { stopWrites(); <-writesDone }()
+	}
 
 	brokerErr := make(chan error, 1)
 	if brokerSrv != nil {
@@ -1611,6 +1650,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 				case <-ctx.Done():
 					return
 				case <-hup:
+					known.reread()
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
@@ -1638,6 +1678,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.baseline, r.lastPolicy = baselinePath(cfg), readLastPolicy(cfg)
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
+		r.addHUP(known.reread)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
 			id := cfg.Broker.Identity
 			r.addAttestationRootsReload(procOf(cfg), id, brk, live.Load, func(format string, args ...any) {

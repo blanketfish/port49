@@ -226,6 +226,36 @@ const denyReachBlock = `    # Set 1.3.0: the bits a reply may send where the gra
     deny_reach_bits: [view-configuration]
 `
 
+// Set 1.4.0's cisco_nxos and juniper_junos files are 1.3.0's, byte for byte; arista_eos and cisco_iosxe differ in
+// the enable list check, and arista_eos adds the console check, and nothing else moves (decision 70).
+func TestTheSet140FilesAreSet130AndTheEnableChecks(t *testing.T) {
+	for _, name := range []string{"cisco_nxos", "juniper_junos"} {
+		was, err1 := fs.ReadFile(platforms.FS, "1.3.0/"+name+".yaml")
+		is, err2 := fs.ReadFile(platforms.FS, "1.4.0/"+name+".yaml")
+		if err1 != nil || err2 != nil || string(is) != string(was) {
+			t.Errorf("platforms/1.4.0/%s.yaml is not 1.3.0's: %v %v", name, err1, err2)
+		}
+	}
+	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
+		was, _ := fs.ReadFile(platforms.FS, "1.3.0/"+name+".yaml")
+		is, _ := fs.ReadFile(platforms.FS, "1.4.0/"+name+".yaml")
+		a, b := strings.Split(string(was), "\n"), strings.Split(string(is), "\n")
+		// Every line of 1.3.0 is in 1.4.0 but the two enable lines (match and says).
+		kept := 0
+		for _, l := range a {
+			if !strings.Contains(l, "enable default") && !strings.Contains(l, "enable falls back to a local secret") {
+				if !slices.Contains(b, l) {
+					t.Errorf("%s: 1.4.0 lacks 1.3.0's line %q", name, l)
+				}
+				kept++
+			}
+		}
+		if kept < len(a)-3 {
+			t.Errorf("%s: %d of %d lines kept", name, kept, len(a))
+		}
+	}
+}
+
 // Every bit a released set lists in deny_reach_bits has a carve-out: no
 // permit could need it sent otherwise (decision 48).
 func TestShippedReachBitsHaveCarveOuts(t *testing.T) {
@@ -250,12 +280,66 @@ func TestDenyReachBitsNeedAProjection(t *testing.T) {
 	}
 }
 
+// shipped140 is set 1.4.0, value for value: 1.3.0, with the enable list check
+// reading every method word that is not port49's, arista_eos's console check
+// that needs the enable password line to be absent, and cisco_iosxe's two that
+// need the enable secret to be (decision 70).
+var shipped140 = func() map[string]Dialect {
+	out := map[string]Dialect{}
+	for name, d := range shipped130 {
+		out[name] = d.clone()
+	}
+	const wide = `^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`
+	const says = "the enable list ends in a method that is not port49's (local, enable, line or none): a session " +
+		"that reaches enable through it holds the port49 context's level unchecked, or with none no password at " +
+		"all (spec §5.6)"
+	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
+		d := out[name]
+		for i, c := range d.ConfigChecks {
+			if strings.Contains(c.Match, "enable default") {
+				d.ConfigChecks[i] = ConfigCheck{Match: wide, Says: says}
+			}
+		}
+		if name == "arista_eos" {
+			d.ConfigChecks = append(d.ConfigChecks,
+				ConfigCheck{Match: `^aaa authentication enable console\s+(?:.*\s)?none(?:\s|$)`,
+					Says: "the console's enable list holds none: none always succeeds, so anyone who can log in on the " +
+						"console reaches privileged mode and is never asked for a password"},
+				ConfigCheck{Match: `^aaa authentication enable console\s+(?:.*\s)?local(?:\s|$)`,
+					UnlessPresent: `^enable\s+(password|secret)\b`,
+					Says: "the console's enable list holds local and no enable password is set: anyone who can log in on " +
+						"the console gets privileged mode and is never asked for a password"})
+		}
+		login := `^aaa authentication login (?:console|default)\s+(?:.*\s)?none(?:\s|$)`
+		if name == "cisco_iosxe" {
+			login = `^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)` // IOS XE names its lists
+		}
+		d.ConfigChecks = append(d.ConfigChecks, ConfigCheck{
+			Match: login,
+			Says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in " +
+				"with no password"})
+		if name == "cisco_iosxe" {
+			const secret = `enable\s+(secret|password)\s+(level\s+15\s|\d+\s+\S|\S+\s*$)`
+			d.ConfigChecks = append(d.ConfigChecks,
+				ConfigCheck{Match: `^aaa new-model\s*$`,
+					UnlessPresent: `^(aaa authentication enable default\s|` + secret + `)`,
+					Says: "no enable secret is set and there is no enable list: anyone who can log in on the console " +
+						"reaches privileged mode and is never asked for a password"},
+				ConfigCheck{Match: `^aaa authentication enable default\s`, UnlessPresent: `^` + secret,
+					Says: "no enable secret is set: the reference's enable list refuses enable without one while port49d " +
+						"is stopped, and the console is open if the list is ever removed"})
+		}
+		out[name] = d
+	}
+	return out
+}()
+
 func TestTheDefaultSetValueForValue(t *testing.T) {
 	got := Dialects()
-	if len(got) != len(shipped130) {
-		t.Fatalf("%d platforms, want %d", len(got), len(shipped130))
+	if len(got) != len(shipped140) {
+		t.Fatalf("%d platforms, want %d", len(got), len(shipped140))
 	}
-	for name, want := range shipped130 {
+	for name, want := range shipped140 {
 		if !reflect.DeepEqual(got[name], want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", name, got[name], want)
 		}
@@ -268,7 +352,7 @@ func TestTheDefaultSetValueForValue(t *testing.T) {
 // added beside it, so a binary upgrade cannot change what a pinned policy
 // renders without this test failing.
 var released = map[string]map[string]Dialect{"1.0.0": shipped, "1.1.0": shipped110, "1.2.0": shipped120,
-	"1.3.0": shipped130}
+	"1.3.0": shipped130, "1.4.0": shipped140}
 
 func TestEveryReleasedSetIsFrozen(t *testing.T) {
 	for version, want := range released {
@@ -300,6 +384,9 @@ var releasedGeneric = map[string]Dialect{
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
 		EnableUsername: EnablePrincipal},
 	"1.3.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
+		EnableUsername: EnablePrincipal},
+	"1.4.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
 		EnableUsername: EnablePrincipal},
 }
@@ -337,7 +424,7 @@ func TestEmbeddedSetsLoad(t *testing.T) {
 	if _, ok := all[DefaultSet]; !ok {
 		t.Fatalf("no set %s in %v", DefaultSet, Sets())
 	}
-	if !reflect.DeepEqual(Sets(), []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0"}) {
+	if !reflect.DeepEqual(Sets(), []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"}) {
 		t.Fatalf("sets: %v", Sets())
 	}
 	set, ok := Set(DefaultSet)

@@ -13,20 +13,11 @@ import (
 // and rest-device.json), with status in the release's spelling (L30) and
 // primary_ip6 null.
 const (
-	netbox37GraphQL = `{"name": "leaf-01", "status": "ACTIVE", "platform": {"slug": "eos"}, "site": {"slug": "dc1"},
-		"role": {"slug": "leaf"}, "primary_ip4": {"address": "10.0.1.5/32"}, "primary_ip6": null,
-		"custom_fields": {"os_version": "4.31.2F"}, "tags": [{"slug": "port49"}],
-		"interfaces": [{"name": "Loopback0", "ip_addresses": [{"address": "10.0.1.6/32"}]},
-			{"name": "Management1", "ip_addresses": [{"address": "10.0.1.5/32"}]}]}`
 	netbox4GraphQL = `{"name": "leaf-01", "status": "active", "platform": {"slug": "eos"}, "site": {"slug": "dc1"},
 		"role": {"slug": "leaf"}, "primary_ip4": {"address": "10.0.1.5/32"}, "primary_ip6": null,
 		"custom_fields": {"os_version": "4.31.2F"}, "tags": [{"slug": "port49"}],
 		"interfaces": [{"name": "Loopback0", "ip_addresses": [{"address": "10.0.1.6/32"}]},
 			{"name": "Management1", "ip_addresses": [{"address": "10.0.1.5/32"}]}]}`
-	nautobot16REST = `{"name": "leaf-01", "status": {"value": "active", "label": "Active"},
-		"platform": {"name": "eos", "slug": "eos"}, "site": {"name": "dc1", "slug": "dc1"},
-		"device_role": {"name": "leaf", "slug": "leaf"}, "primary_ip4": {"address": "10.0.1.5/32"}, "primary_ip6": null,
-		"custom_fields": {"os_version": "4.31.2F"}, "tags": [{"name": "port49", "slug": "port49"}]}`
 	nautobot2GraphQL = `{"name": "leaf-01", "status": {"name": "Active"},
 		"platform": {"name": "eos", "network_driver": "arista_eos"}, "location": {"name": "dc1"}, "role": {"name": "leaf"},
 		"primary_ip4": {"address": "10.0.1.5/32"}, "primary_ip6": null, "_custom_field_data": {"os_version": "4.31.2F"},
@@ -63,7 +54,6 @@ func TestTheDefaultMapReadsEachProfile(t *testing.T) {
 	for _, c := range []struct {
 		profile, api, body string
 	}{
-		{NetBox37, "graphql", netbox37GraphQL},
 		{NetBox4, "graphql", netbox4GraphQL},
 		{Nautobot2, "graphql", nautobot2GraphQL},
 	} {
@@ -81,21 +71,13 @@ func TestTheDefaultMapReadsEachProfile(t *testing.T) {
 	}
 }
 
-// L27: Nautobot 1.6 gives network_driver over GraphQL only, so its default
-// map does not read over REST; a map that names platform.slug does.
+// Each default map reads over REST too, and a path of the other product is
+// refused with the paths the profile reads.
 func TestAPathAProfileDoesNotGiveIsRefused(t *testing.T) {
-	if err := (Mapping{}).check(profiles[Nautobot16], "rest"); err == nil ||
-		!strings.Contains(err.Error(), "map.platform: platform.network_driver is not read over REST on profile nautobot_1_6") {
-		t.Fatalf("got %v", err)
-	}
-	m := Mapping{Map: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
-		Filter: active, Addresses: Addresses{Primary: true}}
-	if err := m.check(profiles[Nautobot16], "rest"); err != nil {
-		t.Fatal(err)
-	}
-	d, keep, _ := m.device(profiles[Nautobot16], "rest", raw(t, nautobot16REST))
-	if !keep || d.Platform != "arista_eos" || d.Attributes["role"] != "leaf" || d.Attributes["site"] != "dc1" {
-		t.Fatalf("%+v", d)
+	for _, name := range []string{NetBox4, Nautobot2} {
+		if err := (Mapping{}).check(profiles[name], "rest"); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 	if err := (Mapping{Map: map[string]string{"platform": "platform.slug", "site": "location.name"}}).check(
 		profiles[NetBox4], "graphql"); err == nil ||
@@ -113,9 +95,9 @@ func TestAPathAProfileDoesNotGiveIsRefused(t *testing.T) {
 // matches; a decommissioned device is not admitted by default.
 func TestTheStatusFilterKeepsActiveByDefault(t *testing.T) {
 	m := Mapping{Filter: active, Addresses: Addresses{Primary: true}}
-	for _, body := range []string{netbox37GraphQL, netbox4GraphQL, nautobot2GraphQL} {
-		planned := strings.NewReplacer(`"ACTIVE"`, `"PLANNED"`, `"active"`, `"planned"`, `"Active"`, `"Planned"`).Replace(body)
-		for _, p := range []Profile{profiles[NetBox37], profiles[NetBox4], profiles[Nautobot2]} {
+	for _, body := range []string{netbox4GraphQL, nautobot2GraphQL} {
+		planned := strings.NewReplacer(`"active"`, `"planned"`, `"Active"`, `"Planned"`).Replace(body)
+		for _, p := range []Profile{profiles[NetBox4], profiles[Nautobot2]} {
 			if _, keep, _ := m.device(p, "graphql", raw(t, planned)); keep {
 				t.Fatalf("%s kept a planned device", p.Name)
 			}

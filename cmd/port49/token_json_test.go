@@ -115,7 +115,7 @@ func TestTokenJSONOnADeny(t *testing.T) {
 	code := run([]string{"token", "--json", "leaf1"}, &out, &errb)
 	var f tokenFailure
 	if code != 1 || json.Unmarshal([]byte(out.String()), &f) != nil || f.Reason != "no_grants_matched" ||
-		strings.Count(out.String(), "\n") != 1 || !strings.Contains(errb.String(), "deny no_grants_matched") ||
+		strings.Count(out.String(), "\n") != 1 || !strings.Contains(errb.String(), "(no_grants_matched)") ||
 		strings.Contains(out.String(), "LOGINTOKEN") || strings.Contains(errb.String(), "LOGINTOKEN") {
 		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
 	}

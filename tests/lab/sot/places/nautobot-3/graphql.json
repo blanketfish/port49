@@ -1,0 +1,233 @@
+[
+  {
+    "step": "virtual_machines_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ virtual_machines(limit: 50, offset: 0) { id name status { name } platform { name network_driver } role { name } tenant { name } cluster { name location { id name } } primary_ip4 { address } primary_ip6 { address } _custom_field_data tags { name } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "1260",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "virtual_machines": [
+          {
+            "id": "ba164f55-2269-4eb3-9d36-a2cd13eca920",
+            "name": "fw-01",
+            "status": {
+              "name": "Active"
+            },
+            "platform": {
+              "name": "eos",
+              "network_driver": "arista_eos"
+            },
+            "role": {
+              "name": "leaf"
+            },
+            "tenant": {
+              "name": "blue"
+            },
+            "cluster": {
+              "name": "cluster-dc1",
+              "location": {
+                "id": "0a300c5f-a883-4e33-b491-78f32d689641",
+                "name": "dc1"
+              }
+            },
+            "primary_ip4": {
+              "address": "10.0.2.5/32"
+            },
+            "primary_ip6": null,
+            "_custom_field_data": {
+              "os_version": "10.2"
+            },
+            "tags": [
+              {
+                "name": "port49"
+              }
+            ],
+            "interfaces": [
+              {
+                "name": "loopback",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.2.6/32"
+                  }
+                ]
+              },
+              {
+                "name": "mgmt",
+                "ip_addresses": [
+                  {
+                    "address": "10.0.2.5/32"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "9a9f8b3e-8134-46b3-bcd3-64207cf0d675",
+            "name": "fw-02",
+            "status": {
+              "name": "Active"
+            },
+            "platform": null,
+            "role": null,
+            "tenant": null,
+            "cluster": {
+              "name": "cluster-nowhere",
+              "location": null
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "_custom_field_data": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          },
+          {
+            "id": "39f9a15d-0b3e-4d00-97ed-8478c45fc119",
+            "name": "leaf-01",
+            "status": {
+              "name": "Active"
+            },
+            "platform": {
+              "name": "eos",
+              "network_driver": "arista_eos"
+            },
+            "role": null,
+            "tenant": null,
+            "cluster": {
+              "name": "cluster-dc1",
+              "location": {
+                "id": "0a300c5f-a883-4e33-b491-78f32d689641",
+                "name": "dc1"
+              }
+            },
+            "primary_ip4": null,
+            "primary_ip6": null,
+            "_custom_field_data": {
+              "os_version": null
+            },
+            "tags": [],
+            "interfaces": []
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "vm_by_id_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ virtual_machine(id: \"ba164f55-2269-4eb3-9d36-a2cd13eca920\") { id name status { name } platform { name network_driver } role { name } tenant { name } cluster { name location { id name } } primary_ip4 { address } primary_ip6 { address } _custom_field_data tags { name } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "589",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "virtual_machine": {
+          "id": "ba164f55-2269-4eb3-9d36-a2cd13eca920",
+          "name": "fw-01",
+          "status": {
+            "name": "Active"
+          },
+          "platform": {
+            "name": "eos",
+            "network_driver": "arista_eos"
+          },
+          "role": {
+            "name": "leaf"
+          },
+          "tenant": {
+            "name": "blue"
+          },
+          "cluster": {
+            "name": "cluster-dc1",
+            "location": {
+              "id": "0a300c5f-a883-4e33-b491-78f32d689641",
+              "name": "dc1"
+            }
+          },
+          "primary_ip4": {
+            "address": "10.0.2.5/32"
+          },
+          "primary_ip6": null,
+          "_custom_field_data": {
+            "os_version": "10.2"
+          },
+          "tags": [
+            {
+              "name": "port49"
+            }
+          ],
+          "interfaces": [
+            {
+              "name": "loopback",
+              "ip_addresses": [
+                {
+                  "address": "10.0.2.6/32"
+                }
+              ]
+            },
+            {
+              "name": "mgmt",
+              "ip_addresses": [
+                {
+                  "address": "10.0.2.5/32"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "step": "vm_gone_by_id",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ virtual_machine(id: \"00000000-0000-4000-8000-000000000000\") { id name status { name } platform { name network_driver } role { name } tenant { name } cluster { name location { id name } } primary_ip4 { address } primary_ip6 { address } _custom_field_data tags { name } interfaces { name ip_addresses { address } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "33",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "virtual_machine": null
+      }
+    }
+  }
+]
