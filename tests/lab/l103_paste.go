@@ -78,6 +78,26 @@ func l103StartSilent(addrs []string) error {
 }
 
 // l103RemoveSilent removes the silent containers this run started, each by its exact name. It is safe to call twice: the lab
+// l103SilentIdent is the ID and the creation time of each silent container this run started, and an error when one of them
+// is not running. Taken before and after the sessions, it shows that the same containers were there throughout: a container
+// started with --rm is gone once it stops, so the same ID still running is the same start. It asks docker's list of running
+// containers by exact name, which prints no environment.
+func l103SilentIdent() (string, error) {
+	l103Mu.Lock()
+	names := slices.Clone(l103Started)
+	l103Mu.Unlock()
+	var ident []string
+	for _, name := range names {
+		out, err := l103Docker("ps", "--no-trunc", "--filter", "name=^/?"+name+"$", "--filter", "status=running", "--format", "{{.ID}} {{.CreatedAt}}")
+		one := strings.TrimSpace(string(out))
+		if err != nil || one == "" || strings.Contains(one, "\n") {
+			return "", fmt.Errorf("the silent container %s is not running", name)
+		}
+		ident = append(ident, one)
+	}
+	return strings.Join(ident, "; "), nil
+}
+
 // test calls it when it ends, and the teardown calls it before the topology goes, also after a failure or a signal.
 func l103RemoveSilent() {
 	l103Mu.Lock()

@@ -227,7 +227,7 @@ type l103Run struct {
 	order    []string
 	orderErr string
 	// show, in a test of the harness, stands in for the device's answer to the read-back.
-	show func(c *cliConn) (string, error)
+	show func(c *cliConn, cmd string) (string, error)
 }
 
 // session logs user in over SSH, takes paging off, types `show version` three times and, with config, enters configuration
@@ -545,37 +545,61 @@ func l103ListOrder(p platform, shown string) ([]string, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New(l103NoServerShown)
+		return nil, errors.New("no server of the port49 list was found in what the device printed")
 	}
 	return out, nil
 }
 
-// The two reasons a server list was not read back. They are fixed sentences: a read that stops early comes back with what the
-// device printed so far, and a running configuration holds key lines, so nothing of the device's goes into the reason.
-const (
-	l103NoReadBack    = "the device's answer to the read of its configuration did not end at a prompt"
-	l103NoServerShown = "no server of the port49 list was found in what the device printed"
-)
+// l103OrderCmds is what the read-back types: the server list alone, so that the rest of the configuration, its key lines among
+// it, is never read. IOS XE names its servers in the group and gives the addresses in another block, which
+// also holds the shared secret; the second command takes the name and the address lines only.
+func l103OrderCmds(p platform) []string {
+	switch {
+	case l88Junos(p):
+		return []string{"show configuration system tacplus-server | display set"}
+	case p.name == "cisco_xrd":
+		return []string{"show running-config aaa group server tacacs+ port49"}
+	case p.name == "cisco_iosxe":
+		return []string{"show running-config | section ^aaa group server tacacs", "show running-config | include ^tacacs server|^ address ipv4"}
+	case p.name == "cisco_nxos":
+		return []string{`show running-config | section "aaa group server"`}
+	}
+	return []string{"show running-config | section aaa group server"}
+}
+
+// l103OrderWait is how long one command of the read-back may take.
+const l103OrderWait = 120 * time.Second
 
 // readOrder reads the device's own server list back, over the session that loaded the file.
 func (x *l103Run) readOrder(c *cliConn) error {
 	p := x.e.l.p
-	var shown string
-	var err error
 	if x.state != l103First {
 		return nil // only the state with one silent server uses the order
 	}
-	if x.show != nil {
-		shown, err = x.show(c)
-	} else if l88Junos(p) {
-		shown, err = junosShow(c, "show configuration system tacplus-server | display set")
-	} else {
-		shown, err = c.sendExpect("show running-config", 120*time.Second, c.prompt)
+	var shown string
+	for _, cmd := range l103OrderCmds(p) {
+		var out string
+		var err error
+		switch {
+		case x.show != nil:
+			out, err = x.show(c, cmd)
+		case l88Junos(p):
+			out, err = c.sendExpect(cmd, l103OrderWait, junosOpPrompt)
+		default:
+			out, err = c.sendExpect(cmd, l103OrderWait, c.prompt)
+		}
+		if err != nil {
+			// The error of a read that stops early holds what the device printed so far. None of it is kept.
+			x.order, x.orderErr = nil, fmt.Sprintf("`%s` did not end at a prompt within %s", cmd, l103Secs(l103OrderWait))
+			return nil
+		}
+		shown += out + "\n"
 	}
-	if err != nil {
-		x.orderErr = l103NoReadBack
-	} else if x.order, err = l103ListOrder(p, shown); err != nil {
-		x.orderErr = l103NoServerShown
+	// Only the servers' names and addresses are taken from what was printed; a list that cannot be read gives a fixed sentence.
+	if order, err := l103ListOrder(p, shown); err != nil {
+		x.order, x.orderErr = nil, "`"+strings.Join(l103OrderCmds(p), "` and `")+"` showed no server of the port49 list"
+	} else {
+		x.order = order
 	}
 	return nil // a list that cannot be read makes a result uncounted later; it does not stop the run
 }
@@ -605,7 +629,7 @@ func (x *l103Run) remembers(silent []string, started time.Time) (said string, mi
 	if len(missing) > 0 {
 		return "", missing
 	}
-	return fmt.Sprintf("The device sent no SYN to the silent address during the sessions: it did not ask the dead server in these sessions. That reads as a device that remembers a dead server and skips it; how long it goes on skipping is not measured. Shown by three things: before the first login it sent %d SYNs to %s and none was answered, the last one %s before the first login; its own server list, read back from the device after the file was loaded, has that address first (%s); and port49 recorded each session.",
+	return fmt.Sprintf("The device sent no SYN to the silent address during the sessions: it asked this server before the sessions, lists it first, and did not ask it during them. How long it goes on skipping the server is not measured. Shown by three things: before the first login it sent %d SYNs to %s and none was answered, the last one %s before the first login; its own server list, read back from the device after the file was loaded, has that address first (%s); and port49 recorded each session.",
 		n, silent[0], l103Secs(started.Sub(last)), strings.Join(x.order, ", ")), nil
 }
 
@@ -686,6 +710,15 @@ func (x *l103Run) run() (problems []string) {
 	if x.state == l103First {
 		ids = []string{"H1", "H2", "H3"}
 	}
+	ident, err := l103SilentIdent()
+	if err != nil {
+		why := fmt.Sprintf("%v before the sessions, so no session was opened", err)
+		for _, id := range ids {
+			e.n.cell(id, "NOT MEASURED", why, "")
+		}
+		e.n.factFirst("L103, state `" + x.state + "`: nothing was measured. " + why + ".")
+		return []string{"INVALID: " + why}
+	}
 	// The session that loaded the file may still be asking the silent servers (its accounting, sent again). No login is made
 	// until the capture has held no SYN to a silent address for l103Before.
 	waited, quiet, lastLook, err := x.calm(silent)
@@ -702,6 +735,18 @@ func (x *l103Run) run() (problems []string) {
 	} else {
 		e.n.fact(fmt.Sprintf("Before the first login the test waited %s for the capture to hold no SYN of the device's to a silent address for %s. It never did: the device keeps asking by itself. The sessions were opened all the same, and each counts only by the rule its cell names.", l103Secs(waited), l103Before))
 	}
+	// Once more right before the first login: a silent container that died while the test waited would leave an address with
+	// no answer to ARP, and a device that sends no SYN there for that reason is not one that skips a dead server.
+	for _, a := range silent {
+		if _, err := l103Unanswered(a); err != nil {
+			why := fmt.Sprintf("right before the first login %v, so no session was opened", err)
+			for _, id := range ids {
+				e.n.cell(id, "NOT MEASURED", why, "")
+			}
+			e.n.factFirst("L103, state `" + x.state + "`: nothing was measured. " + why + ".")
+			return []string{"INVALID: " + why}
+		}
+	}
 	if x.state == l103First {
 		for _, who := range []string{"a port49 user, first session", "a port49 user, second session"} {
 			user, secret := x.login()
@@ -714,13 +759,28 @@ func (x *l103Run) run() (problems []string) {
 		x.session("break-glass, second session", breakglassUser, breakglassPassword, true)
 	}
 	ended := time.Now()
+	notSilent := ""
 	for _, a := range silent {
 		how, err := l103Unanswered(a)
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("INVALID: after the sessions %v", err))
 			how = "answered: " + err.Error()
+			notSilent = fmt.Sprintf("after the sessions %v, so nothing shows that the address was a silent server while they ran", err)
 		}
 		e.n.fact(fmt.Sprintf("after the sessions a connection from the lab host to %s port 49: %s", a, how))
+	}
+
+	if identEnd, err := l103SilentIdent(); err != nil || identEnd != ident {
+		if err == nil {
+			err = errors.New("a silent container at the end of the run is not the one that was started: its ID or creation time differs")
+		}
+		problems = append(problems, fmt.Sprintf("INVALID: %v", err))
+		e.n.fact(fmt.Sprintf("The silent containers did not stay as they were started: %v.", err))
+		if notSilent == "" {
+			notSilent = fmt.Sprintf("%v, so nothing shows that the address was a silent server throughout", err)
+		}
+	} else if ident != "" {
+		e.n.fact("The silent containers at the end of the run are the ones that were started, still running (same ID and creation time).")
 	}
 
 	// The proof, by header only: no packet from a silent address in the whole capture.
@@ -804,6 +864,11 @@ func (x *l103Run) run() (problems []string) {
 	}
 
 	least, source := l103TimeoutOf(p)
+	if notSilent != "" && unmeasured == "" {
+		// A silent address that answered, or was gone, when it was looked at again: whatever the capture says, the run shows
+		// nothing about a silent server.
+		unmeasured = notSilent
+	}
 	for i, s := range x.sess {
 		verdict, obs := "OBSERVED", s.observation(p)
 		if remembered != "" {

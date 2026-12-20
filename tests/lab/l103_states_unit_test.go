@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -682,7 +683,7 @@ func TestL103ListOrder(t *testing.T) {
 }
 
 // A device that sends no SYN to the silent address during the sessions (EOS did, with the first server silent): it counts as
-// "remembers the dead server and skips it" only with its SYNs to the address before the first login, its own list with the
+// a device that skips the server only with its SYNs to the address before the first login, its own list with the
 // address first, and a port49 record for each session.
 func TestL103ADeviceThatSkipsTheDeadServer(t *testing.T) {
 	env := func(t *testing.T) (*l103Run, *l103Device) {
@@ -701,7 +702,7 @@ func TestL103ADeviceThatSkipsTheDeadServer(t *testing.T) {
 		}
 		for id, verdict := range map[string]string{"H1": "OBSERVED", "H2": "OBSERVED", "H3": "PASS"} {
 			c := l103Cell(t, x, id)
-			if c.verdict != verdict || !strings.Contains(c.observation, "reads as a device that remembers a dead server and skips it; how long it goes on skipping is not measured") ||
+			if c.verdict != verdict || !strings.Contains(c.observation, "it asked this server before the sessions, lists it first, and did not ask it during them. How long it goes on skipping the server is not measured") ||
 				!strings.Contains(c.observation, "it sent 2 SYNs to 172.100.100.253 and none was answered, the last one 2.0s before the first login") ||
 				!strings.Contains(c.observation, "has that address first (172.100.100.253, 172.100.100.1)") {
 				t.Errorf("cell %s: %+v", id, c)
@@ -725,7 +726,7 @@ func TestL103ADeviceThatSkipsTheDeadServer(t *testing.T) {
 			x, d := env(t)
 			breakIt(x, d)
 			problems := x.run()
-			if len(problems) == 0 || l103Cell(t, x, "H1").verdict != "NOT MEASURED" || strings.Contains(l103Cell(t, x, "H1").observation, "remembers a dead server") {
+			if len(problems) == 0 || l103Cell(t, x, "H1").verdict != "NOT MEASURED" || strings.Contains(l103Cell(t, x, "H1").observation, "did not ask it during them") {
 				t.Fatalf("problems: %v, H1 %+v", problems, l103Cell(t, x, "H1"))
 			}
 		})
@@ -769,39 +770,153 @@ func TestL103TimeoutOfEachPlatform(t *testing.T) {
 	}
 }
 
-// A read-back that stops before the prompt comes back with what the device printed so far, and a running configuration holds
-// key lines. None of it may reach the note: the reason is a fixed sentence.
+// A read-back that stops before the prompt comes back with what the device printed so far, and a configuration holds key
+// lines. None of it may reach the note: the reason is a fixed sentence that names the command and nothing of the device's.
+// The key and the community are made at run time.
 func TestL103AListThatCannotBeReadPutsNoDeviceTextInTheNote(t *testing.T) {
-	x, _ := l103StateEnv(t, "eos", l103First)
-	// The key line is put together here so that the leak check does not read this test as a configuration with a key in it.
-	printed := "tacacs-server host 172.100.100.253 " + "key" + " 7 0123456789\nsnmp-server community of_the_test ro\n --More-- "
-	x.show = func(*cliConn) (string, error) {
-		return printed, errors.New("no prompt within 2m0s; the device printed: " + printed)
-	}
-	if err := x.readOrder(nil); err != nil {
-		t.Fatalf("a list that cannot be read does not stop the run: %v", err)
-	}
-	if x.orderErr != l103NoReadBack {
-		t.Errorf("the reason is %q, want the fixed sentence %q", x.orderErr, l103NoReadBack)
-	}
-	for _, device := range []string{"key 7", "0123456789", "community", "of_the_test", "More"} {
-		if strings.Contains(x.orderErr, device) {
-			t.Errorf("the reason holds the device's text %q", device)
-		}
-	}
-	// A list that was printed whole but names no server is its own fixed sentence, with nothing of the device's in it either.
-	x.orderErr = ""
-	x.show = func(*cliConn) (string, error) { return "snmp-server community of_the_test ro\n", nil }
-	_ = x.readOrder(nil)
-	if x.orderErr == "" || strings.Contains(x.orderErr, "of_the_test") {
-		t.Errorf("the reason for a list with no server in it is %q", x.orderErr)
+	key, community := "k"+strconv.FormatInt(time.Now().UnixNano(), 36), "c"+strconv.FormatInt(int64(os.Getpid())+time.Now().Unix(), 36)
+	printed := strings.Join([]string{"tacacs-server host 172.100.100.253", "key", "7", key}, " ") + "\n" +
+		strings.Join([]string{"snmp-server", "community", community, "ro"}, " ") + "\n --More-- "
+	for name, show := range map[string]func(*cliConn, string) (string, error){
+		"a read that stalls": func(*cliConn, string) (string, error) {
+			return printed, errors.New("no prompt; the device printed: " + printed)
+		},
+		"an answer with no server in it": func(*cliConn, string) (string, error) { return printed, nil },
+		"a list whose head is not there": func(*cliConn, string) (string, error) { return " server " + key + "\n", nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			x, _ := l103StateEnv(t, "eos", l103First)
+			x.show = show
+			x.order = []string{"left over"}
+			if err := x.readOrder(nil); err != nil {
+				t.Fatalf("a list that cannot be read does not stop the run: %v", err)
+			}
+			if x.orderErr == "" || len(x.order) != 0 {
+				t.Fatalf("reason %q, order %v", x.orderErr, x.order)
+			}
+			for _, device := range []string{key, community, "key 7", "community", "More"} {
+				if strings.Contains(x.orderErr, device) {
+					t.Errorf("the reason holds the device's text (%d bytes of it)", len(device))
+				}
+			}
+			for _, cmd := range l103OrderCmds(x.e.l.p) {
+				if strings.Contains(x.orderErr, "`"+cmd+"`") {
+					return
+				}
+			}
+			t.Errorf("the reason names none of the commands: %q", x.orderErr)
+		})
 	}
 	// With both servers silent nothing uses the order, so the device is not asked for it.
 	y, _ := l103StateEnv(t, "eos", l103Both)
 	asked := false
-	y.show = func(*cliConn) (string, error) { asked = true; return "", nil }
+	y.show = func(*cliConn, string) (string, error) { asked = true; return "", nil }
 	_ = y.readOrder(nil)
 	if asked || y.orderErr != "" {
 		t.Errorf("with both silent the list was read back (asked %v, reason %q)", asked, y.orderErr)
 	}
+}
+
+// The read-back asks for the server list alone, so that the rest of the configuration, its key lines among it, is never read.
+func TestL103TheReadBackAsksForTheServerListOnly(t *testing.T) {
+	for _, sel := range []string{"xrd261", "iosxe", "eos", "nxos", "vsrx"} {
+		rows, _, err := selectPlatforms(sel)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%s: %v %v", sel, rows, err)
+		}
+		cmds := l103OrderCmds(rows[0])
+		if len(cmds) == 0 {
+			t.Errorf("%s: no command", sel)
+		}
+		for _, cmd := range cmds {
+			whole := cmd == "show running-config" || cmd == "show configuration" || cmd == "show configuration | display set"
+			narrow := strings.Contains(cmd, "| section ") || strings.Contains(cmd, "| include ") || strings.Contains(cmd, "aaa group server") || strings.Contains(cmd, "tacplus-server")
+			if whole || !narrow {
+				t.Errorf("%s: `%s` reads more than the server list", sel, cmd)
+			}
+		}
+	}
+	// What the two IOS XE commands print together is read as the list in the group's order.
+	rows, _, _ := selectPlatforms("iosxe")
+	got, err := l103ListOrder(rows[0], "r1#show running-config | section ^aaa group server tacacs\naaa group server tacacs+ port49\n server name b\n server name a\nr1#show running-config | include ^tacacs server|^ address ipv4\ntacacs server a\n address ipv4 172.100.100.1\ntacacs server b\n address ipv4 172.100.100.253\nr1#")
+	if err != nil || !slices.Equal(got, []string{"172.100.100.253", "172.100.100.1"}) {
+		t.Errorf("IOS XE: %v %v", got, err)
+	}
+}
+
+// A silent address that is not silent, or not there, when it is looked at again makes every cell NOT MEASURED: with the
+// container gone the device's ARP fails, no SYN reaches the wire, and a run would read as a device that skips a dead server.
+func TestL103ASilentServerThatDidNotStayUnmeasuresEveryCell(t *testing.T) {
+	env := func(t *testing.T) (*l103Run, *l103Device) {
+		x, d := l103StateEnv(t, "eos", l103First)
+		d.wait, d.record, d.refuseBreakglass = 20*time.Millisecond, true, true
+		x.order = l103ServersOf(l103First)
+		x.flush = func() {
+			x.e.l.capAbs = l103PcapAt(t, x.sess[0].At.Add(-3*time.Second), time.Second, []l103Packet{{x.e.l.p.addr, l103Silent[0], tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
+		}
+		return x, d
+	}
+	unmeasured := func(t *testing.T, x *l103Run, problems []string, want string) {
+		t.Helper()
+		if len(problems) == 0 {
+			t.Error("no problem was reported")
+		}
+		for _, id := range []string{"H1", "H2", "H3"} {
+			if c := l103Cell(t, x, id); c.verdict != "NOT MEASURED" || !strings.Contains(c.observation, want) {
+				t.Errorf("cell %s: %+v", id, c)
+			}
+		}
+	}
+	// dials: before the wait, right before the first login, after the sessions.
+	gone := func(at int) {
+		n := 0
+		l103Dial = func(string) error {
+			if n++; n >= at {
+				return syscall.EHOSTUNREACH
+			}
+			return l103TimedOut
+		}
+	}
+	t.Run("gone after the sessions", func(t *testing.T) {
+		x, _ := env(t)
+		gone(3)
+		unmeasured(t, x, x.run(), "after the sessions")
+	})
+	t.Run("gone right before the first login", func(t *testing.T) {
+		x, _ := env(t)
+		gone(2)
+		unmeasured(t, x, x.run(), "before the first login")
+		if len(x.sess) != 0 {
+			t.Errorf("%d sessions were opened all the same", len(x.sess))
+		}
+	})
+	for name, second := range map[string]string{"another container at the end": "id2 2026-12-20 09:00:09 +0000 UTC", "stopped at the end": ""} {
+		t.Run(name, func(t *testing.T) {
+			x, _ := env(t)
+			l103Mu.Lock()
+			l103Started = []string{l103SilentName(0)}
+			l103Mu.Unlock()
+			n := 0
+			l103Docker = func(args ...string) ([]byte, error) {
+				if len(args) == 0 || args[0] != "ps" || !slices.Contains(args, "name=^/?"+l103SilentName(0)+"$") || !slices.Contains(args, "status=running") {
+					return nil, errors.New("not expected")
+				}
+				if n++; n == 1 {
+					return []byte("id1 2026-12-20 09:00:00 +0000 UTC\n"), nil
+				}
+				return []byte(second + "\n"), nil
+			}
+			unmeasured(t, x, x.run(), "container")
+		})
+	}
+	t.Run("the same running container throughout", func(t *testing.T) {
+		x, _ := env(t)
+		l103Mu.Lock()
+		l103Started = []string{l103SilentName(0)}
+		l103Mu.Unlock()
+		l103Docker = func(args ...string) ([]byte, error) { return []byte("id1 2026-12-20 09:00:00 +0000 UTC\n"), nil }
+		if problems := x.run(); len(problems) != 0 || l103Cell(t, x, "H1").verdict != "OBSERVED" {
+			t.Errorf("problems %v, H1 %+v", problems, l103Cell(t, x, "H1"))
+		}
+	})
 }
