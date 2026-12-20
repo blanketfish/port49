@@ -24,7 +24,8 @@ import (
 //
 // A silent server is a container that answers ARP and swallows the SYN (l103StartSilent). No firewall rule is changed on the lab
 // host, and no timeout or dead time is set: the file is as shipped. The run counts only if the capture holds the device's SYNs
-// to a silent address and no packet from one, counted by header only.
+// to a silent address and no packet from one, counted by header only. In `both`, a break-glass login that gets no session is a FAIL: with
+// nobody answering, that is a lockout.
 const (
 	l103Both  = "both"
 	l103First = "first"
@@ -658,6 +659,10 @@ func (x *l103Run) run() (problems []string) {
 		case s.Late != "":
 			verdict, obs = "NOT MEASURED", "at `"+s.Late+"` the device drew its prompt more than once for one line, or printed more after the line was taken as answered: a step was closed too early, so the times below are not to be used. "+fmt.Sprintf("What the device sent at that step, %d prompt(s) in it, control characters shown as they are: %s. ", s.LatePrompts, s.LateRaw)+obs
 			problems = append(problems, "INVALID: a step of `"+s.Who+"` was closed before the device had answered")
+		case x.state == l103Both && s.NoSession != "" && len(s.Records) == 0:
+			// Nobody answers and the device's own account does not get in: the operator is locked out.
+			verdict, obs = "FAIL", "break-glass got no session with every listed server silent: a lockout. "+obs
+			problems = append(problems, "FAIL: break-glass got no session with every listed server silent")
 		case x.state == l103Both && len(s.Records) > 0:
 			verdict, obs = "NOT MEASURED", "port49 recorded the session, so a server answered. "+obs
 			problems = append(problems, "INVALID: port49 recorded a session with both listed servers silent")
@@ -674,7 +679,7 @@ func (x *l103Run) run() (problems []string) {
 	if x.state == l103First {
 		what = "the file's first server is " + l103Silent[0] + ", silent, and its second is port49d (" + l103Healthy + "), healthy"
 	}
-	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, except H3 (break-glass must be refused while a healthy port49d is in the list).")
+	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, with two exceptions: in `first`, H3 (break-glass must be refused while a healthy port49d is in the list); in `both`, a break-glass login that gets no session is a FAIL, since with every server silent that is a lockout.")
 	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, the login read every 250 ms and a command every 20 ms. A command is taken as answered when the transcript ends at a prompt and has stood still for " + l103Quiet.String() + ", which is not counted. The first line of a session takes paging off and is timed like any other. A session's SYN count is taken from one second before its login (the first session's from its login) to one second after its end, so a retry left over from the session before it is counted too.")
 	e.n.fact("Not covered: the first login right after a server stops answering (here the servers have been silent since the file was loaded, a minute or more before the first login), a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
 	return problems

@@ -350,10 +350,11 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		x, d := l103StateEnv(t, "nxos", l103Both)
 		d.refuseBreakglass, d.silentRefusal = true, true
 		x.quietly = func(time.Time, time.Time) (int, error) { return 7, nil }
-		if problems := x.run(); len(problems) != 0 {
+		// The refusal counts as measured, and with every server silent a refused break-glass is a lockout: a FAIL.
+		if problems := x.run(); len(problems) != 2 || !strings.HasPrefix(problems[0], "FAIL: break-glass got no session with every listed server silent") {
 			t.Fatalf("problems: %v", problems)
 		}
-		if c := l103Cell(t, x, "N1"); c.verdict != "OBSERVED" || !strings.Contains(c.observation, "The login counts because it waited itself: it ended with no session after 0.3s") {
+		if c := l103Cell(t, x, "N1"); c.verdict != "FAIL" || !strings.Contains(c.observation, "a lockout") || !strings.Contains(c.observation, "The login counts because it waited itself: it ended with no session after 0.3s") {
 			t.Errorf("cell N1: %+v", c)
 		}
 		out, _ := x.e.n.render()
