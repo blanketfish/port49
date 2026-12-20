@@ -390,8 +390,47 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"it has the `unvalidated` block, which holds only cleartext header fields.\n")
 
 	b.WriteString("\n## What the log never holds\n\n" +
-		"The log never contains a token, a password, a challenge or a response. A credential appears only as " +
-		"`credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed " +
-		"as a username leaves `session.username` empty and sets `session.username_redacted` to `true`.\n")
+		"The log never contains a token, a challenge or a response, nor what a person types at a password prompt. " +
+		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only " +
+		"its hash. A token typed as a username is left out, and `session.username_redacted` is `true`.\n\n" +
+		"`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with " +
+		"a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is " +
+		"a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password " +
+		"generator made it, that is no problem, because a random password of that length can't be guessed from its hash. " +
+		"If you made it up yourself, choose another length.\n\n" +
+		"**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every " +
+		"password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the " +
+		"hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in " +
+		"every system they were sent to.\n\n" +
+		"### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}\n\n" +
+		"People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out " +
+		"of the log, and the record has `session.username_unknown: true` instead. The time, the device, the source address " +
+		"and the reason are still there.\n\n" +
+		"port49d knows a username if:\n\n" +
+		"- it is a `username:` in your policy\n" +
+		"- it is in [`decision_log.local_usernames`](config/port49d.md), or is `admin` or `root`\n" +
+		"- this port49d has let that person in, or a device has reported a session or a command of theirs, since port49d started\n" +
+		"- port49 has a token or a session for that person on that device\n\n" +
+		"A person whose name comes from your directory can be missing from a refused login if they haven't used this port49d " +
+		"since it started. Ask them when and where they tried, and look for the record by time and device.\n\n" +
+		"**To see the names while you look for a fault**, set `decision_log.show_unknown_usernames_until` in `port49d.yaml` to a " +
+		"time at most 24 hours ahead, then send port49d SIGHUP (`systemctl reload port49d`). With Helm, set it under " +
+		"`config.port49d`; the pods restart. The records written until then have the name and `username_unknown: true`. " +
+		"Treat them as secret, because a name in them can be a password.\n\n" +
+		"### Where a password can still end up\n\n" +
+		"- **A username in a command or session start record.** port49d always logs it, so that you can see who typed the " +
+		"command. A device that lets people in without checking their name (`authen_method` is `none`, `line` or `enable`) " +
+		"accepts a password there too.\n" +
+		"- **A command.** If somebody types a password as a command, it is in `request` or `record`.\n" +
+		"- **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow " +
+		"requests. Protect etcd's log like the decision log.\n" +
+		"- **The device's own log.**\n" +
+		"- **Logs written before this change (December 2026)**, under `session.username`.\n\n" +
+		"If that happens:\n\n" +
+		"1. Change the password everywhere it is used.\n" +
+		"2. Find the record by the device and the time of the login. A search for the password as it was typed can miss " +
+		"it, because `session.username` is in lower case and has no `DOMAIN\\` prefix and no `@suffix`. Don't type the " +
+		"password into a command or a search field: it would then be in your shell's history or in another log.\n" +
+		"3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to.\n")
 	return b.String(), nil
 }

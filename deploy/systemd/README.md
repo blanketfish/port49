@@ -152,6 +152,13 @@ are in `examples/stores/single-site/` and `multi-region/`. Then pick the sign-in
     [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/) and
     [The directory](https://blanketfish.github.io/port49/latest/admin/directory/) have the blocks.
 
+In `port49d.yaml`, name your devices' break-glass account, so that its logins are readable in the
+[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
+
+```yaml
+decision_log: {local_usernames: [breakglass]}
+```
+
 `store-roles` in step 5 reads both files first and refuses a missing etcd identity, naming the key.
 
 ## 5. Apply port49's roles to etcd

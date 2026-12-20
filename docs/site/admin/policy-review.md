@@ -46,7 +46,8 @@ port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventor
 
 It compares the two files for every subject on every device, over every command form the rules distinguish, now and at
 every later grant expiry. It prints each change and exits 1 on a widening that no test or acknowledgment accounts for. A
-lowering, such as a narrower permit or a dropped right, prints and passes. The last line counts each kind.
+lowering, such as a narrower permit or a dropped right, prints and passes. The last line counts each kind. A
+[newer platform set](platform-sets.md#move-to-a-newer-set) needs no entry for a platform that no device in the inventory has.
 
 | Label | The change | What clears it |
 |---|---|---|

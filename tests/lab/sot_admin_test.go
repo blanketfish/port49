@@ -130,14 +130,8 @@ func (a *sotAdmin) webhook(name, payload, secret, caPath string) ([]string, erro
 		return calls, err
 	}
 	rule := map[string]any{"name": name, "action_type": "webhook", "action_object_type": "extras.webhook",
-		"action_object_id": m["id"], "enabled": true}
-	if a.stack == "netbox-3.7" {
-		rule["content_types"] = []any{"dcim.device"}
-		rule["type_create"], rule["type_update"], rule["type_delete"] = true, true, true
-	} else {
-		rule["object_types"] = []any{"dcim.device"}
-		rule["event_types"] = []any{"object_created", "object_updated", "object_deleted"}
-	}
+		"action_object_id": m["id"], "enabled": true, "object_types": []any{"dcim.device"},
+		"event_types": []any{"object_created", "object_updated", "object_deleted"}}
 	status, _, err = a.call(http.MethodPost, "/api/extras/event-rules/", rule)
 	return append(calls, fmt.Sprintf("event_rule %d", status)), err
 }
@@ -151,12 +145,9 @@ func (a *sotAdmin) createDevice(name string) (any, error) {
 	}
 	body := map[string]any{"name": name, "device_type": idOf(leaf["device_type"]), "platform": idOf(leaf["platform"]),
 		"status": a.statusWord("active")}
-	switch {
-	case a.product == "netbox":
+	if a.product == "netbox" {
 		body["role"], body["site"] = idOf(leaf["role"]), idOf(leaf["site"])
-	case a.stack == "nautobot-1.6":
-		body["device_role"], body["site"] = idOf(leaf["device_role"]), idOf(leaf["site"])
-	default:
+	} else {
 		body["role"], body["location"] = idOf(leaf["role"]), idOf(leaf["location"])
 	}
 	_, m, err := a.call(http.MethodPost, "/api/dcim/devices/", body)

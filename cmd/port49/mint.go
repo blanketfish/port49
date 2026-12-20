@@ -12,6 +12,7 @@ import (
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/brokercrl"
+	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
 
@@ -159,8 +160,14 @@ func mintFailed(cmd, socket, device string, item api.MintItem, err error, stderr
 		// since when and who lifts it instead.
 		fmt.Fprintf(stderr, "%s: %s\n", cmd, unprefixed(err))
 	case item.Verdict != "permit":
-		// The item's detail, when it has one, says what to do: a session
-		// past its ceiling is told to refresh (pre-flight M12).
+		if said, ok := refusalSaid(item); ok {
+			// What happened and what to do, in place of the code and the
+			// item's detail (which --json keeps).
+			fmt.Fprintf(stderr, "%s: %s: %s\n", cmd, device, said)
+			return true
+		}
+		// A code with no sentence, a newer broker's, is said as it always
+		// was, with the item's detail when it has one.
 		detail := ""
 		if item.Detail != "" {
 			detail = ": " + item.Detail
@@ -173,6 +180,19 @@ func mintFailed(cmd, socket, device string, item api.MintItem, err error, stderr
 		return false
 	}
 	return true
+}
+
+// refusalSaid is a denied item in plain words, the code last for whoever looks it
+// up in the log, and false for a code there is no sentence for.
+func refusalSaid(item api.MintItem) (string, bool) {
+	if item.Verdict != "deny" {
+		return "", false
+	}
+	sentence, ok := decision.PersonSays(decision.Reason(item.Reason))
+	if !ok {
+		return "", false
+	}
+	return sentence + " (" + item.Reason + ")", true
 }
 
 // ceilingWarning is the broker's session.ceiling_warning as the agent holds

@@ -817,3 +817,19 @@ func TestRedactProseElementsSplitsOnUnicodeSpace(t *testing.T) {
 		}
 	}
 }
+
+// HidingKeyword names the table's word, never one of the rule's, and only
+// where a word is what hides something.
+func TestHidingKeywordNamesTheTablesWord(t *testing.T) {
+	for rule, want := range map[string]string{
+		"set cli screen-length 0":          "client-secret",
+		"snmp-server community MARKER9 ro": "community",
+		"show version":                     "",
+		"copy http://u:MARKER9@h/x flash:": "",
+		"username * secret **":             "",
+	} {
+		if got := HidingKeyword("juniper_junos", strings.Fields(rule)); got != want {
+			t.Errorf("%s: %q, want %q", rule, got, want)
+		}
+	}
+}

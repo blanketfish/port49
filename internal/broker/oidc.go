@@ -96,6 +96,15 @@ func (b *Broker) bearerCaller(w http.ResponseWriter, r *http.Request, event, not
 		}
 		b.emit(rec)
 	}
+	// denyStore is store_unavailable because the store call named failed with cause.
+	denyStore := func(call string, cause error, principal string, a *oidc.Assertion) {
+		rec := decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny, Reason: decision.StoreUnavailable,
+			Principal: principal, Auth: &decision.Auth{Method: method}}
+		if a != nil {
+			rec.Auth = caller{oidc: a, cred: a.Credential()}.auth()
+		}
+		b.emit(withStoreCause(rec, call, cause))
+	}
 	if b.Identity == nil {
 		deny(decision.TrustDomainUnresolved, "", nil)
 		writeError(w, http.StatusUnauthorized, string(decision.TrustDomainUnresolved),
@@ -162,9 +171,11 @@ func (b *Broker) bearerCaller(w http.ResponseWriter, r *http.Request, event, not
 	ctx, cancel := context.WithTimeout(r.Context(), holdTimeout)
 	defer cancel()
 	rv, revoked, err := b.revocation(ctx, a.Principal, c.cred)
+	call := decision.StoreCallReadRevocations
 	if err == nil && !revoked {
 		var l logoutRefusal
 		var out bool
+		call = decision.StoreCallReadLogouts
 		if l, out, err = b.loggedOut(ctx, a); err == nil && out {
 			b.Metrics.OIDCTokens.WithLabelValues(a.Issuer, "logged_out").Inc()
 			deny(decision.CredentialRevoked, a.Principal, &a)
@@ -174,7 +185,7 @@ func (b *Broker) bearerCaller(w http.ResponseWriter, r *http.Request, event, not
 	}
 	switch {
 	case err != nil:
-		deny(decision.StoreUnavailable, a.Principal, &a)
+		denyStore(call, err, a.Principal, &a)
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable),
 			"the broker could not read the revocations and logouts in force, so it "+nothing+"; try again")
 		return caller{}, false

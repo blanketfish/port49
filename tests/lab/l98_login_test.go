@@ -108,6 +108,7 @@ func l98SSHStaged(hostport, user, pw, node string, per time.Duration) (*cliConn,
 type l98LoginRun struct {
 	Try           func() (*cliConn, string, error)
 	Sleep         func(time.Duration)
+	Now           func() time.Time // nil means time.Now; a test of the loop gives it a clock of its own
 	Every, Window time.Duration
 	// OnFail runs after each failed try; first is true for the first failure of the run. OnDone runs for the try that worked,
 	// only when an earlier one failed.
@@ -118,14 +119,18 @@ type l98LoginRun struct {
 // l98LoginLoop makes the tries. A try that works on the first go leaves no trace: nothing is written for it.
 func l98LoginLoop(r l98LoginRun) (*cliConn, []l98LoginTry, error) {
 	var tries []l98LoginTry
-	start := time.Now()
+	now := r.Now
+	if now == nil {
+		now = time.Now
+	}
+	start := now()
 	// The window is the time of the tries and of the waits between them, not of what OnFail does (the console is asked there,
 	// and each answer may take a minute): one slow answer must not leave one or two tries.
 	var spent time.Duration
 	for n := 1; ; n++ {
-		t0 := time.Now()
+		t0 := now()
 		c, stage, err := r.Try()
-		t := l98LoginTry{N: n, At: t0.Sub(start), Took: time.Since(t0), Stage: stage}
+		t := l98LoginTry{N: n, At: t0.Sub(start), Took: now().Sub(t0), Stage: stage}
 		if err != nil {
 			t.Err = oneLineWords(err.Error())
 		}

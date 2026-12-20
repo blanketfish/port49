@@ -406,9 +406,8 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 }
 
 // detectNote is what the source says of the profile it reads v with, or "":
-// a release no lab run measured, and a profile named by override that
-// detection would not pick. A measured release read by override is not said
-// to be unmeasured.
+// a release no lab run measured, read by detection or by override. A measured
+// release read by override is not said to be unmeasured.
 func detectNote(v Version, p Profile, measured bool, override string) string {
 	if measured {
 		return ""
@@ -418,13 +417,8 @@ func detectNote(v Version, p Profile, measured bool, override string) string {
 		return fmt.Sprintf("%s is not a release a lab run measured (%s); it is read with profile %s, and a field "+
 			"it does not give fails the sync", release, measuredList(v.Product), p.Name)
 	}
-	if !isMeasured(v) {
-		return fmt.Sprintf("%s is not a release a lab run measured (%s); it is read as profile %s by override, "+
-			"and a field it does not give fails the sync", release, measuredList(v.Product), p.Name)
-	}
-	auto, _ := pick(v)
-	return fmt.Sprintf("%s is read as profile %s by override; detection picks %s, and a field %s does not give "+
-		"fails the sync", release, p.Name, auto, release)
+	return fmt.Sprintf("%s is not a release a lab run measured (%s); it is read as profile %s by override, "+
+		"and a field it does not give fails the sync", release, measuredList(v.Product), p.Name)
 }
 
 func withPlatform(devs []admission.Device) int {

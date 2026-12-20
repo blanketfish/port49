@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout failure-matrix
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -149,7 +149,7 @@ LAB_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/*_unit_tes
 L62_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/l62/*_unit_test.go | sed 's/^func //' | paste -sd'|' -)
 
 lab-unit:
-	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1
+	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1 -timeout 20m
 	go test -tags lab ./tests/lab/l62/ -run '^($(L62_UNIT_TESTS))$$' -count=1
 
 # The L62 session's stand-up (runbooks/L62-ser8.md, P0): the lab Keycloak and
@@ -288,6 +288,23 @@ lab-l88: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l88 PLATFORM=<PORT49_LAB_PLATFORMS selector>"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL88$$' -count=1 -v -timeout 300m
 
+# L88, cell j: the Junos reference file pasted whole, with its comments. Nothing is committed on the device.
+#   make lab-l88-comments PLATFORM=vsrx
+lab-l88-comments: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l88-comments PLATFORM=vsrx|vjunos"; exit 2; }
+	PORT49_LAB_L88_COMMENTS=1 PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL88Comments$$' -count=1 -v -timeout 60m
+
+# L101: a Junos device moves from platform set 1.0.0 to a newer one and back, then a backup with Oxidized.
+# SHORT=1 runs the move, the way back and one trap; STEPS="T2 T2s" repeats single traps. One image per run:
+#   make lab-l101 PLATFORM=vjunos
+lab-l101: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l101 PLATFORM=vjunos|vsrx|vjunos26 [SHORT=1]"; exit 2; }
+	PORT49_LAB_L101=1 PORT49_LAB_L101_SHORT=$(SHORT) PORT49_LAB_L101_STEPS="$(STEPS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL101Move$$' -count=1 -v -timeout 240m
+
+lab-l101-oxidized: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l101-oxidized PLATFORM=vjunos|vsrx"; exit 2; }
+	PORT49_LAB_L101=1 PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL101Oxidized$$' -count=1 -v -timeout 120m
+
 # L87: SR Linux with exit-on-reject true on an ERROR and once port49d is dark. Cell (b) needs
 # PORT49_LAB_ETCD_BIN (the directory holding etcd, etcdctl and etcdutl v3.6.15); the test refuses
 # as INVALID without it.
@@ -387,6 +404,28 @@ lab-l97: build
 lab-l98: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l98 PLATFORM=eos|iosxe|iosxe1718"; exit 2; }
 	PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL98$$' -count=1 -v -timeout 120m
+
+# L100: the first paste of the shipped file onto a router with no AAA, with the router outside and inside the inventory, a bad
+# line, a cut session and `commit confirmed`. One image per run (about 1.5 to 2 hours): make lab-l100 PLATFORM=xrd261
+# On NX-OS, CELLS=D (a comma list of S,C,A,B,B0,B1,D,F,Stop-login,Stop-commands,Stop-config-commands) runs just those cells and writes a note
+# whose name says so; it is for finding out early, not a replacement for the whole run.
+lab-l100: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l100 PLATFORM=xrd261|nxos106|nxos"; exit 2; }
+	PORT49_L100_CELLS="$(CELLS)" PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL100$$' -count=1 -v -timeout 240m
+
+# L100's XRd console, alone (about 10 minutes): break-glass on the container's terminal before and after the commit.
+lab-l100-console: build
+	PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100Console$$' -count=1 -v -timeout 60m
+
+# L100's console lines test (about 5 minutes): the shipped file plus a list of its own for the XRd console, with port49d answering,
+# answering ERROR and stopped.
+lab-l100-console-lines: build
+	PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleLines$$' -count=1 -v -timeout 60m
+
+# L100's console over RFC 9887 (about 20 minutes): the shipped TLS file on an enrolled XRd, with port49d answering, answering ERROR and
+# stopped. LINES=1 pastes the console lines of the console lines test as well.
+lab-l100-console-tls: build
+	PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleTLS$$' -count=1 -v -timeout 90m
 
 # L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes).
 # make lab-l98-stops PLATFORM=eos|iosxe|iosxe1718
@@ -529,13 +568,16 @@ bin/gitleaks-$(GITLEAKS_VERSION):
 # --skip=publish,sign): signing belongs to the release workflow.
 # `make packages-check` then runs tests/packages, which fails, never skips, when dist/ is empty.
 GORELEASER_VERSION ?= 2.19.0
-GORELEASER_SHA256_LINUX_X64 = ebc3194ad1d1b1787614405285a0039665cd4c5bd3305215a1b201600f90630b
+# This machine's architecture, as GoReleaser names it in its downloads: one checksum for each.
+GORELEASER_ARCH = $(subst aarch64,arm64,$(shell uname -m))
+GORELEASER_SHA256_x86_64 = ebc3194ad1d1b1787614405285a0039665cd4c5bd3305215a1b201600f90630b
+GORELEASER_SHA256_arm64 = ef33741b684c9f62d6a21e7a3c8b051f139ea7b1d301693b67cc819c46226d53
 
 bin/goreleaser-$(GORELEASER_VERSION):
-	@test "$$(uname -sm)" = "Linux x86_64" || { echo "install goreleaser $(GORELEASER_VERSION) yourself and put it at bin/goreleaser-$(GORELEASER_VERSION)"; exit 2; }
+	@test "$$(uname -s)" = Linux -a -n "$(GORELEASER_SHA256_$(GORELEASER_ARCH))" || { echo "install goreleaser $(GORELEASER_VERSION) yourself and put it at bin/goreleaser-$(GORELEASER_VERSION)"; exit 2; }
 	mkdir -p bin
-	curl -fsSL -o bin/goreleaser.tar.gz https://github.com/goreleaser/goreleaser/releases/download/v$(GORELEASER_VERSION)/goreleaser_Linux_x86_64.tar.gz
-	echo "$(GORELEASER_SHA256_LINUX_X64)  bin/goreleaser.tar.gz" | sha256sum -c -
+	curl -fsSL -o bin/goreleaser.tar.gz https://github.com/goreleaser/goreleaser/releases/download/v$(GORELEASER_VERSION)/goreleaser_Linux_$(GORELEASER_ARCH).tar.gz
+	echo "$(GORELEASER_SHA256_$(GORELEASER_ARCH))  bin/goreleaser.tar.gz" | sha256sum -c -
 	tar -xzf bin/goreleaser.tar.gz -C bin goreleaser
 	mv bin/goreleaser bin/goreleaser-$(GORELEASER_VERSION)
 	rm bin/goreleaser.tar.gz
@@ -715,11 +757,14 @@ packages-check:
 # The history scan is of the checked-out branch only (--log-opts=HEAD), which is what CI scans;
 # other local branches and refs do not fail it. The working tree is scanned through git
 # (--pre-commit for tracked changes, --staged for the index), never `gitleaks dir`, which reads
-# gitignored files such as the lab's env and secret files.
+# gitignored files such as the lab's env and secret files. Git gives it no file before `git add`, so the
+# last line counts those.
 leaks: bin/gitleaks-$(GITLEAKS_VERSION)
 	bin/gitleaks-$(GITLEAKS_VERSION) git $(GITLEAKS_FLAGS) --log-opts=HEAD .
 	bin/gitleaks-$(GITLEAKS_VERSION) git --pre-commit $(GITLEAKS_FLAGS) .
 	bin/gitleaks-$(GITLEAKS_VERSION) git --staged $(GITLEAKS_FLAGS) .
+	@n=$$(git ls-files --others --exclude-standard | wc -l); [ "$$n" -eq 0 ] || \
+	  echo "make leaks: files not scanned, because git doesn't track them yet: $$n. Run git add on those you want scanned, and make leaks again"
 
 # The index only: what .githooks/pre-commit runs on every commit.
 leaks-staged: bin/gitleaks-$(GITLEAKS_VERSION)

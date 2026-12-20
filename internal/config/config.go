@@ -520,6 +520,7 @@ type fileConfig struct {
 	ReceiptMaxAge  time.Duration             `yaml:"receipt_max_age"`
 	ContextIdleTTL time.Duration             `yaml:"context_idle_ttl"`
 	Accounting     AccountingConfig          `yaml:"accounting"`
+	DecisionLog    *decisionLogYAML          `yaml:"decision_log"`
 	Platforms      map[string]PlatformConfig `yaml:"platforms"`
 	Encryption     encryptionYAML            `yaml:"encryption"`
 	Session        sessionYAML               `yaml:"session"`
@@ -622,6 +623,8 @@ type Config struct {
 	// directory store and the session store, one store when Shared.
 	Stores StoresConfig
 
+	DecisionLog DecisionLog
+
 	InventoryLimits
 
 	// SessionServices is the resolved authorization-`service` table: every
@@ -672,7 +675,7 @@ const defaultWindow = 10 * time.Minute
 // (spec §5.6; decision 33).
 const (
 	defaultCeilingWarning = 30 * time.Minute
-	maxCeilingWarning     = 24 * time.Hour
+	maxCeilingWarning     = platform.MaxCeilingWarning
 )
 
 // platformNameShape is how an inventory writes a platform, as the policy
@@ -907,6 +910,9 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			return Config{}, err
 		}
 	}
+	if c.DecisionLog, err = decisionLog(f.DecisionLog, time.Now()); err != nil {
+		return Config{}, err
+	}
 	if c.InventoryLimits, err = inventoryLimits(f.InventoryOpts); err != nil {
 		return Config{}, err
 	}
@@ -930,15 +936,8 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		c.Session.StalenessCeiling = *sc
 		c.StalenessOff = *sc == 0
 	}
-	if c.Session.CeilingWarning < 0 || c.Session.CeilingWarning > maxCeilingWarning {
-		return Config{}, fmt.Errorf("config: session.ceiling_warning is %s: set 0s to turn the warning off, or up to %s",
-			c.Session.CeilingWarning, maxCeilingWarning)
-	}
-	for i, p := range c.Session.CeilingWarningPlatforms {
-		if !platformNameShape.MatchString(p) {
-			return Config{}, fmt.Errorf("config: session.ceiling_warning_platforms[%d] is %q: a platform name is lowercase "+
-				"letters, digits and underscores, beginning with a letter", i, p)
-		}
+	if err := checkSessionWarning(c.Session.CeilingWarning, c.Session.CeilingWarningPlatforms); err != nil {
+		return Config{}, err
 	}
 	if err := checkPositive(c); err != nil {
 		return Config{}, err
@@ -1499,6 +1498,7 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"keys:", len(f.Keys) > 0, "device keys are the policy file's keys: block"},
 		{"key_secret_refs", f.KeySecretRefs != nil, "port49-broker reads key names, never a key's secret"},
 		{"accounting", f.Accounting != (AccountingConfig{}), "accounting is port49d's"},
+		{"decision_log", f.DecisionLog != nil, "port49-broker never logs a username as it was typed"},
 		{"limits", f.Limits != (limitsYAML{}), "TACACS+ limits are port49d's"},
 		{"receipt_idle_ttl", f.ReceiptIdleTTL != 0, "receipts are port49d's"},
 		{"receipt_max_age", f.ReceiptMaxAge != 0, "receipts are port49d's"},
@@ -1610,6 +1610,39 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 		return secretref.Allowance{}, fmt.Errorf("config: key_secret_refs: %w", err)
 	}
 	return allow, nil
+}
+
+// SessionWarningOf reads session.ceiling_warning and
+// session.ceiling_warning_platforms from a port49d.yaml's bytes, with Load's
+// default and checks and no secret read: what `port49 policy test --config`
+// adds to the size of a login reply.
+func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err error) {
+	var f fileConfig
+	if err := decodeFile(raw, &f); err != nil {
+		return 0, nil, fmt.Errorf("config: %w", err)
+	}
+	within = defaultCeilingWarning
+	if f.Session.CeilingWarning != nil {
+		within = *f.Session.CeilingWarning
+	}
+	if err := checkSessionWarning(within, f.Session.CeilingWarningPlatforms); err != nil {
+		return 0, nil, err
+	}
+	return within, f.Session.CeilingWarningPlatforms, nil
+}
+
+func checkSessionWarning(within time.Duration, platforms []string) error {
+	if within < 0 || within > maxCeilingWarning {
+		return fmt.Errorf("config: session.ceiling_warning is %s: set 0s to turn the warning off, or up to %s",
+			within, maxCeilingWarning)
+	}
+	for i, p := range platforms {
+		if !platformNameShape.MatchString(p) {
+			return fmt.Errorf("config: session.ceiling_warning_platforms[%d] is %q: a platform name is lowercase "+
+				"letters, digits and underscores, beginning with a letter", i, p)
+		}
+	}
+	return nil
 }
 
 // checkService is inventory.service checked as Load checks it. Every path is

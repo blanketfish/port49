@@ -22,7 +22,7 @@ import (
 // limited (tests/lab/sot/limits, L99), so that sottest's replay, which is a model, can't drift from them.
 
 // recordedStacks is the stacks that have a recording.
-var recordedStacks = []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"}
+var recordedStacks = []string{"netbox-4", "nautobot-2", "nautobot-3"}
 
 // recordedAnswer is one answer in limits.json or wrong-token.json. An answer that was the same as with every permission
 // holds no body.
@@ -199,40 +199,33 @@ func TestTheRecordedPermissions(t *testing.T) {
 		err          string // in the error, or nothingHidden
 		said         string
 	}{
-		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: primary, devices: 3},
-		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: tagged, devices: 2},
-		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: Mapping{Map: map[string]string{"platform": "platform.slug",
+		{stacks: "netbox-4", name: "every permission", m: primary, devices: 3},
+		{stacks: "netbox-4", name: "every permission", m: tagged, devices: 2},
+		{stacks: "netbox-4", name: "every permission", m: Mapping{Map: map[string]string{"platform": "platform.slug",
 			"tenant": "tenant.slug"}, Addresses: Addresses{AllInterfaces: true}}, devices: 3},
 		{stacks: "nautobot-2 nautobot-3", name: "every permission", m: Mapping{Map: map[string]string{"platform": "platform.name",
 			"tenant": "tenant.name"}, Addresses: Addresses{AllInterfaces: true}}, devices: 7},
-		{stacks: "netbox-3.7 netbox-4", name: "every permission", m: interfaces, devices: 3},
-		{stacks: "netbox-3.7 netbox-4", name: "every permission, again", m: primary, devices: 3},
-		{stacks: "netbox-3.7 netbox-4", name: "without dcim.interface", m: primary, devices: 3},
-		{stacks: "netbox-3.7 netbox-4", name: "without dcim.interface", m: interfaces, err: "the interfaces of leaf-01 and maybe others"},
-		{stacks: "netbox-3.7 netbox-4", name: "dcim.interface limited to nothing", m: interfaces, err: "the interfaces of leaf-01 and maybe others"},
-		{stacks: "netbox-3.7 netbox-4", name: "dcim.interface limited to Management1", m: interfaces, devices: 3},
-		{stacks: "netbox-3.7 netbox-4", name: "without ipam.ipaddress", m: primary, err: "the primary IPv4 address of 1 device (leaf-01); the primary IPv6 address of 1 device (leaf-01)"},
-		{stacks: "netbox-3.7 netbox-4", name: "without ipam.ipaddress", m: interfaces, err: "the token can't see the interface addresses"},
-		{stacks: "netbox-3.7 netbox-4", name: "ipam.ipaddress limited to nothing", m: primary, err: "the primary IPv4 address of 1 device (leaf-01)"},
-		{stacks: "netbox-3.7 netbox-4", name: "ipam.ipaddress limited to nothing", m: interfaces, devices: 3, said: "no device has any interface addresses"},
-		{stacks: "netbox-3.7 netbox-4", name: "ipam.ipaddress limited to IPv4", m: primary, err: "can't see the primary IPv6 address of 1 device (leaf-01)"},
-		{stacks: "netbox-3.7 netbox-4", name: "dcim.platform limited to eos", m: primary, err: "the platform of 1 device (leaf-02)"},
+		{stacks: "netbox-4", name: "every permission", m: interfaces, devices: 3},
+		{stacks: "netbox-4", name: "every permission, again", m: primary, devices: 3},
+		{stacks: "netbox-4", name: "without dcim.interface", m: primary, devices: 3},
+		{stacks: "netbox-4", name: "without dcim.interface", m: interfaces, err: "the interfaces of leaf-01 and maybe others"},
+		{stacks: "netbox-4", name: "dcim.interface limited to nothing", m: interfaces, err: "the interfaces of leaf-01 and maybe others"},
+		{stacks: "netbox-4", name: "dcim.interface limited to Management1", m: interfaces, devices: 3},
+		{stacks: "netbox-4", name: "without ipam.ipaddress", m: primary, err: "the primary IPv4 address of 1 device (leaf-01); the primary IPv6 address of 1 device (leaf-01)"},
+		{stacks: "netbox-4", name: "without ipam.ipaddress", m: interfaces, err: "the token can't see the interface addresses"},
+		{stacks: "netbox-4", name: "ipam.ipaddress limited to nothing", m: primary, err: "the primary IPv4 address of 1 device (leaf-01)"},
+		{stacks: "netbox-4", name: "ipam.ipaddress limited to nothing", m: interfaces, devices: 3, said: "no device has any interface addresses"},
+		{stacks: "netbox-4", name: "ipam.ipaddress limited to IPv4", m: primary, err: "can't see the primary IPv6 address of 1 device (leaf-01)"},
+		{stacks: "netbox-4", name: "dcim.platform limited to eos", m: primary, err: "the platform of 1 device (leaf-02)"},
 		{stacks: "netbox-4", name: "extras.tag limited to edge", m: tagged, err: `the tag "port49" of 2 devices (leaf-01 and 1 more)`},
-		{stacks: "netbox-3.7", name: "extras.tag limited to edge", m: tagged, devices: 2}, // 3.7 doesn't hide a tag
-		{stacks: "netbox-3.7 netbox-4", name: "dcim.device limited to leaf-01", m: primary, devices: 1},
-		{stacks: "netbox-3.7 netbox-4", name: "without dcim.devicerole and dcim.site", m: primary, hidden: []string{"role", "site"},
+		{stacks: "netbox-4", name: "dcim.device limited to leaf-01", m: primary, devices: 1},
+		{stacks: "netbox-4", name: "without dcim.devicerole and dcim.site", m: primary, hidden: []string{"role", "site"},
 			err: "the role of leaf-01 and maybe others; the site of leaf-01 and maybe others"},
-		{stacks: "netbox-3.7 netbox-4", name: "without dcim.devicerole and dcim.platform", m: primary, hidden: []string{"role", "platform"},
+		{stacks: "netbox-4", name: "without dcim.devicerole and dcim.platform", m: primary, hidden: []string{"role", "platform"},
 			err: "the role of leaf-01 and maybe others; the platform of 2 devices (leaf-01, leaf-02)"},
-		{stacks: "netbox-3.7 netbox-4", name: "dcim.device alone", m: primary, hidden: []string{"role", "site", "platform", "primary_ip4", "primary_ip6"},
+		{stacks: "netbox-4", name: "dcim.device alone", m: primary, hidden: []string{"role", "site", "platform", "primary_ip4", "primary_ip6"},
 			err: "; the platform of 2 devices (leaf-01, leaf-02); the primary IPv4 address of 1 device (leaf-01)"},
-		{stacks: "netbox-3.7 netbox-4", name: "no permission", m: primary, err: "its user lacks view permission on dcim.device"},
-
-		// 1.6 hides nothing, so nothing is checked and nothing fails.
-		{stacks: "nautobot-1.6", name: "every permission", m: primary, devices: 4},
-		{stacks: "nautobot-1.6", name: "without ipam.ipaddress", m: interfaces, devices: 4},
-		{stacks: "nautobot-1.6", name: "dcim.device alone", m: primary, devices: 4},
-		{stacks: "nautobot-1.6", name: "no permission", m: primary, err: "its user lacks view permission on dcim.device"},
+		{stacks: "netbox-4", name: "no permission", m: primary, err: "its user lacks view permission on dcim.device"},
 
 		{stacks: "nautobot-2 nautobot-3", name: "every permission", m: primary, devices: 7},
 		{stacks: "nautobot-2 nautobot-3", name: "every permission", m: tagged, devices: 2},
@@ -285,7 +278,7 @@ func TestTheRecordedPermissions(t *testing.T) {
 func TestTheRecordedDeviceByID(t *testing.T) {
 	for _, stack := range recordedStacks {
 		cases := recordedCases(t, stack)
-		for name, hidden := range map[string]bool{"every permission": false, "without ipam.ipaddress": stack != "nautobot-1.6"} {
+		for name, hidden := range map[string]bool{"every permission": false, "without ipam.ipaddress": true} {
 			i := slices.IndexFunc(cases, func(r recordedCase) bool { return r.Case == name })
 			base, ca := recordedServer(t, stack, cases[0], cases[i], nil)
 			product := strings.SplitN(stack, "-", 2)[0]
@@ -293,8 +286,7 @@ func TestTheRecordedDeviceByID(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p := profiles[map[string]string{"netbox-3.7": NetBox37, "netbox-4": NetBox4, "nautobot-1.6": Nautobot16,
-				"nautobot-2": Nautobot2, "nautobot-3": Nautobot2}[stack]]
+			p := profiles[map[string]string{"netbox-4": NetBox4, "nautobot-2": Nautobot2, "nautobot-3": Nautobot2}[stack]]
 			raw, err := c.graphqlDevice(t.Context(), p, basic(p), "1")
 			if a, _ := primary(raw); err != nil || raw["name"] != "leaf-01" || (a == "") != hidden {
 				t.Errorf("%s, %s: %v, %v", stack, name, raw["name"], err)
@@ -331,9 +323,6 @@ func TestTheRecordedWrongTokens(t *testing.T) {
 func TestTheReplayCountsAsRecorded(t *testing.T) {
 	never := []string{"tenant", "edge", "interfaces", "__n=", "platform=null", "primary_ip4=null", "primary_ip6=null"}
 	for _, stack := range recordedStacks {
-		if stack == "nautobot-1.6" {
-			continue // the connector counts nothing there
-		}
 		every := recordedCases(t, stack)[0]
 		n, none := 3, map[int][]string{2: {"primary_ip4"}, 3: {"primary_ip4", "platform", "tags"}}
 		if strings.HasPrefix(stack, "nautobot") {

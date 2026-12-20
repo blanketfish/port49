@@ -380,6 +380,16 @@ func (e *l73Env) invalidScreen(name, out string) {
 	}
 }
 
+// screenTail is the last words of a device's screen for a failure message: keys hidden, secrets masked, on one line, at most 400
+// characters.
+func (e *l73Env) screenTail(out string) string {
+	t := oneLine(l73MaskAll(l73MaskKeyWords(l73LogScreen(hideKeys(out))), e.invalidSecrets()...))
+	if len(t) > 400 {
+		t = "..." + t[len(t)-400:]
+	}
+	return t
+}
+
 // invalidSecrets is allSecrets for a diagnostic: a failure to list them
 // masks fewer values and never ends the run.
 func (e *l73Env) invalidSecrets() []string {
@@ -1520,7 +1530,7 @@ func (e *l73Env) requestEOS() ([]byte, string) {
 	csrPEM, err := l73PEMBlock(screen, "CERTIFICATE REQUEST")
 	if err != nil {
 		e.invalidScreen("enrol", screen)
-		e.t.Fatalf("INVALID: the device's certificate request: %v", err)
+		e.t.Fatalf("INVALID: the device's certificate request: %v; the device's last words: %s", err, e.screenTail(screen))
 	}
 	return csrPEM, csrCmd
 }
@@ -1598,7 +1608,7 @@ func (e *l73Env) requestCisco() ([]byte, string) {
 		screen = out
 		if err != nil {
 			e.invalidScreen("enrol", out)
-			return fmt.Errorf("INVALID: %q: %s", enroll.Cmd, oneLine(err.Error()))
+			return fmt.Errorf("INVALID: %q: %s; the device's last words: %s", enroll.Cmd, oneLine(err.Error()), e.screenTail(out))
 		}
 		return nil
 	})

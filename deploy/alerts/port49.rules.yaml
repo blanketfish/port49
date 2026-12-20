@@ -283,6 +283,13 @@ groups:
         annotations:
           summary: "port49d has closed its TACACS+ listeners because its session store, or the updates from it, stopped answering. Devices try their next TACACS+ server, then their local accounts. Run `port49d store-status` and bring etcd back. port49d opens its listeners again by itself, so a restart does not help."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_health_failures_close"
+      - alert: port49_store_refuses_writes
+        expr: "port49_store_writable == 0"
+        for: 30s
+        labels: {severity: page}
+        annotations:
+          summary: "etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write: give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_refuses_writes"
       - alert: port49_store_health_check_failing
         expr: "increase(port49_store_health_checks_total{outcome=\"fail\"}[10m]) > 60"
         labels: {severity: ticket}

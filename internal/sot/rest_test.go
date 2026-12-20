@@ -15,7 +15,7 @@ import (
 // L30: next is absolute and followed to null returns every device once, on
 // every release; Nautobot 2.x and 3.x are read at ?depth=1.
 func TestEveryStackListsOverRESTToANullNext(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2", "nautobot-3"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2", "nautobot-3"} {
 		s, c, p := replay(t, stack, 120)
 		devs, rebuilt, err := c.restDevices(context.Background(), p, 50)
 		if err != nil || len(devs) != 120 || rebuilt {
