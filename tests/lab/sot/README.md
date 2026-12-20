@@ -14,8 +14,12 @@ plan 6a Task 2), and how their device lists page, with Nautobot 3.x's answers to
 | `l32/<stack>/` | L32: `connector.json`, what `next` named through each of the three proxies and what the connector as built read through each |
 | `run.sh` | records one stack end to end: credentials, up, wait, record, `down -v` |
 | `../cmd/sot-record/` | the recorder: seeds leaf-01, reads it over REST and GraphQL, round-trips a webhook; with `-devices`, bulk-creates more, follows the REST list's `next` to its end, reads one page through the proxy, and lists over GraphQL |
-| `fixtures/<stack>[-legacy]/` | L27: the recorded exchanges, one JSON file per read |
+| `fixtures/<stack>/` | L27: the recorded exchanges, one JSON file per read |
 | `l30/<stack>/` | L30: every L27 file, plus `seed-bulk.json`, `rest-pages.json`, `rest-page-proxied.json`, `graphql-list.json` |
+
+port49 supports NetBox 4.x and Nautobot 2.x and 3.x, and `run.sh` starts only those. The directories and compose files
+named `netbox-3.7` and `nautobot-1.6` are the record of what L27, L30, L32, L33 and L99 measured. The result notes point
+to them, so they stay as they are.
 
 ## Running
 
@@ -23,22 +27,17 @@ From the repository root, as a user in the docker group (or under `sg docker -c 
 at a time:
 
 ```bash
-tests/lab/sot/run.sh netbox-3.7
-tests/lab/sot/run.sh netbox-3.7 legacy    # fresh stack, -prefer-legacy, fixtures/netbox-3.7-legacy
 tests/lab/sot/run.sh netbox-4
-tests/lab/sot/run.sh nautobot-1.6
-tests/lab/sot/run.sh nautobot-1.6 legacy
 tests/lab/sot/run.sh nautobot-2
-tests/lab/sot/run.sh netbox-3.7 l30       # L30: 120 devices, pages of 50, the proxy; l30/netbox-3.7
-tests/lab/sot/run.sh netbox-4 l30
-tests/lab/sot/run.sh nautobot-1.6 l30     # adds -prefer-legacy: 1.6 took only the legacy spelling (L27)
+tests/lab/sot/run.sh netbox-4 l30         # L30: 120 devices, pages of 50, the proxy; l30/netbox-4
 tests/lab/sot/run.sh nautobot-2 l30
 tests/lab/sot/run.sh nautobot-3 l30       # also every L27 file for Nautobot 3.x
 tests/lab/sot/run.sh netbox-4 l32         # L32: the connector as built through both TLS proxies; l32/netbox-4
 tests/lab/sot/run.sh netbox-4 l33         # L33: webhook deliveries to port49-inventory; l33/netbox-4
 tests/lab/sot/run.sh netbox-4 e2e         # a device admitted end to end from the stack (with the vEOS topology)
-tests/lab/sot/run.sh netbox-3.7 fields    # L99: see "The fields session"; fields/netbox-3.7
-tests/lab/sot/run.sh netbox-3.7 limits    # L99: see "The limits session"; limits/netbox-3.7
+tests/lab/sot/run.sh netbox-4 fields      # L99: see "The fields session"; fields/netbox-4
+tests/lab/sot/run.sh netbox-4 limits      # L99: see "The limits session"; limits/netbox-4
+tests/lab/sot/run.sh netbox-4 places      # see "The places session"; places/netbox-4
 make lab-unit                              # the notes still name every recorded version and directory
 ```
 
@@ -60,9 +59,7 @@ machines, and which permissions its token needs. One command for each release. E
 recording and no container, so you can stop after any of them:
 
 ```bash
-tests/lab/sot/run.sh netbox-3.7 fields
 tests/lab/sot/run.sh netbox-4 fields
-tests/lab/sot/run.sh nautobot-1.6 fields
 tests/lab/sot/run.sh nautobot-2 fields
 tests/lab/sot/run.sh nautobot-3 fields
 ```
@@ -83,13 +80,11 @@ both were deleted.
 
 ## The limits session
 
-A shorter follow-up to the fields session, for the same five releases. It records how a forbidden
+A shorter follow-up to the fields session, for the same releases. It records how a forbidden
 object looks next to one that isn't there:
 
 ```bash
-tests/lab/sot/run.sh netbox-3.7 limits
 tests/lab/sot/run.sh netbox-4 limits
-tests/lab/sot/run.sh nautobot-1.6 limits
 tests/lab/sot/run.sh nautobot-2 limits
 tests/lab/sot/run.sh nautobot-3 limits
 ```
@@ -107,6 +102,28 @@ status 0 and `no answer`. Any other request without an answer ends the run, and 
 
 The exit codes are the same too, and the recordings of the fields session are not touched.
 
+## The places session
+
+It records what the connector needs before it can read NetBox's regions and site groups (#154), and what each release
+answers when it is asked for one virtual machine by its id. One command for each release:
+
+```bash
+tests/lab/sot/run.sh netbox-4 places
+tests/lab/sot/run.sh nautobot-2 places
+tests/lab/sot/run.sh nautobot-3 places
+```
+
+| file in `places/<stack>/` | what |
+|---|---|
+| `seed.json` | the objects: those of the fields session without the 120 virtual machines. On NetBox also regions `emea` > `netherlands` > `amsterdam` and site groups `production` > `edge` > `edge-small`, a site in each region and its group with a device and a virtual machine, and a cluster that belongs to `emea` with a virtual machine in it (3.7 has no such clusters and ignores the region). `apac` and the group `test` hold a second region and group with the slugs `amsterdam` and `edge-small`, if the release takes them. `site-region-only` is in a region and in no group. `dc1`, with leaf-01 and fw-01, is in neither |
+| `graphql.json` | every GraphQL query as the superuser and its answer. A query with a field the release refuses is asked again without it. 3.7 refuses a cluster's `scope` |
+| `counts.json` | NetBox only: how many sites, devices and virtual machines REST counts in a region or group, or in none, as the superuser |
+| `places.json` | every read with a token that can't write: with every view permission, with each change to them, and with none. `vm_by_id` and `vm_gone_by_id` ask GraphQL for one virtual machine and for one that isn't there. The changes hide the virtual machine itself or one thing it names, and on NetBox also some or all regions and site groups. An answer that is the same as with every permission is marked so, without its body. `count <path>` asks REST how many virtual machines have a field empty, and on NetBox how many sites, devices and virtual machines have no region or group |
+| `changes.json` | NetBox only: what the superuser reads after `amsterdam` is renamed, then deleted, and after `emea` is deleted, and the same for the site groups. The cluster in `emea` may keep it from being deleted, so `emea` is deleted once more without the cluster: 404 means that the first delete worked |
+| `look-at.json` | as in the fields session |
+
+The exit codes are the same as in the fields session, and no other recording is touched.
+
 ## Credentials
 
 `run.sh` generates every value fresh per run into a 0600 env file outside the repository and never
@@ -115,11 +132,11 @@ prints one. No compose file holds a value: each reads `${L27_…:?}` and fails w
 | variable | used by | value |
 |---|---|---|
 | `L27_DB_PASSWORD`, `L27_SECRET_KEY`, `L27_ADMIN_PASSWORD` | every stack | random `[A-Za-z0-9]`, 24/60/24 characters |
-| `L27_TOKEN` | the recorder; NetBox 3.7 and both Nautobots' superuser token | 40 hex, sent as `Authorization: Token <L27_TOKEN>` |
+| `L27_TOKEN` | the recorder; both Nautobots' superuser token | 40 hex, sent as `Authorization: Token <L27_TOKEN>` |
 | `L27_API_KEY`, `L27_API_TOKEN`, `L27_TOKEN_PEPPER` | NetBox 4 only (netbox-docker 5.1.1 provisions a v2 token, and only with a pepper) | 12, 40 and 60 random `[A-Za-z0-9]` |
 | `L27_TOKEN` (NetBox 4) | the recorder, with `-auth-scheme Bearer` | `nbt_<L27_API_KEY>.<L27_API_TOKEN>`, sent as `Authorization: Bearer <L27_TOKEN>` |
 | `L27_WEBHOOK_SECRET` | the recorder's webhook | `l27-lab-webhook-secret`: **public, lab only**, never use it anywhere else. It is fixed so 6b's verifier can be tested against the recorded `X-Hook-Signature`. |
-| `L99_VIEW_TOKEN` (Nautobot, `fields` and `limits` only) | the view-only user | 40 hex, handed to Nautobot's shell on standard input. On NetBox the recorder asks the API for this token and keeps it in memory alone, as it does the user's password |
+| `L99_VIEW_TOKEN` (Nautobot, `fields`, `limits` and `places` only) | the view-only user | 40 hex, handed to Nautobot's shell on standard input. On NetBox the recorder asks the API for this token and keeps it in memory alone, as it does the user's password |
 
 Set `L27_ENV_DIR=<dir>` to keep the env file after the run, for a count-only audit that no value
 reached a committed file:
@@ -140,7 +157,6 @@ or webhook delivery echoes (including a token the product issues during the run)
 |---|---|
 | `netbox-4` | `-auth-scheme Bearer -probe-v1-token` (also issues a v1 token over the API and tries it: `auth-v1.json`) |
 | `nautobot-2`, `nautobot-3` | `-depth1-read` (also reads the device with `?depth=1`: `rest-device-depth1.json`) |
-| `… legacy` | `-prefer-legacy` |
-| `… l30` | `-devices 120 -page-limit 50 -proxy http://127.0.0.1:<port+1000>`, and `--profile l30` to compose; `nautobot-1.6 l30` adds `-prefer-legacy` |
-| `… l32`, `… l33`, `… e2e` | `-devices 120 -page-limit 50`, output to `tests/lab/logs/<mode>-<stack>-seed/`, and `--profile l32` to compose; `nautobot-1.6` adds `-prefer-legacy` |
-| `… fields` | `-fields` alone, output to `tests/lab/logs/fields-<stack>/` until the run succeeds; `nautobot-1.6` adds `-prefer-legacy` |
+| `… l30` | `-devices 120 -page-limit 50 -proxy http://127.0.0.1:<port+1000>`, and `--profile l30` to compose |
+| `… l32`, `… l33`, `… e2e` | `-devices 120 -page-limit 50`, output to `tests/lab/logs/<mode>-<stack>-seed/`, and `--profile l32` to compose |
+| `… fields`, `… limits`, `… places` | `-fields`, `-limits` or `-places` alone, output to `tests/lab/logs/<mode>-<stack>/` until the run succeeds |

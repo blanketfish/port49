@@ -77,7 +77,7 @@ func readFields(t *testing.T, stack string) *recordedFields {
 				}
 			case file == "graphql.json" && strings.HasPrefix(s.Step, "virtual_machines_") && !strings.HasPrefix(s.Step, "virtual_machines_2"):
 				for _, l := range b.Data {
-					f.vms = l[:min(len(l), 50)] // NetBox 3.7 gives all in one answer
+					f.vms = l[:min(len(l), 50)]
 				}
 			case s.Step == "rest_vms_0":
 				f.restVMs = b.Results
@@ -261,8 +261,7 @@ func siteMap(typeName string) Mapping {
 
 // The tenant of a device, on every release and over both APIs.
 func TestTheTenantIsRead(t *testing.T) {
-	for stack, path := range map[string]string{"netbox-3.7": "tenant.slug", "netbox-4": "tenant.slug", "nautobot-1.6": "tenant.slug",
-		"nautobot-2": "tenant.name", "nautobot-3": "tenant.name"} {
+	for stack, path := range map[string]string{"netbox-4": "tenant.slug", "nautobot-2": "tenant.name", "nautobot-3": "tenant.name"} {
 		platform := "platform.slug"
 		if path == "tenant.name" {
 			platform = "platform.name"
@@ -429,7 +428,7 @@ func TestLocationsInACircleEndTheSearch(t *testing.T) {
 
 // A key no device has is a mistake in map; one that is empty everywhere isn't.
 func TestAMisspelledCustomFieldIsSaid(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
 		f := readFields(t, stack)
 		platform := "platform.slug"
 		if stack == "nautobot-2" {

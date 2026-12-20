@@ -491,6 +491,15 @@ func Validate(name string, d Dialect) error {
 			return fmt.Errorf("%s[%d]: match is an RE2 pattern over a configuration line, and says what the line costs",
 				field("config_checks"), i)
 		}
+		if c.UnlessPresent != "" {
+			if strings.Contains(c.UnlessPresent, Redacted) {
+				return pastedBack(fmt.Sprintf("%s[%d].unless_present", field("config_checks"), i))
+			}
+			if _, err := regexp.Compile(c.UnlessPresent); err != nil {
+				return fmt.Errorf("%s[%d]: unless_present is an RE2 pattern over a configuration line: the match is a "+
+					"finding only if no line matches it", field("config_checks"), i)
+			}
+		}
 	}
 	if err := validateProjection(field, d); err != nil {
 		return err

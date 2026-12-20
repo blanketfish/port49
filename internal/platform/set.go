@@ -13,7 +13,7 @@ import (
 
 // DefaultSet is the newest set this build ships: what `port49 platform`
 // shows and exports unless asked for another.
-const DefaultSet = "1.3.0"
+const DefaultSet = "1.4.0"
 
 // UnpinnedSet is the set a policy that pins none renders with, and it never
 // moves: 1.0.0 is the first set, so a policy written before pinning existed
@@ -132,6 +132,9 @@ func parseVersion(v string) ([]int, bool) {
 	}
 	return out, len(out) > 0
 }
+
+// NewerSet is whether the version to is later than from.
+func NewerSet(from, to string) bool { return compareVersions(from, to) < 0 }
 
 func compareVersions(a, b string) int {
 	x, _ := parseVersion(a)

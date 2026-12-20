@@ -293,6 +293,12 @@ func (d Dialect) ExpandBits(bits []string) []string {
 type ConfigCheck struct {
 	Match string `yaml:"match" json:"match"`
 	Says  string `yaml:"says" json:"says"`
+	// UnlessPresent, when set, makes the check a finding only where no line of
+	// the configuration matches it: the matching line is a problem only when
+	// another line is missing (set 1.4.0: a console enable list ending in
+	// local, with no enable password). The line it names is matched and never
+	// printed, since it may be a password's.
+	UnlessPresent string `yaml:"unless_present,omitempty" json:"unless_present,omitempty"`
 }
 
 // builtin is the default set's adapters, platforms/<DefaultSet>/*.yaml, where
@@ -327,6 +333,9 @@ var generics = map[string]Dialect{
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
 	// 1.3.0 changes no generic value: deny_reach_bits is juniper_junos's.
 	"1.3.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
+	// 1.4.0 changes no generic value: the wider enable check and unless_present are arista_eos's and cisco_iosxe's.
+	"1.4.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
 }
 

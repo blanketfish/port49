@@ -118,6 +118,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
+| `port49_decision_log_unknown_usernames_shown` | gauge |  | 1 while port49d writes usernames it does not know to the decision log, because decision_log.show_unknown_usernames_until is set. A password typed as a username is then readable there. |  |
 | `port49_decision_log_write_failures_total` | counter |  | Failed writes to the decision log. An accounting record is written again until it succeeds, and each failed try counts. | [port49_decision_log_write_failures](alerts.md#port49_decision_log_write_failures) |
 
 ## decisions
@@ -306,6 +307,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | `port49_store_member_suspect_total` | counter |  | Times port49 stopped using one etcd member for a while because a call to it timed out. It climbs while a member is paused or unreachable. |  |
 | `port49_store_operations_total` | counter | `op`, `outcome` | Store operations, by operation and outcome. |  |
 | `port49_store_restore_detected_timestamp_seconds` | gauge |  | The Unix time this port49d last found that its session store had been restored from a snapshot. 0 if never. It can tell because the store's revision, or the record port49 keeps in meta/witness, went backwards. | [port49_store_restore_detected](alerts.md#port49_store_restore_detected) |
+| `port49_store_writable` | gauge |  | 1 while the session store takes port49d's writes, as far as port49d knows. 0 when etcd answers reads and refuses or does not finish writes: it is full, reports corruption, port49d's role may not write, or writes hang. port49d then closes every listener, so devices use their local login. It stays 0 until the listeners open again. | [port49_store_refuses_writes](alerts.md#port49_store_refuses_writes) |
 
 ## tls
 

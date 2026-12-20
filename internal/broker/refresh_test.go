@@ -2022,6 +2022,49 @@ func TestAPastGraceMembershipStillKeysAnIdentityContext(t *testing.T) {
 	}
 }
 
+// A person the directory refused has no username and no groups, so a grant that
+// came through a group is not seen: the record says identity_unmapped, never
+// that a grant is missing, whether or not a subject names them itself (spec
+// §5.7's refresh table). With the directory's answer standing, a grant really
+// withdrawn is still no_grants_matched.
+func TestARefusedPersonsContextIsRecordedIdentityUnmapped(t *testing.T) {
+	// alice's own subject selects arista_eos; her group's, every device.
+	own := strings.Replace(identityPolicy, "{subject: alice_id, scope: all_devices,", "{subject: alice_id, scope: eos,", 1)
+	withdrawn := strings.Replace(own,
+		"  - {subject: ops, scope: all_devices, roles: [ro], max_privilege: readonly}\n", "", 1)
+	if own == identityPolicy || withdrawn == own {
+		t.Fatal("the policy edits changed nothing")
+	}
+	for _, tc := range []struct {
+		name, policy, reload string
+		refused              bool
+		reason               string
+	}{
+		{"a subject of their own with no grant there", own, own, true, "identity_unmapped"},
+		{"a group alone", groupPolicy, groupPolicy, true, "identity_unmapped"},
+		{"not refused, the grant withdrawn", own, withdrawn, false, "no_grants_matched"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := answerFor(corpAlice, "alice")
+			f, r := groupFixture(t, map[string]directory.Answer{corpAlice: a}, nil)
+			f.reloadDir(t, tc.policy)
+			f.memberContext(t, a, "nx1", f.now.Add(-time.Hour))
+			held := a
+			if tc.refused {
+				held.Username, held.GroupDNs, held.GroupNames = "", nil, nil
+			}
+			f.holdMembership(t, r, held, f.now, tc.refused)
+			f.log.Reset()
+			rep, err := f.b.Refresh(context.Background(), f.reloadDir(t, tc.reload))
+			recs := eventsOf(f.records(t), "refresh")
+			if err != nil || rep.Revoked != 1 || f.context(t, "nx1", "alice").RevokedAt.IsZero() ||
+				len(recs) != 1 || recs[0]["reason"] != tc.reason {
+				t.Fatalf("%+v %v: %v, want %s", rep, err, recs, tc.reason)
+			}
+		})
+	}
+}
+
 // A store failing mid-pass is a failed pass, not the directory's silence:
 // a deadline from the store must not count the principal unverified and let
 // the pass end complete.

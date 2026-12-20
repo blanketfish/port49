@@ -18,8 +18,8 @@ func TestTheAdaptersReadTheLabConfigs(t *testing.T) {
 		checks         []int
 		says           string
 	}{
-		{"arista_eos", "eos-startup.cfg", []LocalAccount{{"breakglass", 16}}, []int{24}, "enable falls back to a local secret"},
-		{"cisco_iosxe", "iosxe-startup.cfg", []LocalAccount{{"breakglass", 50}}, []int{91}, "enable falls back to a local secret"},
+		{"arista_eos", "eos-startup.cfg", []LocalAccount{{"breakglass", 16}}, []int{24}, "the enable list ends in a method that is not port49's"},
+		{"cisco_iosxe", "iosxe-startup.cfg", []LocalAccount{{"breakglass", 50}}, []int{91}, "the enable list ends in a method that is not port49's"},
 		{"cisco_nxos", "nxos-startup.cfg", []LocalAccount{{"breakglass", 34}}, nil, ""},
 		{"juniper_junos", "vjunos-startup.conf", []LocalAccount{{"remote", 52}, {"breakglass", 56}}, []int{32},
 			"falls through to the local password"},
@@ -158,7 +158,7 @@ func TestTheSetsConfigIsTheFloor(t *testing.T) {
 	if !reflect.DeepEqual(got.LocalAccounts, []string{`^username\s+(\S+)`, `^user (\S+)`}) {
 		t.Errorf("local_accounts %q", got.LocalAccounts)
 	}
-	if !reflect.DeepEqual(ConfigFloor(ref, ref), ref) || !reflect.DeepEqual(ref, shipped["arista_eos"]) {
+	if !reflect.DeepEqual(ConfigFloor(ref, ref), ref) || !reflect.DeepEqual(ref, shipped140["arista_eos"]) {
 		t.Fatal("the floor under the set's own adapter is that adapter, and it shares nothing")
 	}
 }
@@ -199,5 +199,37 @@ func TestABlocksConfigCheckIsRedacted(t *testing.T) {
 	if got := RedactConfigCheck(AllRedactions(), ConfigCheck{Match: `^snmp-server community Hunter2$`, Says: "x"}); got.Match !=
 		`^snmp-server community «redacted»$` {
 		t.Fatalf("%q", got.Match)
+	}
+}
+
+// A shipped method-list check echoes its line with the method words showing: only the exact words enable, line, local,
+// none, group, tacacs+, radius and, right after group, port49. Every other word stays redacted, compared whole, and a
+// line that is not an `aaa authentication enable|login default|console` list is redacted as RedactConfigLine does.
+func TestEchoConfigLineShowsOnlyMethodWords(t *testing.T) {
+	rules := AllRedactions()
+	r := Redacted
+	for _, tc := range []struct{ line, want string }{
+		{"aaa authentication enable console local", "aaa authentication enable console local"},
+		{"aaa authentication enable default group port49 local", "aaa authentication enable default group port49 local"},
+		{"aaa authentication enable default group tacacs+ none", "aaa authentication enable default group tacacs+ none"},
+		{"aaa authentication login console local none", "aaa authentication login console local none"},
+		{"aaa  authentication   enable console   line", "aaa authentication enable console line"},
+		// A group other than port49 and a word that only begins like a method keep their redaction.
+		{"aaa authentication enable console group corpgroup local", "aaa authentication enable console group " + r + " local"},
+		{"aaa authentication enable console group port49 local-x", "aaa authentication enable console group port49 " + r},
+		{"aaa authentication enable console local port49", "aaa authentication enable console local " + r},
+		{"aaa authentication enable console localx", "aaa authentication enable console " + r},
+		{"aaa authentication enable console group group", "aaa authentication enable console group " + r},
+		// IOS XE names its login lists: CONSOLE shows, any other name is redacted, and the methods still show.
+		{"aaa authentication login CONSOLE local none", "aaa authentication login CONSOLE local none"},
+		{"aaa authentication login mylist local none", "aaa authentication login " + r + " local none"},
+		// Not a method list of these two kinds: the line redacts as it always did.
+		{"aaa authentication enable foo local", RedactConfigLine(rules, "aaa authentication enable foo local")},
+		{"aaa authentication dot1x default local", RedactConfigLine(rules, "aaa authentication dot1x default local")},
+		{"aaa authentication enable console", RedactConfigLine(rules, "aaa authentication enable console")},
+	} {
+		if got := EchoConfigLine(rules, tc.line); got != tc.want {
+			t.Errorf("%q:\n got %q\nwant %q", tc.line, got, tc.want)
+		}
 	}
 }

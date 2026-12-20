@@ -89,6 +89,8 @@ Put them under `PORT49_COMPOSE_LOCAL`, in the layout `compose-pki` writes: `etcd
    example policy's `secret_ref` points at. Use a new name for each version and never overwrite one that is in
    use.
 
+Run these commands from `deploy/compose/`. git ignores `local/` there, and nowhere else:
+
 ```sh
 docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
   key sealing --dir /s --daemon-user 0 --broker-user 0
@@ -125,6 +127,13 @@ example sets `certificate_status.disabled`, which a deployment must not. Then pi
     `PORT49_SITE` in the broker service's `environment:`. See
     [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/) and
     [The directory](https://blanketfish.github.io/port49/latest/admin/directory/).
+
+In `config/port49d.yaml`, name your devices' break-glass account, so that its logins are readable in the
+[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
+
+```yaml
+decision_log: {local_usernames: [breakglass]}
+```
 
 !!! info "etcd's disk"
     etcd needs sustained WAL fsync p99 under 10 ms. See

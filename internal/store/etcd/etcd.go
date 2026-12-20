@@ -95,6 +95,9 @@ type Store struct {
 	// reads its grants, and refuses "" unless the store is in the clear.
 	user  string
 	clear bool // dialed with no TLS: tests only, and etcd's auth cannot know it
+	// writeRefused is where the clients Open dialed tell a write etcd refused
+	// (OnWriteRefused); nil on a store built on a caller's clients.
+	writeRefused *atomic.Pointer[func(error)]
 	// importHook, set by a test, is called with 0 after an Import's read and
 	// before its first write, then after each committed chunk that leaves
 	// more to write; an error stops the import there.
@@ -115,6 +118,12 @@ var ErrRefused = store.ErrRefused
 // store.ErrUnavailable.
 var ErrNoSpace = errors.New("etcd: space quota exceeded (alarm NOSPACE)")
 
+// ErrCorrupt is etcd refusing a write because a member reported corruption
+// (alarm CORRUPT): every write is refused until the member is repaired and the
+// alarm disarmed, while reads are still answered. It travels with
+// store.ErrUnavailable, as ErrNoSpace does.
+var ErrCorrupt = errors.New("etcd: corruption reported (alarm CORRUPT)")
+
 // ErrTooLarge is a request etcd will not take for its size (its
 // --max-request-bytes, 1.5 MiB by default, or gRPC's 2 MiB message
 // limit). It is a fault in the request, not in the store: never
@@ -130,11 +139,12 @@ var ErrTooLarge = errors.New("etcd: request too large")
 // configuration clientv3 refuses outright.
 func Open(c Config) (*Store, error) {
 	c = c.withDefaults()
-	tok, err := dial(c)
+	refused := new(atomic.Pointer[func(error)])
+	tok, err := dial(c, refused)
 	if err != nil {
 		return nil, err
 	}
-	ctxCli, err := dial(c)
+	ctxCli, err := dial(c, refused)
 	if err != nil {
 		tok.Close()
 		return nil, err
@@ -142,6 +152,7 @@ func Open(c Config) (*Store, error) {
 	s := newStore(tok, ctxCli, c)
 	s.owned = []*clientv3.Client{tok, ctxCli}
 	s.user = userOf(c.TLS)
+	s.writeRefused = refused
 	return s, nil
 }
 
@@ -164,7 +175,9 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
-func dial(c Config) (*clientv3.Client, error) {
+// dial is one client on c. refused is where its calls tell a refused write
+// (tellRefusedWrites); nil tells nothing.
+func dial(c Config, refused *atomic.Pointer[func(error)]) (*clientv3.Client, error) {
 	if len(c.Endpoints) == 0 {
 		return nil, errors.New("etcd: no endpoints")
 	}
@@ -174,7 +187,7 @@ func dial(c Config) (*clientv3.Client, error) {
 		Logger:               zap.NewNop(),
 		DialKeepAliveTime:    10 * time.Second,
 		DialKeepAliveTimeout: 2 * time.Second,
-		DialOptions:          append([]grpc.DialOption{grpc.WithChainUnaryInterceptor(hedgeReads, fastFails(c.FastFail))}, hedgeDialOptions...),
+		DialOptions:          append([]grpc.DialOption{grpc.WithChainUnaryInterceptor(tellRefusedWrites(refused), hedgeReads, fastFails(c.FastFail))}, hedgeDialOptions...),
 		// Not RejectOldCluster: its version check asks every endpoint under
 		// DialTimeout and fails New when any one is down, quorum or not. New
 		// then never waits, and Ping's WithRequireLeader says an outage.
@@ -283,6 +296,8 @@ func unavailable(err error) error {
 		return fmt.Errorf("%w: %v", ErrRefused, err)
 	case errors.Is(err, rpctypes.ErrNoSpace), errors.Is(err, rpctypes.ErrGRPCNoSpace):
 		return fmt.Errorf("%w: %w: %v", store.ErrUnavailable, ErrNoSpace, err)
+	case errors.Is(err, rpctypes.ErrCorrupt), errors.Is(err, rpctypes.ErrGRPCCorrupt):
+		return fmt.Errorf("%w: %w: %v", store.ErrUnavailable, ErrCorrupt, err)
 	case errors.Is(err, rpctypes.ErrRequestTooLarge), status.Code(err) == codes.ResourceExhausted:
 		return fmt.Errorf("%w: %v", ErrTooLarge, err)
 	}

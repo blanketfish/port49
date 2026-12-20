@@ -52,17 +52,17 @@ from the tooling it already runs:
 
 | Path | What the agent sees | Where the code is |
 |---|---|---|
-| `port49 ssh:` | `port49 ssh: <device>: deny <reason>: <detail>` on standard error | in the line |
+| `port49 ssh:` | `port49 ssh: <device>: <sentence> (<reason>)` on standard error | the last word of the line, in brackets |
 | `port49 workload token:` | `port49 workload token: <device>: deny <reason>: <detail>` on standard error | in the line |
-| The Python library | a `Denied` whose message is `port49: <device>: deny <reason>: <detail>` | `.reason` and `.code` |
-| The Ansible lookup | the failed task's error, `port49: <device>: deny <reason>: <detail>` | the message, by ansible-core version (below) |
+| The Python library | a `Denied` whose message is `port49: <device>: <sentence> (<reason>)` | `.reason` and `.code`; match on those, not on the message |
+| The Ansible lookup | the failed task's error, `port49: <device>: <sentence> (<reason>)` | the message, by ansible-core version (below) |
 
 The exit codes are in [Client commands](../reference/client-commands.md).
 
 - **A line starting `port49 ssh:` means the agent ran a person's path** (rule 1): stop, and tell a human.
 - **On ansible-core 2.16 to 2.18 the code is in the warning.** Those versions censor the message of a failed
   `no_log` task and show only `censored`. The lookup also raises the same message as a `[WARNING]` line
-  beside it: read the code there. On 2.19 and later, the task's error holds it.
+  beside it: read the code there. The warning can wrap over several lines; the code is at its end. On 2.19 and later, the task's error holds it.
 - **A second factor is `per_login_mfa_required`**, and the Python `MFARequired` message advises a person's
   `port49 ssh <device>`. **`port49 ssh` is a person's path (rule 1).
   An agent runs neither it nor `port49 token`.** It stops and asks a human
@@ -97,7 +97,7 @@ The human who administers the policy writes this. The subject lists the agent's 
 username, and the grant ties it to the `dc_fabric` scope with the read-only role.
 
 ```yaml
-platform_set: 1.3.0
+platform_set: 1.4.0
 
 keys:
   core:
@@ -155,7 +155,7 @@ agent's context, so the role also denies each of them.
 `deny no_permit_dominates_deny`, because an interactive SSH session on `arista_eos` sends the command with
 its words spelled out, so `sh run` reaches port49 as `show running-config`
 ([L21-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md);
-`expands_abbreviations: true` in `platforms/1.3.0/arista_eos.yaml`). EOS ships no policy class for
+`expands_abbreviations: true` in `platforms/1.4.0/arista_eos.yaml`). EOS ships no policy class for
 configuration views, so the denies name the commands. Before you grant another platform, add its
 equivalents from its [device page](../admin/devices/index.md).
 
@@ -185,7 +185,7 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
 ```text
-platform_set: 1.3.0
+platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 PASS agent_readonly on leaf1: "show version" -> permit permit_dominates
 PASS agent_readonly on leaf1: "configure terminal" -> deny no_rule_matched

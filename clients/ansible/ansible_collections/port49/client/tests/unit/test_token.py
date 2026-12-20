@@ -161,6 +161,20 @@ class Plugin(PluginCase):
             self.lookup(["denied"])
         self.assertNotIn("[no_grants_matched]", str(cm.exception))  # already named: not repeated
 
+    def test_a_refusal_says_the_sentence_with_the_code_last(self):
+        # The library's sentence, as `port49 token` says it; the code is its last word, and in the warning too.
+        from port49._refusals import SAYS
+        want = f"port49: denied: {SAYS['no_grants_matched']} (no_grants_matched)"
+        with self.assertRaises(AnsibleError) as cm:
+            self.lookup(["denied"])
+        self.assertEqual(str(cm.exception), want)
+        self.assertEqual(WARNINGS, [want])
+        del WARNINGS[:]
+        with self.assertRaises(AnsibleError) as cm:  # a workload run's refused device says it too
+            self.lookup(["leaf2"], broker="https://b", broker_ca="/ca", cert="/c", key="/k")
+        self.assertEqual(str(cm.exception), f"port49: leaf2: {SAYS['no_grants_matched']} (no_grants_matched)")
+        self.assertNotIn("LOGINTOKEN", str(cm.exception))
+
     def test_a_second_factor_names_no_token_printing_command(self):  # #55
         with self.assertRaises(AnsibleError) as cm:
             self.lookup(["mfa"])

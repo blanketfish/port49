@@ -185,3 +185,14 @@ func TestUniquenessSearchThatMissesTheEntryItselfFailsClosed(t *testing.T) {
 		t.Fatalf("attributes: %v", f)
 	}
 }
+
+// A person's entry with no username, or an empty one, is refused, so no member
+// without one reaches a mint (a workload's: TestAMappedWorkloadsEntryNeedsAUniqueUsernameWhateverItsSubjectDeclares).
+func TestAnEntryWithNoUsernameIsUnmapped(t *testing.T) {
+	for name, vs := range map[string][]string{"none": nil, "empty": {""}} {
+		e := entry(alice, map[string][]string{"userPrincipalName": {"alice@corp.example.com"}, "sAMAccountName": vs})
+		if id, err := adCfg().identityOf(e); !errors.Is(err, ErrUnmapped) {
+			t.Errorf("%s: %+v %v, want ErrUnmapped", name, id, err)
+		}
+	}
+}

@@ -63,10 +63,22 @@ const (
 	// neither asks port49 about a command nor has them projected into its
 	// session reply: they decide nothing there (spec §9, "CI").
 	FindingUnenforcedRules = "unenforced_rules"
+	// FindingDenyNotSent is a role's deny that does nothing on Junos, because
+	// the policy's platform set sends the devices no rules. port49d says it
+	// at a start and a reload as well (spec §12).
+	FindingDenyNotSent = "deny_not_sent"
 	// FindingPinAbsent is a scope pinning a name the inventory lacks: it
 	// selects nothing there. A warning, not a failure, since a device may be
 	// pinned before it is onboarded (spec §10).
 	FindingPinAbsent = "pin_absent"
+	// FindingScopeValueAbsent is a scope matching a value of another attribute
+	// that no device in the inventory has. A warning, since a site may be
+	// written down before its devices arrive (spec §12).
+	FindingScopeValueAbsent = "scope_value_absent"
+	// FindingJunosLoginsRefused is a platform of the policy's own that looks
+	// like Junos and accepts no login Junos asks for. A warning, since a
+	// device can be told to ask for another service (spec §12).
+	FindingJunosLoginsRefused = "junos_logins_refused"
 	// FindingWorkloadNoUsername is a subject of spiffe:// identities alone with
 	// no username:. The offline tools accept it, not knowing whether the
 	// deployment maps workloads to directory entries; a broker without that
@@ -226,15 +238,8 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			}
 		}
 	}
-	for name, s := range p.scopes {
-		for _, pin := range s.Match["name"].Equal {
-			if !slices.ContainsFunc(p.env.Devices, func(d admission.Device) bool { return d.Name == pin }) {
-				add(FindingPinAbsent, "scope %q pins %q, which is not in the inventory, so it selects nothing there: "+
-					"a warning, not a failure, since a device may be pinned before it is onboarded; if the name is a "+
-					"typo, a deny the scope carries never applies (spec §10)", name, pin)
-			}
-		}
-	}
+	out = append(out, p.AbsentScopeValues(false)...)
+	out = append(out, p.JunosLoginsRefused()...)
 	for _, f := range p.indistinctCeilings() {
 		add(FindingCeilingIndistinct, "%s", f)
 	}
@@ -249,6 +254,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	out = append(out, p.redundantOverrides()...)
 	out = append(out, p.Projections(now)...)
 	out = append(out, p.UnenforcedRules(now)...)
+	out = append(out, p.DeniesNotSent(now)...)
 	out = append(out, p.intersections(now)...)
 	if len(p.tests) == 0 {
 		add(FindingNoTests, "the policy has no tests: nothing in it acknowledges a shadowed deny, an expansion or "+
@@ -954,12 +960,25 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 		says = fmt.Sprintf("; %s is at least %d bytes, plus the %s port49d fills in at login", what, n,
 			strings.Join(unknown, " and "))
 	}
+	// port49d adds the session warning to some logins (SessionWarning).
+	most, bound := n, "up to"
+	if len(unknown) > 0 {
+		bound = "at least" // the names come on top
+	}
+	switch extra, known := p.sessionWarningBytes(d.Platform, res.SessionAge); {
+	case known && extra > 0:
+		most += extra
+		says += fmt.Sprintf(", and %s %d with the session warning", bound, most)
+	case !known && n <= 255 && n+extra > 255:
+		says += fmt.Sprintf(", and %s %d with the session warning, if your port49d.yaml sends it to this platform: "+
+			"pass --config to check", bound, n+extra)
+	}
 	shared := p.sharesDevice(sub, d, now)
 	if shared {
 		says += "; someone who also matches another subject gets another reply, which can be longer"
 	}
 	switch {
-	case n > 255 || len(unknown) > 0:
+	case most > 255 || len(unknown) > 0:
 		says += ReplySizeWarning
 	case shared:
 		says += ": see " + replySizePage
@@ -1093,7 +1112,8 @@ func ProjectionRefusals(findings []Finding) int {
 // devices, which it writes after. Every rule and value it quotes is
 // redacted (spec §5.8; plan 5b pre-flight M9). The refusal's own text quotes
 // only rules the secret check passed: a composition with a rule redaction
-// would hide is refused as secret_rule, whose text names only the role, and
+// would hide is refused as secret_rule, whose text names the role and a
+// keyword of port49's own list, never the rule, and
 // it quotes each value another rule hides redacted (projection.Input.Hidden).
 // The class line's regex writes a word re-cased or escaped, which no writer
 // recognizes, so one that carries such a value prints redacted whole
@@ -1110,6 +1130,14 @@ func refusedMessage(pr projection.Result, patterns []platform.Redaction, secrets
 	}
 	msg := fmt.Sprintf(" gets the fail-closed reply (%s): %s; it is told %s, and every other subject on those "+
 		"devices keeps its reply (spec §13 decision 26)", pr.FailClosed, r.Why, told)
+	if pr.FailClosed == projection.FailSecretRule {
+		can := "can run nothing there"
+		if len(allows) > 0 {
+			can = "can run only " + strings.Join(redacted(patterns, allows), "; ") + " there"
+		}
+		return FindingProjectionRefused, fmt.Sprintf(" %s (%s): %s. Every other subject on those devices keeps its reply",
+			can, pr.FailClosed, r.Why)
+	}
 	if pr.FailClosed != projection.FailOverflow {
 		return FindingProjectionRefused, msg
 	}

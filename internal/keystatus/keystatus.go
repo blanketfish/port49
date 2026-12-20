@@ -26,6 +26,9 @@ import (
 type Device struct {
 	Name, KeyRef string
 	Addresses    []netip.Addr
+	// Refused is why port49d refuses the device or has it in quarantine, "" for
+	// one it serves. No login works there, so the report asks for none.
+	Refused string
 }
 
 // Version is one key version, as port49d.yaml declares it at the report's
@@ -80,23 +83,33 @@ type Report struct {
 	// a key since.
 	Unclear []Unclear
 	// Marks is what the inventory says of a device in Rows: that it does not
-	// hold it, or has it on TLS.
+	// hold it, has it on TLS, or that port49d refuses it.
 	Marks map[string]string
 	// Old is each device known to be on a version that is not current, but for
-	// those the inventory has on TLS, which OldTLS counts.
+	// those the inventory has on TLS, which OldTLS counts, and those port49d
+	// refuses, which need that fixed before a new key helps.
 	Old    []string
 	OldTLS int
 	// Unnamed is whether a version that is not current counts as in use by a
 	// device the log doesn't identify, where no login settles it.
 	Unnamed bool
+	// Refused is the inventory devices port49d refuses, one for each reason.
+	Refused []Refusal
 	// Warnings is what the caller could not read of the logs, a sentence or
 	// two each, for Write to print.
 	Warnings []string
 }
 
+// Refusal is the devices port49d refuses for one reason. A name is followed by
+// neverSeen where the log shows no key that the device used.
+type Refusal struct {
+	Why     string
+	Devices []string
+}
+
 // LogIn is each device whose key version the log does not settle, once and in
 // order: one never seen in it, and one that an unclear record may be from. A
-// login to each settles it.
+// login to each settles it. One that port49d refuses is not among them.
 func (r Report) LogIn() []string {
 	var all []string
 	for _, d := range r.Unseen {
@@ -129,6 +142,11 @@ const (
 // setToTLS marks a device whose transport in the inventory is tls.
 const setToTLS = "set to TLS in the inventory"
 
+// byPort49d marks a device that port49d refuses.
+const byPort49d = "refused by port49d"
+
+const neverSeen = " (never seen in the log)"
+
 type latest struct {
 	ref     string
 	version int
@@ -153,6 +171,10 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 	for _, d := range opt.TLS {
 		known = append(known, logdevice.Device{Name: d.Name, Addresses: d.Addresses})
 		tls[d.Name] = true
+	}
+	refused := map[string]bool{}
+	for _, d := range slices.Concat(devices, opt.TLS) {
+		refused[d.Name] = d.Refused != ""
 	}
 	finder := logdevice.New(known, recs)
 	last := map[string]latest{}
@@ -289,23 +311,31 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 		case !held[name] && !strings.Contains(name, platform.Redacted):
 			rep.Marks[name] = "not in the inventory"
 		}
+		if refused[name] {
+			rep.Marks[name] = strings.TrimPrefix(rep.Marks[name]+", "+byPort49d, ", ")
+		}
 		l := last[name]
 		switch {
 		case rep.Rows[rows[verKey{l.ref, l.version}]].State == "current":
 		case onTLS:
 			oldTLS.add(name)
+		case refused[name]: // Refused says what it needs first
 		default:
 			rep.Old = append(rep.Old, name)
 		}
 	}
 	maybe := map[string]bool{}
 	records, logins := map[string]*names{}, map[string]*names{} // by reason
-	say := func(why, record string, login []string) {
+	// say is why a record is unclear, and which of login settle it: one that
+	// port49d refuses can't. Whether any is left is the answer.
+	say := func(why, record string, login []string) bool {
+		login = slices.DeleteFunc(slices.Clone(login), func(n string) bool { return refused[n] })
 		if records[why] == nil {
 			records[why], logins[why] = &names{}, &names{}
 		}
 		records[why].add(record)
 		logins[why].add(login...)
+		return len(login) > 0
 	}
 	// renamed is each of devices that may have sent a record of at under a name
 	// it has no more: one the inventory changed after it and that has used no key
@@ -365,8 +395,9 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			// No login is asked of a device on TLS, but it may be the sender.
 			if len(login.list) > 0 || unknown && (len(devices) == 0 || len(renamed(opt.TLS, u.at)) > 0) {
 				use(k.logged, latest{k.ref, k.version, u.at})
-				say(identified, k.logged, login.list)
-				rep.Unnamed = rep.Unnamed || len(login.list) == 0
+				if !say(identified, k.logged, login.list) {
+					rep.Unnamed = true
+				}
 			}
 			continue // each device it may be from has used a key since
 		}
@@ -386,10 +417,27 @@ func Infer(recs []decision.Record, devices []Device, keys []Key, opt Options) Re
 			rep.Unclear = append(rep.Unclear, Unclear{why, records[why].list, logins[why].list})
 		}
 	}
+	refusals := map[string][]string{}
 	for _, d := range devices {
-		if _, ok := last[d.Name]; !ok && !maybe[d.Name] {
+		_, seen := last[d.Name]
+		unseen := !seen && !maybe[d.Name]
+		switch {
+		case d.Refused != "" && unseen:
+			refusals[d.Refused] = append(refusals[d.Refused], d.Name+neverSeen)
+		case d.Refused != "":
+			refusals[d.Refused] = append(refusals[d.Refused], d.Name)
+		case unseen:
 			rep.Unseen = append(rep.Unseen, d)
 		}
+	}
+	for _, d := range opt.TLS { // one on TLS uses no key, so the log never shows one
+		if d.Refused != "" {
+			refusals[d.Refused] = append(refusals[d.Refused], d.Name)
+		}
+	}
+	for _, why := range slices.Sorted(maps.Keys(refusals)) {
+		slices.Sort(refusals[why])
+		rep.Refused = append(rep.Refused, Refusal{why, refusals[why]})
 	}
 	sort.Slice(rep.Unseen, func(i, j int) bool { return rep.Unseen[i].Name < rep.Unseen[j].Name })
 	for _, s := range srcs {
@@ -478,6 +526,13 @@ func (r Report) Write(w io.Writer, now time.Time) {
 			names[i] = d.Name
 		}
 		fmt.Fprintf(w, "never seen in the log: %s\n", strings.Join(names, ", "))
+	}
+	if len(r.Refused) > 0 {
+		fmt.Fprintf(w, "%s, so a login through port49 can't work there:\n", byPort49d)
+		for _, f := range r.Refused {
+			fmt.Fprintf(w, "  %s: %s\n", strings.Join(f.Devices, ", "), f.Why)
+		}
+		fmt.Fprintln(w, "  Fix that first, then run this again. Don't retire a key that one of them may still have.")
 	}
 	for _, u := range r.Unclear {
 		fmt.Fprintf(w, "%s: %s\n  The log hides a part of the name there, so the key version used counts as in use.", u.Why,

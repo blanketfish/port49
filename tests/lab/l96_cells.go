@@ -43,9 +43,17 @@ type l96Obs struct {
 	LevelAfter  int      // show privilege after a raised enable; 0 when not read
 	Records     []string // port49's "verdict reason" for each record the cell caused, in order
 	Missing     string   // a condition the harness already knows, "" otherwise
+	// NoSecret (L97, IOS XE) is set when the device's running config showed no enable secret just before the cell.
+	NoSecret bool
 	// ConsoleLocal is set when the console login went to a local list (IOS XE's `login authentication CONSOLE`)
 	// and no enable was typed, so port49 was never asked and its log has nothing to show.
 	ConsoleLocal bool
+	// RoutedBefore and RoutedAfter (L97) are set when an SSH login of a port49 user, made just before and just after a
+	// local console cell in up or error, drew port49's record of the answer for that state: the router was using port49.
+	RoutedBefore, RoutedAfter bool
+	// CommandsRefused is set (L97) when a session opened, its level could not be read and the bytes it sent back held
+	// the device's refusal words: the session is there and every command is refused.
+	CommandsRefused bool
 }
 
 // l96Control is one run of the positive control (cells p1 and p2).
@@ -243,7 +251,7 @@ func l96UndoPlain(id string) []string {
 	case "EL":
 		return []string{"no aaa authentication login console", "no aaa authentication enable console"}
 	}
-	return nil
+	return l97UndoPlain(id)
 }
 
 // l96UndoWithFallback pushes a candidate's undo. If the device's parser refuses the `local` forms it tries the
@@ -343,7 +351,7 @@ func l96LastPrompt(node, transcript string) string {
 	// The prompt ends the line and starts it or follows a space. (The L3 note shows port49's message and the prompt
 	// on one line, but that is the note's own flattening, l3_test.go oneLine; the device prints them apart. The
 	// looser match is harmless.) Another node's name must not match.
-	re := regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
+	re := regexp.MustCompile(`(?:^|\s|RP/\d+/[A-Za-z0-9]+/CPU\d+:)` + regexp.QuoteMeta(node) + `(?:\([^)]*\))?([>#])$`)
 	l := l96LastLine(transcript)
 	if m := re.FindStringSubmatch(l); m != nil {
 		return m[1]
@@ -390,8 +398,14 @@ func l96ConsoleLoginResult(node, tail string) string {
 	switch l96EndKind(node, tail) {
 	case ">", "#":
 		return "session"
+	case "return":
+		// IOS XE refuses an authorization with its own words and then resets the line: "... con0 is now available",
+		// "Press RETURN to get started". Both the words and the reset are needed; a reset alone is not a refusal.
+		if l97RefusalWords(tail) && strings.Contains(tail, "is now available") {
+			return "refused"
+		}
 	case "login":
-		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Authorization denied", "Login incorrect", "Login invalid", "% Login invalid"} {
+		for _, w := range []string{"% Authentication failed", "% Authorization failed", "Authorization denied", "Login incorrect", "Login invalid", "% Login invalid", "port49: authentication failed", "port49: store unavailable"} {
 			if strings.Contains(tail, w) {
 				return "refused"
 			}
@@ -756,7 +770,7 @@ func l96CandidateLines(id string) (set, undo []string) {
 		}
 		return set, undo
 	}
-	return nil, nil
+	return l97CandidateLines(id) // L97's partial pastes and closers
 }
 
 func l96Verdict(rec string) (verdict, reason string) {
