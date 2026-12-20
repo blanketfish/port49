@@ -430,7 +430,8 @@ lab-l100-console-lines: build
 lab-l100-console-tls: build
 	PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleTLS$$' -count=1 -v -timeout 90m
 
-# L103: the shipped file with servers that never answer (addresses nothing has; no firewall rule, no timeout set). Two states,
+# L103: the shipped file with servers that never answer (containers that take a SYN and have no route back; no firewall rule on
+# the lab host, no timeout set). Two states,
 # one deploy each, run in turn: `both` (both servers silent: break-glass's login, three commands and configuration mode, timed)
 # and `first` (the first silent, port49d second: a port49 user's login and commands, timed, then break-glass, which must be
 # refused). The capture is counted by header for a packet from a silent address. About 20 minutes plus two boots.

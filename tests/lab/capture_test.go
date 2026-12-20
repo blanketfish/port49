@@ -55,7 +55,7 @@ func (l *lab) capture(t *testing.T, name string) func() {
 	// redacted copy written at the end of the run (writeEvidence) is committed,
 	// holds the same packets, and decodes under the same key.
 	l.evidencePath = filepath.Join("tests/lab/evidence", filepath.Base(abs))
-	return l.captureWith(t, abs, captureFilter())
+	return l.captureWith(t, abs, captureFilter()+l.capExtra)
 }
 
 // captureFilter is the capture's filter: port 300 too when the run is an RFC 9887 run. The run's enrolment comes after the capture

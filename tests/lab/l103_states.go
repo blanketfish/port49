@@ -12,14 +12,15 @@ import (
 
 // L103's two states (TestL103), on every platform the L88 plumbing loads the shipped file on. The file lists two servers:
 //
-//   - both: both are addresses nothing has. Break-glass logs in twice over SSH, runs three commands each time, and enters
+//   - both: both are silent. Break-glass logs in twice over SSH, runs three commands each time, and enters
 //     configuration mode once, each with its time.
-//   - first: the first is an address nothing has and the second is port49d. A port49 user logs in twice and runs three commands
+//   - first: the first is silent and the second is port49d. A port49 user logs in twice and runs three commands
 //     each time, which shows whether the device remembers the silent server or waits for it again; then break-glass once, which
 //     a healthy port49d in the list must refuse.
 //
-// Nothing is blocked or dropped by the lab, and no timeout or dead time is set: the file is as shipped. The run counts only if
-// the capture holds no packet from a silent address, counted by header only.
+// A silent server is a container that answers ARP and swallows the SYN (l103StartSilent). No firewall rule is changed on the lab
+// host, and no timeout or dead time is set: the file is as shipped. The run counts only if the capture holds the device's SYNs
+// to a silent address and no packet from one, counted by header only.
 const (
 	l103Both  = "both"
 	l103First = "first"
@@ -28,7 +29,7 @@ const (
 // l103Healthy is where port49d listens.
 var l103Healthy, _, _ = strings.Cut(tacacsAddr, ":")
 
-// l103ServersOf are the file's two servers in a state, in the file's order, and l103SilentOf those of them nothing has.
+// l103ServersOf are the file's two servers in a state, in the file's order, and l103SilentOf those of them that are silent.
 func l103ServersOf(state string) []string {
 	if state == l103First {
 		return []string{l103Silent[0], l103Healthy}
@@ -377,10 +378,17 @@ func (x *l103Run) run() (problems []string) {
 		e.n.fact(fmt.Sprintf("The capture holds %d packet(s) from %s: something answered there.", all.From, both))
 		problems = append(problems, fmt.Sprintf("INVALID: %d packet(s) in the capture came from %s", all.From, both))
 	default:
-		e.n.fact(fmt.Sprintf("The capture is `tcp port 49` on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s; the device sent %d packets there, %d of them SYNs (a packet seen on two interfaces counts twice).",
-			all.Total, both, all.RouterTo, all.RouterSYN))
+		var per []string
+		for _, a := range silent {
+			if n, err := l103Count(e.l.capAbs, p.addr, []string{a}, time.Time{}, time.Time{}); err == nil {
+				per = append(per, fmt.Sprintf("%d to %s", n.RouterSYN, a))
+			}
+		}
+		e.n.fact(fmt.Sprintf("The capture is `tcp port 49`, and ICMP from a silent address, on every interface of the lab host, %d packets. Counted by IP and TCP header only, no payload read: no packet came from %s, TCP or ICMP (ARP is not captured and does not count); the device sent %d packets there, %d of them SYNs: %s (a packet seen on two interfaces counts twice).",
+			all.Total, both, all.RouterTo, all.RouterSYN, strings.Join(per, ", ")))
 		if all.RouterSYN == 0 {
-			e.n.fact("No SYN of the device's to a silent address is in the capture. The address is in the device's own subnet, so it asks for it by ARP first, and with no answer to that it has nothing to send a SYN to. What was measured is a port49d machine that is gone from the device's own subnet. A machine behind another router, or behind a firewall that drops the packets, is not measured here: there the SYN leaves and gets no answer.")
+			unmeasured = "no SYN of the device's to a silent address is in the capture, so nothing shows that it asked one"
+			problems = append(problems, "INVALID: no SYN of the device's to "+both+" is in the capture")
 		}
 		for i := range x.sess {
 			if n, err := l103Count(e.l.capAbs, p.addr, silent, x.sess[i].At.Add(-time.Second), x.sess[i].End.Add(time.Second)); err == nil {
@@ -414,12 +422,12 @@ func (x *l103Run) run() (problems []string) {
 		e.n.cell(ids[i], verdict, e.n.redact(obs), e.n.redact(s.evidence()))
 	}
 
-	what := "both servers of the file are addresses nothing has: " + strings.Join(l103Silent, " and ")
+	what := "both servers of the file are silent: " + strings.Join(l103Silent, " and ")
 	if x.state == l103First {
-		what = "the file's first server is " + l103Silent[0] + ", an address nothing has, and its second is port49d (" + l103Healthy + "), healthy"
+		what = "the file's first server is " + l103Silent[0] + ", silent, and its second is port49d (" + l103Healthy + "), healthy"
 	}
-	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. Nothing was blocked or dropped by the lab. The cells are observed, not graded, except H3 (break-glass must be refused while a healthy port49d is in the list).")
+	e.n.factFirst("L103, state `" + x.state + "`: " + what + ". The shipped file is unchanged apart from the addresses: no timeout and no dead time was set. A silent address is held by a container on the lab network that answers ARP and nothing else: it has no route back, so a SYN gets no SYN-ACK, no RST and no ICMP. No firewall rule was changed on the lab host. The cells are observed, not graded, except H3 (break-glass must be refused while a healthy port49d is in the list).")
 	e.n.fact("Every login time is from the dial to the first prompt (or to the refusal), and every command's from the line typed to the prompt after its answer, both read every 250 ms. The first line of a session takes paging off and is timed like any other.")
-	e.n.fact("Not covered: the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
+	e.n.fact("Not covered: a server address that does not answer ARP either (a machine gone from the device's own subnet), the console, TLS, the two servers in the other order, a server that stops answering while a session is open, and SR Linux.")
 	return problems
 }

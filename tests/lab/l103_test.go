@@ -19,7 +19,7 @@ func l103Set(t *testing.T) {
 
 // TestL103Paste is the first paste on XRd when no port49d machine answers (spec section 15, L103): the shipped file onto a router
 // with no AAA, the pasting session after the commit, and break-glass over SSH and on the console. One deploy, one cell, about 15
-// minutes. It needs no sudo beyond the capture's and changes no firewall rule: the file's two servers are addresses nothing has.
+// minutes. It needs no sudo beyond the capture's and changes no firewall rule: the file's two servers are silent containers.
 // Run by the lab owner: make lab-l103-paste.
 func TestL103Paste(t *testing.T) {
 	l103Set(t)
@@ -36,6 +36,8 @@ func TestL103Paste(t *testing.T) {
 	labsMu.Unlock()
 	l.once.Do(func() {})
 	defer v.closePaste()
+	t.Cleanup(l103RemoveSilent)
+	l.capExtra = l103CaptureExtra(l103Silent)
 	stopCap := l.capture(t, "L103-paste-"+l.p.sel)
 	v.n.capture(l.evidencePath)
 	defer stopCap()
@@ -50,7 +52,7 @@ func TestL103Paste(t *testing.T) {
 
 // TestL103 is one state of L103 on one platform (spec section 15): the shipped file with both of its servers silent
 // (PORT49_L103_STATE=both), or with the first silent and port49d second (first). One deploy, about 10 minutes after the boot. It
-// needs no sudo beyond the capture's, changes no firewall rule and sets no timeout. Run by the lab owner, both states in turn:
+// needs no sudo beyond the capture's, changes no firewall rule on the lab host and sets no timeout. Run by the lab owner, both states in turn:
 // make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx.
 func TestL103(t *testing.T) {
 	state := os.Getenv("PORT49_L103_STATE")
@@ -73,6 +75,12 @@ func TestL103(t *testing.T) {
 	t.Run(p.name, func(t *testing.T) {
 		l := labFor(t, p)
 		l.guardClosed(t, "L103")
+		// The silent servers go up once the lab network is there and before the file is loaded, and go with the test.
+		t.Cleanup(l103RemoveSilent)
+		if err := l103StartSilent(l103SilentOf(state)); err != nil {
+			t.Fatalf("INVALID: %v", err)
+		}
+		l.capExtra = l103CaptureExtra(l103SilentOf(state))
 		l88RunAs(t, l, l88Variant{id: "L103", noteName: l103NoteName(p, state), noDebug: true, noFacts: true,
 			servers: l103ServersOf(state), clear: l103Clear, cells: func(e *l88Env) {
 				stopCap := e.l.capture(e.t, "L103-"+state)

@@ -111,8 +111,9 @@ func l103StateEnv(t *testing.T, sel, state string) (*l103Run, *l103Device) {
 		t.Fatalf("%v %v", rows, err)
 	}
 	p := rows[0]
+	l103NoDocker(t)
 	oldDial, oldWait, oldSettle, oldPrompt := l103Dial, l103Wait, l103Settle, l103PromptSettle
-	l103Dial = func(string) error { return syscall.EHOSTUNREACH }
+	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait, l103Settle, l103PromptSettle = 5*time.Second, 10*time.Millisecond, 10*time.Millisecond
 	t.Cleanup(func() { l103Dial, l103Wait, l103Settle, l103PromptSettle = oldDial, oldWait, oldSettle, oldPrompt })
 	l := &lab{p: p}
@@ -253,6 +254,14 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 			}
 		}
 	})
+	t.Run("no SYN of the device's to a silent address", func(t *testing.T) {
+		x, _ := l103StateEnv(t, "eos", l103First)
+		x.e.l.capAbs = l103Pcap(t, []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}})
+		problems := x.run()
+		if len(problems) == 0 || !strings.HasPrefix(problems[0], "INVALID: no SYN of the device's") || l103Cell(t, x, "H1").verdict != "NOT MEASURED" {
+			t.Fatalf("problems: %v, H1 %+v", problems, l103Cell(t, x, "H1"))
+		}
+	})
 	t.Run("port49 recorded a session", func(t *testing.T) {
 		x, d := l103StateEnv(t, "iosxe", l103Both)
 		d.refuseBreakglass = true // the fake records the refusal, as a port49d that was asked would
@@ -265,7 +274,7 @@ func TestL103WhatUnmeasuresAState(t *testing.T) {
 		x, _ := l103StateEnv(t, "xrd261", l103Both)
 		x.e.l.capAbs = filepath.Join(t.TempDir(), "later.pcap")
 		x.flush = func() { // the packet is stamped while the sessions ran
-			raw := l103PcapAt(t, time.Now().Add(-time.Second), []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}})
+			raw := l103PcapAt(t, time.Now().Add(-time.Second), []l103Packet{{x.e.l.p.addr, l103Healthy, tcpSYN}, {x.e.l.p.addr, l103Silent[0], tcpSYN}})
 			if err := os.Rename(raw, x.e.l.capAbs); err != nil {
 				t.Fatal(err)
 			}

@@ -372,6 +372,7 @@ type lab struct {
 	// more, and presenting one would be measured as token_not_found.
 	seeds        map[string]labcreds.SeedToken
 	capAbs       string // absolute path of the raw capture, which is git-ignored
+	capExtra     string // added to the capture's filter (L103: ICMP from its silent addresses)
 	evidencePath string // repo-relative, committed, redacted: what a note points at
 }
 
@@ -1593,6 +1594,7 @@ func (l *lab) diagnose() {
 }
 
 func teardown() {
+	l103RemoveSilent() // before the topology: a container still on the lab network would keep the network from going
 	labsMu.Lock()
 	defer labsMu.Unlock()
 	for _, l := range labs {

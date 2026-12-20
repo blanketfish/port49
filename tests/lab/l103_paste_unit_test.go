@@ -22,14 +22,80 @@ import (
 func l103FakeEnv(t *testing.T) (*l100Env, *fakeXR) {
 	t.Helper()
 	l103Set(t)
+	l103NoDocker(t)
 	oldDial, oldWait := l103Dial, l103Wait
-	l103Dial = func(string) error { return syscall.EHOSTUNREACH }
+	l103Dial = func(string) error { return l103TimedOut }
 	l103Wait = 5 * time.Second
 	t.Cleanup(func() { l103Dial, l103Wait = oldDial, oldWait })
 	v, r := fakeXREnv(t)
 	withFakeConsole(t, v, r)
 	r.silent, r.silentWait = true, 300*time.Millisecond
 	return v, r
+}
+
+// l103TimedOut is how a connection to a silent address ends: no answer before the deadline.
+var l103TimedOut error = &net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}
+
+// l103NoDocker plays docker for a test: no container is ever started. It returns the argument lists docker was called with.
+func l103NoDocker(t *testing.T) *[][]string {
+	t.Helper()
+	var calls [][]string
+	old := l103Docker
+	l103Docker = func(args ...string) ([]byte, error) { calls = append(calls, args); return nil, nil }
+	t.Cleanup(func() { l103Docker = old; l103Mu.Lock(); l103Started = nil; l103Mu.Unlock() })
+	return &calls
+}
+
+// The silent server is one container per address, on the lab network at that address, from the lab's pinned image, with no route
+// back; a stale one of the same name is removed first, and the run removes only what it started, by name.
+func TestL103TheSilentContainersAreStartedAndRemovedByName(t *testing.T) {
+	calls := l103NoDocker(t)
+	if err := l103StartSilent(l103Silent); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 4 {
+		t.Fatalf("docker was called %d times, want a remove and a run per address: %v", len(*calls), *calls)
+	}
+	for i, a := range l103Silent {
+		name := "port49-l103-silent-" + string(rune('1'+i))
+		rm, run := strings.Join((*calls)[2*i], " "), strings.Join((*calls)[2*i+1], " ")
+		if rm != "rm -f "+name {
+			t.Errorf("before the start: %q", rm)
+		}
+		for _, want := range []string{"run -d --rm --name " + name + " ", "--network port49-lab --ip " + a + " ", "--cap-add NET_ADMIN", "@sha256:",
+			"ip route add blackhole 172.100.100.0/25; ip route add blackhole 172.100.100.128/25; sleep "} {
+			if !strings.Contains(run, want) {
+				t.Errorf("the run of %s lacks %q: %s", name, want, run)
+			}
+		}
+		if strings.Contains(run, "iptables") || strings.Contains(run, "--privileged") || strings.Contains(run, "--network host") {
+			t.Errorf("the run of %s reaches further than its own routes: %s", name, run)
+		}
+	}
+	*calls = nil
+	l103RemoveSilent()
+	l103RemoveSilent() // a second call removes nothing
+	if got := *calls; len(got) != 2 || strings.Join(got[0], " ") != "rm -f port49-l103-silent-1" || strings.Join(got[1], " ") != "rm -f port49-l103-silent-2" {
+		t.Errorf("the removal: %v", got)
+	}
+	if err := l103StartSilent([]string{"172.100.100.1"}); err == nil {
+		t.Error("a container was started at an address that is not a silent one")
+	}
+	// A container that does not start ends the start, and is still removed with the others.
+	*calls = nil
+	l103Docker = func(args ...string) ([]byte, error) {
+		*calls = append(*calls, args)
+		if args[0] == "run" {
+			return []byte("no such network"), errors.New("exit status 125")
+		}
+		return nil, nil
+	}
+	if err := l103StartSilent(l103Silent); err == nil || len(*calls) != 2 {
+		t.Errorf("a failed start went on: %v, %v", err, *calls)
+	}
+	if f := l103CaptureExtra(l103Silent[:1]); f != " or (icmp and (src host 172.100.100.253))" {
+		t.Errorf("the capture's extra filter: %q", f)
+	}
 }
 
 // l103Packet is one TCP packet of an Ethernet savefile.
@@ -138,7 +204,7 @@ func TestL103TheCellTimesBreakGlassOnAFakeXR(t *testing.T) {
 		t.Errorf("the harmless lines were not committed over SSH and on the console: %v", r.running)
 	}
 	wantFacts(t, o, "the commit of the file was accepted", "over SSH break-glass logged in after", "on the console break-glass: session",
-		"port49 recorded nothing from the router", "before the paste a connection from the lab host to 172.100.100.253 port 49",
+		"port49 recorded nothing from the router", "before the paste a connection from the lab host to 172.100.100.253 port 49: no answer within",
 		"after the cell a connection from the lab host to 172.100.100.254 port 49")
 	if ev := l100Evidence(*o); !strings.Contains(ev, "SSH: show version (`show version`)") || !strings.Contains(ev, "[took ") {
 		t.Errorf("the evidence does not show the times: %s", ev)
@@ -156,14 +222,14 @@ func slicesContain(lines []string, want string) bool {
 
 // An address something answers on is no silent server: the cell stops before it pastes anything.
 func TestL103AnAddressInUseStopsTheCellBeforeThePaste(t *testing.T) {
-	for name, dial := range map[string]error{"accepted": nil, "refused": syscall.ECONNREFUSED} {
+	for name, dial := range map[string]error{"accepted": nil, "refused": syscall.ECONNREFUSED, "no container": syscall.EHOSTUNREACH} {
 		t.Run(name, func(t *testing.T) {
 			v, r := l103FakeEnv(t)
 			l103Dial = func(addr string) error {
 				if addr == l103Silent[1] {
 					return dial
 				}
-				return syscall.EHOSTUNREACH
+				return l103TimedOut
 			}
 			v.cellSilent()
 			o := v.cell100("N")
@@ -186,8 +252,8 @@ func TestL103UnansweredReadsTheDialError(t *testing.T) {
 		want string
 		bad  bool
 	}{
-		{syscall.EHOSTUNREACH, "no route to host", false},
-		{&net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}, "no answer within", false},
+		{l103TimedOut, "no answer within", false},
+		{syscall.EHOSTUNREACH, "", true}, // no answer to ARP: the silent container is not there
 		{nil, "", true},
 		{syscall.ECONNREFUSED, "", true},
 		{errors.New("network is down"), "", true},
@@ -264,6 +330,11 @@ func TestL103NoPacketFromAServerAddressIsTheProof(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("the note lacks %q:\n%s", want, out)
 		}
+	}
+	// A capture with no SYN of the router's to a server address shows nothing: the cell does not count.
+	v.l.capAbs = l103Pcap(t, []l103Packet{{v.addr, "172.100.100.1", tcpSYN}})
+	if err := v.silentProof(); err == nil || v.cell100("N").Missing == "" {
+		t.Errorf("a capture with no SYN to a server address was taken as proof: %v", err)
 	}
 	// A capture that cannot be read is no proof.
 	v.l.capAbs = filepath.Join(t.TempDir(), "gone.pcap")
