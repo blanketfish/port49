@@ -208,6 +208,7 @@ var sharedTroubles = []trouble{
 	{what: "a broker that cannot write its state directory", anyOf: []string{"cannot be written by this process"}},
 	{what: "port49-inventory not ready",
 		anyOf: []string{"`port49-inventory healthcheck --ready` does not exit 0", "`port49-inventory` is not `healthy`", "-inventory-0` is not Ready"}},
+	{what: "a port49-inventory that cannot open its saved inventory", anyOf: []string{"can't open its saved inventory"}},
 	{what: "a failed backup, or that there is no backup job to fail",
 		anyOf: []string{"A backup timer's last run failed", "A backup Job failed", "ships no backup job"}},
 	{what: "how to see every problem at once", anyOf: []string{"check-config"},
