@@ -3735,12 +3735,12 @@ one your team already operates.</p>
 </tr>
 <tr>
 <td>Containers</td>
-<td><code>port49d</code>, <code>port49-broker</code> and a three-member etcd under Compose</td>
+<td><code>port49d</code>, <code>port49-broker</code> and a three-member etcd under Compose, and a second Compose file for the optional <code>port49-inventory</code></td>
 <td><a href="../containers/install/">Install with containers</a></td>
 </tr>
 <tr>
 <td>Helm</td>
-<td>two StatefulSets and a PVC per replica</td>
+<td>two StatefulSets and a PVC per replica, and a third StatefulSet for the optional <code>port49-inventory</code></td>
 <td><a href="../helm/install/">Install with Helm</a></td>
 </tr>
 </tbody>
@@ -3782,7 +3782,8 @@ one your team already operates.</p>
 </table>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The device's source address reaches <code>port49d</code> unrewritten. On Kubernetes that means
+<li>The device's source address reaches <code>port49d</code> unrewritten. With containers, a published port can change
+  it for a device on the same Docker host. On Kubernetes it means
   <code>externalTrafficPolicy: Local</code> on the <code>LoadBalancer</code> Service
   (<a href="../../reference/requirements/#device-source-address">requirements</a>).</li>
 <li>etcd has three members, at or above the version floor, on a disk that keeps up

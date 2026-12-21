@@ -904,10 +904,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-edit-the-policy-separately" class="md-nav__link">
+  <a href="#2-re-apply-the-roles-when-the-release-notes-say-so" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Edit the policy separately
+        2. Re-apply the roles when the release notes say so
       
     </span>
   </a>
@@ -915,10 +915,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-re-apply-the-roles-when-the-release-notes-say-so" class="md-nav__link">
+  <a href="#3-two-groups-of-servers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Re-apply the roles when the release notes say so
+        3. Two groups of servers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-change-the-policy-or-the-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Change the policy or the inventory
       
     </span>
   </a>
@@ -3757,10 +3768,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-edit-the-policy-separately" class="md-nav__link">
+  <a href="#2-re-apply-the-roles-when-the-release-notes-say-so" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Edit the policy separately
+        2. Re-apply the roles when the release notes say so
       
     </span>
   </a>
@@ -3768,10 +3779,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-re-apply-the-roles-when-the-release-notes-say-so" class="md-nav__link">
+  <a href="#3-two-groups-of-servers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Re-apply the roles when the release notes say so
+        3. Two groups of servers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-change-the-policy-or-the-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Change the policy or the inventory
       
     </span>
   </a>
@@ -3820,15 +3842,43 @@ docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">ex
 curl<span class="w"> </span><span class="m">127</span>.0.0.1:9049/readyz
 </code></pre></div>
 <p>Both containers are <code>healthy</code>, the version is the new one, and <code>/readyz</code> answers <code>200</code>.</p>
-<h2 id="2-edit-the-policy-separately">2. Edit the policy separately<a class="headerlink" href="#2-edit-the-policy-separately" title="Permanent link">&para;</a></h2>
-<p>Edit <code>config/policy.yaml</code> on the host, then run <code>docker compose up -d</code>. <code>setup</code> copies it over the
-volumes' copies at every <code>up</code>, and port49d reads it at <code>policy.watch_interval</code> with no restart. A policy
-edited inside a volume is reverted at the next <code>up</code>.</p>
-<h2 id="3-re-apply-the-roles-when-the-release-notes-say-so">3. Re-apply the roles when the release notes say so<a class="headerlink" href="#3-re-apply-the-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
+<p>The recreate closes the sessions in flight, and no login is answered on this host until port49d is
+<code>healthy</code> again. Devices that list a second port49d use it meanwhile.</p>
+<p>With <code>port49-inventory</code> (the <code>COMPOSE_FILE</code> line in <code>.env</code>), the same <code>up -d</code> recreates it too. Check it
+before the <code>up</code> and after it:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-inventory<span class="w"> </span>check-config<span class="w">      </span><span class="c1"># before: ends "the offline checks pass"</span>
+docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>--version<span class="w">     </span><span class="c1"># after: the new version</span>
+</code></pre></div>
+<h2 id="2-re-apply-the-roles-when-the-release-notes-say-so">2. Re-apply the roles when the release notes say so<a class="headerlink" href="#2-re-apply-the-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p><code>etcd-init</code> applies <code>port49d store-roles</code>' output once and finds auth enabled on every later <code>up</code>. When a
 release changes the roles, apply the new output by hand as etcd's root. port49d does not apply it for you.
 It refuses to start for some missing grants and names <code>port49d store-roles</code> in the line, but it does not
 check every grant.</p>
+<h2 id="3-two-groups-of-servers">3. Two groups of servers<a class="headerlink" href="#3-two-groups-of-servers" title="Permanent link">&para;</a></h2>
+<p>The stack is one host with its own etcd. Two groups of servers, for example a lab and production, are two
+hosts that each run the stack with their own secrets. They share nothing. Upgrade one host, check it, then
+the other.</p>
+<h2 id="4-change-the-policy-or-the-inventory">4. Change the policy or the inventory<a class="headerlink" href="#4-change-the-policy-or-the-inventory" title="Permanent link">&para;</a></h2>
+<p>Do this as a change of its own, not together with an upgrade. Edit <code>config/policy.yaml</code> or
+<code>config/inventory.yaml</code> on the host, then run:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</code></pre></div>
+<p><code>setup</code> copies the files over the volumes' copies at every <code>up</code>, and port49d and the broker read them
+again by themselves within seconds, with no restart. A file edited inside a volume is reverted at the next <code>up</code>. To see
+whether the policy is in force, look for its hash in the log:</p>
+<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>config/policy.yaml
+<span class="k">for</span><span class="w"> </span>svc<span class="w"> </span><span class="k">in</span><span class="w"> </span>port49d<span class="w"> </span>port49-broker<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span><span class="s2">"</span><span class="nv">$svc</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'policy (and inventory )?reload|is the policy in force again'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span>
+<span class="k">done</span>
+</code></pre></div>
+<p>It prints one line for each process. <code>reloaded</code>, <code>in force again</code> or <code>unchanged ... in force</code> with that hash
+means that it is. <code>refused</code> gives the reason. After a refusal,
+the policy before it stays in force, logins go on, and the alert
+<a href="https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused">port49_policy_file_refused</a>
+fires after 5 minutes. For an inventory, look for <code>inventory reload</code> instead. Fix the file and run <code>up -d</code>
+again. Don't restart port49d to push it through: at a start it doesn't compare the file with the one before,
+so it can lock out every device that the file leaves out.</p>
+<p>With <code>port49-inventory</code>, the inventory file is not used: change the device in NetBox or Nautobot.</p>
 
 
 

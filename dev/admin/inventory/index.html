@@ -4531,7 +4531,7 @@ Ed25519 key. port49d polls it (<a href="../../reference/config/port49d/#inventor
 <p><strong>On the service's host,</strong> run <a href="../../reference/commands/#port49-inventory-sync"><code>port49-inventory sync</code></a> as root:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync
 </code></pre></div>
-<p>With Helm, run <code>kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync</code>. Whoever may run <code>kubectl exec</code> in that pod can also allow held changes.</p>
+<p>With containers, run <code>docker compose exec port49-inventory port49-inventory sync</code>. With Helm, run <code>kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync</code>. Whoever may run <code>kubectl exec</code> in that pod can also allow held changes.</p>
 <p>The service's user can run it too, and nobody else. The log names the caller as <code>local</code>, with the number of the user. With <code>sudo</code>
 that is 0, and <code>sudo</code>'s own log has the person.</p>
 <p><strong>From another computer,</strong> use <a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE</code></a>. For that, set two keys in

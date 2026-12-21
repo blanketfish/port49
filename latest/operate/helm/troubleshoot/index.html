@@ -1083,6 +1083,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#when-an-admin-command-is-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When an admin command is refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-broker-refused-behind-a-promotion" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3746,6 +3757,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#when-an-admin-command-is-refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When an admin command is refused
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#a-broker-refused-behind-a-promotion" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3811,6 +3833,16 @@ field or reference that is wrong, never a value.</p>
 <td>A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked.</td>
 </tr>
 <tr>
+<td>A broker pod restarts once with <code>issuance: the store's issuing CA record kept changing under this start; start again</code></td>
+<td><code>kubectl logs --previous &lt;pod&gt;</code></td>
+<td>Two brokers wrote the issuer record at once. Nothing to do: the pod starts again by itself.</td>
+</tr>
+<tr>
+<td>port49d is not Ready or restarts right after an install or a node restart, with a store refusal after <code>start_timeout</code> (30 s unless you set it)</td>
+<td><code>kubectl logs --previous &lt;pod&gt;</code></td>
+<td>etcd was unreachable at the start. The pod starts again by itself; bring etcd up.</td>
+</tr>
+<tr>
 <td>Not Ready, running</td>
 <td><code>curl :9049/readyz</code> through a port-forward</td>
 <td>Not serving yet: the body says why (<code>starting</code>, <code>waiting for the store</code>, <code>draining</code>). It does not name the store; <code>port49d store-status</code> does.</td>
@@ -3857,6 +3889,49 @@ field or reference that is wrong, never a value.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="when-an-admin-command-is-refused">When an admin command is refused<a class="headerlink" href="#when-an-admin-command-is-refused" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>port49 &lt;cmd&gt;: admin operations need a press of your security key, and &lt;reason&gt;; nothing was sent</code>; exit 1</td>
+<td>The session key is not on a security key (TPM, Secure Enclave, file)</td>
+<td>log in with a session key on the security key</td>
+</tr>
+<tr>
+<td><code>port49 &lt;cmd&gt;: the broker refused the touch: the touch slot's attestation does not verify: ...</code></td>
+<td>The attestation does not chain</td>
+<td>the key may be a maker the image's Yubico file does not cover. Put a file with Yubico's certificates plus the missing one in a ConfigMap as <code>attestation-roots.pem</code>, name it with <code>broker.attestationRootsConfigMap</code> and run <code>helm upgrade</code></td>
+</tr>
+<tr>
+<td><code>port49 &lt;cmd&gt;: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...</code></td>
+<td>The roots file is missing or unreadable</td>
+<td>the "Admin call 503" row above</td>
+</tr>
+<tr>
+<td><code>hwkey: no touch within 15s; touch the key when it blinks and try again</code></td>
+<td>No touch in time</td>
+<td>run it again</td>
+</tr>
+<tr>
+<td><code>port49 login --oidc</code> cannot sign in</td>
+<td>Your certificate expired and the identity provider is down</td>
+<td>another on-call admin revokes; break-glass only if none can</td>
+</tr>
+<tr>
+<td><code>503 store_unavailable</code></td>
+<td>The store is down</td>
+<td><code>scripts/revoke-offline.sh</code> once the store is back but the brokers are not: <a href="https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass">Break-glass</a></td>
+</tr>
+</tbody>
+</table>
+<p>A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual.</p>
 <h2 id="a-broker-refused-behind-a-promotion">A broker refused "behind a promotion"<a class="headerlink" href="#a-broker-refused-behind-a-promotion" title="Permanent link">&para;</a></h2>
 <p>After a CA rotation, a broker that missed the copy refuses to start and the pod crash-loops with:</p>
 <div class="highlight"><pre><span></span><code>issuance: this broker's issuing CA (&lt;fingerprint&gt;) is behind a promotion: the store records &lt;fingerprint&gt;, promoted from it by &lt;broker&gt; at &lt;time&gt;. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start

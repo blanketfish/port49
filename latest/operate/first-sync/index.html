@@ -4170,7 +4170,8 @@ you start, run this on the host of port49-inventory, with your NetBox's name:</p
 sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>/etc/port49-inventory/signing/signing.pub<span class="w"> </span>/etc/port49/inventory-signing.pub
 </code></pre></div>
 <p>Copy <code>/etc/port49/inventory-signing.pub</code> to each port49d and broker host. <code>signing.key</code> stays here. Keep a safe copy of it, as of
-your other secrets.</p>
+your other secrets, and keep no copy of <code>server-key.pem</code> with it. Whoever has both can give port49d other devices. If you lose
+<code>server-key.pem</code>, issue a new certificate.</p>
 </div>
 <div class="tabbed-block">
 <p>On the Docker host of port49, run all commands from <code>deploy/compose/</code>. You need these files under <code>PORT49_COMPOSE_LOCAL</code> (<code>local/</code> by default):</p>
@@ -4205,6 +4206,8 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</s
 <p>Paste the token, press Enter, then Ctrl-D.</p>
 <p><strong>The signing key.</strong> port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. <code>setup</code> makes it at the first start, in the <code>inventory-etc</code>
 volume.</p>
+<p><strong>The firewall.</strong> The Docker host must reach NetBox or Nautobot, usually on 443. port49d and the broker reach the service inside the stack's
+own network.</p>
 </div>
 <div class="tabbed-block">
 <p>Run the commands on your own computer, with <code>kubectl</code> and <code>helm</code> for the cluster, from the root of a copy of the port49 repository.
@@ -4253,6 +4256,8 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <p>Then delete <code>~/port49-inventory-tls</code>, and keep no copy of <code>tls.key</code> with the signing key. Whoever has both can give port49d other devices. If you
 lose <code>tls.key</code>, issue a new certificate.</p>
 <p>If cert-manager makes the certificate, let it write the Secret <code>port49-inventory-tls</code>, and leave the last command out.</p>
+<p><strong>The firewall.</strong> The service's pod must reach NetBox or Nautobot, usually on 443. If a NetworkPolicy limits what leaves the namespace,
+allow that. port49d and the brokers reach the service inside the cluster.</p>
 </div>
 </div>
 </div>
@@ -4356,6 +4361,8 @@ sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w">
 <p><code>check-config</code> ends with <code>the offline checks pass</code>. The <code>until</code> line waits for the first sync, usually less than a minute, and longer for
 thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read <code>sudo journalctl -u port49-inventory -b</code>. The log says
 what failed, and the service tries again after 5 minutes. To try at once, run <code>sudo port49-inventory sync</code>.</p>
+<p>To change a setting of the service later, edit <code>/etc/port49-inventory/port49-inventory.yaml</code>, run the <code>check-config</code> line again, and then
+<code>sudo systemctl restart port49-inventory</code>.</p>
 </div>
 <div class="tabbed-block">
 <p>Put this line into the file <code>.env</code> beside <code>compose.yaml</code>:</p>
@@ -4386,7 +4393,10 @@ what failed, and the service tries again after 5 minutes. To try at once, run
 <p>Save the signing key with your other secrets:</p>
 <div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>cp<span class="w"> </span>port49-inventory:/etc/port49-inventory/signing<span class="w"> </span>-<span class="w"> </span>&gt;<span class="w"> </span>local/port49-signing.tar<span class="o">)</span>
 </code></pre></div>
-<p>Without it, a lost key means <a href="../inventory-keys/#new-signing-key">a new one</a>.</p>
+<p>Without it, a lost key means <a href="../inventory-keys/#new-signing-key">a new one</a>. Then move the file off this host, to where you keep your
+other secrets. Beside <code>local/etcd/port49-inventory-key.pem</code>, whoever reads <code>local/</code> has both keys and can give port49d other devices.</p>
+<p>To change a setting of the service later, edit <code>config/port49-inventory.yaml</code>, run the <code>check-config</code> line again, and then
+<code>docker compose up -d</code> and <code>docker compose restart port49-inventory</code>.</p>
 </div>
 <div class="tabbed-block">
 <p>If port49 runs already, start the service alone. port49d and the brokers keep their devices, and their pods don't restart:</p>
@@ -4450,7 +4460,8 @@ name port49's own in <a href="../../reference/config/port49-inventory/#sync-plat
 <li><strong><code>transport: tls</code>.</strong> <a href="../../admin/inventory/#synced-transport">Set the field in NetBox</a> first, or the device goes back to its shared key
   and its logins fail.</li>
 </ul>
-<p>With containers, run <code>docker compose run --rm setup /usr/local/bin/setup.sh inventory</code> after each change of the policy. port49d then has it
+<p>With systemd, roll each change of the policy out to every port49d host and to the service's host, and run <code>sudo systemctl reload port49d</code>.
+With containers, run <code>docker compose run --rm setup /usr/local/bin/setup.sh inventory</code> after each change of the policy. port49d then has it
 for the comparison. With Helm, <a href="../helm/upgrade/#5-change-the-policy-or-the-inventory">upgrade with the changed policy</a>, and wait until it is in force.</p>
 </li>
 <li>
@@ -4568,11 +4579,13 @@ you out of all of them. They go on working as before. The alert
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
 sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--allow-changes<span class="w"> </span>ID
 </code></pre></div>
+<p>Whoever is root on this host can allow held changes.</p>
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
 docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--allow-changes<span class="w"> </span>ID
 </code></pre></div>
+<p>Whoever may use Docker on this host can allow held changes.</p>
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory-0<span class="w"> </span>--<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run

@@ -3946,7 +3946,7 @@ logs in over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests
 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md">L100-cisco_xrd-console-lines.md</a>).</p>
 </div>
 <h2 id="reference-configuration">Reference configuration<a class="headerlink" href="#reference-configuration" title="Permanent link">&para;</a></h2>
-<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg"><code>cisco_iosxr.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg"><code>cisco_iosxr-tls.cfg</code></a> (RFC 9887). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the <a href="../../../concepts/#glossary">break-glass</a> account (the device's local login) first, by hand, with a secret only you know.</p>
+<p>Load <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg"><code>cisco_iosxr.cfg</code></a> (TACACS+ on port 49) or <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg"><code>cisco_iosxr-tls.cfg</code></a> (RFC 9887; XRd 26.1.1 has the client, and the oldest release that has it is not known here: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_xrd.md">L71-cisco_xrd.md</a>). The <a href="../#placeholders">placeholders table</a> says what each placeholder is. Create the <a href="../../../concepts/#glossary">break-glass</a> account (the device's local login) first, by hand, with a secret only you know.</p>
 <p>Add the <a href="https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml"><code>policy-platforms.yaml</code></a> block to your policy file. Without it, platform set 1.4.0 has no <code>cisco_iosxr</code> adapter, the generic adapter sends no priv-lvl, and XR refuses every command locally with <code>% This command is not authorized</code> while asking port49 about none; it fails safe, but nothing works (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md">QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md</a>). The block:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">platforms</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">cisco_iosxr</span><span class="p">:</span>
@@ -3981,6 +3981,7 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 <li>After a refused handshake and then an ERROR reply, the login was refused and break-glass failed (862 ms, the SSH session closed). Don't count on the console: it <a href="#break-glass-while-port49d-answers">refuses break-glass too</a>, over plain TCP and over TLS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md">L73-cisco_xrd.md</a>, cell i).</li>
 <li>With <code>single-connection</code> over TLS, XR notices port49d's idle close only on its next request, even 5 s later. That request is reset, XR resends it on a new connection, and it is answered about 0.35 s later. No command or logout record was lost or answered locally in 27 cycles (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md">L95-cisco_xrd.md</a>).</li>
 <li>The reference over TLS, applied unchanged over a lab enrolment: break-glass in 120 ms with port49d stopped and 470 ms with its listeners closed, and a token login through the second server after 26 s, the device's dead window as over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md">L88-cisco_xrd-tls.md</a>).</li>
+<li>XR's CLI offers a <code>timeout</code> and a <code>holddown-time</code> for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_xrd.md">L71-cisco_xrd.md</a>). The files set neither.</li>
 </ul>
 <h3 id="break-glass-while-port49d-answers">Break-glass while port49d answers<a class="headerlink" href="#break-glass-while-port49d-answers" title="Permanent link">&para;</a></h3>
 <p>Both columns are XRd 26.1.1 with the reference configuration, over plain TCP. The SSH results are in <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>. The console
@@ -4082,6 +4083,22 @@ router. Adding the lines to a router that already has the file was not measured.
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: commands in sessions already open</p>
 <p>What XR does with a session that is already open when port49d stops, or closes its listeners, is unknown: the lab did not run it.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: taking port49 off the router</p>
+<p>Removing the file's lines again was not measured on XR. <a href="#first-paste">The first paste</a> has what the lab did measure: one line removed and committed by break-glass, with the router out of the inventory.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a denied login outside the dead window</p>
+<p>The lab ran no deny test on XRd as it did on the other platforms. What is measured is the window after failures, in which XR answers locally (the first bullet under <a href="#what-the-lab-measured">What the lab measured</a>).</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a timeout or hold-down line</p>
+<p>The files set no <code>timeout</code> and no <code>holddown-time</code>. XR offers both per server, and every wait on this page was measured with the defaults. What other values change was not measured.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: other XR releases and hardware</p>
+<p>The lab ran XRd control plane 26.1.1, a container, over TCP and RFC 9887. What other releases and hardware routers do is unknown.</p>
 </div>
 <h2 id="lab-evidence">Lab evidence<a class="headerlink" href="#lab-evidence" title="Permanent link">&para;</a></h2>
 <!-- generated by make docs from code; do not edit -->

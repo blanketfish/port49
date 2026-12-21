@@ -4023,7 +4023,13 @@ file, never an edit.</p>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core-v2<span class="w">   </span><span class="c1"># a new name for every version</span>
 </code></pre></div>
-<p>It writes <code>/etc/port49/keys/core-v2</code>, <code>root:port49d</code> 0440.</p>
+<p>It writes <code>/etc/port49/keys/core-v2</code>, <code>root:port49d</code> 0440. If you run several port49d hosts, copy the
+file to each of them before step 2, over a private channel, and install it with the same owner and mode:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>root<span class="w"> </span>-g<span class="w"> </span>port49d<span class="w"> </span>-m<span class="w"> </span><span class="m">0440</span><span class="w"> </span>core-v2<span class="w"> </span>/etc/port49/keys/core-v2<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>shred<span class="w"> </span>-u<span class="w"> </span>core-v2
+</code></pre></div>
+<p>A running port49d that gets the policy line without the file keeps the policy it has and tries again
+every 30 seconds. A port49d that restarts in that state does not start. Then save a copy of the file
+with your other secrets.</p>
 </div>
 <div class="tabbed-block">
 <p>From the repository root, with the project name <code>port49</code> (<code>docker compose -p</code> changes the volume prefix):</p>
@@ -4055,11 +4061,15 @@ ExternalSecret. Then save <code>~/port49-secrets</code> again, and delete it her
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p><code>systemctl reload port49d</code>. port49d also reads the policy on its watch interval.</p>
+<p><code>sudo systemctl reload port49d port49-broker</code> on each host. Both also read the policy on their watch
+interval. <a href="../../operate/systemd/upgrade/#4-change-the-policy-or-the-inventory">Upgrade with systemd</a> says
+how to see that it is in force.</p>
 </div>
 <div class="tabbed-block">
 <p><code>docker compose up -d</code> copies <code>config/policy.yaml</code> into both <code>-etc</code> volumes. port49d reads it at
-<a href="../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a> (5 s here), so <code>port49_key_secret_files_changed</code> stays 0.</p>
+<a href="../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a> (5 s here), so <code>port49_key_secret_files_changed</code> stays 0.
+<a href="../../operate/containers/upgrade/#4-change-the-policy-or-the-inventory">Upgrade with containers</a> says how
+to see that it is in force.</p>
 </div>
 <div class="tabbed-block">
 <p><code>helm upgrade</code> with <code>--set-file policy=policy.yaml</code>. No pod restarts, and it takes
@@ -4196,8 +4206,12 @@ the next. Each is a configuration change and a restart.</p>
 <p>Make the new key once, on one host: <code>sudo port49d key sealing --id e2</code> leaves <code>encryption-e2.key</code> and
 <code>broker-encryption-e2.key</code> beside the old, which it never touches. On every other host, install it with <code>--import</code>
 (see <a href="../../operate/systemd/install/">Put the secrets in place</a>) and never run <code>key sealing</code> there. Add it to every
-<code>port49d.yaml</code> and <code>port49-broker.yaml</code> as <code>previous:</code> in every region, and run <code>systemctl restart</code> on each service.
-For step 2, swap <code>current:</code> and <code>previous:</code> in both files; for step 3, remove <code>previous:</code> and the old file.</p>
+<code>port49d.yaml</code> and <code>port49-broker.yaml</code> as <code>previous:</code> in every region. Then, on one host after the other, run
+<code>sudo -u port49d port49d check-config</code>, the same for the broker, <code>sudo systemctl restart port49d port49-broker</code>,
+and <a href="../../reference/commands/#port49d-healthcheck"><code>port49d healthcheck --ready &amp;&amp; port49-broker healthcheck --ready</code></a>, which must exit 0.
+For step 2, swap <code>current:</code> and <code>previous:</code> in both files; for step 3, remove <code>previous:</code> and the old file.
+Keep your saved copy of the old key:
+<a href="#backups-and-exports-need-every-key-that-sealed-their-records">backups made before the rotation need it</a>.</p>
 </div>
 <div class="tabbed-block">
 <p>One command makes the pair, in the setup image, from any directory (project <code>port49</code>; <code>docker compose -p</code> changes
@@ -4212,7 +4226,8 @@ makes <code>c2</code> <code>current:</code> and <code>c1</code> <code>previous:<
 <code>broker-encryption.key</code> are the old key's), so an <code>up</code> in between cannot install it again, then from the volumes:
 <code>docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b alpine:3.22 rm /e/secrets/encryption.key /b/secrets/broker-encryption.key</code>,
 with the old file's name. Setup skips a sealing key that is in neither place, so once the config no longer names the old file, every later <code>up</code>
-starts clean and the old key stays gone.</p>
+starts clean and the old key stays gone. Keep a saved copy of the old key off the host:
+<a href="#backups-and-exports-need-every-key-that-sealed-their-records">backups made before the rotation need it</a>.</p>
 </div>
 <div class="tabbed-block">
 <p>The Secret holds each key as its own file. The names below are those of the first rotation: <code>c1</code> in <code>encryption.key</code> is

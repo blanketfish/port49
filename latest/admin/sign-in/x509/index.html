@@ -3893,7 +3893,7 @@ broker's log says why.</p>
 <p>A CRL is a <code>file</code> or an <code>http(s)</code> <code>url</code> (exactly one), a unique <code>name</code> (lowercase letters, digits and <code>_</code>) and a
 required <code>issuer_file</code>. Lists are fetched or re-read every <code>refresh_interval</code> (10 minutes by default, 1 minute to 24 hours). A CRL
 served over https from a private CA needs that CA's root in the broker's trust store, the system's or a file named by
-<code>SSL_CERT_FILE</code> in the broker's environment (on systemd, <code>systemctl edit port49-broker</code>). An OCSP block takes a fixed
+<code>SSL_CERT_FILE</code> in the broker's environment (on systemd, <code>systemctl edit port49-broker</code>; with containers, the broker service's <code>environment:</code>, and mount the file into the service too; the Helm chart has no value for it). An OCSP block takes a fixed
 <code>responder</code> or <code>use_aia: true</code>, and <code>hash: sha1</code> for a responder that knows no SHA-256 CertID. Each verified list is kept
 as <code>crl-&lt;name&gt;.der</code> in <a href="../../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> (beside <a href="../../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a> for a single-process port49d), so a restart during a publisher outage keeps serving it. Back these up with
 the rest of the state.</p>

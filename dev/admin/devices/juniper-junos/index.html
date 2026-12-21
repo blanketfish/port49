@@ -3875,6 +3875,7 @@ set system tacplus-server &lt;PORT49_1&gt; single-connection
 <li>The reference over TLS on vJunos-router 26.2R1.7, loaded unchanged: break-glass in 40 ms with port49d stopped and 190 ms with its listeners closed, and a token login through the second server in 190 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md">L88-juniper_vjunos-router-vjunos26-tls.md</a>).</li>
 <li>A permit reply of up to 375 bytes, every attribute at most 255, logged in with no lockout on vJunos-router 23.4R2-S2.1 and 26.2R1.7, and break-glass logged in before and after every step. That is a VM; hardware is below (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md">L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md</a>).</li>
 <li>With <code>single-connection</code> set, vJunos-router 26.2R1.7 over RFC 9887 still opens a new connection for each login and for its accounting, sends each accounting record only after the reply to the one before, and, with the reference configuration, asks port49 about no command: it decides commands locally from the login's attributes. A failing login never held up another session, and with every accounting reply held 1.5 s no record was lost (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-juniper_vjunos-router.md">L94-juniper_vjunos-router.md</a>).</li>
+<li>Junos's CLI offers a <code>timeout</code> of 1 to 90 seconds for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-juniper_vjunos-router.md">L71-juniper_vjunos-router.md</a>). The files set none.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Measured: how far the junoscript deny reaches</p>
@@ -3909,6 +3910,22 @@ set system tacplus-server &lt;PORT49_1&gt; single-connection
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: SRX hardware command denies</p>
 <p>An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as <code>show configuration security</code> was not enforced and that regex denies of <code>xml-mode</code> did not stop <code>xml-mode netconf</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-operator-juniper_srx.md">operator-reported note</a>). The lab did not run those commands on hardware.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: the console</p>
+<p>What the Junos console does with this file was not measured: whether it asks port49, and whether break-glass gets in there while port49d answers. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a load that stops partway, and taking port49 off</p>
+<p>The lab loaded the whole file with <code>load set terminal</code> and took it back with <code>rollback 0</code>, which left the configuration as it was. Its other runs used the file committed whole. A load that stops partway, a lockout after the commit, and removing the lines again were not measured. Nothing changed before a <code>commit</code> in that run, so read the candidate with <code>show | compare</code> before you commit.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a timeout line</p>
+<p>The files set no <code>timeout</code>. Junos offers one per server, and every wait on this page was measured with the default. What another value changes was not measured.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: other Junos releases and hardware</p>
+<p>The lab ran vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual. What other releases and hardware do is unknown, beyond the boxes above.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Only one re-authorization</p>

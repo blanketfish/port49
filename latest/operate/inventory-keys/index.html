@@ -4189,6 +4189,7 @@ port49d and the broker have.</p>
 and start the service:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">verify_key_files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">/etc/port49-inventory/old-signing.pub</span><span class="p p-Indicator">]</span>
 </code></pre></div>
+<p>Only the service accepts this key. Once it has published new devices, you can take the line out again.</p>
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-T<span class="w"> </span>setup<span class="w"> </span>-c<span class="w"> </span><span class="s1">'tar xO signing/signing.pub &gt; /vol/inventory-etc/old-backup.pub'</span><span class="w"> </span>&lt;<span class="w"> </span>local/port49-signing.tar

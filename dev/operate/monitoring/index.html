@@ -3884,9 +3884,23 @@ your scrape jobs those names, or edit the rules:</p>
 </code></pre></div>
 <p>On Helm, <code>prometheusRule.enabled: true</code> renders a scrape for each of them with those job names
 (<a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options">Chart options</a>).</p>
-<p>The metrics ports listen on every address of the host or pod and need no credential. Restrict them to your
-Prometheus and, on Kubernetes, the kubelet, whose probes use the same port. The chart renders no
-NetworkPolicy.</p>
+<p>The metrics port needs no credential and speaks plain HTTP. Whoever reaches it can read <code>/metrics</code>,
+<code>/healthz</code>, <code>/readyz</code> and <code>/store/status</code>, which names your etcd members. So where it listens is a choice:</p>
+<ul>
+<li><strong>systemd:</strong> the shipped configs bind 9049, 9050 and 9051 to 127.0.0.1, so the scrape example above works
+  only from the same host. Either scrape on the host, with a Prometheus or an agent there that forwards the
+  metrics, and use <code>127.0.0.1</code> as the target. Or set <code>metrics_listen</code> in <code>/etc/port49/port49d.yaml</code>,
+  <code>port49-broker.yaml</code> and <code>/etc/port49-inventory/port49-inventory.yaml</code> to an address on your management
+  network, such as <code>"10.0.0.5:9049"</code>, restart each service, and allow only your Prometheus to that port in
+  the host's firewall.</li>
+<li><strong>Containers:</strong> the processes listen on every address inside the stack, and <code>compose.yaml</code> and
+  <code>compose.inventory.yaml</code> publish the three ports on the host's 127.0.0.1 only. Either scrape on the Docker
+  host. Or change <code>127.0.0.1:9049:9049</code> (and the 9050 and 9051 lines) to an address of the host on your
+  management network, run <code>docker compose up -d</code>, and allow only your Prometheus to those ports in the
+  host's firewall.</li>
+<li><strong>Helm:</strong> the processes listen on every address of the pod. Admit only your Prometheus and the kubelet,
+  whose probes use the same port, with a NetworkPolicy. The chart renders none.</li>
+</ul>
 <p><code>port49_target_absent</code> is fleet-wide: it fires when no port49d is scraped at all, so use one Prometheus per
 port49 fleet, or add a namespace matcher to the two absent rules.</p>
 <p>No metric carries a device name or address. To find out which device, read the

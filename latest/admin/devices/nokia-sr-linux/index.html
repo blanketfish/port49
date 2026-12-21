@@ -3907,6 +3907,18 @@ server-group port49 {
 <a href="../#no-answer">When port49d's machine gives no answer</a> has the other platforms.</p>
 </div>
 <div class="admonition warning">
+<p class="admonition-title">Unmeasured: the console</p>
+<p>What the SR Linux console does with this file was not measured. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a paste that stops partway, and taking port49 off</p>
+<p>The lab's runs used the whole file, already in place. A paste that stops partway, a lockout after the commit, and removing the lines again were not measured.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a timeout line, other releases and hardware</p>
+<p>Every wait on this page was measured with the file as it ships, on SR Linux 26.7.2-519 in a container. What a timeout setting changes, and what other releases and hardware do, is unknown.</p>
+</div>
+<div class="admonition warning">
 <p class="admonition-title">Unmeasured: a reload</p>
 <p>The reference README reports that SR Linux has no single-connection setting in its schema, so a reload has no shared connection to reset. This page cannot confirm it against a note line; what SR Linux does across a key reload is unknown.</p>
 </div>

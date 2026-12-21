@@ -4130,7 +4130,9 @@ share one: the policy's <code>key_groups</code> say which devices use which key.
 Name every etcd member's URL in each store block, never a load balancer or a VIP. Complete store blocks
 are in <code>examples/stores/single-site/</code> and <code>multi-region/</code>. Then pick the sign-in backend.</p>
 <p><strong>Your devices.</strong> List them in <code>/etc/port49/inventory.yaml</code>, or take them from NetBox or Nautobot, now or later:
-<a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a> has the steps.</p>
+<a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a> has the steps. List each device by
+the address port49d sees. A NAT or a load balancer in front of this host that rewrites the device's address
+breaks that: see <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#device-source-address">Requirements</a>.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">OIDC</label><label for="__tabbed_1_2">Client certificate (x509)</label><label for="__tabbed_1_3">Directory password</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -4174,7 +4176,8 @@ sh<span class="w"> </span>roles.sh<span class="w">        </span><span class="c1
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuer
 </code></pre></div>
 <p>If the CA was lost later on, don't run this again. Restore the two files below from another broker or a
-backup: certificates from the old CA don't work with a new one.</p>
+backup: certificates from the old CA don't work with a new one. Don't run <code>port49-broker forget-issuer</code>
+either: it removes the store's record of the CA, and every certificate issued under it stops working.</p>
 <p>Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy
 <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from <code>/var/lib/port49-broker/</code> to each, keeping them private:</p>
 <div class="highlight"><pre><span></span><code>install<span class="w"> </span>-o<span class="w"> </span>port49-broker<span class="w"> </span>-g<span class="w"> </span>port49-broker<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>issuing-ca.pem<span class="w"> </span>issuing-ca.key<span class="w"> </span>/var/lib/port49-broker/
@@ -4215,8 +4218,9 @@ journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="
 <p>Both healthchecks exit 0. The port49d line names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
 If a unit does not start, see <a href="https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/">Troubleshoot systemd</a>.</p>
 <h2 id="9-set-up-admin-access">9. Set up admin access<a class="headerlink" href="#9-set-up-admin-access" title="Permanent link">&para;</a></h2>
-<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused. Only the offline revoke at
-the end of this page still works. Each admin needs a security key, so do this before you need it.</p>
+<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused. Only the offline revoke
+still works, with every broker stopped: <a href="https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass">Break-glass</a> has the commands. Each
+admin needs a security key, so do this before you need it.</p>
 <ol>
 <li>The broker's side is already done. The server package carries Yubico's certificates at
    <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code>, and the shipped <code>port49-broker.yaml</code> names that file under

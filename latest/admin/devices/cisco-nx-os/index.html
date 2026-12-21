@@ -2554,16 +2554,27 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pasting-the-file" class="md-nav__link">
+  <a href="#paste-the-file" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pasting the file
+        Paste the file
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Pasting the file">
+    <nav class="md-nav" aria-label="Paste the file">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locked-out-partway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locked out partway
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#you-pasted-the-file-before-the-order-changed" class="md-nav__link">
@@ -3846,16 +3857,27 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#pasting-the-file" class="md-nav__link">
+  <a href="#paste-the-file" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Pasting the file
+        Paste the file
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Pasting the file">
+    <nav class="md-nav" aria-label="Paste the file">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#locked-out-partway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locked out partway
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#you-pasted-the-file-before-the-order-changed" class="md-nav__link">
@@ -3997,7 +4019,7 @@ tacacs-server host &lt;PORT49_1&gt; port &lt;TLS_PORT&gt; single-connection
 tacacs-server host &lt;PORT49_1&gt; tls client-trustpoint &lt;CERT_ID&gt;
 </code></pre></div>
 <p>There is no <code>deadtime</code> line. <a href="#deadtime">The <code>deadtime</code> line</a> says what you gain and lose if you add one.</p>
-<h2 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h2>
+<h2 id="paste-the-file">Paste the file<a class="headerlink" href="#paste-the-file" title="Permanent link">&para;</a></h2>
 <p>Paste the file in the order it has. <code>aaa accounting default group port49</code> comes <strong>before</strong> <code>aaa authorization config-commands ...</code>. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (<code>context_missing</code>), and the switch is left without accounting. The only sign is that one error line.</p>
 <p>With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</p>
 <p>After the paste, check that the line is there:</p>
@@ -4012,6 +4034,8 @@ tacacs-server host &lt;PORT49_1&gt; tls client-trustpoint &lt;CERT_ID&gt;
 <li>On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user <code>admin</code> and no address. Don't count them as changes of yours.</li>
 </ul>
 <p>The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.</p>
+<h3 id="locked-out-partway">Locked out partway<a class="headerlink" href="#locked-out-partway" title="Permanent link">&para;</a></h3>
+<p>If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If not, stop every port49d the switch uses, or take the switch out of the inventory, and log in with break-glass: <a href="#break-glass-on-the-console">Break-glass on the console</a> says what works in which state. Where a paste can stop, and what each place leaves, was not measured on NX-OS.</p>
 <h3 id="you-pasted-the-file-before-the-order-changed">You pasted the file before the order changed<a class="headerlink" href="#you-pasted-the-file-before-the-order-changed" title="Permanent link">&para;</a></h3>
 <p>Your switch may lack <code>aaa accounting default group port49</code>. port49 still decided every command and logged each decision; what is missing are the switch's own accounting records. The line is there if you pasted with port49d stopped, or before the switch was in the inventory.</p>
 <ol>
@@ -4118,6 +4142,10 @@ tacacs-server host &lt;PORT49_1&gt; tls client-trustpoint &lt;CERT_ID&gt;
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: NX-OS without secure tls</p>
 <p>The reference sets <code>tacacs-server secure tls</code> on TLS hosts. What the device sends to the TLS port without that line is unknown: the lab did not run it, and no device debug was captured.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: taking port49 off the switch</p>
+<p>Removing the file's lines again was not measured on NX-OS.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: other NX-OS releases</p>

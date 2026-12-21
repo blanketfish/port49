@@ -942,10 +942,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#8-first-device-and-first-login" class="md-nav__link">
+  <a href="#8-set-up-the-backups" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8. First device and first login
+        8. Set up the backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-first-device-and-first-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. First device and first login
       
     </span>
   </a>
@@ -3889,10 +3900,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#8-first-device-and-first-login" class="md-nav__link">
+  <a href="#8-set-up-the-backups" class="md-nav__link">
     <span class="md-ellipsis">
       
-        8. First device and first login
+        8. Set up the backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#9-first-device-and-first-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. First device and first login
       
     </span>
   </a>
@@ -3931,6 +3953,8 @@
 
 
 <h1 id="install-with-containers">Install with containers<a class="headerlink" href="#install-with-containers" title="Permanent link">&para;</a></h1>
+<p>The <a href="https://blanketfish.github.io/port49/latest/operate/deploy/">Install overview</a> lists what to have
+ready.</p>
 <p>Run the commands from <code>deploy/compose/</code>. <code>setup</code> runs as root at every <code>up</code> and copies each component's
 files into a volume of its own, so no volume holds both etcd identities:</p>
 <table>
@@ -3995,7 +4019,8 @@ files into a volume of its own, so no volume holds both etcd identities:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>build
 </code></pre></div>
 <p>To check, run <code>docker image ls --filter 'reference=port49*:dev'</code>. It lists <code>port49-setup:dev</code> and
-<code>port49:dev</code>.</p>
+<code>port49:dev</code>. You build the images from the source you checked out, so there is no downloaded file to
+verify here.</p>
 <h2 id="2-bring-your-own-pki-and-secrets">2. Bring your own PKI and secrets<a class="headerlink" href="#2-bring-your-own-pki-and-secrets" title="Permanent link">&para;</a></h2>
 <p>Put them under <code>PORT49_COMPOSE_LOCAL</code>, in the layout <code>compose-pki</code> writes: <code>etcd/</code>, <code>broker/</code>,
 <code>keys/tacacs_v1</code> and <code>secrets/encryption.key</code> with <code>secrets/broker-encryption.key</code>.</p>
@@ -4053,6 +4078,13 @@ volume (<code>broker-etc</code>, under <code>/etc/port49/</code>), the keytab mo
 <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">Requirements</a>.</p>
 </div>
 <h2 id="4-start">4. Start<a class="headerlink" href="#4-start" title="Permanent link">&para;</a></h2>
+<p>Check both configs first. <code>setup</code> copies them into the volumes, and the check reads no secret and does not
+wait for etcd:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
+docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>check-config
+</code></pre></div>
+<p>The last line of each says <code>0 refusals</code>. Then start:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
 <p><code>etcd-init</code> applies <code>port49d store-roles</code>' output once and enables auth. A later <code>up</code> changes nothing.
@@ -4078,12 +4110,14 @@ device, and masqueraded to the compose gateway for a device on another Docker ne
 <p>A connection that docker-proxy itself relays has not been measured.</p>
 </div>
 <h2 id="5-make-the-issuing-ca">5. Make the issuing CA<a class="headerlink" href="#5-make-the-issuing-ca" title="Permanent link">&para;</a></h2>
-<p>Only when the broker issues certificates. On one broker:</p>
+<p>Only when the broker issues certificates (OIDC and directory password do; x509 may). On one broker:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuer
 docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
 </code></pre></div>
 <p>If the CA was lost later on, don't run this again. Restore <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from
-another broker or a backup: certificates from the old CA don't work with a new one.</p>
+another broker or a backup: certificates from the old CA don't work with a new one. Don't run
+<code>port49-broker forget-issuer</code> either: it removes the store's record of the CA, and every certificate issued
+under it stops working.</p>
 <p>The broker loads the CA at start, so it needs the restart. A second broker must hold the same CA, or it
 refuses to start. Copy both files into its volume, then restart it:</p>
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_broker-state:/a<span class="w"> </span>-v<span class="w"> </span>port49_broker2-state:/b<span class="w"> </span>alpine:3.22<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
@@ -4097,9 +4131,19 @@ fingerprint on every broker.</p>
 </code></pre></div>
 <p>Success prints <code>created the enrollment store; password sign-in is on</code>. A broker that is already running
 finds the store within 30 seconds, and until then its sign-ins answer <code>enrollment_store_lost</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Run this once, by hand. Never in the service's <code>command:</code> or <code>entrypoint:</code>.</p>
+<ol>
+<li>It refuses when a store already exists, so every start after the first would fail.</li>
+<li>A lost store would be hidden. A service that creates the store would make an empty one, and every
+   enrolled person would lose their authenticator. Without it, the broker says <code>enrollment_store_lost</code>
+   and you restore with <code>port49 directory import</code>.</li>
+</ol>
+</div>
 <h2 id="7-set-up-admin-access">7. Set up admin access<a class="headerlink" href="#7-set-up-admin-access" title="Permanent link">&para;</a></h2>
-<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused. Each admin needs a
-security key.</p>
+<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused. Only the offline revoke
+still works, with the broker stopped: <a href="https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass">Break-glass</a> has the commands. Each
+admin needs a security key, so do this before you need it.</p>
 <ol>
 <li>The broker's side is already done. The image carries Yubico's certificates at
    <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code>, and the shipped <code>config/port49-broker.yaml</code> names that
@@ -4116,20 +4160,33 @@ port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w
 </code></pre></div>
 </li>
 </ol>
-<p><a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a> has the policy lines.</p>
-<h2 id="8-first-device-and-first-login">8. First device and first login<a class="headerlink" href="#8-first-device-and-first-login" title="Permanent link">&para;</a></h2>
-<p>Add the device to the <a href="https://blanketfish.github.io/port49/latest/admin/inventory/">inventory</a> and log in
-as a person (<a href="https://blanketfish.github.io/port49/latest/use/login/">Log in</a>). To check, run
-<code>port49 ssh &lt;device&gt; -- show version</code>. It prints the device's output, and the decision log holds a
-<code>redeem</code> record with <code>verdict: permit</code>.</p>
+<p><a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a> has the policy lines, and how to
+add other makers' certificates.</p>
+<h2 id="8-set-up-the-backups">8. Set up the backups<a class="headerlink" href="#8-set-up-the-backups" title="Permanent link">&para;</a></h2>
+<p>The stack ships no backup job, so this step is yours to build. Without it, a lost host loses the
+revocations, the enrolled second factors and the issuing CA.</p>
+<ol>
+<li>Snapshot etcd on a schedule, with <code>etcdctl snapshot save</code> as etcd's root, and keep the files off this host.</li>
+<li>If you use directory password sign-in, schedule <code>port49-broker export-enrollments --out FILE</code> too.</li>
+<li>Keep a copy of the <code>broker-state</code> volume and of <code>local/</code>, which holds your secrets.</li>
+</ol>
+<p><a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> says what each of these is for and how to
+restore.</p>
+<h2 id="9-first-device-and-first-login">9. First device and first login<a class="headerlink" href="#9-first-device-and-first-login" title="Permanent link">&para;</a></h2>
+<p>Add the device to <code>config/inventory.yaml</code> and run <code>docker compose up -d</code>. If your devices are in NetBox or
+Nautobot, do <a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a> instead. Then log
+in as a person (<a href="https://blanketfish.github.io/port49/latest/use/login/">Log in</a>). To check, run:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>ssh<span class="w"> </span>&lt;device&gt;<span class="w"> </span>--<span class="w"> </span>show<span class="w"> </span>version
+</code></pre></div>
+<p>The command prints the device's output, and the decision log holds a <code>redeem</code> record with
+<code>verdict: permit</code>.</p>
 <h2 id="optional-steps">Optional steps<a class="headerlink" href="#optional-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Devices from NetBox or Nautobot: <a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a>.</li>
 <li>TACACS+ over TLS on port 300: <a href="https://blanketfish.github.io/port49/latest/operate/tls/">TLS</a>.</li>
 <li>Alerts and scraping: <a href="https://blanketfish.github.io/port49/latest/operate/monitoring/">Monitoring</a>.</li>
 <li>Several regions: <a href="https://blanketfish.github.io/port49/latest/operate/stores/#several-regions">Stores</a>.</li>
-<li>Backups: <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> covers each etcd data
-  volume and <code>broker-state</code>.</li>
+<li>Where each secret lives, and why Compose's own <code>secrets:</code> is not used for TACACS+ keys: <a href="https://blanketfish.github.io/port49/latest/operate/secrets/">Secrets</a>.</li>
 </ul>
 <p>Admin operations are on <a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a>.</p>
 

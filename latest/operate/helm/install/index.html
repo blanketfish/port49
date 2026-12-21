@@ -1104,6 +1104,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#9-enable-the-backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Enable the backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-first-device-and-first-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. First device and first login
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#optional-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3900,6 +3922,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#9-enable-the-backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        9. Enable the backups
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#10-first-device-and-first-login" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        10. First device and first login
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#optional-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3931,6 +3975,8 @@
 
 
 <h1 id="install-with-helm">Install with Helm<a class="headerlink" href="#install-with-helm" title="Permanent link">&para;</a></h1>
+<p>The <a href="https://blanketfish.github.io/port49/latest/operate/deploy/">Install overview</a> lists what to have
+ready.</p>
 <p>Run the commands from the repository root. You need a cluster, <code>kubectl</code> and <code>helm</code>, and a namespace for
 the release (the examples use <code>port49</code>).</p>
 <h2 id="1-create-the-secrets">1. Create the Secrets<a class="headerlink" href="#1-create-the-secrets" title="Permanent link">&para;</a></h2>
@@ -4007,6 +4053,11 @@ The Job completes.</p>
 <span class="w">  </span>--set<span class="w"> </span><span class="s1">'etcd.endpoints={https://etcd-0:2379,https://etcd-1:2379,https://etcd-2:2379}'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--set-file<span class="w"> </span><span class="nv">policy</span><span class="o">=</span>policy.yaml<span class="w"> </span>--set-file<span class="w"> </span><span class="nv">inventory</span><span class="o">=</span>inventory.yaml
 </code></pre></div>
+<p>The chart pulls <code>ghcr.io/blanketfish/port49</code> at the chart's version. To check that the release workflow
+built that image (this needs the <code>gh</code> CLI, logged in), run:</p>
+<div class="highlight"><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:&lt;version&gt;<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+</code></pre></div>
+<p>It prints <code>Verification succeeded</code>.</p>
 <p>Four values are required:</p>
 <ol>
 <li><code>etcd.endpoints</code>: every member, at least three. The schema refuses fewer, a repeated or non-https
@@ -4060,7 +4111,10 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 curl<span class="w"> </span>-fsS<span class="w"> </span><span class="m">127</span>.0.0.1:9049/readyz
 </code></pre></div>
 <p>Every pod is <code>Ready</code> and <code>/readyz</code> prints <code>serving</code>. A schema refusal names the value at fault before
-anything is created.</p>
+anything is created. Then run:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>&lt;release&gt;-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'at or above the floor'</span>
+</code></pre></div>
+<p>The line names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).</p>
 <h2 id="5-the-issuing-ca">5. The issuing CA<a class="headerlink" href="#5-the-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Only when issuance is on (the OIDC and directory password tabs turn it on). It needs
 <code>-f examples/values-issuance.yaml</code> first, so that <code>broker.identity.issuance</code> is set: <code>init-issuer</code> refuses a
@@ -4091,9 +4145,19 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </code></pre></div>
 <p>The Job completes. A broker that is already running finds the new store within 30 seconds, and until then
 its sign-ins answer <code>enrollment_store_lost</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Run this once, by hand. Never as a Helm hook or an init container.</p>
+<ol>
+<li>It refuses when a store already exists, so every run after the first would fail.</li>
+<li>A lost store would be hidden. A hook that creates the store would make an empty one, and every
+   enrolled person would lose their authenticator. Without it, the broker says <code>enrollment_store_lost</code>
+   and you restore with <code>port49 directory import</code>.</li>
+</ol>
+</div>
 <h2 id="7-set-up-admin-access">7. Set up admin access<a class="headerlink" href="#7-set-up-admin-access" title="Permanent link">&para;</a></h2>
-<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused with a 503. Each admin
-needs a security key.</p>
+<p>Until you do, every admin command (<code>port49 revoke</code>, <code>port49 directory ...</code>) is refused with a 503. Only the
+offline revoke still works, with the brokers scaled to 0: <a href="https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass">Break-glass</a> has
+the script. Each admin needs a security key, so do this before you need it.</p>
 <ol>
 <li>The broker's side is already done. The image carries Yubico's certificates, and the chart names them as
    the broker's <code>attestation_roots_file</code>. They are how the broker checks that an admin's key is a genuine
@@ -4152,6 +4216,37 @@ least 15, and refuses anything else.</p>
 </div>
 <p>To check, run a TACACS+ login from a device. <code>port49d</code> logs the device's own address, and the decision log
 holds a <code>redeem</code> record with <code>verdict: permit</code>.</p>
+<h2 id="9-enable-the-backups">9. Enable the backups<a class="headerlink" href="#9-enable-the-backups" title="Permanent link">&para;</a></h2>
+<p>The chart ships one backup CronJob, for the enrollment store, and an example for the etcd snapshot. Both
+are off until you turn them on, and both need a PVC of yours for the files.</p>
+<ol>
+<li>The etcd snapshot: adapt <code>examples/backup-cronjob.yaml</code> (its names, the PVC and the Secret with etcd's
+   root certificate) and apply it with <code>kubectl -n port49 apply -f</code>.</li>
+<li>
+<p>Only for directory password sign-in, the enrollments export:</p>
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>backup.enrollments.enabled<span class="o">=</span><span class="nb">true</span><span class="w"> </span>--set<span class="w"> </span>backup.enrollments.claimName<span class="o">=</span>&lt;your<span class="w"> </span>PVC&gt;
+</code></pre></div>
+</li>
+</ol>
+<p>To check, run each once by hand and wait for it:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>snapshot-check<span class="w"> </span>--from<span class="o">=</span>cronjob/port49-etcd-snapshot
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/snapshot-check<span class="w"> </span>--timeout<span class="o">=</span>300s
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>export-check<span class="w"> </span>--from<span class="o">=</span>cronjob/port49-enrollments-export
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/export-check<span class="w"> </span>--timeout<span class="o">=</span>300s
+</code></pre></div>
+<p>Both Jobs complete. <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> says what else to keep, and
+<a href="https://blanketfish.github.io/port49/latest/operate/helm/velero/">Back up with Velero</a> covers the volumes.</p>
+<h2 id="10-first-device-and-first-login">10. First device and first login<a class="headerlink" href="#10-first-device-and-first-login" title="Permanent link">&para;</a></h2>
+<p>Add the device to <code>inventory.yaml</code> and upgrade the release with it, as in
+<a href="https://blanketfish.github.io/port49/latest/operate/helm/upgrade/#5-change-the-policy-or-the-inventory">Upgrade with Helm</a>. If your devices are in
+NetBox or Nautobot, do <a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a>
+instead. Then log in as a person (<a href="https://blanketfish.github.io/port49/latest/use/login/">Log in</a>). To
+check, run:</p>
+<div class="highlight"><pre><span></span><code>port49<span class="w"> </span>ssh<span class="w"> </span>&lt;device&gt;<span class="w"> </span>--<span class="w"> </span>show<span class="w"> </span>version
+</code></pre></div>
+<p>The command prints the device's output, and the decision log holds a <code>redeem</code> record with
+<code>verdict: permit</code>.</p>
 <h2 id="optional-steps">Optional steps<a class="headerlink" href="#optional-steps" title="Permanent link">&para;</a></h2>
 <p>The details of each are under
 <a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options">Chart options</a>
@@ -4161,8 +4256,8 @@ in the chart README.</p>
 <li>TACACS+ over TLS on port 300: <code>tlsListener.enabled</code>, with <a href="https://blanketfish.github.io/port49/latest/operate/tls/">TLS</a>.</li>
 <li>Alerts and scraping: <code>prometheusRule.enabled: true</code>, with <a href="https://blanketfish.github.io/port49/latest/operate/monitoring/">Monitoring</a>.</li>
 <li>Several regions: <a href="https://blanketfish.github.io/port49/latest/operate/stores/#several-regions">Stores</a>.</li>
-<li>Backups: <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> and
-  <a href="https://blanketfish.github.io/port49/latest/operate/helm/velero/">Back up with Velero</a>.</li>
+<li>Secrets from Vault or another store: <a href="https://blanketfish.github.io/port49/latest/operate/secrets/">Secrets</a>.</li>
+<li>The volumes with Velero: <a href="https://blanketfish.github.io/port49/latest/operate/helm/velero/">Back up with Velero</a>.</li>
 <li>Autoscaling: <code>autoscaling.enabled</code> renders an HPA.</li>
 <li>Issuer discovery: <code>issuerDiscovery.enabled</code> binds <code>system:unauthenticated</code> cluster-wide. Enable it in one
   release per cluster.</li>

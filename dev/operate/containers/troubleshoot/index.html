@@ -943,6 +943,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#port49-inventory-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-inventory fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-an-admin-command-is-refused" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3768,6 +3779,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#port49-inventory-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49-inventory fails
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#when-an-admin-command-is-refused" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3850,6 +3872,12 @@ own when etcd does.</p>
 <td>start it again</td>
 </tr>
 <tr>
+<td>A broker missed a CA rotation</td>
+<td><code>issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by &lt;broker&gt; at &lt;time&gt;. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start</code></td>
+<td><code>docker compose logs port49-broker</code></td>
+<td>copy the three files from the broker the line names into its <code>broker-state</code> volume, owned by the broker's user and mode 0600, then start it. Never run <code>init-issuer</code> or <code>forget-issuer</code> for this: <a href="https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca">Key rotation</a></td>
+</tr>
+<tr>
 <td>etcd below the floor</td>
 <td><code>etcd at &lt;url&gt; is version &lt;v&gt;, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...</code></td>
 <td><code>docker compose logs port49d</code></td>
@@ -3860,6 +3888,12 @@ own when etcd does.</p>
 <td>a store refusal after <code>start_timeout</code> (30 s unless you set it), then the container restarts</td>
 <td><code>docker compose logs port49d</code></td>
 <td>nothing: it retries; start etcd</td>
+</tr>
+<tr>
+<td>A key file is missing after a restart</td>
+<td><code>lstat ...: no such file</code></td>
+<td><code>docker compose logs port49d</code></td>
+<td>put the file back under <code>local/keys/</code> and run <code>docker compose up -d</code> (<code>setup</code> installs a key that is absent), or take the policy line that names it out</td>
 </tr>
 <tr>
 <td><code>setup</code> stops the stack naming a key file</td>
@@ -3881,6 +3915,29 @@ own when etcd does.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="port49-inventory-fails">port49-inventory fails<a class="headerlink" href="#port49-inventory-fails" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Look at</th>
+<th>Cause and action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>port49-inventory</code> is not <code>healthy</code> in <code>docker compose ps</code></td>
+<td><code>docker compose logs port49-inventory</code></td>
+<td>It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it.</td>
+</tr>
+<tr>
+<td>port49-inventory says it can't open its saved inventory</td>
+<td><code>docker compose logs port49-inventory</code></td>
+<td>Follow <a href="https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start">If port49-inventory doesn't start</a>. Logins go on.</td>
+</tr>
+</tbody>
+</table>
+<p>The stack ships no backup job, so there is none to fail here: check the ones you set up in the install.</p>
 <h2 id="when-an-admin-command-is-refused">When an admin command is refused<a class="headerlink" href="#when-an-admin-command-is-refused" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3919,7 +3976,7 @@ own when etcd does.</p>
 <tr>
 <td><code>503 store_unavailable</code></td>
 <td>The store is down</td>
-<td>break-glass once the store is back but the broker is not</td>
+<td><code>revoke --offline</code> once the store is back but the broker is not: <a href="https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass">Break-glass</a></td>
 </tr>
 </tbody>
 </table>

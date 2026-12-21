@@ -3968,6 +3968,7 @@ beside it. Set the site with <code>sudo systemctl edit port49-broker</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="k">[Service]</span>
 <span class="na">Environment</span><span class="o">=</span><span class="s">PORT49_SITE=hq</span>
 </code></pre></div>
+<p>It is not a secret, and brokers in different sites set different values.</p>
 </div>
 <div class="tabbed-block">
 <p>Put the keytab and <code>krb5.conf</code> in the broker's configuration volume (<code>broker-etc</code>, under <code>/etc/port49/</code>), the

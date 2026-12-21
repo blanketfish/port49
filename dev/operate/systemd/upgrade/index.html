@@ -746,6 +746,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#4-change-the-policy-or-the-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Change the policy or the inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3778,6 +3789,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#4-change-the-policy-or-the-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Change the policy or the inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3810,12 +3832,24 @@ sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class=
 </code></pre></div>
 <p>The package reloads systemd's unit files and never restarts a unit, so the restart is yours. The checks run
 the new binaries against your config while the old processes still serve, so a key the release removed (refused
-before beta) shows here, before the restart. Each ends <code>0 refusals</code>; if one refuses, fix it before the restart. A restart
-closes the sessions in flight on that host. To check, run:</p>
+before beta) shows here, before the restart. Each ends <code>0 refusals</code>; if one refuses, fix it before the restart. What it
+checks is in the
+<a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart">configuration reference</a>.
+A restart closes the sessions in flight on that host. To check, run:</p>
 <div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>--version
 port49d<span class="w"> </span>healthcheck<span class="w"> </span>--ready<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>port49-broker<span class="w"> </span>healthcheck<span class="w"> </span>--ready
 </code></pre></div>
 <p>The version is the new one, and both healthchecks exit 0.</p>
+<p>If this host runs <code>port49-inventory</code>, restart it too. The package does not, so until you do, the service
+runs the old version:</p>
+<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>is-enabled<span class="w"> </span>port49-inventory<span class="w">          </span><span class="c1"># "enabled" means this host runs it</span>
+sudo<span class="w"> </span>-u<span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>check-config
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49-inventory
+port49-inventory<span class="w"> </span>--version
+port49-inventory<span class="w"> </span>healthcheck<span class="w"> </span>--ready
+</code></pre></div>
+<p>The check ends <code>the offline checks pass</code>, the version is the new one, and the healthcheck exits 0. Logins go
+on while the service restarts: port49d and the broker keep the devices they have.</p>
 <h2 id="2-re-apply-the-roles-when-the-release-notes-say-so">2. Re-apply the roles when the release notes say so<a class="headerlink" href="#2-re-apply-the-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Run <code>port49d store-roles</code> as in the install and run its output as etcd's root. port49d does not apply
 roles for you. It refuses to start for some missing grants and names <code>port49d store-roles</code> in the line, for
@@ -3825,6 +3859,26 @@ refusal.</p>
 <p>Two groups that upgrade independently are two hosts, each with its own <code>listen</code>, <code>metrics_listen</code> and spool
 directory. A second unit beside the first on one host needs its own three. Start the new group beside the
 old, check it as in step 1, then stop the old one. Upgrade one host at a time within a group.</p>
+<h2 id="4-change-the-policy-or-the-inventory">4. Change the policy or the inventory<a class="headerlink" href="#4-change-the-policy-or-the-inventory" title="Permanent link">&para;</a></h2>
+<p>Do this as a change of its own, not together with an upgrade. Edit <code>/etc/port49/policy.yaml</code> or
+<code>/etc/port49/inventory.yaml</code> on every port49d and broker host, then on each:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>port49d<span class="w"> </span>port49-broker
+</code></pre></div>
+<p>This restarts nothing. Both also read a changed file by themselves within seconds. To see
+whether the policy is in force, look for its hash in the log:</p>
+<div class="highlight"><pre><span></span><code>sha256sum<span class="w"> </span>/etc/port49/policy.yaml
+<span class="k">for</span><span class="w"> </span>unit<span class="w"> </span><span class="k">in</span><span class="w"> </span>port49d<span class="w"> </span>port49-broker<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$unit</span><span class="s2">"</span><span class="w"> </span>-b<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-E<span class="w"> </span><span class="s1">'policy (and inventory )?reload|is the policy in force again'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">1</span>
+<span class="k">done</span>
+</code></pre></div>
+<p>It prints one line for each process. <code>reloaded</code>, <code>in force again</code> or <code>unchanged ... in force</code> with that hash
+means that it is. <code>refused</code> gives the reason. After a refusal,
+the policy before it stays in force, logins go on, and the alert
+<a href="https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused">port49_policy_file_refused</a>
+fires after 5 minutes. For an inventory, look for <code>inventory reload</code> instead. Fix the file and reload again.
+Don't restart port49d to push it through: at a start it doesn't compare the file with the one before, so it
+can lock out every device that the file leaves out.</p>
+<p>If your devices come from NetBox or Nautobot, the inventory file is not used: change the device there.</p>
 
 
 

@@ -4040,7 +4040,9 @@ once by hand before you rely on its timer.</p>
 </div>
 <div class="tabbed-block">
 <p>The stack ships no backup job. Snapshot each <code>etcd-N-data</code> volume with etcd's own tooling, and schedule
-<a href="../../reference/commands/#port49-broker-export-enrollments"><code>port49-broker export-enrollments --out FILE</code></a> if you use directory password sign-in.</p>
+<a href="../../reference/commands/#port49-broker-export-enrollments"><code>port49-broker export-enrollments --out FILE</code></a> if you use directory password sign-in. A snapshot is sensitive,
+so keep it readable by root only and off the Docker host. <a href="../containers/install/">Install with containers</a>
+has this as a step.</p>
 </div>
 <div class="tabbed-block">
 <p>Two CronJobs follow one pattern. <code>examples/backup-cronjob.yaml</code> is the etcd snapshot, which needs etcd's
@@ -4048,7 +4050,8 @@ root certificate and is yours to adapt. The chart's own is off by default:
 <code>--set backup.enrollments.enabled=true --set backup.enrollments.claimName=&lt;your PVC&gt;</code>. The chart
 refuses to render it unless <code>config.broker.broker.identity.humans</code> has a <code>directory_password</code>
 verifier. A failed run leaves <code>&lt;name&gt;.new</code>: remove it and the next run goes. The snapshot is sensitive, so
-give its PVC a restrictive access mode. For a Velero backup of the volumes, see
+give its PVC a restrictive access mode. Run each once by hand before you rely on its schedule:
+<a href="../helm/install/">Install with Helm</a> has the commands. For a Velero backup of the volumes, see
 <a href="#restoring-with-velero">Restoring with Velero</a>.</p>
 </div>
 </div>
@@ -4185,7 +4188,8 @@ root; the Velero runbook uses it.</p>
 <li>if no broker's <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived the restore, every revocation made since the snapshot.</li>
 </ul>
 <p>Run <a href="../../reference/commands/#port49-broker-revoke"><code>port49-broker revoke --offline --principal &lt;principal&gt;</code></a> on a broker host as the broker's user
-(<code>sudo -u port49-broker</code>; as root it refuses and names the line). On Helm,
+(<code>sudo -u port49-broker</code>; as root it refuses and names the line). With containers, run
+<code>docker compose run --rm --no-deps port49-broker revoke --offline --principal &lt;principal&gt;</code>. On Helm,
 <code>deploy/helm/port49/scripts/revoke-offline.sh</code> does the same from the repository root. It leaves the
 brokers at the 0 it finds.</p>
 </li>

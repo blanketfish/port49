@@ -3991,6 +3991,7 @@ aaa authentication enable default group port49
 aaa authorization config-commands
 aaa authorization commands 15 default group port49 local
 </code></pre></div>
+<p>Each <code>tacacs server</code> in <code>cisco_iosxe.cfg</code> also sets <code>timeout 5</code>, and the waits over plain TCP on this page were measured with it. <code>cisco_iosxe-tls.cfg</code> sets no <code>timeout</code>. No other value was measured.</p>
 <p>Over TLS each server object carries these instead of a key:</p>
 <div class="highlight"><pre><span></span><code>tacacs server port49-1
  address ipv4 &lt;PORT49_1&gt;

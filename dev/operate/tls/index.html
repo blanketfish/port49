@@ -3989,8 +3989,17 @@ the device CA in <code>/etc/port49/tls/</code>, the key mode 0400 and owned by <
 your devices.</p>
 </div>
 <div class="tabbed-block">
-<p>The stack ships with port 49 only. Add the <code>tls_listener:</code> block to port49d's configuration, put the
-same files where port49d can read them, and publish 300 beside 49 on the port49d service.</p>
+<p>The stack ships with port 49 only, and <code>setup</code> copies no TLS files, so you mount them yourself. From
+<code>deploy/compose/</code>, put the server certificate chain, its key and the device CA in <code>local/tls/</code>. port49d
+refuses a file or a directory that another user owns or can write, so the directory and the two
+certificates belong to root, and the key to uid 65532, the user port49d runs as:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-d<span class="w"> </span>-o<span class="w"> </span>root<span class="w"> </span>-g<span class="w"> </span>root<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>local/tls
+sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>root<span class="w"> </span>-g<span class="w"> </span>root<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>server.pem<span class="w"> </span>device-ca.pem<span class="w"> </span>local/tls/
+sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span><span class="m">65532</span><span class="w"> </span>-g<span class="w"> </span><span class="m">65532</span><span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>server-key.pem<span class="w"> </span>local/tls/
+</code></pre></div>
+<p>In <code>compose.yaml</code>, under the <code>port49d</code> service, add <code>- ./local/tls:/run/port49/tls:ro</code> to <code>volumes:</code> and
+<code>- &lt;host address&gt;:300:300</code> under <code>ports:</code>, with the address your devices dial. Add the <code>tls_listener:</code> block to
+<code>config/port49d.yaml</code> with the paths under <code>/run/port49/tls/</code>, and run <code>docker compose up -d</code>.</p>
 </div>
 <div class="tabbed-block">
 <p>Set <code>tlsListener.enabled: true</code> and <code>tlsListener.existingSecret</code> to a Secret holding <code>tls.crt</code>,

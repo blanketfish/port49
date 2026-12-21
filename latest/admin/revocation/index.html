@@ -4051,11 +4051,11 @@ broker is running, lift it again with <a href="../../reference/commands/#port49-
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>stop<span class="w"> </span>port49-broker<span class="w">              </span><span class="c1"># on every broker host</span>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>port49-broker<span class="w">         </span><span class="c1"># on every broker host</span>
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>revoke<span class="w"> </span>--offline<span class="w"> </span>--principal<span class="w"> </span>user:bob@example.com
-systemctl<span class="w"> </span>start<span class="w"> </span>port49-broker
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>port49-broker
 </code></pre></div>
-<p><a href="../../reference/commands/#port49-broker-revoke"><code>port49-broker revoke --offline --list</code></a> shows the marks. It revokes through the store, so etcd must be up, and keeps
+<p>Add <code>--lift</code> to lift a revocation. <a href="../../reference/commands/#port49-broker-revoke"><code>port49-broker revoke --offline --list</code></a> shows the marks. It revokes through the store, so etcd must be up, and keeps
 the copy in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>. A port49d that runs its
 broker in process has <a href="../../reference/commands/#port49d-revoke"><code>port49d revoke --offline</code></a>, which writes <a href="../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a>.</p>
 </div>
@@ -4065,8 +4065,9 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>revoke<span class="w"> </span>--offline<span class="w"> </span>--list
 docker<span class="w"> </span>compose<span class="w"> </span>start<span class="w"> </span>port49-broker
 </code></pre></div>
-<p><code>--lift</code> instead of the principal's revoke lifts it. <a href="../../reference/commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> reads the
-broker's stores on its metrics port.</p>
+<p><code>--lift</code> instead of the principal's revoke lifts it. It revokes through the store, so etcd must be up. If
+you run a second broker, stop that one first too. <a href="../../reference/commands/#port49-broker-store-status"><code>port49-broker store-status</code></a> reads the broker's stores on
+its metrics port.</p>
 </div>
 <div class="tabbed-block">
 <p>When no broker is reachable:</p>

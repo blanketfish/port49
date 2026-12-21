@@ -3834,7 +3834,8 @@ copy, change the line under <code>broker.identity</code>:</p>
 </code></pre></div>
 <p>After you change that line, run <code>sudo systemctl restart port49-broker</code>: a reload reads only the path the
 broker started with. After you change the contents of the file at that path, or put the file there when it
-was missing, <code>sudo systemctl reload port49-broker</code> is enough.</p>
+was missing, <code>sudo systemctl reload port49-broker</code> is enough. A file the broker cannot use keeps the old
+roots in force and logs one line saying so.</p>
 </div>
 <div class="tabbed-block">
 <p>The image holds the file, and the shipped <code>config/port49-broker.yaml</code> already names it. To use your own copy,
@@ -3853,7 +3854,8 @@ roots in force and logs one line saying so.</p>
 <code>attestation-roots.pem</code> and name the ConfigMap with <code>broker.attestationRootsConfigMap</code>. It replaces the
 image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
 <code>helm upgrade</code> restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
-<code>kubectl -n &lt;namespace&gt; rollout restart statefulset/&lt;release&gt;-broker</code>.</p>
+<code>kubectl -n &lt;namespace&gt; rollout restart statefulset/&lt;release&gt;-broker</code>. A broker that starts with a file it
+cannot use answers every admin call with a 503: see <a href="../../operate/helm/troubleshoot/">Troubleshoot Helm</a>.</p>
 </div>
 </div>
 </div>
