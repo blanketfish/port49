@@ -3818,6 +3818,11 @@ field or reference that is wrong, never a value.</p>
 <td>The config or a Secret is wrong; the log names the field or reference, never its value.</td>
 </tr>
 <tr>
+<td>A port49d pod crash-loops with <code>config: keys.k version 2 secret_ref file:...: lstat ...: no such file</code></td>
+<td><code>kubectl logs --previous &lt;pod&gt;</code></td>
+<td>The device keys Secret is there and has no entry of that name. Recreate the Secret with a <code>--from-file</code> entry for every version the policy names (<a href="https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys">Key rotation</a>), or take the policy line that names it out.</td>
+</tr>
+<tr>
 <td>Pod <code>ContainerCreating</code> for minutes</td>
 <td><code>kubectl describe pod &lt;pod&gt;</code> (the Events)</td>
 <td>A named Secret or ConfigMap is missing: a kubelet event, never a port49 line.</td>
@@ -3856,6 +3861,11 @@ field or reference that is wrong, never a value.</p>
 <td><code>&lt;release&gt;-inventory-0</code> is not Ready</td>
 <td><code>kubectl logs &lt;release&gt;-inventory-0</code></td>
 <td>It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it.</td>
+</tr>
+<tr>
+<td>port49-inventory says it can't open its saved inventory</td>
+<td><code>kubectl logs &lt;release&gt;-inventory-0</code></td>
+<td>Follow <a href="https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start">If port49-inventory doesn't start</a>. Logins go on.</td>
 </tr>
 <tr>
 <td>Admin call 503</td>
