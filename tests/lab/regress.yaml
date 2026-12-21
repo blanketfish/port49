@@ -726,6 +726,172 @@ entries:
     rows: [L72]
     env: {PORT49_LAB_REMEASURE: L72}
     notes: [tests/lab/results/L72-reference.md]
+  # L103: a port49d machine that gives no answer. One entry per note: a state on a platform (both: both servers silent; first:
+  # the first silent, port49d second), the repeats that have their own notes (PORT49_L103_REPEAT), the NX-OS lab option
+  # with `deadtime 1` (PORT49_L103_DEADTIME, not the file as shipped), and XRd's first paste.
+  - id: L103-both-xrd261
+    measured_minutes: 2.8
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: xrd261
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_xrd.md]
+  - id: L103-both-iosxe
+    measured_minutes: 9.7
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: iosxe
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_iosxe.md]
+  - id: L103-both-eos
+    measured_minutes: 7.1
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: eos
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-arista_eos.md]
+  - id: L103-both-nxos
+    measured_minutes: 9.8
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: nxos
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_nxos.md]
+  - id: L103-both-vsrx
+    measured_minutes: 5.1
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: vsrx
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-juniper_vsrx.md]
+  - id: L103-first-xrd261
+    measured_minutes: 3.1
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: xrd261
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-cisco_xrd.md]
+  - id: L103-first-iosxe
+    measured_minutes: 5.5
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: iosxe
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-cisco_iosxe.md]
+  - id: L103-first-eos
+    measured_minutes: 3.9
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: eos
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-arista_eos.md]
+  - id: L103-first-nxos
+    measured_minutes: 6.9
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: nxos
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-cisco_nxos.md]
+  - id: L103-first-vsrx
+    measured_minutes: 2.7
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: vsrx
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-juniper_vsrx.md]
+  - id: L103-both-iosxe-run2
+    measured_minutes: 10.6
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: iosxe
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103, PORT49_L103_REPEAT: "2"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_iosxe-run2.md]
+  - id: L103-both-iosxe-run3
+    measured_minutes: 10.6
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: iosxe
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103, PORT49_L103_REPEAT: "3"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_iosxe-run3.md]
+  - id: L103-both-xrd261-run2
+    measured_minutes: 2.8
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: xrd261
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103, PORT49_L103_REPEAT: "2"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_xrd-run2.md]
+  - id: L103-first-iosxe-run2
+    measured_minutes: 5.5
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: iosxe
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103, PORT49_L103_REPEAT: "2"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-cisco_iosxe-run2.md]
+  - id: L103-first-xrd261-run2
+    measured_minutes: 3.1
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: xrd261
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103, PORT49_L103_REPEAT: "2"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-cisco_xrd-run2.md]
+  - id: L103-both-nxos-deadtime1
+    measured_minutes: 7.7
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: nxos
+    rows: [L103]
+    env: {PORT49_L103_STATE: both, PORT49_LAB_REMEASURE: L103, PORT49_L103_DEADTIME: "1"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md]
+  - id: L103-first-nxos-deadtime1
+    measured_minutes: 7.1
+    target: lab-l103
+    run: '^TestL103$'
+    platforms: nxos
+    rows: [L103]
+    env: {PORT49_L103_STATE: first, PORT49_LAB_REMEASURE: L103, PORT49_L103_DEADTIME: "1"}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md]
+  - id: L103-paste-xrd261
+    measured_minutes: 1.7
+    target: lab-l103-paste
+    run: '^TestL103Paste$'
+    platforms: xrd261
+    rows: [L103]
+    env: {PORT49_LAB_REMEASURE: L103}
+    timeout_minutes: 60
+    notes: [tests/lab/results/L103-paste-cisco_xrd.md]
+
 excluded:
   - rows: [L62]
     reason: needs the real TPM and Ryan present at the machine; no agent or unattended run touches the TPM. Run by hand with `make lab-l62-up` before a release.
