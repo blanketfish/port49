@@ -131,8 +131,9 @@ tls_listener:
 	for _, svc := range []string{"port49d", "port49-broker"} {
 		out := s.run("run", "--rm", "--no-deps", svc, "check-config")
 		lines := strings.Split(strings.TrimSpace(out), "\n")
-		if !strings.HasPrefix(strings.TrimSpace(lines[len(lines)-1]), "0 refusals") {
-			t.Fatalf("%s check-config before the first up: the last line does not begin \"0 refusals\":\n%s",
+		// The line is "<binary> check-config: 0 refusals, ..." and ends differently with a warning.
+		if !strings.Contains(lines[len(lines)-1], "check-config: 0 refusals") {
+			t.Fatalf("%s check-config before the first up: the last line does not say \"check-config: 0 refusals\":\n%s",
 				svc, shapetest.Filtered(filepath.Dir(filepath.Dir(filepath.Dir(s.file))), out))
 		}
 	}

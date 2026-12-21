@@ -160,7 +160,7 @@ docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
 ```
 
-The last line of each begins `0 refusals`. Then start:
+The last line of each says `0 refusals`. Then start:
 
 ```sh
 docker compose up -d
