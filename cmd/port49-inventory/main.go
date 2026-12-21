@@ -33,6 +33,7 @@ import (
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/egress"
 	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/harden"
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
@@ -172,6 +173,8 @@ func sayEgress(w io.Writer, sync []inventory.SourceConfig) {
 // run is the service from config to exit. Everything that can fail on a
 // typo fails before a listener opens, and nothing it starts outlives it.
 func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
+	// Before the config, the signing key or any source's token is read.
+	harden.NoCoreDumps(stderr, "port49-inventory", hardenProcess)
 	cfg, err := inventory.Load(cfgPath)
 	if err != nil {
 		return err
