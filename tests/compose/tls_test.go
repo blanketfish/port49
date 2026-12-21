@@ -130,10 +130,10 @@ tls_listener:
 	s.run("run", "--rm", "setup")
 	for _, svc := range []string{"port49d", "port49-broker"} {
 		out := s.run("run", "--rm", "--no-deps", svc, "check-config")
-		lines := strings.Split(strings.TrimSpace(out), "\n")
-		// The line is "<binary> check-config: 0 refusals, ..." and ends differently with a warning.
-		if !strings.Contains(lines[len(lines)-1], "check-config: 0 refusals") {
-			t.Fatalf("%s check-config before the first up: the last line does not say \"check-config: 0 refusals\":\n%s",
+		// The verdict line is "<binary> check-config: 0 refusals, ..." and ends differently with a warning.
+		// It is looked for in the whole output, because compose may print a line of its own after it.
+		if !strings.Contains(out, "check-config: 0 refusals") {
+			t.Fatalf("%s check-config before the first up: no line says \"check-config: 0 refusals\":\n%s",
 				svc, shapetest.Filtered(filepath.Dir(filepath.Dir(filepath.Dir(s.file))), out))
 		}
 	}
