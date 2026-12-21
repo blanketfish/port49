@@ -6158,7 +6158,9 @@ a region names and the list lacks is one the token can't see, after it was asked
 fails the sync, naming the permission (`dcim.region` or `dcim.sitegroup`); the last good inventory stays in use, and no
 device is published with a value silently empty. A list that is 403 fails it the same way. A device whose site is in no
 region, and a virtual machine with no site (one in a cluster that belongs to a region is, on 4.7.1, L99), leaves the
-attribute unset, one line counts them when they change, and `on_missing` decides what that means. Two outermost regions
+attribute unset, one line counts them when they change, and `on_missing` decides what that means. A path of more than 255 bytes, and a slug that is empty or holds anything but letters, digits, `-` and `_` (a `/` in one
+would give two regions one path), fail the sync too, naming the devices or the region: an unset value would switch off a
+deny scope. Two outermost regions
 with one slug (L99 did not try it, and NetBox's constraints should refuse it) fail the sync and name both ids. A region
 renamed in NetBox changes no device, so a device webhook doesn't fire; the scheduled sync picks it up. Nautobot has no
 regions or site groups beyond its tree of locations: `location_type.Region` is the nearest location of that type, the

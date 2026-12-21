@@ -509,8 +509,13 @@ site. One with no site has no region.
 - The token needs `dcim.region`, or `dcim.sitegroup`, **for every one**. If it can't see a region above a device's site, the
   sync fails and names the permission. Nothing is published with an empty value, the last good inventory stays in use, and a
   device removed from NetBox stays in port49 until you fix it. Add the permission.
-- A region renamed in NetBox changes no device, so no webhook fires: the next scheduled sync picks it up. For an
-  immediate sync, add `dcim.region` and `dcim.sitegroup` to the webhook's object types.
+- A region renamed in NetBox, a site that moves to another region, and a region that moves under another parent change no
+  device, so no device webhook fires: the next scheduled sync picks them up. For an immediate sync, add `dcim.site`,
+  `dcim.region` and `dcim.sitegroup` to the webhook's object types.
+- `site.region.path` must fit in 255 bytes. NetBox allows 100 characters in a slug, so three long levels can go over. Then
+  the sync fails and names the devices, since leaving the value unset would switch off a deny scope on it. Map
+  `site.region.top` instead, or shorten the slugs. The sync fails the same way for a slug that is empty or holds anything
+  but letters, digits, `-` and `_`, since a `/` in one would give two regions one path.
 - Changing a value on a running system changes every device's value. Don't change `region` from `top` to `path` in place:
   add the new one under another name first, as [for `site`](#site-above-a-room).
 - To go back to an older port49-inventory, take these `map` entries out first: it refuses to start with a path it doesn't
