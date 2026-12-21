@@ -192,17 +192,22 @@ func (b box) reports(name, version string) {
 // path, type, owner and mode. A file that nothing writes to while the services stop (the configuration, the
 // keys, the backups) has a second line with its checksum. The broker and port49-inventory may still write their
 // state, so that has none, and port49d may drain its accounting spool, so only the spool's directory is listed.
-// Sockets are left out: port49-inventory takes its own away as it stops.
+// Sockets are left out: port49-inventory takes its own away as it stops. The services run while the first list is
+// made, so a file may go away while find reads its directory; that is no error.
 const kept = `set -e
-find /etc/port49 /etc/port49-inventory /var/backups/port49-broker /var/lib/port49-broker /var/lib/port49-broker-inventory /var/lib/port49-inventory ! -type s -printf '%p %y %u:%g %m\n'
+find /etc/port49 /etc/port49-inventory /var/backups/port49-broker /var/lib/port49-broker /var/lib/port49-broker-inventory /var/lib/port49-inventory -ignore_readdir_race ! -type s -printf '%p %y %u:%g %m\n'
 find /var/spool/port49d -maxdepth 0 -printf '%p %y %u:%g %m\n'
 find /etc/port49 /etc/port49-inventory /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
 
-// keptFiles is kept's output by path. Some values are checksums of keys: never print one.
+// keptFiles is kept's output by path. Some values are checksums of keys: never print one. A service saves its state
+// through a .tmp- file that it renames at once, so one that the list caught is nothing an admin has.
 func keptFiles(out string) map[string]string {
 	m := map[string]string{}
 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 		path, rest, _ := strings.Cut(l, " ")
+		if strings.HasPrefix(path, "/var/lib/") && strings.HasPrefix(filepath.Base(path), ".tmp-") {
+			continue
+		}
 		m[path] = rest
 	}
 	return m
@@ -230,6 +235,22 @@ func keptProblems(before, after map[string]string) []string {
 	}
 	sort.Strings(p)
 	return p
+}
+
+// A file that a service was just saving is not one that the removal took; the state file itself, and a file of that
+// name outside the state directories, still are.
+func TestARemovalMayNotTakeAFileButASavesOwnTemporaryOne(t *testing.T) {
+	before := keptFiles("/var/lib/port49-broker/witness.json f port49-broker:port49-broker 600\n" +
+		"/var/lib/port49-broker/.tmp-witness.json-2475014278 f port49-broker:port49-broker 600\n" +
+		"/etc/port49/.tmp-policy.yaml f root:root 644")
+	if p := keptProblems(before, keptFiles("/var/lib/port49-broker/witness.json f port49-broker:port49-broker 600\n"+
+		"/etc/port49/.tmp-policy.yaml f root:root 644")); len(p) != 0 {
+		t.Errorf("a save's temporary file is named as taken: %q", p)
+	}
+	want := "/etc/port49/.tmp-policy.yaml is gone; /var/lib/port49-broker/witness.json is gone"
+	if got := strings.Join(keptProblems(before, map[string]string{}), "; "); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }
 
 // removeCell removes the server package while its units run. Removal stops them and takes the binaries, the
