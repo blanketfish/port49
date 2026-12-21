@@ -38,30 +38,36 @@ There is no `deadtime` line. [The `deadtime` line](#deadtime) says what you gain
 
 ## Paste the file
 
-Paste the file in the order it has. `aaa accounting default group port49` comes **before** `aaa authorization config-commands ...`. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (`context_missing`), and the switch is left without accounting. The only sign is that one error line.
+On a switch that doesn't use port49 yet:
 
-With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)).
+1. By hand, create the break-glass account.
+2. Log in over SSH with break-glass and type `configure terminal`.
+3. Paste the whole file, in the order it has, and look for an error line.
+4. Check that the accounting line is there:
 
-After the paste, check that the line is there:
+    ```text
+    show running-config aaa
+    ```
 
-```text
-show running-config aaa
-```
+    It must show `aaa accounting default group port49`. With the switch in the inventory and port49d answering, a port49 user reads it back: break-glass's commands are refused by then ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cell D).
+5. If the switch isn't in the inventory yet, add it on every port49d it uses. The IOS XE and EOS pages wait a minute at this step. A wait here was not measured on NX-OS.
+6. Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
 
-It must show `aaa accounting default group port49`.
+On a switch that uses port49 already, paste with a port49 login that may configure it. What was measured is a port49 user pasting the whole file again, after a paste that had lost its accounting line ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cell B0).
 
-What to expect after the last line:
+What you may see, and why:
 
+- `aaa accounting default group port49` comes **before** `aaa authorization config-commands ...`. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (`context_missing`), and the switch is left without accounting. The only sign is that one error line.
+- With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)).
 - `end` does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at `(config)#`. That is expected. It doesn't mean the paste failed.
-- Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
-- If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.
 - On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user `admin` and no address. Don't count them as changes of yours.
-
-The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
+- The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
 
 ### Locked out partway
 
-If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If not, stop every port49d the switch uses, or take the switch out of the inventory, and log in with break-glass: [Break-glass on the console](#break-glass-on-the-console) says what works in which state. Where a paste can stop, and what each place leaves, was not measured on NX-OS.
+If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save. Taking the switch out of the inventory lets break-glass in too: [Break-glass on the console](#break-glass-on-the-console) says what works in which state.
+
+The lab stopped a paste at three places, each with port49d answering `ERROR`: after the login list, after the `commands` line and after the `config-commands` line. After the login list alone, the pasting session could still run a command. After either of the other two, its next command was refused ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cells Stop-login, Stop-commands and Stop-config-commands).
 
 ### You pasted the file before the order changed
 
