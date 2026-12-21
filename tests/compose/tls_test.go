@@ -82,10 +82,15 @@ func TestComposeTLSListener(t *testing.T) {
 			t.Fatalf("setting the owners in local/tls (%s): %v\n%s", script, err, out)
 		}
 	}
+	// Give everything back to the test's user at the end, writable, so the temporary directory can be removed.
 	t.Cleanup(func() {
-		chown(fmt.Sprintf("chown -R %d:%d /t && chmod u+rw /t/server-key.pem", os.Getuid(), os.Getgid()))
+		chown(fmt.Sprintf("chown -R %d:%d /t && chmod 0700 /t && chmod 0600 /t/*", os.Getuid(), os.Getgid()))
 	})
-	chown("chown 0:0 /t /t/server.pem /t/device-ca.pem && chown 65532:65532 /t/server-key.pem")
+	// The modes are set here too, not only in Mkdir and WriteFile above: those obey the umask, so under
+	// umask 077 the directory would be 0700 and the certificates 0600, and uid 65532 could not read them.
+	// The page's `install -m` sets the mode whatever the umask is, and so does this.
+	chown("chown 0:0 /t /t/server.pem /t/device-ca.pem && chown 65532:65532 /t/server-key.pem && " +
+		"chmod 0755 /t && chmod 0644 /t/server.pem /t/device-ca.pem && chmod 0400 /t/server-key.pem")
 
 	// The two lines the page adds to compose.yaml, as an override file so the shipped file stays as it is.
 	override := filepath.Join(t.TempDir(), "compose.tls.yaml")
