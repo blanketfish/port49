@@ -3932,7 +3932,11 @@ The console then shows <code>port49: authentication failed</code> or <code>not a
 <ol>
 <li>If port49 works, log in over SSH as a port49 user (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md">L88-cisco_xrd.md</a>, cell e).</li>
 <li>If not, stop every port49d in the router's server list. Then log in with break-glass (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md">L93-cisco_xrd.md</a>, cell b). Until you
-   start port49d again, nobody can log in with a token on any device that uses it.</li>
+   start port49d again, nobody can log in with a token on any device that uses it. If the machines give no answer
+   at all (a power cut, a dead link), break-glass gets in the same way, in under a second
+   (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd.md">L103-both-silent-cisco_xrd.md</a>). After port49d is back, XR refused users for about half a minute
+   (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd.md">L103-first-silent-cisco_xrd.md</a>, cell H0):
+   <a href="../#no-answer">When port49d's machine gives no answer</a>.</li>
 </ol>
 <p>On etcd, port49d also stops listening by itself,
 <a href="../../../operate/stores/#when-the-session-store-is-the-one-that-is-down">about 5 seconds</a> after the store stops answering, and break-glass then
@@ -4183,6 +4187,41 @@ router. Adding the lines to a router that already has the file was not measured.
 <td>XRd control plane 26.1.1</td>
 <td>2026-12-20</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md">L100-cisco_xrd.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd-run2.md">L103-both-silent-cisco_xrd-run2.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd.md">L103-both-silent-cisco_xrd.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd-run2.md">L103-first-silent-cisco_xrd-run2.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd.md">L103-first-silent-cisco_xrd.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_xrd</td>
+<td>XRd control plane 26.1.1</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-paste-cisco_xrd.md">L103-paste-cisco_xrd.md</a></td>
 </tr>
 </tbody>
 </table>

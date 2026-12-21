@@ -4130,7 +4130,7 @@
 <tbody>
 <tr>
 <td><code>/readyz</code> does not answer</td>
-<td>port49d is down or unreachable. Devices find TCP 49 refused and use their local login.</td>
+<td>port49d is down or unreachable. Devices find TCP 49 refused, or get no answer and <a href="../../admin/devices/#no-answer">wait before each login and command</a>, up to 80 seconds for a login on IOS XE, and use their local login.</td>
 <td>Start port49d. Use break-glass meanwhile.</td>
 </tr>
 <tr>
@@ -4427,7 +4427,8 @@ sessions stop sooner than others.</p>
    limit refuses the removal: <a href="../../admin/inventory/#a-deliberate-large-removal">raise it for this change</a>.
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.</li>
 <li>
-<p><strong>Stop every port49d in that device's server list</strong>, and log in with break-glass. On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):</p>
+<p><strong>Stop every port49d in that device's server list</strong>, and log in with break-glass. If every port49d host in the list is down and
+   gives no answer at all, break-glass works too, but <a href="../../admin/devices/#no-answer">each login and command waits</a>: on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Kubernetes</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -4460,12 +4461,9 @@ target set to 0 until you set it above 0 again (<a href="https://kubernetes.io/d
 so it does not start the pods again. The chart's PodDisruptionBudget limits evictions; a scale to 0 is
 not one.</p>
 <p>Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
-in both cases on IOS XE, NX-OS, EOS and Junos. With no answer, the login takes up to 8 seconds and each
-command about 5 on IOS XE, NX-OS and EOS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">IOS XE</a>,
-<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md">NX-OS</a>,
-<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">EOS</a>,
-<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vjunos-router.md">Junos</a>).
-XR and SR Linux are not measured for this. In our kind test (a NodePort, <code>externalTrafficPolicy: Local</code>) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.</p>
+in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR. With no answer,
+<a href="../../admin/devices/#no-answer">each login and command waits</a>, up to 80 seconds for a login on IOS XE.
+SR Linux is not measured for this. In our kind test (a NodePort, <code>externalTrafficPolicy: Local</code>) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.</p>
 </div>
 </div>
 </div>

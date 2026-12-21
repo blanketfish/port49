@@ -3902,6 +3902,11 @@ server-group port49 {
 <p>Whether SR Linux speaks RFC 9887 is unknown (<a href="../../../reference/lab-register/#l92">L92</a>, open). The schema has <code>server tls-profile</code>. One observation on 26.7.2: with a profile set and port 300 the client sent plain TACACS+ (first byte <code>0xc0</code>, not <code>0x16</code>) and the device logged no error and no TLS line in its aaa log, while the login failed (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux-tls.md">the TLS observation</a>). That is not a finding that the device cannot do TLS, and it is not a promise that it can. Keep SR Linux on port 49 with the shared key, and do not count on a profile for confidentiality.</p>
 </div>
 <div class="admonition warning">
+<p class="admonition-title">Unmeasured: a port49d whose machine gives no answer</p>
+<p>A power cut or a dead link, where the device's connection gets no answer at all, is not measured on SR Linux.
+<a href="../#no-answer">When port49d's machine gives no answer</a> has the other platforms.</p>
+</div>
+<div class="admonition warning">
 <p class="admonition-title">Unmeasured: a reload</p>
 <p>The reference README reports that SR Linux has no single-connection setting in its schema, so a reload has no shared connection to reset. This page cannot confirm it against a note line; what SR Linux does across a key reload is unknown.</p>
 </div>

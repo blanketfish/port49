@@ -3865,6 +3865,7 @@ set system tacplus-server &lt;PORT49_1&gt; single-connection
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <ul>
 <li>With port49d stopped, break-glass logs in in 20 to 40 ms; with port49d's listeners closed it logs in and runs a command in 160 to 190 ms. Junos asks port49 for no command authorization either way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vsrx.md">L41-juniper_vsrx.md</a>).</li>
+<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass logs in after about 6 seconds, and commands do not wait (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-juniper_vsrx.md">L103-both-silent-juniper_vsrx.md</a>, vSRX 21.4). With one silent and one healthy, a user's login takes about 3 seconds and break-glass is refused (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-juniper_vsrx.md">L103-first-silent-juniper_vsrx.md</a>): <a href="../#no-answer">When port49d's machine gives no answer</a>.</li>
 <li>An ERROR is final. Break-glass waits until port49d closes its listener (about 5.5 s at the defaults, bounded at 10.5 s) and then logs in; on 26.2R1.7 the first break-glass login landed at once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-juniper_vsrx.md">L4-error-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router-vjunos26.md">L88-juniper_vjunos-router-vjunos26.md</a>, cell c, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-juniper_vjunos-router.md">L41-juniper_vjunos-router.md</a>). <a href="../../../operate/troubleshooting/#break-glass-does-not-work">Troubleshooting</a> and the <a href="../../../operate/troubleshooting/failure-matrix/#at-3am">failure matrix</a> say what to do while you wait.</li>
 <li>The first server resetting at accept, the second answering: a token login succeeded in 160 to 180 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md">L88-juniper_vjunos-router.md</a>, cell f).</li>
 <li><code>idle-timeout</code> per login class: the largest value the device accepts is 4294967295 minutes, and the next value fails the commit. <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes</code></a> stops there (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vsrx.md">L88-juniper_vsrx.md</a>, cell i).</li>
@@ -4752,6 +4753,20 @@ set system tacplus-server &lt;PORT49_1&gt; single-connection
 <td>vSRX3 21.4R3.15</td>
 <td>2026-12-19</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md">L101-vSRX3-21.4R3.15-steps-T0d-T0n-T1d-juniper_vsrx.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>juniper_vsrx</td>
+<td>vSRX3 21.4R3.15</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-juniper_vsrx.md">L103-both-silent-juniper_vsrx.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>juniper_vsrx</td>
+<td>vSRX3 21.4R3.15</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-juniper_vsrx.md">L103-first-silent-juniper_vsrx.md</a></td>
 </tr>
 </tbody>
 </table>

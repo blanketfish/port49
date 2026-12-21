@@ -4048,6 +4048,7 @@ putting the device back:</p>
 <li><strong>port49d can't reach its store:</strong> break-glass is refused on the console, as over SSH, until port49d closes its listeners. The lab saw the refusal at the four places where it stopped a paste after the login list (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S).</li>
 <li><strong>A wrong password</strong> is refused on the console with port49d running and with it stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cell G).</li>
 </ul>
+<p>If no port49d in the router's list gives any answer (a power cut, a dead link), break-glass gets in over SSH after a wait. The login took between 10 and 80 seconds, and each command 10, so give it two minutes (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">run 2</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">run 3</a>). With one silent and one healthy, users notice little and break-glass is refused (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>): <a href="../#no-answer">When port49d's machine gives no answer</a>.</p>
 <p>To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses. <a href="#locked-out-partway">Locked out partway</a> has the steps.</p>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: two things about the console</p>
@@ -4594,6 +4595,41 @@ no tacacs server port49-2
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
 <td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a></td>
+</tr>
+<tr>
+<td><a href="../../../reference/lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a></td>
 </tr>
 </tbody>
 </table>

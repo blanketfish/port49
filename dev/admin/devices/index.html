@@ -3674,6 +3674,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Break-glass">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#no-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d's machine gives no answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3824,6 +3841,119 @@ did. What still reaches the log differs by platform, and each device page says i
 <p>The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-glass in on the console at all
 times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. port49 doesn't recommend it. Each device page says what its
 console does.</p>
+<h3 id="no-answer">When port49d's machine gives no answer<a class="headerlink" href="#no-answer" title="Permanent link">&para;</a></h3>
+<p>A power cut, a dead link or a firewall that drops packets gives the device no answer at all, where a stopped port49d
+refuses the connection at once. Our files list two servers. In short:</p>
+<ul>
+<li><strong>One port49d dead, one healthy:</strong> users notice little, except on NX-OS, where every command waits about 6 seconds.
+  Break-glass is refused as always, because a port49d answered.</li>
+<li><strong>Both dead:</strong> be patient. Break-glass got in on every platform measured, after the waits below. On IOS XE give it
+  two minutes before you decide that break-glass does not work.</li>
+</ul>
+<p>Both silent, logging in as break-glass:</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Login</th>
+<th>Each command after it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IOS XE</td>
+<td>between 10 and 80 seconds</td>
+<td>about 10 seconds</td>
+</tr>
+<tr>
+<td>NX-OS</td>
+<td>about 13 seconds</td>
+<td>about 11 seconds</td>
+</tr>
+<tr>
+<td>EOS</td>
+<td>about 26 seconds</td>
+<td>about 10 seconds</td>
+</tr>
+<tr>
+<td>Junos (vSRX)</td>
+<td>about 6 seconds</td>
+<td>no wait</td>
+</tr>
+<tr>
+<td>IOS XR</td>
+<td>under 1 second</td>
+<td>no wait</td>
+</tr>
+</tbody>
+</table>
+<p>One silent and listed first, one healthy, logging in as a port49 user:</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Login</th>
+<th>Each command after it</th>
+<th>Break-glass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IOS XE</td>
+<td>under 1 second</td>
+<td>no wait</td>
+<td>refused after about 6 seconds</td>
+</tr>
+<tr>
+<td>NX-OS</td>
+<td>6 to 10 seconds</td>
+<td>about 6 seconds</td>
+<td>refused after about 13 seconds</td>
+</tr>
+<tr>
+<td>EOS</td>
+<td>under 1 second</td>
+<td>no wait</td>
+<td>refused at once</td>
+</tr>
+<tr>
+<td>Junos (vSRX)</td>
+<td>about 3 seconds</td>
+<td>no wait</td>
+<td>refused after about 13 seconds</td>
+</tr>
+<tr>
+<td>IOS XR</td>
+<td>about 1 second</td>
+<td>no wait</td>
+<td>refused after about 2 seconds</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>On IOS XE the login time varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds.</li>
+<li>With one silent and one healthy server, EOS and IOS XE stopped asking the silent server once they had found it dead;
+  for how long is not measured. NX-OS asks it again for every login and every command.</li>
+<li>On IOS XR, the first command after the file was committed waited 10 seconds once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-paste-cisco_xrd.md">L103-paste-cisco_xrd.md</a>).</li>
+<li><strong>When a port49d comes back</strong>, users are not let in at once on every platform. The lab stopped the healthy port49d
+  while the first server was silent, started it again, and tried a login every 5 seconds. A user got in after about 6
+  seconds on EOS, 8 on NX-OS, 17 on IOS XE and half a minute on IOS XR, the same in both runs on IOS XE and IOS XR.
+  On IOS XE the first login was refused in both runs and the second one worked. On IOS XR the five logins before that
+  were refused without port49d being asked. On Junos the first login worked, but the lab does not show that Junos had found
+  port49d dead before. A login may itself keep the device from asking again, which the lab did not exclude.</li>
+<li>The very first login after an outage begins is not measured: the servers had been silent for a minute or more.</li>
+<li>The waits are the devices' own TACACS+ timeouts in the files as shipped. No timeout or dead-time line was changed.</li>
+<li>Measured over plain TCP, logging in by SSH, in December 2026. The TLS files, SR Linux, the console (except on XRd) and a
+  list with the healthy server first were not run this way.
+  Both silent: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">IOS XE</a> (and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">run 2</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">run 3</a>),
+  <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md">NX-OS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md">EOS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-juniper_vsrx.md">Junos</a>,
+  <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd.md">IOS XR</a> (and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd-run2.md">run 2</a>).
+  One silent: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">IOS XE</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">NX-OS</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">EOS</a>,
+  <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-juniper_vsrx.md">Junos</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd.md">IOS XR</a>; second runs for
+  <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">IOS XE</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd-run2.md">IOS XR</a>.</li>
+<li>NX-OS has a <code>deadtime</code> line that takes the per-command wait away, at a price:
+  <a href="cisco-nx-os/#deadtime">the NX-OS page</a> has both sides. Our file ships without it.</li>
+</ul>
 <h2 id="how-to-read-a-device-page">How to read a device page<a class="headerlink" href="#how-to-read-a-device-page" title="Permanent link">&para;</a></h2>
 <p>Every device page has the same sections: the lead (the one thing that bites), Reference configuration (files under <code>deploy/device-aaa/</code>), What the lab measured, Traps, Unmeasured and Lab evidence.</p>
 <p>A claim is measured when a linked results note shows it, and unmeasured when it appears only in a yellow "Unmeasured" box. A box that says a device is "reported" to do something means a person saw it and the lab did not measure it, so treat it as an expectation, not a limit. The evidence table gives each note's image, date and register entry, and an open entry means a claim resting on that row alone is unmeasured. A result for one image is not a result for a release or hardware family the page does not name, and a platform not listed was not tested.</p>
