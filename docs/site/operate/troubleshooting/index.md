@@ -85,7 +85,7 @@ These three answer most first questions.
 
 | What you find | Cause | Fix |
 |---|---|---|
-| `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused, or get no answer and [wait a few seconds per login and command](../../admin/devices/index.md#no-answer), and use their local login. | Start port49d. Use break-glass meanwhile. |
+| `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused, or get no answer and [wait before each login and command](../../admin/devices/index.md#no-answer), up to 80 seconds for a login on IOS XE, and use their local login. | Start port49d. Use break-glass meanwhile. |
 | `/readyz` says `waiting for the store` | The store is failing. port49d answers a token login `ERROR` `store_unavailable` and every command `FAIL` `store_unavailable`, then closes its listeners after 5.5 seconds (the default), and devices use their local login. | Fix the store: [when the session store is down](../stores.md#when-the-session-store-is-the-one-that-is-down). |
 | `/readyz` says etcd `is full`, `reports corruption`, `refuses port49d's writes` or `does not finish port49d's writes` | etcd answers reads and takes no writes. port49d has closed its listeners, and devices use their local login. | Do what the line says: [when etcd takes no writes](../stores.md#etcd-takes-no-writes). |
 | Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. If that takes long and nobody holds a token, see [Nobody can get a token](#nobody-can-get-a-token). |
@@ -244,7 +244,7 @@ If that takes too long, use the first of these that your platform allows. They a
    limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, and log in with break-glass. If every port49d host in the list is down and
-   gives no answer at all, break-glass works too, but [each login and command waits a few seconds](../../admin/devices/index.md#no-answer). On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):
+   gives no answer at all, break-glass works too, but [each login and command waits](../../admin/devices/index.md#no-answer): on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):
 
     === "systemd"
 
@@ -291,9 +291,9 @@ If that takes too long, use the first of these that your platform allows. They a
         not one.
 
         Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
-        in both cases on IOS XE, NX-OS, EOS and Junos. With no answer,
-        [each login and command waits a few seconds](../../admin/devices/index.md#no-answer).
-        XR and SR Linux are not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
+        in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR. With no answer,
+        [each login and command waits](../../admin/devices/index.md#no-answer), up to 80 seconds for a login on IOS XE.
+        SR Linux is not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
 
 Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
 `docker compose start port49d`, or the second block of the Kubernetes tab, and then turn the GitOps sync on again as the Velero steps' step 11 says), or put the device back in the inventory and lower the 10% limit again if you
