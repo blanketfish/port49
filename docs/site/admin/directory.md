@@ -46,6 +46,8 @@ A [principal](../concepts/index.md#glossary) is the name port49 gives a person a
         Environment=PORT49_SITE=hq
         ```
 
+        It is not a secret, and brokers in different sites set different values.
+
     === "Containers"
 
         Put the keytab and `krb5.conf` in the broker's configuration volume (`broker-etc`, under `/etc/port49/`), the

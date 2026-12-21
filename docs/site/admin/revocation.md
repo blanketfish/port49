@@ -147,12 +147,12 @@ broker is running, lift it again with `port49 revoke --lift`.
 === "systemd"
 
     ```sh
-    systemctl stop port49-broker              # on every broker host
+    sudo systemctl stop port49-broker         # on every broker host
     sudo -u port49-broker port49-broker revoke --offline --principal user:bob@example.com
-    systemctl start port49-broker
+    sudo systemctl start port49-broker
     ```
 
-    `port49-broker revoke --offline --list` shows the marks. It revokes through the store, so etcd must be up, and keeps
+    `--lift` before the principal lifts a revocation. `port49-broker revoke --offline --list` shows the marks. It revokes through the store, so etcd must be up, and keeps
     the copy in `broker.state_dir`. A port49d that runs its
     broker in process has `port49d revoke --offline`, which writes `broker.revocations_file`.
 
@@ -165,8 +165,9 @@ broker is running, lift it again with `port49 revoke --lift`.
     docker compose start port49-broker
     ```
 
-    `--lift` instead of the principal's revoke lifts it. `port49-broker store-status` reads the
-    broker's stores on its metrics port.
+    `--lift` instead of the principal's revoke lifts it. It revokes through the store, so etcd must be up. If
+    you run a second broker, stop that one first too. `port49-broker store-status` reads the broker's stores on
+    its metrics port.
 
 === "Helm"
 

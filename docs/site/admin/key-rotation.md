@@ -48,7 +48,9 @@ file, never an edit.
         sudo port49d key device core-v2   # a new name for every version
         ```
 
-        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440.
+        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. Copy the file to every other port49d host over
+        a private channel, with the same owner and mode, before step 2: a host without it refuses the policy line
+        that names it. Then save a copy with your other secrets.
 
     === "Containers"
 
@@ -83,12 +85,16 @@ file, never an edit.
 
     === "systemd"
 
-        `systemctl reload port49d`. port49d also reads the policy on its watch interval.
+        `sudo systemctl reload port49d port49-broker` on each host. Both also read the policy on their watch
+        interval. [Upgrade with systemd](../operate/systemd/upgrade.md#4-change-the-policy-or-the-inventory) says
+        how to see that it is in force.
 
     === "Containers"
 
         `docker compose up -d` copies `config/policy.yaml` into both `-etc` volumes. port49d reads it at
         `policy.watch_interval` (5 s here), so `port49_key_secret_files_changed` stays 0.
+        [Upgrade with containers](../operate/containers/upgrade.md#4-change-the-policy-or-the-inventory) says how
+        to see that it is in force.
 
     === "Helm"
 
@@ -236,7 +242,9 @@ The order cannot change:
     Make the new key once, on one host: `sudo port49d key sealing --id e2` leaves `encryption-e2.key` and
     `broker-encryption-e2.key` beside the old, which it never touches. On every other host, install it with `--import`
     (see [Put the secrets in place](../operate/systemd/install.md)) and never run `key sealing` there. Add it to every
-    `port49d.yaml` and `port49-broker.yaml` as `previous:` in every region, and run `systemctl restart` on each service.
+    `port49d.yaml` and `port49-broker.yaml` as `previous:` in every region. Then, on one host after the other, run
+    `sudo -u port49d port49d check-config`, the same for the broker, `sudo systemctl restart port49d port49-broker`,
+    and `port49d healthcheck --ready && port49-broker healthcheck --ready`, which must exit 0.
     For step 2, swap `current:` and `previous:` in both files; for step 3, remove `previous:` and the old file.
 
 === "Containers"

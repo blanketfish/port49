@@ -343,6 +343,8 @@ port49d and the broker have.
         verify_key_files: [/etc/port49-inventory/old-signing.pub]
         ```
 
+        Only the service accepts this key. Once it has published new devices, you can take the line out again.
+
     === "Containers"
 
         ```sh

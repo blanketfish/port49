@@ -39,8 +39,11 @@ listener is refused, and the two may not bind one address.
 
 === "Containers"
 
-    The stack ships with port 49 only. Add the `tls_listener:` block to port49d's configuration, put the
-    same files where port49d can read them, and publish 300 beside 49 on the port49d service.
+    The stack ships with port 49 only, and `setup` copies no TLS files. Add the `tls_listener:` block to
+    `config/port49d.yaml`. Put the same three files in a directory on the host, the key mode 0400 and owned by
+    uid 65532, and mount it read-only on the port49d service in `compose.yaml`, for example at
+    `/run/port49/tls`. Name the paths you mounted in the block. Publish 300 beside 49 there, then run
+    `docker compose up -d`.
 
 === "Helm"
 

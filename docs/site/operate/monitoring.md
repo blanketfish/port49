@@ -32,9 +32,15 @@ scrape_configs:
 On Helm, `prometheusRule.enabled: true` renders a scrape for each of them with those job names
 ([Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options)).
 
-The metrics ports listen on every address of the host or pod and need no credential. Restrict them to your
-Prometheus and, on Kubernetes, the kubelet, whose probes use the same port. The chart renders no
-NetworkPolicy.
+The metrics ports need no credential, so restrict them to your Prometheus. Where they listen as shipped:
+
+- **systemd:** on 127.0.0.1 only. For a Prometheus on another host, set `metrics_listen` in each config to
+  an address it can reach, restart the service, and allow only Prometheus in your firewall.
+- **Containers:** on every address inside the stack, published on the host's 127.0.0.1 only. For a
+  Prometheus on another host, change the published address of 9049, 9050 and 9051 in `compose.yaml` and
+  `compose.inventory.yaml`, and allow only Prometheus in your firewall.
+- **Helm:** on every address of the pod. Admit only your Prometheus and the kubelet, whose probes use the
+  same port, with a NetworkPolicy. The chart renders none.
 
 `port49_target_absent` is fleet-wide: it fires when no port49d is scraped at all, so use one Prometheus per
 port49 fleet, or add a namespace matcher to the two absent rules.

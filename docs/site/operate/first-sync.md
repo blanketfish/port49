@@ -54,7 +54,8 @@ setting, and they show it the certificates they already have.
     ```
 
     Copy `/etc/port49/inventory-signing.pub` to each port49d and broker host. `signing.key` stays here. Keep a safe copy of it, as of
-    your other secrets.
+    your other secrets, and keep no copy of `server-key.pem` with it. Whoever has both can give port49d other devices. If you lose
+    `server-key.pem`, issue a new certificate.
 
 === "Containers"
 
@@ -80,6 +81,9 @@ setting, and they show it the certificates they already have.
 
     **The signing key.** port49d and the broker accept only devices signed with it. `setup` makes it at the first start, in the `inventory-etc`
     volume.
+
+    **The firewall.** The Docker host must reach NetBox or Nautobot, usually on 443. port49d and the broker reach the service inside the stack's
+    own network.
 
 === "Helm"
 
@@ -127,6 +131,9 @@ setting, and they show it the certificates they already have.
     lose `tls.key`, issue a new certificate.
 
     If cert-manager makes the certificate, let it write the Secret `port49-inventory-tls`, and leave the last command out.
+
+    **The firewall.** The service's pod must reach NetBox or Nautobot, usually on 443. If a NetworkPolicy limits what leaves the namespace,
+    allow that. port49d and the brokers reach the service inside the cluster.
 
 ## 3. Configure the service
 
@@ -188,6 +195,9 @@ strips, are only left out.
     thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says
     what failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
 
+    To change a setting of the service later, edit `/etc/port49-inventory/port49-inventory.yaml`, run the `check-config` line again, and then
+    `sudo systemctl restart port49-inventory`.
+
 === "Containers"
 
     Put this line into the file `.env` beside `compose.yaml`:
@@ -235,7 +245,11 @@ strips, are only left out.
     (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > local/port49-signing.tar)
     ```
 
-    Without it, a lost key means [a new one](inventory-keys.md#new-signing-key).
+    Without it, a lost key means [a new one](inventory-keys.md#new-signing-key). Then move the file off this host, to where you keep your
+    other secrets. Beside `local/etcd/port49-inventory-key.pem`, whoever reads `local/` has both keys and can give port49d other devices.
+
+    To change a setting of the service later, edit `config/port49-inventory.yaml`, run the `check-config` line again, and then
+    `docker compose up -d` and `docker compose restart port49-inventory`.
 
 === "Helm"
 
@@ -317,6 +331,7 @@ Skip this on a new install.
     - **`transport: tls`.** [Set the field in NetBox](../admin/inventory.md#synced-transport) first, or the device goes back to its shared key
       and its logins fail.
 
+    With systemd, roll each change of the policy out to every port49d host and to the service's host, and run `sudo systemctl reload port49d`.
     With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
     for the comparison. With Helm, [upgrade with the changed policy](helm/upgrade.md#5-change-the-policy-or-the-inventory), and wait until it is in force.
 
@@ -463,12 +478,16 @@ you out of all of them. They go on working as before. The alert
     sudo port49-inventory sync --allow-changes ID
     ```
 
+    Whoever is root on this host can allow held changes.
+
 === "Containers"
 
     ```sh
     docker compose exec port49-inventory port49-inventory sync --dry-run
     docker compose exec port49-inventory port49-inventory sync --allow-changes ID
     ```
+
+    Whoever may use Docker on this host can allow held changes.
 
 === "Helm"
 
