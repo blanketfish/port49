@@ -343,7 +343,7 @@ func TestWhatANetboxSourceCannotHave(t *testing.T) {
 		"map without platform": {"token_secret_ref:", "map: {site: site.slug}\n    token_secret_ref:", "map must name platform"},
 		"map path":             {"token_secret_ref:", "map: {platform: platform.slug, x: tenant.id}\n    token_secret_ref:", "map.x names no path a profile reads"},
 		"a region's slug": {"token_secret_ref:", "map: {platform: platform.slug, region: site.region.slug}\n    token_secret_ref:",
-			"use site.region.top for the outermost region, or site.region.path"},
+			"Use site.region.top for the outermost region, or site.region.path"},
 		"a site group's slug": {"token_secret_ref:", "map: {platform: platform.slug, tier: site.group.slug}\n    token_secret_ref:",
 			"site.group.path"},
 		"map key name":         {"token_secret_ref:", "map: {platform: platform.slug, name: site.slug}\n    token_secret_ref:", "map has a key that is not an attribute name"},
