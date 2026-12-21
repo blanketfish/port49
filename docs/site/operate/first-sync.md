@@ -84,7 +84,7 @@ you start, run this on the host of port49-inventory, with your NetBox's name:
 openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example.com -CAfile source-ca.pem </dev/null 2>/dev/null | grep 'Verify return code'
 ```
 
-`Verify return code: 0 (ok)` means port49-inventory takes it too.
+`Verify return code: 0 (ok)` means port49-inventory takes it too, if the name is in the certificate's alternative names. port49-inventory ignores a name that is only in the common name (CN).
 
 === "systemd"
 
