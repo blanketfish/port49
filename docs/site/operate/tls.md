@@ -51,8 +51,7 @@ listener is refused, and the two may not bind one address.
 
     In `compose.yaml`, under the `port49d` service, add `- ./local/tls:/run/port49/tls:ro` to `volumes:` and
     `- <host address>:300:300` under `ports:`, with the address your devices dial. Add the `tls_listener:` block to
-    `config/port49d.yaml` with the paths under `/run/port49/tls/`, and run `docker compose up -d`. This mount
-    was not run in our tests.
+    `config/port49d.yaml` with the paths under `/run/port49/tls/`, and run `docker compose up -d`.
 
 === "Helm"
 

@@ -37,7 +37,8 @@ const (
 type stack struct {
 	t                   *testing.T
 	file, local, config string
-	inventory           bool // compose.inventory.yaml too
+	inventory           bool     // compose.inventory.yaml too
+	extra               []string // more compose files, after the others
 }
 
 func (s stack) run(args ...string) string {
@@ -59,6 +60,9 @@ func (s stack) compose(args ...string) *exec.Cmd {
 	files := []string{"compose", "-p", project, "-f", s.file}
 	if s.inventory {
 		files = append(files, "-f", filepath.Join(filepath.Dir(s.file), "compose.inventory.yaml"))
+	}
+	for _, f := range s.extra {
+		files = append(files, "-f", f)
 	}
 	cmd := exec.Command("docker", append(files, args...)...)
 	cmd.Env = append(os.Environ(), "PORT49_COMPOSE_LOCAL="+s.local, "PORT49_COMPOSE_CONFIG="+s.config)
