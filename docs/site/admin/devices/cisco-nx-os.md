@@ -34,7 +34,7 @@ tacacs-server host <PORT49_1> port <TLS_PORT> single-connection
 tacacs-server host <PORT49_1> tls client-trustpoint <CERT_ID>
 ```
 
-There is no `deadtime` line, on purpose: see the traps below.
+There is no `deadtime` line. [The `deadtime` line](#deadtime) says what you gain and lose if you add one.
 
 ## Pasting the file
 
@@ -77,6 +77,8 @@ At 3am:
 - port49d is up but nobody can get a token (identity provider down, wrong policy): break-glass is refused over SSH and on the console. Stop every port49d the switch uses, or take the switch out of the inventory.
 - port49d can't reach its store (`ERROR`): use the console. Login and commands work there; over SSH only the login does.
 - port49d stopped: both work.
+- no port49d in the list gives any answer (a power cut, a dead link): break-glass logs in after about 13 seconds, and each command waits about 11 ([L103-both-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md)).
+- one port49d gives no answer and the other is healthy: break-glass is refused, and every user's login waits 6 to 10 seconds and every command about 6 ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md)): [When port49d's machine gives no answer](index.md#no-answer).
 
 The file sets no list of its own for the console, so the console follows `aaa authentication login default`. Measured on 10.6(2)F and 10.4(2)F ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)):
 
@@ -115,9 +117,27 @@ The RFC 9887 client was measured on Nexus 9300v 10.6(2)F on 2026-10-18 ([L73-cis
 - Break-glass with `single-connection` on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-breakglass-cisco-singleconnection.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md)).
 - Sessions on one single-connect connection, offered and with `single-connection`: NX-OS 10.6(2)F takes replies out of request order, including a command authorization answered before the accounting record it was written behind. With three failing logins on the connection, a command answered in under 1 s; before port49 answered sessions at once it waited up to 7.3 s, and the device marked port49 dead 7 times and fell back once ([L94-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_nxos.md)).
 
+### The `deadtime` line {#deadtime}
+
+Our file ships without a `deadtime` line. You can add `deadtime 1` to the group `port49` yourself. The lab ran it on 10.4(2)F, as an option and not as the file we ship ([L103-first-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md), [L103-both-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md)).
+
+- **What you gain.** With one port49d dead and listed first, the switch as shipped waits at every login (6 to 10
+  seconds) and every command (about 6 seconds). With `deadtime 1` the first login took about 9 seconds, the next one
+  under 1 second, and each command under 1 second ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md), [L103-first-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md)). With both dead, break-glass still takes about 13 seconds
+  the first time, but the next login and each command take under 1 second, where the switch as shipped waits about 11
+  seconds per command ([L103-both-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md), [L103-both-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md)).
+- **What you lose.** After an outage of every port49d in the list, users were refused for about a minute after a
+  port49d came back: eight logins in a row. In the lab the first server was silent, and the second was stopped and
+  started again. With one dead and the other healthy all along, users got in. port49's log shows nothing for these logins, except a single `token_not_found` without a user name at the end
+  of that minute; what sent it is not shown. Without the line the first login worked, after 8 seconds ([L103-first-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md), [L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md),
+  cell H0). With one server in the group the minute was 50 to 67 seconds
+  ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md), section d).
+- **With a single port49d, leave it out.** There is no second server to save the wait on, and every outage ends with
+  that minute of refused logins ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md), section d).
+
 ## Traps
 
-- Set no `deadtime`: with a `deadtime` configured the device does not ask a server again until its minute has passed after the server returns, measured at 50 to 67 s ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md), section d).
+- `deadtime` is a trade, not a fix: it saves the wait per command, and after an outage of every port49d in the list it costs a minute of refused logins ([L103-first-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md)): [The `deadtime` line](#deadtime).
 - Set the TLS `port`: with none the device dials 49, not port49d's listener ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md)).
 - Over TLS, break-glass after an alert or an ERROR took 5.2 s in the lab, and the device's next data came 5 s after the server's first: allow for it ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md), cell i).
 

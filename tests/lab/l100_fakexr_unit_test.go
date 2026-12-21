@@ -66,6 +66,10 @@ type fakeXR struct {
 	failCommit  bool
 	unchecked   bool
 	loginDelay  time.Duration
+	// silent plays servers that never answer: once the lists are in, a login and every command wait silentWait and are then
+	// answered by the router itself, and port49 records nothing.
+	silent     bool
+	silentWait time.Duration
 	// localRefuse makes the router refuse every command by itself, in its own words, and tell port49 nothing.
 	localRefuse bool
 	// confirmUndone is how many `commit confirmed` timers ran out.
@@ -163,6 +167,10 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 	if !r.aaaLogin() {
 		return own, false
 	}
+	if r.silent {
+		time.Sleep(r.silentWait)
+		return own, false
+	}
 	switch {
 	case r.port49d == "error" && r.nx:
 		// NX-OS on ERROR: the login lands (the exec request is not asked of port49) and port49 then refuses the commands.
@@ -238,6 +246,12 @@ func (s *fakeXRSess) reply(words ...string) {
 // the inventory and port49d is up (deny). Otherwise the router answers by itself.
 func (s *fakeXRSess) authorized(cmd string) bool {
 	r := s.r
+	if r.silent {
+		if r.cmdAuth() {
+			time.Sleep(r.silentWait)
+		}
+		return true
+	}
 	if s.console && r.consoleCmdLocal() {
 		return true
 	}

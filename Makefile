@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls lab-l103 lab-l103-paste
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -429,6 +429,27 @@ lab-l100-console-lines: build
 # stopped. LINES=1 pastes the console lines of the console lines test as well.
 lab-l100-console-tls: build
 	PORT49_L100_LINES="$(LINES)" PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL100ConsoleTLS$$' -count=1 -v -timeout 90m
+
+# L103: the shipped file with servers that never answer (containers that take a SYN and have no route back; no firewall rule on
+# the lab host, no timeout set). Two states,
+# one deploy each, run in turn: `both` (both servers silent: break-glass's login, three commands and configuration mode, timed)
+# and `first` (the first silent, port49d second: a port49 user's login and commands, timed, then break-glass, which must be
+# refused). The capture is counted by header for a packet from a silent address. About 20 minutes plus two boots. A state that
+# fails does not stop the other one; the target fails at the end.
+# make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx [STATE=both|first] [REPEAT=2..9] [DEADTIME=1]
+# REPEAT runs a state again and writes it to its own note (...-run2.md), so that the first one stays.
+# DEADTIME=1 is a lab option for PLATFORM=nxos only: `deadtime 1` typed into the group after the shipped file is loaded,
+# written to its own note (...-deadtime1.md). The shipped file has no such line.
+lab-l103: build
+	@test -n "$(PLATFORM)" || { echo "usage: make lab-l103 PLATFORM=xrd261|iosxe|eos|nxos|vsrx [STATE=both|first] [REPEAT=2..9] [DEADTIME=1]"; exit 2; }
+	rc=0; for s in $(or $(STATE),both first); do \
+		PORT49_L103_DEADTIME=$(DEADTIME) PORT49_L103_REPEAT=$(REPEAT) PORT49_L103_STATE=$$s PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL103$$' -count=1 -v -timeout 90m || rc=1; \
+	done; exit $$rc
+
+# L103's first paste on XRd (one deploy, about 15 minutes): the same file pasted onto a router with no AAA, both servers silent:
+# the pasting session after the commit, and break-glass over SSH and on the console, each step timed.
+lab-l103-paste: build
+	PORT49_LAB_PLATFORMS=xrd261 go test -tags lab ./tests/lab/ -run '^TestL103Paste$$' -count=1 -v -timeout 60m
 
 # L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes; on IOS XE
 # with the console's own lists off, as shipped, expect more: each refused console login is tried again after a minute).
