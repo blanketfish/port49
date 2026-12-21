@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,33 +71,48 @@ func (p Profile) ownSite(raw map[string]any) string {
 	return keyOf(asMap(raw["site"]), "id")
 }
 
-// node is one region or site group: its slug and its parent's id, "" for an outermost one.
-type node struct{ slug, parent string }
+// node is one region or site group: its slug, its name for a line, and its parent's id, "" for an outermost one.
+type node struct{ slug, name, parent string }
 
 func nodesOf(raws []map[string]any, into map[string]node) {
 	for _, raw := range raws {
-		into[keyOf(raw, "id")] = node{slug: str(raw["slug"]), parent: keyOf(asMap(raw["parent"]), "id")}
+		into[keyOf(raw, "id")] = node{slug: str(raw["slug"]), name: printable(str(raw["name"])), parent: keyOf(asMap(raw["parent"]), "id")}
 	}
 }
 
-// climb is the slugs from id up to the outermost node, outermost first, or the id of one on the way that nodes lacks.
-// A walk that meets a node twice, or goes deeper than maxTreeDepth, is a loop in the data: looped is its node.
-func climb(nodes map[string]node, id string) (slugs []string, missing, looped string) {
-	var up []string
+// slugShape is what NetBox lets a slug hold. Nothing else is joined into a path: a slash in one would give two regions one path.
+var slugShape = regexp.MustCompile(`^[-A-Za-z0-9_]+$`)
+
+// climbed is a walk up a tree.
+type climbed struct {
+	// slugs are the slugs from the outermost node down, ids the nodes' ids in the same order.
+	slugs, ids []string
+	// missing is the id of a node on the way that nodes lacks, looped the id of one met twice or past maxTreeDepth, and
+	// bad the id of one whose slug is empty or holds more than a slug does.
+	missing, looped, bad string
+}
+
+// climb is the walk from id up to the outermost node.
+func climb(nodes map[string]node, id string) climbed {
+	var up, ids []string
 	for been := map[string]bool{}; id != ""; {
 		if been[id] || len(up) >= maxTreeDepth {
-			return nil, "", id
+			return climbed{looped: id}
 		}
 		been[id] = true
 		n, ok := nodes[id]
-		if !ok {
-			return nil, id, ""
+		switch {
+		case !ok:
+			return climbed{missing: id}
+		case !slugShape.MatchString(n.slug):
+			return climbed{bad: id}
 		}
-		up = append(up, n.slug)
+		up, ids = append(up, n.slug), append(ids, id)
 		id = n.parent
 	}
 	slices.Reverse(up)
-	return up, "", ""
+	slices.Reverse(ids)
+	return climbed{slugs: up, ids: ids}
 }
 
 // valueOf is what a map path gives of a climb: the outermost slug, or all of them as a path.
@@ -134,12 +150,17 @@ func (s *Source) siteNodes(ctx context.Context, p Profile, tree siteTree, raws [
 			have[keyOf(site, "id")] = site
 		}
 	}
-	for _, id := range lacking {
-		if have[id] == nil {
-			return nil, fmt.Errorf("the token can't see the site with ID %s, which a %s is in, so port49 can't tell its %s, and "+
-				"this sync changed nothing. In %s, give the token's user view permission on dcim.site, for every site", id,
-				p.kind().one, tree.one, productName(p.Product))
+	var below []map[string]any
+	for _, raw := range raws {
+		if id := p.ownSite(raw); id != "" && have[id] == nil {
+			below = append(below, raw)
 		}
+	}
+	if len(below) > 0 {
+		product := productName(p.Product)
+		return nil, fmt.Errorf("the token can't see a site that %s are in, so port49 can't tell their %s, and this sync changed "+
+			"nothing. A device removed from %s also stays in port49 until this is fixed. In %[3]s, give the token's user view "+
+			"permission on dcim.site, for every site", devicesText(p, below, len(below)), tree.one, product)
 	}
 	out := make(map[string]string, len(have))
 	for id, site := range have {
@@ -177,27 +198,37 @@ func (s *Source) regions(ctx context.Context, p Profile, api string, raws []map[
 			trees[tree.key] = t
 		}
 		found := map[string]string{}
-		for {
+		for pass := 0; ; pass++ {
+			if pass > maxTreeDepth+2 {
+				return nil, fmt.Errorf("the %s tree of %s kept naming %s that REST does not give, so this sync changed nothing. "+
+					"Run it again, and if it fails again check the parents of the %s in %s", tree.one, productName(p.Product),
+					tree.many, tree.many, productName(p.Product))
+			}
 			// missing is each node the walk reached and the list doesn't have, with the devices below it.
 			missing := map[string][]map[string]any{}
-			var none, deep []map[string]any
+			var none, deep, bad, long []map[string]any
+			var badID, longName string
+			var longLen int
 			for _, raw := range kept {
 				site := p.ownSite(raw)
-				slugs, lacks, looped := climb(t.nodes, t.of[site])
+				c := climb(t.nodes, t.of[site])
 				switch {
 				case site == "" || t.of[site] == "":
 					none = append(none, raw)
-				case looped != "":
+				case c.looped != "":
 					deep = append(deep, raw)
-				case lacks != "":
-					missing[lacks] = append(missing[lacks], raw)
+				case c.bad != "":
+					bad, badID = append(bad, raw), c.bad
+				case c.missing != "":
+					missing[c.missing] = append(missing[c.missing], raw)
 				default:
-					if v := valueOf(how, slugs); bundle.TextOK(v) {
+					if v := valueOf(how, c.slugs); bundle.TextOK(v) {
 						found[site] = v
 					} else {
-						none = append(none, raw)
-						s.noteAs("long "+attr, fmt.Sprintf("a %s's %s is too long or not text an attribute can hold, so %s is not set "+
-							"there", tree.one, how, attr))
+						long = append(long, raw)
+						if len(v) > longLen {
+							longName, longLen = t.nodes[c.ids[len(c.ids)-1]].name, len(v)
+						}
 					}
 				}
 			}
@@ -206,6 +237,18 @@ func (s *Source) regions(ctx context.Context, p Profile, api string, raws []map[
 					"of %s, and this sync changed nothing. In %s, check the parents of the %s above those devices' sites",
 					tree.one, productName(p.Product), maxTreeDepth, tree.one, devicesText(p, deep, len(deep)),
 					productName(p.Product), tree.many)
+			}
+			if len(bad) > 0 {
+				return nil, fmt.Errorf("the %s with ID %s (%s) in %s has a slug that is empty or holds more than letters, "+
+					"digits, - and _, so port49 can't tell the %s of %s, and this sync changed nothing. A slug with a / would "+
+					"give two %s one path. In %[3]s, give it a slug like that of its neighbours", tree.one, badID,
+					strconv.Quote(t.nodes[badID].name), productName(p.Product), tree.one, devicesText(p, bad, len(bad)), tree.many)
+			}
+			if len(long) > 0 {
+				return nil, fmt.Errorf("the path of the %s above %s is up to %d bytes (the longest ends at %s), more than the 255 "+
+					"an attribute holds, so port49 can't give them a %s, and this sync changed nothing. In port49-inventory.yaml map "+
+					"%s to site.%s.top instead, or shorten the slugs of the %s in %s", tree.one, devicesText(p, long, len(long)),
+					longLen, strconv.Quote(longName), tree.one, attr, tree.key, tree.many, productName(p.Product))
 			}
 			if len(missing) == 0 {
 				s.sayWithoutTree(p, attr, tree, none)

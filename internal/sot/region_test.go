@@ -418,36 +418,86 @@ func TestClimbStopsAtTheBoundAndAtARepeat(t *testing.T) {
 		}
 		return nodes
 	}
-	if slugs, missing, looped := climb(chain(maxTreeDepth), "1"); len(slugs) != maxTreeDepth || missing != "" || looped != "" {
-		t.Errorf("at the bound: %d, %q, %q", len(slugs), missing, looped)
+	if c := climb(chain(maxTreeDepth), "1"); len(c.slugs) != maxTreeDepth || c.missing != "" || c.looped != "" {
+		t.Errorf("at the bound: %d, %q, %q", len(c.slugs), c.missing, c.looped)
 	}
-	if _, _, looped := climb(chain(maxTreeDepth+1), "1"); looped == "" {
+	if c := climb(chain(maxTreeDepth+1), "1"); c.looped == "" {
 		t.Error("one past the bound is read")
 	}
-	if _, _, looped := climb(map[string]node{"1": {"a", "2"}, "2": {"b", "1"}}, "1"); looped == "" {
+	if c := climb(map[string]node{"1": {slug: "a", parent: "2"}, "2": {slug: "b", parent: "1"}}, "1"); c.looped == "" {
 		t.Error("a loop is read")
 	}
-	if _, missing, _ := climb(map[string]node{"1": {"a", "2"}}, "1"); missing != "2" {
-		t.Errorf("missing %q", missing)
+	if c := climb(map[string]node{"1": {slug: "a", parent: "2"}}, "1"); c.missing != "2" {
+		t.Errorf("missing %q", c.missing)
 	}
 }
 
-// A path no attribute can hold is not set, and is said.
-func TestAPathTooLongForAnAttributeIsNotSet(t *testing.T) {
+// A path no attribute can hold fails the sync: an unset region would switch off a deny scope on it for that device, and
+// no line would say which device. The outermost region alone, for the same tree, is still read.
+func TestAPathTooLongForAnAttributeFailsTheSync(t *testing.T) {
 	r := readPlaces(t, "every permission")
 	for _, o := range r.answers["rest_regions"].results {
 		if o["slug"] == "netherlands" {
 			o["slug"] = strings.Repeat("n", 300)
 		}
 	}
-	src, out := r.source(50, regionMap("site.region.path"), nil)
-	inv, err := src.Fetch(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	src, _ := r.source(50, regionMap("site.region.path"), nil)
+	n, err := fetch(src)
+	want(t, "path", err, "leaf-amsterdam", "more than the 255", "this sync changed nothing", "site.region.top",
+		"shorten the slugs")
+	if n != 0 {
+		t.Errorf("%d devices published", n)
 	}
-	got := attribute(inv, "region")
-	if !strings.Contains(got, "leaf-amsterdam= ") || !strings.Contains(got, "leaf-emea=emea") || !strings.Contains(out.String(), "too long") {
-		t.Errorf("%q\n%s", got, out)
+	if err != nil && strings.Contains(err.Error(), "nnnnnnnnnn") {
+		t.Errorf("the error carries the slug: %v", err)
+	}
+	src, _ = r.source(50, regionMap("site.region.top"), nil)
+	inv, err := src.Fetch(t.Context())
+	if err != nil || !strings.Contains(attribute(inv, "region"), "leaf-amsterdam=emea leaf-emea=emea") {
+		t.Errorf("top of the same tree: %q, %v", attribute(inv, "region"), err)
+	}
+}
+
+// A slug that is empty or has a slash in it fails the sync, naming the region by its ID and name. A slash matters: a
+// region with the slug netherlands/amsterdam gives the same path as the real amsterdam inside netherlands.
+func TestASlugThatIsEmptyOrHoldsASlashFailsTheSync(t *testing.T) {
+	for name, slug := range map[string]any{"empty": "", "a slash": "netherlands/amsterdam", "none": nil} {
+		r := readPlaces(t, "every permission")
+		for _, o := range r.answers["rest_regions"].results {
+			if o["slug"] == "netherlands" {
+				if slug == nil {
+					delete(o, "slug")
+				} else {
+					o["slug"] = slug
+				}
+			}
+		}
+		src, _ := r.source(50, regionMap("site.region.path"), nil)
+		n, err := fetch(src)
+		want(t, name, err, "region with ID 2", "\"netherlands\"", "this sync changed nothing", "leaf-amsterdam")
+		if n != 0 {
+			t.Errorf("%s: %d devices published", name, n)
+		}
+	}
+	// Why: without the check, two different regions give one path.
+	if got := valueOf("path", []string{"emea", "netherlands/amsterdam"}); got != valueOf("path", []string{"emea", "netherlands", "amsterdam"}) {
+		t.Fatalf("the collision the check prevents has changed: %q", got)
+	}
+}
+
+// A site that the list lacks and REST doesn't give by id is one the token can't see: the sync fails and names the devices
+// in it, where every other device would otherwise be left without a region.
+func TestASiteTheTokenCantSeeFailsTheSync(t *testing.T) {
+	r := readPlaces(t, "dcim.site limited to site-amsterdam")
+	src, _ := r.source(50, regionMap("site.region.top"), nil)
+	n, err := fetch(src)
+	want(t, "site", err, "the token can't see a site", "leaf-01", "dcim.site", "this sync changed nothing",
+		"removed from NetBox also stays")
+	if n != 0 {
+		t.Errorf("%d devices published", n)
+	}
+	if r.askedFor("/api/dcim/sites/?id=") == 0 {
+		t.Errorf("a site the list lacks was not asked for by its id: %v", r.asked)
 	}
 }
 
