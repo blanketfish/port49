@@ -147,13 +147,14 @@ func TestTheVocabularyIsWhatWasRecorded(t *testing.T) {
 	for path, ok := range map[string]bool{"site.slug": true, "role.slug": true, "platform.slug": true,
 		"platform.network_driver": true, "location.name": true, "role.name": true, "platform.name": true,
 		"status": true, "custom_fields.os_version": true, "custom_fields.Asset_Tag_2": true,
-		"tenant.slug": true, "tenant.name": true, "location_type.Site": true, "location_type.Data Center": true,
+		"tenant.slug": true, "tenant.name": true, "site.region.top": true, "site.group.path": true, "site.region.slug": false,
+		"site.region.depth": false, "location_type.Site": true, "location_type.Data Center": true,
 		"location_type.": false, "location_type.a\nb": false, "site.name": false, "custom_fields.": false, "custom_fields.a-b": false, "name": false} {
 		if ValidPath(path) != ok {
 			t.Errorf("%s: %v", path, !ok)
 		}
 	}
-	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "platform.slug,role.slug,site.slug,tenant.slug" {
+	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "platform.slug,role.slug,site.group.path,site.group.top,site.region.path,site.region.top,site.slug,tenant.slug" {
 		t.Fatalf("%v", p.paths())
 	}
 	if !KnownProfile("nautobot", Nautobot2) || KnownProfile("netbox", Nautobot2) || KnownProfile("netbox", "netbox_5") {

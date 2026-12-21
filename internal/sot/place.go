@@ -171,8 +171,9 @@ func (s *Source) askLocations(ctx context.Context, p Profile, attr string, missi
 	return nil
 }
 
-// sayWithout says how many devices have no location of the type path names, when they are others than when last said.
-func (s *Source) sayWithout(p Profile, attr, path string, devs []map[string]any) {
+// withoutChanged is the key a line about the devices without a value for attr is said under, forgotten if they are others
+// than when last said.
+func (s *Source) withoutChanged(attr string, devs []map[string]any) string {
 	key, names := "without "+attr, strings.Join(safeNames(devs), " ")
 	s.mu.Lock()
 	changed := s.without[attr] != names
@@ -184,6 +185,12 @@ func (s *Source) sayWithout(p Profile, attr, path string, devs []map[string]any)
 	if changed {
 		s.forget(key)
 	}
+	return key
+}
+
+// sayWithout says how many devices have no location of the type path names, when they are others than when last said.
+func (s *Source) sayWithout(p Profile, attr, path string, devs []map[string]any) {
+	key := s.withoutChanged(attr, devs)
 	if len(devs) == 0 {
 		return
 	}

@@ -1,0 +1,436 @@
+package sot
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/blanketfish/port49/internal/sot/sottest"
+)
+
+// recordedPlaces replays what L99's third run recorded on NetBox 4.7.1 (tests/lab/sot/places/netbox-4/places.json) for
+// one case: devices leaf-01 (site dc1, no region), leaf-emea, leaf-netherlands, leaf-amsterdam in the regions
+// emea > netherlands > amsterdam, leaf-twin in apac > amsterdam; the same for virtual machines. A test edits it to make
+// the case it needs. Filtering and paging are not recorded: the replay does them (limit, offset, id, and <field>_id=null).
+type recordedPlaces struct {
+	t       *testing.T
+	answers map[string]placeAnswer // by read, as the case answered it
+	// late is what a list lacks and a read by id gives, as an object made after the list was read.
+	late  map[string][]map[string]any
+	asked []string
+}
+
+type placeAnswer struct {
+	status  int
+	results []map[string]any
+}
+
+// readPlaces is case's answers: a read that was the same as with every permission is that one.
+func readPlaces(t *testing.T, name string) *recordedPlaces {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "tests", "lab", "sot", "places", "netbox-4", "places.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec struct {
+		Cases []struct {
+			Case    string `json:"case"`
+			Answers []struct {
+				Read   string          `json:"read"`
+				Status int             `json:"status"`
+				Same   bool            `json:"same_as_every_permission"`
+				Body   json.RawMessage `json:"body"`
+			} `json:"answers"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		t.Fatal(err)
+	}
+	read := func(caseName string) map[string]placeAnswer {
+		for _, c := range rec.Cases {
+			if c.Case != caseName {
+				continue
+			}
+			out := map[string]placeAnswer{}
+			for _, a := range c.Answers {
+				var b struct {
+					Results []map[string]any `json:"results"`
+				}
+				dec := json.NewDecoder(bytes.NewReader(a.Body))
+				dec.UseNumber()
+				if len(a.Body) > 0 && string(a.Body) != "null" {
+					if err := dec.Decode(&b); err != nil {
+						t.Fatal(err)
+					}
+				}
+				out[a.Read] = placeAnswer{status: a.Status, results: b.Results}
+			}
+			return out
+		}
+		t.Fatalf("no case %q recorded", name)
+		return nil
+	}
+	every, got := read("every permission"), read(name)
+	for k, v := range every {
+		if g, ok := got[k]; !ok || (g.status == v.status && g.results == nil) {
+			got[k] = v
+		}
+	}
+	return &recordedPlaces{t: t, answers: got, late: map[string][]map[string]any{}}
+}
+
+// placePaths is the REST path each read is the answer to.
+var placePaths = map[string]string{
+	"/api/dcim/devices/": "rest_devices", "/api/virtualization/virtual-machines/": "rest_vms",
+	"/api/dcim/sites/": "rest_sites", "/api/dcim/regions/": "rest_regions", "/api/dcim/site-groups/": "rest_site_groups",
+}
+
+// region is the object of read named name, as the list gives it.
+func (r *recordedPlaces) object(read, name string) map[string]any {
+	for _, o := range r.answers[read].results {
+		if o["name"] == name || o["slug"] == name {
+			return o
+		}
+	}
+	r.t.Fatalf("%s has no %s", read, name)
+	return nil
+}
+
+func (r *recordedPlaces) drop(read string, ids ...string) {
+	r.answers[read] = placeAnswer{status: r.answers[read].status, results: slices.DeleteFunc(slices.Clone(r.answers[read].results),
+		func(o map[string]any) bool { return slices.Contains(ids, fmt.Sprint(o["id"])) })}
+}
+
+func (r *recordedPlaces) add(read string, o map[string]any) {
+	a := r.answers[read]
+	a.results = append(slices.Clone(a.results), o)
+	r.answers[read] = a
+}
+
+// source serves r over REST and reads it with m.
+func (r *recordedPlaces) source(pageSize int, m Mapping, machines *Filter) (*Source, *bytes.Buffer) {
+	r.t.Helper()
+	var status struct {
+		Body json.RawMessage `json:"body"`
+	}
+	readRecording(r.t, "netbox-4", "status.json", &status)
+	srv, ca := sottest.TLS(r.t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		q := req.URL.Query()
+		r.asked = append(r.asked, req.URL.Path+"?"+q.Encode())
+		answer := func(status int, body any) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			json.NewEncoder(w).Encode(body)
+		}
+		if req.URL.Path == "/api/status/" {
+			answer(http.StatusOK, status.Body)
+			return
+		}
+		read, ok := placePaths[req.URL.Path]
+		if !ok {
+			r.t.Errorf("asked for %s", req.URL)
+			answer(http.StatusNotFound, nil)
+			return
+		}
+		a := r.answers[read]
+		if a.status != http.StatusOK {
+			answer(a.status, map[string]string{"detail": notAllowed})
+			return
+		}
+		all := a.results
+		if q.Has("id") {
+			all = append(slices.Clone(all), r.late[read]...)
+		}
+		var kept []map[string]any
+		for _, o := range all {
+			keep := true
+			for k, v := range q {
+				switch {
+				case k == "limit" || k == "offset":
+				case k == "id":
+					keep = keep && slices.Contains(v, fmt.Sprint(o["id"]))
+				case strings.HasSuffix(k, "_id") && v[0] == "null":
+					keep = keep && o[strings.TrimSuffix(k, "_id")] == nil
+				}
+			}
+			if keep {
+				kept = append(kept, o)
+			}
+		}
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		if limit == 0 {
+			limit = 50
+		}
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		offset = min(offset, len(kept))
+		end := min(offset+limit, len(kept))
+		var next any
+		if end < len(kept) {
+			q.Set("offset", strconv.Itoa(end))
+			next = (&url.URL{Scheme: "https", Host: req.Host, Path: req.URL.Path, RawQuery: q.Encode()}).String()
+		}
+		answer(http.StatusOK, map[string]any{"count": len(kept), "next": next, "previous": nil, "results": kept[offset:end]})
+	}))
+	out := &bytes.Buffer{}
+	src, err := New(Config{Name: "sot", Product: "netbox", URL: srv.URL, CAFile: ca, Token: NewSecret(token), API: "rest",
+		PageSize: pageSize, Mapping: m, VirtualMachines: machines, Log: out})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return src, out
+}
+
+func (r *recordedPlaces) askedFor(part string) int {
+	n := 0
+	for _, a := range r.asked {
+		if strings.Contains(a, part) {
+			n++
+		}
+	}
+	return n
+}
+
+func regionMap(path string) Mapping {
+	return Mapping{Map: map[string]string{"platform": "platform.slug", "region": path}, Addresses: Addresses{Primary: true}}
+}
+
+// The outermost region and the path, over pages of two so that every list takes several.
+func TestTheOutermostRegionAndThePathAreRead(t *testing.T) {
+	for path, want := range map[string]string{
+		"site.region.top":  "leaf-01= leaf-02= leaf-amsterdam=emea leaf-emea=emea leaf-netherlands=emea leaf-twin=apac pdu-01=",
+		"site.region.path": "leaf-01= leaf-02= leaf-amsterdam=emea/netherlands/amsterdam leaf-emea=emea leaf-netherlands=emea/netherlands leaf-twin=apac/amsterdam pdu-01=",
+	} {
+		r := readPlaces(t, "every permission")
+		src, _ := r.source(2, regionMap(path), nil)
+		inv, err := src.Fetch(t.Context())
+		if err != nil || attribute(inv, "region") != want {
+			t.Errorf("%s: %q, %v", path, attribute(inv, "region"), err)
+		}
+	}
+}
+
+func TestSiteGroupsAreReadAsRegionsAre(t *testing.T) {
+	for path, want := range map[string]string{
+		"site.group.top":  "leaf-01= leaf-02= leaf-amsterdam=production leaf-emea=production leaf-netherlands=production leaf-twin=test pdu-01=",
+		"site.group.path": "leaf-01= leaf-02= leaf-amsterdam=production/edge/edge-small leaf-emea=production leaf-netherlands=production/edge leaf-twin=test/edge-small pdu-01=",
+	} {
+		r := readPlaces(t, "every permission")
+		src, _ := r.source(2, regionMap(path), nil)
+		inv, err := src.Fetch(t.Context())
+		if err != nil || attribute(inv, "region") != want {
+			t.Errorf("%s: %q, %v", path, attribute(inv, "region"), err)
+		}
+	}
+}
+
+// site-region-only is in netherlands and in no site group (the recording has it so): a device there has a region and no
+// group, and the two trees are read apart.
+func TestASiteWithARegionAndNoGroupHasNoGroup(t *testing.T) {
+	for path, want := range map[string]string{"site.region.path": "leaf-emea=emea/netherlands", "site.group.path": "leaf-emea= "} {
+		r := readPlaces(t, "every permission")
+		for _, d := range r.answers["rest_devices"].results {
+			if d["name"] == "leaf-emea" {
+				d["site"] = map[string]any{"id": json.Number("6"), "slug": "site-region-only"}
+			}
+		}
+		src, _ := r.source(50, regionMap(path), nil)
+		inv, err := src.Fetch(t.Context())
+		if err != nil || !strings.Contains(attribute(inv, "region")+" ", want) {
+			t.Errorf("%s: %q, %v", path, attribute(inv, "region"), err)
+		}
+	}
+}
+
+// What a token that may view no region gets: REST lists nothing under a limit that matches none, and 403 without the
+// permission. Neither is a device without a region.
+func TestARegionTheTokenCantSeeFailsTheSyncAndNamesThePermission(t *testing.T) {
+	r := readPlaces(t, "dcim.region limited to amsterdam")
+	src, _ := r.source(50, regionMap("site.region.top"), nil)
+	n, err := fetch(src)
+	want(t, "limited", err, "the token can't see a region above", "leaf-amsterdam", "dcim.region", "this sync changed nothing")
+	if n != 0 {
+		t.Errorf("%d devices published", n)
+	}
+	if r.askedFor("/api/dcim/regions/?id=") == 0 {
+		t.Errorf("a region the list lacks was not asked for by its id: %v", r.asked)
+	}
+}
+
+func TestTheListOfRegionsRefusedFailsTheSync(t *testing.T) {
+	r := readPlaces(t, "without dcim.region")
+	src, _ := r.source(50, regionMap("site.region.top"), nil)
+	_, err := fetch(src)
+	want(t, "403", err, "dcim.region")
+	// The site groups are not read, so a token without dcim.region reads them.
+	src, _ = r.source(50, regionMap("site.group.top"), nil)
+	if _, err := fetch(src); err != nil {
+		t.Errorf("site groups, with the regions refused: %v", err)
+	}
+}
+
+// A region made after the list was read is not a hidden one.
+func TestARegionMadeAfterTheListIsAskedForByID(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	netherlands := r.object("rest_regions", "netherlands")
+	r.drop("rest_regions", fmt.Sprint(netherlands["id"]))
+	r.late["rest_regions"] = []map[string]any{netherlands}
+	src, _ := r.source(50, regionMap("site.region.path"), nil)
+	inv, err := src.Fetch(t.Context())
+	if err != nil || !strings.Contains(attribute(inv, "region"), "leaf-amsterdam=emea/netherlands/amsterdam") {
+		t.Fatalf("%q, %v", attribute(inv, "region"), err)
+	}
+	if r.askedFor("/api/dcim/regions/?id=") != 1 {
+		t.Errorf("by id: %v", r.asked)
+	}
+}
+
+func TestTwoOutermostRegionsWithOneSlugFailTheSync(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	r.add("rest_regions", map[string]any{"id": json.Number("99"), "slug": "emea", "name": "emea", "parent": nil})
+	src, _ := r.source(50, regionMap("site.region.top"), nil)
+	_, err := fetch(src)
+	want(t, "twice", err, "two outermost regions", "\"emea\"", "99", "this sync changed nothing")
+}
+
+// A virtual machine with no site has no region, and the line says so once.
+func TestAVirtualMachineWithNoSiteHasNoRegion(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	// leaf-01 is a device and a virtual machine in the recording, and one name may not be both.
+	for _, vm := range r.answers["rest_vms"].results {
+		if vm["name"] == "leaf-01" {
+			vm["name"] = "fw-leaf-01"
+		}
+	}
+	src, out := r.source(50, regionMap("site.region.top"), &Filter{})
+	inv, err := src.Fetch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := attribute(inv, "region")
+	for _, w := range []string{"fw-amsterdam=emea", "fw-cluster-emea= ", "fw-01= ", "fw-02= ", "leaf-amsterdam=emea"} {
+		if !strings.Contains(got+" ", w) {
+			t.Errorf("want %q in %q", w, got)
+		}
+	}
+	if _, err := src.Fetch(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	line := "5 virtual machines (fw-01, fw-02, fw-03 and 2 more) have no region above their site, so region is not set there, " +
+		"and a policy scope's on_missing decides about them"
+	if n := strings.Count(out.String(), line); n != 1 {
+		t.Errorf("said %d times:\n%s", n, out)
+	}
+}
+
+func TestNoTreePathReadsNoTree(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	src, _ := r.source(50, Mapping{Map: map[string]string{"platform": "platform.slug", "site": "site.slug"}, Addresses: Addresses{Primary: true}}, nil)
+	if _, err := fetch(src); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/dcim/sites/", "/api/dcim/regions/", "/api/dcim/site-groups/"} {
+		if n := r.askedFor(path); n != 0 {
+			t.Errorf("%d requests to %s", n, path)
+		}
+	}
+}
+
+// Only the tree the map names is read, and only once for two attributes of it.
+func TestOneTreeIsReadOnceForTwoAttributes(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	m := regionMap("site.region.top")
+	m.Map["region_path"] = "site.region.path"
+	src, _ := r.source(50, m, nil)
+	inv, err := src.Fetch(t.Context())
+	if err != nil || !strings.Contains(attribute(inv, "region_path"), "leaf-amsterdam=emea/netherlands/amsterdam") {
+		t.Fatalf("%v", err)
+	}
+	if n := r.askedFor("/api/dcim/regions/"); n != 1 {
+		t.Errorf("%d requests for regions", n)
+	}
+	if n := r.askedFor("/api/dcim/site-groups/"); n != 0 {
+		t.Errorf("%d requests for site groups", n)
+	}
+}
+
+// A region that is its own ancestor, and a tree deeper than the bound: the sync fails, and no walk goes on for ever.
+func TestALoopOrADeepTreeFailsTheSync(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	emea := r.object("rest_regions", "emea")
+	netherlands := r.object("rest_regions", "netherlands")
+	emea["parent"] = map[string]any{"id": netherlands["id"]}
+	src, _ := r.source(50, regionMap("site.region.top"), nil)
+	_, err := fetch(src)
+	want(t, "loop", err, "loops or is more than", "this sync changed nothing")
+
+	r = readPlaces(t, "every permission")
+	amsterdam := r.object("rest_regions", "amsterdam")
+	parent := amsterdam["parent"]
+	for i := 0; i < maxTreeDepth+5; i++ {
+		id := json.Number(strconv.Itoa(1000 + i))
+		r.add("rest_regions", map[string]any{"id": id, "slug": "r" + strconv.Itoa(i), "name": "r", "parent": parent})
+		parent = map[string]any{"id": id}
+	}
+	for _, o := range r.answers["rest_regions"].results {
+		if o["id"] == amsterdam["id"] && o["slug"] == "amsterdam" && o["parent"] != nil {
+			o["parent"] = parent
+		}
+	}
+	src, _ = r.source(50, regionMap("site.region.top"), nil)
+	_, err = fetch(src)
+	want(t, "deep", err, "loops or is more than")
+}
+
+// climb on its own: a long chain at the bound is read, one past it is a loop, and a node met twice is one.
+func TestClimbStopsAtTheBoundAndAtARepeat(t *testing.T) {
+	chain := func(n int) map[string]node {
+		nodes := map[string]node{}
+		for i := 1; i <= n; i++ {
+			parent := ""
+			if i < n {
+				parent = strconv.Itoa(i + 1)
+			}
+			nodes[strconv.Itoa(i)] = node{slug: "r" + strconv.Itoa(i), parent: parent}
+		}
+		return nodes
+	}
+	if slugs, missing, looped := climb(chain(maxTreeDepth), "1"); len(slugs) != maxTreeDepth || missing != "" || looped != "" {
+		t.Errorf("at the bound: %d, %q, %q", len(slugs), missing, looped)
+	}
+	if _, _, looped := climb(chain(maxTreeDepth+1), "1"); looped == "" {
+		t.Error("one past the bound is read")
+	}
+	if _, _, looped := climb(map[string]node{"1": {"a", "2"}, "2": {"b", "1"}}, "1"); looped == "" {
+		t.Error("a loop is read")
+	}
+	if _, missing, _ := climb(map[string]node{"1": {"a", "2"}}, "1"); missing != "2" {
+		t.Errorf("missing %q", missing)
+	}
+}
+
+// A path no attribute can hold is not set, and is said.
+func TestAPathTooLongForAnAttributeIsNotSet(t *testing.T) {
+	r := readPlaces(t, "every permission")
+	for _, o := range r.answers["rest_regions"].results {
+		if o["slug"] == "netherlands" {
+			o["slug"] = strings.Repeat("n", 300)
+		}
+	}
+	src, out := r.source(50, regionMap("site.region.path"), nil)
+	inv, err := src.Fetch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := attribute(inv, "region")
+	if !strings.Contains(got, "leaf-amsterdam= ") || !strings.Contains(got, "leaf-emea=emea") || !strings.Contains(out.String(), "too long") {
+		t.Errorf("%q\n%s", got, out)
+	}
+}

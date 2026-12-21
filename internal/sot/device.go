@@ -252,7 +252,11 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 					"attribute %s is left unset", label, key, attr))
 			}
 		case m.places[path] != nil:
-			v = m.places[path][p.ownLocation(raw)]
+			if _, _, tree := treePath(path); tree {
+				v = m.places[path][p.ownSite(raw)]
+			} else {
+				v = m.places[path][p.ownLocation(raw)]
+			}
 		default:
 			v = str(lookup(raw, p.fields[path].over(api)))
 		}
