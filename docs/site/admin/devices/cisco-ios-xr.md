@@ -148,6 +148,7 @@ and read back with every line ([L100-cisco_xrd.md](https://github.com/blanketfis
 ## What the lab measured
 
 - After earlier failures XR answers locally and asks port49 nothing for a while: the user port49 denies was tried once before an attempt reached port49, and logged in at +12 s without port49 seeing it. In that window a local account can log in without port49, so keep local accounts to break-glass only ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell a).
+- A user port49 does not know is refused, local account or not. With port49d answering, a user who also had a local account tried to log in: the login was refused in 2 s, and port49's log shows a deny with `token_not_found`. This was the second try; the first is the one in the bullet above. `token_not_found` is port49's answer to a password that is none of its credentials, so the cell shows nothing about a valid credential that policy refuses ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), [L88-cisco_xrd-named-vrf.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-named-vrf.md), [L88-cisco_xrd-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md), cell a).
 - With port49d stopped, break-glass logs in in 120 ms; with port49d's listeners closed in 5.6 s ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cells b and d). [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do when break-glass does not work.
 - During a store hang the first break-glass login landed at once (500 ms) ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell c). That cell ran inside the device's dead window and did not exercise an ERROR reply, so it shows nothing about one.
 - With the first server resetting at accept, a token login reached the second server only after 36 s of local answers: the named-VRF run took 31 s ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell f; [L88-cisco_xrd-named-vrf.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-named-vrf.md), cell f).
@@ -181,9 +182,6 @@ and read back with every line ([L100-cisco_xrd.md](https://github.com/blanketfis
 
 !!! warning "Unmeasured: taking port49 off the router"
     Removing the file's lines again was not measured on XR. [Locked out partway](#locked-out-partway) has what the lab did measure: one line removed and committed by break-glass, with the router out of the inventory.
-
-!!! warning "Unmeasured: a denied login outside the dead window"
-    The lab ran no deny test on XRd as it did on the other platforms. What is measured is the window after failures, in which XR answers locally (the first bullet under [What the lab measured](#what-the-lab-measured)).
 
 !!! warning "Unmeasured: a timeout or hold-down line"
     The files set no `timeout` and no `holddown-time`. XR offers both per server, and every wait on this page was measured with the defaults. What other values change was not measured.
