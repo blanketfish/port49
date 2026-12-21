@@ -407,11 +407,22 @@ To see every problem at once, run `docker compose run --rm --no-deps port49d che
 | A key readable by a group the container is not in | `...is group-readable by gid N, which this process is not in (gid M); ...` | same | the container's group is 65532: `chgrp 65532` the file in the volume (`chmod 0600` only if the container's user owns the file: on a `root:65532` file it makes the key unreadable) |
 | The issuing CA differs from the store's | `issuance: this broker's issuing CA (...) is not the one the store records (...)` | `docker compose logs port49-broker` | copy `issuing-ca.pem` and `.key` from a broker that holds it |
 | Two brokers wrote the issuer record at once | `issuance: the store's issuing CA record kept changing under this start; start again` | `docker compose logs port49-broker` | start it again |
+| A broker missed a CA rotation | `issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start` | `docker compose logs port49-broker` | copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca) |
 | etcd below the floor | `etcd at <url> is version <v>, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...` | `docker compose logs port49d` | upgrade the member |
 | etcd unreachable at boot | a store refusal after `start_timeout` (30 s unless you set it), then the container restarts | `docker compose logs port49d` | nothing: it retries; start etcd |
+| A key file is missing after a restart | `lstat ...: no such file` | `docker compose logs port49d` | put the file back under `local/keys/` and run `docker compose up -d` (`setup` installs a key that is absent), or take the policy line that names it out |
 | `setup` stops the stack naming a key file | `keys are never replaced in place` | `docker compose logs setup` | the file in `local/` differs from the one in the volume: restore the original, or add a new version file |
 | port49-broker will not start: a volume you made by hand is owned by root | `broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 65532): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown 65532:65532 /var/lib/port49-broker and chmod 0700 /var/lib/port49-broker`. A `:ro` mount says `read-only file system` instead: mount it read-write | `docker compose logs port49-broker` | `docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'` |
 | The revocations or the issuing CA are gone after an upgrade | the broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards | `docker compose config` shows no named volume on the broker | run one service and one named volume per broker, and restore from backup ([Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)) |
+
+## port49-inventory fails
+
+| You see | Look at | Cause and action |
+|---|---|---|
+| `port49-inventory` is not `healthy` in `docker compose ps` | `docker compose logs port49-inventory` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
+| port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start). Logins go on. |
+
+The stack ships no backup job, so there is none to fail here: check the ones you set up in the install.
 
 ## When an admin command is refused
 
@@ -422,7 +433,7 @@ To see every problem at once, run `docker compose run --rm --no-deps port49d che
 | `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file the config names is missing or unreadable | the shipped config names the image's file, so check you did not change the path; if you use your own, put it at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` and run `docker compose up -d` and `docker compose restart port49-broker` |
 | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
 | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-| `503 store_unavailable` | The store is down | break-glass once the store is back but the broker is not |
+| `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the broker is not: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) |
 
 A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
 words every refusal prints are in the [3am index](https://blanketfish.github.io/port49/latest/operate/troubleshooting/).

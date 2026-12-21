@@ -510,6 +510,8 @@ field or reference that is wrong, never a value.
 | Pod `ContainerCreating` for minutes | `kubectl describe pod <pod>` (the Events) | A named Secret or ConfigMap is missing: a kubelet event, never a port49 line. |
 | Pod `Pending` | `kubectl describe pod <pod>` | A named PVC is missing or unbound, or nothing can be scheduled. |
 | port49d refuses to start naming etcd and a version | `kubectl logs --previous <pod>` | A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked. |
+| A broker pod restarts once with `issuance: the store's issuing CA record kept changing under this start; start again` | `kubectl logs --previous <pod>` | Two brokers wrote the issuer record at once. Nothing to do: the pod starts again by itself. |
+| port49d is not Ready or restarts right after an install or a node restart, with a store refusal after `start_timeout` (30 s unless you set it) | `kubectl logs --previous <pod>` | etcd was unreachable at the start. The pod starts again by itself; bring etcd up. |
 | Not Ready, running | `curl :9049/readyz` through a port-forward | Not serving yet: the body says why (`starting`, `waiting for the store`, `draining`). It does not name the store; `port49d store-status` does. |
 | A broker pod crash-loops with `broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...` or `... read-only file system; ...` | `kubectl logs --previous <pod>` | `no space left on device`: the volume is full. Grow `broker.state.size` if the storage class allows expansion, or free space. `read-only file system`: the volume or its mount is read-only; use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with `Init:Error` (see that row). |
 | `<release>-inventory-0` is not Ready | `kubectl logs <release>-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
@@ -519,6 +521,19 @@ field or reference that is wrong, never a value.
 | Brokers disagree on the CA, or one refuses to start on it | the broker's `issuing as` log line; `copy-issuer.sh` output | Copy from a broker that holds the CA the store records, onto one that holds none: `copy-issuer.sh <ns> <release> --from <ordinal> --to <ordinal>`. It never overwrites a CA: onto a broker that holds a different one, including one behind a promotion after a rotation, it refuses and names both, and you copy by hand (below). Never `init-issuer` again, and not `forget-issuer`. |
 | A backup Job failed | `kubectl logs job/<name> -c stale-check` | A `.new` file is left from a run that did not finish; the log names it. Neither backup image has a shell: remove it from a throwaway alpine pod that mounts the backups PVC (`kubectl run`, `rm /backup/<name>.new`), and the next run proceeds. |
 | `kubectl get externalsecret` shows `SecretSyncedError` | `kubectl describe externalsecret <name>` | The external secrets operator cannot reach its store or a remote key. The Secret keeps its last data, so a new key version never appears and port49d names the missing `secret_ref`. |
+
+## When an admin command is refused
+
+| You see | Cause | Fix |
+|---|---|---|
+| `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
+| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | the key may be a maker the image's Yubico file does not cover. Put a file with Yubico's certificates plus the missing one in a ConfigMap as `attestation-roots.pem`, name it with `broker.attestationRootsConfigMap` and run `helm upgrade` |
+| `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable | the "Admin call 503" row above |
+| `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
+| `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
+| `503 store_unavailable` | The store is down | `scripts/revoke-offline.sh` once the store is back but the brokers are not: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) |
+
+A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual.
 
 ## A broker refused "behind a promotion"
 
