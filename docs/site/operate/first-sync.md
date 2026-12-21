@@ -32,11 +32,11 @@ Three secrets make it work, each with its own job:
 | Secret | What it is for |
 |---|---|
 | The token from NetBox or Nautobot | lets port49-inventory read your devices there |
-| port49-inventory's certificate | tells port49d and the broker that they reach the real service |
+| port49-inventory's certificate | tells port49d and the broker that they reach the real service. It comes from etcd's CA, which you have already; you need no new CA, and not the broker's issuing CA, which is for people. |
 | The signing key | tells port49d and the broker that the device list came from your port49-inventory, unchanged |
 
 For example: someone adds `leaf-07` in NetBox. At the next sync, port49-inventory signs a new list with `leaf-07` in it, and port49d
-serves it. A list that someone else made, with a laptop of theirs as a device, fails the signature check, and port49d keeps the devices
+knows `leaf-07`. A list that someone else made, with a laptop of theirs as a device, fails the signature check, and port49d keeps the devices
 it has.
 
 ## Where you run the commands {#where}
@@ -45,7 +45,7 @@ Each step below says where it runs. In short:
 
 | Install | Where |
 |---|---|
-| systemd | Steps 2 to 4 on the host that runs port49-inventory. Steps 5 and 6 on each host of port49d and the broker. |
+| systemd | Steps 2 to 4 on the host that runs port49-inventory. Step 5 on one port49d host. Step 6 on each host of port49d and the broker. |
 | Containers | Everything on the Docker host of port49, in `deploy/compose/`. |
 | Helm | Everything on your own computer, with `kubectl` and `helm` for the cluster, in a copy of the port49 repository. `~` there means your home directory on that computer. |
 
