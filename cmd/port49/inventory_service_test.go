@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -151,6 +152,31 @@ func TestInventoryDiffAgainstTheService(t *testing.T) {
 	if code := run([]string{"inventory", "diff", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key",
 		svc.key, "--from", "1"}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "bundle 1 → 2") ||
 		!strings.Contains(out.String(), "! device added leaf-02") {
+		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
+	}
+}
+
+func TestInventoryDiffAgainstTheServiceSaysWhenNobodyCanLogInAnyMore(t *testing.T) {
+	svc := startService(t)
+	sitePolicy := "scopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]\n" +
+		"roles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
+		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"grants: [{subject: s, scope: dc1, roles: [r]}]\nkey_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]\n"
+	if err := os.WriteFile(filepath.Join(svc.dir, "policy.yaml"), []byte(sitePolicy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var body strings.Builder
+	for i := 1; i <= 20; i++ {
+		fmt.Fprintf(&body, "  - {name: leaf-%02d, platform: arista_eos, addresses: [10.0.0.%d], attributes: {site: dc1}}\n", i, i)
+	}
+	svc.writeSource(t, body.String())
+	svc.sync(t)
+	svc.writeSource(t, strings.Replace(body.String(), "site: dc1", "site: lab", 1))
+	svc.sync(t)
+	var out, errOut bytes.Buffer
+	if code := run([]string{"inventory", "diff", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key",
+		svc.key, "--from", "1"}, &out, &errOut); code != 0 ||
+		!strings.Contains(out.String(), "! nobody can log in to leaf-01 any more") {
 		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
 	}
 }

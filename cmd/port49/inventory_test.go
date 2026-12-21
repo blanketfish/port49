@@ -385,3 +385,31 @@ func TestInventoryDiffFailsAPolicyWithNoKeysBlock(t *testing.T) {
 		t.Fatalf("exit %d, want 1 with the keys: line:\n%s%s", code, out.String(), errOut.String())
 	}
 }
+
+const noGrantAllDevices = "{subject: s, scope: all_devices, roles: [r]}, "
+
+// A device that the change takes out of its last scope with a grant is said, before the verdict.
+func TestInventoryDiffSaysWhenNobodyCanLogInAnyMore(t *testing.T) {
+	_, _, _, write := diffFiles(t)
+	pol := write("site-policy.yaml", strings.Replace(diffPolicy, noGrantAllDevices, "", 1))
+	old := write("old-sites.yaml", "devices:\n  - {name: mx1, platform: arista_eos, addresses: [10.0.1.1], attributes: {site: campus}}\n"+
+		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], attributes: {site: campus}}\n")
+	new := write("new-sites.yaml", "devices:\n  - {name: mx1, platform: arista_eos, addresses: [10.0.1.1], attributes: {site: dc1}}\n"+
+		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], attributes: {site: campus}}\n")
+	var out, errOut bytes.Buffer
+	code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "50", old, new}, &out, &errOut)
+	line, verdict := strings.Index(out.String(), "! nobody can log in to mx1 any more"), strings.Index(out.String(), "ok: port49d would take")
+	if code != 0 || line < 0 || verdict < 0 || line > verdict {
+		t.Fatalf("exit %d:\n%s%s", code, out.String(), errOut.String())
+	}
+	// With two files the inventory-first step carries it too.
+	out.Reset()
+	other := write("site-policy-2.yaml", strings.Replace(diffPolicy, noGrantAllDevices, "", 1)+"# edited\n")
+	code = run([]string{"inventory", "diff", "--policy", pol, "--new-policy", other, "--max-removed-percent", "50", old, new},
+		&out, &errOut)
+	got := out.String()
+	if inv := strings.Index(got, "inventory file first:\n"); code != 0 || inv < 0 ||
+		!strings.Contains(got[inv:], "! nobody can log in to mx1 any more") {
+		t.Fatalf("exit %d:\n%s%s", code, got, errOut.String())
+	}
+}

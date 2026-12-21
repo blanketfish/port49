@@ -293,6 +293,9 @@ func printChanges(w io.Writer, rep bundle.Report, to *policy.Policy) {
 	for _, c := range rep.Changes {
 		fmt.Fprintln(w, c.Line(addresses[c.Device]))
 	}
+	if len(rep.NoAccess) > 0 {
+		fmt.Fprintln(w, bundle.NoAccessLine(rep.NoAccess))
+	}
 }
 
 // loadFault is a load error with the file at fault named: an inventory
@@ -385,6 +388,9 @@ func serviceDiff(svc *service, from int64, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "bundle %d → %d: %s\n", d.From, d.To, inventory.Printable(d.Summary))
 	for _, c := range d.Changes {
 		fmt.Fprintln(stdout, inventory.Printable(c.Line("")))
+	}
+	if len(d.NoAccess) > 0 {
+		fmt.Fprintln(stdout, inventory.Printable(bundle.NoAccessLine(d.NoAccess)))
 	}
 	return 0
 }
