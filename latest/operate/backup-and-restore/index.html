@@ -3990,7 +3990,7 @@ and the revocations are re-issued before any broker starts.</p>
 </tr>
 <tr>
 <td>port49-inventory's signing key</td>
-<td>port49d and the broker accept only devices signed with it. Without a copy, a lost key means <a href="../inventory-keys/#new-signing-key">a new one</a>. Keep it in another place than the key of the service's certificate: whoever has both can give port49d other devices. The certificate's key needs no backup, because you can issue a new certificate.</td>
+<td>port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Without a copy, a lost key means <a href="../inventory-keys/#new-signing-key">a new one</a>. Keep it in another place than the key of the service's certificate: whoever has both can give port49d other devices. The certificate's key needs no backup, because you can issue a new certificate.</td>
 <td><code>/etc/port49-inventory/signing</code></td>
 <td><code>local/port49-signing.tar</code>, from <a href="../first-sync/#4-start-it">First sync</a></td>
 <td><code>signing.key</code> in the Secret <code>port49-inventory</code></td>

@@ -1218,6 +1218,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where you run the commands
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#1-make-a-token" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3832,6 +3854,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#how-it-works" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it works
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where you run the commands
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#1-make-a-token" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3975,8 +4019,73 @@
 <h1 id="first-sync-from-netbox-or-nautobot">First sync from NetBox or Nautobot<a class="headerlink" href="#first-sync-from-netbox-or-nautobot" title="Permanent link">&para;</a></h1>
 <p><code>port49-inventory</code> reads your devices from NetBox or Nautobot and gives them to port49d and the broker. You need it once, on
 one host. Install port49 first, with <a href="../systemd/install/">systemd</a>, <a href="../containers/install/">containers</a> or <a href="../helm/install/">Helm</a>.</p>
+<p>This page says NetBox. Each step is the same for Nautobot, unless it says otherwise. port49 supports NetBox 4.x and Nautobot 2.x and 3.x.</p>
 <p>If port49-inventory or NetBox is down, logins go on with the last devices.</p>
+<h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>NetBox or Nautobot ──API──&gt; port49-inventory ──signed device list──&gt; port49d and the broker
+</code></pre></div>
+<ol>
+<li>port49-inventory asks NetBox's API for your devices, with a read-only token, over HTTPS like any other API client. NetBox needs
+   no plugin and signs nothing.</li>
+<li>port49-inventory turns the answer into port49's device list and signs it with its signing key.</li>
+<li>port49d and the broker fetch the list from port49-inventory over HTTPS. They take it only if the signature matches the public half
+   of the key, which they have.</li>
+</ol>
+<p>You set this up once. After that, a device you add in NetBox reaches port49 at the next sync, and nobody handles a key or a
+certificate.</p>
+<p>Three secrets make it work, each with its own job:</p>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th>What it is for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The token from NetBox or Nautobot</td>
+<td>lets port49-inventory read your devices there</td>
+</tr>
+<tr>
+<td>port49-inventory's certificate</td>
+<td>tells port49d and the broker that they reach the real service. Issue it from etcd's CA, which you have already; you need no new CA, and not the broker's issuing CA, which is for people.</td>
+</tr>
+<tr>
+<td>The signing key</td>
+<td>tells port49d and the broker that the device list came from your port49-inventory, unchanged</td>
+</tr>
+</tbody>
+</table>
+<p>For example: someone adds <code>leaf-07</code> in NetBox. At the next sync, port49-inventory signs a new list with <code>leaf-07</code> in it, and port49d
+knows <code>leaf-07</code>. A list that someone else made, with a laptop of theirs as a device, fails the signature check, and port49d keeps the devices
+it has.</p>
+<h2 id="where">Where you run the commands<a class="headerlink" href="#where" title="Permanent link">&para;</a></h2>
+<p>Each step below says where it runs. In short:</p>
+<table>
+<thead>
+<tr>
+<th>Install</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>systemd</td>
+<td>Steps 2 to 4 on the host that runs port49-inventory. Step 5 on one port49d host. Step 6 on each host of port49d and the broker.</td>
+</tr>
+<tr>
+<td>Containers</td>
+<td>Everything on the Docker host of port49, in <code>deploy/compose/</code>.</td>
+</tr>
+<tr>
+<td>Helm</td>
+<td>Everything on your own computer, with <code>kubectl</code> and <code>helm</code> for the cluster, in a copy of the port49 repository. <code>~</code> there means your home directory on that computer.</td>
+</tr>
+</tbody>
+</table>
+<p>Step 1 is in NetBox's or Nautobot's web pages. Step 7 is on any computer with the <code>port49</code> client.</p>
 <h2 id="1-make-a-token">1. Make a token<a class="headerlink" href="#1-make-a-token" title="Permanent link">&para;</a></h2>
+<p>In NetBox's or Nautobot's web pages:</p>
 <ol>
 <li>In NetBox or Nautobot, make a user for port49 with <strong>view</strong> permission on
    <a href="../../admin/inventory/#token-permissions">these objects</a>, and nothing else.</li>
@@ -3987,10 +4096,17 @@ one host. Install port49 first, with <a href="../systemd/install/">systemd</a>, 
 <p><strong>The certificate.</strong> Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will use in the
 URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a
 setting, and they show it the certificates they already have.</p>
+<p><strong>NetBox's CA.</strong> port49-inventory checks NetBox's HTTPS certificate with it, before it sends the token. This is not etcd's CA, but the
+one that issued NetBox's certificate:</p>
+<ul>
+<li>If your company's CA issued it, take that CA's root certificate.</li>
+<li>If a public CA issued it, take your host's own bundle, such as <code>/etc/ssl/certs/ca-certificates.crt</code> on Debian and Ubuntu, or
+  <code>/etc/pki/tls/certs/ca-bundle.crt</code> on RHEL. With systemd, you can point <code>ca_file</code> at that file instead of copying it.</li>
+</ul>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>The package makes the user <code>port49-inventory</code> and the directories. On the service's host you need:</p>
+<p>The package makes the user <code>port49-inventory</code> and the directories. On the host that runs port49-inventory you need:</p>
 <table>
 <thead>
 <tr>
@@ -4011,12 +4127,12 @@ setting, and they show it the certificates they already have.</p>
 <td>its key</td>
 </tr>
 <tr>
-<td><code>/etc/port49-inventory/netbox-token</code></td>
+<td><code>/etc/port49-inventory/source-token</code></td>
 <td><code>port49-inventory:port49-inventory</code> 0400</td>
-<td>the token</td>
+<td>the token from NetBox or Nautobot</td>
 </tr>
 <tr>
-<td><code>/etc/port49-inventory/netbox-ca.pem</code></td>
+<td><code>/etc/port49-inventory/source-ca.pem</code></td>
 <td><code>root:root</code> 0644</td>
 <td>the CA of NetBox's or Nautobot's certificate, also if it is a public one</td>
 </tr>
@@ -4033,11 +4149,11 @@ setting, and they show it the certificates they already have.</p>
 </tbody>
 </table>
 <p><strong>The firewall.</strong> The hosts of port49d and the broker must reach port 8445 here, and this host must reach NetBox or Nautobot, usually on 443.</p>
-<p><strong>The token.</strong> Put it in its file without showing it in the shell's history:</p>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>port49-inventory<span class="w"> </span>-g<span class="w"> </span>port49-inventory<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>/dev/stdin<span class="w"> </span>/etc/port49-inventory/netbox-token
+<p><strong>The token.</strong> Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-o<span class="w"> </span>port49-inventory<span class="w"> </span>-g<span class="w"> </span>port49-inventory<span class="w"> </span>-m<span class="w"> </span><span class="m">0400</span><span class="w"> </span>/dev/stdin<span class="w"> </span>/etc/port49-inventory/source-token
 </code></pre></div>
 <p>Paste the token, press Enter, then Ctrl-D.</p>
-<p><strong>The signing key.</strong> port49d and the broker accept only devices signed with it. Make it once:</p>
+<p><strong>The signing key.</strong> port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Make it once:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-inventory<span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>inventory<span class="w"> </span>--dir<span class="w"> </span>/etc/port49-inventory/signing
 sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>/etc/port49-inventory/signing/signing.pub<span class="w"> </span>/etc/port49/inventory-signing.pub
 </code></pre></div>
@@ -4045,7 +4161,7 @@ sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </
 your other secrets.</p>
 </div>
 <div class="tabbed-block">
-<p>Run all commands from <code>deploy/compose/</code>. You need these files under <code>PORT49_COMPOSE_LOCAL</code> (<code>local/</code> by default):</p>
+<p>On the Docker host of port49, run all commands from <code>deploy/compose/</code>. You need these files under <code>PORT49_COMPOSE_LOCAL</code> (<code>local/</code> by default):</p>
 <table>
 <thead>
 <tr>
@@ -4059,27 +4175,28 @@ your other secrets.</p>
 <td>the service's certificate and its key, for the name <code>port49-inventory</code></td>
 </tr>
 <tr>
-<td><code>local/inventory/netbox-token</code></td>
-<td>the token</td>
+<td><code>local/inventory/source-token</code></td>
+<td>the token from NetBox or Nautobot</td>
 </tr>
 <tr>
-<td><code>local/inventory/netbox-ca.pem</code></td>
+<td><code>local/inventory/source-ca.pem</code></td>
 <td>the CA of NetBox's or Nautobot's certificate, also if it is a public one</td>
 </tr>
 </tbody>
 </table>
 <p>For a trial, <code>compose-pki</code> makes the certificate with the others. <code>setup</code> copies all of <code>local/inventory/</code> to <code>/etc/port49-inventory/</code>, so the
 token and CA of a second NetBox or Nautobot go there too.</p>
-<p><strong>The token.</strong> Put it in its file without showing it in the shell's history:</p>
+<p><strong>The token.</strong> Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:</p>
 <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>local/inventory
-install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>/dev/stdin<span class="w"> </span>local/inventory/netbox-token
+install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>/dev/stdin<span class="w"> </span>local/inventory/source-token
 </code></pre></div>
 <p>Paste the token, press Enter, then Ctrl-D.</p>
-<p><strong>The signing key.</strong> port49d and the broker accept only devices signed with it. <code>setup</code> makes it at the first start, in the <code>inventory-etc</code>
+<p><strong>The signing key.</strong> port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. <code>setup</code> makes it at the first start, in the <code>inventory-etc</code>
 volume.</p>
 </div>
 <div class="tabbed-block">
-<p>The commands are for a release <code>port49</code> in the namespace <code>port49</code>, from the repository root. Keep the files outside the repository, so
+<p>Run the commands on your own computer, with <code>kubectl</code> and <code>helm</code> for the cluster, from the root of a copy of the port49 repository.
+They are for a release <code>port49</code> in the namespace <code>port49</code>. Keep the files outside the repository, so
 that no secret gets into a commit:</p>
 <div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>~/port49-inventory<span class="w"> </span>~/port49-inventory/signing<span class="w"> </span>~/port49-inventory-tls
 </code></pre></div>
@@ -4097,27 +4214,27 @@ that no secret gets into a commit:</p>
 <td>the service's certificate and its key, for the name <code>port49-inventory.port49.svc</code>, which is <code>&lt;release&gt;-inventory.&lt;namespace&gt;.svc</code></td>
 </tr>
 <tr>
-<td><code>~/port49-inventory/netbox-token</code></td>
-<td>the token</td>
+<td><code>~/port49-inventory/source-token</code></td>
+<td>the token from NetBox or Nautobot</td>
 </tr>
 <tr>
-<td><code>~/port49-inventory/netbox-ca.pem</code></td>
+<td><code>~/port49-inventory/source-ca.pem</code></td>
 <td>the CA of NetBox's or Nautobot's certificate, also if it is a public one</td>
 </tr>
 </tbody>
 </table>
-<p><strong>The token.</strong> Put it in its file without showing it in the shell's history:</p>
-<div class="highlight"><pre><span></span><code>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>/dev/stdin<span class="w"> </span>~/port49-inventory/netbox-token
+<p><strong>The token.</strong> Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:</p>
+<div class="highlight"><pre><span></span><code>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0600</span><span class="w"> </span>/dev/stdin<span class="w"> </span>~/port49-inventory/source-token
 </code></pre></div>
 <p>Paste the token, press Enter, then Ctrl-D.</p>
-<p><strong>The signing key.</strong> port49d and the brokers accept only devices signed with it. Make it once:</p>
+<p><strong>The signing key.</strong> port49-inventory signs each device list with it, and port49d and the brokers take only lists signed with it. Make it once:</p>
 <div class="highlight"><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>inventory<span class="w"> </span>--dir<span class="w"> </span>~/port49-inventory/signing
 </code></pre></div>
 <p><strong>The Secrets.</strong> Only the service's pod mounts them:</p>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-inventory<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-file<span class="o">=</span>signing.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory/signing/signing.key"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>netbox-token<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory/netbox-token"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>netbox-ca.pem<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory/netbox-ca.pem"</span>
+<span class="w">  </span>--from-file<span class="o">=</span>source-token<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory/source-token"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>source-ca.pem<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory/source-ca.pem"</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>tls<span class="w"> </span>port49-inventory-tls<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--cert<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory-tls/tls.crt"</span><span class="w"> </span>--key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-inventory-tls/tls.key"</span>
 </code></pre></div>
@@ -4131,6 +4248,7 @@ lose <code>tls.key</code>, issue a new certificate.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
+<p>On the host that runs port49-inventory:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>/usr/share/doc/port49-server/examples/config/port49-inventory.yaml<span class="w"> </span>/etc/port49-inventory/
 </code></pre></div>
 <p>Change <code>url</code> to your NetBox. For Nautobot, set <code>type: nautobot</code> too. The rest fits the files above:</p>
@@ -4154,8 +4272,8 @@ lose <code>tls.key</code>, issue a new certificate.</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span><span class="w">                 </span><span class="c1"># or nautobot</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://netbox.example.com</span>
-<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/netbox-ca.pem</span>
-<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/netbox-token</span>
+<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/source-ca.pem</span>
+<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/source-token</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -4180,8 +4298,8 @@ lose <code>tls.key</code>, issue a new certificate.</p>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span><span class="w">                 </span><span class="c1"># or nautobot</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://netbox.example.com</span>
-<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/netbox-ca.pem</span>
-<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/netbox-token</span>
+<span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/source-ca.pem</span>
+<span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/source-token</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -4191,7 +4309,7 @@ lose <code>tls.key</code>, issue a new certificate.</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Devices from NetBox or Nautobot: add -f examples/values-inventory.yaml and</span>
 <span class="c1"># --set-file inventoryService.signingPublicKey=signing.pub to the install or the upgrade.</span>
 <span class="nt">inventoryService</span><span class="p">:</span>
-<span class="w">  </span><span class="c1"># signing.key, netbox-token and netbox-ca.pem</span>
+<span class="w">  </span><span class="c1"># signing.key, source-token and source-ca.pem</span>
 <span class="w">  </span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49-inventory</span>
 <span class="w">  </span><span class="c1"># the service's certificate, from the CA in etcd.caSecret</span>
 <span class="w">  </span><span class="nt">tls</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-inventory-tls</span><span class="p p-Indicator">}</span>
@@ -4199,8 +4317,8 @@ lose <code>tls.key</code>, issue a new certificate.</p>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span><span class="w">                 </span><span class="c1"># or nautobot</span>
 <span class="w">      </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://netbox.example.com</span>
-<span class="w">      </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/inventory/netbox-ca.pem</span>
-<span class="w">      </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49/inventory/netbox-token</span>
+<span class="w">      </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/inventory/source-ca.pem</span>
+<span class="w">      </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49/inventory/source-token</span>
 </code></pre></div>
 <p>Settings that aren't about a source, such as <code>interval</code> and <code>safety</code>, go under <code>config.inventory</code> in the same file.</p>
 </div>
@@ -4217,6 +4335,7 @@ strips, are only left out.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">systemd</label><label for="__tabbed_3_2">Containers</label><label for="__tabbed_3_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
+<p>On the host that runs port49-inventory:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>check-config
 sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>port49-inventory
 <span class="k">until</span><span class="w"> </span>port49-inventory<span class="w"> </span>healthcheck<span class="w"> </span>--ready<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">5</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
@@ -4368,7 +4487,8 @@ to do.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="6:3"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><input id="__tabbed_6_3" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">systemd</label><label for="__tabbed_6_2">Containers</label><label for="__tabbed_6_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>In <code>/etc/port49/port49d.yaml</code> and <code>/etc/port49/port49-broker.yaml</code>, remove the <a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a> line and add:</p>
+<p>On each host of port49d and the broker, in <code>/etc/port49/port49d.yaml</code> and <code>/etc/port49/port49-broker.yaml</code>, remove the
+<a href="../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a> line and add:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">inventory</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://port49-inventory.example.com:8445</span>
@@ -4420,6 +4540,7 @@ its log with <code>kubectl -n port49 logs</code>.</p>
 </div>
 </div>
 <h2 id="7-log-in">7. Log in<a class="headerlink" href="#7-log-in" title="Permanent link">&para;</a></h2>
+<p>On any computer with the <code>port49</code> client, as a user who may log in to that device:</p>
 <div class="highlight"><pre><span></span><code>port49<span class="w"> </span>ssh<span class="w"> </span>leaf-01<span class="w"> </span>--<span class="w"> </span>show<span class="w"> </span>version
 </code></pre></div>
 <p>Use a device that is only in NetBox, if you have one.</p>
@@ -4431,6 +4552,7 @@ you out of all of them. They go on working as before. The alert
 <div class="tabbed-set tabbed-alternate" data-tabs="7:3"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><input id="__tabbed_7_3" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">systemd</label><label for="__tabbed_7_2">Containers</label><label for="__tabbed_7_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
+<p>On the host that runs port49-inventory:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
 sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--allow-changes<span class="w"> </span>ID
 </code></pre></div>
@@ -4460,7 +4582,7 @@ old file.</p>
 <div class="tabbed-block">
 <ol>
 <li>
-<p>Put the file in place:</p>
+<p>On each host of port49d and the broker, put the file in place:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>netbox.yaml<span class="w"> </span>/etc/port49/inventory.yaml
 </code></pre></div>
 </li>
@@ -4468,7 +4590,7 @@ old file.</p>
 <p>In both configs, remove <code>service:</code> and its lines, and set <code>inventory_file: /etc/port49/inventory.yaml</code> again.</p>
 </li>
 <li>Run <code>check-config</code> for both and restart them, one host after the other.</li>
-<li>Stop the service: <code>sudo systemctl disable --now port49-inventory</code>.</li>
+<li>On the host that runs port49-inventory, stop the service: <code>sudo systemctl disable --now port49-inventory</code>.</li>
 </ol>
 </div>
 <div class="tabbed-block">
