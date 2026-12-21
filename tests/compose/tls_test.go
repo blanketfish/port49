@@ -5,6 +5,7 @@ package compose
 import (
 	"bytes"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -169,13 +170,16 @@ tls_listener:
 	s.ready("127.0.0.1:9049")
 
 	// port49d listens on 300 and serves a TLS 1.3 handshake with the certificate from local/tls.
-	var conn *tls.Conn
-	shapetest.WaitFor(t, "a TLS handshake on 127.0.0.1:300", time.Minute, func() bool {
-		conn, err = tls.Dial("tcp", "127.0.0.1:300", &tls.Config{
+	dial := func(c tls.Certificate) (*tls.Conn, error) {
+		return tls.Dial("tcp", "127.0.0.1:300", &tls.Config{
 			RootCAs:      serverCA.Pool(),
-			Certificates: []tls.Certificate{device},
+			Certificates: []tls.Certificate{c},
 			MinVersion:   tls.VersionTLS13,
 		})
+	}
+	var conn *tls.Conn
+	shapetest.WaitFor(t, "a TLS handshake on 127.0.0.1:300", time.Minute, func() bool {
+		conn, err = dial(device)
 		return err == nil
 	})
 	defer conn.Close()
@@ -185,5 +189,47 @@ tls_listener:
 	}
 	if len(st.PeerCertificates) == 0 || !bytes.Equal(st.PeerCertificates[0].Raw, server.Certificate[0]) {
 		t.Error("the listener on 300 did not present the certificate in local/tls/server.pem")
+	}
+	// In TLS 1.3 the dial returns before port49d has judged the device's certificate. An accepted device
+	// is then waited on for its first packet, and a refused one gets an alert or a closed connection.
+	if refusal := refusedAfterHandshake(conn); refusal != "" {
+		t.Fatalf("port49d refused the device after the handshake, though its certificate names %s and %s as the "+
+			"inventory does: %s", tlsDevice, tlsDeviceAddr, refusal)
+	}
+
+	// The same check must see a refusal, or it proves nothing: a certificate from the device CA that names
+	// another device. This is last, because a refusal may count against the address.
+	stranger, err := deviceCA.Issue(testpki.Leaf{CommonName: "not-" + tlsDevice, DNSNames: []string{"not-" + tlsDevice},
+		Client: true, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := dial(stranger)
+	if err != nil {
+		return // refused within the handshake
+	}
+	defer sc.Close()
+	if refusedAfterHandshake(sc) == "" {
+		t.Error("port49d went on waiting for a packet from a device whose certificate names another device; " +
+			"it must refuse it, and this test's check for a refusal must see that")
+	}
+}
+
+// refusedAfterHandshake waits 2 seconds for the listener's answer to an open TLS connection on which the
+// device has sent nothing. No answer means port49d accepted the device and waits for a packet: "". An
+// alert or a closed connection is a refusal, returned as the error's text. Nothing read is kept or printed.
+func refusedAfterHandshake(c *tls.Conn) string {
+	if err := c.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		return err.Error()
+	}
+	n, err := c.Read(make([]byte, 1))
+	var ne net.Error
+	switch {
+	case errors.As(err, &ne) && ne.Timeout():
+		return ""
+	case err != nil:
+		return err.Error()
+	default:
+		return fmt.Sprintf("port49d sent %d byte(s) before the device sent any", n)
 	}
 }
