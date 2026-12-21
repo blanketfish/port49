@@ -1,0 +1,95 @@
+package port49d
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
+)
+
+const gib = int64(1) << 30
+
+func sizeVersion(ep string, size, quota int64) etcdstore.EndpointVersion {
+	return etcdstore.EndpointVersion{Endpoint: ep, Version: "3.6.15", DBSize: size, Quota: quota}
+}
+
+// The default limit is one line for every member on it, with what happens
+// at the limit and what to do.
+func TestTheDefaultEtcdLimitIsOneWarningForTheCluster(t *testing.T) {
+	var out bytes.Buffer
+	sayEtcdSize([]etcdstore.EndpointVersion{sizeVersion("https://e1:2379", 1<<20, 2*gib),
+		sizeVersion("https://e2:2379", 1<<20, 2*gib), sizeVersion("https://e3:2379", 1<<20, 8*gib)},
+		"session store", &out, "port49d")
+	got := out.String()
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e1:2379, https://e2:2379") ||
+		strings.Contains(got, "e3") || !strings.Contains(got, "2 GiB default") ||
+		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "no login by token works") ||
+		!strings.Contains(got, "quota-backend-bytes") || !strings.Contains(got, "auto-compaction") ||
+		!strings.Contains(got, "compact and defragment") || !strings.HasPrefix(got, "port49d: session store: ") {
+		t.Fatalf("%q", got)
+	}
+}
+
+// More than 80% of the limit used is its own line, once, whatever the limit.
+func TestAnEtcdOverEightyPercentFullIsOneWarning(t *testing.T) {
+	var out bytes.Buffer
+	sayEtcdSize([]etcdstore.EndpointVersion{sizeVersion("https://e1:2379", 7*gib, 8*gib),
+		sizeVersion("https://e2:2379", 7*gib, 8*gib), sizeVersion("https://e3:2379", 6*gib, 8*gib)},
+		"session store", &out, "port49d")
+	got := out.String()
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e1:2379 (87%), https://e2:2379 (87%)") ||
+		strings.Contains(got, "e3") || strings.Contains(got, "default") || !strings.Contains(got, "compact and defragment") {
+		t.Fatalf("%q", got)
+	}
+	// Exactly 80% is not over it.
+	out.Reset()
+	sayEtcdSize([]etcdstore.EndpointVersion{sizeVersion("https://e1:2379", 4*gib, 5*gib)}, "session store", &out, "port49d")
+	if out.Len() != 0 {
+		t.Fatalf("%q", out.String())
+	}
+}
+
+// A member that did not answer, or an older one that reports no limit, is not
+// guessed about: nothing is said for it.
+func TestEtcdSizeSaysNothingForAMemberThatGaveNoLimit(t *testing.T) {
+	var out bytes.Buffer
+	sayEtcdSize([]etcdstore.EndpointVersion{{Endpoint: "https://e1:2379", Err: errors.New("deadline")},
+		{Endpoint: "https://e2:2379", Version: "3.5.9", DBSize: 5 * gib}}, "session store", &out, "port49d")
+	if out.Len() != 0 {
+		t.Fatalf("%q", out.String())
+	}
+}
+
+// A member that is both on the default and over 80% gets both causes, one line each.
+func TestEtcdSizeSaysEachCauseOnce(t *testing.T) {
+	var out bytes.Buffer
+	sayEtcdSize([]etcdstore.EndpointVersion{sizeVersion("https://e1:2379", 2*gib-1<<20, 2*gib)}, "directory store", &out, "port49-broker")
+	if strings.Count(out.String(), "\n") != 2 || !strings.HasPrefix(out.String(), "port49-broker: directory store: ") {
+		t.Fatalf("%q", out.String())
+	}
+}
+
+// A server start on etcd says the size warning once beside the floor line, and the start goes on: the
+// listeners open. An embedded etcd with no quota set answers the 2 GiB default.
+func TestAStartOnEtcdWarnsOfItsDefaultSizeLimit(t *testing.T) {
+	cfgPath, _ := etcdSplit(t)
+	out := captureStderr(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- run(ctx, cfgPath) }()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	waitForCount(t, out, "port49d: listening on ", 1)
+	got := out.String()
+	if n := strings.Count(got, "has its size limit at etcd's 2 GiB default"); n != 1 {
+		t.Fatalf("said %d times:\n%s", n, got)
+	}
+	if !strings.Contains(got, "refuses every write") || strings.Contains(got, "80%") {
+		t.Fatalf("%s", got)
+	}
+}

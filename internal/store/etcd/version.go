@@ -55,8 +55,12 @@ func BelowFloor(version string) bool {
 }
 
 // EndpointVersion is one endpoint's answer: its version, or why it gave none.
+// DBSize is the bytes its database takes, and Quota its size limit as the
+// member reports it. A member that does not report a limit (before etcd 3.6)
+// leaves Quota 0.
 type EndpointVersion struct {
 	Endpoint, Version string
+	DBSize, Quota     int64
 	Err               error
 }
 
@@ -78,6 +82,7 @@ func (s *Store) EndpointVersions(ctx context.Context, endpoints []string, per ti
 				return
 			}
 			out[i].Version = resp.Version
+			out[i].DBSize, out[i].Quota = resp.DbSize, resp.DbSizeQuota
 		}()
 	}
 	wg.Wait()
