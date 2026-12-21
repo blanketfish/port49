@@ -63,8 +63,8 @@ One silent and listed first, one healthy, logging in as a port49 user:
 | IOS XR | about 1 second | no wait | refused after about 2 seconds |
 
 - On IOS XE the login time varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds.
-- EOS and IOS XE stopped asking the silent server once they had found it dead. NX-OS asks it again for every login and
-  every command.
+- With one silent and one healthy server, EOS and IOS XE stopped asking the silent server once they had found it dead;
+  for how long is not measured. NX-OS asks it again for every login and every command.
 - On IOS XR, the first command after the file was committed waited 10 seconds once ([L103-paste-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-paste-cisco_xrd.md)).
 - **When a port49d comes back**, users are not let in at once on every platform. The lab stopped the healthy port49d
   while the first server was silent, started it again, and tried a login every 5 seconds. A user got in after about 6
