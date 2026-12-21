@@ -31,48 +31,58 @@ var (
 // composeTab is the name of the tab whose commands run in deploy/compose.
 const composeTab = "Containers"
 
-// tabAt is the name of the innermost tab that holds the line starting at offset, and "" outside every tab. A tab
-// holds the lines after its header that are indented deeper than the header; a line at the header's indent or
-// less ends it.
-func tabAt(page string, offset int) string {
+// deploymentTabs are the tabs a page has one of for each way to run port49. A page with any of them is a page
+// with tabs, also when it leaves the Containers tab out.
+var deploymentTabs = []string{"systemd", composeTab, "Helm"}
+
+// inTab says whether the line starting at offset is in a tab called name, directly or in a tab nested in it. A
+// tab holds the lines after its header that are indented deeper than the header; a line at the header's indent
+// or less ends it, and so does a code fence there.
+func inTab(page string, offset int, name string) bool {
 	type tab struct {
 		indent int
 		name   string
 	}
 	var open []tab
-	for _, line := range strings.Split(page[:offset], "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		indent := len(line) - len(strings.TrimLeft(line, " "))
+	closeTo := func(indent int) {
 		for len(open) > 0 && indent <= open[len(open)-1].indent {
 			open = open[:len(open)-1]
 		}
+	}
+	lines := strings.Split(page[:offset], "\n")
+	for _, line := range lines[:len(lines)-1] {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		closeTo(len(line) - len(strings.TrimLeft(line, " ")))
 		if m := tabHeader.FindStringSubmatch(line); m != nil {
 			open = append(open, tab{len(m[1]), m[2]})
 		}
 	}
-	if len(open) == 0 {
-		return ""
+	// the last piece is the indent before the fence at offset
+	closeTo(len(lines[len(lines)-1]))
+	for _, t := range open {
+		if t.name == name {
+			return true
+		}
 	}
-	// the fence itself must sit inside the tab
-	fence := page[strings.LastIndex(page[:offset], "\n")+1 : offset]
-	if len(fence)-len(strings.TrimLeft(fence, " ")) <= open[len(open)-1].indent {
-		return ""
-	}
-	return open[len(open)-1].name
+	return false
 }
 
 // secretsInTheRepository are the files with a secret that the shell commands of a page write into, or read from, the directory
 // that they run in. That is the repository for most pages, and `git add .` would take such a file.
 //
-// On a compose page the commands run in deploy/compose, where git ignores local/. If the page has a Containers tab,
-// that holds for its Containers tabs alone: the commands of another tab, or of no tab, run where the reader stands.
+// On a compose page the commands run in deploy/compose, where git ignores local/. If the page has a tab for a way to
+// run port49, that holds for its Containers tabs alone: the commands of another tab, or of no tab, run where the
+// reader stands.
 func secretsInTheRepository(page string, compose bool) []string {
 	var out []string
-	tabs := strings.Contains(page, `=== "`+composeTab+`"`)
+	tabs := false
+	for _, name := range deploymentTabs {
+		tabs = tabs || strings.Contains(page, `=== "`+name+`"`)
+	}
 	for _, at := range shellBlock.FindAllStringSubmatchIndex(page, -1) {
-		compose := compose && (!tabs || tabAt(page, at[0]) == composeTab)
+		compose := compose && (!tabs || inTab(page, at[0], composeTab))
 		commands := strings.ReplaceAll(page[at[2]:at[3]], "\\\n", " ")
 		commands = ownPath.ReplaceAllString(elsewhere.ReplaceAllString(commands, ""), "/path")
 		for _, line := range strings.Split(commands, "\n") {
@@ -155,5 +165,25 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 	if want := "local/systemd.key local/helm.key local/outside.key"; got != want {
 		t.Errorf("on a compose page with tabs the check finds %q, want %q: local/ is ignored only where the "+
 			"Containers tab's commands run", got, want)
+	}
+
+	// A page with deployment tabs and no Containers tab is still a page with tabs: nothing on it runs in deploy/compose.
+	noContainers := "<!-- no-tab: containers, because the stack ships no such job -->\n\n" +
+		"=== \"systemd\"\n\n    ```sh\n    x > local/systemd.key\n    ```\n\n" +
+		"=== \"Helm\"\n\n    ```sh\n    x > local/helm.key\n    ```\n"
+	got = strings.Join(secretsInTheRepository(noContainers, true), " ")
+	if want := "local/systemd.key local/helm.key"; got != want {
+		t.Errorf("on a compose page with systemd and Helm tabs and no Containers tab the check finds %q, want %q", got, want)
+	}
+
+	// A tab inside the Containers tab is still in deploy/compose, and so is what follows it in the Containers tab.
+	nested := "=== \"systemd\"\n\n    ```sh\n    x > local/systemd.key\n    ```\n\n" +
+		"=== \"Containers\"\n\n" +
+		"    === \"OIDC\"\n\n        ```sh\n        x > local/inner.key\n        ```\n\n" +
+		"    ```sh\n    x > local/after.key\n    ```\n\n" +
+		"=== \"Helm\"\n\n    ```sh\n    x > local/helm.key\n    ```\n"
+	got = strings.Join(secretsInTheRepository(nested, true), " ")
+	if want := "local/systemd.key local/helm.key"; got != want {
+		t.Errorf("with a tab nested in the Containers tab the check finds %q, want %q", got, want)
 	}
 }
