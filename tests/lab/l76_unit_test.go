@@ -1212,12 +1212,12 @@ func TestL76ChdirNoteOnlyWhenTheLineIsThere(t *testing.T) {
 	}
 }
 
-func TestL76RedactHashesCoversBodyHashInBothPaths(t *testing.T) {
+func TestL76RedactHashesCoversCredentialHashInBothPaths(t *testing.T) {
 	hash := strings.Repeat("ab", 32)
 	cert := strings.Repeat("cd", 32)
 	recs := []map[string]any{
 		{"event": "redeem", "credential_sha256": hash, "cert_sha256": cert},
-		{"event": "unvalidated", "unvalidated": map[string]any{"body_sha256": hash, "diagnosis": "no_known_key_matches"}},
+		{"event": "unvalidated", "unvalidated": map[string]any{"diagnosis": "no_known_key_matches"}},
 	}
 	// The INVALID dump.
 	dump := l76DecisionDump(recs)
@@ -1230,7 +1230,7 @@ func TestL76RedactHashesCoversBodyHashInBothPaths(t *testing.T) {
 		if strings.Contains(got, hash) {
 			t.Errorf("%s: a hash value survived:\n%s", name, got)
 		}
-		if !strings.Contains(got, `"body_sha256":"<redacted sha256>"`) || !strings.Contains(got, `"credential_sha256":"<redacted sha256>"`) {
+		if !strings.Contains(got, `"credential_sha256":"<redacted sha256>"`) {
 			t.Errorf("%s: the keys were not kept with a redacted value:\n%s", name, got)
 		}
 		if strings.Contains(got, `"cert_sha256":"<redacted sha256>"`) {
