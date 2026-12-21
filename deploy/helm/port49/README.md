@@ -507,6 +507,7 @@ field or reference that is wrong, never a value.
 | You see | Look at | Cause and action |
 |---|---|---|
 | Pod `CrashLoopBackOff` | `kubectl logs --previous <pod>` | The config or a Secret is wrong; the log names the field or reference, never its value. |
+| A port49d pod crash-loops with `config: keys.k version 2 secret_ref file:...: lstat ...: no such file` | `kubectl logs --previous <pod>` | The device keys Secret is there and has no entry of that name. Recreate the Secret with every version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys)), or take the policy line that names it out. |
 | Pod `ContainerCreating` for minutes | `kubectl describe pod <pod>` (the Events) | A named Secret or ConfigMap is missing: a kubelet event, never a port49 line. |
 | Pod `Pending` | `kubectl describe pod <pod>` | A named PVC is missing or unbound, or nothing can be scheduled. |
 | port49d refuses to start naming etcd and a version | `kubectl logs --previous <pod>` | A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked. |

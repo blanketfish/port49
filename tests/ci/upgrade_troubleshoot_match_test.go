@@ -187,18 +187,17 @@ type trouble struct {
 }
 
 const helmKeysAreSecrets = "the chart mounts every key from a Secret, mode 0440 with the pod's own group, so " +
-	"the operator sets no owner, mode or ACL on a key file; a missing Secret is the row `ContainerCreating`"
+	"the operator sets no owner, mode or ACL on a key file"
 
 var sharedTroubles = []trouble{
-	{what: "a secret file that is missing or unreadable", anyOf: []string{"secret_ref"}},
+	{what: "a secret file that is missing or unreadable", anyOf: []string{"secret_ref file:"}},
 	{what: "a directory above a key file that others can write", anyOf: []string{"writable by others than its owner"},
 		lacks: map[string]string{helmReadme: helmKeysAreSecrets}},
 	{what: "a key file readable by a group the process is not in", anyOf: []string{"is group-readable by gid"},
 		lacks: map[string]string{helmReadme: helmKeysAreSecrets}},
 	{what: "a POSIX ACL on a secret file", anyOf: []string{"carries the ACL entry"},
 		lacks: map[string]string{helmReadme: helmKeysAreSecrets}},
-	{what: "a key file that is missing after a restart", anyOf: []string{"A key file is missing after a restart"},
-		lacks: map[string]string{helmReadme: helmKeysAreSecrets}},
+	{what: "a key file that is missing at a start", anyOf: []string{"lstat ...: no such file"}},
 	{what: "an issuing CA that differs from the store's",
 		anyOf: []string{"is not the one the store records", "Brokers disagree on the CA"}},
 	{what: "two brokers that wrote the issuer record at once", anyOf: []string{"kept changing under this start"}},
