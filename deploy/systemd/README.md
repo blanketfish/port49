@@ -126,7 +126,9 @@ Name every etcd member's URL in each store block, never a load balancer or a VIP
 are in `examples/stores/single-site/` and `multi-region/`. Then pick the sign-in backend.
 
 **Your devices.** List them in `/etc/port49/inventory.yaml`, or take them from NetBox or Nautobot, now or later:
-[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps.
+[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps. List each device by
+the address port49d sees. A NAT or a load balancer in front of this host that rewrites the device's address
+breaks that: see [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#device-source-address).
 
 === "OIDC"
 
@@ -186,7 +188,8 @@ sudo -u port49-broker port49-broker init-issuer
 ```
 
 If the CA was lost later on, don't run this again. Restore the two files below from another broker or a
-backup: certificates from the old CA don't work with a new one.
+backup: certificates from the old CA don't work with a new one. Don't run `port49-broker forget-issuer`
+either: it removes the store's record of the CA, and every certificate issued under it stops working.
 
 Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy
 `issuing-ca.pem` and `issuing-ca.key` from `/var/lib/port49-broker/` to each, keeping them private:
@@ -247,8 +250,9 @@ If a unit does not start, see [Troubleshoot systemd](https://blanketfish.github.
 
 ## 9. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Only the offline revoke at
-the end of this page still works. Each admin needs a security key, so do this before you need it.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Only the offline revoke
+still works, with every broker stopped: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) has the commands. Each
+admin needs a security key, so do this before you need it.
 
 1. The broker's side is already done. The server package carries Yubico's certificates at
    `/usr/share/port49/yubico-piv-attestation-roots.pem`, and the shipped `port49-broker.yaml` names that file under

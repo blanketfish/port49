@@ -49,6 +49,9 @@ Five environment variables set the inputs, each with a default: `PORT49_COMPOSE_
 <!-- --8<-- [end:trial] -->
 
 <!-- --8<-- [start:install] -->
+The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
+ready.
+
 Run the commands from `deploy/compose/`. `setup` runs as root at every `up` and copies each component's
 files into a volume of its own, so no volume holds both etcd identities:
 
@@ -78,7 +81,8 @@ docker compose build
 ```
 
 To check, run `docker image ls --filter 'reference=port49*:dev'`. It lists `port49-setup:dev` and
-`port49:dev`.
+`port49:dev`. You build the images from the source you checked out, so there is no downloaded file to
+verify here.
 
 ## 2. Bring your own PKI and secrets
 
@@ -147,6 +151,17 @@ decision_log: {local_usernames: [breakglass]}
 
 ## 4. Start
 
+Check both configs first. `setup` copies them into the volumes, and the check reads no secret and does not
+wait for etcd:
+
+```sh
+docker compose run --rm setup
+docker compose run --rm --no-deps port49d check-config
+docker compose run --rm --no-deps port49-broker check-config
+```
+
+Each ends `0 refusals, N not checked; the offline checks pass`. Then start:
+
 ```sh
 docker compose up -d
 ```
@@ -178,7 +193,7 @@ device, and masqueraded to the compose gateway for a device on another Docker ne
 
 ## 5. Make the issuing CA
 
-Only when the broker issues certificates. On one broker:
+Only when the broker issues certificates (OIDC and directory password do; x509 may). On one broker:
 
 ```sh
 docker compose exec port49-broker port49-broker init-issuer
@@ -186,7 +201,9 @@ docker compose restart port49-broker
 ```
 
 If the CA was lost later on, don't run this again. Restore `issuing-ca.pem` and `issuing-ca.key` from
-another broker or a backup: certificates from the old CA don't work with a new one.
+another broker or a backup: certificates from the old CA don't work with a new one. Don't run
+`port49-broker forget-issuer` either: it removes the store's record of the CA, and every certificate issued
+under it stops working.
 
 The broker loads the CA at start, so it needs the restart. A second broker must hold the same CA, or it
 refuses to start. Copy both files into its volume, then restart it:
@@ -210,10 +227,17 @@ docker compose run --rm port49-broker init-enrollments
 Success prints `created the enrollment store; password sign-in is on`. A broker that is already running
 finds the store within 30 seconds, and until then its sign-ins answer `enrollment_store_lost`.
 
+!!! warning "Run this once, by hand. Never in the service's `command:` or `entrypoint:`."
+    1. It refuses when a store already exists, so every start after the first would fail.
+    2. A lost store would be hidden. A service that creates the store would make an empty one, and every
+       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
+       and you restore with `port49 directory import`.
+
 ## 7. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Each admin needs a
-security key.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Only the offline revoke
+still works, with the broker stopped: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) has the commands. Each
+admin needs a security key, so do this before you need it.
 
 1. The broker's side is already done. The image carries Yubico's certificates at
    `/usr/share/port49/yubico-piv-attestation-roots.pem`, and the shipped `config/port49-broker.yaml` names that
@@ -230,14 +254,33 @@ security key.
     port49 revoke --lift --principal user:nobody@example.com
     ```
 
-[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the policy lines.
+[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the policy lines, and how to
+add other makers' certificates.
 
-## 8. First device and first login
+## 8. Set up the backups
 
-Add the device to the [inventory](https://blanketfish.github.io/port49/latest/admin/inventory/) and log in
-as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To check, run
-`port49 ssh <device> -- show version`. It prints the device's output, and the decision log holds a
-`redeem` record with `verdict: permit`.
+The stack ships no backup job, so this step is yours to build. Without it, a lost host loses the
+revocations, the enrolled second factors and the issuing CA.
+
+1. Snapshot etcd on a schedule, with `etcdctl snapshot save` as etcd's root, and keep the files off this host.
+2. If you use directory password sign-in, schedule `port49-broker export-enrollments --out FILE` too.
+3. Keep a copy of the `broker-state` volume and of `local/`, which holds your secrets.
+
+[Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) says what each of these is for and how to
+restore.
+
+## 9. First device and first login
+
+Add the device to `config/inventory.yaml` and run `docker compose up -d`. If your devices are in NetBox or
+Nautobot, do [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead. Then log
+in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To check, run:
+
+```sh
+port49 ssh <device> -- show version
+```
+
+The command prints the device's output, and the decision log holds a `redeem` record with
+`verdict: permit`.
 
 ## Optional steps
 
@@ -245,8 +288,7 @@ as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). 
 - TACACS+ over TLS on port 300: [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
 - Alerts and scraping: [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
 - Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
-- Backups: [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) covers each etcd data
-  volume and `broker-state`.
+- Where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
 
 Admin operations are on [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 <!-- --8<-- [end:install] -->

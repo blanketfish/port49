@@ -121,3 +121,45 @@ func TestTheInstallPagesNameFirstSyncAtTheDeviceStep(t *testing.T) {
 		}
 	}
 }
+
+var numberedStep = regexp.MustCompile(`^## \d+\. (.+?)\s*$`)
+
+// stepTitled is the text of the numbered step with this title, whatever its number.
+func stepTitled(text, title string) (body string, ok bool) {
+	for _, l := range strings.Split(text, "\n") {
+		if m := numberedStep.FindStringSubmatch(l); m != nil && m[1] == title {
+			return sectionUnder(text, strings.TrimRight(l, " \r"))
+		}
+	}
+	return "", false
+}
+
+// Every install ends its numbered steps the same way: the backups, then the first device and the first
+// login. The last one names NetBox and Nautobot again, because it is where a device is added.
+func TestTheInstallPagesEndWithBackupsAndTheFirstLogin(t *testing.T) {
+	const first, logIn = "First device and first login", "/use/login/"
+	for _, p := range installPages {
+		text := snippetOf(t, p.file, "install")
+		var titles []string
+		for _, l := range strings.Split(text, "\n") {
+			if m := numberedStep.FindStringSubmatch(l); m != nil {
+				titles = append(titles, m[1])
+			}
+		}
+		if n := len(titles); n < 2 || titles[n-1] != first || !strings.Contains(strings.ToLower(titles[n-2]), "backups") {
+			t.Errorf("%s: the numbered install steps must end with a step about the backups and then %q, as on the "+
+				"other install pages. The steps here are: %s. Add or move the two steps.",
+				p.file, first, strings.Join(titles, "; "))
+		}
+		body, ok := stepTitled(text, first)
+		if !ok {
+			continue // said above
+		}
+		for _, want := range []struct{ what, target string }{{"First sync", firstSyncTarget}, {"Log in", logIn}} {
+			if !linksTo(body, want.target) {
+				t.Errorf("%s: the step %q does not link %s (a page ending in %s). The other install pages link it "+
+					"there. Add the link to the step.", p.file, first, want.what, want.target)
+			}
+		}
+	}
+}

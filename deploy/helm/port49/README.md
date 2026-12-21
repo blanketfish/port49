@@ -4,6 +4,9 @@ The chart runs `port49d` and `port49-broker` as two StatefulSets, a PVC per repl
 supply.
 
 <!-- --8<-- [start:install] -->
+The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
+ready.
+
 Run the commands from the repository root. You need a cluster, `kubectl` and `helm`, and a namespace for
 the release (the examples use `port49`).
 
@@ -100,6 +103,15 @@ helm install port49 deploy/helm/port49 -n port49 \
   --set-file policy=policy.yaml --set-file inventory=inventory.yaml
 ```
 
+The chart pulls `ghcr.io/blanketfish/port49` at the chart's version. To check that the release workflow
+built that image (this needs the `gh` CLI, logged in), run:
+
+```sh
+gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49
+```
+
+It prints `Verification succeeded`.
+
 Four values are required:
 
 1. `etcd.endpoints`: every member, at least three. The schema refuses fewer, a repeated or non-https
@@ -163,7 +175,13 @@ curl -fsS 127.0.0.1:9049/readyz
 ```
 
 Every pod is `Ready` and `/readyz` prints `serving`. A schema refusal names the value at fault before
-anything is created.
+anything is created. Then run:
+
+```sh
+kubectl -n port49 logs <release>-port49d-0 | grep 'at or above the floor'
+```
+
+The line names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
 
 ## 5. The issuing CA
 
@@ -208,10 +226,17 @@ kubectl -n port49 wait --for=condition=complete job/port49-init-enrollments --ti
 The Job completes. A broker that is already running finds the new store within 30 seconds, and until then
 its sign-ins answer `enrollment_store_lost`.
 
+!!! warning "Run this once, by hand. Never as a Helm hook or an init container."
+    1. It refuses when a store already exists, so every run after the first would fail.
+    2. A lost store would be hidden. A hook that creates the store would make an empty one, and every
+       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
+       and you restore with `port49 directory import`.
+
 ## 7. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503. Each admin
-needs a security key.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503. Only the
+offline revoke still works, with the brokers scaled to 0: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) has
+the script. Each admin needs a security key, so do this before you need it.
 
 1. The broker's side is already done. The image carries Yubico's certificates, and the chart names them as
    the broker's `attestation_roots_file`. They are how the broker checks that an admin's key is a genuine
@@ -255,6 +280,47 @@ least 15, and refuses anything else.
 To check, run a TACACS+ login from a device. `port49d` logs the device's own address, and the decision log
 holds a `redeem` record with `verdict: permit`.
 
+## 9. Enable the backups
+
+The chart ships one backup CronJob, for the enrollment store, and an example for the etcd snapshot. Both
+are off until you turn them on, and both need a PVC of yours for the files.
+
+1. The etcd snapshot: adapt `examples/backup-cronjob.yaml` (its names, the PVC and the Secret with etcd's
+   root certificate) and apply it with `kubectl -n port49 apply -f`.
+2. Only for directory password sign-in, the enrollments export:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set backup.enrollments.enabled=true --set backup.enrollments.claimName=<your PVC>
+    ```
+
+To check, run each once by hand and wait for it:
+
+```sh
+kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot
+kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
+kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export
+kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
+```
+
+Both Jobs complete. [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) says what else to keep, and
+[Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/) covers the volumes.
+
+## 10. First device and first login
+
+Add the device to `inventory.yaml` and upgrade the release with it, as in
+[Upgrade with Helm](https://blanketfish.github.io/port49/latest/operate/helm/upgrade/#5-change-the-policy-or-the-inventory). If your devices are in
+NetBox or Nautobot, do [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
+instead. Then log in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To
+check, run:
+
+```sh
+port49 ssh <device> -- show version
+```
+
+The command prints the device's output, and the decision log holds a `redeem` record with
+`verdict: permit`.
+
 ## Optional steps
 
 The details of each are under
@@ -265,8 +331,8 @@ in the chart README.
 - TACACS+ over TLS on port 300: `tlsListener.enabled`, with [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
 - Alerts and scraping: `prometheusRule.enabled: true`, with [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
 - Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
-- Backups: [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) and
-  [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/).
+- Secrets from Vault or another store: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
+- The volumes with Velero: [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/).
 - Autoscaling: `autoscaling.enabled` renders an HPA.
 - Issuer discovery: `issuerDiscovery.enabled` binds `system:unauthenticated` cluster-wide. Enable it in one
   release per cluster.
