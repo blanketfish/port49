@@ -391,8 +391,22 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 
 // hostFile is a file or directory of the host that a command of the docs writes: the target of a redirect, of install from
 // stdin, or of a directory that a container gets writable.
-// placeholder is <word> followed by a space, a quote, a dot, a slash or the line's end; <in>out.txt and <<EOF>key stay redirects.
-var placeholder = regexp.MustCompile(`<[A-Za-z][\w-]*>([\s"'./]|$)`)
+// A placeholder is <word> standing alone (after a space, a quote or the line's start, and before a space, a quote or the line's
+// end) or inside a path (after a letter, a digit or a slash, as in local/<name>.tar). Anything else stays a redirect:
+// sort <in>out.txt, sort <in>./out.txt and cat <<EOF>./key write files.
+var (
+	placeholderAlone  = regexp.MustCompile(`(^|[\s"'])<[A-Za-z][\w-]*>([\s"']|$)`)
+	placeholderInPath = regexp.MustCompile(`([\w/])<[A-Za-z][\w-]*>`)
+)
+
+// unplaceholder replaces each placeholder with X. It runs the standalone rule twice, since one match takes the space that a
+// next placeholder needs before it (<a> <b>).
+func unplaceholder(s string) string {
+	for range 2 {
+		s = placeholderAlone.ReplaceAllString(s, "${1}X${2}")
+	}
+	return placeholderInPath.ReplaceAllString(s, "${1}X")
+}
 
 var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin |mkdir -p |-v "?\$PWD/|compose cp [\w.-]+:\S+ )([\w./-]+)`)
 
@@ -402,7 +416,7 @@ func hostFiles(text string) []string {
 	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
 		// what runs in setup's container writes there
 		// a placeholder such as <device> is not a redirect
-		body := placeholder.ReplaceAllString(block[1], "X$1")
+		body := unplaceholder(block[1])
 		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(body, ""), "\n") {
 			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
 				if m[1] != "/dev/null" && m[1] != "-" {
@@ -474,10 +488,10 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 		"docker compose cp s:/etc/signing port49-signing\n```"); len(got) != 2 || ignored(got[0]) || ignored(got[1]) {
 		t.Errorf("the check must catch a key beside compose.yaml: %q", got)
 	}
-	if got := hostFiles("```sh\nport49 ssh <device> -- show version\n```"); len(got) != 0 {
+	if got := hostFiles("```sh\nport49 ssh <device> -- show version\nport49 ssh '<a>' <b> -- show clock\n```"); len(got) != 0 {
 		t.Errorf("a placeholder is not a redirect: %q", got)
 	}
-	for _, glued := range []string{"sort <in>out.txt", "cat <<EOF>signing.key"} {
+	for _, glued := range []string{"sort <in>out.txt", "cat <<EOF>signing.key", "sort <in>./out.txt", "sort <in>/tmp/out.txt", "cat <<EOF>./signing.key"} {
 		if got := hostFiles("```sh\n" + glued + "\n```"); len(got) != 1 {
 			t.Errorf("%s writes a file, found %q", glued, got)
 		}
