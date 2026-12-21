@@ -50,7 +50,7 @@ On a switch that doesn't use port49 yet:
     ```
 
     It must show `aaa accounting default group port49`. With the switch in the inventory and port49d answering, a port49 user reads it back: break-glass's commands are refused by then ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cell D).
-5. If the switch isn't in the inventory yet, add it on every port49d it uses. The IOS XE and EOS pages wait a minute at this step. A wait here was not measured on NX-OS.
+5. If the switch isn't in the inventory yet, add it on every port49d it uses. The IOS XE and EOS pages wait a minute at this step. A wait here was not measured on NX-OS. In the lab, the pasting session's first command after the switch joined the inventory was refused by port49 at the first try (cell A of the same notes).
 6. Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
 
 On a switch that uses port49 already, paste with a port49 login that may configure it. What was measured is a port49 user pasting the whole file again, after a paste that had lost its accounting line ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cell B0).
@@ -67,7 +67,7 @@ What you may see, and why:
 
 If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save. Taking the switch out of the inventory lets break-glass in too: [Break-glass on the console](#break-glass-on-the-console) says what works in which state.
 
-The lab stopped a paste at three places, each with port49d answering `ERROR`: after the login list, after the `commands` line and after the `config-commands` line. After the login list alone, the pasting session could still run a command. After either of the other two, its next command was refused ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cells Stop-login, Stop-commands and Stop-config-commands).
+The lab stopped a paste at three places, each with port49d running and the switch in the inventory: after the login list, after the `commands` line and after the `config-commands` line. After the login list alone, the pasting session could still run a command. After either of the other two, its next command was refused ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cells Stop-login, Stop-commands and Stop-config-commands).
 
 ### You pasted the file before the order changed
 
