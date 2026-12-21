@@ -288,8 +288,15 @@ groups:
         for: 30s
         labels: {severity: page}
         annotations:
-          summary: "etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write: give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help."
+          summary: "etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_refuses_writes"
+      - alert: port49_store_grants_missing
+        expr: "port49_store_grants_missing > 0"
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "port49d's etcd role is refused a read that only some logins and commands need. port49d keeps its listeners open. A login repeated with the same token gets ERROR, which fails every login after the first of a job on a certificate, and commands fail in sessions whose policy port49d has not loaded yet. port49d will not start again until this is fixed. port49d's stderr names the etcdctl command; `port49d store-roles` prints every grant."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_grants_missing"
       - alert: port49_store_health_check_failing
         expr: "increase(port49_store_health_checks_total{outcome=\"fail\"}[10m]) > 60"
         labels: {severity: ticket}
