@@ -376,10 +376,12 @@ func (r Report) Security() []Change {
 // takes more than maxRemovedPercent of the devices in old out of service —
 // removed, or kept and newly refused admission, which a dropped key-group
 // block or a mistyped pin does to a whole fleet (plan 6a, I4), or kept with
-// no address left (Unaddressed; plan 6c, pre-flight I2). 100 turns the
+// no address left (Unaddressed; plan 6c, pre-flight I2), or kept with no scope
+// that a grant uses selecting it any more (NoAccess at now; decision 75), each
+// device under one reason. 100 turns the
 // share off; nothing turns the empty check off.
-func Check(old, new *policy.Policy, maxRemovedPercent int) error {
-	return CheckFrom(old, new, maxRemovedPercent, "fix the file")
+func Check(old, new *policy.Policy, maxRemovedPercent int, now time.Time) error {
+	return CheckFrom(old, new, maxRemovedPercent, "fix the file", now)
 }
 
 // CheckFrom is Check with fix, what the bound's refusal tells the operator to
@@ -388,7 +390,7 @@ func Check(old, new *policy.Policy, maxRemovedPercent int) error {
 // deleted from the inventory file is given only when the inventory in force
 // carries key groups: a document from the service never does, and the hint
 // would send an operator looking for a file there is none of.
-func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string) error {
+func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time) error {
 	if len(new.Devices()) == 0 {
 		return errors.New("the new inventory names no device; an empty inventory admits nothing, so it is never " +
 			"loaded (spec §10)")
@@ -410,10 +412,14 @@ func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string) error
 	}
 	refused := NewlyRefused(old, new)
 	bare := Unaddressed(old, new)
-	if gone := removed + len(refused) + len(bare); gone*100 > was*maxRemovedPercent {
+	lost := withoutCounted(NoAccess(old, new, now), refused, bare)
+	if gone := removed + len(refused) + len(bare) + len(lost); gone*100 > was*maxRemovedPercent {
 		msg := fmt.Sprintf("the new inventory removes %d of %d devices and refuses %d more", removed, was, len(refused))
 		if len(bare) > 0 {
 			msg += fmt.Sprintf(" and leaves %d more with no address", len(bare))
+		}
+		if len(lost) > 0 {
+			msg += fmt.Sprintf(", and nobody could log in to %d more", len(lost))
 		}
 		msg += fmt.Sprintf(" (%d%%), more than inventory.max_removed_percent (%d%%)", share(gone, was), maxRemovedPercent)
 		if len(bare) > 0 {
@@ -425,9 +431,27 @@ func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string) error
 				msg += " (if key_groups was deleted from the inventory file, add it to the policy file first)"
 			}
 		}
+		if len(lost) > 0 {
+			msg += "; nobody could log in to: " + nameList(lost) + ", because no scope with a grant selects them now"
+		}
 		return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound)
 	}
 	return nil
+}
+
+// withoutCounted is lost without the devices in refused and bare, which the bound counts under those reasons.
+func withoutCounted(lost []string, refused []admission.Resolved, bare []string) []string {
+	if len(lost) == 0 {
+		return nil
+	}
+	counted := map[string]bool{}
+	for _, r := range refused {
+		counted[r.Device.Name] = true
+	}
+	for _, n := range bare {
+		counted[n] = true
+	}
+	return slices.DeleteFunc(slices.Clone(lost), func(n string) bool { return counted[n] })
 }
 
 // Quarantined is a device a reload would quarantine, with the cause the new

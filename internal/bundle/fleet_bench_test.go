@@ -55,7 +55,7 @@ func BenchmarkInventoryReloadFleet(b *testing.B) {
 	for range b.N {
 		pol, err := Parse(raw, admission.Inventory{Devices: moved}, policy.Env{Now: now})
 		if err == nil {
-			err = Check(old, pol, 10)
+			err = Check(old, pol, 10, time.Now())
 		}
 		if err != nil {
 			b.Fatal(err)
@@ -159,7 +159,7 @@ func BenchmarkPolicyEditLoad(b *testing.B) {
 	for range b.N {
 		pol, err := Parse([]byte(edited), inv, policy.Env{Now: now})
 		if err == nil {
-			err = CheckFrom(old, pol, 10, "fix the file")
+			err = CheckFrom(old, pol, 10, "fix the file", time.Now())
 		}
 		if err != nil {
 			b.Fatal(err)

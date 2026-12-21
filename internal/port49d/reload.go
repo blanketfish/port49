@@ -732,7 +732,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	}
 	pol, err := parseBundle(r.cfg, raw, inv)
 	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix)
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1043,7 +1043,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 		pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg))
 	}
 	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth")
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1360,7 +1360,7 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 func (r *reloader) inventoryBundle(old *policy.Policy, inv admission.Inventory) (*policy.Policy, keyChangesTaken, error) {
 	pol, err := bundle.Parse(old.Raw(), inv, policyEnv(r.cfg))
 	if err == nil {
-		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent)
+		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {

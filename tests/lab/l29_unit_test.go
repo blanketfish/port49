@@ -82,7 +82,7 @@ func TestL29EditsOnTheRealLabInventory(t *testing.T) {
 			if n, all := strings.Count(body, "\n  - {name: "), strings.Count(src, "\n  - {name: "); phase == "removed" && n != all-1 || phase != "removed" && n != all {
 				t.Fatalf("%s: %d devices", what, n)
 			}
-			if err := bundle.Check(base, next, 10); err != nil {
+			if err := bundle.Check(base, next, 10, time.Now()); err != nil {
 				t.Fatalf("%s: port49d's default bound refuses it: %v", what, err)
 			}
 			now, found := next.Admission().Lookup(addr)

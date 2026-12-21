@@ -126,7 +126,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	now := time.Now()
 	// check is what port49d's reload of the inventory alone refuses.
 	check := func(old, new *policy.Policy) error {
-		if err := bundle.Check(old, new, bound); err != nil {
+		if err := bundle.Check(old, new, bound, now); err != nil {
 			return err
 		}
 		changes := bundle.ConnectionChanges(old, new, now)
