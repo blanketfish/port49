@@ -2846,7 +2846,9 @@ an `enable` carries either `credential_sha256` or `credential_unrecognized: true
 | is out of space or reports corruption. It still answers reads, and a password needs no write | `FAIL`, `token_not_found`, until a write probe has seen it: at most about 10 s plus `call_timeout`. Then port49d closes its listeners (§13, decision 35, the write probe) |
 | lets port49d's role read and not write, or answers reads while writes hang | `FAIL`, `token_not_found`, until five scheduled write probes in a row have failed, about 50 s. Then port49d closes its listeners |
 | fails one of the two reads, or does not answer it within `call_timeout` | `ERROR`, `store_unavailable` |
-| refuses port49d's role the receipts or the tokens | `ERROR`, `store_unavailable` |
+| refuses port49d's role reading the receipts, the tokens or `meta/witness` | `ERROR`, `store_unavailable`, until five scheduled write probes in a row are refused, about 50 s. Then port49d closes its listeners (§13, decision 35, the write probe) |
+| refuses port49d's role reading the contexts, their index records, or in a single store the revocation marks | `FAIL`, `token_not_found`, until five scheduled write probes in a row are refused, about 50 s. Then port49d closes its listeners |
+| refuses port49d's role reading a lookup family (`ip/`, `is/`, `ic/`) or the policy blobs (`b/`) | `FAIL`, `token_not_found`, as when healthy: a password does not read them. port49d says the missing grant and keeps its listeners open (decision 35, grants checked without closing) |
 | answers, but the two reads take longer than `packet_deadline` together | `ERROR`, `store_unavailable` |
 | is not asked: the token pool's circuit is open, or no slot came free | `ERROR`, `store_unavailable` |
 | answers, and only a separate directory store is down | `FAIL`, `token_not_found`: a login does not ask it |
@@ -8652,7 +8654,11 @@ review (the owner may override them).*
     password that is no token is still answered `FAIL` (§5.7), which refuses a break-glass account
     on devices where `FAIL` is final. So port49d on etcd also asks the session store to write.
     - **What a probe is.** One transaction over the nine record families port49d writes, under a
-      compare that is never true. etcd checks the quota, the alarms and the role's permissions as
+      compare that is never true. The same transaction reads one absent key in each family every
+      token login reads (the tokens, the receipts, the contexts and their index records),
+      `meta/witness`, and in a single store the revocation marks. etcd checks the role's read
+      permission on each as for a real read. Each is one key, never a range, so the probe's cost
+      does not grow with the store (issue #236). It checks the quota, the alarms and the role's permissions as
       for a real write, and writes nothing: no revision and no database bytes, one raft log entry.
       It is bounded by `call_timeout` and re-sent on another member as a login's write is
       (decision 37).
@@ -8664,7 +8670,8 @@ review (the owner may override them).*
       whichever kind of probe it was. A refused write of a login alone never closes: the probe
       decides. Any other failed probe (a refusal by the roles, a timeout) counts only when it was
       a scheduled one, and five of those in a row close every listener, about 50 s. The first is
-      said, with the time the listeners will close. A probe that got no answer while the health
+      said, with the time the listeners will close. A refusal by the roles names the refused key and
+      the etcdctl line that grants it. A probe that got no answer while the health
       checks are failing is not counted: an etcd that answers nothing closes on the health checks,
       at the window `etcd.health` sets, and never sooner on the probe.
     - **Reopening.** A run after such a close waits as after any store gone, and then binds only
@@ -8676,9 +8683,17 @@ review (the owner may override them).*
       `start_timeout` with the same sentence. A refusal by the roles keeps the missing-grant
       refusal.
     - **What it shows.** `port49_store_writable` is 0 from the first failed probe until the
-      listeners open again, and `/readyz` answers 503 with the sentence. No reason code is added:
+      listeners open again, also for a refused read in the probe, and `/readyz` answers 503 with
+      the sentence. No reason code is added:
       a token login that reaches the refused write is `store_unavailable` as before.
     - **Open sessions** are reset as at any store gone.
+    - **Grants checked without closing.** After each accepted scheduled probe port49d reads one
+      absent key in each of `ip/`, `is/`, `ic/` and `b/`, in a read-only transaction. A refused
+      read there fails only some requests: a repeated login with the same token of one kind, or
+      commands on a policy the replica has not loaded (measured: issue #236's design). port49d
+      says the grant once, again every 10 minutes while it lasts, and counts it in
+      `port49_store_grants_missing`; it does not close its listeners and `/readyz` stays 200. The
+      start check still refuses such a role.
 - **Identity.** Each component authenticates to etcd by its own client certificate, its CN
   etcd's user, under the roles `port49d store-roles` prints.
   - **The daemon's role cannot** read idempotency records, write the token indexes, write
