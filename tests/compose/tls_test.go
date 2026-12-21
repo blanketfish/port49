@@ -24,7 +24,8 @@ const tlsMount = "/run/port49/tls"
 // TestComposeTLSListener does what the docs tell a Compose operator to do for TACACS+ over TLS, and what
 // the install's step 4 tells them to do before the first start:
 //
-//   - local/tls/ holds server.pem and device-ca.pem (0644) and server-key.pem (0400, uid 65532);
+//   - local/tls/ (root, 0755) holds server.pem and device-ca.pem (root, 0644) and server-key.pem
+//     (uid 65532, 0400);
 //   - the port49d service mounts that directory read-only at /run/port49/tls and publishes 300;
 //   - config/port49d.yaml has a tls_listener block naming those paths;
 //   - `docker compose run --rm setup`, then check-config for both, then `up -d`.
@@ -70,13 +71,21 @@ func TestComposeTLSListener(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "server-key.pem"), keyPEM, 0o400); err != nil {
 		t.Fatal(err)
 	}
-	// `sudo install -o 65532 -g 65532 -m 0400`: the test is not root, so a container changes the owner. The
-	// file stays in a directory the test owns, so the cleanup can still remove it.
+	// The page's three `sudo install` lines give the directory and the two certificates to root and the key
+	// to uid 65532. The test is not root, so a container changes the owners, and gives everything back to
+	// the test's user at the end so the temporary directory can be removed.
 	s.run("build")
-	if out, err := exec.Command("docker", "run", "--rm", "-v", dir+":/t", "--entrypoint", "chown",
-		"port49-setup:dev", "65532:65532", "/t/server-key.pem").CombinedOutput(); err != nil {
-		t.Fatalf("giving server-key.pem to uid 65532: %v\n%s", err, out)
+	chown := func(script string) {
+		t.Helper()
+		if out, err := exec.Command("docker", "run", "--rm", "-v", dir+":/t", "--entrypoint", "sh",
+			"port49-setup:dev", "-c", script).CombinedOutput(); err != nil {
+			t.Fatalf("setting the owners in local/tls (%s): %v\n%s", script, err, out)
+		}
 	}
+	t.Cleanup(func() {
+		chown(fmt.Sprintf("chown -R %d:%d /t && chmod u+rw /t/server-key.pem", os.Getuid(), os.Getgid()))
+	})
+	chown("chown 0:0 /t /t/server.pem /t/device-ca.pem && chown 65532:65532 /t/server-key.pem")
 
 	// The two lines the page adds to compose.yaml, as an override file so the shipped file stays as it is.
 	override := filepath.Join(t.TempDir(), "compose.tls.yaml")
@@ -116,8 +125,9 @@ tls_listener:
 	s.run("run", "--rm", "setup")
 	for _, svc := range []string{"port49d", "port49-broker"} {
 		out := s.run("run", "--rm", "--no-deps", svc, "check-config")
-		if !strings.Contains(out, "the offline checks pass") {
-			t.Fatalf("%s check-config before the first up does not end with \"the offline checks pass\":\n%s",
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		if !strings.HasPrefix(strings.TrimSpace(lines[len(lines)-1]), "0 refusals") {
+			t.Fatalf("%s check-config before the first up: the last line does not begin \"0 refusals\":\n%s",
 				svc, shapetest.Filtered(filepath.Dir(filepath.Dir(filepath.Dir(s.file))), out))
 		}
 	}

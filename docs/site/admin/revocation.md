@@ -152,7 +152,7 @@ broker is running, lift it again with `port49 revoke --lift`.
     sudo systemctl start port49-broker
     ```
 
-    `--lift` before the principal lifts a revocation. `port49-broker revoke --offline --list` shows the marks. It revokes through the store, so etcd must be up, and keeps
+    Add `--lift` to lift a revocation. `port49-broker revoke --offline --list` shows the marks. It revokes through the store, so etcd must be up, and keeps
     the copy in `broker.state_dir`. A port49d that runs its
     broker in process has `port49d revoke --offline`, which writes `broker.revocations_file`.
 

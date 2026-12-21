@@ -434,10 +434,13 @@ whether the policy is in force, look for its hash in the log:
 
 ```sh
 sha256sum /etc/port49/policy.yaml
-sudo journalctl -u port49d -u port49-broker -b | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 2
+for unit in port49d port49-broker; do
+  sudo journalctl -u "$unit" -b | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
+done
 ```
 
-`reloaded` or `in force again` with that hash means that it is. `refused` gives the reason. After a refusal,
+It prints one line for each process. `reloaded`, `in force again` or `unchanged ... in force` with that hash
+means that it is. `refused` gives the reason. After a refusal,
 the policy before it stays in force, logins go on, and the alert
 [port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused)
 fires after 5 minutes. For an inventory, look for `inventory reload` instead. Fix the file and reload again.

@@ -40,12 +40,13 @@ listener is refused, and the two may not bind one address.
 === "Containers"
 
     The stack ships with port 49 only, and `setup` copies no TLS files, so you mount them yourself. From
-    `deploy/compose/`, put the server certificate chain, its key and the device CA in `local/tls/`, the key
-    mode 0400 and owned by uid 65532, the user port49d runs as:
+    `deploy/compose/`, put the server certificate chain, its key and the device CA in `local/tls/`. port49d
+    refuses a file or a directory that another user owns or can write, so the directory and the two
+    certificates belong to root, and the key to uid 65532, the user port49d runs as:
 
     ```sh
-    mkdir -m 0755 local/tls
-    install -m 0644 server.pem device-ca.pem local/tls/
+    sudo install -d -o root -g root -m 0755 local/tls
+    sudo install -o root -g root -m 0644 server.pem device-ca.pem local/tls/
     sudo install -o 65532 -g 65532 -m 0400 server-key.pem local/tls/
     ```
 

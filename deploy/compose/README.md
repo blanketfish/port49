@@ -160,7 +160,7 @@ docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
 ```
 
-Each ends `0 refusals, N not checked; the offline checks pass`. Then start:
+The last line of each begins `0 refusals`. Then start:
 
 ```sh
 docker compose up -d
@@ -371,10 +371,13 @@ whether the policy is in force, look for its hash in the log:
 
 ```sh
 sha256sum config/policy.yaml
-docker compose logs port49d port49-broker | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 2
+for svc in port49d port49-broker; do
+  docker compose logs "$svc" | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
+done
 ```
 
-`reloaded` or `in force again` with that hash means that it is. `refused` gives the reason. After a refusal,
+It prints one line for each process. `reloaded`, `in force again` or `unchanged ... in force` with that hash
+means that it is. `refused` gives the reason. After a refusal,
 the policy before it stays in force, logins go on, and the alert
 [port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused)
 fires after 5 minutes. For an inventory, look for `inventory reload` instead. Fix the file and run `up -d`
