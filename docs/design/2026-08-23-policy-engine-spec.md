@@ -5989,13 +5989,17 @@ device (§15 L32; `tests/lab/results/L32-netbox.md`, `L32-nautobot.md`).
 `safety.max_removed_percent` of the devices it gave the last published bundle out of service —
 removed, kept and newly refused admission under the service's policy, or kept with an address in
 the bundle in force and none now (plan 6c: port49d admits by source address, so under an attribute
-key group such a device stays "admitted" and is unreachable) — MUST refuse, retain the
+key group such a device stays "admitted" and is unreachable), or kept with no scope that a grant
+uses selecting it any more though one selected its record in the bundle in force, both records read
+under the service's policy (decision 75) — MUST refuse, retain the
 last good snapshot, and alarm (`port49_inventory_sync_refused`). A source's bound defaults to the
 top-level `safety.max_removed_percent`, default 10. An empty result, and one the service's policy
 admits none of, are refused whatever the bound. A partially-available source of truth or a
 mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document
-again by its own `inventory.max_removed_percent`, counting the same three: a deliberate large
-removal raises both.
+again by its own `inventory.max_removed_percent`, counting the same four: a deliberate large
+removal raises both. A device counts under one of the four, never two. A few devices that nobody
+can log in to any more are published, and the sync's log says so (`no_access` in the answer of
+`POST /v1/sync`); the line is in decision 75.
 
 **Held changes of a key, transport or address** (decisions 64 and 66, #145, #164). A device that gets another key set, moves between
 `tcp` and `tls`, or gets another address refuses its logins until someone changes the device too. So one edit in the source of truth could lock port49
@@ -6281,8 +6285,8 @@ tag drops a working device nobody tagged, and `has_primary_ip` drops a device th
 address before it can be named or counted as lost. A device the bundle in force
 served and the next one does not, because it has no address left or was left out, gets a line by
 name, at most 20 for one sync. `POST /v1/sync` answers with `left_out` and `without_address`, every
-device of each kind; `left_out_summary`, the lines; and `lost_devices`, the devices served until
-now. The service exports, with no label:
+device of each kind; `left_out_summary`, the lines; `lost_devices`, the devices served until
+now; and `no_access`, the devices that nobody can log in to any more (decision 75). The service exports, with no label:
 
 | Metric | Type | Meaning |
 |---|---|---|
@@ -7695,9 +7699,10 @@ certificate refused under `broker_crl`; `agent_error`); `stopped` is absent on a
 **`port49 inventory diff --policy <file> [--new-policy <file>] <old-inventory> <new-inventory>`**
 prints what a change to the inventory does to the bundle: devices added, removed and changed,
 addresses added to existing devices, `key_ref` and admission changes, and every scope membership
-change, the `security_log` ones marked — the review artifact §10 requires. It exits 1 when
+change, the `security_log` ones marked, and one `!` line naming the devices that nobody can log in
+to any more (decision 75) — the review artifact §10 requires. It exits 1 when
 port49d would refuse the new inventory (empty, a collision, admitting no device, or more removed
-or newly refused than `--max-removed-percent`, default 10, or more devices with another key or
+or newly refused or left with no grant that selects them than `--max-removed-percent`, default 10, or more devices with another key or
 transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.allow_changes`
 takes). `--config <port49d.yaml>` reads both bounds and `inventory.allow_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
 as port49d refuses it. With `--new-policy` naming a different policy,
@@ -13133,6 +13138,21 @@ or a line that quotes a refused policy, may quote a rule for a Junos device, and
 the three commands whole too, since their words are the same whichever device the rule is for; otherwise a report
 would hide the very words it has to name, and every `0` beside them. Ruling 5: this lets nobody run the commands. A Junos reply still leaves out a rule with words the
 lab has not recorded after `set cli`, and says so (L101).
+
+**75. An inventory change that leaves a device nobody can log in to is said, and counts toward the removal bound** (#206,
+2026-12-21). Ruling 1: a device loses access when it is in the bundle in force and in the new inventory, its platform or
+attributes changed, some scope that an unexpired grant uses selected its old record, and none selects its new record.
+Only grants count: a scope that attaches roles gives no access (§5.5). Ruling 2: both records are read under the new
+policy and one clock, so a policy edit never counts (`policy diff` says that), a grant that expires between two syncs
+never counts, and a device that had no grant before never counts. Ruling 3: a device counts under one reason only. One
+removed, newly refused or left with no address is counted under that reason. Ruling 4: the devices count toward
+`safety.max_removed_percent` and `inventory.max_removed_percent` through one function, so the service and port49d agree.
+The existing refusal text keeps its words; it gains `and nobody could log in to N more` and the names. Ruling 5: below the
+bound the devices are published, and `port49 inventory diff`, `port49-inventory`'s log, the answer of `POST /v1/sync`
+(`no_access`), port49d's and the broker's swap log each carry one `!` line with the first ten names. Ruling 6: it is not
+a ticket and not a reason code: taking a device out of every scope before removing it is normal, and the bound covers the
+fleet-wide case. It does not count in `port49_inventory_served_devices_lost_total`. Ruling 7: the signed document does not
+change. Upgrade port49-inventory before port49d and the broker: an old service publishes what a new port49d then refuses.
 
 ---
 
