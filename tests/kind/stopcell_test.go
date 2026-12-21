@@ -31,7 +31,7 @@ func (s *smoke) stopPort49d(t *testing.T, autoscaling bool) {
 	page := readFile(t, filepath.Join(s.root, "docs", "site", "operate", "troubleshooting", "index.md"))
 	blocks := stopTabBlocks(page, release)
 	if len(blocks) != 2 {
-		t.Fatalf("the page's Kubernetes tab has %d blocks of commands, want 2", len(blocks))
+		t.Fatalf("the page's Helm tab has %d blocks of commands, want 2", len(blocks))
 	}
 	sel := "app.kubernetes.io/name=port49,app.kubernetes.io/instance=" + release + ",app.kubernetes.io/component=port49d"
 	pods := func() string {
