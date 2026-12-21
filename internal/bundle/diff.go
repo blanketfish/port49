@@ -106,6 +106,11 @@ type Report struct {
 	From, To                string
 	Added, Removed, Changed int
 	Changes                 []Change
+	// NoAccess is the devices, sorted, that nobody can log in to any more: kept, and no scope that a grant uses selects
+	// them now though one selected their record before, both read under the new policy. A device removed, newly
+	// refused or left with no address is counted under that reason, not here. Empty when the new baseline was read
+	// from a file, which has no scopes.
+	NoAccess []string
 }
 
 // Diff compares two bundles. A scope is compared only where both declare it:
@@ -239,7 +244,31 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 		add(edited[key])
 	}
 	rep.Changed = len(changed)
+	rep.NoAccess = baselineNoAccess(new, before, after)
 	return rep
+}
+
+// baselineNoAccess is lostGrants over the devices in both baselines whose platform or attributes changed, without those
+// that are newly refused or left with no address, which the removal bound counts under those reasons.
+func baselineNoAccess(new Baseline, before, after map[string]*BaselineDevice) []string {
+	if len(new.scopes) == 0 || len(new.grants) == 0 {
+		return nil
+	}
+	record := func(d *BaselineDevice) admission.Device {
+		return admission.Device{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes}
+	}
+	was, is := map[string]admission.Device{}, map[string]admission.Device{}
+	for name, n := range after {
+		o := before[name]
+		if o == nil || o.Platform == n.Platform && maps.Equal(o.Attributes, n.Attributes) {
+			continue
+		}
+		if n.Refused != "" && new.Assessed && o.Refused == "" || len(o.Addresses) > 0 && len(n.Addresses) == 0 {
+			continue
+		}
+		was[name], is[name] = record(o), record(n)
+	}
+	return lostGrants(new.scopes, new.grants, was, is)
 }
 
 // scopeKey is one device's joining or leaving of one scope.
