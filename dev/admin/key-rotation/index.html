@@ -4038,6 +4038,12 @@ with your other secrets.</p>
 </code></pre></div>
 <p>The file is <code>0:65532</code>, 0440, in the <code>port49d-keys</code> volume. The policy names it as
 <code>file:/run/port49/keys/tacacs_v2</code>.</p>
+<p>Then save a copy with your other secrets. From <code>deploy/compose/</code>, with the stack running:</p>
+<div class="highlight"><pre><span></span><code><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>cp<span class="w"> </span>port49d:/run/port49/keys/tacacs_v2<span class="w"> </span>-<span class="w"> </span>&gt;<span class="w"> </span>local/tacacs_v2.tar<span class="o">)</span>
+</code></pre></div>
+<p><code>local/tacacs_v2.tar</code> is a tar archive of the one file, mode 0600, and nothing of it reaches the
+terminal. git ignores <code>local/</code> in that directory and nowhere else. Move the archive to where you
+keep your other secrets.</p>
 </div>
 <div class="tabbed-block">
 <p>The device keys Secret holds one entry per key version. Give each version its own name, such as <code>core_v1</code> and

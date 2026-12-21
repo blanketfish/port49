@@ -3860,6 +3860,12 @@ own when etcd does.</p>
 <td>the container's group is 65532: <code>chgrp 65532</code> the file in the volume (<code>chmod 0600</code> only if the container's user owns the file: on a <code>root:65532</code> file it makes the key unreadable)</td>
 </tr>
 <tr>
+<td>A secret file's POSIX ACL names someone else</td>
+<td><code>...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; it could read the secret too - remove it with setfacl -x u:N on the file (setfacl -b clears every extended entry)</code></td>
+<td>same</td>
+<td>the file is in a volume, and the images have no <code>setfacl</code>: run the <code>setfacl</code> the line prints as root on the host, on the file under the volume's directory (<code>docker volume inspect -f '{{.Mountpoint}}' &lt;volume&gt;</code> prints it), or <code>setfacl -b</code> it. port49d reads the ACL, not the mode's group bits (which are the ACL mask)</td>
+</tr>
+<tr>
 <td>The issuing CA differs from the store's</td>
 <td><code>issuance: this broker's issuing CA (...) is not the one the store records (...)</code></td>
 <td><code>docker compose logs port49-broker</code></td>
