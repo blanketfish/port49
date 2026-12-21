@@ -114,8 +114,8 @@ nav:
           - Upgrade: operate/helm/upgrade.md
           - Troubleshoot: operate/helm/troubleshoot.md
           - Back up with Velero: operate/helm/velero.md
+      - "Optional: devices from NetBox or Nautobot": operate/first-sync.md
   - Operate:
-      - First sync from NetBox or Nautobot: operate/first-sync.md
       - A lost or leaked inventory key: operate/inventory-keys.md
       - Stores: operate/stores.md
       - TLS (RFC 9887): operate/tls.md
