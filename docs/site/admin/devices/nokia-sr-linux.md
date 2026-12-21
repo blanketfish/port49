@@ -72,6 +72,15 @@ server-group port49 {
     A power cut or a dead link, where the device's connection gets no answer at all, is not measured on SR Linux.
     [When port49d's machine gives no answer](index.md#no-answer) has the other platforms.
 
+!!! warning "Unmeasured: the console"
+    What the SR Linux console does with this file was not measured. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.
+
+!!! warning "Unmeasured: a paste that stops partway, and taking port49 off"
+    The lab's runs used the whole file, already in place. A paste that stops partway, a lockout after the commit, and removing the lines again were not measured.
+
+!!! warning "Unmeasured: a timeout line, other releases and hardware"
+    Every wait on this page was measured with the file as it ships, on SR Linux 26.7.2-519 in a container. What a timeout setting changes, and what other releases and hardware do, is unknown.
+
 !!! warning "Unmeasured: a reload"
     The reference README reports that SR Linux has no single-connection setting in its schema, so a reload has no shared connection to reset. This page cannot confirm it against a note line; what SR Linux does across a key reload is unknown.
 

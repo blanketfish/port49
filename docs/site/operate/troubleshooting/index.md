@@ -244,7 +244,7 @@ If that takes too long, use the first of these that your platform allows. They a
    limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, and log in with break-glass. If every port49d host in the list is down and
-   gives no answer at all, break-glass works too, but [each login and command waits](../../admin/devices/index.md#no-answer): on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Kubernetes):
+   gives no answer at all, break-glass works too, but [each login and command waits](../../admin/devices/index.md#no-answer): on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Helm):
 
     === "systemd"
 
@@ -258,7 +258,7 @@ If that takes too long, use the first of these that your platform allows. They a
         docker compose stop port49d
         ```
 
-    === "Kubernetes"
+    === "Helm"
 
         `<release>` is your Helm release name and `port49` the namespace of the chart. Do this in every cluster
         the device's server list uses.
@@ -296,7 +296,7 @@ If that takes too long, use the first of these that your platform allows. They a
         SR Linux is not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
 
 Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
-`docker compose start port49d`, or the second block of the Kubernetes tab, and then turn the GitOps sync on again as the Velero steps' step 11 says), or put the device back in the inventory and lower the 10% limit again if you
+`docker compose start port49d`, or the second block of the Helm tab, and then turn the GitOps sync on again as the Velero steps' step 11 says), or put the device back in the inventory and lower the 10% limit again if you
 raised it. After
 port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
 ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.

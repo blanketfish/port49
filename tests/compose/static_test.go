@@ -391,6 +391,9 @@ func TestSetupKeepsTheSigningKey(t *testing.T) {
 
 // hostFile is a file or directory of the host that a command of the docs writes: the target of a redirect, of install from
 // stdin, or of a directory that a container gets writable.
+// placeholder is <word> followed by a space, a quote, a dot, a slash or the line's end; <in>out.txt and <<EOF>key stay redirects.
+var placeholder = regexp.MustCompile(`<[A-Za-z][\w-]*>([\s"'./]|$)`)
+
 var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin |mkdir -p |-v "?\$PWD/|compose cp [\w.-]+:\S+ )([\w./-]+)`)
 
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
@@ -398,7 +401,9 @@ func hostFiles(text string) []string {
 	var out []string
 	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
 		// what runs in setup's container writes there
-		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(block[1], ""), "\n") {
+		// a placeholder such as <device> is not a redirect
+		body := placeholder.ReplaceAllString(block[1], "X$1")
+		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(body, ""), "\n") {
 			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
 				if m[1] != "/dev/null" && m[1] != "-" {
 					out = append(out, m[1])
@@ -468,6 +473,17 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 	if got := hostFiles("```sh\n(umask 077; x - > port49-signing.tar)\na 2>&1 >/dev/null\n" +
 		"docker compose cp s:/etc/signing port49-signing\n```"); len(got) != 2 || ignored(got[0]) || ignored(got[1]) {
 		t.Errorf("the check must catch a key beside compose.yaml: %q", got)
+	}
+	if got := hostFiles("```sh\nport49 ssh <device> -- show version\n```"); len(got) != 0 {
+		t.Errorf("a placeholder is not a redirect: %q", got)
+	}
+	for _, glued := range []string{"sort <in>out.txt", "cat <<EOF>signing.key"} {
+		if got := hostFiles("```sh\n" + glued + "\n```"); len(got) != 1 {
+			t.Errorf("%s writes a file, found %q", glued, got)
+		}
+	}
+	if got := hostFiles("```sh\ncat key > local/<name>.tar\n```"); len(got) != 1 || !ignored(got[0]) {
+		t.Errorf("a placeholder inside local/ stays a local/ file: %q", got)
 	}
 	if !ignored("local/port49-signing.tar") || !ignored(".env") {
 		t.Error("local/ and .env must be ignored")

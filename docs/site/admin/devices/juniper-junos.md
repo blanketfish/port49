@@ -53,6 +53,7 @@ The login classes and the remote template user are not in the files. They come f
 - The reference over TLS on vJunos-router 26.2R1.7, loaded unchanged: break-glass in 40 ms with port49d stopped and 190 ms with its listeners closed, and a token login through the second server in 190 ms ([L88-juniper_vjunos-router-vjunos26-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router-vjunos26-tls.md)).
 - A permit reply of up to 375 bytes, every attribute at most 255, logged in with no lockout on vJunos-router 23.4R2-S2.1 and 26.2R1.7, and break-glass logged in before and after every step. That is a VM; hardware is below ([L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L78-vJunos-router-26.2R1.7-juniper_vjunos-router.md)).
 - With `single-connection` set, vJunos-router 26.2R1.7 over RFC 9887 still opens a new connection for each login and for its accounting, sends each accounting record only after the reply to the one before, and, with the reference configuration, asks port49 about no command: it decides commands locally from the login's attributes. A failing login never held up another session, and with every accounting reply held 1.5 s no record was lost ([L94-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-juniper_vjunos-router.md)).
+- Junos's CLI offers a `timeout` of 1 to 90 seconds for each TACACS+ server ([L71-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-juniper_vjunos-router.md)). The files set none.
 
 !!! note "Measured: how far the junoscript deny reaches"
     Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed on both images, and `xnm-ssh` is not on these releases ([L59](../../reference/lab-register.md#l59), closed). On REST and the XML API the denied user logs in and then gets an empty reply: HTTP 200 with an empty multipart body on REST, and on the XML API the line `error: unknown command: xml-mode` and a closed session with no `rpc-reply`. A user without the deny gets the configuration ([L59-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-juniper_vjunos-router.md), [L59-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L59-juniper_vsrx.md)).
@@ -87,6 +88,18 @@ The login classes and the remote template user are not in the files. They come f
 
 !!! warning "Unmeasured: SRX hardware command denies"
     An operator reported, from SRX hardware running Junos 23.4R2-S8.7, that a deny naming a hierarchy such as `show configuration security` was not enforced and that regex denies of `xml-mode` did not stop `xml-mode netconf` ([operator-reported note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L26c-operator-juniper_srx.md)). The lab did not run those commands on hardware.
+
+!!! warning "Unmeasured: the console"
+    What the Junos console does with this file was not measured: whether it asks port49, and whether break-glass gets in there while port49d answers. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.
+
+!!! warning "Unmeasured: a load that stops partway, and taking port49 off"
+    The lab loaded the whole file with `load set terminal` and took it back with `rollback 0`, which left the configuration as it was. Its other runs used the file committed whole. A load that stops partway, a lockout after the commit, and removing the lines again were not measured. Nothing changed before a `commit` in that run, so read the candidate with `show | compare` before you commit.
+
+!!! warning "Unmeasured: a timeout line"
+    The files set no `timeout`. Junos offers one per server, and every wait on this page was measured with the default. What another value changes was not measured.
+
+!!! warning "Unmeasured: other Junos releases and hardware"
+    The lab ran vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual. What other releases and hardware do is unknown, beyond the boxes above.
 
 !!! warning "Only one re-authorization"
     Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../../reference/lab-register.md#l40), closed). A revocation made after that first check did not reach the session. Close it on the device, for example with `request system logout user <name>` (a Junos command the lab did not run).

@@ -135,7 +135,7 @@ sudo -u port49-inventory port49-inventory check-config
 sudo port49-inventory sync
 ```
 
-With Helm, run `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`. Whoever may run `kubectl exec` in that pod can also allow held changes.
+With containers, run `docker compose exec port49-inventory port49-inventory sync`. With Helm, run `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`. Whoever may run `kubectl exec` in that pod can also allow held changes.
 
 The service's user can run it too, and nobody else. The log names the caller as `local`, with the number of the user. With `sudo`
 that is 0, and `sudo`'s own log has the person.

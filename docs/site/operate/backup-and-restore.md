@@ -68,7 +68,9 @@ secrets manager. Three cautions:
 === "Containers"
 
     The stack ships no backup job. Snapshot each `etcd-N-data` volume with etcd's own tooling, and schedule
-    `port49-broker export-enrollments --out FILE` if you use directory password sign-in.
+    `port49-broker export-enrollments --out FILE` if you use directory password sign-in. A snapshot is sensitive,
+    so keep it readable by root only and off the Docker host. [Install with containers](containers/install.md)
+    has this as a step.
 
 === "Helm"
 
@@ -77,7 +79,8 @@ secrets manager. Three cautions:
     `--set backup.enrollments.enabled=true --set backup.enrollments.claimName=<your PVC>`. The chart
     refuses to render it unless `config.broker.broker.identity.humans` has a `directory_password`
     verifier. A failed run leaves `<name>.new`: remove it and the next run goes. The snapshot is sensitive, so
-    give its PVC a restrictive access mode. For a Velero backup of the volumes, see
+    give its PVC a restrictive access mode. Run each once by hand before you rely on its schedule:
+    [Install with Helm](helm/install.md) has the commands. For a Velero backup of the volumes, see
     [Restoring with Velero](#restoring-with-velero).
 
 ### The enrollments export
@@ -222,7 +225,8 @@ is a stop: do not go on until the check passes.
     - if no broker's `state_dir` survived the restore, every revocation made since the snapshot.
 
     Run `port49-broker revoke --offline --principal <principal>` on a broker host as the broker's user
-    (`sudo -u port49-broker`; as root it refuses and names the line). On Helm,
+    (`sudo -u port49-broker`; as root it refuses and names the line). With containers, run
+    `docker compose run --rm --no-deps port49-broker revoke --offline --principal <principal>`. On Helm,
     `deploy/helm/port49/scripts/revoke-offline.sh` does the same from the repository root. It leaves the
     brokers at the 0 it finds.
 

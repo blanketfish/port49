@@ -22,7 +22,7 @@ func TestTheBreakGlassPageHasTheStopCellsCommands(t *testing.T) {
 	}
 	blocks := stopTabBlocks(string(page), "t")
 	if len(blocks) != 2 {
-		t.Fatalf("the Kubernetes tab has %d blocks of commands, want 2 (stop, start):\n%s", len(blocks), strings.Join(blocks, "\n--\n"))
+		t.Fatalf("the Helm tab has %d blocks of commands, want 2 (stop, start):\n%s", len(blocks), strings.Join(blocks, "\n--\n"))
 	}
 	stop, start := blocks[0], blocks[1]
 	for _, want := range []string{"-n port49 get statefulset/t-port49d -o jsonpath='{.spec.replicas}{\"\\n\"}'",

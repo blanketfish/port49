@@ -36,7 +36,7 @@ tacacs-server host <PORT49_1> tls client-trustpoint <CERT_ID>
 
 There is no `deadtime` line. [The `deadtime` line](#deadtime) says what you gain and lose if you add one.
 
-## Pasting the file
+## Paste the file
 
 Paste the file in the order it has. `aaa accounting default group port49` comes **before** `aaa authorization config-commands ...`. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (`context_missing`), and the switch is left without accounting. The only sign is that one error line.
 
@@ -58,6 +58,10 @@ What to expect after the last line:
 - On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user `admin` and no address. Don't count them as changes of yours.
 
 The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
+
+### Locked out partway
+
+If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If not, stop every port49d the switch uses, or take the switch out of the inventory, and log in with break-glass: [Break-glass on the console](#break-glass-on-the-console) says what works in which state. Where a paste can stop, and what each place leaves, was not measured on NX-OS.
 
 ### You pasted the file before the order changed
 
@@ -154,6 +158,9 @@ Our file ships without a `deadtime` line. You can add `deadtime 1` to the group 
 
 !!! warning "Unmeasured: NX-OS without secure tls"
     The reference sets `tacacs-server secure tls` on TLS hosts. What the device sends to the TLS port without that line is unknown: the lab did not run it, and no device debug was captured.
+
+!!! warning "Unmeasured: taking port49 off the switch"
+    Removing the file's lines again was not measured on NX-OS.
 
 !!! warning "Unmeasured: other NX-OS releases"
     The lab ran 10.4(2)F over TCP and 10.6(2)F over TCP and RFC 9887. What other releases do is unknown.
