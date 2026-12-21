@@ -194,6 +194,9 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 		for _, c := range res.Changes {
 			fmt.Fprintln(w, inventory.Printable(c.Line("")))
 		}
+		if len(res.NoAccess) > 0 {
+			fmt.Fprintf(w, "  %s\n", inventory.Printable(bundle.NoAccessLine(res.NoAccess)))
+		}
 		for _, q := range res.Quarantined {
 			fmt.Fprintf(w, "  device %s (%s) is quarantined against the service's policy: %s\n", inventory.Printable(q.Device),
 				inventory.Printable(q.Platform), inventory.Printable(q.Cause))

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -405,6 +406,22 @@ func TestTheAPIHasNoHealthPath(t *testing.T) {
 		if resp, _ := rig.do(t, rig.reader, "GET", path, nil); resp.StatusCode != 404 {
 			t.Fatalf("%s: %d", path, resp.StatusCode)
 		}
+	}
+}
+
+func TestADiffNamesTheDevicesNobodyCanLogInToAnyMore(t *testing.T) {
+	rig := newAPIRig(t)
+	if err := os.WriteFile(filepath.Join(rig.dir, "policy.yaml"), []byte(siteSyncPolicy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rig.src.inv = inSite(20, 0, "")
+	rig.sync(t)
+	rig.src.inv = inSite(20, 1, "lab")
+	rig.sync(t)
+	resp, body := rig.do(t, rig.reader, "GET", "/v1/bundle/diff?from=1", nil)
+	var d DiffResult
+	if resp.StatusCode != 200 || json.Unmarshal(body, &d) != nil || !slices.Equal(d.NoAccess, []string{"leaf-01"}) {
+		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 }
 

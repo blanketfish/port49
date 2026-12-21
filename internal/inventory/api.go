@@ -35,6 +35,8 @@ type DiffResult struct {
 	To      int64           `json:"to"`
 	Summary string          `json:"summary"`
 	Changes []bundle.Change `json:"changes"`
+	// NoAccess is the devices that nobody can log in to any more (decision 75).
+	NoAccess []string `json:"no_access,omitempty"`
 }
 
 // API is the service's HTTP API (spec §10), behind Server's mutual TLS. Every
@@ -231,7 +233,8 @@ func (a *API) diff(w http.ResponseWriter, r *http.Request, caller string) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
-	writeJSON(w, http.StatusOK, DiffResult{From: from, To: to, Summary: rep.Summary(), Changes: rep.Changes})
+	writeJSON(w, http.StatusOK, DiffResult{From: from, To: to, Summary: rep.Summary(), Changes: rep.Changes,
+		NoAccess: rep.NoAccess})
 }
 
 func (a *API) device(w http.ResponseWriter, r *http.Request, _ string) {
