@@ -239,12 +239,16 @@ as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). 
 `port49 ssh <device> -- show version`. It prints the device's output, and the decision log holds a
 `redeem` record with `verdict: permit`.
 
-## More
+## Optional steps
 
-[Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) covers each
-etcd data volume and `broker-state`. For several regions, see
-[Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions). Admin operations
-are on [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+- Devices from NetBox or Nautobot: [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/).
+- TACACS+ over TLS on port 300: [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
+- Alerts and scraping: [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
+- Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
+- Backups: [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) covers each etcd data
+  volume and `broker-state`.
+
+Admin operations are on [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 <!-- --8<-- [end:install] -->
 
 Compose's own `secrets:` is not used for TACACS+ keys: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).

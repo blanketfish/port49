@@ -107,7 +107,9 @@ Four values are required:
 2. `keys.existingSecret`: mounted whole at `/run/port49/keys`, in port49d's pod only, mode 0440 under
    `fsGroup` (measured on kind: [L82](https://blanketfish.github.io/port49/latest/reference/lab-register/#l82)).
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
-4. `policy` and `inventory`, with `--set-file`. Without a policy port49d refuses to start.
+4. `policy` and `inventory`, with `--set-file`. Without a policy port49d refuses to start. If your devices are in NetBox or
+   Nautobot, leave `inventory` out and add the two flags from
+   [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead.
 
 The release namespace must enforce Pod Security `baseline`. The volume setup's root init container uses `CHOWN`,
 `FOWNER` and `FSETID` only, all in `baseline`'s list. A namespace enforcing `restricted` refuses it, so no pod is
@@ -260,12 +262,12 @@ The details of each are under
 in the chart README.
 
 - Devices from NetBox or Nautobot: [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/), with `inventoryService`.
-- Autoscaling: `autoscaling.enabled` renders an HPA.
-- Alerts and scraping: `prometheusRule.enabled: true`.
-- TACACS+ over TLS: `tlsListener.enabled`, with [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
+- TACACS+ over TLS on port 300: `tlsListener.enabled`, with [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
+- Alerts and scraping: `prometheusRule.enabled: true`, with [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
 - Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
 - Backups: [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) and
   [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/).
+- Autoscaling: `autoscaling.enabled` renders an HPA.
 - Issuer discovery: `issuerDiscovery.enabled` binds `system:unauthenticated` cluster-wide. Enable it in one
   release per cluster.
 <!-- --8<-- [end:install] -->

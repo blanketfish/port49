@@ -125,6 +125,9 @@ Copy the examples from `/usr/share/doc/port49-server/examples/config/` to `/etc/
 Name every etcd member's URL in each store block, never a load balancer or a VIP. Complete store blocks
 are in `examples/stores/single-site/` and `multi-region/`. Then pick the sign-in backend.
 
+**Your devices.** List them in `/etc/port49/inventory.yaml`, or take them from NetBox or Nautobot, now or later:
+[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps.
+
 === "OIDC"
 
     In `port49-broker.yaml`, add an `oidc` entry under `identity.humans` (keep the x509 entry and the
@@ -329,8 +332,11 @@ The command prints the device's output, and the decision log holds a `redeem` re
 
 ## Optional steps
 
-- [TACACS+ over TLS on port 300](https://blanketfish.github.io/port49/latest/operate/tls/)
-- [`LoadCredential=` for the sealing key](https://blanketfish.github.io/port49/latest/operate/secrets/)
+- Devices from NetBox or Nautobot: [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/).
+- TACACS+ over TLS on port 300: [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
+- Alerts and scraping: [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
+- Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
+- The sealing key through `LoadCredential=`: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
 
 A distribution with no `.deb` or `.rpm` can unpack the release `.tar.gz`. It holds the same files the package
 installs, and `.goreleaser.yaml` lists where each goes. Development work uses `make build`, not this page.
