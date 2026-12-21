@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,12 @@ import (
 // tlsMount is where the docs' Containers tab of "Turn the listener on" (docs/site/operate/tls.md) mounts
 // the TLS files in port49d's container.
 const tlsMount = "/run/port49/tls"
+
+// The shipped inventory's one device: whatever connects through a published port from this host.
+const (
+	tlsDevice     = "smoke1"
+	tlsDeviceAddr = "172.30.49.1"
+)
 
 // TestComposeTLSListener does what the docs tell a Compose operator to do for TACACS+ over TLS, and what
 // the install's step 4 tells them to do before the first start:
@@ -50,7 +57,10 @@ func TestComposeTLSListener(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	device, err := deviceCA.Issue(testpki.Leaf{CommonName: "device1", IPs: testpki.Loopback(), Client: true,
+	// The device's certificate names it as the inventory does: by its name and by the address port49d sees,
+	// which for a connection from this host is the stack network's gateway.
+	device, err := deviceCA.Issue(testpki.Leaf{CommonName: tlsDevice, DNSNames: []string{tlsDevice},
+		IPs: []net.IP{net.ParseIP(tlsDeviceAddr)}, Client: true,
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
 	if err != nil {
 		t.Fatal(err)
@@ -123,6 +133,24 @@ tls_listener:
   certificate_status: {disabled: true}
 `, tlsMount)
 	if err := os.WriteFile(cfg, append(b, block...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The device is a TLS device in the inventory, as "Migrating a device from tcp to tls" on the same page
+	// says: port49d declines a `transport: tcp` device on the RFC 9887 listener before any handshake. Nothing
+	// in this case logs in over port 49.
+	inv := filepath.Join(s.config, "inventory.yaml")
+	b, err = os.ReadFile(inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shippedLine := fmt.Sprintf("{name: %s, platform: arista_eos, addresses: [%s]}", tlsDevice, tlsDeviceAddr)
+	if !bytes.Contains(b, []byte(shippedLine)) {
+		t.Fatalf("the shipped config/inventory.yaml no longer has the line %s: update this test's device", shippedLine)
+	}
+	b = bytes.Replace(b, []byte(shippedLine), []byte(fmt.Sprintf(
+		"{name: %s, platform: arista_eos, addresses: [%s], transport: tls}", tlsDevice, tlsDeviceAddr)), 1)
+	if err := os.WriteFile(inv, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
 
