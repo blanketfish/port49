@@ -122,6 +122,8 @@ var tlsEvidence = map[string]string{
 	"L88-f-tls-nxos106-cisco_nxos.pcap":             tlsReason,
 	"L88-f-tls-vjunos26-juniper_vjunos-router.pcap": tlsReason,
 	"L88-f-tls-xrd261-cisco_xrd.pcap":               tlsReason,
+	"L100-xrd261-tls-console-cisco_xrd.pcap":        tlsReason,
+	"L100-xrd261-tls-console-lines-cisco_xrd.pcap":  tlsReason,
 }
 
 const tlsReason = "RFC 9887 TLS 1.3 on port 300; ciphertext, the lab keeps nothing that decrypts it"

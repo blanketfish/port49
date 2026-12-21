@@ -77,7 +77,7 @@ func readFields(t *testing.T, stack string) *recordedFields {
 				}
 			case file == "graphql.json" && strings.HasPrefix(s.Step, "virtual_machines_") && !strings.HasPrefix(s.Step, "virtual_machines_2"):
 				for _, l := range b.Data {
-					f.vms = l[:min(len(l), 50)] // NetBox 3.7 gives all in one answer
+					f.vms = l[:min(len(l), 50)]
 				}
 			case s.Step == "rest_vms_0":
 				f.restVMs = b.Results
@@ -145,6 +145,17 @@ func (f *recordedFields) source(t *testing.T, api string, pageSize int, m Mappin
 			l, list := f.graphql, map[string]string{"netbox": "device_list", "nautobot": "devices"}[product]
 			if strings.Contains(string(query), "virtual_machine") {
 				l, list = f.vms, map[string]string{"netbox": "virtual_machine_list", "nautobot": "virtual_machines"}[product]
+			}
+			// One entry by its id: recorded for a device (limits), and assumed to be the same for a virtual machine.
+			if m := regexp.MustCompile(`"\{ (device|virtual_machine)\(id: (?:\\")?([\w-]+)`).FindSubmatch(query); m != nil {
+				var one any
+				for _, o := range l {
+					if fmt.Sprint(o["id"]) == string(m[2]) {
+						one = o
+					}
+				}
+				answer(http.StatusOK, map[string]any{"data": map[string]any{string(m[1]): one}})
+				return
 			}
 			limit, offset := len(l), 0
 			if m := regexp.MustCompile(`limit: (\d+)`).FindSubmatch(query); m != nil {
@@ -261,8 +272,7 @@ func siteMap(typeName string) Mapping {
 
 // The tenant of a device, on every release and over both APIs.
 func TestTheTenantIsRead(t *testing.T) {
-	for stack, path := range map[string]string{"netbox-3.7": "tenant.slug", "netbox-4": "tenant.slug", "nautobot-1.6": "tenant.slug",
-		"nautobot-2": "tenant.name", "nautobot-3": "tenant.name"} {
+	for stack, path := range map[string]string{"netbox-4": "tenant.slug", "nautobot-2": "tenant.name", "nautobot-3": "tenant.name"} {
 		platform := "platform.slug"
 		if path == "tenant.name" {
 			platform = "platform.name"
@@ -429,7 +439,7 @@ func TestLocationsInACircleEndTheSearch(t *testing.T) {
 
 // A key no device has is a mistake in map; one that is empty everywhere isn't.
 func TestAMisspelledCustomFieldIsSaid(t *testing.T) {
-	for _, stack := range []string{"netbox-3.7", "netbox-4", "nautobot-1.6", "nautobot-2"} {
+	for _, stack := range []string{"netbox-4", "nautobot-2"} {
 		f := readFields(t, stack)
 		platform := "platform.slug"
 		if stack == "nautobot-2" {

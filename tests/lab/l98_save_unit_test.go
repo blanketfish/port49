@@ -226,7 +226,7 @@ func TestL98SaveCheckHarnessKeepsItsRules(t *testing.T) {
 	// The order: the pasting session, a port49 user over SSH, then (IOS XE) break-glass on the console.
 	sc := between(save, "func (v *l98Env) saveCheck(", "\n}\n")
 	i, j, k := strings.Index(sc, `"the pasting session"`), strings.Index(sc, `"a port49 user over SSH"`), strings.Index(sc, `"break-glass on the console"`)
-	if i < 0 || j < i || k < j || !strings.Contains(sc, "if v.xe {") {
+	if i < 0 || j < i || k < j || !strings.Contains(sc, "if v.xe && !v.conOff {") {
 		t.Error("the save check must try the pasting session, a port49 user, then (IOS XE) the console")
 	}
 	// A reading is believed only through l98SaveReadable; the console is reset through the reader's session; the result is

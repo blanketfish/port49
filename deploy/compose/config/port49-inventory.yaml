@@ -1,0 +1,22 @@
+# port49-inventory in the compose stack, only with compose.inventory.yaml. Paths are inside the
+# container: setup.sh puts the files into the inventory-etc volume, mounted read-only at
+# /etc/port49-inventory.
+listen: ":8443"
+metrics_listen: ":9051"
+tls_cert_file: /etc/port49-inventory/server.pem
+tls_key_file: /etc/port49-inventory/server-key.pem
+# etcd's CA: port49d and the broker show the certificates they have for etcd.
+client_ca_file: /etc/port49-inventory/etcd-ca.pem
+# setup makes this key at the first start.
+signing_key_file: /etc/port49-inventory/signing/signing.key
+# The key before this one, for what the service saved with it. setup keeps the file.
+verify_key_files: [/etc/port49-inventory/signing-old.pub]
+# The same config/policy.yaml as port49d's. A change is used without a restart.
+policy_file: /etc/port49-inventory/policy.yaml
+state_dir: /var/lib/port49-inventory
+sync:
+  - name: netbox
+    type: netbox                 # or nautobot
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token

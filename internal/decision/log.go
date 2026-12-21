@@ -268,9 +268,13 @@ type Device struct {
 type Session struct {
 	CtxID    string `json:"ctx_id"`
 	Username string `json:"username,omitempty"`
-	// UsernameRedacted is set where the device sent a token-shaped username,
-	// which the log never carries.
+	// UsernameRedacted is set where the device sent a username the log does not
+	// carry: a token-shaped one, or one port49 does not know.
 	UsernameRedacted bool `json:"username_redacted,omitempty"`
+	// UsernameUnknown is set where port49d does not know the name the device
+	// sent, so it may be a password (internal/daemon/names). Username is then
+	// empty, unless decision_log.show_unknown_usernames_until is in force.
+	UsernameUnknown bool `json:"username_unknown,omitempty"`
 	// ReplacedCtxID is set on a redeem that replaced an existing context for
 	// the same (nas, username) rather than joining it: another principal under
 	// the same username, or the same principal's context past its session

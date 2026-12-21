@@ -17,6 +17,7 @@ listen: 127.0.0.1:8443
 tls_cert_file: /etc/i/server.pem
 tls_key_file: /etc/i/server-key.pem
 client_ca_file: /etc/i/ca.pem
+syncer_ca_file: /etc/i/people.pem
 readers: ["spiffe://example.com/port49d"]
 syncers: ["user:alice@example.com"]
 signing_key_file: /etc/i/signing.key
@@ -40,7 +41,7 @@ func TestTheMinimalConfigLoadsWithItsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.MetricsListen != ":9050" || c.Interval != 10*time.Minute || c.MaxRemovedPercent != 10 ||
+	if c.MetricsListen != ":9051" || c.Interval != 10*time.Minute || c.MaxRemovedPercent != 10 ||
 		c.Bounds()["lab_file"] != 10 || c.MirrorDir != "" || c.SyncTimeout != 5*time.Minute ||
 		len(c.VerifyKeyFiles) != 0 {
 		t.Fatalf("%+v", c)
@@ -143,25 +144,57 @@ func TestAnUnknownKeyIsNamedByLineWithoutItsText(t *testing.T) {
 	}
 }
 
+// With nobody named, port49d and the broker read with the certificates they have for etcd, and nobody syncs over the network.
+func TestTheDefaultReadersArePort49dAndTheBroker(t *testing.T) {
+	c, err := loadString(t, strings.Replace(minimalConfig, "syncer_ca_file: /etc/i/people.pem\nreaders: [\"spiffe://example.com/port49d\"]\n"+
+		"syncers: [\"user:alice@example.com\"]\n", "", 1))
+	if err != nil || strings.Join(c.Readers, " ") != "cn:port49d cn:port49-broker" || len(c.Syncers) != 0 {
+		t.Fatalf("%q %q: %v", c.Readers, c.Syncers, err)
+	}
+}
+
+// Root may not read a secret file of the service's user, and may run the command while someone edits the file.
+func TestTheLocalCommandNeedsOnlyStateDir(t *testing.T) {
+	for body, want := range map[string]string{
+		"state_dir: /var/lib/i\nsigning_key_file: /nowhere\nnew_key: 1\nsync: [{token_secret_ref: \"file:/nowhere\"}]\n": "/var/lib/i",
+		"listen: \":8443\"\n": "", "state_dir: state\n": "", "state_dir: [\n": "",
+	} {
+		p := filepath.Join(t.TempDir(), "port49-inventory.yaml")
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := StateDirOf(p); got != want || (err == nil) != (want != "") {
+			t.Errorf("%q: %q, %v", body, got, err)
+		}
+	}
+}
+
 func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 	for name, c := range map[string]struct{ from, to, want string }{
-		"no state_dir":      {"state_dir: /var/lib/port49-inventory\n", "", "state_dir is required"},
-		"no signing key":    {"signing_key_file: /etc/i/signing.key\n", "", "signing_key_file is required"},
-		"nobody may read":   {"readers: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n", "", "readers or syncers"},
-		"no source":         {"sync:\n  - {name: lab_file, type: file, path: /etc/i/inventory.yaml}\n", "", "at least one sync source"},
-		"netbox":            {"type: file", "type: netbox", "path is for a file source; a netbox source reads url"},
-		"an unknown type":   {"type: file", "type: infrahub", "type must be file, netbox or nautobot"},
-		"bad source name":   {"name: lab_file", "name: Lab-File", "sync[0].name"},
-		"file with no path": {", path: /etc/i/inventory.yaml", "", "sync[0] (lab_file): path is required"},
-		"bound over 100":    {"state_dir:", "safety: {max_removed_percent: 101}\nstate_dir:", "between 0 and 100"},
-		"a bad identity":    {`"user:alice@example.com"`, `"alice"`, "syncers[0]"},
-		"interval too fast": {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
-		"sync_timeout":      {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
-		"no listen":         {"listen: 127.0.0.1:8443\n", "", "listen is required"},
-		"no tls_cert_file":  {"tls_cert_file: /etc/i/server.pem\n", "", "tls_cert_file is required"},
-		"no tls_key_file":   {"tls_key_file: /etc/i/server-key.pem\n", "", "tls_key_file is required"},
-		"no client_ca_file": {"client_ca_file: /etc/i/ca.pem\n", "", "client_ca_file is required"},
-		"no policy_file":    {"policy_file: /etc/i/policy.yaml\n", "", "policy_file is required"},
+		"no state_dir":                   {"state_dir: /var/lib/port49-inventory\n", "", "state_dir is required"},
+		"no signing key":                 {"signing_key_file: /etc/i/signing.key\n", "", "signing_key_file is required"},
+		"nobody may read":                {"readers: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n", "readers: []\n", "readers or syncers"},
+		"a common name that syncs":       {`syncers: ["user:alice@example.com"`, `syncers: ["cn:port49d"`, "syncers[0] is a common name"},
+		"a person and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\n", "", "syncers needs syncer_ca_file"},
+		"a URI and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\nreaders: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n",
+			"syncers: [\"spiffe://example.com/ci\"]\n", "syncers needs syncer_ca_file"},
+		"a person who reads and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\nreaders: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n",
+			"readers: [\"user:alice@example.com\"]\n", "readers[0] is a person"},
+		"a relative syncer_ca_file": {"/etc/i/people.pem", "people.pem", "syncer_ca_file must be an absolute path"},
+		"no source":                 {"sync:\n  - {name: lab_file, type: file, path: /etc/i/inventory.yaml}\n", "", "at least one sync source"},
+		"netbox":                    {"type: file", "type: netbox", "path is for a file source; a netbox source reads url"},
+		"an unknown type":           {"type: file", "type: infrahub", "type must be file, netbox or nautobot"},
+		"bad source name":           {"name: lab_file", "name: Lab-File", "sync[0].name"},
+		"file with no path":         {", path: /etc/i/inventory.yaml", "", "sync[0] (lab_file): path is required"},
+		"bound over 100":            {"state_dir:", "safety: {max_removed_percent: 101}\nstate_dir:", "between 0 and 100"},
+		"a bad identity":            {`"user:alice@example.com"`, `"alice"`, "syncers[0]"},
+		"interval too fast":         {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
+		"sync_timeout":              {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
+		"no listen":                 {"listen: 127.0.0.1:8443\n", "", "listen is required"},
+		"no tls_cert_file":          {"tls_cert_file: /etc/i/server.pem\n", "", "tls_cert_file is required"},
+		"no tls_key_file":           {"tls_key_file: /etc/i/server-key.pem\n", "", "tls_key_file is required"},
+		"no client_ca_file":         {"client_ca_file: /etc/i/ca.pem\n", "", "client_ca_file is required"},
+		"no policy_file":            {"policy_file: /etc/i/policy.yaml\n", "", "policy_file is required"},
 		"source bound over 100": {"path: /etc/i/inventory.yaml}", "path: /etc/i/inventory.yaml, safety: {max_removed_percent: 101}}",
 			"sync[0].safety.max_removed_percent must be between 0 and 100"},
 		"negative bound": {"state_dir:", "safety: {max_removed_percent: -1}\nstate_dir:",
@@ -303,7 +336,8 @@ func TestWhatANetboxSourceCannotHave(t *testing.T) {
 		"no ca_file":           {"    ca_file: /etc/i/netbox-ca.pem\n", "", "ca_file is required"},
 		"no token_secret_ref":  {"    token_secret_ref: env:PORT49_TEST_NETBOX_TOKEN\n", "", "sync[1].token_secret_ref is required"},
 		"relative ca_file":     {"ca_file: /etc/i/netbox-ca.pem", "ca_file: netbox-ca.pem", "ca_file is required, an absolute path"},
-		"a nautobot profile":   {"token_secret_ref:", "profile: nautobot_2\n    token_secret_ref:", "profile must be one of netbox_3_7, netbox_4"},
+		"a nautobot profile":   {"token_secret_ref:", "profile: nautobot_2\n    token_secret_ref:", "(netbox_prod): profile must be netbox_4, or left out"},
+		"a removed profile":    {"token_secret_ref:", "profile: netbox_3_7\n    token_secret_ref:", "(netbox_prod): profile must be netbox_4, or left out"},
 		"api":                  {"token_secret_ref:", "api: soap\n    token_secret_ref:", "api must be auto, graphql or rest"},
 		"page_size":            {"token_secret_ref:", "page_size: 5000\n    token_secret_ref:", "page_size must be between 1 and 1000"},
 		"map without platform": {"token_secret_ref:", "map: {site: site.slug}\n    token_secret_ref:", "map must name platform"},
@@ -317,7 +351,7 @@ func TestWhatANetboxSourceCannotHave(t *testing.T) {
 			"platform_aliases: {EOS: arista_eos, eos: arista_eos}\n    token_secret_ref:", "two entries for one slug"},
 		"a pasted token": {"token_secret_ref:", "token: " + testToken + "\n    token_secret_ref:", "an unknown field"},
 		"a netbox profile on nautobot": {"type: netbox", "type: nautobot\n    profile: netbox_4",
-			"profile must be one of nautobot_1_6, nautobot_2"},
+			"(netbox_prod): profile must be nautobot_2, or left out"},
 		"rest and interfaces": {"token_secret_ref:", "api: rest\n    addresses: {all_interfaces: true}\n    token_secret_ref:", "REST does not give"},
 		"an alias":            {"token_secret_ref:", "platform_aliases: {eos: Arista EOS}\n    token_secret_ref:", "platform_aliases has an entry"},
 		"a status":            {"token_secret_ref:", "filter: {status: [\"act\\u001bive\"]}\n    token_secret_ref:", "filter.status[0] is not a status name"},

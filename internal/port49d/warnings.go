@@ -27,7 +27,7 @@ func sessionsInMemory(cfg config.Config) bool {
 // operator can't have meant. pol is nil with no policy; inventoryFrom names where cfg.Inventory came from, ""
 // for one not read yet.
 func configWarnings(cfg config.Config, pol *policy.Policy, inventoryFrom string, now time.Time) []string {
-	var out []string
+	out := showsUnknownNames(cfg.DecisionLog, now)
 	if inventoryFrom != "" && len(cfg.Inventory.Devices) == 0 {
 		w := inventoryFrom + " lists no devices, so port49d refuses every device that connects. "
 		if cfg.Role == config.RoleBroker {

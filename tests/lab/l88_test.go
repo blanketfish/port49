@@ -87,6 +87,18 @@ type l88Variant struct {
 	// noDebug leaves the device's debug off: L93 grades on the SSH answer, and XR's session debug cannot show
 	// another session's login.
 	noDebug bool
+	// servers, when set, are the two server addresses the reference is rendered with in place of l88Servers, and the bridge is
+	// given no second address. clear, when set, is the lines that take the lab startup config's own servers off first, on every
+	// platform (l88Clear's when nil). noFacts leaves out the break-glass sessions that read the device's own facts. L103 sets all
+	// three: its servers do not answer, so every extra session waits for them.
+	servers []string
+	clear   func(platform) []string
+	noFacts bool
+	// early, when set, runs right before the reference is loaded (L103 starts its capture there, so that the loading session's
+	// own requests to the servers are in it). afterApply, when set, runs in the session that loaded the reference, after the
+	// push and its read-back (L103 reads the order of the servers back from the device).
+	early      func(e *l88Env)
+	afterApply func(c *cliConn) error
 }
 
 func l88RunAs(t *testing.T, l *lab, v l88Variant) {
@@ -108,8 +120,22 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	}
 	e.n = newL88Note(l.p, transport, pw, hash)
 	e.n.id, e.noteName = v.id, v.noteName
+	servers := l88Servers
+	if v.servers != nil {
+		servers = v.servers
+	}
+	clear := l88Clear
+	if v.clear != nil {
+		clear = v.clear
+	}
+	// On Junos the clear lines go into the same candidate as the file (below): a commit that only took the lab's server away
+	// fails, since the accounting destination and the authentication order would be left with no server.
+	var junosFirst []string
+	if l88Junos(l.p) && v.clear != nil {
+		junosFirst = clear(l.p)
+	}
 	if !l88Junos(l.p) && l.p.name != "nokia_srlinux" {
-		if lines := l88Clear(l.p); len(lines) > 0 {
+		if lines := clear(l.p); len(lines) > 0 {
 			e.must("clearing the lab's own server lines", l88Admin(l, func(c *cliConn) error {
 				_, err := l73CiscoRun(c, l88WithCommit(l.p, l73Lines(lines...)), nil, true, l73ExtraMarks(l88Family(l.p))...)
 				if err != nil {
@@ -119,7 +145,9 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 			}))
 		}
 	}
-	e.addSecondAddress()
+	if v.servers == nil {
+		e.addSecondAddress()
+	}
 	undoVRF := func() {}
 	if l.p.name == "nokia_srlinux" {
 		e.srFacts()
@@ -221,14 +249,24 @@ func l88RunAs(t *testing.T, l *lab, v l88Variant) {
 	if e.tls {
 		e.enrolTLS()
 	}
-	e.must("applying the reference", l88Apply(l, transport))
+	if v.early != nil {
+		v.early(e)
+	}
+	e.must("applying the reference", l88ApplyClearing(l, transport, servers, junosFirst, v.afterApply))
 	shown := transport
 	if l.p.name == "nokia_srlinux" {
 		shown = "tcp, then tls-profile and port 300 added by the harness"
 	}
-	e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
-		strings.Join(l88Servers, ", ") + "; the second is an address on the bridge where nothing listens")
-	e.deviceFacts()
+	if v.servers != nil {
+		e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
+			strings.Join(servers, ", ") + ", in that order; the lab startup config's own server lines were taken off first")
+	} else {
+		e.n.fact("the reference loaded: `deploy/device-aaa/" + l88Refs[l.p.name] + "` (" + shown + "), values: servers " +
+			strings.Join(l88Servers, ", ") + "; the second is an address on the bridge where nothing listens")
+	}
+	if !v.noFacts {
+		e.deviceFacts()
+	}
 	if !v.noDebug {
 		e.debugOn()
 	}

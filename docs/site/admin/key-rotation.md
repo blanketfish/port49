@@ -48,7 +48,16 @@ file, never an edit.
         sudo port49d key device core-v2   # a new name for every version
         ```
 
-        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440.
+        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. If you run several port49d hosts, copy the
+        file to each of them before step 2, over a private channel, and install it with the same owner and mode:
+
+        ```sh
+        sudo install -o root -g port49d -m 0440 core-v2 /etc/port49/keys/core-v2 && shred -u core-v2
+        ```
+
+        A running port49d that gets the policy line without the file keeps the policy it has and tries again
+        every 30 seconds. A port49d that restarts in that state does not start. Then save a copy of the file
+        with your other secrets.
 
     === "Containers"
 
@@ -61,6 +70,16 @@ file, never an edit.
 
         The file is `0:65532`, 0440, in the `port49d-keys` volume. The policy names it as
         `file:/run/port49/keys/tacacs_v2`.
+
+        Then save a copy with your other secrets. From `deploy/compose/`, with the stack running:
+
+        ```sh
+        (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
+        ```
+
+        `local/tacacs_v2.tar` is a tar archive of the one file, mode 0600, and nothing of it reaches the
+        terminal. git ignores `local/` in that directory and nowhere else. Move the archive to where you
+        keep your other secrets.
 
     === "Helm"
 
@@ -83,12 +102,16 @@ file, never an edit.
 
     === "systemd"
 
-        `systemctl reload port49d`. port49d also reads the policy on its watch interval.
+        `sudo systemctl reload port49d port49-broker` on each host. Both also read the policy on their watch
+        interval. [Upgrade with systemd](../operate/systemd/upgrade.md#4-change-the-policy-or-the-inventory) says
+        how to see that it is in force.
 
     === "Containers"
 
         `docker compose up -d` copies `config/policy.yaml` into both `-etc` volumes. port49d reads it at
         `policy.watch_interval` (5 s here), so `port49_key_secret_files_changed` stays 0.
+        [Upgrade with containers](../operate/containers/upgrade.md#4-change-the-policy-or-the-inventory) says how
+        to see that it is in force.
 
     === "Helm"
 
@@ -123,6 +146,9 @@ file under a new version.
     `... can no longer be read (...); port49d keeps the secret it read, but a restart will refuse to start until the
     file is back or the policy no longer names the version`). A restart would take the new bytes on that replica alone,
     leaving two replicas with two secrets for one version.
+
+**If a key leaked,** also take its `secret_ref` out of the policy's `keys:`. Otherwise an edit of `key_groups:` alone can give devices the
+leaked key again.
 
 ### Phase out the old version
 
@@ -233,8 +259,12 @@ The order cannot change:
     Make the new key once, on one host: `sudo port49d key sealing --id e2` leaves `encryption-e2.key` and
     `broker-encryption-e2.key` beside the old, which it never touches. On every other host, install it with `--import`
     (see [Put the secrets in place](../operate/systemd/install.md)) and never run `key sealing` there. Add it to every
-    `port49d.yaml` and `port49-broker.yaml` as `previous:` in every region, and run `systemctl restart` on each service.
+    `port49d.yaml` and `port49-broker.yaml` as `previous:` in every region. Then, on one host after the other, run
+    `sudo -u port49d port49d check-config`, the same for the broker, `sudo systemctl restart port49d port49-broker`,
+    and `port49d healthcheck --ready && port49-broker healthcheck --ready`, which must exit 0.
     For step 2, swap `current:` and `previous:` in both files; for step 3, remove `previous:` and the old file.
+    Keep your saved copy of the old key:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Containers"
 
@@ -253,7 +283,8 @@ The order cannot change:
     `broker-encryption.key` are the old key's), so an `up` in between cannot install it again, then from the volumes:
     `docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b alpine:3.22 rm /e/secrets/encryption.key /b/secrets/broker-encryption.key`,
     with the old file's name. Setup skips a sealing key that is in neither place, so once the config no longer names the old file, every later `up`
-    starts clean and the old key stays gone.
+    starts clean and the old key stays gone. Keep a saved copy of the old key off the host:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Helm"
 
@@ -495,23 +526,9 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-Make the new pair with `port49d key inventory --dir <new dir>`. It refuses a directory that already holds one. Then, in this
-order:
-
-1. Add the new public key to `inventory.service.verify_key_files` of every port49d and broker that reads from the service, and send
-   them SIGHUP.
-2. Add the old public key to `verify_key_files` of port49-inventory, put the new `signing_key_file` in, and restart it when every source can be
-   read.
-3. Wait for `bundle N is the first one signed with the signing key` in its log. It comes after the first sync that works. If a source can't be
-   read or the sync is refused, the old key stays in use until that is solved.
-4. Wait until every port49d and broker shows the same [`port49_inventory_bundle_sequence`](../reference/metrics.md) as the service's
-   `port49_inventory_published_sequence`, with `port49_inventory_bundle_refused` and `port49_inventory_persist_failed` at 0. If you use a
-   mirror, `port49_inventory_mirror_behind` on the service must be 0 too. Then remove the old key everywhere. A port49d that loses the old key
-   too early can't open its saved inventory.
-
-**If the old key leaked,** don't wait: after step 1, remove it from every port49d and broker at once and send SIGHUP. They go on with the
-inventory they have, and `port49_inventory_bundle_refused` is 1 until the service signs with the new key. Don't restart them before that:
-without the old key they can't open their saved inventory, and port49d serves no logins until it gets one it can open.
+[Make a new signing key](../operate/inventory-keys.md#new-signing-key) has the steps for systemd, containers and Helm. For a planned change, take the way for a key that is only
+lost: port49d and the broker accept both until the service has signed with the new one. If you use a [mirror](../reference/config/port49-inventory.md#mirror_dir), `port49_inventory_mirror_behind` on the service must be 0 too before
+you take the old key out.
 
 **If you restored the service from a backup** made before the key change, don't add the old key to port49d again. port49d goes on with its own
 inventory until the service signs with the new key.

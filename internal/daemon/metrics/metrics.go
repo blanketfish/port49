@@ -161,6 +161,12 @@ type Metrics struct {
 	// closed after a store gone.
 	StoreHealthChecks   *prometheus.CounterVec
 	StoreHealthFailures prometheus.Gauge
+	// StoreWritable is 1 unless port49d found that etcd does not take its
+	// writes while it answers reads (the write probe; spec §13, decision 35):
+	// 0 from the first failed probe until the listeners open again. It starts
+	// at 1, so a process that never probes (the memory store, port49-broker)
+	// reads 1. The state is the process's (writeState), as the failure count is.
+	StoreWritable prometheus.Gauge
 	// ContextCacheLookups counts the context cache's reads by outcome
 	// (hit, miss, stale; plan 7f): any increase of stale is a replica
 	// answering from contexts the store did not confirm.
@@ -261,6 +267,7 @@ type Metrics struct {
 	// watches, and it names no device.
 	DevicesGenericPlatform prometheus.GaugeFunc
 	genericPlatform        atomic.Pointer[func() int]
+	unknownUsernamesShown  atomic.Pointer[func() bool]
 	tlsDeviceLife          atomic.Pointer[func() (float64, bool)]
 	tlsServerLife          atomic.Pointer[func() float64]
 	devicesTransport       atomic.Pointer[func() map[string]int]
@@ -534,6 +541,18 @@ type Metrics struct {
 	// port49d refused, or one that has changed at every read for six reads
 	// running; 0 once a file loads or the file in force is put back.
 	InventoryFileRefused prometheus.Gauge
+	// port49_inventory_held_addresses_claimed: how many addresses a refused inventory gives to another device than the one in force,
+	// where port49d refused it for its changed keys, transports and addresses (spec §10, decision 66).
+	HeldAddressesClaimed prometheus.Gauge
+	// port49_connection_changes_unconfirmed: how many devices got another shared key, transport or address at a start or by an undo, over the
+	// limit and allowed by nobody yet (spec §10, decision 65).
+	UnconfirmedConnectionChanges prometheus.Gauge
+	// port49_start_took_refused_file: 1 where this start had to take a policy or inventory file that port49d had refused,
+	// since its copy of the one before can't be used (spec §10, decision 65).
+	StartTookRefusedFile prometheus.Gauge
+	// port49_start_took_unchecked_inventory: 1 where this start took an inventory from the service after a run whose own can't be
+	// told or used, so nothing compared the two (spec §10, decision 68).
+	StartTookUncheckedInventory prometheus.Gauge
 	// port49_inventory_snapshot_age_seconds: how long since the inventory
 	// snapshot in force was last confirmed or loaded (spec §10) — inventory_file
 	// read and found in force, or the service confirming its document; a start
@@ -548,8 +567,10 @@ type Metrics struct {
 	// swap made (spec §10) — "address_added" (an address on a device already
 	// in inventory, which a mint hands to an SSH client), "address_moved"
 	// (an address that left one device and landed on another in one swap;
-	// decision 61), "scope_joined" and
-	// "scope_left" (a scope with security_log: true), "key_ref_changed" (a
+	// decision 61), "address_reused" (a new device at an address that another
+	// one had in the last 30 days; decision 67), "scope_joined" and
+	// "scope_left" (a scope with security_log: true, or a join of one that
+	// gives access; a new or removed device's are not counted), "key_ref_changed" (a
 	// device moved onto another key), "transport_changed" (a device moved
 	// between tcp and tls), "platform_changed" (a device moved to another
 	// platform, which can lift a platform-keyed deny; decision 56 ruling 6),
@@ -831,6 +852,8 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "port49d's store health checks, by outcome (pass, fail)."}, []string{"outcome"}),
 		StoreHealthFailures: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_health_failures",
 			Help: "port49d's failed store health checks in a row. When it reaches the session store's etcd.health.close_after, port49d closes every listener, so devices use their local login."}),
+		StoreWritable: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_store_writable",
+			Help: "1 while the session store takes port49d's writes, as far as port49d knows. 0 when etcd answers reads and refuses or does not finish writes: it is full, reports corruption, port49d's role may not write, or writes hang. port49d then closes every listener, so devices use their local login. It stays 0 until the listeners open again."}),
 		ContextCacheLookups: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_context_cache_lookups_total",
 			Help: "Reads of port49d's in-memory copies of login contexts, by outcome: hit, miss or stale. stale is a copy used past its time limit because the store failed."},
 			[]string{"outcome"}),
@@ -1011,8 +1034,16 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused."}, []string{"outcome"}),
 		InventoryFileRefused: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_file_refused",
 			Help: "1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing."}),
+		HeldAddressesClaimed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
+			Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."}),
+		UnconfirmedConnectionChanges: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_connection_changes_unconfirmed",
+			Help: "Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes."}),
+		StartTookRefusedFile: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_refused_file",
+			Help: "1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file."}),
+		StartTookUncheckedInventory: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_start_took_unchecked_inventory",
+			Help: "1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start."}),
 		InventoryChanges: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_inventory_changes_total",
-			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log."}, []string{"kind"}),
+			Help: "Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes of a new or a removed device are records only."}, []string{"kind"}),
 		InventoryBundleSequence: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_bundle_sequence",
 			Help: "The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file."}),
 		InventoryPersistFailed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_persist_failed",
@@ -1114,16 +1145,17 @@ func New(reg prometheus.Registerer) *Metrics {
 	// a counter's first event needs the series at 0 before it: every security
 	// kind of inventory_change (bundle.Report.Security) and the
 	// unadmitted_source diagnosis.
-	for _, k := range []string{"device_added", "admission_changed", "address_added", "address_moved", "key_ref_changed",
+	for _, k := range []string{"device_added", "admission_changed", "address_added", "address_moved", "address_reused", "key_ref_changed",
 		"transport_changed", "platform_changed", "scope_joined", "scope_left"} {
 		m.InventoryChanges.WithLabelValues(k)
 	}
 	m.Unvalidated.WithLabelValues("unadmitted_source")
 	m.ConnectionsShed.WithLabelValues("global_cap") // the alarm's series exists before the first shed
+	m.registerUnknownUsernames(reg)
 	reg.MustRegister(m.ConnectionsMax, m.ConnectionsShed)
 	reg.MustRegister(m.Requests, m.Latency, m.Decisions, m.Unvalidated, m.KeyValidations,
 		m.Connections, m.ConnectionEvents, m.TLSHandshakes, m.TLSDeviceCertLifetime, m.TLSServerCertLifetime, m.AuthFailures, m.SpoolDepth, m.SpoolDrops, m.SpoolQuarantines, m.SpoolSyncSeconds,
-		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
+		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
 		m.BrokerHandshakeFailures, m.BrokerConnectionEvents, m.BrokerConnections, m.BlobCache,
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.CeilingWarnings,
@@ -1132,6 +1164,10 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.PolicyRefreshPending, m.PolicyBundleMatchesRunner, m.BrokerMintGateClosed, m.BrokerLogoutsQueueFull, m.RedemptionRestoreUnjudged, m.RedemptionRestoredRefused, m.TokenMintedAhead, m.StoreRestoreDetected,
 		m.InventoryReloads,
 		m.InventoryFileRefused,
+		m.UnconfirmedConnectionChanges,
+		m.HeldAddressesClaimed,
+		m.StartTookRefusedFile,
+		m.StartTookUncheckedInventory,
 		m.InventorySnapshotAge,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,
@@ -1172,6 +1208,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	for _, c := range []string{"broker", "tls_listener"} {
 		m.CertStatusUnavailable.WithLabelValues(c) // an alarm on it has a zero to start from
 	}
+	m.StoreWritable.Set(1) // 0 only once a write probe has failed (writeState)
 	// process_start_time_seconds among them: the directory refresh alerts
 	// (port49_directory_refresh_stale and _half_ceiling) gate a refresh
 	// timestamp on uptime, so a fresh start does not fire them. No labels.

@@ -14,6 +14,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/daemon/authen"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/daemon/names"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/platform"
@@ -103,6 +104,8 @@ type Handler struct {
 	// marks is the daemon's copy of the standing revocation marks
 	// (store.Marks); nil names none.
 	marks *store.Marks
+	// names decides whether a record may carry its username; nil hides none.
+	names *names.Names
 
 	// bumped is when this replica last bumped each blob hash successfully,
 	// so a blob is bumped at most once per half idle TTL (bumpBlob). At most
@@ -128,6 +131,12 @@ func (h *Handler) WithRedactor(r platform.Redactor) *Handler {
 // beside the context's own revocation (plan 7d; Ruling 17).
 func (h *Handler) WithMarks(m *store.Marks) *Handler {
 	h.marks = m
+	return h
+}
+
+// WithNames sets what decides whether a record may carry its username.
+func (h *Handler) WithNames(n *names.Names) *Handler {
+	h.names = n
 	return h
 }
 
@@ -266,6 +275,17 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	rec.Session.Username, rec.Session.UsernameRedacted = token.LoggedUsername(string(req.User))
 	c, err := h.store.GetContext(ctx, store.ContextKey{NAS: peer.NAS, Username: user})
 	h.metrics.StoreOps.WithLabelValues("get_context", storeOutcome(err)).Inc()
+	// A name port49 does not know may be a password typed at the wrong prompt
+	// (spec §5.7). A command's name is shown: the device let that person in,
+	// and the log has to say who typed the command.
+	switch {
+	case err == nil && subtle.ConstantTimeCompare([]byte(c.Username), []byte(user)) == 1:
+		h.names.Found(rec.Session)
+	case session:
+		h.names.Judge(rec.Session)
+	default:
+		h.names.LetIn(rec.Session, rec.PacketFields.AuthenMethod)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return h.deny(rec, decision.ContextMissing, "port49: this session was not authenticated by port49")
 	}

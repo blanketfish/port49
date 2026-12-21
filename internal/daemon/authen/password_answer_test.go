@@ -3,12 +3,14 @@ package authen
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/etcd"
@@ -337,10 +339,27 @@ func TestWhatADeviceHearsForAPasswordOnEtcd(t *testing.T) {
 	if _, err := cli.Put(ctx, "/full", "x"); err == nil {
 		t.Fatal("etcd took a write: it is not out of space")
 	}
-	// FAIL is what port49d does today, not a goal: a full etcd still answers
-	// reads, so a break-glass password is refused while no token login can be
-	// completed either.
+	// A full etcd still answers reads, so a break-glass password is refused
+	// while no token login can be completed either. That lasts until port49d's
+	// write probe has seen it, about 10 s: the probe is refused for space, and
+	// port49d then closes its listeners (spec §13, decision 35; issue #227).
+	if err := st.ProbeWrites(ctx); !errors.Is(err, etcd.ErrNoSpace) {
+		t.Fatalf("the write probe on a full etcd: %v, want ErrNoSpace", err)
+	}
 	t.Run("out of space", func(t *testing.T) { answers(t, st, time.Minute, wire.AuthenStatusFail) })
+
+	// The same under the CORRUPT alarm, which refuses every write too.
+	if _, err := cli.AlarmDisarm(ctx, &clientv3.AlarmMember{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pb.NewMaintenanceClient(cli.ActiveConnection()).Alarm(ctx, &pb.AlarmRequest{
+		Action: pb.AlarmRequest_ACTIVATE, MemberID: members.Members[0].ID, Alarm: pb.AlarmType_CORRUPT}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ProbeWrites(ctx); !errors.Is(err, etcd.ErrCorrupt) {
+		t.Fatalf("the write probe under the CORRUPT alarm: %v, want ErrCorrupt", err)
+	}
+	t.Run("corrupt", func(t *testing.T) { answers(t, st, time.Minute, wire.AuthenStatusFail) })
 
 	proxy.Hang(true)
 	t.Run("hung", func(t *testing.T) { answers(t, st, 200*time.Millisecond, wire.AuthenStatusError) })
@@ -352,4 +371,45 @@ func TestWhatADeviceHearsForAPasswordOnEtcd(t *testing.T) {
 		cl.Stop(2)
 		answers(t, st, 200*time.Millisecond, wire.AuthenStatusError)
 	})
+}
+
+// A role that may read and not write answers a password as a healthy store
+// does: FAIL, with no write asked. Token logins fail at their write
+// meanwhile, and port49d's write probe is what sees it: five refused
+// scheduled probes close the listeners (spec §13, decision 35; issue #227).
+func TestAPasswordUnderARoleThatMayNotWriteIsRefused(t *testing.T) {
+	const prefix = "/port49/"
+	srv := etcdtest.Start(t, etcdtest.Options{TLS: true})
+	srv.EnableAuth(t, []etcdtest.Grant{{Role: "reads", Key: prefix, RangeEnd: clientv3.GetPrefixRangeEnd(prefix)}},
+		map[string][]string{"reader": {"reads"}})
+	open := func(cn string) *etcd.Store {
+		st, err := etcd.Open(etcd.Config{Endpoints: []string{srv.Endpoint}, TLS: srv.TLS(t, cn), Prefix: prefix,
+			Logf: t.Logf, Now: func() time.Time { return time.Unix(1_757_041_495, 0) }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = st.Close() })
+		return st
+	}
+	// alice's login context, which an enable needs, written as etcd's root.
+	f := setup(t)
+	f.seedLogin(t, "token", 15)
+	key := store.ContextKey{NAS: "leaf-01", Username: "alice"}
+	c, err := f.st.GetContext(context.Background(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := open("root").PutContext(context.Background(), key, c, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	st := open("reader")
+	if err := st.ProbeWrites(context.Background()); !errors.Is(err, etcd.ErrRefused) {
+		t.Fatalf("the write probe under a role that may not write: %v, want ErrRefused", err)
+	}
+	for kind := range kinds {
+		t.Run(kind, func(t *testing.T) {
+			f := setupStore(t, func(*memory.Store) store.Store { return guard.Wrap(st, guardOf(time.Minute, 5)) })
+			f.wantAnswer(t, context.Background(), kind, wire.AuthenStatusFail)
+		})
+	}
 }

@@ -535,8 +535,8 @@ func TestPodMonitorRendersWithTheRulesAndSetsTheJobs(t *testing.T) {
 			t.Fatalf("a PodMonitor renders by default: %v", nameOf(d))
 		}
 	}
-	docs := render(t, goRender, "prometheusRule: {enabled: true, labels: {release: kube-prometheus}}\n")
-	for component, job := range map[string]string{"port49d": "port49d", "broker": "port49-broker"} {
+	docs := render(t, goRender, "prometheusRule: {enabled: true, labels: {release: kube-prometheus}}\n"+inventoryOn(t))
+	for component, job := range map[string]string{"port49d": "port49d", "broker": "port49-broker", "inventory": "port49-inventory"} {
 		m := one(t, docs, "PodMonitor", "t-"+component)
 		if str(at(m, "metadata", "labels", "release")) != "kube-prometheus" {
 			t.Errorf("%s: the monitor's labels: %v", component, at(m, "metadata", "labels"))

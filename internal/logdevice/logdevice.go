@@ -38,7 +38,7 @@ type Finder struct {
 // another is each kind of inventory_change after which a name may be another
 // device's, or an address may. A new key_ref, transport, scope or admission
 // says nothing of the kind, and a key rotation gives the whole fleet one.
-var another = map[string]bool{"device_added": true, "address_added": true, "address_moved": true, "platform_changed": true}
+var another = map[string]bool{"device_added": true, "address_added": true, "address_moved": true, "address_reused": true, "platform_changed": true}
 
 // Logged is name as the log writes it.
 func (f *Finder) Logged(name string) string {

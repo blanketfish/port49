@@ -75,16 +75,17 @@ func reloadCell(t *testing.T, u stack) {
 // taskSevenExposure is what Task 7 measured, offline, with systemd 259 after the hardening: the score
 // the units must not exceed. Debian trixie's systemd is older, so a higher online score is a finding to
 // report, not a number to loosen.
-var taskSevenExposure = map[string]float64{"port49d.service": 2.0, "port49-broker.service": 1.8}
+var taskSevenExposure = map[string]float64{"port49d.service": 2.0, "port49-broker.service": 1.8,
+	"port49-inventory.service": 1.8}
 
-// hardeningCell records `systemd-analyze security` for both units and fails above Task 7's numbers.
+// hardeningCell records `systemd-analyze security` for the three units and fails above Task 7's numbers.
 func hardeningCell(t *testing.T, b box) {
 	t.Helper()
-	scores, err := sdtest.ParseSecurity(b.sh("systemd-analyze security --no-pager port49d.service port49-broker.service"))
+	scores, err := sdtest.ParseSecurity(b.sh("systemd-analyze security --no-pager port49d.service port49-broker.service port49-inventory.service"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, unit := range []string{"port49d.service", "port49-broker.service"} {
+	for _, unit := range []string{"port49d.service", "port49-broker.service", "port49-inventory.service"} {
 		got, ok := scores[unit]
 		if !ok {
 			t.Fatalf("systemd-analyze security printed no row for %s", unit)
@@ -189,12 +190,13 @@ func (b box) reports(name, version string) {
 
 // kept lists what an admin still has after removing the server package, one line per file or directory:
 // path, type, owner and mode. A file that nothing writes to while the services stop (the configuration, the
-// keys, the backups) has a second line with its checksum. The broker may still write its state, so that has
-// none, and port49d may drain its accounting spool, so only the spool's directory is listed.
+// keys, the backups) has a second line with its checksum. The broker and port49-inventory may still write their
+// state, so that has none, and port49d may drain its accounting spool, so only the spool's directory is listed.
+// Sockets are left out: port49-inventory takes its own away as it stops.
 const kept = `set -e
-find /etc/port49 /var/backups/port49-broker /var/lib/port49-broker -printf '%p %y %u:%g %m\n'
+find /etc/port49 /etc/port49-inventory /var/backups/port49-broker /var/lib/port49-broker /var/lib/port49-broker-inventory /var/lib/port49-inventory ! -type s -printf '%p %y %u:%g %m\n'
 find /var/spool/port49d -maxdepth 0 -printf '%p %y %u:%g %m\n'
-find /etc/port49 /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
+find /etc/port49 /etc/port49-inventory /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
 
 // keptFiles is kept's output by path. Some values are checksums of keys: never print one.
 func keptFiles(out string) map[string]string {
@@ -206,8 +208,8 @@ func keptFiles(out string) map[string]string {
 	return m
 }
 
-// keptProblems names the paths the removal took, changed or added. A new file in the broker's state
-// directory is no problem: the broker may write one as it stops.
+// keptProblems names the paths the removal took, changed or added. A new file in a service's state
+// directory is no problem: the service may write one as it stops.
 func keptProblems(before, after map[string]string) []string {
 	var p []string
 	for path, was := range before {
@@ -222,7 +224,7 @@ func keptProblems(before, after map[string]string) []string {
 		}
 	}
 	for path := range after {
-		if _, ok := before[path]; !ok && !strings.HasSuffix(path, "#content") && !strings.HasPrefix(path, "/var/lib/port49-broker/") {
+		if _, ok := before[path]; !ok && !strings.HasSuffix(path, "#content") && !strings.HasPrefix(path, "/var/lib/") {
 			p = append(p, path+" is new")
 		}
 	}
@@ -233,11 +235,21 @@ func keptProblems(before, after map[string]string) []string {
 // removeCell removes the server package while its units run. Removal stops them and takes the binaries, the
 // units and their enable links away, and leaves what kept lists as it was. The client package, which
 // conflicts with the server's, then installs and its binary starts. Last the server package comes back, and
-// a login works on what the removal left.
+// a sync and a login work on what the removal left. It runs after inventoryCell, whose NetBox still answers.
 func removeCell(t *testing.T, u stack) {
 	t.Helper()
 	b := u.b
-	units := []string{"port49-broker", "port49d"}
+	// A sync that answers also means that the service has started and written what it had to.
+	synced := func(when string) {
+		t.Helper()
+		shapetest.WaitFor(t, "port49-inventory to sync "+when, 2*time.Minute, func() bool {
+			_, err := b.exec("", "sudo", "port49-inventory", "sync")
+			return err == nil
+		})
+	}
+	b.sh("systemctl start port49-inventory") // inventoryCell leaves it stopped
+	synced("before the removal")
+	units := []string{"port49-broker", "port49-inventory", "port49d"}
 	// A service the package gains must be in this cell too: started before it, and its files in kept.
 	var shipped []string
 	for _, p := range strings.Fields(b.sh("dpkg -L port49-server")) {
@@ -255,7 +267,8 @@ func removeCell(t *testing.T, u stack) {
 		}
 	}
 	before := keptFiles(b.sh(kept))
-	for _, dir := range []string{"/etc/port49/", "/var/backups/port49-broker/", "/var/lib/port49-broker/"} {
+	for _, dir := range []string{"/etc/port49/", "/etc/port49-inventory/signing/", "/var/backups/port49-broker/", "/var/lib/port49-broker/",
+		"/var/lib/port49-broker-inventory/", "/var/lib/port49-inventory/"} {
 		found := false
 		for path := range before {
 			found = found || strings.HasPrefix(path, dir)
@@ -280,7 +293,7 @@ func removeCell(t *testing.T, u stack) {
 	for _, p := range keptProblems(before, after) {
 		t.Errorf("removing the package should leave this alone: %s", p)
 	}
-	b.sh("id port49d && id port49-broker")
+	b.sh("id port49d && id port49-broker && id port49-inventory")
 	var left []string
 	for path := range after {
 		if !strings.HasSuffix(path, "#content") {
@@ -288,7 +301,7 @@ func removeCell(t *testing.T, u stack) {
 		}
 	}
 	sort.Strings(left)
-	fmt.Fprintf(os.Stderr, "systemd smoke: removing port49-server left the users port49d and port49-broker, and:\n%s\n", strings.Join(left, "\n"))
+	fmt.Fprintf(os.Stderr, "systemd smoke: removing port49-server left the users port49d, port49-broker and port49-inventory, and:\n%s\n", strings.Join(left, "\n"))
 
 	client, version := b.deb("port49")
 	if out, err := b.docker("", "cp", client, container+":/smoke/port49.deb"); err != nil {
@@ -299,10 +312,12 @@ func removeCell(t *testing.T, u stack) {
 	b.sh("apt-get remove -y port49")
 
 	b.sh("apt-get install -y --no-install-recommends /smoke/port49-server.deb")
-	b.sh("systemctl enable --now port49-broker port49d")
+	b.sh("systemctl enable --now port49-inventory port49-broker port49d")
 	shapetest.Ready(t, "127.0.0.1:9050")
 	shapetest.Ready(t, "127.0.0.1:9049")
-	if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+	synced("after the package came back")
+	// This host is leaf-01 since inventoryCell.
+	if st := u.dev.Login("alice", shapetest.Mint(t, u.brokerDir, "127.0.0.1:8443", "leaf-01")); st != wire.AuthenStatusPass {
 		t.Fatalf("a login after the package was removed and installed again: status %d", st)
 	}
 }

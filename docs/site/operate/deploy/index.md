@@ -10,9 +10,9 @@ one your team already operates.
 
 | Deployment | You get | Guide |
 |---|---|---|
-| systemd | the `port49-server` package (`.deb` or `.rpm`) with two units | [Install with systemd](../systemd/install.md) |
-| Containers | `port49d`, `port49-broker` and a three-member etcd under Compose | [Install with containers](../containers/install.md) |
-| Helm | two StatefulSets and a PVC per replica | [Install with Helm](../helm/install.md) |
+| systemd | the `port49-server` package (`.deb` or `.rpm`) with a unit for each, and one for the optional `port49-inventory` | [Install with systemd](../systemd/install.md) |
+| Containers | `port49d`, `port49-broker` and a three-member etcd under Compose, and a second Compose file for the optional `port49-inventory` | [Install with containers](../containers/install.md) |
+| Helm | two StatefulSets and a PVC per replica, and a third StatefulSet for the optional `port49-inventory` | [Install with Helm](../helm/install.md) |
 
 ## The parts
 
@@ -22,11 +22,13 @@ one your team already operates.
 | Broker | `port49-broker`, HTTPS on 8443 |
 | `port49d` | the TACACS+ server, on 49 and optionally TLS on 300 |
 | etcd | three members, port49's own |
+| `port49-inventory` | optional: [reads your devices from NetBox or Nautobot](../first-sync.md) |
 | Device | unmodified |
 
 ## Before you start
 
-- The device's source address reaches `port49d` unrewritten. On Kubernetes that means
+- The device's source address reaches `port49d` unrewritten. With containers, a published port can change
+  it for a device on the same Docker host. On Kubernetes it means
   `externalTrafficPolicy: Local` on the `LoadBalancer` Service
   ([requirements](../../reference/requirements.md#device-source-address)).
 - etcd has three members, at or above the version floor, on a disk that keeps up

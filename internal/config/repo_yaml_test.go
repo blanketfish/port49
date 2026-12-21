@@ -2,10 +2,12 @@ package config
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
 
 // TestCheckedInYAMLLoadsUnderStrictMode guards the configuration files this
@@ -25,8 +27,13 @@ func TestCheckedInYAMLLoadsUnderStrictMode(t *testing.T) {
 	t.Cleanup(func() { os.Chdir(wd) })
 	t.Setenv("PORT49_LAB_KEY", "labkey")
 	t.Setenv("PORT49_LAB_ENC_KEY", strings.Repeat("k", 32))
-	if _, err := Load("tests/lab/port49d-lab.yaml"); err != nil {
+	cfg, err := Load("tests/lab/port49d-lab.yaml")
+	if err != nil {
 		t.Fatalf("tests/lab/port49d-lab.yaml: %v", err)
+	}
+	// A lab test that looks for one of these names in the log needs it listed.
+	if got := cfg.DecisionLog.LocalUsernames; !slices.Equal(got, labcreds.Usernames) {
+		t.Errorf("tests/lab/port49d-lab.yaml: decision_log.local_usernames is %q, want labcreds.Usernames %q", got, labcreds.Usernames)
 	}
 	for _, p := range []string{
 		"tests/lab/inventory-lab.yaml",

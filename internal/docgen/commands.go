@@ -57,7 +57,7 @@ type binary struct {
 
 func binaries() []binary {
 	return []binary{
-		{Name: "port49", Docs: "cmd/port49/commands.go", FlagDirs: []string{"cmd/port49"}, Names: portCommandNames,
+		{Name: "port49", Docs: "cmd/port49/commands.go", FlagDirs: []string{"cmd/port49", "internal/synccmd"}, Names: portCommandNames,
 			Intro: "The operator's client. `port49 login` starts the agent that holds your session; the commands that mint, " +
 				"revoke or ask about you go through it. The policy and inventory commands read files and need no broker. " +
 				"A server's own commands are port49d's and port49-broker's."},
@@ -76,10 +76,10 @@ func binaries() []binary {
 				return tableCommandNames(root, "internal/port49d/brokerd.go", "brokerSubcommands", "port49-broker")
 			},
 			Intro: "The broker, as a program of its own that keeps its records in etcd. With no command it runs the broker."},
-		{Name: "port49-inventory", Docs: "cmd/port49-inventory/commands.go", FlagDirs: []string{"cmd/port49-inventory", "internal/healthcheck"},
+		{Name: "port49-inventory", Docs: "cmd/port49-inventory/commands.go", FlagDirs: []string{"cmd/port49-inventory", "internal/healthcheck", "internal/synccmd"},
 			PackageFlags: true,
 			Names: func(string) ([]string, error) {
-				return []string{"port49-inventory", "port49-inventory healthcheck"}, nil
+				return []string{"port49-inventory", "port49-inventory check-config", "port49-inventory healthcheck", "port49-inventory sync"}, nil
 			},
 			Intro: "The inventory service, an optional program that collects your devices from several sources for every port49d. " +
 				"With no command it runs the service."},

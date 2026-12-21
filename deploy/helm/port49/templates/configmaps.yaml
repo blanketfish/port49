@@ -22,7 +22,7 @@ encryption:
 {{- define "port49.port49dConfig" -}}
 listen: ":49"
 metrics_listen: ":9049"
-inventory_file: /etc/port49/config/inventory.yaml
+{{ include "port49.inventorySource" (dict "root" . "stateDir" "") }}
 policy: {file: /etc/port49/config/policy.yaml, watch_interval: 5s}
 {{ include "port49.encryption" . }}
 key_secret_refs: {file_dir: /run/port49/keys}
@@ -47,7 +47,8 @@ stores:
 
 {{- define "port49.brokerConfig" -}}
 metrics_listen: ":9050"
-inventory_file: /etc/port49/config/inventory.yaml
+{{- /* beside broker.state_dir: the initContainers make and repair both */}}
+{{ include "port49.inventorySource" (dict "root" . "stateDir" "/var/lib/port49-broker/inventory") }}
 {{ include "port49.encryption" . }}
 broker:
   listen: ":8443"
@@ -82,16 +83,39 @@ stores:
       broker: {cert_file: /etc/port49/etcd/tls.crt, key_file: /etc/port49/etcd/tls.key}
 {{- end }}
 
+{{- define "port49.inventoryConfig" -}}
+{{- $s := include "port49.inventoryValues" . | fromYaml -}}
+listen: ":8443"
+metrics_listen: ":9051"
+tls_cert_file: /etc/port49/inventory-tls/tls.crt
+tls_key_file: /etc/port49/inventory-tls/tls.key
+client_ca_file: /etc/port49/etcd-ca/ca.crt
+signing_key_file: /etc/port49/inventory/signing.key
+{{- if $s.backupSigningPublicKey }}
+verify_key_files: [/etc/port49-inventory/inventory-signing-backup.pub]
+{{- end }}
+policy_file: /etc/port49-inventory/policy.yaml
+state_dir: /var/lib/port49-inventory/state
+sync: {{ $s.sync | toJson }}
+{{- end }}
+
 {{/*
-Each config file as it is written. The pods' checksum/config is of this file alone: a process reads it
-only when it starts, while it reads the policy and the inventory again by itself. A restart would take
+Each config file as it is written. The pods' checksum/config is of this file and the inventory's public
+key: a process reads them only when it starts, while it reads the policy and the inventory again by itself. A restart would take
 those two without the check against the ones in force (spec decision 54 ruling 9).
 */}}
 {{- define "port49.port49dYaml" -}}
-{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d) -}}
+{{- $c := mustMergeOverwrite (fromYaml (include "port49.port49dConfig" .)) .Values.config.port49d -}}
+{{- include "port49.inventoryOneSource" (dict "name" "port49d" "config" $c) -}}
+{{- toYaml $c -}}
 {{- end }}
 {{- define "port49.brokerYaml" -}}
-{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker) -}}
+{{- $c := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker -}}
+{{- include "port49.inventoryOneSource" (dict "name" "broker" "config" $c) -}}
+{{- toYaml $c -}}
+{{- end }}
+{{- define "port49.inventoryYaml" -}}
+{{- toYaml (mustMergeOverwrite (fromYaml (include "port49.inventoryConfig" .)) (index .Values.config "inventory" | default dict)) -}}
 {{- end }}
 apiVersion: v1
 kind: ConfigMap
@@ -104,6 +128,9 @@ data:
     {{- include "port49.port49dYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
   inventory.yaml: {{ .Values.inventory | toJson }}
+  {{- with include "port49.inventoryKey" . }}
+  {{- . | nindent 2 }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -116,3 +143,22 @@ data:
     {{- include "port49.brokerYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
   inventory.yaml: {{ .Values.inventory | toJson }}
+  {{- with include "port49.inventoryKey" . }}
+  {{- . | nindent 2 }}
+  {{- end }}
+{{- if (include "port49.inventoryValues" . | fromYaml).sync }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-inventory
+  labels:
+    {{- include "port49.labels" (dict "root" . "component" "inventory") | nindent 4 }}
+data:
+  port49-inventory.yaml: |
+    {{- include "port49.inventoryYaml" . | nindent 4 }}
+  policy.yaml: {{ .Values.policy | toJson }}
+  {{- with (include "port49.inventoryValues" . | fromYaml).backupSigningPublicKey }}
+  inventory-signing-backup.pub: {{ . | toJson }}
+  {{- end }}
+{{- end }}

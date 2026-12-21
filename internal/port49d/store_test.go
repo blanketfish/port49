@@ -504,7 +504,7 @@ func TestOpenStoresSharesOneSayer(t *testing.T) {
 	defer cancel()
 	var out syncBuffer
 	sts, err := openStores(ctx, cfg, keys, metrics.New(prometheus.NewRegistry()), &out, newReadiness(), false,
-		func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache())
+		func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache(), &writeState{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,7 +570,7 @@ func TestTheSplitDaemonsStartTakesNoHoldAndWritesNoMeta(t *testing.T) {
 	marks := store.NewMarks()
 	var out syncBuffer
 	sts, err := openStores(ctx, cfg, keys, m, &out, newReadiness(), false, func(error) {}, crypt.NewLedger(),
-		newKeyAlarm(), marks, testDirectoryCache())
+		newKeyAlarm(), marks, testDirectoryCache(), &writeState{})
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
@@ -611,7 +611,7 @@ func TestARefusedLedgerRecordReadNamesStoreRoles(t *testing.T) {
 	}
 	var out syncBuffer
 	_, err = openStores(context.Background(), cfg, keys, metrics.New(prometheus.NewRegistry()), &out, newReadiness(),
-		false, func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache())
+		false, func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache(), &writeState{})
 	var fault *storeFault
 	if !errors.As(err, &fault) || !errors.Is(err, etcdstore.ErrMissingGrant) ||
 		!strings.Contains(err.Error(), "etcdctl role grant-permission port49_daemon read --prefix=true /port49/v1/lw/ ") {
@@ -639,7 +639,7 @@ func TestARefusedWitnessReadNamesStoreRoles(t *testing.T) {
 	}
 	var out syncBuffer
 	_, err = openStores(context.Background(), cfg, keys, metrics.New(prometheus.NewRegistry()), &out,
-		newReadiness(), false, func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache())
+		newReadiness(), false, func(error) {}, crypt.NewLedger(), newKeyAlarm(), store.NewMarks(), testDirectoryCache(), &writeState{})
 	var fault *storeFault
 	if !errors.As(err, &fault) || !errors.Is(err, etcdstore.ErrMissingGrant) ||
 		!strings.Contains(err.Error(), "etcdctl role grant-permission port49_daemon read /port49/v1/meta/witness ") {
@@ -670,7 +670,7 @@ func TestOpenStoresFencesEachLayerUnderItsGuard(t *testing.T) {
 	defer cancel()
 	m := metrics.New(prometheus.NewRegistry())
 	sts, err := openStores(ctx, cfg, keys, m, io.Discard, newReadiness(), false, func(error) {}, crypt.NewLedger(),
-		newKeyAlarm(), store.NewMarks(), testDirectoryCache())
+		newKeyAlarm(), store.NewMarks(), testDirectoryCache(), &writeState{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -738,7 +738,7 @@ func TestARaisedAlarmIsGaugedWhileTheStoreIsAway(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		_, err := openStores(ctx, cfg, keys, m, &out, newReadiness(), true, func(error) {}, crypt.NewLedger(), alarm,
-			store.NewMarks(), testDirectoryCache())
+			store.NewMarks(), testDirectoryCache(), &writeState{})
 		done <- err
 	}()
 	waitCountWithin(t, &out, "not answering", 1, 10*time.Second)
@@ -773,7 +773,7 @@ func TestBothFeedsReadDownWhileTheStoreIsAway(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		_, err := openStores(ctx, cfg, keys, m, &out, newReadiness(), false, func(error) {}, crypt.NewLedger(),
-			newKeyAlarm(), store.NewMarks(), testDirectoryCache())
+			newKeyAlarm(), store.NewMarks(), testDirectoryCache(), &writeState{})
 		done <- err
 	}()
 	waitCountWithin(t, &out, "not answering", 1, 10*time.Second)

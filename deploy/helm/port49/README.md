@@ -4,6 +4,9 @@ The chart runs `port49d` and `port49-broker` as two StatefulSets, a PVC per repl
 supply.
 
 <!-- --8<-- [start:install] -->
+The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
+ready.
+
 Run the commands from the repository root. You need a cluster, `kubectl` and `helm`, and a namespace for
 the release (the examples use `port49`).
 
@@ -100,6 +103,15 @@ helm install port49 deploy/helm/port49 -n port49 \
   --set-file policy=policy.yaml --set-file inventory=inventory.yaml
 ```
 
+The chart pulls `ghcr.io/blanketfish/port49` at the chart's version. To check that the release workflow
+built that image (this needs the `gh` CLI, logged in), run:
+
+```sh
+gh attestation verify oci://ghcr.io/blanketfish/port49:<version> --repo blanketfish/port49
+```
+
+It prints `Verification succeeded`.
+
 Four values are required:
 
 1. `etcd.endpoints`: every member, at least three. The schema refuses fewer, a repeated or non-https
@@ -107,7 +119,9 @@ Four values are required:
 2. `keys.existingSecret`: mounted whole at `/run/port49/keys`, in port49d's pod only, mode 0440 under
    `fsGroup` (measured on kind: [L82](https://blanketfish.github.io/port49/latest/reference/lab-register/#l82)).
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
-4. `policy` and `inventory`, with `--set-file`. Without a policy port49d refuses to start.
+4. `policy` and `inventory`, with `--set-file`. Without a policy port49d refuses to start. If your devices are in NetBox or
+   Nautobot, leave `inventory` out and add the two flags from
+   [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead.
 
 The release namespace must enforce Pod Security `baseline`. The volume setup's root init container uses `CHOWN`,
 `FOWNER` and `FSETID` only, all in `baseline`'s list. A namespace enforcing `restricted` refuses it, so no pod is
@@ -142,6 +156,16 @@ Then pick the sign-in backend.
     and [The directory](https://blanketfish.github.io/port49/latest/admin/directory/) have the blocks and the
     Helm values.
 
+Name your devices' break-glass account, so that its logins are readable in the
+[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know).
+Put this in a values file and add it to the install with `-f`:
+
+```yaml
+config:
+  port49d:
+    decision_log: {local_usernames: [breakglass]}
+```
+
 To check, run:
 
 ```sh
@@ -151,7 +175,13 @@ curl -fsS 127.0.0.1:9049/readyz
 ```
 
 Every pod is `Ready` and `/readyz` prints `serving`. A schema refusal names the value at fault before
-anything is created.
+anything is created. Then run:
+
+```sh
+kubectl -n port49 logs <release>-port49d-0 | grep 'at or above the floor'
+```
+
+The line names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
 
 ## 5. The issuing CA
 
@@ -196,10 +226,17 @@ kubectl -n port49 wait --for=condition=complete job/port49-init-enrollments --ti
 The Job completes. A broker that is already running finds the new store within 30 seconds, and until then
 its sign-ins answer `enrollment_store_lost`.
 
+!!! warning "Run this once, by hand. Never as a Helm hook or an init container."
+    1. It refuses when a store already exists, so every run after the first would fail.
+    2. A lost store would be hidden. A hook that creates the store would make an empty one, and every
+       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
+       and you restore with `port49 directory import`.
+
 ## 7. Set up admin access
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503. Each admin
-needs a security key.
+Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused with a 503. Only the
+offline revoke still works, with the brokers scaled to 0: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) has
+the script. Each admin needs a security key, so do this before you need it.
 
 1. The broker's side is already done. The image carries Yubico's certificates, and the chart names them as
    the broker's `attestation_roots_file`. They are how the broker checks that an admin's key is a genuine
@@ -243,18 +280,60 @@ least 15, and refuses anything else.
 To check, run a TACACS+ login from a device. `port49d` logs the device's own address, and the decision log
 holds a `redeem` record with `verdict: permit`.
 
+## 9. Enable the backups
+
+The chart ships one backup CronJob, for the enrollment store, and an example for the etcd snapshot. Both
+are off until you turn them on, and both need a PVC of yours for the files.
+
+1. The etcd snapshot: adapt `examples/backup-cronjob.yaml` (its names, the PVC and the Secret with etcd's
+   root certificate) and apply it with `kubectl -n port49 apply -f`.
+2. Only for directory password sign-in, the enrollments export:
+
+    ```sh
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+      --set backup.enrollments.enabled=true --set backup.enrollments.claimName=<your PVC>
+    ```
+
+To check, run each once by hand and wait for it:
+
+```sh
+kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot
+kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
+kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export
+kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
+```
+
+Both Jobs complete. [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) says what else to keep, and
+[Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/) covers the volumes.
+
+## 10. First device and first login
+
+Add the device to `inventory.yaml` and upgrade the release with it, as in
+[Upgrade with Helm](https://blanketfish.github.io/port49/latest/operate/helm/upgrade/#5-change-the-policy-or-the-inventory). If your devices are in
+NetBox or Nautobot, do [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
+instead. Then log in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To
+check, run:
+
+```sh
+port49 ssh <device> -- show version
+```
+
+The command prints the device's output, and the decision log holds a `redeem` record with
+`verdict: permit`.
+
 ## Optional steps
 
 The details of each are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options)
 in the chart README.
 
-- Autoscaling: `autoscaling.enabled` renders an HPA.
-- Alerts and scraping: `prometheusRule.enabled: true`.
-- TACACS+ over TLS: `tlsListener.enabled`, with [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
+- Devices from NetBox or Nautobot: [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/), with `inventoryService`.
+- TACACS+ over TLS on port 300: `tlsListener.enabled`, with [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
+- Alerts and scraping: `prometheusRule.enabled: true`, with [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
 - Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
-- Backups: [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) and
-  [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/).
+- Secrets from Vault or another store: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
+- The volumes with Velero: [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/).
+- Autoscaling: `autoscaling.enabled` renders an HPA.
 - Issuer discovery: `issuerDiscovery.enabled` binds `system:unauthenticated` cluster-wide. Enable it in one
   release per cluster.
 <!-- --8<-- [end:install] -->
@@ -265,10 +344,14 @@ in the chart README.
   metrics adapter you provide. A scale-down leaves the removed pod's spool on its PVC, so drain it before
   deleting the PVC. Scaling down or deleting the release retains the PVCs.
 - **Alerts and scraping.** `prometheusRule.enabled: true` renders the alert rules and a `PodMonitor` per
-  workload that sets `job` to `port49d` and `port49-broker`. Both need the Prometheus Operator's CRDs, and
-  `prometheusRule.labels` must be the ones your Prometheus selects on. The metrics ports (9049 and 9050)
+  workload that sets `job` to `port49d`, `port49-broker` and, if it runs, `port49-inventory`. Both need the Prometheus Operator's CRDs, and
+  `prometheusRule.labels` must be the ones your Prometheus selects on. The metrics ports (9049, 9050 and 9051)
   listen on every pod address: admit only your Prometheus and the kubelet with a NetworkPolicy. The chart
   renders none.
+- **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
+  in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
+  has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
+  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes).
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -334,11 +417,22 @@ to your own list. To check, run:
 ```sh
 kubectl -n port49 rollout status statefulset/port49-port49d
 kubectl -n port49 rollout status statefulset/port49-broker
+kubectl -n port49 exec port49-port49d-0 -- port49d --version
 ```
 
-Both rollouts complete and every pod is `Ready`. A pod that refuses its config crash-loops and the rollout
-stops there; the pods not yet updated keep serving. `kubectl -n port49 logs --previous <pod>` shows the refusal, the
-line `check-config` would print.
+Both rollouts complete, every pod is `Ready`, and the version is the new one. A pod that refuses its config
+crash-loops and the rollout stops there; the pods not yet updated keep serving.
+`kubectl -n port49 logs --previous <pod>` shows the refusal, the line `check-config` would print. The chart
+has no step that runs `check-config` before the upgrade, so this stopped rollout is the check.
+
+With `inventoryService.sync` filled, the same upgrade restarts `port49-inventory` too. Check it:
+
+```sh
+kubectl -n port49 rollout status statefulset/port49-inventory
+kubectl -n port49 exec port49-inventory-0 -- port49-inventory --version
+```
+
+Logins go on while it restarts: port49d and the brokers keep the devices they have.
 
 ## 2. Re-run the roles Job when the release notes say so
 
@@ -394,6 +488,9 @@ with the one before, so it can lock out every device that the file leaves out.
 | You change | What happens |
 |---|---|
 | `policy`, `inventory` | No restart. port49d and the brokers read the file again. |
+| `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
+| `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
+| `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/). |
 | A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys). |
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
@@ -410,17 +507,35 @@ field or reference that is wrong, never a value.
 | You see | Look at | Cause and action |
 |---|---|---|
 | Pod `CrashLoopBackOff` | `kubectl logs --previous <pod>` | The config or a Secret is wrong; the log names the field or reference, never its value. |
+| A port49d pod crash-loops with `config: keys.k version 2 secret_ref file:...: lstat ...: no such file` | `kubectl logs --previous <pod>` | The device keys Secret is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys)), or take the policy line that names it out. |
 | Pod `ContainerCreating` for minutes | `kubectl describe pod <pod>` (the Events) | A named Secret or ConfigMap is missing: a kubelet event, never a port49 line. |
 | Pod `Pending` | `kubectl describe pod <pod>` | A named PVC is missing or unbound, or nothing can be scheduled. |
 | port49d refuses to start naming etcd and a version | `kubectl logs --previous <pod>` | A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked. |
+| A broker pod restarts once with `issuance: the store's issuing CA record kept changing under this start; start again` | `kubectl logs --previous <pod>` | Two brokers wrote the issuer record at once. Nothing to do: the pod starts again by itself. |
+| port49d is not Ready or restarts right after an install or a node restart, with a store refusal after `start_timeout` (30 s unless you set it) | `kubectl logs --previous <pod>` | etcd was unreachable at the start. The pod starts again by itself; bring etcd up. |
 | Not Ready, running | `curl :9049/readyz` through a port-forward | Not serving yet: the body says why (`starting`, `waiting for the store`, `draining`). It does not name the store; `port49d store-status` does. |
 | A broker pod crash-loops with `broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...` or `... read-only file system; ...` | `kubectl logs --previous <pod>` | `no space left on device`: the volume is full. Grow `broker.state.size` if the storage class allows expansion, or free space. `read-only file system`: the volume or its mount is read-only; use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with `Init:Error` (see that row). |
+| `<release>-inventory-0` is not Ready | `kubectl logs <release>-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
+| port49-inventory says it can't open its saved inventory | `kubectl logs <release>-inventory-0` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start). Logins go on. |
 | Admin call 503 | the broker log | The roots file is missing or unreadable. With `broker.attestationRootsConfigMap` set, check the ConfigMap holds `attestation-roots.pem`; unset, the image's file is used, so check the image is the release's. After you edit only the ConfigMap's contents, restart the brokers (`kubectl rollout restart statefulset/<release>-broker`); naming a different ConfigMap changes the config, so `helm upgrade` restarts them. |
 | No pod is ever created; the StatefulSet's events say `violates PodSecurity` | `kubectl -n <ns> describe statefulset <name>` | The namespace enforces `restricted`. The data-dir init runs as root (it makes the volume's root 3770 and the data directory 0700), so the namespace must be `baseline`: `kubectl label --overwrite ns <ns> pod-security.kubernetes.io/enforce=baseline`. |
 | Pod `Init:Error` or `Init:CrashLoopBackOff` | `kubectl logs <pod> -c data-dir` and `-c data-dir-owner` (`describe` shows only the exit code) | `data-dir-owner` naming a path: a file in the data directory belongs to another uid; run the `chown -R 65532:65532 ...` it prints. Naming a directory that may be mode 0000: `chmod u+rwx` it as root on the volume, then restart. `data-dir` saying the data directory is a symlink: someone replaced it; inspect and remove the link. Otherwise the root init failed and its log names the command: usually a PVC that refuses chown, or a namespace policy that drops its capabilities. |
 | Brokers disagree on the CA, or one refuses to start on it | the broker's `issuing as` log line; `copy-issuer.sh` output | Copy from a broker that holds the CA the store records, onto one that holds none: `copy-issuer.sh <ns> <release> --from <ordinal> --to <ordinal>`. It never overwrites a CA: onto a broker that holds a different one, including one behind a promotion after a rotation, it refuses and names both, and you copy by hand (below). Never `init-issuer` again, and not `forget-issuer`. |
 | A backup Job failed | `kubectl logs job/<name> -c stale-check` | A `.new` file is left from a run that did not finish; the log names it. Neither backup image has a shell: remove it from a throwaway alpine pod that mounts the backups PVC (`kubectl run`, `rm /backup/<name>.new`), and the next run proceeds. |
 | `kubectl get externalsecret` shows `SecretSyncedError` | `kubectl describe externalsecret <name>` | The external secrets operator cannot reach its store or a remote key. The Secret keeps its last data, so a new key version never appears and port49d names the missing `secret_ref`. |
+
+## When an admin command is refused
+
+| You see | Cause | Fix |
+|---|---|---|
+| `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
+| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | the key may be a maker the image's Yubico file does not cover. Put a file with Yubico's certificates plus the missing one in a ConfigMap as `attestation-roots.pem`, name it with `broker.attestationRootsConfigMap` and run `helm upgrade` |
+| `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable | the "Admin call 503" row above |
+| `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
+| `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
+| `503 store_unavailable` | The store is down | `scripts/revoke-offline.sh` once the store is back but the brokers are not: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) |
+
+A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual.
 
 ## A broker refused "behind a promotion"
 

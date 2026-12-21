@@ -46,7 +46,8 @@ needs to check the key itself.
 
         After you change that line, run `sudo systemctl restart port49-broker`: a reload reads only the path the
         broker started with. After you change the contents of the file at that path, or put the file there when it
-        was missing, `sudo systemctl reload port49-broker` is enough.
+        was missing, `sudo systemctl reload port49-broker` is enough. A file the broker cannot use keeps the old
+        roots in force and logs one line saying so.
 
     === "Containers"
 
@@ -70,7 +71,8 @@ needs to check the key itself.
         `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the
         image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
         `helm upgrade` restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
-        `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
+        `kubectl -n <namespace> rollout restart statefulset/<release>-broker`. A broker that starts with a file it
+        cannot use answers every admin call with a 503: see [Troubleshoot Helm](../operate/helm/troubleshoot.md).
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 

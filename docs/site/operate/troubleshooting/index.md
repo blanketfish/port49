@@ -85,9 +85,11 @@ These three answer most first questions.
 
 | What you find | Cause | Fix |
 |---|---|---|
-| `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused and use their local login. | Start port49d. Use break-glass meanwhile. |
+| `/readyz` does not answer | port49d is down or unreachable. Devices find TCP 49 refused, or get no answer and [wait before each login and command](../../admin/devices/index.md#no-answer), up to 80 seconds for a login on IOS XE, and use their local login. | Start port49d. Use break-glass meanwhile. |
 | `/readyz` says `waiting for the store` | The store is failing. port49d answers a token login `ERROR` `store_unavailable` and every command `FAIL` `store_unavailable`, then closes its listeners after 5.5 seconds (the default), and devices use their local login. | Fix the store: [when the session store is down](../stores.md#when-the-session-store-is-the-one-that-is-down). |
-| Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. |
+| `/readyz` says etcd `is full`, `reports corruption`, `refuses port49d's writes` or `does not finish port49d's writes` | etcd answers reads and takes no writes. port49d has closed its listeners, and devices use their local login. | Do what the line says: [when etcd takes no writes](../stores.md#etcd-takes-no-writes). |
+| Logins with a held token work; `port49 token` fails | The broker is down. No new token can be minted. Open sessions continue. | Start the broker. If that takes long and nobody holds a token, see [Nobody can get a token](#nobody-can-get-a-token). |
+| `port49 token` fails because the identity provider or the directory is down, so nobody can sign in | No new token can be minted. Held tokens still work. | Restore the provider or the directory. If that takes long and nobody holds a token, see [Nobody can get a token](#nobody-can-get-a-token). |
 | `port49_redemption_restore_unjudged` is firing | port49d cannot read `meta/witness` after a restore, so it refuses every token login until a read answers. | See [the session store was restored](#the-session-store-was-restored-from-a-snapshot). |
 
 The [failure matrix](failure-matrix.md#at-3am) says what each device does in each case.
@@ -152,21 +154,41 @@ The person's answer does not carry these two fields. They see only that port49 c
 
 ### Device break-glass does not work {#break-glass-does-not-work}
 
-**You see:** a device refuses a local account while port49 is failing. This is the device's own
+**You see:** a device refuses a local account. This is the device's own
 [break-glass](../../concepts/index.md#glossary) login. The offline revoke is a different thing, in
 [Revoking access](../../admin/revocation.md).
 
+Break-glass is for when port49 can't answer, so a refusal while port49 works is
+[what port49 intends](../../admin/devices/index.md#break-glass).
+
+**The commonest case is a healthy port49d.** It answers a password it does not know with `FAIL`, and most
+platforms treat that as final. Break-glass is refused there until port49d stops listening or the device is out of
+the inventory. First see which case you are in.
+
 **Check:**
 
-1. Run `curl <port49d-host>:9049/readyz`. If it says `waiting for the store`, port49d is answering `ERROR`.
-2. Find the device's platform in the table below.
+1. Run `curl <port49d-host>:9049/readyz`. If it answers 200, port49d is healthy: go to the first table. If it says
+   `waiting for the store`, port49d is answering `ERROR`: go to the second table. If it says that etcd is full,
+   reports corruption or takes no writes, port49d has closed its listeners: try break-glass again, and see
+   [when etcd takes no writes](../stores.md#etcd-takes-no-writes).
+2. Find the device's platform in the table.
 
-**Cause and fix:**
+**While port49d is healthy:**
+
+| Platform | What it does | To reach break-glass |
+|---|---|---|
+| IOS XE, NX-OS, EOS | A `FAIL` never falls through to the local account ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory ([L96](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). On EOS, and on IOS XE if you turned the console's own lists on, the console takes break-glass ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As its file ships, the IOS XE console refuses break-glass while port49d answers ([The console](../../admin/devices/cisco-ios-xe.md#the-console)). The NX-OS console refuses it too while port49d is healthy ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md)). | [Stop every port49d in its server list, or take the device out of the inventory](#no-token-way-in). |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | [Stop every port49d in its server list](#no-token-way-in). |
+| SR Linux | With `exit-on-reject true` it is refused while port49 is up ([L76](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)). | [Stop every port49d in its server list](#no-token-way-in). |
+| Junos | With `authentication-order tacplus` alone, which is what the shipped file sets, a `FAIL` is final and break-glass is refused. With `[ tacplus password ]` the device accepts the local password after the `FAIL` ([vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vsrx.md), [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vjunos-router.md)). | With `tacplus` alone, [stop every port49d in its server list](#no-token-way-in). |
+
+**When port49d answers `ERROR`, or just came back or failed over:**
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
 | IOS XE, Junos with `authentication-order tacplus` alone | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
 | IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) until port49d stops listening, whether port49d is healthy or answers `ERROR`. | Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds. |
+| NX-OS | With port49d healthy, break-glass is refused over SSH and [on the console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console). On an `ERROR` the console works; over SSH the login works but every command is refused. | Store down: use the console. Otherwise stop every port49d the switch uses. |
 | IOS XE, IOS XR, just after port49d came back or failed over | The device answers locally for a while and sends port49 nothing. Break-glass works; a token login is refused. | Wait for the window to end (about a minute or less). |
 | Others | See the [failure matrix](failure-matrix.md) and the [device page](../../admin/devices/index.md). | |
 
@@ -174,8 +196,9 @@ The person's answer does not carry these two fields. They see only that port49 c
     While IOS XR answers locally, it accepts any local account's password, including one port49 denies. Keep
     only break-glass accounts local on XR.
 
-Keep a console or second path for IOS XE. On IOS XR the console
-[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, so know
+On IOS XE the console refuses break-glass while port49d answers, as its file ships, and takes it at level 15 once
+port49d is stopped ([The console](../../admin/devices/cisco-ios-xe.md#the-console)). On IOS XR the console
+[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, and so does the [NX-OS console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console) while port49d is healthy, so know
 how to stop every port49d in its server list. Test break-glass on each platform before you need it.
 
 **Don't:**
@@ -194,6 +217,99 @@ how to stop every port49d in its server list. Test break-glass on each platform 
       window after port49d returns from a stop.
     - Every cell is in
       [`deploy/device-aaa/README.md`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md).
+
+### Nobody can get a token {#nobody-can-get-a-token}
+
+**You see:** the broker, the directory or the identity provider is down, and nobody holds a valid token. port49d is
+healthy. A typed break-glass password is no token, so port49d answers `FAIL`, and the device refuses the local
+account too (see the table above for your platform).
+
+**Fix first:** bring the broker, the directory or the provider back. Held tokens keep working meanwhile. Open
+sessions run on, but port49d denies their commands with `context_stale` once the broker has not re-checked them for
+`session.staleness_ceiling` (4 hours by default). The time counts from each session's last re-check, so some
+sessions stop sooner than others.
+
+#### To get in with break-glass {#no-token-way-in}
+
+If that takes too long, use the first of these that your platform allows. They are in order of what they cost.
+
+1. **The console, only where you turned the console lines on: EOS, or IOS XE.** Break-glass works there while port49d
+   runs, and no other device loses anything ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As their files ship, IOS XE, XR and NX-OS do not allow it: their consoles refuse break-glass while
+   port49d is healthy.
+2. **Take the device out of the inventory** on every port49d it uses. It is measured on IOS XE, EOS and NX-OS
+   ([IOS XE and EOS](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_nxos.md)); on
+   other platforms it is not measured, so try it. If the inventory is synced from NetBox or Nautobot, change it
+   there, or the next sync puts the device back. Wait for `inventory reloaded` in each port49d's log, then log in
+   with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
+   limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
+   port49d never accepts an empty inventory, so a fleet of one device needs step 3.
+3. **Stop every port49d in that device's server list**, and log in with break-glass. If every port49d host in the list is down and
+   gives no answer at all, break-glass works too, but [each login and command waits](../../admin/devices/index.md#no-answer): on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Helm):
+
+    === "systemd"
+
+        ```sh
+        sudo systemctl stop port49d
+        ```
+
+    === "Containers"
+
+        ```sh
+        docker compose stop port49d
+        ```
+
+    === "Helm"
+
+        `<release>` is your Helm release name and `port49` the namespace of the chart. Do this in every cluster
+        the device's server list uses.
+
+        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. The
+        commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
+        (the part on a GitOps controller); they are the controllers' documented ones and are not measured here.
+
+        Then write down how many replicas run, so that you can put them back, and stop them:
+
+        ```sh
+        kubectl -n port49 get statefulset/<release>-port49d -o jsonpath='{.spec.replicas}{"\n"}'
+        kubectl -n port49 scale statefulset/<release>-port49d --replicas=0
+        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=<release>,app.kubernetes.io/component=port49d --timeout=3m
+        ```
+
+        port49d still answers for about 15 seconds after the scale (`port49d.preStopSeconds`) and refuses
+        break-glass meanwhile: log in only when the third command has returned.
+
+        To start them again, with the number you wrote down in place of `<replicas>`:
+
+        ```sh
+        kubectl -n port49 scale statefulset/<release>-port49d --replicas=<replicas>
+        kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m
+        ```
+
+        With `autoscaling.enabled`, the HorizontalPodAutoscaler `<release>-port49d` stops adjusting a
+        target set to 0 until you set it above 0 again ([Kubernetes](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)),
+        so it does not start the pods again. The chart's PodDisruptionBudget limits evictions; a scale to 0 is
+        not one.
+
+        Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
+        in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR. With no answer,
+        [each login and command waits](../../admin/devices/index.md#no-answer), up to 80 seconds for a login on IOS XE.
+        SR Linux is not measured for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler. Behind your own load balancer it is not measured.
+
+Then do what you came for, and put things back. Start port49d again (`sudo systemctl start port49d`,
+`docker compose start port49d`, or the second block of the Helm tab, and then turn the GitOps sync on again as the Velero steps' step 11 says), or put the device back in the inventory and lower the 10% limit again if you
+raised it. After
+port49d starts again, IOS XE and XR refuse token logins for up to about a minute with nothing sent to port49
+([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md)). That is the device's window, not a new fault.
+
+**What it costs:** step 3 reaches every device that uses those port49d, not only the one you want. While they are
+stopped, people with a valid token cannot log in on any of those devices, and commands in open sessions are decided
+as each platform does when port49 is gone: IOS XE refuses them, EOS and NX-OS decide them locally, so a command
+port49 would deny is then allowed ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md),
+[EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md),
+[NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md)). Step 2 costs only
+that device.
+
+**Don't:** stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
 ### A session ended early {#my-session-ended-early}
 
@@ -300,12 +416,12 @@ Every alert's `runbook_url` opens its own section of the [alerts reference](../.
     | Connections | [port49_global_cap_shedding](../../reference/alerts.md#port49_global_cap_shedding) | [port49_connections_near_cap](../../reference/alerts.md#port49_connections_near_cap), [port49_unadmitted_source](../../reference/alerts.md#port49_unadmitted_source) |
     | Keys and the issuing CA | [port49_issuing_ca_missing](../../reference/alerts.md#port49_issuing_ca_missing), [port49_key_retirement_within_1d](../../reference/alerts.md#port49_key_retirement_within_1d) | [port49_key_secret_files_changed](../../reference/alerts.md#port49_key_secret_files_changed), [port49_issuing_ca_expiring](../../reference/alerts.md#port49_issuing_ca_expiring), [port49_key_retirement_within_7d](../../reference/alerts.md#port49_key_retirement_within_7d) |
     | Policy, mint and admin calls | [port49_admin_touch_refused](../../reference/alerts.md#port49_admin_touch_refused), [port49_per_login_mfa_refused](../../reference/alerts.md#port49_per_login_mfa_refused) | [port49_policy_fail_closed_compositions](../../reference/alerts.md#port49_policy_fail_closed_compositions), [port49_policy_file_refused](../../reference/alerts.md#port49_policy_file_refused), [port49_policy_refresh_pending](../../reference/alerts.md#port49_policy_refresh_pending), [port49_policy_bundle_mismatch](../../reference/alerts.md#port49_policy_bundle_mismatch), [port49_broker_mint_gate_closed](../../reference/alerts.md#port49_broker_mint_gate_closed), [port49_devices_generic_platform](../../reference/alerts.md#port49_devices_generic_platform), [port49_context_refreshes_failed](../../reference/alerts.md#port49_context_refreshes_failed) |
-    | Stores | [port49_store_directory_unreachable](../../reference/alerts.md#port49_store_directory_unreachable), [port49_store_marks_feed_down](../../reference/alerts.md#port49_store_marks_feed_down), [port49_store_calls_refused](../../reference/alerts.md#port49_store_calls_refused), [port49_crypt_store_key_unknown](../../reference/alerts.md#port49_crypt_store_key_unknown), [port49_store_health_failures_close](../../reference/alerts.md#port49_store_health_failures_close) | [port49_store_directory_stale](../../reference/alerts.md#port49_store_directory_stale), [port49_store_logouts_pending](../../reference/alerts.md#port49_store_logouts_pending), [port49_store_feed_down](../../reference/alerts.md#port49_store_feed_down), [port49_store_feed_legs_colocated](../../reference/alerts.md#port49_store_feed_legs_colocated), [port49_store_circuit_open](../../reference/alerts.md#port49_store_circuit_open), [port49_contexts_reindexed](../../reference/alerts.md#port49_contexts_reindexed), [port49_contexts_reindex_failures](../../reference/alerts.md#port49_contexts_reindex_failures), [port49_store_keyspace_unheld](../../reference/alerts.md#port49_store_keyspace_unheld), [port49_store_client_cert_expiring](../../reference/alerts.md#port49_store_client_cert_expiring), [port49_crypt_context_open_failures](../../reference/alerts.md#port49_crypt_context_open_failures), [port49_crypt_token_open_failures](../../reference/alerts.md#port49_crypt_token_open_failures), [port49_directory_pins_unopenable](../../reference/alerts.md#port49_directory_pins_unopenable), [port49_store_feed_rescans](../../reference/alerts.md#port49_store_feed_rescans), [port49_ledger_pending](../../reference/alerts.md#port49_ledger_pending), [port49_ledger_behind](../../reference/alerts.md#port49_ledger_behind), [port49_store_health_check_failing](../../reference/alerts.md#port49_store_health_check_failing), [port49_context_cache_stale](../../reference/alerts.md#port49_context_cache_stale) |
+    | Stores | [port49_store_directory_unreachable](../../reference/alerts.md#port49_store_directory_unreachable), [port49_store_marks_feed_down](../../reference/alerts.md#port49_store_marks_feed_down), [port49_store_calls_refused](../../reference/alerts.md#port49_store_calls_refused), [port49_crypt_store_key_unknown](../../reference/alerts.md#port49_crypt_store_key_unknown), [port49_store_health_failures_close](../../reference/alerts.md#port49_store_health_failures_close), [port49_store_refuses_writes](../../reference/alerts.md#port49_store_refuses_writes) | [port49_store_directory_stale](../../reference/alerts.md#port49_store_directory_stale), [port49_store_logouts_pending](../../reference/alerts.md#port49_store_logouts_pending), [port49_store_feed_down](../../reference/alerts.md#port49_store_feed_down), [port49_store_feed_legs_colocated](../../reference/alerts.md#port49_store_feed_legs_colocated), [port49_store_circuit_open](../../reference/alerts.md#port49_store_circuit_open), [port49_contexts_reindexed](../../reference/alerts.md#port49_contexts_reindexed), [port49_contexts_reindex_failures](../../reference/alerts.md#port49_contexts_reindex_failures), [port49_store_keyspace_unheld](../../reference/alerts.md#port49_store_keyspace_unheld), [port49_store_client_cert_expiring](../../reference/alerts.md#port49_store_client_cert_expiring), [port49_crypt_context_open_failures](../../reference/alerts.md#port49_crypt_context_open_failures), [port49_crypt_token_open_failures](../../reference/alerts.md#port49_crypt_token_open_failures), [port49_directory_pins_unopenable](../../reference/alerts.md#port49_directory_pins_unopenable), [port49_store_feed_rescans](../../reference/alerts.md#port49_store_feed_rescans), [port49_ledger_pending](../../reference/alerts.md#port49_ledger_pending), [port49_ledger_behind](../../reference/alerts.md#port49_ledger_behind), [port49_store_health_check_failing](../../reference/alerts.md#port49_store_health_check_failing), [port49_context_cache_stale](../../reference/alerts.md#port49_context_cache_stale) |
     | TLS (RFC 9887) | [port49_tls_server_certificate_expired](../../reference/alerts.md#port49_tls_server_certificate_expired) | [port49_tls_handshake_failures](../../reference/alerts.md#port49_tls_handshake_failures), [port49_tls_device_certificate_renewal_late](../../reference/alerts.md#port49_tls_device_certificate_renewal_late), [port49_tls_server_certificate_renewal_late](../../reference/alerts.md#port49_tls_server_certificate_renewal_late), [port49_tls_cert_status_unavailable](../../reference/alerts.md#port49_tls_cert_status_unavailable), [port49_crl_next_update_passed](../../reference/alerts.md#port49_crl_next_update_passed), [port49_inventory_transport_changed](../../reference/alerts.md#port49_inventory_transport_changed) |
     | Identity providers and restores | [port49_redemption_restore_unjudged](../../reference/alerts.md#port49_redemption_restore_unjudged) | [port49_store_restore_detected](../../reference/alerts.md#port49_store_restore_detected), [port49_oidc_keys_stale](../../reference/alerts.md#port49_oidc_keys_stale), [port49_oidc_logouts_failing](../../reference/alerts.md#port49_oidc_logouts_failing), [port49_oidc_tokens_unavailable](../../reference/alerts.md#port49_oidc_tokens_unavailable), [port49_workload_certificates_renewal_late](../../reference/alerts.md#port49_workload_certificates_renewal_late) |
     | Directory and password sign-in | [port49_directory_refresh_half_ceiling](../../reference/alerts.md#port49_directory_refresh_half_ceiling), [port49_directory_enrollment_store_lost](../../reference/alerts.md#port49_directory_enrollment_store_lost), [port49_sign_ins_enrollment_store_lost](../../reference/alerts.md#port49_sign_ins_enrollment_store_lost) | [port49_directory_refresh_stale](../../reference/alerts.md#port49_directory_refresh_stale), [port49_directory_lookups_ambiguous](../../reference/alerts.md#port49_directory_lookups_ambiguous), [port49_directory_server_down](../../reference/alerts.md#port49_directory_server_down), [port49_directory_group_names_ambiguous](../../reference/alerts.md#port49_directory_group_names_ambiguous), [port49_sign_ins_throttled](../../reference/alerts.md#port49_sign_ins_throttled) |
     | Accounting and the decision log | [port49_accounting_spool_drops](../../reference/alerts.md#port49_accounting_spool_drops), [port49_decision_log_write_failures](../../reference/alerts.md#port49_decision_log_write_failures), [port49_accounting_foreign](../../reference/alerts.md#port49_accounting_foreign) | [port49_accounting_spool_disk_slow](../../reference/alerts.md#port49_accounting_spool_disk_slow) |
-    | Inventory | [port49_inventory_address_moved](../../reference/alerts.md#port49_inventory_address_moved) | [port49_inventory_sync_failing](../../reference/alerts.md#port49_inventory_sync_failing), [port49_inventory_sync_refused](../../reference/alerts.md#port49_inventory_sync_refused), [port49_inventory_changes_held](../../reference/alerts.md#port49_inventory_changes_held), [port49_inventory_bundle_refused](../../reference/alerts.md#port49_inventory_bundle_refused), [port49_inventory_file_refused](../../reference/alerts.md#port49_inventory_file_refused), [port49_inventory_mirror_behind](../../reference/alerts.md#port49_inventory_mirror_behind), [port49_inventory_persist_failed](../../reference/alerts.md#port49_inventory_persist_failed), [port49_inventory_snapshot_stale](../../reference/alerts.md#port49_inventory_snapshot_stale), [port49_inventory_policy_mismatch](../../reference/alerts.md#port49_inventory_policy_mismatch), [port49_inventory_privilege_changes](../../reference/alerts.md#port49_inventory_privilege_changes), [port49_inventory_served_device_lost](../../reference/alerts.md#port49_inventory_served_device_lost) |
+    | Inventory | [port49_inventory_address_moved](../../reference/alerts.md#port49_inventory_address_moved), [port49_inventory_held_address_claimed](../../reference/alerts.md#port49_inventory_held_address_claimed) | [port49_inventory_sync_failing](../../reference/alerts.md#port49_inventory_sync_failing), [port49_inventory_sync_refused](../../reference/alerts.md#port49_inventory_sync_refused), [port49_inventory_changes_held](../../reference/alerts.md#port49_inventory_changes_held), [port49_inventory_bundle_refused](../../reference/alerts.md#port49_inventory_bundle_refused), [port49_inventory_file_refused](../../reference/alerts.md#port49_inventory_file_refused), [port49_connection_changes_unconfirmed](../../reference/alerts.md#port49_connection_changes_unconfirmed), [port49_start_took_refused_file](../../reference/alerts.md#port49_start_took_refused_file), [port49_start_took_unchecked_inventory](../../reference/alerts.md#port49_start_took_unchecked_inventory), [port49_inventory_mirror_behind](../../reference/alerts.md#port49_inventory_mirror_behind), [port49_inventory_server_cert_expiring](../../reference/alerts.md#port49_inventory_server_cert_expiring), [port49_inventory_persist_failed](../../reference/alerts.md#port49_inventory_persist_failed), [port49_inventory_snapshot_stale](../../reference/alerts.md#port49_inventory_snapshot_stale), [port49_inventory_policy_mismatch](../../reference/alerts.md#port49_inventory_policy_mismatch), [port49_inventory_privilege_changes](../../reference/alerts.md#port49_inventory_privilege_changes), [port49_inventory_devices_hidden](../../reference/alerts.md#port49_inventory_devices_hidden), [port49_inventory_served_device_lost](../../reference/alerts.md#port49_inventory_served_device_lost) |
     | etcd | [etcd_no_leader](../../reference/alerts.md#etcd_no_leader) | [etcd_db_nearly_full](../../reference/alerts.md#etcd_db_nearly_full), [etcd_disk_slow](../../reference/alerts.md#etcd_disk_slow), [etcd_leader_changes](../../reference/alerts.md#etcd_leader_changes) |
 
 ## Log lines {#a-log-line-says}

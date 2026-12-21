@@ -79,7 +79,7 @@ func TestASourceThatUsesUpTheTimeIsReadLastTheNextTime(t *testing.T) {
 	if _, bad := rig.s.failing["b"]; bad || testutil.ToFloat64(rig.s.Metrics.SourceErrors.WithLabelValues("b")) != 0 {
 		t.Error("b wasn't asked, and counts as failed")
 	}
-	if !strings.HasSuffix(res.Reason, "source b was not read, because a used up sync_timeout (10ms). Run `port49 inventory sync` again: it reads b first") {
+	if !strings.HasSuffix(res.Reason, "source b was not read, because a used up sync_timeout (10ms). Run the sync again: it reads b first") {
 		t.Error(res.Reason)
 	}
 

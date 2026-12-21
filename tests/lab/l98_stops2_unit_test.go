@@ -365,29 +365,29 @@ func TestL98AfterUnintended(t *testing.T) {
 		{Label: "x, port49d up, console, break-glass", Result: "in", Level: 15},
 		{Label: "x, port49d stopped, break-glass over SSH, login", Result: "in", Level: 15},
 	}
-	if got := l98AfterUnintended(good, true); len(got) != 0 {
+	if got := l98AfterUnintended(good, true, false); len(got) != 0 {
 		t.Errorf("IOS XE, as intended: %v", got)
 	}
 	bad := slices.Clone(good)
 	bad[1] = l98Step{Label: bad[1].Label, Result: "in", Level: 15}
 	bad[3] = l98Step{Label: bad[3].Label, Result: "refused"}
-	got := l98AfterUnintended(bad, true)
+	got := l98AfterUnintended(bad, true, false)
 	if len(got) != 2 || !strings.Contains(got[0], "break-glass over SSH with port49d up was in at level 15, where refused was expected") || !strings.Contains(got[1], "break-glass over SSH with port49d stopped was refused, where in was expected") {
 		t.Errorf("%v", got)
 	}
 	// EOS: with port49d up the console refuses break-glass, which is intended there and not on IOS XE.
 	eos := slices.Clone(good)
 	eos[2] = l98Step{Label: "x, port49d up, console (before the SSH checks), break-glass", Result: "refused"}
-	if got := l98AfterUnintended(eos, false); len(got) != 0 {
+	if got := l98AfterUnintended(eos, false, false); len(got) != 0 {
 		t.Errorf("EOS, as intended: %v", got)
 	}
-	if got := l98AfterUnintended(eos, true); len(got) != 1 {
+	if got := l98AfterUnintended(eos, true, false); len(got) != 1 {
 		t.Errorf("IOS XE, console refused: %v", got)
 	}
 	// A check that was not measured is not a result.
 	nm := slices.Clone(good)
 	nm[1] = l98Step{Label: nm[1].Label, Result: "not measured", Seen: "in"}
-	if got := l98AfterUnintended(nm, true); len(got) != 0 {
+	if got := l98AfterUnintended(nm, true, false); len(got) != 0 {
 		t.Errorf("%v", got)
 	}
 }

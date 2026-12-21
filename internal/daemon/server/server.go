@@ -10,10 +10,12 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/netip"
-	"runtime/debug"
+	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -277,9 +279,24 @@ func Serve(ctx context.Context, ln net.Listener, d Deps) error {
 // something broke and nothing about where. closeConn ends the connection.
 func recoverConn(src netip.Addr, m *metrics.Metrics, closeConn func()) {
 	if r := recover(); r != nil {
-		log.Printf("conn %s: panic: %v\n%s", src, r, debug.Stack())
+		log.Printf("conn %s: panic: %v\n%s", src, r, frames())
 		m.ConnectionEvents.WithLabelValues("panic").Inc()
 		closeConn()
+	}
+}
+
+// frames is the calling goroutine's stack from the panic on. debug.Stack
+// would print each call's arguments, and the length of a password is one.
+func frames() string {
+	pcs := make([]uintptr, 64)
+	it := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)]) // without Callers, frames and recoverConn
+	var b strings.Builder
+	for {
+		f, more := it.Next()
+		fmt.Fprintf(&b, "%s\n\t%s:%d\n", f.Function, f.File, f.Line)
+		if !more {
+			return b.String()
+		}
 	}
 }
 
