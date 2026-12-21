@@ -71,6 +71,16 @@ file, never an edit.
         The file is `0:65532`, 0440, in the `port49d-keys` volume. The policy names it as
         `file:/run/port49/keys/tacacs_v2`.
 
+        Then save a copy with your other secrets. From `deploy/compose/`, with the stack running:
+
+        ```sh
+        (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
+        ```
+
+        `local/tacacs_v2.tar` is a tar archive of the one file, mode 0600, and nothing of it reaches the
+        terminal. git ignores `local/` in that directory and nowhere else. Move the archive to where you
+        keep your other secrets.
+
     === "Helm"
 
         The device keys Secret holds one entry per key version. Give each version its own name, such as `core_v1` and
