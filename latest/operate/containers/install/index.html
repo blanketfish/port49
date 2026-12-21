@@ -502,6 +502,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -949,10 +953,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#more" class="md-nav__link">
+  <a href="#optional-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        More
+        Optional steps
       
     </span>
   </a>
@@ -1211,6 +1215,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional: devices from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional: TACACS+ over TLS (RFC 9887)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1226,10 +1286,6 @@
   
     
     
-      
-        
-      
-        
       
         
       
@@ -1306,34 +1362,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../first-sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    First sync from NetBox or Nautobot
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../inventory-keys/" class="md-nav__link">
         
   
@@ -1370,34 +1398,6 @@
     
   
     Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tls/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    TLS (RFC 9887)
   
 
     
@@ -3900,10 +3900,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#more" class="md-nav__link">
+  <a href="#optional-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        More
+        Optional steps
       
     </span>
   </a>
@@ -4122,11 +4122,16 @@ port49<span class="w"> </span>revoke<span class="w"> </span>--lift<span class="w
 as a person (<a href="https://blanketfish.github.io/port49/latest/use/login/">Log in</a>). To check, run
 <code>port49 ssh &lt;device&gt; -- show version</code>. It prints the device's output, and the decision log holds a
 <code>redeem</code> record with <code>verdict: permit</code>.</p>
-<h2 id="more">More<a class="headerlink" href="#more" title="Permanent link">&para;</a></h2>
-<p><a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> covers each
-etcd data volume and <code>broker-state</code>. For several regions, see
-<a href="https://blanketfish.github.io/port49/latest/operate/stores/#several-regions">Stores</a>. Admin operations
-are on <a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a>.</p>
+<h2 id="optional-steps">Optional steps<a class="headerlink" href="#optional-steps" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Devices from NetBox or Nautobot: <a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a>.</li>
+<li>TACACS+ over TLS on port 300: <a href="https://blanketfish.github.io/port49/latest/operate/tls/">TLS</a>.</li>
+<li>Alerts and scraping: <a href="https://blanketfish.github.io/port49/latest/operate/monitoring/">Monitoring</a>.</li>
+<li>Several regions: <a href="https://blanketfish.github.io/port49/latest/operate/stores/#several-regions">Stores</a>.</li>
+<li>Backups: <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> covers each etcd data
+  volume and <code>broker-state</code>.</li>
+</ul>
+<p>Admin operations are on <a href="https://blanketfish.github.io/port49/latest/admin/admin-access/">Admin access</a>.</p>
 
 
 

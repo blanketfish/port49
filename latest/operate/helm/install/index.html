@@ -502,6 +502,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1211,6 +1215,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional: devices from NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional: TACACS+ over TLS (RFC 9887)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1226,10 +1286,6 @@
   
     
     
-      
-        
-      
-        
       
         
       
@@ -1306,34 +1362,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../first-sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    First sync from NetBox or Nautobot
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../inventory-keys/" class="md-nav__link">
         
   
@@ -1370,34 +1398,6 @@
     
   
     Stores
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../tls/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    TLS (RFC 9887)
   
 
     
@@ -4014,7 +4014,9 @@ The Job completes.</p>
 <li><code>keys.existingSecret</code>: mounted whole at <code>/run/port49/keys</code>, in port49d's pod only, mode 0440 under
    <code>fsGroup</code> (measured on kind: <a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l82">L82</a>).</li>
 <li><code>encryption.existingSecret</code> and <code>encryption.id</code>: mounted in both pods.</li>
-<li><code>policy</code> and <code>inventory</code>, with <code>--set-file</code>. Without a policy port49d refuses to start.</li>
+<li><code>policy</code> and <code>inventory</code>, with <code>--set-file</code>. Without a policy port49d refuses to start. If your devices are in NetBox or
+   Nautobot, leave <code>inventory</code> out and add the two flags from
+   <a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a> instead.</li>
 </ol>
 <p>The release namespace must enforce Pod Security <code>baseline</code>. The volume setup's root init container uses <code>CHOWN</code>,
 <code>FOWNER</code> and <code>FSETID</code> only, all in <code>baseline</code>'s list. A namespace enforcing <code>restricted</code> refuses it, so no pod is
@@ -4156,12 +4158,12 @@ holds a <code>redeem</code> record with <code>verdict: permit</code>.</p>
 in the chart README.</p>
 <ul>
 <li>Devices from NetBox or Nautobot: <a href="https://blanketfish.github.io/port49/latest/operate/first-sync/">First sync</a>, with <code>inventoryService</code>.</li>
-<li>Autoscaling: <code>autoscaling.enabled</code> renders an HPA.</li>
-<li>Alerts and scraping: <code>prometheusRule.enabled: true</code>.</li>
-<li>TACACS+ over TLS: <code>tlsListener.enabled</code>, with <a href="https://blanketfish.github.io/port49/latest/operate/tls/">TLS</a>.</li>
+<li>TACACS+ over TLS on port 300: <code>tlsListener.enabled</code>, with <a href="https://blanketfish.github.io/port49/latest/operate/tls/">TLS</a>.</li>
+<li>Alerts and scraping: <code>prometheusRule.enabled: true</code>, with <a href="https://blanketfish.github.io/port49/latest/operate/monitoring/">Monitoring</a>.</li>
 <li>Several regions: <a href="https://blanketfish.github.io/port49/latest/operate/stores/#several-regions">Stores</a>.</li>
 <li>Backups: <a href="https://blanketfish.github.io/port49/latest/operate/backup-and-restore/">Backup and restore</a> and
   <a href="https://blanketfish.github.io/port49/latest/operate/helm/velero/">Back up with Velero</a>.</li>
+<li>Autoscaling: <code>autoscaling.enabled</code> renders an HPA.</li>
 <li>Issuer discovery: <code>issuerDiscovery.enabled</code> binds <code>system:unauthenticated</code> cluster-wide. Enable it in one
   release per cluster.</li>
 </ul>
