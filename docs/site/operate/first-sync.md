@@ -27,13 +27,17 @@ NetBox or Nautobot ──API──> port49-inventory ──signed device list─
 You set this up once. After that, a device you add in NetBox reaches port49 at the next sync, and nobody handles a key or a
 certificate.
 
-Three secrets make it work, each with its own job:
+Three checks keep a wrong device list out. The first two ask "is this the right server?", the third "is this list unchanged, and
+from us?":
 
-| Secret | What it is for |
-|---|---|
-| The token from NetBox or Nautobot | lets port49-inventory read your devices there |
-| port49-inventory's certificate | tells port49d and the broker that they reach the real service. Issue it from etcd's CA, which you have already; you need no new CA, and not the broker's issuing CA, which is for people. |
-| The signing key | tells port49d and the broker that the device list came from your port49-inventory, unchanged |
+| Check | Who checks whom | With what |
+|---|---|---|
+| 1. Server | port49-inventory checks NetBox, before it sends the token | NetBox's CA: the CA that issued NetBox's certificate |
+| 2. Server | port49d and the broker check port49-inventory | etcd's CA, which you have already. You need no new CA, and not the broker's issuing CA, which is for people. |
+| 3. The list's signature | port49d and the broker check the list itself | the public half of the signing key |
+
+The third still holds where the first two can't help: if someone gets the key of port49-inventory's certificate, or a list comes
+another way.
 
 For example: someone adds `leaf-07` in NetBox. At the next sync, port49-inventory signs a new list with `leaf-07` in it, and port49d
 knows `leaf-07`. A list that someone else made, with a laptop of theirs as a device, fails the signature check, and port49d keeps the devices
@@ -55,8 +59,7 @@ Step 1 is in NetBox's or Nautobot's web pages. Step 7 is on any computer with th
 
 In NetBox's or Nautobot's web pages:
 
-
-1. In NetBox or Nautobot, make a user for port49 with **view** permission on
+1. Make a user for port49 with **view** permission on
    [these objects](../admin/inventory.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
@@ -73,6 +76,15 @@ one that issued NetBox's certificate:
 - If your company's CA issued it, take that CA's root certificate.
 - If a public CA issued it, take your host's own bundle, such as `/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu, or
   `/etc/pki/tls/certs/ca-bundle.crt` on RHEL. With systemd, you can point `ca_file` at that file instead of copying it.
+
+If NetBox sends only its own certificate, without the intermediate CA, put the intermediate in the file too. To test the file before
+you start, run this on the host of port49-inventory, with your NetBox's name:
+
+```sh
+openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example.com -CAfile source-ca.pem </dev/null 2>/dev/null | grep 'Verify return code'
+```
+
+`Verify return code: 0 (ok)` means port49-inventory takes it too, if the name is in the certificate's alternative names. port49-inventory ignores a name that is only in the common name (CN).
 
 === "systemd"
 
