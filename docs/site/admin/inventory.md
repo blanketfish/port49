@@ -686,11 +686,38 @@ stale.
 
 A partly available source, a mistyped filter or a short NetBox page would otherwise silently deauthorize the fleet. So
 every sync, and every inventory reload in port49d, is **refused** when it takes more than `max_removed_percent` of the
-devices in force out of service: removed, newly refused admission, or left with no address. The default is **10**, on
+devices in force out of service: removed, newly refused admission, left with no address, or [left with no scope that a
+grant uses](#nobody-can-log-in). The default is **10**, on
 the service (`safety.max_removed_percent`, or a source's own `safety:`) and in port49d (`inventory.max_removed_percent`).
 `0` refuses every removal and `100` turns the bound off.
 
 It doesn't count a device that gets another shared key, transport or address. Those are [held](#held-changes).
+
+### A device that nobody can log in to {#nobody-can-log-in}
+
+A device can lose every grant without leaving the inventory. Its platform or an attribute such as `site` changes in
+NetBox or Nautobot, and no scope that a grant uses selects it any more. Nothing is wrong with the device, but nobody can
+log in to it through port49. port49 says so, once for the change:
+
+```text
+! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
+```
+
+The line is in `port49 inventory diff`, in the log of port49-inventory and of port49d, and in the answer of
+`port49 inventory sync` (`no_access` in `--json`). With many devices it counts them and names the first ten.
+
+A few devices are published. Many are refused, as a removal is: such a device counts toward `max_removed_percent`, on the
+service and in port49d, each device under one reason only. The refusal names them:
+
+```text
+the new inventory removes 12 of 400 devices and refuses 0 more, and nobody could log in to 40 more (13%), more than inventory.max_removed_percent (10%); nobody could log in to: mx01, mx02, mx03, mx04, mx05 and 35 more, because no scope with a grant selects them now; ...
+```
+
+What to do: check the device's platform and attributes in the source of truth. If the change is a mistake, fix it
+there. If you took the device out of every scope on purpose, nothing more is needed. A device that had no grant before
+never counts, and neither does one whose grant expired, or that a policy edit alone left without one: `port49 policy diff`
+shows policy edits. When you upgrade, upgrade port49-inventory before port49d and the broker: an older service publishes
+a change that a newer port49d then refuses, and the fleet keeps the inventory it had.
 
 A refused change keeps the last good snapshot serving and raises `port49_inventory_sync_refused` on the service, or
 `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
