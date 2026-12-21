@@ -8,9 +8,53 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 `port49-inventory` reads your devices from NetBox or Nautobot and gives them to port49d and the broker. You need it once, on
 one host. Install port49 first, with [systemd](systemd/install.md), [containers](containers/install.md) or [Helm](helm/install.md).
 
+This page says NetBox. Each step is the same for Nautobot, unless it says otherwise. port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
+
 If port49-inventory or NetBox is down, logins go on with the last devices.
 
+## How it works {#how-it-works}
+
+```text
+NetBox or Nautobot ──API──> port49-inventory ──signed device list──> port49d and the broker
+```
+
+1. port49-inventory asks NetBox's API for your devices, with a read-only token, over HTTPS like any other API client. NetBox needs
+   no plugin and signs nothing.
+2. port49-inventory turns the answer into port49's device list and signs it with its signing key.
+3. port49d and the broker fetch the list from port49-inventory over HTTPS. They take it only if the signature matches the public half
+   of the key, which they have.
+
+You set this up once. After that, a device you add in NetBox reaches port49 at the next sync, and nobody handles a key or a
+certificate.
+
+Three secrets make it work, each with its own job:
+
+| Secret | What it is for |
+|---|---|
+| The token from NetBox or Nautobot | lets port49-inventory read your devices there |
+| port49-inventory's certificate | tells port49d and the broker that they reach the real service. Issue it from etcd's CA, which you have already; you need no new CA, and not the broker's issuing CA, which is for people. |
+| The signing key | tells port49d and the broker that the device list came from your port49-inventory, unchanged |
+
+For example: someone adds `leaf-07` in NetBox. At the next sync, port49-inventory signs a new list with `leaf-07` in it, and port49d
+knows `leaf-07`. A list that someone else made, with a laptop of theirs as a device, fails the signature check, and port49d keeps the devices
+it has.
+
+## Where you run the commands {#where}
+
+Each step below says where it runs. In short:
+
+| Install | Where |
+|---|---|
+| systemd | Steps 2 to 4 on the host that runs port49-inventory. Step 5 on one port49d host. Step 6 on each host of port49d and the broker. |
+| Containers | Everything on the Docker host of port49, in `deploy/compose/`. |
+| Helm | Everything on your own computer, with `kubectl` and `helm` for the cluster, in a copy of the port49 repository. `~` there means your home directory on that computer. |
+
+Step 1 is in NetBox's or Nautobot's web pages. Step 7 is on any computer with the `port49` client.
+
 ## 1. Make a token
+
+In NetBox's or Nautobot's web pages:
+
 
 1. In NetBox or Nautobot, make a user for port49 with **view** permission on
    [these objects](../admin/inventory.md#token-permissions), and nothing else.
@@ -23,30 +67,37 @@ If port49-inventory or NetBox is down, logins go on with the last devices.
 URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a
 setting, and they show it the certificates they already have.
 
+**NetBox's CA.** port49-inventory checks NetBox's HTTPS certificate with it, before it sends the token. This is not etcd's CA, but the
+one that issued NetBox's certificate:
+
+- If your company's CA issued it, take that CA's root certificate.
+- If a public CA issued it, take your host's own bundle, such as `/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu, or
+  `/etc/pki/tls/certs/ca-bundle.crt` on RHEL. With systemd, you can point `ca_file` at that file instead of copying it.
+
 === "systemd"
 
-    The package makes the user `port49-inventory` and the directories. On the service's host you need:
+    The package makes the user `port49-inventory` and the directories. On the host that runs port49-inventory you need:
 
     | File | Owner and mode | Holds |
     |---|---|---|
     | `/etc/port49-inventory/server.pem` | `root:root` 0644 | the service's certificate |
     | `/etc/port49-inventory/server-key.pem` | `port49-inventory:port49-inventory` 0400 | its key |
-    | `/etc/port49-inventory/netbox-token` | `port49-inventory:port49-inventory` 0400 | the token |
-    | `/etc/port49-inventory/netbox-ca.pem` | `root:root` 0644 | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `/etc/port49-inventory/source-token` | `port49-inventory:port49-inventory` 0400 | the token from NetBox or Nautobot |
+    | `/etc/port49-inventory/source-ca.pem` | `root:root` 0644 | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
     | `/etc/port49/etcd/ca.pem` | `root:root` 0644 | etcd's CA, the same file as for port49d |
     | `/etc/port49/policy.yaml` | `root:root` 0644 | port49d's policy. If port49d runs on other hosts, roll the file out to this one too. |
 
     **The firewall.** The hosts of port49d and the broker must reach port 8445 here, and this host must reach NetBox or Nautobot, usually on 443.
 
-    **The token.** Put it in its file without showing it in the shell's history:
+    **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
     ```sh
-    sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/netbox-token
+    sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49d and the broker accept only devices signed with it. Make it once:
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Make it once:
 
     ```sh
     sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
@@ -58,32 +109,33 @@ setting, and they show it the certificates they already have.
 
 === "Containers"
 
-    Run all commands from `deploy/compose/`. You need these files under `PORT49_COMPOSE_LOCAL` (`local/` by default):
+    On the Docker host of port49, run all commands from `deploy/compose/`. You need these files under `PORT49_COMPOSE_LOCAL` (`local/` by default):
 
     | File | Holds |
     |---|---|
     | `local/etcd/port49-inventory.pem`, `local/etcd/port49-inventory-key.pem` | the service's certificate and its key, for the name `port49-inventory` |
-    | `local/inventory/netbox-token` | the token |
-    | `local/inventory/netbox-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `local/inventory/source-token` | the token from NetBox or Nautobot |
+    | `local/inventory/source-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
 
     For a trial, `compose-pki` makes the certificate with the others. `setup` copies all of `local/inventory/` to `/etc/port49-inventory/`, so the
     token and CA of a second NetBox or Nautobot go there too.
 
-    **The token.** Put it in its file without showing it in the shell's history:
+    **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
     ```sh
     mkdir -p local/inventory
-    install -m 0600 /dev/stdin local/inventory/netbox-token
+    install -m 0600 /dev/stdin local/inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49d and the broker accept only devices signed with it. `setup` makes it at the first start, in the `inventory-etc`
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. `setup` makes it at the first start, in the `inventory-etc`
     volume.
 
 === "Helm"
 
-    The commands are for a release `port49` in the namespace `port49`, from the repository root. Keep the files outside the repository, so
+    Run the commands on your own computer, with `kubectl` and `helm` for the cluster, from the root of a copy of the port49 repository.
+    They are for a release `port49` in the namespace `port49`. Keep the files outside the repository, so
     that no secret gets into a commit:
 
     ```sh
@@ -95,18 +147,18 @@ setting, and they show it the certificates they already have.
     | File | Holds |
     |---|---|
     | `~/port49-inventory-tls/tls.crt` and `tls.key` beside it | the service's certificate and its key, for the name `port49-inventory.port49.svc`, which is `<release>-inventory.<namespace>.svc` |
-    | `~/port49-inventory/netbox-token` | the token |
-    | `~/port49-inventory/netbox-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `~/port49-inventory/source-token` | the token from NetBox or Nautobot |
+    | `~/port49-inventory/source-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
 
-    **The token.** Put it in its file without showing it in the shell's history:
+    **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
     ```sh
-    install -m 0600 /dev/stdin ~/port49-inventory/netbox-token
+    install -m 0600 /dev/stdin ~/port49-inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49d and the brokers accept only devices signed with it. Make it once:
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the brokers take only lists signed with it. Make it once:
 
     ```sh
     port49d key inventory --dir ~/port49-inventory/signing
@@ -117,8 +169,8 @@ setting, and they show it the certificates they already have.
     ```sh
     kubectl -n port49 create secret generic port49-inventory \
       --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
-      --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
-      --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem"
+      --from-file=source-token="$HOME/port49-inventory/source-token" \
+      --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem"
     kubectl -n port49 create secret tls port49-inventory-tls \
       --cert="$HOME/port49-inventory-tls/tls.crt" --key="$HOME/port49-inventory-tls/tls.key"
     ```
@@ -131,6 +183,8 @@ setting, and they show it the certificates they already have.
 ## 3. Configure the service
 
 === "systemd"
+
+    On the host that runs port49-inventory:
 
     ```sh
     sudo install -m 0644 /usr/share/doc/port49-server/examples/config/port49-inventory.yaml /etc/port49-inventory/
@@ -176,6 +230,8 @@ strips, are only left out.
 ## 4. Start it
 
 === "systemd"
+
+    On the host that runs port49-inventory:
 
     ```sh
     sudo -u port49-inventory port49-inventory check-config
@@ -368,7 +424,8 @@ to do.
 
 === "systemd"
 
-    In `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, remove the `inventory_file` line and add:
+    On each host of port49d and the broker, in `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, remove the
+    `inventory_file` line and add:
 
     ```yaml
     inventory:
@@ -442,6 +499,8 @@ to do.
 
 ## 7. Log in
 
+On any computer with the `port49` client, as a user who may log in to that device:
+
 ```sh
 port49 ssh leaf-01 -- show version
 ```
@@ -457,6 +516,8 @@ you out of all of them. They go on working as before. The alert
 [port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) tells you. To look at them and let them through:
 
 === "systemd"
+
+    On the host that runs port49-inventory:
 
     ```sh
     sudo port49-inventory sync --dry-run
@@ -492,7 +553,7 @@ old file.
 
 === "systemd"
 
-    1. Put the file in place:
+    1. On each host of port49d and the broker, put the file in place:
 
         ```sh
         sudo install -m 0644 netbox.yaml /etc/port49/inventory.yaml
@@ -500,7 +561,7 @@ old file.
 
     2. In both configs, remove `service:` and its lines, and set `inventory_file: /etc/port49/inventory.yaml` again.
     3. Run `check-config` for both and restart them, one host after the other.
-    4. Stop the service: `sudo systemctl disable --now port49-inventory`.
+    4. On the host that runs port49-inventory, stop the service: `sudo systemctl disable --now port49-inventory`.
 
 === "Containers"
 

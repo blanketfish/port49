@@ -355,8 +355,8 @@ sync:
   - name: netbox
     type: netbox              # or nautobot
     url: https://netbox.example.com
-    ca_file: /etc/port49-inventory/netbox-ca.pem
-    token_secret_ref: file:/etc/port49-inventory/netbox-token
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token
 ```
 
 port49 reads only active devices unless you set `filter.status`. The service honors `HTTPS_PROXY` and `NO_PROXY`

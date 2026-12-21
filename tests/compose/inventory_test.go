@@ -78,8 +78,8 @@ func TestComposeInventory(t *testing.T) {
 	if out := s.run("logs", "--no-color", "setup"); !strings.Contains(out, "inventory is missing or empty: the directory with the token for NetBox or Nautobot") {
 		t.Fatalf("setup doesn't say that the token is missing: %s", filtered(out))
 	}
-	write(s.local, "inventory/netbox-ca.pem", string(nb.CA))
-	write(s.local, "inventory/netbox-token", shapetest.NetBoxToken)
+	write(s.local, "inventory/source-ca.pem", string(nb.CA))
+	write(s.local, "inventory/source-token", shapetest.NetBoxToken)
 
 	// 1. A new install, with a NetBox that doesn't answer yet: port49d and the broker wait, and need no restart.
 	s.run("up", "-d")

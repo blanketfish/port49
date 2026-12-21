@@ -47,8 +47,8 @@ With systemd and containers, don't restart port49d and the broker before you are
     ```sh
     kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
       --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
-      --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
-      --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem" |
+      --from-file=source-token="$HOME/port49-inventory/source-token" \
+      --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem" |
       kubectl -n port49 apply --server-side --force-conflicts -f -
     kubectl -n port49 rollout restart statefulset/port49-inventory
     ```
@@ -192,8 +192,8 @@ The service signs with the new key only after a sync that works. So if NetBox or
         ```sh
         kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
           --from-file=signing.key="$HOME/port49-inventory/signing-new/signing.key" \
-          --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
-          --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem" |
+          --from-file=source-token="$HOME/port49-inventory/source-token" \
+          --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem" |
           kubectl -n port49 apply --server-side --force-conflicts -f -
         helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
           --set-file inventoryService.backupSigningPublicKey="$HOME/port49-inventory/old.pub"
