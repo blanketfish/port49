@@ -19,8 +19,8 @@ const (
 
 var siblingReadmes = []string{systemdReadme, composeReadme, helmReadme}
 
-// need is one thing a step or a section must say. It is met when the text holds any of anyOf, or a link whose
-// target ends in link.
+// need is one thing a step or a section must say. It is met when the text holds any of anyOf, however its lines
+// are wrapped, or a link whose target ends in link.
 type need struct {
 	what  string
 	anyOf []string
@@ -28,8 +28,10 @@ type need struct {
 }
 
 func (n need) metBy(text string) bool {
+	// the pages wrap their lines, so a phrase may run over a line end
+	flat := strings.Join(strings.Fields(text), " ")
 	for _, s := range n.anyOf {
-		if strings.Contains(text, s) {
+		if strings.Contains(flat, s) {
 			return true
 		}
 	}
@@ -66,7 +68,10 @@ var upgradeSteps = []struct {
 	{"the roles", regexp.MustCompile(`\broles\b.* when the release notes say so$`), []need{
 		{what: "the command that prints the roles", anyOf: []string{"port49d store-roles"}},
 	}},
-	{"two groups of servers", regexp.MustCompile(`(?i)\bgroups? of servers\b`), nil},
+	{"two groups of servers", regexp.MustCompile(`(?i)\bgroups? of servers\b`), []need{
+		{what: "to upgrade one group and check it before the other",
+			anyOf: []string{"check it, then the other", "check it as in step 1, then stop the old one"}},
+	}},
 	{"a change of the policy or the inventory", regexp.MustCompile(`^Change the policy or the inventory$`), []need{
 		{what: "the hash to look for", anyOf: []string{"sha256sum "}},
 		{what: "the log lines that show whether the policy is in force",
