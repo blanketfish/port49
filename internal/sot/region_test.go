@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,13 +25,16 @@ type recordedPlaces struct {
 	t       *testing.T
 	answers map[string]placeAnswer // by read, as the case answered it
 	// late is what a list lacks and a read by id gives, as an object made after the list was read.
-	late  map[string][]map[string]any
-	asked []string
+	late    map[string][]map[string]any
+	asked   []string
+	queries []string
 }
 
 type placeAnswer struct {
 	status  int
 	results []map[string]any
+	// graphql is the list GraphQL gave, for a read of devices or virtual machines.
+	graphql []map[string]any
 }
 
 // readPlaces is case's answers: a read that was the same as with every permission is that one.
@@ -62,7 +66,8 @@ func readPlaces(t *testing.T, name string) *recordedPlaces {
 			out := map[string]placeAnswer{}
 			for _, a := range c.Answers {
 				var b struct {
-					Results []map[string]any `json:"results"`
+					Results []map[string]any           `json:"results"`
+					Data    map[string]json.RawMessage `json:"data"`
 				}
 				dec := json.NewDecoder(bytes.NewReader(a.Body))
 				dec.UseNumber()
@@ -71,7 +76,14 @@ func readPlaces(t *testing.T, name string) *recordedPlaces {
 						t.Fatal(err)
 					}
 				}
-				out[a.Read] = placeAnswer{status: a.Status, results: b.Results}
+				pa := placeAnswer{status: a.Status, results: b.Results}
+				for _, raw := range b.Data {
+					var l []map[string]any
+					if json.Unmarshal(raw, &l) == nil {
+						pa.graphql = l
+					}
+				}
+				out[a.Read] = pa
 			}
 			return out
 		}
@@ -132,6 +144,10 @@ func (r *recordedPlaces) source(pageSize int, m Mapping, machines *Filter) (*Sou
 		}
 		if req.URL.Path == "/api/status/" {
 			answer(http.StatusOK, status.Body)
+			return
+		}
+		if req.URL.Path == "/graphql/" {
+			r.graphql(req, answer)
 			return
 		}
 		read, ok := placePaths[req.URL.Path]
@@ -432,5 +448,84 @@ func TestAPathTooLongForAnAttributeIsNotSet(t *testing.T) {
 	got := attribute(inv, "region")
 	if !strings.Contains(got, "leaf-amsterdam= ") || !strings.Contains(got, "leaf-emea=emea") || !strings.Contains(out.String(), "too long") {
 		t.Errorf("%q\n%s", got, out)
+	}
+}
+
+// graphql answers a list of devices or virtual machines as L99's third run recorded them (the site with its id, region
+// and group), with the platform and the primary addresses the REST list gives for the same id, since that run read no
+// platform over GraphQL.
+func (r *recordedPlaces) graphql(req *http.Request, answer func(int, any)) {
+	var body struct {
+		Query string `json:"query"`
+	}
+	json.NewDecoder(req.Body).Decode(&body)
+	r.queries = append(r.queries, body.Query)
+	list, places, rest := "device_list", "devices_places", "rest_devices"
+	if strings.Contains(body.Query, "virtual_machine_list") {
+		list, places, rest = "virtual_machine_list", "virtual_machines_places", "rest_vms"
+	}
+	restOf := map[string]map[string]any{}
+	for _, o := range r.answers[rest].results {
+		restOf[fmt.Sprint(o["id"])] = o
+	}
+	var out []map[string]any
+	for _, o := range r.answers[places].graphql {
+		real := restOf[fmt.Sprint(o["id"])]
+		g := map[string]any{"id": o["id"], "name": o["name"], "status": "active", "site": o["site"], "platform": nil,
+			"primary_ip4": nil, "primary_ip6": nil}
+		if plat := asMap(real["platform"]); plat != nil {
+			g["platform"] = map[string]any{"slug": plat["slug"]}
+		}
+		for _, k := range []string{"primary_ip4", "primary_ip6"} {
+			if ip := asMap(real[k]); ip != nil {
+				g[k] = map[string]any{"address": ip["address"]}
+			}
+		}
+		out = append(out, g)
+	}
+	offset, limit := 0, len(out)
+	if m := regexp.MustCompile(`offset: (\d+)`).FindStringSubmatch(body.Query); m != nil {
+		offset, _ = strconv.Atoi(m[1])
+	}
+	if m := regexp.MustCompile(`limit: (\d+)`).FindStringSubmatch(body.Query); m != nil {
+		limit, _ = strconv.Atoi(m[1])
+	}
+	offset = min(offset, len(out))
+	answer(http.StatusOK, map[string]any{"data": map[string]any{list: out[offset:min(offset+limit, len(out))]}})
+}
+
+// A virtual machine's region, over GraphQL and over REST, as a device's: through its site. One with no site has none.
+func TestRegionsForVirtualMachinesOverGraphQLAndREST(t *testing.T) {
+	for _, api := range []string{"graphql", "rest"} {
+		r := readPlaces(t, "every permission")
+		for _, vm := range r.answers["rest_vms"].results {
+			if vm["name"] == "leaf-01" {
+				vm["name"] = "fw-leaf-01"
+			}
+		}
+		for _, o := range r.answers["virtual_machines_places"].graphql {
+			if o["name"] == "leaf-01" {
+				o["name"] = "fw-leaf-01"
+			}
+		}
+		src, _ := r.source(50, regionMap("site.region.path"), &Filter{})
+		src.cfg.API = api
+		inv, err := src.Fetch(t.Context())
+		if err != nil {
+			t.Fatalf("%s: %v", api, err)
+		}
+		got := attribute(inv, "region") + " "
+		for _, w := range []string{"fw-amsterdam=emea/netherlands/amsterdam ", "fw-netherlands=emea/netherlands ", "fw-emea=emea ",
+			"fw-cluster-emea= ", "fw-02= ", "fw-01= ", "leaf-twin=apac/amsterdam "} {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s: want %q in %q", api, w, got)
+			}
+		}
+		if api == "graphql" && !slices.ContainsFunc(r.queries, func(q string) bool { return strings.Contains(q, "virtual_machine_list") && strings.Contains(q, "site") }) {
+			t.Errorf("GraphQL was not asked for the site of virtual machines: %v", r.queries)
+		}
+		if api == "graphql" && r.askedFor("/api/dcim/regions/") == 0 {
+			t.Error("regions are read over REST")
+		}
 	}
 }
