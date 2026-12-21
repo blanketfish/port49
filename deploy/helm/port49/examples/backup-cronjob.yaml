@@ -14,8 +14,8 @@
 #      export does.
 # The root Secret is mounted only in this Job's pod. Nothing here writes the snapshot to a log.
 #
-# UNVERIFIED until Task 11's kind smoke: nothing in this file has run. Velero for port49's own PVCs is
-# unmeasured and not named here (plan 12c).
+# The kind smoke applies this file and runs the CronJob once (tests/kind, cellBackups). Velero for
+# port49's own PVCs is not named here: see examples/velero.
 apiVersion: batch/v1
 kind: CronJob
 metadata:

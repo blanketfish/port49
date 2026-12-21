@@ -14,6 +14,10 @@ import (
 // `aaa authorization console` ahead of its block, the default exec list ahead of the login list), a line that is missing or one
 // that was added; this list can. The TLS files carry the same order after their TLS setup lines, which were not measured.
 //
+// The IOS XE lists were measured with the console's own lists in them (iosxeConsoleLists, twelve lines ahead of `aaa authorization
+// console`). The files ship those twelve commented out (decision 74), and TestTheIOSXEConsoleListsShipOff holds them to the
+// measured place. The file without them is measured by the same two lab tests.
+//
 // Change a list only with the file, and run the L98 lab tests again for it: TestL98 on each image, and TestL98StopPass.
 var measuredLines = map[string][]string{
 	"cisco_iosxe/tcp": {
@@ -31,18 +35,6 @@ var measuredLines = map[string][]string{
 		" server name port49-2",
 		" ip vrf forwarding <MGMT_VRF>",
 		" ip tacacs source-interface <SOURCE_INTERFACE>",
-		"aaa authentication login CONSOLE local",
-		"aaa authorization exec CONSOLE local",
-		"aaa authorization commands 1 CONSOLE local",
-		"aaa authorization commands 7 CONSOLE local",
-		"aaa authorization commands 15 CONSOLE local",
-		"line con 0",
-		" login authentication CONSOLE",
-		" authorization exec CONSOLE",
-		" authorization commands 1 CONSOLE",
-		" authorization commands 7 CONSOLE",
-		" authorization commands 15 CONSOLE",
-		"exit",
 		"aaa authorization console",
 		"aaa authentication login default group port49 local",
 		"aaa authorization exec default group port49 local",
@@ -103,18 +95,6 @@ var measuredLines = map[string][]string{
 		" server name port49-2",
 		" ip vrf forwarding <MGMT_VRF>",
 		" ip tacacs source-interface <SOURCE_INTERFACE>",
-		"aaa authentication login CONSOLE local",
-		"aaa authorization exec CONSOLE local",
-		"aaa authorization commands 1 CONSOLE local",
-		"aaa authorization commands 7 CONSOLE local",
-		"aaa authorization commands 15 CONSOLE local",
-		"line con 0",
-		" login authentication CONSOLE",
-		" authorization exec CONSOLE",
-		" authorization commands 1 CONSOLE",
-		" authorization commands 7 CONSOLE",
-		" authorization commands 15 CONSOLE",
-		"exit",
 		"aaa authorization console",
 		"aaa authentication login default group port49 local",
 		"aaa authorization exec default group port49 local",

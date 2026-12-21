@@ -2,6 +2,9 @@ package port49d
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +13,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/edkey"
 )
 
 func TestCheckConfigUsage(t *testing.T) {
@@ -127,6 +131,61 @@ func TestCheckConfigStopsAtTheInventory(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), cfg.InventoryFile) || strings.Contains(out.String(), "broker TLS files") {
 		t.Fatalf("%s", out.String())
+	}
+}
+
+// A state_dir that port49d can't write to doesn't stop a start, so it is a warning; one that isn't there yet is judged by the
+// directory it would be made in. The check makes nothing.
+func TestCheckConfigWarnsOfAnInventoryItCannotSave(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a 0500 directory")
+	}
+	for name, c := range map[string]struct {
+		mode os.FileMode
+		warn bool
+	}{"writable": {0o700, false}, "not writable": {0o500, true}} {
+		cfgPath, _ := keyFileFleet(t)
+		cfg, err := config.Load(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(cfgPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil || pub == nil {
+			t.Fatal(err)
+		}
+		_, pem, err := edkey.EncodeEd25519(priv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parent := t.TempDir()
+		verify := filepath.Join(filepath.Dir(cfg.Broker.TLSKeyFile), "signing.pub")
+		if err := os.WriteFile(verify, pem, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		text := regexp.MustCompile(`(?m)^inventory_file: .*\n`).ReplaceAllString(string(raw), "") + fmt.Sprintf(`
+inventory:
+  service: {url: "https://inv.test:8443", ca_file: %q, tls_cert_file: %q, tls_key_file: %q, verify_key_files: [%q], state_dir: %q}
+`, cfg.Broker.ClientCAFile, cfg.Broker.TLSCertFile, cfg.Broker.TLSKeyFile, verify, filepath.Join(parent, "a", "inventory"))
+		if err := os.WriteFile(cfgPath, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(parent, c.mode); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(parent, 0o700) })
+		var out bytes.Buffer
+		n := checkConfig(cfgPath, config.RoleDaemon, &out)
+		if strings.Contains(out.String(), "warning: inventory.service.state_dir") != c.warn ||
+			strings.Contains(out.String(), "can't write to "+parent+": permission denied") != c.warn || n != 0 {
+			t.Errorf("%s: %d refusals:\n%s", name, n, out.String())
+		}
+		if left, err := os.ReadDir(parent); err != nil || len(left) != 0 {
+			t.Errorf("%s: it made %v (%v)", name, left, err)
+		}
 	}
 }
 

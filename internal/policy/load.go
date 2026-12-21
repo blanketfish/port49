@@ -277,7 +277,17 @@ type Test struct {
 // digest binds the entry to the one edit it was written for: left in the
 // file, it acknowledges no later edit to the same key (spec §12).
 type Acknowledgment struct {
-	Role, Rule, Platform, Field, Sha256, Reason string
+	Role     string `json:"role,omitempty"`
+	Rule     string `json:"rule,omitempty"`
+	Platform string `json:"platform,omitempty"`
+	Field    string `json:"field,omitempty"`
+	Sha256   string `json:"sha256,omitempty"`
+	// KeyFrom and KeyTo name a move of at most Devices devices from one key_ref to another. It counts only in the edit that
+	// brings it: a policy that replaces one with the same entry lets nothing through by it.
+	KeyFrom string `json:"key_from,omitempty"`
+	KeyTo   string `json:"key_to,omitempty"`
+	Devices int    `json:"devices,omitempty"`
+	Reason  string `json:"reason"`
 }
 
 // NoCeiling is how a test asserts that the grants compose to no ceiling.
@@ -1897,10 +1907,23 @@ func (p *Policy) buildTests(f file) error {
 func (p *Policy) buildAcknowledgments(f file) error {
 	for i, a := range f.Acknowledge {
 		byRule, byAdapter := a.Role != "" || a.Rule != "", a.Platform != "" || a.Field != "" || a.Sha256 != ""
+		byKey := a.KeyFrom != "" || a.KeyTo != "" || a.Devices != 0
+		kinds := 0
+		for _, is := range []bool{byRule, byAdapter, byKey} {
+			if is {
+				kinds++
+			}
+		}
 		switch {
-		case byRule == byAdapter:
-			return fmt.Errorf("acknowledge[%d]: name a deny by role and rule, or an adapter edit by platform and "+
-				"field, one of the two (spec §12)", i)
+		case kinds != 1:
+			return fmt.Errorf("acknowledge[%d]: name a deny by role and rule, an adapter edit by platform, field and sha256, "+
+				"or a move to another key by key_from, key_to and devices, one of the three", i)
+		case byKey && (a.KeyFrom == "" || a.KeyTo == "" || a.KeyFrom == a.KeyTo):
+			return fmt.Errorf("acknowledge[%d]: key_from and key_to are required, and name two different key sets", i)
+		case byKey && a.Devices < 1:
+			return fmt.Errorf("acknowledge[%d]: devices is required: the most devices that may move, 1 or more", i)
+		case byKey && slices.ContainsFunc(p.acked, func(b Acknowledgment) bool { return b.KeyFrom == a.KeyFrom && b.KeyTo == a.KeyTo }):
+			return fmt.Errorf("acknowledge[%d]: another entry names the same key_from and key_to; keep one", i)
 		case byRule && (a.Role == "" || a.Rule == ""):
 			return fmt.Errorf("acknowledge[%d]: role and rule are required: the entry names the exact deny it "+
 				"acknowledges (spec §12)", i)

@@ -4,6 +4,7 @@ package lab
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 )
@@ -148,8 +149,24 @@ func hasRecordWith(recs []string, word string) bool {
 // consoleRecordCount counts, from the decision log itself, every port49 decision recorded for a console session since off, with
 // the accounting records apart: the file's accounting lists still apply to the console, so port49 may get those.
 func (v *l100Env) consoleRecordCount(off int64) string {
-	d, a := v.consoleRecs(off)
-	return fmt.Sprintf("port49 decisions recorded from the console: %d (accounting records, not counted: %d)", len(d), len(a))
+	d, a, own := v.consoleRecs(off)
+	out := fmt.Sprintf("port49 decisions recorded from the console: %d (accounting records, not counted: %d)", len(d), len(a))
+	if len(own) > 0 {
+		out += fmt.Sprintf(" (and %d accounting records of the switch's own, with no user and no address, so their origin is not shown)", len(own))
+	}
+	seen := map[string]int{}
+	for _, r := range append(append([]l100ConRec(nil), d...), a...) {
+		seen[fmt.Sprintf("rem_addr %q port %q", r.RemAddr, r.Port)]++
+	}
+	var parts []string
+	for k, n := range seen {
+		parts = append(parts, fmt.Sprintf("%s x%d", k, n))
+	}
+	sort.Strings(parts)
+	if len(parts) > 0 {
+		out += "; seen: " + strings.Join(parts, ", ")
+	}
+	return out
 }
 
 // consoleVerdicts says how each command typed on the console in the steps since from was answered.

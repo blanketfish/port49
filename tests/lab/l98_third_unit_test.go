@@ -11,6 +11,10 @@ import (
 func l98WithComments(t *testing.T, ref string) []string {
 	t.Helper()
 	lines, err := deviceaaa.RenderKeepingComments(ref, "tcp", l98Values(ref == "arista_eos"), "labsecret")
+	if err == nil && ref == "cisco_iosxe" {
+		// As L98 measured it: the console's own lists turned on.
+		lines, err = l98WithConsoleLists(lines)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

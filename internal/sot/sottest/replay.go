@@ -1,9 +1,11 @@
 package sottest
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -48,6 +50,9 @@ type Server struct {
 	// recorded: no L27 or L30 run sent a bad token, and the products may
 	// answer 403, so a test should not depend on which.
 	Auth string
+	// Release, set, is the release /api/status/ names in place of the recorded
+	// one. Not recorded: a fault knob, for a release port49 does not read.
+	Release string
 	// Status is device i's status, lower case; absent or empty is "active".
 	Status map[int]string
 	// CustomFields are set on device i beside the recorded one, where the
@@ -78,6 +83,9 @@ type Server struct {
 	View View
 	// IPv6 is device i's primary_ip6 over GraphQL and REST, with its prefix length; absent is none.
 	IPv6 map[int]string
+
+	// addrs is device i's primary address where it isn't Addr(i, 5) (SetAddr).
+	addrs sync.Map
 
 	product, list, gqlPath string
 	status                 map[string]any
@@ -120,6 +128,24 @@ func identifiers(query string) []string {
 
 // New replays stack with n devices.
 func New(t testing.TB, stack string, n int) *Server {
+	t.Helper()
+	s := load(t, stack, n)
+	srv, ca := TLS(t, http.HandlerFunc(s.serve))
+	s.URL, s.CAFile = srv.URL, ca
+	return s
+}
+
+// NewOn is New on l with cert, for a service in a container or under systemd, which reaches it at another address than
+// 127.0.0.1. CAFile stays "": whoever issued cert has the CA.
+func NewOn(t testing.TB, stack string, n int, l net.Listener, cert tls.Certificate) *Server {
+	t.Helper()
+	s := load(t, stack, n)
+	s.URL = serveTLS(t, http.HandlerFunc(s.serve), l, cert).URL
+	return s
+}
+
+// load is stack with n devices, not served yet.
+func load(t testing.TB, stack string, n int) *Server {
 	t.Helper()
 	dir := filepath.Join(fixtures(), stack)
 	s := &Server{Stack: stack, product: strings.SplitN(stack, "-", 2)[0], n: n, top: n, recorded: map[string]bool{},
@@ -185,8 +211,6 @@ func New(t testing.TB, stack string, n int) *Server {
 	if p := filepath.Join(dir, "rest-device-depth1.json"); exists(p) {
 		s.restDev = firstResult(t, p)
 	}
-	srv, ca := TLS(t, http.HandlerFunc(s.serve))
-	s.URL, s.CAFile = srv.URL, ca
 	return s
 }
 
@@ -233,6 +257,14 @@ func firstResult(t testing.TB, path string) map[string]any {
 	return nil
 }
 
+// nameOf is device i's name here.
+func (s *Server) nameOf(i int) string {
+	if name := s.View.Names[i]; name != "" {
+		return name
+	}
+	return Name(i)
+}
+
 // Name is device i's name, as L30 seeded them: leaf-01, then leaf-002...
 func Name(i int) string {
 	if i == 1 {
@@ -251,6 +283,9 @@ func (s *Server) SetDevices(n int) {
 	s.n, s.top = n, max(s.top, s.deleted+n)
 	s.mu.Unlock()
 }
+
+// SetAddr gives device i the primary address a, with its prefix length.
+func (s *Server) SetAddr(i int, a string) { s.addrs.Store(i, a) }
 
 func (s *Server) Requests() []Request {
 	s.mu.Lock()
@@ -317,7 +352,12 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && s.View.Answer != nil && s.View.Answer(w, r):
 	case r.Method == http.MethodGet && s.counted(w, r, devs):
 	case r.Method == http.MethodGet && r.URL.Path == "/api/status/":
-		writeJSON(w, http.StatusOK, s.status)
+		status := s.status
+		if s.Release != "" {
+			status = clone(status)
+			status[s.product+"-version"] = s.Release
+		}
+		writeJSON(w, http.StatusOK, status)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/dcim/devices/":
 		s.rest(w, r, devs)
 		list = r.URL.Query().Get("limit") != "1" && !r.URL.Query().Has("name") && !r.URL.Query().Has("id")
@@ -360,7 +400,7 @@ type dev struct {
 func (s *Server) listLocked() []dev {
 	out := []dev{}
 	for j := 1; j <= s.n; j++ {
-		out = append(out, dev{j + s.deleted, Name(j + s.deleted)})
+		out = append(out, dev{j + s.deleted, s.nameOf(j + s.deleted)})
 	}
 	return append(out, s.tail...)
 }
@@ -371,7 +411,7 @@ func (s *Server) shiftLocked(rename bool) {
 	var head dev
 	switch {
 	case s.n > 0:
-		head = dev{1 + s.deleted, Name(1 + s.deleted)}
+		head = dev{1 + s.deleted, s.nameOf(1 + s.deleted)}
 		s.n, s.deleted = s.n-1, s.deleted+1
 	case len(s.tail) > 0:
 		head, s.tail = s.tail[0], s.tail[1:]
@@ -405,9 +445,9 @@ func (s *Server) rest(w http.ResponseWriter, r *http.Request, devs []dev) {
 		limit = 50 // not recorded: every recorded list sent a limit
 	}
 	offset, _ := strconv.Atoi(q.Get("offset"))
-	// Nautobot 2.x and 3.x name no related object at default depth (L27,
-	// L30): without depth=1 a device is the shallow one.
-	base, shallow := s.restDev, q.Get("depth") != "1" && s.product == "nautobot" && s.Stack != "nautobot-1.6"
+	// Nautobot names no related object at default depth (L27, L30): without
+	// depth=1 a device is the shallow one.
+	base, shallow := s.restDev, q.Get("depth") != "1" && s.product == "nautobot"
 	if shallow {
 		base = s.restShallow
 	}
@@ -632,9 +672,6 @@ func (s *Server) graphql(w http.ResponseWriter, query string, all []dev) (bool, 
 		case shape == "plain" && s.Stack == "netbox-4":
 			writeJSON(w, http.StatusOK, errorsOf(fmt.Sprintf("Expected value of type 'StrFilterLookup', found %q.", name)))
 			return false, 0
-		case shape != "name" && s.Stack == "netbox-3.7":
-			writeJSON(w, http.StatusBadRequest, errorsOf("Unknown argument 'filters' on field 'Query.device_list'."))
-			return false, 0
 		}
 	}
 	args := argsOf(query, s.list)
@@ -642,13 +679,7 @@ func (s *Server) graphql(w http.ResponseWriter, query string, all []dev) (bool, 
 	switch {
 	case len(args) == 0:
 	case nestedArg && len(args) == 1:
-		switch s.Stack {
-		case "netbox-4":
-		case "netbox-3.7":
-			writeJSON(w, http.StatusBadRequest,
-				errorsOf("Unknown argument 'pagination' on field 'Query.device_list'. Did you mean 'position'?"))
-			return false, 0
-		default:
+		if s.Stack != "netbox-4" {
 			// Not recorded: no run asked Nautobot for pagination; it answers
 			// as an unknown argument would.
 			writeJSON(w, http.StatusBadRequest, errorsOf("Unknown argument 'pagination' on field 'Query.devices'."))
@@ -660,12 +691,8 @@ func (s *Server) graphql(w http.ResponseWriter, query string, all []dev) (bool, 
 			return false, 0
 		}
 	case len(args) == 2 && args["limit"] != "" && args["offset"] != "":
-		switch s.Stack {
-		case "netbox-4":
+		if s.Stack == "netbox-4" {
 			writeJSON(w, http.StatusOK, errorsOf(limitOffset...))
-			return false, 0
-		case "netbox-3.7":
-			writeJSON(w, http.StatusBadRequest, errorsOf(limitOffset...))
 			return false, 0
 		}
 		var ok bool
@@ -756,6 +783,9 @@ func (s *Server) device(base map[string]any, v dev, api string, shallow bool) ma
 		return d // every related object is {id, object_type, url}
 	}
 	mgmt, lo := Addr(i, 5), Addr(i, 6)
+	if a, ok := s.addrs.Load(i); ok {
+		mgmt = a.(string)
+	}
 	if p != nil {
 		p["address"] = mgmt
 		if _, ok := p["host"]; ok {
@@ -786,13 +816,11 @@ func (s *Server) device(base map[string]any, v dev, api string, shallow bool) ma
 	}
 	title := strings.ToUpper(st[:1]) + st[1:]
 	switch {
-	case api == "graphql" && s.Stack == "netbox-3.7":
-		d["status"] = strings.ToUpper(st)
 	case api == "graphql" && s.product == "netbox":
 		d["status"] = st
 	case api == "graphql":
 		d["status"] = map[string]any{"name": title}
-	case s.product == "netbox" || s.Stack == "nautobot-1.6":
+	case s.product == "netbox":
 		d["status"] = map[string]any{"value": st, "label": title}
 	default:
 		if m, ok := d["status"].(map[string]any); ok {

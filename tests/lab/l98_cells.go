@@ -2,7 +2,9 @@ package lab
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -71,6 +73,69 @@ func l98NewOrderCells(sel string) string {
 		return "cell " + list + " pastes"
 	}
 	return "cells " + list + " paste"
+}
+
+// l98ConsoleListsEnv chooses what an IOS XE run pastes. Unset, it is the file as it ships: the console's own lists are commented
+// out (decision 74), the console follows the default lists, and the run writes L102. With "on" the twelve lines are turned on
+// as an operator turns them on (the `! ` removed), which is the file L98 measured, and the run writes L98.
+const l98ConsoleListsEnv = "PORT49_L98_CONSOLE_LISTS"
+
+// l98ConsoleOff says whether a run of this image measures the IOS XE file with the console's own lists off.
+func l98ConsoleOff(sel string) bool {
+	return strings.HasPrefix(sel, "iosxe") && os.Getenv(l98ConsoleListsEnv) != "on"
+}
+
+// l98Entry is the register entry a run of this image writes.
+func l98Entry(sel string) string {
+	if l98ConsoleOff(sel) {
+		return "L102"
+	}
+	return "L98"
+}
+
+// l98XEConsoleLists are the console's own lists of the IOS XE files: L96's candidate B and the console's login list, twelve
+// lines that go right ahead of `aaa authorization console`. TestL98ConsoleListsAreTheFilesCommentedLines holds them to the files.
+var l98XEConsoleLists = []string{
+	"aaa authentication login CONSOLE local",
+	"aaa authorization exec CONSOLE local",
+	"aaa authorization commands 1 CONSOLE local",
+	"aaa authorization commands 7 CONSOLE local",
+	"aaa authorization commands 15 CONSOLE local",
+	"line con 0",
+	" login authentication CONSOLE",
+	" authorization exec CONSOLE",
+	" authorization commands 1 CONSOLE",
+	" authorization commands 7 CONSOLE",
+	" authorization commands 15 CONSOLE",
+	"exit",
+}
+
+// l98HasConsoleLists says whether the lines give the IOS XE console lists of its own.
+func l98HasConsoleLists(lines []string) bool {
+	return slices.Contains(lines, " login authentication CONSOLE")
+}
+
+// l98WithConsoleLists turns the console's own lists on in the file's lines, with or without its comments: a commented-out
+// line loses its `! `, and where the file has none they go in ahead of `aaa authorization console`.
+func l98WithConsoleLists(lines []string) ([]string, error) {
+	if l98HasConsoleLists(lines) {
+		return lines, nil
+	}
+	out := slices.Clone(lines)
+	if at := slices.Index(out, "! "+l98XEConsoleLists[0]); at >= 0 {
+		for i, l := range l98XEConsoleLists {
+			if at+i >= len(out) || out[at+i] != "! "+l {
+				return nil, fmt.Errorf("the file's commented-out console lines are not the twelve the harness knows: line %d", i+1)
+			}
+			out[at+i] = l
+		}
+		return out, nil
+	}
+	at := slices.Index(out, "aaa authorization console")
+	if at < 0 {
+		return nil, errors.New("the file has no `aaa authorization console` line to put the console's own lists ahead of")
+	}
+	return slices.Insert(out, at, l98XEConsoleLists...), nil
 }
 
 // l98Required are the cells the row rests on. D and F are said in sentences of their own and move nothing: D is an
@@ -380,11 +445,12 @@ func l98StepProved(need string, recs []string, listening bool) bool {
 	return false
 }
 
-// l98BackOutLines reads the back-out out of the IOS XE file's comments: the lines indented eight spaces after "To back
-// this out", in order, with the eight spaces taken off and the rest (a single space under `line con 0`) kept. A file
-// that has none is an error, so the test notices a file that changed its comment.
+// l98BackOutLines reads, out of the IOS XE file's comments, the lines that turn the console's own lists off again: the lines
+// indented eight spaces after "To turn them off again", in order, with the eight spaces taken off and the rest (a single space
+// under `line con 0`) kept. A file that has none is an error, so the test notices a file that changed its comment. Cell A2
+// types them, and only in a run with the lists turned on.
 func l98BackOutLines(raw string) ([]string, error) {
-	return l98CommentBlock(raw, "To back this out")
+	return l98CommentBlock(raw, "To turn them off again")
 }
 
 // l98EOSAAABackOut is the back-out proposed for EOS: the file's own top-level lines, each undone with `no`, in the exact reverse
@@ -775,6 +841,7 @@ type l98Obs struct {
 
 	NotNeeded      bool   // B1: B had no refused line, so there was no lockout to recover from
 	LockoutSSH     string // B1, before the inventory change: "refused_login", "commands_refused", "worked", "unknown"; "" when not read
+	ConsoleOff     bool   // IOS XE: the file pasted has the console's own lists off, so the console follows the default lists
 	LockoutConsole string // B1, before the inventory change, IOS XE: what break-glass got on the console ("config", "level1", "refused", "unknown")
 	MidReadBack    string // A2 on EOS: whether the two console lines read back as on, before they were taken off ("all", "missing", "")
 	LastCmd        string // D: a level-15 command typed last in the pasting session: "worked", "refused", "unknown"
@@ -842,6 +909,7 @@ type l98Rec struct {
 	// RemAddr and Method are where the session came from (`console` for a console) and how the router authenticated it
 	// (`local`, `tacacsplus`); L100 shows them, L98 does not.
 	RemAddr, Method string
+	Port            string
 }
 
 // l98RecordOf reads one decision-log line (as recordsAt gives it) through port49d's own record type. A record counts only
@@ -866,14 +934,14 @@ func l98RecordOf(m map[string]any, node, addr string) (l98Rec, bool) {
 		if r.Device == nil || r.Device.Name != node {
 			return l98Rec{}, false
 		}
-		var user, rem, method string
+		var user, rem, method, port string
 		if r.Session != nil {
-			user, rem = r.Session.Username, r.Session.RemAddr
+			user, rem, port = r.Session.Username, r.Session.RemAddr, r.Session.Port
 		}
 		if r.PacketFields != nil {
 			method = r.PacketFields.AuthenMethod
 		}
-		return l98Rec{Words: r.Event + " " + r.Verdict + " " + string(r.Reason), TS: r.TS, User: user, RemAddr: rem, Method: method}, true
+		return l98Rec{Words: r.Event + " " + r.Verdict + " " + string(r.Reason), TS: r.TS, User: user, RemAddr: rem, Method: method, Port: port}, true
 	}
 	return l98Rec{}, false
 }
@@ -1037,6 +1105,11 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 	if o.Missing != "" {
 		return nm(o.Missing)
 	}
+	if o.ID == "A2" && o.NotNeeded {
+		// The IOS XE file as it ships has nothing to take back: the console's own lists are off already.
+		c.Outcome, c.How = "NOT NEEDED", "the file ships with the console's own lists off, so there is nothing to turn off again"
+		return c
+	}
 	if o.ID == "B1" && o.NotNeeded {
 		// B had no refused line: there is no lockout to recover from, and the row does not wait on it.
 		b := r.cell("B")
@@ -1121,9 +1194,9 @@ func gradeL98Cell(o l98Obs, r l98Run) l96Cell {
 		what = "the whole file, with its comments, was pasted in one write in the new order, and the config shows every line"
 	}
 	if o.ID == "A2" {
-		// The IOS XE lines put the old enable line back and take the console authorization off: the servers, the group, the
-		// default lists and accounting stay, so this is not a back-out of port49.
-		what = fmt.Sprintf("the old enable line was put back and the console authorization was taken off again (%d lines), and the config shows both. The servers, the group, the default lists and accounting stay: this doesn't remove port49", o.Want)
+		// The IOS XE lines turn the console's own lists off again (run only with them turned on): everything else stays, so
+		// this is not a back-out of port49.
+		what = fmt.Sprintf("the console's own lists were turned off again (%d lines), and the config shows it. `aaa authorization console`, the servers, the group, the default lists and accounting stay: this doesn't remove port49", o.Want)
 		if !strings.HasPrefix(o.Platform, "iosxe") {
 			// On EOS A2 only turns the two console lines on and off; the whole back-out is its own row, A2b.
 			what = "the two console lines were turned on, read back as on, then taken off, the enable line first, and read back as gone"
@@ -1299,8 +1372,26 @@ type l98Stop struct {
 	Label string
 }
 
-// l98DStopPoints are the eight places a paste can stop in the new order, found by the lines themselves, so a file that
-// changes shows up as an error. The cells that use them (the console in three states, a wrong password, a level-1
+// The stops the checks name: the default login list is the first line that asks port49d for a login, and with the console's
+// own lists off `aaa authorization console` is all the console block there is.
+const (
+	l98StopLoginList            = "after the default login list"
+	l98StopAuthorizationConsole = "after `aaa authorization console`"
+)
+
+// l98EarlyStops counts the stops before the default login list is in: nothing asks port49d for a login there.
+func l98EarlyStops(stops []l98Stop) int {
+	for i, s := range stops {
+		if s.Label == l98StopLoginList {
+			return i
+		}
+	}
+	return len(stops)
+}
+
+// l98DStopPoints are the places a paste can stop in the new order: eight with the console's own lists in the file, seven in the
+// file as it ships (the two stops in the console block become one, after `aaa authorization console`). They are found by the
+// lines themselves, so a file that changes shows up as an error. The cells that use them (the console in three states, a wrong password, a level-1
 // account, a new SSH login at each) run in the stop-point pass.
 func l98DStopPoints(d []string) ([]l98Stop, error) {
 	idx := func(pred func(string) bool, last bool) int {
@@ -1332,19 +1423,28 @@ func l98DStopPoints(d []string) ([]l98Stop, error) {
 	if group < 0 {
 		groupEnd = -1
 	}
-	for _, s := range []struct {
+	type at struct {
 		at    int
 		label string
-	}{
+	}
+	places := []at{
 		{idx(prefix("aaa new-model"), false), "after `aaa new-model`"},
 		{groupEnd, "after the servers and the group"},
-		{idx(func(s string) bool { return strings.TrimSpace(s) == "login authentication CONSOLE" }, false), "after `login authentication CONSOLE`"},
-		{idx(prefix("aaa authorization console"), false), "after the whole console block, with `aaa authorization console`"},
-		{idx(prefix("aaa authentication login default"), false), "after the default login list"},
+	}
+	if l98HasConsoleLists(d) {
+		places = append(places,
+			at{idx(func(s string) bool { return strings.TrimSpace(s) == "login authentication CONSOLE" }, false), "after `login authentication CONSOLE`"},
+			at{idx(prefix("aaa authorization console"), false), "after the whole console block, with `aaa authorization console`"})
+	} else {
+		// The file as it ships: the console's own lists are off, and only `aaa authorization console` stands there.
+		places = append(places, at{idx(prefix("aaa authorization console"), false), l98StopAuthorizationConsole})
+	}
+	for _, s := range append(places, []at{
+		{idx(prefix("aaa authentication login default"), false), l98StopLoginList},
 		{idx(prefix("aaa authorization exec default"), true), "after the default exec list"},
 		{idx(prefix("aaa authentication enable default"), false), "after the enable line"},
 		{idx(prefix("aaa authorization commands 7 default"), true), "after `commands 1` and `7`"},
-	} {
+	}...) {
 		if err := add(s.at, s.label); err != nil {
 			return nil, err
 		}
@@ -1423,7 +1523,11 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	default:
 		bad = append(bad, "a port49 user could not log in over SSH")
 	}
-	if xe && o.Console != "config" {
+	switch {
+	case xe && o.ConsoleOff && o.Console != "refused":
+		// The file as it ships: the console follows the default lists, so with port49d answering it refuses break-glass.
+		bad = append(bad, "break-glass was not refused on the console while port49d answered ("+o.Console+"): with the console's own lists off it follows the default lists")
+	case xe && !o.ConsoleOff && o.Console != "config":
 		bad = append(bad, "break-glass did not reach configuration mode on the console ("+o.Console+")")
 	}
 	if len(bad) > 0 {
@@ -1432,7 +1536,10 @@ func gradeL98A1(o l98Obs, c l96Cell) l96Cell {
 	}
 	c.Outcome = "PASS"
 	c.How = "a port49 user logged in over SSH and ran a command port49 recorded as permitted"
-	if xe {
+	switch {
+	case xe && o.ConsoleOff:
+		c.How += " and break-glass was refused on the console, as over SSH"
+	case xe:
 		c.How += " and break-glass reached configuration mode on the console"
 	}
 	if s := l98SaveSentence(o.Save); s != "" {

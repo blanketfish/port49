@@ -108,6 +108,7 @@ func l98SSHStaged(hostport, user, pw, node string, per time.Duration) (*cliConn,
 type l98LoginRun struct {
 	Try           func() (*cliConn, string, error)
 	Sleep         func(time.Duration)
+	Now           func() time.Time // nil means time.Now; a test of the loop gives it a clock of its own
 	Every, Window time.Duration
 	// OnFail runs after each failed try; first is true for the first failure of the run. OnDone runs for the try that worked,
 	// only when an earlier one failed.
@@ -118,14 +119,18 @@ type l98LoginRun struct {
 // l98LoginLoop makes the tries. A try that works on the first go leaves no trace: nothing is written for it.
 func l98LoginLoop(r l98LoginRun) (*cliConn, []l98LoginTry, error) {
 	var tries []l98LoginTry
-	start := time.Now()
+	now := r.Now
+	if now == nil {
+		now = time.Now
+	}
+	start := now()
 	// The window is the time of the tries and of the waits between them, not of what OnFail does (the console is asked there,
 	// and each answer may take a minute): one slow answer must not leave one or two tries.
 	var spent time.Duration
 	for n := 1; ; n++ {
-		t0 := time.Now()
+		t0 := now()
 		c, stage, err := r.Try()
-		t := l98LoginTry{N: n, At: t0.Sub(start), Took: time.Since(t0), Stage: stage}
+		t := l98LoginTry{N: n, At: t0.Sub(start), Took: now().Sub(t0), Stage: stage}
 		if err != nil {
 			t.Err = oneLineWords(err.Error())
 		}
@@ -199,7 +204,7 @@ func TestL98A2(t *testing.T) {
 		tag += "-" + r
 	}
 	e.n.test = "L98A2"
-	e.n.id, e.noteName = "L98-"+tag, strings.Replace(l98Notes[p.sel], "L98-", "L98-"+tag+"-", 1)
+	e.n.id, e.noteName = l98Entry(p.sel)+"-"+tag, strings.Replace(l98NoteName(p.sel), l98Entry(p.sel)+"-", l98Entry(p.sel)+"-"+tag+"-", 1)
 	v.only = map[string]bool{"A": true, "A1": true, "A2": true}
 	v.n.facts = nil
 	v.n.fact("This is a partial run, not L98's result: it ran cells A, A1 and A2 only, on " + p.sel + ", to find why the login after the inventory change in A2 did not work on 17.18. No row of the register rests on it. " +
@@ -224,7 +229,7 @@ func (v *l98Env) finishPartial(tag string) {
 		// Every row of a partial run is OBSERVED, whatever the cell graded to: the sentence says what it was.
 		v.n.cell(o.ID+" (partial run)", "OBSERVED", l98Sentence(o, c), l98LineTable(o))
 	}
-	v.n.cell("L98-"+tag, "OBSERVED", "a partial run of cells A, A1 and A2: it is not the result of L98 and closes nothing", "")
+	v.n.cell(l98Entry(v.sel)+"-"+tag, "OBSERVED", "a partial run of cells A, A1 and A2: it is not the result of "+l98Entry(v.sel)+" and closes nothing", "")
 }
 
 // sshHostPort is where the router's SSH is: a test of the harness points it at its own server.

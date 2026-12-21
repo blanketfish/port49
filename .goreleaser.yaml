@@ -102,6 +102,9 @@ nfpms:
       - src: deploy/systemd/port49-broker.service
         dst: /usr/lib/systemd/system/port49-broker.service
         file_info: {mode: 0644, owner: root, group: root}
+      - src: deploy/systemd/port49-inventory.service
+        dst: /usr/lib/systemd/system/port49-inventory.service
+        file_info: {mode: 0644, owner: root, group: root}
       - src: deploy/systemd/sysusers.d/port49.conf
         dst: /usr/lib/sysusers.d/port49.conf
         file_info: {mode: 0644, owner: root, group: root}

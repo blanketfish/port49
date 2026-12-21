@@ -370,9 +370,14 @@ type lab struct {
 	// daemon starts, because the daemon truncates that file and mints a fresh
 	// pair for every seed: a token from before a restart is not in the store any
 	// more, and presenting one would be measured as token_not_found.
-	seeds        map[string]labcreds.SeedToken
-	capAbs       string // absolute path of the raw capture, which is git-ignored
-	evidencePath string // repo-relative, committed, redacted: what a note points at
+	seeds    map[string]labcreds.SeedToken
+	capAbs   string // absolute path of the raw capture, which is git-ignored
+	capExtra string // added to the capture's filter (L103: ICMP from its silent addresses)
+	// daemonBack is when port49d was last listening again after a load that stops it (l88Admin).
+	daemonBack time.Time
+	// daemonStopped is when port49d was last stopped for such a load.
+	daemonStopped time.Time
+	evidencePath  string // repo-relative, committed, redacted: what a note points at
 }
 
 // ---------------------------------------------------------------------------
@@ -1593,6 +1598,7 @@ func (l *lab) diagnose() {
 }
 
 func teardown() {
+	l103RemoveSilent() // before the topology: a container still on the lab network would keep the network from going
 	labsMu.Lock()
 	defer labsMu.Unlock()
 	for _, l := range labs {

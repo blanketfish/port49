@@ -8,6 +8,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"errors"
@@ -36,6 +37,7 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/listenfault"
+	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/version"
 )
 
@@ -45,8 +47,38 @@ const prefix = "port49-inventory: "
 var subcommands = map[string]func(args []string) int{
 	// It loads no config and starts nothing; every path exits 0 or 1.
 	"healthcheck": func(args []string) int {
-		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", ":9050", args, os.Stderr)
+		return healthcheck.Command(helpFor("port49-inventory healthcheck"), "/etc/port49-inventory/port49-inventory.yaml", inventory.DefaultMetricsListen, args, os.Stderr)
 	},
+	"check-config": checkConfigCommand,
+	"sync":         syncCommand,
+}
+
+// syncCommand is `port49-inventory sync`: the service that runs on this host syncs now. It asks over the local socket, so it
+// needs no certificate, and it reads nothing of the config but state_dir.
+func syncCommand(args []string) int {
+	const name = "port49-inventory sync"
+	fs := flag.NewFlagSet("port49-inventory sync", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	fs.Usage = func() { helpFor(name).Print(os.Stderr, fs) }
+	cfgPath := fs.String("config", "/etc/port49-inventory/port49-inventory.yaml", "The service's config file. Only state_dir is read from it.")
+	f := synccmd.Register(fs)
+	if err := cmdhelp.Parse(fs, args); errors.Is(err, flag.ErrHelp) {
+		return 0
+	} else if err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 0))
+	}
+	if wrong := f.Wrong(fs); wrong != "" {
+		return cmdhelp.Wrong(fs, "%s", wrong)
+	}
+	dir, err := inventory.StateDirOf(*cfgPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, name+":", err)
+		return 1
+	}
+	return f.Run(inventory.NewLocalClient(dir), name, "its log says what it did", os.Stdout, os.Stderr)
 }
 
 func main() {
@@ -148,20 +180,24 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err != nil {
 		return fmt.Errorf("signing_key_file %s: %w", cfg.SigningKeyFile, err)
 	}
-	cert, anchor, err := broker.LoadTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile)
+	cert, cas, err := broker.LoadInventoryTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile, cfg.SyncerCAFile)
 	if err != nil {
-		// LoadTLS's errors name the file at fault; its prefix is the broker's.
-		return fmt.Errorf("TLS files (tls_cert_file %s, tls_key_file %s, client_ca_file %s): %s", cfg.TLSCertFile,
-			cfg.TLSKeyFile, cfg.ClientCAFile, strings.TrimPrefix(err.Error(), "broker: "))
+		return err // it names the file at fault
+	}
+	if n := cas.Clients(); n > 1 {
+		fmt.Fprintf(stderr, prefix+"client_ca_file holds %d CAs, and certificates of both are accepted. Take the old one out once "+
+			"port49d and port49-broker have certificates of the new one\n", n)
 	}
 	// The webhook's certificate: the API's, or its own (decision 31), read
 	// before any listener opens.
 	wcert := cert
+	certs := map[string]*inventory.LiveCert{"api": inventory.NewLiveCert(cert, cfg.TLSCertFile, cfg.TLSKeyFile, stderr)}
 	if cfg.WebhookTLSCertFile != "" {
 		if wcert, err = keyfile.LoadX509KeyPair(cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile); err != nil {
 			return fmt.Errorf("webhook_tls_cert_file %s, webhook_tls_key_file %s: %w", cfg.WebhookTLSCertFile,
 				cfg.WebhookTLSKeyFile, err)
 		}
+		certs["webhook"] = inventory.NewLiveCert(wcert, cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile, stderr)
 	}
 	sources, err := newSources(cfg.Sync, stderr)
 	if err != nil {
@@ -180,6 +216,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return fmt.Errorf("state_dir %s: %w", cfg.StateDir, err)
 	}
+	if err := inventory.CheckNotInUse(cfg.StateDir); err != nil {
+		return err
+	}
 	reg := prometheus.NewRegistry()
 	m := inventory.NewMetrics(reg)
 	s := &inventory.Syncer{Sources: sources, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
@@ -188,19 +227,28 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,
 		State:   inventory.State{Dir: cfg.StateDir, MirrorDir: cfg.MirrorDir, Keep: 64},
 		Metrics: m, Now: time.Now, Log: stderr}
-	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, Now: time.Now, Log: stderr, Metrics: m}
+	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, CAs: cas, Now: time.Now, Log: stderr, Metrics: m}
 	var reqs inflight
-	srv, err := inventory.Server(cfg.Listen, cert, anchor, reqs.wrap(api.Handler()),
+	srv, err := inventory.Server(cfg.Listen, cert, cas, reqs.wrap(api.Handler()),
 		stdlog.New(stderr, prefix+"api: ", 0))
 	if err != nil {
 		return err
 	}
+	srv.TLSConfig.Certificates, srv.TLSConfig.GetCertificate = nil, certs["api"].Get
+	certTimes := func() {
+		for name, c := range certs {
+			m.ServerCertExpiry.WithLabelValues(name).Set(float64(c.NotAfter().Unix()))
+		}
+	}
+	certTimes()
 	// Every ticker and every API request, a POST /v1/sync's among them, runs
 	// under ctx: a shutdown cancels a sync in flight at once, and the
 	// Syncer says nothing of a sync its caller ended.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+	lsrv := inventory.LocalServer(reqs.wrap(api.LocalHandler()), stdlog.New(stderr, prefix+"local socket: ", 0))
+	lsrv.BaseContext = srv.BaseContext
 	// A sync is never started once a shutdown has begun.
 	syncNow := func(trigger string, only ...string) {
 		if ctx.Err() == nil {
@@ -260,6 +308,37 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	apiErr := make(chan error, 1)
 	go func() { apiErr <- srv.ServeTLS(broker.Limit(ln, maxConns), "", "") }()
 
+	// The local socket is a convenience: without it the service goes on, and a listed syncer can still ask over the network.
+	var localDone chan struct{}
+	if lln, err := inventory.ListenLocal(cfg.StateDir, stderr); errors.Is(err, inventory.ErrStateDirInUse) {
+		// Both started at once, and the check at the start saw nothing yet.
+		srv.Close()
+		<-apiErr
+		stopMetrics()
+		return err
+	} else if err != nil {
+		fmt.Fprintf(stderr, prefix+"`port49-inventory sync` won't work until the next start, and everything else goes on. It has no "+
+			"local socket: %s\n", err)
+	} else {
+		localDone = make(chan struct{})
+		go func() {
+			defer close(localDone)
+			if err := lsrv.Serve(lln); !errors.Is(err, http.ErrServerClosed) {
+				fmt.Fprintf(stderr, prefix+"`port49-inventory sync` won't work until the next start, and everything else goes on. The "+
+					"local socket failed: %s\n", err)
+			}
+		}()
+	}
+	stopLocal := func(shut context.Context) {
+		if localDone == nil {
+			return
+		}
+		if err := lsrv.Shutdown(shut); err != nil {
+			lsrv.Close()
+		}
+		<-localDone
+	}
+
 	// Webhooks (decision 31): a TLS listener of their own, asking no client
 	// certificate, and a debouncer per source, joined with the tickers.
 	var webhookErr chan error // nil, so never ready, with no webhook source
@@ -273,6 +352,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		if err != nil {
 			srv.Close()
 			<-apiErr
+			lsrv.Close()
+			stopLocal(ctx)
 			stopMetrics()
 			return listenfault.Refused("port49-inventory", "webhook_listen", cfg.WebhookListen, err)
 		}
@@ -281,6 +362,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		hooks := &inventory.Webhooks{Secrets: cfg.WebhookSecrets(), Notify: deb.Notify, Now: time.Now, Log: stderr,
 			Metrics: m}
 		wsrv = inventory.WebhookServer(cfg.WebhookListen, wcert, hookReqs.wrap(hooks.Handler()), inventory.WebhookErrorLog(m, stderr))
+		wsrv.TLSConfig.Certificates, wsrv.TLSConfig.GetCertificate = nil, cmp.Or(certs["webhook"], certs["api"]).Get
 		webhookErr = make(chan error, 1)
 		go func() { webhookErr <- wsrv.ServeTLS(broker.Limit(wln, maxWebhookConns), "", "") }()
 		deb.Run(ctx, &tickers)
@@ -310,6 +392,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 				wsrv.Close()
 			}
 		}
+		stopLocal(shut)
 		reqs.wait()
 		hookReqs.wait()
 		if !apiDone {
@@ -362,6 +445,10 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	}
 	look := time.NewTicker(retryLook)
 	defer look.Stop()
+	policyTick := time.NewTicker(policyLook)
+	defer policyTick.Stop()
+	certTick := time.NewTicker(certLook)
+	defer certTick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -383,6 +470,17 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 			if ctx.Err() == nil {
 				s.Retry(ctx)
 			}
+		case <-policyTick.C:
+			// port49d takes the new policy within seconds and then waits for an inventory made with it. An edit changes no
+			// device, so it needs no answer from a source, which may be down.
+			if s.PolicyChanged() {
+				syncNow("policy", inventory.LastReads)
+			}
+		case <-certTick.C:
+			for _, c := range certs {
+				c.Look()
+			}
+			certTimes()
 		case <-hup:
 			syncNow("signal")
 		}
@@ -394,6 +492,13 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 var (
 	retryEvery = 5 * time.Minute
 	retryLook  = 30 * time.Second
+)
+
+// policyLook is how often the service looks at policy_file, as port49d does, and certLook at its certificate files. Variables for
+// the tests.
+var (
+	policyLook = 5 * time.Second
+	certLook   = time.Minute
 )
 
 // inflight counts the API's requests, so a shutdown joins a POST /v1/sync's

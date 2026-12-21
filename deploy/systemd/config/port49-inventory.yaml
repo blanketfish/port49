@@ -1,0 +1,22 @@
+# port49-inventory on a systemd host: /etc/port49-inventory/port49-inventory.yaml. It reads your
+# devices from NetBox or Nautobot and gives them to port49d and the broker. The page "First sync"
+# of the docs has the steps.
+#
+# 8443 is the broker's port on this host, and 8444 is for webhooks (webhook_listen).
+listen: ":8445"
+metrics_listen: "127.0.0.1:9051"
+tls_cert_file: /etc/port49-inventory/server.pem
+tls_key_file: /etc/port49-inventory/server-key.pem
+# etcd's CA: port49d and the broker show the certificates they have for etcd.
+client_ca_file: /etc/port49/etcd/ca.pem
+# `port49d key inventory` makes this key.
+signing_key_file: /etc/port49-inventory/signing/signing.key
+# The same policy as port49d's. A change is used without a restart.
+policy_file: /etc/port49/policy.yaml
+state_dir: /var/lib/port49-inventory
+sync:
+  - name: netbox
+    type: netbox                 # or nautobot
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token

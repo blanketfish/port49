@@ -138,6 +138,7 @@ type memberSpec struct {
 	tls            *transport.TLSInfo
 	stop           <-chan struct{} // closed: give up waiting to be ready
 	progress       time.Duration   // the progress notification interval; 0 is etcd's (10m)
+	quota          int64           // the backend space quota in bytes; 0 is etcd's default (2 GiB)
 }
 
 // errStopped is member's error when its spec's stop closed before it was
@@ -151,6 +152,9 @@ func member(s memberSpec) (*embed.Etcd, error) {
 	cfg.UnsafeNoFsync = true // a test member: durability is not what is measured
 	if s.progress > 0 {
 		cfg.WatchProgressNotifyInterval = s.progress
+	}
+	if s.quota > 0 {
+		cfg.QuotaBackendBytes = s.quota
 	}
 	scheme := "http"
 	if s.tls != nil {
@@ -213,6 +217,9 @@ type Options struct {
 	// members started with one are two clusters with one cluster id, as two
 	// default single-node etcds are.
 	ClusterToken string
+	// QuotaBytes, when set, is the member's space quota (etcd's --quota-backend-bytes): a member that reaches it raises the
+	// NOSPACE alarm and refuses writes while it still answers reads.
+	QuotaBytes int64
 }
 
 // Server is one member of a test's own.
@@ -237,7 +244,7 @@ func Start(t testing.TB, o Options) *Server {
 	}
 	// A token of its own, so each member is a cluster of its own with its own
 	// id (plan 11a, R28): by default every solo member would share one.
-	spec := memberSpec{name: "solo", dir: t.TempDir(), progress: o.ProgressNotify,
+	spec := memberSpec{name: "solo", dir: t.TempDir(), progress: o.ProgressNotify, quota: o.QuotaBytes,
 		token: fmt.Sprintf("port49-etcdtest-solo-%d-%d", os.Getpid(), soloSeq.Add(1))}
 	if o.ClusterToken != "" {
 		spec.token = o.ClusterToken

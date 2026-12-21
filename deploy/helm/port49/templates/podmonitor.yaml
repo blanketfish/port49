@@ -2,7 +2,11 @@
 {{- /* The rules key on up{job="port49d"} and up{job="port49-broker"} (deploy/alerts/README.md), so the chart
        that renders them sets those job names on the scrape. Needs the Prometheus Operator's CRD, as the
        PrometheusRule does. */ -}}
-{{- range $component, $job := dict "port49d" "port49d" "broker" "port49-broker" }}
+{{- $jobs := dict "port49d" "port49d" "broker" "port49-broker" }}
+{{- if (include "port49.inventoryValues" . | fromYaml).sync }}
+{{- $jobs = dict "port49d" "port49d" "broker" "port49-broker" "inventory" "port49-inventory" }}
+{{- end }}
+{{- range $component, $job := $jobs }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor

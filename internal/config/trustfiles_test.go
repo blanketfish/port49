@@ -44,6 +44,7 @@ var fileFields = map[string]fileClass{
 	// trust
 	"BrokerConfig.ClientCAFile":            trust("internal/broker/server.go"),
 	"fileConfig.ClientCAFile":              trust("internal/broker/server.go"),
+	"fileConfig.SyncerCAFile":              trust("internal/broker/server.go"),
 	"identityVerifierYAML.TrustAnchorFile": trust("internal/broker/server.go"),
 	"identityVerifierYAML.CAFile":          trust("internal/port49d/permfa.go"),
 	"perLoginMFAYAML.AttestationRootsFile": trust("internal/port49d/permfa.go"),

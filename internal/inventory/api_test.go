@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,14 +27,18 @@ import (
 type apiRig struct {
 	*syncRig
 	srv                    *httptest.Server
-	ca                     *testpki.CA
+	ca, people             *testpki.CA // client_ca_file and syncer_ca_file
 	reader, syncer, nobody *http.Client
 }
 
 func (rig *apiRig) client(t *testing.T, l testpki.Leaf) *http.Client {
+	return rig.clientOf(t, rig.ca, l)
+}
+
+func (rig *apiRig) clientOf(t *testing.T, ca *testpki.CA, l testpki.Leaf) *http.Client {
 	t.Helper()
 	l.Client, l.NotBefore, l.NotAfter = true, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
-	cert, err := rig.ca.Issue(l)
+	cert, err := ca.Issue(l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,11 +62,18 @@ func newAPIRigWith(t *testing.T, readers, syncers []string) *apiRig {
 		t.Fatal(err)
 	}
 	rig.ca = ca
+	if rig.people, err = testpki.NewCA("people test CA", time.Now().Add(-time.Hour), time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	cas, err := NewClientCAs([]*x509.Certificate{ca.Cert}, rig.people.Cert)
+	if err != nil {
+		t.Fatal(err)
+	}
 	srvCert, _ := ca.Issue(testpki.Leaf{CommonName: "inv", IPs: testpki.Loopback(), NotBefore: time.Now().Add(-time.Hour),
 		NotAfter: time.Now().Add(time.Hour)})
-	api := &API{Syncer: rig.s, Readers: readers, Syncers: syncers, Now: time.Now, Log: rig.out,
+	api := &API{Syncer: rig.s, Readers: readers, Syncers: syncers, CAs: cas, Now: time.Now, Log: rig.out,
 		Metrics: rig.s.Metrics}
-	s, err := Server("127.0.0.1:0", srvCert, ca.Pool(), api.Handler(), log.New(io.Discard, "", 0))
+	s, err := Server("127.0.0.1:0", srvCert, cas, api.Handler(), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +83,7 @@ func newAPIRigWith(t *testing.T, readers, syncers []string) *apiRig {
 	rig.srv.StartTLS()
 	t.Cleanup(rig.srv.Close)
 	rig.reader = rig.client(t, testpki.Leaf{CommonName: "d", URIs: []*url.URL{uri("spiffe://port49.test/port49d")}})
-	rig.syncer = rig.client(t, testpki.Leaf{CommonName: "alice", Emails: []string{"Alice@Example.com"}})
+	rig.syncer = rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "alice", Emails: []string{"Alice@Example.com"}})
 	rig.nobody = rig.client(t, testpki.Leaf{CommonName: "x", URIs: []*url.URL{uri("spiffe://port49.test/other")}})
 	return rig
 }
@@ -213,7 +225,7 @@ func TestAnIdentityMatchesExactly(t *testing.T) {
 			for _, u := range tc.uris {
 				uris = append(uris, uri(u))
 			}
-			c := rig.client(t, testpki.Leaf{CommonName: "c", URIs: uris, Emails: tc.emails})
+			c := rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "c", URIs: uris, Emails: tc.emails})
 			if resp, body := rig.do(t, c, tc.method, tc.path, nil); resp.StatusCode != tc.wantCode {
 				t.Fatalf("%d %s", resp.StatusCode, body)
 			}
@@ -225,7 +237,7 @@ func TestAnIdentityMatchesExactly(t *testing.T) {
 // identity names no one, for a sync or a read.
 func TestAURISANCannotImpersonateAPerson(t *testing.T) {
 	rig := newAPIRigWith(t, []string{"user:alice@example.com"}, []string{"user:alice@example.com"})
-	forged := rig.client(t, testpki.Leaf{CommonName: "alice", URIs: []*url.URL{uri("user:alice@example.com")}})
+	forged := rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "alice", URIs: []*url.URL{uri("user:alice@example.com")}})
 	for _, m := range []struct{ method, path string }{{"POST", "/v1/sync"}, {"GET", "/v1/bundle/version"}} {
 		if resp, body := rig.do(t, forged, m.method, m.path, nil); resp.StatusCode != 403 {
 			t.Fatalf("%s %s: %d %s", m.method, m.path, resp.StatusCode, body)
@@ -240,7 +252,7 @@ func TestAURISANCannotImpersonateAPerson(t *testing.T) {
 // nothing, so the person's sync right does not come with it.
 func TestAURISANAndAnEmailSANNameTheWorkloadOnly(t *testing.T) {
 	rig := newAPIRigWith(t, []string{"spiffe://port49.test/port49d"}, []string{"user:alice@example.com"})
-	both := rig.client(t, testpki.Leaf{CommonName: "d", URIs: []*url.URL{uri("spiffe://port49.test/port49d")},
+	both := rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "d", URIs: []*url.URL{uri("spiffe://port49.test/port49d")},
 		Emails: []string{"alice@example.com"}})
 	if resp, body := rig.do(t, both, "POST", "/v1/sync", nil); resp.StatusCode != 403 {
 		t.Fatalf("sync: %d %s", resp.StatusCode, body)
@@ -327,6 +339,39 @@ func TestACertificateFromAnotherCAGetsNoAnswer(t *testing.T) {
 		RootCAs: rig.ca.Pool(), Certificates: []tls.Certificate{cert}}}}
 	if _, err := c.Get(rig.srv.URL + "/v1/bundle/version"); err == nil {
 		t.Fatal("answered a certificate from another CA")
+	}
+}
+
+// What a certificate may do hangs on the CA it is from, whatever the lists say: every host has one of the CA that port49d and
+// the broker use for etcd, so none of those may start a sync or allow a held change.
+func TestACertificateOfClientCAFileOnlyReads(t *testing.T) {
+	const ci = "spiffe://port49.test/ci"
+	rig := newAPIRigWith(t, DefaultReaders, []string{ci, "cn:port49d", "user:alice@example.com"}) // Load refuses cn: here
+	for name, c := range map[string]struct {
+		client *http.Client
+		read   bool
+		sync   bool
+	}{
+		"port49d":                   {rig.client(t, testpki.Leaf{CommonName: "port49d"}), true, false},
+		"the broker":                {rig.client(t, testpki.Leaf{CommonName: "port49-broker"}), true, false},
+		"another host":              {rig.client(t, testpki.Leaf{CommonName: "root"}), false, false},
+		"a URI of client_ca_file":   {rig.client(t, testpki.Leaf{URIs: []*url.URL{uri(ci)}}), true, false},
+		"a URI of syncer_ca_file":   {rig.clientOf(t, rig.people, testpki.Leaf{URIs: []*url.URL{uri(ci)}}), true, true},
+		"Alice of client_ca_file":   {rig.client(t, testpki.Leaf{CommonName: "port49d", Emails: []string{"alice@example.com"}}), false, false},
+		"Alice of syncer_ca_file":   {rig.clientOf(t, rig.people, testpki.Leaf{Emails: []string{"alice@example.com"}}), true, true},
+		"port49d of syncer_ca_file": {rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "port49d"}), false, false},
+	} {
+		if resp, _ := rig.do(t, c.client, "GET", "/v1/bundle/version", nil); (resp.StatusCode != 403) != c.read {
+			t.Errorf("%s reads: %d", name, resp.StatusCode)
+		}
+		for _, path := range []string{"/v1/sync", "/v1/sync/preview", "/v1/sync/allow?id=0000000000000000"} {
+			if resp, _ := rig.do(t, c.client, "POST", path, nil); (resp.StatusCode != 403) != c.sync {
+				t.Errorf("%s %s: %d", name, path, resp.StatusCode)
+			}
+		}
+	}
+	if !strings.Contains(rig.out.String(), "refused "+ci+", whose certificate is from client_ca_file and may only read, (sync)") {
+		t.Errorf("the reason is not said: %s", rig.out.String())
 	}
 }
 
@@ -446,9 +491,13 @@ func TestServerServesHTTP1WithBoundedHeaders(t *testing.T) {
 	rig := newAPIRig(t)
 	srvCert, _ := rig.ca.Issue(testpki.Leaf{CommonName: "inv", IPs: testpki.Loopback(),
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)})
-	api := &API{Syncer: rig.s, Readers: []string{"spiffe://port49.test/port49d"}, Now: time.Now, Log: rig.out,
+	cas, err := NewClientCAs([]*x509.Certificate{rig.ca.Cert}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := &API{Syncer: rig.s, Readers: []string{"spiffe://port49.test/port49d"}, CAs: cas, Now: time.Now, Log: rig.out,
 		Metrics: rig.s.Metrics}
-	s, err := Server("127.0.0.1:0", srvCert, rig.ca.Pool(), api.Handler(), log.New(io.Discard, "", 0))
+	s, err := Server("127.0.0.1:0", srvCert, cas, api.Handler(), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}

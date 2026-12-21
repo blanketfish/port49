@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// A device whose name can't be printed carries its ID, over either API; another carries none.
-func TestADeviceWithNoUsableNameCarriesItsID(t *testing.T) {
+// A device carries its ID, over either API, whether or not its name can be printed.
+func TestADeviceCarriesItsID(t *testing.T) {
 	p, _, err := Detect(Version{Product: "netbox", Major: 4, Minor: 1, Text: "4.1.0"}, "")
 	if err != nil {
 		t.Fatal(err)
@@ -18,7 +18,7 @@ func TestADeviceWithNoUsableNameCarriesItsID(t *testing.T) {
 		{`{"id": "12\n34", "name": null}`, ""},
 		{`{"id": "` + strings.Repeat("a", 65) + `", "name": null}`, ""},
 		{`{"name": null}`, ""},
-		{`{"id": 1234, "name": "leaf-01"}`, ""},
+		{`{"id": 1234, "name": "leaf-01"}`, "1234"},
 	} {
 		if d, _, _ := (Mapping{}).device(p, "rest", raw(t, c.body)); d.SourceID != c.want {
 			t.Errorf("%s: ID %q, want %q", c.body, d.SourceID, c.want)

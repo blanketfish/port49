@@ -456,11 +456,15 @@ func policyKey(cfg config.Config) string {
 // and at every reload, so a file the start would refuse is a file a reload
 // refuses, with the same words. A file anyone but port49d's user or root
 // could have written is one of them (readPolicyFile). inventoryFrom names where the inventory came from, for
-// that refusal: "inventory_file <path>", or the inventory service's bundle.
+// that refusal: "inventory_file <path>", or the inventory service's bundle. A start that goes on with the last run's policy
+// has it in cfg.Policy.Start (chooseStart).
 func loadPolicy(cfg config.Config, inventoryFrom string) (*policy.Policy, error) {
-	raw, err := readPolicyFile(cfg.Policy.File)
-	if err != nil {
-		return nil, fmt.Errorf("%s %s: %w", policyKey(cfg), cfg.Policy.File, err)
+	raw := cfg.Policy.Start
+	if raw == nil {
+		var err error
+		if raw, err = readPolicyFile(cfg.Policy.File); err != nil {
+			return nil, fmt.Errorf("%s %s: %w", policyKey(cfg), cfg.Policy.File, err)
+		}
 	}
 	return startPolicy(cfg, raw, inventoryFrom)
 }
@@ -508,14 +512,23 @@ func startPolicy(cfg config.Config, raw []byte, inventoryFrom string) (*policy.P
 func fencedInventory(cfg config.Config) (admission.Inventory, string, error) {
 	raw, err := readInventoryFile(cfg.InventoryFile)
 	if err != nil {
-		return admission.Inventory{}, "", &bundle.InventoryError{Path: cfg.InventoryFile, Err: err}
+		return admission.Inventory{}, "", inventoryFault(cfg, err)
 	}
+	return parseInventory(cfg, raw)
+}
+
+func inventoryFault(cfg config.Config, err error) error {
+	return &bundle.InventoryError{Path: cfg.InventoryFile, Err: err}
+}
+
+// parseInventory is fencedInventory on raw, the bytes already read.
+func parseInventory(cfg config.Config, raw []byte) (admission.Inventory, string, error) {
 	inv, err := admission.ParseFile(raw, "") // the InventoryError names the file
 	if err == nil {
 		err = admission.Validate(inv.Devices)
 	}
 	if err != nil {
-		return admission.Inventory{}, "", &bundle.InventoryError{Path: cfg.InventoryFile, Err: quotesCut{err}}
+		return admission.Inventory{}, "", inventoryFault(cfg, quotesCut{err})
 	}
 	return inv, engine.HashOf(raw), nil
 }
@@ -768,8 +781,12 @@ func run(parent context.Context, cfgPath string) error {
 	// alert "above 0 for three intervals" would resolve at the close while the
 	// store is still down (plan 7f, I-1; the shape of the key alarm's gauge).
 	hs := &healthState{}
+	// And so is whether etcd takes writes: the run after a close for writes
+	// reads 0 on its new registry and binds only after the write probes
+	// (decision 35; issue #227).
+	ws := &writeState{}
 	return runLoop(parent, func(again bool) error {
-		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs)
+		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs, ws)
 	}, startAgainEvery)
 }
 
@@ -825,7 +842,7 @@ func runLoop(parent context.Context, once func(again bool) error, every time.Dur
 // package comment gives. again says a store gone ended the run before.
 // authMarks and restored are the process's (run).
 func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again bool, ledger *crypt.Ledger,
-	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState) (err error) {
+	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState, ws *writeState) (err error) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return err
@@ -859,13 +876,27 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// inventory.service there is no file: the cold start below takes its
 	// place, once the metrics listener is up.
 	var inventoryAtStart string
+	var inventoryRaw []byte
+	var files startFiles
 	inventoryFrom := "inventory_file " + cfg.InventoryFile
+	useStart := func(served []admission.Inventory) {
+		files = chooseStart(cfg, served)
+		if files.policy != nil {
+			p := *cfg.Policy
+			p.Start = files.policy
+			cfg.Policy = &p
+		}
+		for _, l := range files.lines {
+			fmt.Fprintf(stderr, "port49d: %s\n", l)
+		}
+	}
 	if cfg.Policy != nil && cfg.InventoryService == nil {
-		inv, v, err := fencedInventory(cfg)
+		useStart(nil)
+		inv, raw, v, err := files.loadInventory(cfg)
 		if err != nil {
 			return err
 		}
-		cfg.Inventory, inventoryAtStart = inv, v
+		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announce(stderr, &cfg)
 
@@ -879,6 +910,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// the store (openStores' retry), so the alert holds through the whole
 	// outage and resolves only when the listeners open again (passes sets 0).
 	hs.bind(m)
+	ws.bind(m)
 	if cfg.Stores.Session.Backend == config.BackendEtcd {
 		tellFresh(dc.fresh, m)
 	}
@@ -924,6 +956,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	var startFrom string
 	var verifyKeysAtStart []ed25519.PublicKey
 	var client *inventory.Client
+	var moved movedFrom
+	var onFile bool
+	var movedErr error
 	if cfg.InventoryService != nil {
 		// Spec §10, cold start: a copy, or the service; until one, no
 		// listener and /readyz 503 (Decided 5). The verify keys and the
@@ -942,12 +977,27 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// age: NaN, never the 0 that reads as fresh, for however long the
 		// wait lasts. The reloader dates it from the document it starts from.
 		m.WatchInventoryAge(func() float64 { return math.NaN() })
+		moved, onFile, movedErr = lastFile(cfg)
+		sayMoved(cfg, moved, onFile, movedErr, m)
+	}
+	if onFile {
+		useStart([]admission.Inventory{moved.inv})
+		cfg.Inventory, inventoryRaw, inventoryAtStart = moved.inv, moved.raw, moved.version
+		inventoryFrom = "the inventory of the last run"
+	} else if cfg.InventoryService != nil {
 		picks, err := coldCopies(ctx, procOf(cfg), cfg.InventoryService, verifyKeysAtStart, client, m, rd)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil // stopped while waiting for a bundle: nothing was served
 			}
 			return err
+		}
+		if cfg.Policy != nil {
+			served := make([]admission.Inventory, len(picks))
+			for i, pk := range picks {
+				served[i] = pk.p.Inv
+			}
+			useStart(served)
 		}
 		// The copy the policy in force takes, the newer first; it is
 		// persisted only once buildBroker below has accepted it (I2).
@@ -960,6 +1010,17 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		cfg.Inventory = startDoc.Inv
 		inventoryFrom = fmt.Sprintf("the inventory service's bundle %d", startDoc.Doc.Sequence)
 		m.InventoryBundleSequence.Set(float64(startDoc.Doc.Sequence))
+	}
+
+	// A refused file that this start passed over is refused until the watch has judged it again.
+	if files.policyOf != nil {
+		m.PolicyFileRefused.Set(1)
+	}
+	if files.inventoryOf != nil {
+		m.InventoryFileRefused.Set(1)
+	}
+	if files.tookRefused {
+		m.StartTookRefusedFile.Set(1)
 	}
 
 	log := namesHidden{decision.NewJSONLinesWithFailureHook(stdout, m.DecisionLogWriteFailures.Inc)}
@@ -1020,7 +1081,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// on the process's ledger, which denies a context another login wrote
 	// at a key (decision 35).
 	sts, err := openStores(ctx, cfg, keys, m, stderr, rd, again, func(e error) { cancelRun(e) }, ledger, alarm,
-		authMarks, dc)
+		authMarks, dc, ws)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil // stopped while waiting for the store: nothing was served, as coldCopies says
@@ -1031,6 +1092,11 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	defer sts.close()
 	if sts.health != nil {
 		sts.health.state = hs
+	}
+	if sts.writes != nil {
+		// A probe that gets no answer counts only while reads answer: a dark
+		// etcd closes on the health checks and their settings alone.
+		sts.writes.readsFailing = func() bool { return hs.count() > 0 }
 	}
 	if sts.follow != nil {
 		// The ledger follows the store from the start's scan at once, before
@@ -1334,6 +1400,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		return fmt.Errorf("config: %w", err)
 	}
 	m.ConnectionsMax.Set(float64(capN))
+	known := newKnownNames(cfg, cfgPath, live, time.Now)
+	m.WatchUnknownUsernames(known.Shown)
 	from := capSource(cfg.Limits.MaxConnections, limit)
 	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections at once (%s); past it each new connection is reset "+
 		"at Accept\n", procOf(cfg), capN, from)
@@ -1344,7 +1412,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// The context cache is authorization's alone (plan 7f, Ruling 5): a
 		// login's join reads the store.
 		Authen: authen.New(handlerStore, log, lim, m, time.Now, newCtxID, cfg.ReceiptIdleTTL, cfg.ReceiptMaxAge,
-			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).
+			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
 		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the
@@ -1358,13 +1426,13 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// to the operator's own list.
 		Author: author.New(labHandlerStore(sts.author, fault), authz, log, m, time.Now, cfg.SessionServices,
 			cfg.Session.StalenessCeiling, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
-			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks),
+			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
 		// The system-user table is injected rather than looked up through a
 		// package global, so nothing can mutate a security rule at run time.
 		// It carries `root` for juniper_junos and nothing else
 		// (internal/platform). No idle TTL: accounting does not extend one
 		// (spec §5.8).
-		Acct:   acct.New(handlerStore, spool, m, time.Now, platform.SystemUsers()).WithRedactor(redactorFor(live)),
+		Acct:   acct.New(handlerStore, spool, m, time.Now, platform.SystemUsers()).WithRedactor(redactorFor(live)).WithNames(known.Names),
 		Limits: lim, Metrics: m, Log: log, Now: time.Now, IdleTimeout: cfg.Limits.IdleTimeout,
 		PacketDeadline: cfg.Stores.Session.PacketDeadline,
 		// A store gone resets the held connections (re-check R-M0).
@@ -1409,6 +1477,20 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			return nil
 		}
 		fmt.Fprintf(stderr, "port49d: store: %d consecutive health checks passed\n", sts.health.openAfter)
+	}
+	// After a close for writes, or a start that found etcd taking none,
+	// TACACS+ binds only once write probes were accepted in a row: an alarm
+	// disarmed without room made comes back at the next write, and port49d
+	// must not open and close with it (decision 35; issue #227).
+	if sts.writes != nil && ws.isClosed() {
+		rd.set(ws.readyLine())
+		sts.writes.said = rd.set                         // another cause found while it waits
+		if err := sts.writes.accepted(ctx); err != nil { // it says the wait and its end itself
+			closeMetrics()
+			stopSpool()
+			<-spoolDone
+			return nil
+		}
 	}
 	var ln, tln net.Listener
 	closeListeners := func() {
@@ -1499,6 +1581,14 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		go func() { defer close(healthDone); sts.health.watch(hctx, func(e error) { cancelRun(e) }) }()
 		defer func() { stopHealth(); <-healthDone }()
 	}
+	if sts.writes != nil {
+		// And from the bind on, a session store that answers reads and takes
+		// no write ends the run as a store gone too (decision 35; issue #227).
+		wctx, stopWrites := context.WithCancel(ctx)
+		writesDone := make(chan struct{})
+		go func() { defer close(writesDone); sts.writes.watch(wctx, func(e error) { cancelRun(e) }) }()
+		defer func() { stopWrites(); <-writesDone }()
+	}
 
 	brokerErr := make(chan error, 1)
 	if brokerSrv != nil {
@@ -1572,6 +1662,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 				case <-ctx.Done():
 					return
 				case <-hup:
+					known.reread()
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
@@ -1595,9 +1686,12 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.generic.record(live.Load(), time.Now())
 		// The bundle in force is compared with the one this process last had
 		// in force (#86), before the fetcher or any swap can move it.
-		r.baseline = baselinePath(cfg)
+		r.startDocument(startDoc, startFrom)
+		r.baseline, r.lastPolicy = baselinePath(cfg), readLastPolicy(cfg)
+		r.fileUncompared = movedErr != nil
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
+		r.addHUP(known.reread)
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
 			id := cfg.Broker.Identity
 			r.addAttestationRootsReload(procOf(cfg), id, brk, live.Load, func(format string, args ...any) {
@@ -1605,8 +1699,10 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			})
 		}
 		r.mfaUnavailable, r.adminTouch = mfaUnavailable, adminTouch
-		r.inventory, r.cfgPath = inventoryAtStart, cfgPath
-		r.startDocument(startDoc, startFrom)
+		r.inventory, r.cfgPath, r.onFile = inventoryAtStart, cfgPath, onFile
+		r.lastRun = &lastRunKeeper{cfg: cfg, policyRefused: files.policyOf, inventoryRefused: files.inventoryOf,
+			inventoryRaw: inventoryRaw, inventoryVersion: inventoryAtStart}
+		r.keepLastRun()
 		r.seen = seen
 		var fetchDone <-chan struct{}
 		if cfg.InventoryService != nil {

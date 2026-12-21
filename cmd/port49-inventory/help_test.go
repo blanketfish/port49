@@ -45,7 +45,7 @@ func TestHelp(t *testing.T) {
 			t.Errorf("%s --help says %q", name, bad)
 		}
 		// The example gets past its flags and stops at the config that is not there.
-		example := strings.TrimSpace(strings.TrimPrefix(commandExamples[name], "port49-inventory")) + " --config /nonexistent/x.yaml"
+		example := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(commandExamples[name], "sudo -u port49-inventory "), "port49-inventory")) + " --config /nonexistent/x.yaml"
 		if out, code := run(example); code != 1 || !strings.Contains(out, "/nonexistent/x.yaml") {
 			t.Errorf("%s: exit %d: %s", commandExamples[name], code, out)
 		}

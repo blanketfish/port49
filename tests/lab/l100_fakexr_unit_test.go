@@ -44,10 +44,19 @@ type fakeXR struct {
 	deny           []string // the lab's deny_prefixes, read from the config the harness wrote
 	ask            string
 	startup        []string
-	wrongSendsExec bool // on ERROR over SSH the router sends the exec request after a wrong password too
-	conEcho        bool // the console echoes what is typed at its prompts, whole and broken over two lines
-	console        bool // records say the session came from the console
-	down           bool // the switch is reloading and answers nothing
+	bootVar        string // NX-OS: the boot variable set with `boot nxos`; with none a reload leaves the switch at the loader
+	bootSilent     bool   // NX-OS: `boot nxos` is never answered
+	noImageLine    bool   // NX-OS: `show version` has no image file line
+	nxConsoleAddr  string // NX-OS: the rem_addr a console record carries
+	pager          bool   // NX-OS console sessions page their output until `terminal length 0`
+	wrongSendsExec bool   // on ERROR over SSH the router sends the exec request after a wrong password too
+	conEcho        bool   // the console echoes what is typed at its prompts, whole and broken over two lines
+	console        bool   // records say the session came from the console
+	down           bool   // the switch is reloading and answers nothing
+	reloaded       bool   // the switch has been reloaded once
+	startUp        string // NX-OS: the uptime shown before a reload ("0 day(s), 0 hour(s), 14 minute(s), 0 second(s)")
+	noRestart      bool   // a reload that changes nothing: the uptime goes on
+	saveSilent     bool   // NX-OS: the save is never answered
 	// refuseLine makes a configuration line that holds it a syntax error; failCommit makes every commit fail; unchecked leaves a
 	// session that was opened before the lists were in unchecked by port49 (the question A-undo asks); loginDelay makes a login slow.
 	refuseLine string
@@ -57,6 +66,10 @@ type fakeXR struct {
 	failCommit  bool
 	unchecked   bool
 	loginDelay  time.Duration
+	// silent plays servers that never answer: once the lists are in, a login and every command wait silentWait and are then
+	// answered by the router itself, and port49 records nothing.
+	silent     bool
+	silentWait time.Duration
 	// localRefuse makes the router refuse every command by itself, in its own words, and tell port49 nothing.
 	localRefuse bool
 	// confirmUndone is how many `commit confirmed` timers ran out.
@@ -97,13 +110,17 @@ func (r *fakeXR) recordM(event, verdict, reason, user, method string) {
 		"verdict": verdict,
 		"reason":  reason,
 		"device":  map[string]any{"nas": r.node, "name": r.node},
-		"session": map[string]any{"ctx_id": "ctx", "username": user},
+		"session": map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": "172.100.100.1", "port": "ssh"},
 	}
 	if method != "" {
 		rec["packet_fields"] = map[string]any{"authen_type": "ascii", "service": "login", "authen_method": method, "priv_lvl": 15}
 	}
 	if r.console {
-		rec["session"] = map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": "console", "port": "/dev/pts/1"}
+		rem := "console"
+		if r.nx {
+			rem = r.nxConsoleAddr // what NX-OS sends for its console is not known: the tests try more than one value
+		}
+		rec["session"] = map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": rem, "port": "ttyS0"}
 	}
 	b, _ := json.Marshal(rec)
 	f, err := os.OpenFile(r.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -150,7 +167,15 @@ func (r *fakeXR) login(user, pw string) (ok, portUser bool) {
 	if !r.aaaLogin() {
 		return own, false
 	}
+	if r.silent {
+		time.Sleep(r.silentWait)
+		return own, false
+	}
 	switch {
+	case r.port49d == "error" && r.nx:
+		// NX-OS on ERROR: the login lands (the exec request is not asked of port49) and port49 then refuses the commands.
+		r.record("redeem", "deny", "store_unavailable", user)
+		return own, false
 	case r.port49d == "error":
 		// As measured on XRd: the router takes the local password, then port49 answers the exec request with a failure.
 		r.record("redeem", "deny", "store_unavailable", user)
@@ -181,6 +206,7 @@ type fakeXRSess struct {
 	user     string
 	portUser bool
 	console  bool   // opened on the console
+	paged    bool   // an NX-OS console that pages its output until `terminal length 0` is typed
 	mode     string // "exec", "config"
 	cand     []string
 	asking   bool   // `end` asked its question
@@ -220,8 +246,18 @@ func (s *fakeXRSess) reply(words ...string) {
 // the inventory and port49d is up (deny). Otherwise the router answers by itself.
 func (s *fakeXRSess) authorized(cmd string) bool {
 	r := s.r
+	if r.silent {
+		if r.cmdAuth() {
+			time.Sleep(r.silentWait)
+		}
+		return true
+	}
 	if s.console && r.consoleCmdLocal() {
 		return true
+	}
+	if r.nx && r.port49d == "error" && r.cmdAuth() && !s.portUser {
+		r.record("authorize_command", "deny", "store_unavailable", s.user)
+		return false
 	}
 	if !r.cmdAuth() || r.port49d != "up" || r.v.inv == "out" {
 		return true
@@ -340,12 +376,38 @@ func (s *fakeXRSess) exec(t string, fromConfig bool) {
 	}
 	switch {
 	case t == "terminal length 0":
+		s.paged = false
 		s.reply()
+	case t == "show version" && r.nx && s.paged:
+		s.say("Cisco Nexus Operating System (NX-OS) Software\r\n --More-- ")
+	case t == "show version" && r.nx:
+		up := "Kernel uptime is 3 day(s), 4 hour(s), 5 minute(s), 6 second(s)"
+		if r.startUp != "" {
+			up = "Kernel uptime is " + r.startUp
+		}
+		if r.reloaded && !r.noRestart {
+			up = "Kernel uptime is 0 day(s), 0 hour(s), 0 minute(s), 1 second(s)"
+		}
+		words := []string{"Cisco Nexus Operating System (NX-OS) Software"}
+		if !r.noImageLine {
+			words = append(words, "  NXOS image file is: bootflash:///nxos64-cs.10.6.2.F.bin")
+		}
+		s.reply(append(words, up)...)
+	case r.nx && t == "show boot":
+		if r.bootVar == "" {
+			s.reply("Current Boot Variables:", "NXOS variable = ")
+		} else {
+			s.reply("Current Boot Variables:", "NXOS variable = "+r.bootVar)
+		}
+	case r.nx && t == "dir bootflash:":
+		s.reply("  1234567  Dec 19 06:00:00 2026  nxos64-cs.10.6.2.F.bin")
 	case t == "show version":
 		s.reply("Cisco IOS XR Software, Version 26.1.1")
 	case r.nx && t == "configure terminal":
 		s.mode = "config"
 		s.reply()
+	case r.nx && t == "copy running-config startup-config" && r.saveSilent:
+		// no answer at all
 	case r.nx && t == "copy running-config startup-config" && r.saveFails:
 		s.reply("% Error: the copy failed")
 	case r.nx && t == "copy running-config startup-config":
@@ -540,11 +602,14 @@ func fakeXREnv(t *testing.T) (*l100Env, *fakeXR) { return fakeEnv(t, "xrd261") }
 func fakeNXEnv(t *testing.T) (*l100Env, *fakeXR) {
 	v, r := fakeEnv(t, "nxos106")
 	r.nx = true
-	oldD, oldU, oldP, oldS, oldR := l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Reachable
+	oldSave := l100SaveWait
+	l100SaveWait = 1500 * time.Millisecond
+	t.Cleanup(func() { l100SaveWait = oldSave })
+	oldD, oldU, oldP, oldS, oldR := l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Serves
 	l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle = 3*time.Second, 5*time.Second, 50*time.Millisecond, 10*time.Millisecond
-	l100Reachable = func(string) bool { r.mu.Lock(); defer r.mu.Unlock(); return !r.down }
+	l100Serves = func(*l100Env) bool { r.mu.Lock(); defer r.mu.Unlock(); return !r.down }
 	t.Cleanup(func() {
-		l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Reachable = oldD, oldU, oldP, oldS, oldR
+		l100ReloadDown, l100ReloadUp, l100ReloadPoll, l100ReloadSettle, l100Serves = oldD, oldU, oldP, oldS, oldR
 	})
 	return v, r
 }
@@ -609,7 +674,7 @@ func fakeEnv(t *testing.T, sel string) (*l100Env, *fakeXR) {
 	v.guard = func() error { return nil }
 	v.deployRouter = func() bool {
 		r.mu.Lock()
-		r.running, r.last, r.pending = nil, nil, 0
+		r.running, r.last, r.pending, r.bootVar = nil, nil, 0, ""
 		r.mu.Unlock()
 		_ = os.WriteFile(r.logPath, nil, 0o600)
 		r.mu.Lock()
@@ -692,7 +757,12 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 		}
 		s.mode = "exec"
 		s.reply()
-	case strings.Contains(t, "bogus"):
+	case strings.HasPrefix(t, "boot nxos ") && r.bootSilent:
+		// the switch is still verifying the image: no answer, no prompt
+	case strings.HasPrefix(t, "boot nxos "):
+		r.bootVar = strings.TrimPrefix(t, "boot nxos ")
+		s.reply()
+	case strings.Contains(t, "bogus"), r.refuseLine != "" && strings.Contains(t, r.refuseLine):
 		s.reply("% Invalid command at '^' marker.")
 	default:
 		if r.has("aaa authorization config-commands default group port49") && r.port49d == "up" && r.v.inv != "out" && !s.portUser {
@@ -714,7 +784,11 @@ func (s *fakeXRSess) nxConfig(line, t string) {
 // reload brings back the saved config; the switch answers nothing for a moment.
 func (r *fakeXR) reload() {
 	r.running = append([]string(nil), r.startup...)
+	r.reloaded = true
 	r.down = true
+	if r.bootVar == "" {
+		return // no boot variable: the switch stops at the boot loader and never comes back
+	}
 	go func() {
 		time.Sleep(300 * time.Millisecond)
 		r.mu.Lock()

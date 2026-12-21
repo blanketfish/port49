@@ -94,6 +94,11 @@ type stores struct {
 	// gone, and runs its watch from the bind, which ends the run on
 	// close_after failures in a row. Nil on memory.
 	health *health
+	// writes is the write probe on the session store (decision 35; issue
+	// #227): runOnce waits on its accepted probes before binding in a run
+	// after a close for writes, and runs its watch from the bind. Nil on
+	// memory.
+	writes *writeWatch
 	close  func()
 }
 
@@ -129,7 +134,7 @@ func (f *storeFault) Unwrap() error { return f.err }
 // process's hold on it.
 func openStores(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metrics.Metrics, out io.Writer,
 	rd *readiness, again bool, gone func(error), ledger *crypt.Ledger, alarm *keyAlarm,
-	authMarks *store.Marks, dc *directoryCache) (stores, error) {
+	authMarks *store.Marks, dc *directoryCache, ws *writeState) (stores, error) {
 	// One sayer for every layer, so a key is said once, not once per layer
 	// (pre-flight M44).
 	say := crypt.OnUnopenable(unopenableSayer("port49d", keys, out, time.Now))
@@ -147,11 +152,20 @@ func openStores(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// through it would resolve the alert (keyAlarm; re-review I-3).
 	alarm.gauge(m)
 	rd.set(readyStore)
-	d, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, again, "the listeners stay closed")
+	if line := ws.readyLine(); line != "" {
+		rd.set(line) // closed for writes by the run before: /readyz goes on saying why
+	}
+	// A store that answers reads and takes no write is said as that, on
+	// /readyz too, and the listeners then open only after the write probes.
+	refused := func(wr *writesRefused) {
+		ws.keepClosed(wr.cause, wr.timeout)
+		rd.set(ws.readyLine())
+	}
+	d, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, again, "the listeners stay closed", refused)
 	if err != nil {
 		return stores{}, err
 	}
-	return openDaemon(ctx, cfg, keys, m, out, again, gone, ledger, alarm, authMarks, dc, d, say)
+	return openDaemon(ctx, cfg, keys, m, out, again, gone, ledger, alarm, authMarks, dc, d, say, ws)
 }
 
 // The wait for the store (waitForStore, and the start's reads after it) lets
@@ -237,6 +251,9 @@ type storeWait struct {
 	rnd          func() float64                       // jitter's source in [0, 1); math/rand/v2 when nil
 	after        func(time.Duration) <-chan time.Time // the wait; time.After when nil
 	now          func() time.Time                     // the clock; time.Now when nil
+	// refused is told each attempt that found the store answering reads and
+	// taking no write; nil tells no one.
+	refused func(*writesRefused)
 }
 
 func (w storeWait) clock() time.Time {
@@ -272,7 +289,7 @@ func (w storeWait) wait(failed int, limit time.Duration) <-chan time.Time {
 // configuration fault ends a cold start, named; after a store gone it is
 // said and tried again, re-reading the files.
 func waitForStore(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Metrics, out io.Writer, again bool,
-	closed string) (*etcdstore.Store, error) {
+	closed string, refused func(*writesRefused)) (*etcdstore.Store, error) {
 	e := ref.cfg.Etcd
 	// Both feeds read down from here until each first runs, so an alert on
 	// port49_store_feed_up == 0 fires through a wait for the store or a
@@ -292,7 +309,7 @@ func waitForStore(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 		}
 	}
 	w := storeWait{every: storeAttemptEvery, again: again, startTimeout: e.StartTimeout, proc: procOf(cfg),
-		what: ref.what(), eps: strings.Join(e.Endpoints, ", "), at: ref.at + ".etcd", closed: closed}
+		what: ref.what(), eps: strings.Join(e.Endpoints, ", "), at: ref.at + ".etcd", closed: closed, refused: refused}
 	s, err := awaitStore(ctx, func() (*etcdstore.Store, error) { return attempt(ctx, cfg, ref, m, out, true) }, w, out)
 	if err == nil {
 		sayUnenforced(out, cfg, ref)
@@ -316,11 +333,27 @@ func awaitStore(ctx context.Context, try func() (*etcdstore.Store, error), w sto
 			return nil, ctx.Err()
 		}
 		var fault *storeFault
+		var wr *writesRefused
 		switch {
 		case errors.As(err, &fault) && !w.again:
 			return nil, err // the operator's to fix; named, exit 1
 		case errors.As(err, &fault):
 			said.say(out, fmt.Sprintf("%s: %v; %s; trying again (%s)", w.proc, err, w.closed, storeScheduleText))
+		case !deadline.IsZero() && !w.clock().Before(deadline) && errors.As(err, &wr):
+			return nil, fmt.Errorf("%s: %s %s is not starting: it waited %s.start_timeout (%v). %s", w.what,
+				wr.cause.what(wr.timeout), w.proc, w.at, w.startTimeout, wr.cause.steps())
+		case errors.As(err, &wr):
+			// etcd answers and takes no write: said as that, never as etcd
+			// not answering (issue #227).
+			if w.refused != nil {
+				w.refused(wr)
+			}
+			wait := "until etcd takes writes"
+			if !deadline.IsZero() {
+				wait = fmt.Sprintf("for up to %v", w.startTimeout)
+			}
+			said.say(out, fmt.Sprintf("%s: %s: %s %s Trying again %s (%s). %s", w.proc, w.what,
+				wr.cause.what(wr.timeout), writesStayClosed, wait, storeScheduleText, wr.cause.steps()))
 		case !deadline.IsZero() && !w.clock().Before(deadline):
 			return nil, fmt.Errorf("%s: etcd at %s did not answer within %s.start_timeout (%v); not "+
 				"starting. Check that etcd is running and that this host can reach it", w.what, w.eps, w.at,
@@ -373,7 +406,7 @@ func procOf(cfg config.Config) string {
 // keep, and the sweep is the broker's.
 func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metrics.Metrics, out io.Writer,
 	again bool, gone func(error), ledger *crypt.Ledger, alarm *keyAlarm, authMarks *store.Marks,
-	dc *directoryCache, d *etcdstore.Store, say crypt.Option) (stores, error) {
+	dc *directoryCache, d *etcdstore.Store, say crypt.Option, ws *writeState) (stores, error) {
 	e := cfg.Stores.Session.Etcd
 	// retry runs f until it returns anything but an outage (or one of
 	// also), saying each outage once (and again if it changes) and trying
@@ -501,7 +534,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 				break
 			}
 			fmt.Fprintln(out, noSnapshotLine("port49d", directoryRef(cfg), err, serr, ceiling))
-			if dd, err = waitForStore(ctx, cfg, directoryRef(cfg), m, out, again, "the listeners stay closed"); err != nil {
+			if dd, err = waitForStore(ctx, cfg, directoryRef(cfg), m, out, again, "the listeners stay closed", nil); err != nil {
 				return fail(err)
 			}
 		default:
@@ -612,6 +645,13 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	fmt.Fprintf(out, "port49d: store: health checked every %v; every listener closes after %d consecutive failed "+
 		"checks and opens again after %d passes (%s.etcd.health)\n", h.Interval, h.CloseAfter, h.OpenAfter,
 		cfg.Stores.SessionPath())
+	fmt.Fprintf(out, "port49d: store: a write probe every %v asks etcd whether it still takes writes; every listener "+
+		"closes at once when etcd is full or reports corruption, and after %d failed probes in a row otherwise, and "+
+		"opens again after %d accepted ones\n", writeProbeEvery, writeCloseAfter, writeOpenAfter)
+	// The session store's handle alone: a full directory store returns the
+	// same refusal and closes nothing here.
+	ww := newWriteWatch(d.ProbeWrites, e.CallTimeout, ws, out)
+	ww.follow(d)
 	closer := gd.(guard.Closer)
 	daemon := crypt.Wrap(gd, keys, m.CryptOpenFailures, crypt.WithLedger(ledger), say)
 	if !cfg.Stores.Shared {
@@ -645,6 +685,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		health: &health{every: h.Interval, timeout: e.CallTimeout, closeAfter: h.CloseAfter, openAfter: h.OpenAfter,
 			check:  storeCheck(fd, d),
 			passed: func() { closer.CloseCircuits("a store health check passed") }, m: m, state: &healthState{}, out: out},
+		writes: ww,
 		close: func() {
 			d.Close()
 			if !cfg.Stores.Shared {
@@ -924,12 +965,33 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	pctx, cancel := context.WithTimeout(ctx, 4*e.CallTimeout)
 	err = s.Ping(pctx)
 	cancel()
+	// port49d's start asks the session store to write before anything else
+	// is judged, under enforced and unenforced roles alike: a store that
+	// answers reads and takes no write must not be bound on, and is said as
+	// what it is (issue #227). The offline commands and the broker do not ask.
+	var roleRefusal error
+	if err == nil && floor && name == "daemon" && !ref.dir {
+		wctx, cancel := context.WithTimeout(ctx, 4*e.CallTimeout)
+		perr := s.ProbeWrites(wctx)
+		cancel()
+		switch cause := writeCauseOf(perr); {
+		case perr == nil:
+		case cause == causeRole:
+			roleRefusal = perr // the role check below names the missing grant
+		default:
+			err = &writesRefused{cause: cause, timeout: 4 * e.CallTimeout, err: perr}
+		}
+	}
 	if err == nil {
 		leaves := map[string]*x509.Certificate{name: leaf}
 		if name == "broker" {
 			err = checkRoles(ctx, nil, s, e, leaves, ref)
 		} else {
 			err = checkRoles(ctx, s, nil, e, leaves, ref)
+		}
+		if err == nil && roleRefusal != nil {
+			// The role check did not run (roles: unenforced) or found nothing.
+			err = fmt.Errorf("%s.daemon: %s %s (%v)", at, causeRole.what(0), causeRole.steps(), roleRefusal)
 		}
 		// A server start holds the store to the version floor (decision 53
 		// ruling 9); the offline paths do not, so an emergency revoke against

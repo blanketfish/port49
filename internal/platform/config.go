@@ -276,8 +276,8 @@ var plainSays = map[string]string{
 		"log in on the console can type `enable` and get full control without a password. Set an enable secret now, " +
 		"keep it with your break-glass credentials, and keep a session open while you do",
 	`^aaa authentication enable default\s`: "this router has no enable secret. With port49's reference enable list it " +
-		"refuses `enable` while port49d is stopped, so break-glass can't get full control that way and needs the " +
-		"reference's console lines. If this line is ever removed, anyone who can log in on the console gets full " +
+		"refuses `enable` while port49d is stopped, so break-glass can't get full control that way. " +
+		"If this line is ever removed, anyone who can log in on the console gets full " +
 		"control without a password. Set an enable secret, keep it with your break-glass credentials, and keep a " +
 		"session open while you do",
 	`^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)`: "this login list contains none. none means no authentication, so anyone who can reach the login gets in without a password. Remove none from the list",

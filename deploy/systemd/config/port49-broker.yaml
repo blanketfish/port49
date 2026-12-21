@@ -1,6 +1,12 @@
 # port49-broker on a systemd host (plan 12b): /etc/port49/port49-broker.yaml.
 metrics_listen: "127.0.0.1:9050"
 inventory_file: /etc/port49/inventory.yaml
+# To read the devices from NetBox or Nautobot, see the page "First sync" of the docs. Then remove
+# the line above and uncomment this block.
+# inventory:
+#   service:
+#     url: https://port49-inventory.example.com:8445
+#     verify_key_files: [/etc/port49/inventory-signing.pub]
 encryption:
   current: {id: e1, secret_ref: file:/etc/port49/secrets/broker-encryption.key}
 broker:

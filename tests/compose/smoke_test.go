@@ -37,6 +37,8 @@ const (
 type stack struct {
 	t                   *testing.T
 	file, local, config string
+	inventory           bool     // compose.inventory.yaml too
+	extra               []string // more compose files, after the others
 }
 
 func (s stack) run(args ...string) string {
@@ -49,10 +51,22 @@ func (s stack) run(args ...string) string {
 }
 
 func (s stack) try(args ...string) (string, error) {
-	cmd := exec.Command("docker", append([]string{"compose", "-p", project, "-f", s.file}, args...)...)
-	cmd.Env = append(os.Environ(), "PORT49_COMPOSE_LOCAL="+s.local, "PORT49_COMPOSE_CONFIG="+s.config)
-	out, err := cmd.CombinedOutput()
+	out, err := s.compose(args...).CombinedOutput()
 	return string(out), err
+}
+
+// compose is `docker compose` with args on the stack's files.
+func (s stack) compose(args ...string) *exec.Cmd {
+	files := []string{"compose", "-p", project, "-f", s.file}
+	if s.inventory {
+		files = append(files, "-f", filepath.Join(filepath.Dir(s.file), "compose.inventory.yaml"))
+	}
+	for _, f := range s.extra {
+		files = append(files, "-f", f)
+	}
+	cmd := exec.Command("docker", append(files, args...)...)
+	cmd.Env = append(os.Environ(), "PORT49_COMPOSE_LOCAL="+s.local, "PORT49_COMPOSE_CONFIG="+s.config)
+	return cmd
 }
 
 // newStack writes the trial PKI and a copy of the shipped config, rendered
@@ -92,15 +106,21 @@ func newStack(t *testing.T) stack {
 	}
 	s := stack{t: t, file: filepath.Join(root, "deploy", "compose", "compose.yaml"), local: local, config: cfg}
 	// A run that was killed leaves its project, volumes included, behind: start from nothing.
-	s.try("down", "-v", "--remove-orphans")
+	s.down()
 	t.Cleanup(func() {
 		if t.Failed() {
 			out, _ := s.try("logs", "--no-color")
 			t.Logf("docker compose logs:\n%s", shapetest.Filtered(root, out))
 		}
-		s.try("down", "-v", "--remove-orphans")
+		s.down()
 	})
 	return s
+}
+
+// down removes the project with every volume, those of compose.inventory.yaml too.
+func (s stack) down() {
+	s.inventory = true
+	s.try("down", "-v", "--remove-orphans")
 }
 
 // ready is shapetest.Ready (the cleanup prints the logs on a failure).

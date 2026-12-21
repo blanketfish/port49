@@ -85,7 +85,7 @@ func TestL98A2SentencePerPlatform(t *testing.T) {
 	}
 	xrun := l98Run{Platform: "iosxe", Cells: []l98Obs{l98PassingControl("iosxe"), xe}}
 	c = gradeL98Cell(xe, xrun)
-	if c.Outcome != "PASS" || !strings.Contains(c.How, "the old enable line was put back and the console authorization was taken off again (12 lines), and the config shows both. The servers, the group, the default lists and accounting stay: this doesn't remove port49") || strings.Contains(c.How, "every back-out line") {
+	if c.Outcome != "PASS" || !strings.Contains(c.How, "the console's own lists were turned off again (12 lines), and the config shows it. `aaa authorization console`, the servers, the group, the default lists and accounting stay: this doesn't remove port49") || strings.Contains(c.How, "every back-out line") {
 		t.Errorf("IOS XE: %s %s", c.Outcome, c.How)
 	}
 }

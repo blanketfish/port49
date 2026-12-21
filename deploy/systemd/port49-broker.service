@@ -25,7 +25,8 @@ Restart=on-failure
 RestartSec=10s
 LimitNOFILE=65536
 UMask=0077
-StateDirectory=port49-broker
+# The second one is where the broker saves the inventory it gets from port49-inventory.
+StateDirectory=port49-broker port49-broker-inventory
 StateDirectoryMode=0700
 # The broker binds 8443 and needs no capability at all.
 CapabilityBoundingSet=

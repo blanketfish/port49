@@ -228,7 +228,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	e := cfg.Stores.Session.Etcd
 	say := crypt.OnUnopenable(unopenableSayer("port49-broker", keys, out, time.Now))
 	ledger.Fence().OnTimeout(m.StoreFenceTimeouts.Inc)
-	b, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, false, "nothing is served yet")
+	b, err := waitForStore(ctx, cfg, sessionRef(cfg), m, out, false, "nothing is served yet", nil)
 	if err != nil {
 		return brokerStores{}, err
 	}
@@ -301,7 +301,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 				break
 			}
 			fmt.Fprintln(out, noSnapshotLine("port49-broker", directoryRef(cfg), derr, serr, ceiling))
-			if dirRaw, derr = waitForStore(ctx, cfg, directoryRef(cfg), m, out, false, "nothing is served yet"); derr != nil {
+			if dirRaw, derr = waitForStore(ctx, cfg, directoryRef(cfg), m, out, false, "nothing is served yet", nil); derr != nil {
 				return fail(derr)
 			}
 		default:
@@ -474,13 +474,18 @@ func runBroker(parent context.Context, cfgPath string) error {
 	// (crypt.DefaultLedgerKeep), as port49d's does.
 	ledger.SetKeep(max(cfg.Session.GraceWindow+time.Hour, crypt.DefaultLedgerKeep))
 	var inventoryAtStart string
+	var inventoryRaw []byte
 	inventoryFrom := "inventory_file " + cfg.InventoryFile
 	if cfg.InventoryService == nil {
-		inv, v, err := fencedInventory(cfg)
+		raw, err := readInventoryFile(cfg.InventoryFile)
+		if err != nil {
+			return inventoryFault(cfg, err)
+		}
+		inv, v, err := parseInventory(cfg, raw)
 		if err != nil {
 			return err
 		}
-		cfg.Inventory, inventoryAtStart = inv, v
+		cfg.Inventory, inventoryRaw, inventoryAtStart = inv, raw, v
 	}
 	announceBroker(stderr, &cfg)
 
@@ -532,6 +537,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	var startFrom string
 	var verifyKeysAtStart []ed25519.PublicKey
 	var client *inventory.Client
+	var onFile bool
 	if svc := cfg.InventoryService; svc != nil {
 		// Spec §10, cold start, as port49d's: a copy, or the service; the
 		// API is not served until one.
@@ -542,6 +548,14 @@ func runBroker(parent context.Context, cfgPath string) error {
 			return fmt.Errorf("inventory.service: %w", err)
 		}
 		m.WatchInventoryAge(func() float64 { return math.NaN() })
+		moved, ok, err := lastFile(cfg)
+		sayMoved(cfg, moved, ok, err, m)
+		if onFile = ok; onFile {
+			cfg.Inventory, inventoryRaw, inventoryAtStart = moved.inv, moved.raw, moved.version
+			inventoryFrom = "the inventory of the last run"
+		}
+	}
+	if svc := cfg.InventoryService; svc != nil && !onFile {
 		picks, err := coldCopies(ctx, procOf(cfg), svc, verifyKeysAtStart, client, m, nil)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -1003,6 +1017,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 	rel.diffAtStart(time.Now())
 	rel.inventory, rel.cfgPath = inventoryAtStart, cfgPath
 	rel.startDocument(startDoc, startFrom)
+	rel.onFile = onFile
+	rel.lastRun = &lastRunKeeper{cfg: cfg, inventoryRaw: inventoryRaw, inventoryVersion: inventoryAtStart}
+	rel.keepLastRun()
 	rel.onSettled = rn.settled
 	rel.mfaUnavailable, rel.adminTouch = brk.MFAUnavailable, brk.AdminTouchLine
 	if id := cfg.Broker.Identity; id != nil {

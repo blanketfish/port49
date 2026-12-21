@@ -15,9 +15,11 @@ import (
 // harness whose test binary is owner.
 func planted(t *testing.T, dir string, owner int) *exec.Cmd {
 	t.Helper()
+	// Sockets of its own: a free TCP port can be another test's a moment later, and then swtpm exits by itself.
+	socks := t.TempDir()
 	cmd := exec.Command("swtpm", "socket", "--tpm2",
-		"--server", "type=tcp,bindaddr=127.0.0.1,port="+portOf(freeAddr(t)),
-		"--ctrl", "type=tcp,bindaddr=127.0.0.1,port="+portOf(freeAddr(t)),
+		"--server", "type=unixio,path="+filepath.Join(socks, "s"),
+		"--ctrl", "type=unixio,path="+filepath.Join(socks, "c"),
 		"--tpmstate", "dir="+t.TempDir(),
 		"--flags", "not-need-init,startup-clear")
 	if err := cmd.Start(); err != nil {

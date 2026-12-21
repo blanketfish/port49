@@ -171,24 +171,45 @@ func l88Push(p platform, c *cliConn, lines []string) error {
 		return l88SRPush(lines)
 	}
 	if l88Junos(p) {
-		// A long line (a password hash) wraps at the pty's width, and the wrap reads as an answer.
-		if _, err := c.sendExpect("set cli screen-width 1000", 45*time.Second, junosOpPrompt); err != nil {
-			return err
-		}
-		if _, err := junosConfigure(c, lines...); err != nil {
-			c.sendExpect("rollback 0", 60*time.Second, junosCfgPrompt)
-			c.sendExpect("exit configuration-mode", 60*time.Second, junosOpPrompt)
-			return err
-		}
-		// The device shows a hash in its own form; cell a's control login is what proves it took.
-		var check []string
-		for _, ln := range l88ExpandLists(lines) {
-			if !strings.Contains(ln, " encrypted-password ") {
-				check = append(check, ln)
-			}
-		}
-		return junosVerifyApplied(c, check)
+		return l88JunosPush(c, nil, lines)
 	}
+	return l88CiscoPush(p, c, lines)
+}
+
+// l88JunosPush types lines on a Junos device in one candidate and commits it once, then reads them back. first, when set, is
+// lines typed before them in the same candidate and not read back (L103's `delete` of the lab's own server: Junos checks the
+// whole candidate, and a commit that only took the server away fails for want of one). With first, `commit check` is typed
+// before the commit, so that a refusal is the device's own words about the candidate.
+func l88JunosPush(c *cliConn, first, lines []string) error {
+	// A long line (a password hash) wraps at the pty's width, and the wrap reads as an answer.
+	if _, err := c.sendExpect("set cli screen-width 1000", 45*time.Second, junosOpPrompt); err != nil {
+		return err
+	}
+	if _, err := junosConfigure(c, l88JunosCandidate(first, lines)...); err != nil {
+		c.sendExpect("rollback 0", 60*time.Second, junosCfgPrompt)
+		c.sendExpect("exit configuration-mode", 60*time.Second, junosOpPrompt)
+		return err
+	}
+	// The device shows a hash in its own form; cell a's control login is what proves it took.
+	var check []string
+	for _, ln := range l88ExpandLists(lines) {
+		if !strings.Contains(ln, " encrypted-password ") {
+			check = append(check, ln)
+		}
+	}
+	return junosVerifyApplied(c, check)
+}
+
+// l88JunosCandidate is what l88JunosPush types in configuration mode before the commit.
+func l88JunosCandidate(first, lines []string) []string {
+	if len(first) == 0 {
+		return lines
+	}
+	return append(append(slices.Clone(first), lines...), "commit check")
+}
+
+// l88CiscoPush is l88Push for the platforms l73's line runner types on.
+func l88CiscoPush(p platform, c *cliConn, lines []string) error {
 	if out, err := l73CiscoRun(c, l88WithCommit(p, l73Lines(lines...)), nil, false, l73ExtraMarks(l88Family(p))...); err != nil {
 		if len(out) > 2500 {
 			out = out[len(out)-2500:]
@@ -268,8 +289,23 @@ func l88Apply(l *lab, transport string) error {
 }
 
 func l88ApplyServers(l *lab, transport string, servers []string) error {
+	return l88ApplyClearing(l, transport, servers, nil, nil)
+}
+
+// l88ApplyClearing is l88ApplyServers; on Junos, first is typed before the file in the same candidate (l88JunosPush). after,
+// when set, runs in the same session once the file is on the device.
+func l88ApplyClearing(l *lab, transport string, servers, first []string, after func(c *cliConn) error) error {
 	return l88Admin(l, func(c *cliConn) error {
-		return l88ApplyWith(l.p, transport, servers, func(lines []string) error { return l88Push(l.p, c, lines) })
+		err := l88ApplyWith(l.p, transport, servers, func(lines []string) error {
+			if l88Junos(l.p) && len(first) > 0 {
+				return l88JunosPush(c, first, lines)
+			}
+			return l88Push(l.p, c, lines)
+		})
+		if err == nil && after != nil {
+			err = after(c)
+		}
+		return err
 	})
 }
 
@@ -282,6 +318,7 @@ func l88Admin(l *lab, fn func(c *cliConn) error) error {
 	if err := l.stopDaemon(); err != nil {
 		return err
 	}
+	l.daemonStopped = time.Now()
 	c, err := open(l)
 	var fnErr error
 	if err == nil {
@@ -292,7 +329,9 @@ func l88Admin(l *lab, fn func(c *cliConn) error) error {
 	}
 	base, cerr := l.configPath()
 	if cerr == nil {
-		cerr = l.startDaemonWith(base, true)
+		if cerr = l.startDaemonWith(base, true); cerr == nil {
+			l.daemonBack = time.Now()
+		}
 	}
 	return errors.Join(err, fnErr, cerr)
 }
