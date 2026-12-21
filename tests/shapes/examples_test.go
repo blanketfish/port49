@@ -172,7 +172,7 @@ func TestTheInventoryServiceConfigsLoad(t *testing.T) {
 	tr.mkdir("/etc/port49-inventory/signing", 0o700)
 	tr.write("/etc/port49-inventory/signing/signing.key", string(key), 0o600)
 	tr.write("/etc/port49/inventory-signing.pub", string(pub), 0o644)
-	tr.write("/etc/port49-inventory/netbox-token", "not-a-real-token", 0o400)
+	tr.write("/etc/port49-inventory/source-token", "not-a-real-token", 0o400)
 	svc, err := inventory.Load(tr.install("deploy/systemd/config/port49-inventory.yaml", "/etc/port49-inventory/port49-inventory.yaml"))
 	if err != nil {
 		t.Fatalf("port49-inventory.yaml does not load: %v", err)
@@ -219,7 +219,7 @@ func TestTheComposeInventoryConfigLoads(t *testing.T) {
 	}
 	tr.mkdir("/etc/port49-inventory/signing", 0o700)
 	tr.write("/etc/port49-inventory/signing/signing.key", string(key), 0o600)
-	tr.write("/etc/port49-inventory/netbox-token", "not-a-real-token", 0o600)
+	tr.write("/etc/port49-inventory/source-token", "not-a-real-token", 0o600)
 	tr.install("deploy/compose/config/policy.yaml", "/etc/port49-inventory/policy.yaml")
 	svc, err := inventory.Load(tr.install("deploy/compose/config/port49-inventory.yaml", "/etc/port49-inventory/port49-inventory.yaml"))
 	if err != nil {

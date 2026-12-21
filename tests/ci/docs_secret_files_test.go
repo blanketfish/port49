@@ -80,7 +80,7 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 		"port49d key device core_v1 --dir . --device-owner me",
 		"kubectl create secret generic x \\\n  --from-file=core_v1=./core_v1",
 		"head -c 32 /dev/urandom | base64 > repository-password",
-		"install -m 0600 /dev/stdin netbox-token",
+		"install -m 0600 /dev/stdin source-token",
 		`docker run -v "$PWD/secrets:/s" x`,
 		"port49d key inventory --dir=signing",
 		"kubectl create secret tls x --cert=/a --key=tls.key",
@@ -88,7 +88,7 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 		"openssl req -x509 -keyout ca.key",
 		"port49 workload token --out tokens.tsv leaf1",
 		"sudo cp /etc/port49/secrets/encryption.key .",
-		"printf x | tee netbox-token >/dev/null",
+		"printf x | tee source-token >/dev/null",
 		"scp host:/etc/port49/secrets/encryption.key keys/",
 	} {
 		if len(secretsInTheRepository("```sh\n"+bad+"\n```", true)) == 0 {

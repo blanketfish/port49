@@ -8,6 +8,8 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 `port49-inventory` reads your devices from NetBox or Nautobot and gives them to port49d and the broker. You need it once, on
 one host. Install port49 first, with [systemd](systemd/install.md), [containers](containers/install.md) or [Helm](helm/install.md).
 
+This page says NetBox. Each step is the same for Nautobot, unless it says otherwise. port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
+
 If port49-inventory or NetBox is down, logins go on with the last devices.
 
 ## How it works {#how-it-works}
@@ -29,7 +31,7 @@ Three secrets make it work, each with its own job:
 
 | Secret | What it is for |
 |---|---|
-| NetBox's token | lets port49-inventory read NetBox |
+| The token from NetBox or Nautobot | lets port49-inventory read your devices there |
 | port49-inventory's certificate | tells port49d and the broker that they reach the real service |
 | The signing key | tells port49d and the broker that the device list came from your port49-inventory, unchanged |
 
@@ -73,17 +75,17 @@ setting, and they show it the certificates they already have.
     |---|---|---|
     | `/etc/port49-inventory/server.pem` | `root:root` 0644 | the service's certificate |
     | `/etc/port49-inventory/server-key.pem` | `port49-inventory:port49-inventory` 0400 | its key |
-    | `/etc/port49-inventory/netbox-token` | `port49-inventory:port49-inventory` 0400 | the token |
-    | `/etc/port49-inventory/netbox-ca.pem` | `root:root` 0644 | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `/etc/port49-inventory/source-token` | `port49-inventory:port49-inventory` 0400 | the token from NetBox or Nautobot |
+    | `/etc/port49-inventory/source-ca.pem` | `root:root` 0644 | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
     | `/etc/port49/etcd/ca.pem` | `root:root` 0644 | etcd's CA, the same file as for port49d |
     | `/etc/port49/policy.yaml` | `root:root` 0644 | port49d's policy. If port49d runs on other hosts, roll the file out to this one too. |
 
     **The firewall.** The hosts of port49d and the broker must reach port 8445 here, and this host must reach NetBox or Nautobot, usually on 443.
 
-    **The token.** Put it in its file without showing it in the shell's history:
+    **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
     ```sh
-    sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/netbox-token
+    sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
@@ -105,17 +107,17 @@ setting, and they show it the certificates they already have.
     | File | Holds |
     |---|---|
     | `local/etcd/port49-inventory.pem`, `local/etcd/port49-inventory-key.pem` | the service's certificate and its key, for the name `port49-inventory` |
-    | `local/inventory/netbox-token` | the token |
-    | `local/inventory/netbox-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `local/inventory/source-token` | the token from NetBox or Nautobot |
+    | `local/inventory/source-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
 
     For a trial, `compose-pki` makes the certificate with the others. `setup` copies all of `local/inventory/` to `/etc/port49-inventory/`, so the
     token and CA of a second NetBox or Nautobot go there too.
 
-    **The token.** Put it in its file without showing it in the shell's history:
+    **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
     ```sh
     mkdir -p local/inventory
-    install -m 0600 /dev/stdin local/inventory/netbox-token
+    install -m 0600 /dev/stdin local/inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
@@ -138,13 +140,13 @@ setting, and they show it the certificates they already have.
     | File | Holds |
     |---|---|
     | `~/port49-inventory-tls/tls.crt` and `tls.key` beside it | the service's certificate and its key, for the name `port49-inventory.port49.svc`, which is `<release>-inventory.<namespace>.svc` |
-    | `~/port49-inventory/netbox-token` | the token |
-    | `~/port49-inventory/netbox-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
+    | `~/port49-inventory/source-token` | the token from NetBox or Nautobot |
+    | `~/port49-inventory/source-ca.pem` | the CA of NetBox's or Nautobot's certificate, also if it is a public one |
 
-    **The token.** Put it in its file without showing it in the shell's history:
+    **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
     ```sh
-    install -m 0600 /dev/stdin ~/port49-inventory/netbox-token
+    install -m 0600 /dev/stdin ~/port49-inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
@@ -160,8 +162,8 @@ setting, and they show it the certificates they already have.
     ```sh
     kubectl -n port49 create secret generic port49-inventory \
       --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
-      --from-file=netbox-token="$HOME/port49-inventory/netbox-token" \
-      --from-file=netbox-ca.pem="$HOME/port49-inventory/netbox-ca.pem"
+      --from-file=source-token="$HOME/port49-inventory/source-token" \
+      --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem"
     kubectl -n port49 create secret tls port49-inventory-tls \
       --cert="$HOME/port49-inventory-tls/tls.crt" --key="$HOME/port49-inventory-tls/tls.key"
     ```

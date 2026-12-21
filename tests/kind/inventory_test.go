@@ -60,7 +60,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		readFile(t, filepath.Join(s.root, "docs/site/operate/inventory-keys.md")))
 	home := func(name string) string { return filepath.Join(page.home, "port49-inventory", name) }
 	page.run("mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing ~/port49-inventory-tls\n")
-	for name, body := range map[string]string{"netbox-token": shapetest.NetBoxToken, "netbox-ca.pem": string(nb.CA),
+	for name, body := range map[string]string{"source-token": shapetest.NetBoxToken, "source-ca.pem": string(nb.CA),
 		"../port49-inventory-tls/tls.crt": readFile(t, s.pkiFile("etcd/port49-inventory.pem")), "../port49-inventory-tls/tls.key": readFile(t, s.pkiFile("etcd/port49-inventory-key.pem"))} {
 		writeFile(t, home(name), body)
 	}

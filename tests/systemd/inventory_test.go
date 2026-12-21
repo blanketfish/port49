@@ -47,8 +47,8 @@ func inventoryCell(t *testing.T, u stack) {
 	const dir = "/etc/port49-inventory"
 	b.putFile(dir+"/server.pem", "root:root", "0644", filepath.Join(u.pki, "etcd", "port49-inventory.pem"))
 	b.putFile(dir+"/server-key.pem", "port49-inventory:port49-inventory", "0400", filepath.Join(u.pki, "etcd", "port49-inventory-key.pem"))
-	b.put(dir+"/netbox-ca.pem", "root:root", "0644", string(nb.CA))
-	b.put(dir+"/netbox-token", "port49-inventory:port49-inventory", "0400", shapetest.NetBoxToken)
+	b.put(dir+"/source-ca.pem", "root:root", "0644", string(nb.CA))
+	b.put(dir+"/source-token", "port49-inventory:port49-inventory", "0400", shapetest.NetBoxToken)
 	b.sh("sudo -u port49-inventory port49d key inventory --dir " + dir + "/signing")
 	b.sh("sudo install -m 0644 " + dir + "/signing/signing.pub /etc/port49/inventory-signing.pub")
 	shipped := readHost(t, filepath.Join(u.root, "deploy", "systemd", "config", "port49-inventory.yaml"))

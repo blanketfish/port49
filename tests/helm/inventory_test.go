@@ -109,8 +109,8 @@ func checkInventoryService(t *testing.T, r renderer) {
 		}
 	}
 
-	for name, body := range map[string]string{"inventory/signing.key": key, "inventory/netbox-token": "not-a-real-token",
-		"inventory/netbox-ca.pem": "not-a-real-pem\n", "inventory-tls/tls.crt": "not-a-real-pem\n", "inventory-tls/tls.key": "not-a-real-pem\n"} {
+	for name, body := range map[string]string{"inventory/signing.key": key, "inventory/source-token": "not-a-real-token",
+		"inventory/source-ca.pem": "not-a-real-pem\n", "inventory-tls/tls.crt": "not-a-real-pem\n", "inventory-tls/tls.key": "not-a-real-pem\n"} {
 		tr.write("/etc/port49/"+name, body, 0o440)
 	}
 	data := at(one(t, docs, "ConfigMap", "t-inventory"), "data")
