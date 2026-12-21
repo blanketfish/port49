@@ -23,7 +23,7 @@ var (
 	secretName  = regexp.MustCompile(`(?i)key|secret|pass|token|signing|credential|\.pem|\.p12|\.keytab|\.tar`)
 	notInTheGit = regexp.MustCompile(`^"?(?:/|~/|\$HOME/|-$)`)
 	// pages whose commands for containers run in deploy/compose, where git ignores local/
-	composePage = regexp.MustCompile(`deploy/compose/README\.md$|operate/(?:containers/\w+|first-sync|inventory-keys)\.md$`)
+	composePage = regexp.MustCompile(`deploy/compose/README\.md$|operate/(?:containers/\w+|first-sync|inventory-keys)\.md$|admin/key-rotation\.md$`)
 )
 
 // secretsInTheRepository are the files with a secret that the shell commands of a page write into, or read from, the directory
