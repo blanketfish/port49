@@ -38,30 +38,36 @@ There is no `deadtime` line. [The `deadtime` line](#deadtime) says what you gain
 
 ## Paste the file
 
-Paste the file in the order it has. `aaa accounting default group port49` comes **before** `aaa authorization config-commands ...`. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (`context_missing`), and the switch is left without accounting. The only sign is that one error line.
+On a switch that doesn't use port49 yet:
 
-With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)).
+1. By hand, create the break-glass account.
+2. Log in over SSH with break-glass and type `configure terminal`.
+3. Paste the whole file, in the order it has, and look for an error line.
+4. Check that the accounting line is there:
 
-After the paste, check that the line is there:
+    ```text
+    show running-config aaa
+    ```
 
-```text
-show running-config aaa
-```
+    It must show `aaa accounting default group port49`. With the switch in the inventory and port49d answering, a port49 user reads it back: break-glass's commands are refused by then ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cell D).
+5. If the switch isn't in the inventory yet, add it on every port49d it uses. The IOS XE and EOS pages wait a minute at this step. A wait here was not measured on NX-OS. In the lab, the pasting session's first command after the switch joined the inventory was refused by port49 at the first try (cell A of the same notes).
+6. Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
 
-It must show `aaa accounting default group port49`.
+On a switch that uses port49 already, paste with a port49 login that may configure it. What was measured is a port49 user pasting the whole file again, after a paste that had lost its accounting line ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cell B0).
 
-What to expect after the last line:
+What you may see, and why:
 
+- `aaa accounting default group port49` comes **before** `aaa authorization config-commands ...`. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (`context_missing`), and the switch is left without accounting. The only sign is that one error line.
+- With the old order, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. With the new order every line went in ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)).
 - `end` does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at `(config)#`. That is expected. It doesn't mean the paste failed.
-- Save as a port49 user: log in over SSH and run `copy running-config startup-config`. Until then the new configuration is only in memory.
-- If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.
 - On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user `admin` and no address. Don't count them as changes of yours.
-
-The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
+- The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.
 
 ### Locked out partway
 
-If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If not, stop every port49d the switch uses, or take the switch out of the inventory, and log in with break-glass: [Break-glass on the console](#break-glass-on-the-console) says what works in which state. Where a paste can stop, and what each place leaves, was not measured on NX-OS.
+If a port49 user who may configure the switch can log in over SSH, that user pastes the whole file again. If no port49 user can log in, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save. Taking the switch out of the inventory lets break-glass in too: [Break-glass on the console](#break-glass-on-the-console) says what works in which state.
+
+The lab stopped a paste at three places, each with port49d running and the switch in the inventory: after the login list, after the `commands` line and after the `config-commands` line. After the login list alone, the pasting session could still run a command. After either of the other two, its next command was refused ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md), cells Stop-login, Stop-commands and Stop-config-commands).
 
 ### You pasted the file before the order changed
 
@@ -99,6 +105,15 @@ Don't count on a console list of your own. The lab put `aaa authentication login
 ## What the lab measured
 
 Over per-request TLS, the device's default, port49 offers single-connect and the device honors it: `show users` was asked about and denied by port49 ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md)).
+
+More from the same measurement, on Nexus 9300v 10.6(2)F. [L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md) names the runs, and each item is in a run summary beside it:
+
+- Before port49 made the offer, the device asked about some commands only. `terminal length 0` and `show version` in one run, and `configure terminal` and `end` in the other, got no question to port49. `show users` was asked about and denied in both runs. The device's debug shows one fallback for each of those unasked commands, two and three: it failed to read on a connection port49d had closed, marked the server dead, and logged `Fall back method none succeeded`. The debug labels the failed requests as accounting, not authorization ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md); summaries [baseline/s1-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/baseline/s1-summary.txt), [baseline/s3-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/baseline/s3-summary.txt)).
+- With the offer, three logins at the same time shared one connection, and `show users` was denied in each ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md); summaries [fixed/concurrent-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/concurrent-summary.txt)).
+- After 35 s with nothing typed, port49d had closed the connection. The next command opened a new one, took 5.3 s and was decided by port49. After 29 s the connection was still there and the command took 0.25 s ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md); summaries [fixed/idle35-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/idle35-summary.txt), [fixed/idle29-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/idle29-summary.txt)).
+- A port49d restart in mid-session, sessions kept in etcd: the device opened a new connection and every later command was asked about and decided as before. No command ran unasked ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md); summaries [fixed/restart_etcd-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/restart_etcd-summary.txt)).
+- The same restart with sessions kept in memory: every command after it was denied, 12 of 12 that policy permits, with `context_missing`, to the end of the run. No command ran unasked. The run did not log in again. Keep sessions in etcd if a restart must not cost a fresh login ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md); summaries [fixed/restart-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/restart-summary.txt)).
+- A single login took about 5.5 s, and so did the first command on each new connection (5.3 s). On a connection already open a command took 0.25 s to 1 s ([L80-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md); summaries [fixed/s1-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/s1-summary.txt), [fixed/idle35-summary.txt](https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/idle35-summary.txt)).
 
 The RFC 9887 client was measured on Nexus 9300v 10.6(2)F on 2026-10-18 ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md)):
 
@@ -153,8 +168,8 @@ Our file ships without a `deadtime` line. You can add `deadtime 1` to the group 
 !!! warning "Unmeasured: why the first TLS open fails"
     Why the device's first `nxos_ssl_open` on a new connection fails before its retry succeeds about 5 s later is unknown, and so is one counter that read 3 in seven of eight fixed-arm cells with no fallback line beside it ([the per-request TLS note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md)).
 
-!!! warning "Unmeasured: the single-connect details and a restart"
-    The per-request TLS note ([the note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md)) is reported to record more than this page confirms, and none of it is confirmed here: that before the fix the device asked about some commands only and in one run `show users` ran; that three concurrent sessions shared one connection; that a session idle for 35 s reconnected cleanly; that a port49d restart in mid-session cost nothing on etcd but, on the memory store, denied every later command until the person logged in again; and that the first TLS open on a new connection can take about 5 s. Treat each as an expectation, and prefer etcd to the memory store if a restart must not cost a fresh login.
+!!! warning "Unmeasured: a denied command that ran before the fix, and a new login after a restart"
+    The committed run summaries hold no run in which `show users`, the command port49 denies, ran: in both runs before the fix it was asked about and denied. The fallback the debug shows is on requests it labels as accounting. No fallback on an authorization request was captured, so the step from that fallback to a command running unasked is not measured. After a restart with sessions kept in memory, whether a new login gets its commands back was not measured: the run ended without one.
 
 !!! warning "Unmeasured: NX-OS without secure tls"
     The reference sets `tacacs-server secure tls` on TLS hosts. What the device sends to the TLS port without that line is unknown: the lab did not run it, and no device debug was captured.

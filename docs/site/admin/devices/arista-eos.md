@@ -90,7 +90,7 @@ The steps and the order were measured on vEOS-lab 4.31.2F over plain TCP only ([
 
 ## Turn on the console lines
 
-port49 [doesn't recommend this](index.md#break-glass): break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. What port49's log still gets from the console with the lines on was not measured on EOS.
+port49 [doesn't recommend this](index.md#break-glass): break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. With both lines on and port49d running, break-glass logged in on the console, typed `enable` with the password and went to configuration mode, and the lab's list of port49's records for it is empty ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md), cell k-bg-up). The note does not say whether that list would show accounting records. What port49's log gets for commands typed after that on the console was not measured.
 
 The file carries two console lines, commented out. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type `enable` and get full control without being asked for a password.
 
