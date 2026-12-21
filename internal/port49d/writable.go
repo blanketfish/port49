@@ -67,7 +67,7 @@ func (c writeCause) what(timeout time.Duration) string {
 	case causeCorrupt:
 		return "etcd, the session store, reports corruption: it refuses every write, so no token login works."
 	case causeRole:
-		return "etcd refuses port49d's writes to the session store: its role may not write there, so token logins fail."
+		return "etcd refuses port49d's role a key every token login reads or writes in the session store, so token logins fail."
 	}
 	return fmt.Sprintf("etcd, the session store, answers reads and does not finish port49d's writes within %v, "+
 		"so no token login can work.", timeout)
@@ -133,6 +133,62 @@ type writeState struct {
 	closed bool       // the listeners are closed for it, or kept closed
 	line   string     // what /readyz answers while closed
 	m      *metrics.Metrics
+	// role is what the last refusal by the roles named: the key and the
+	// etcdctl line. Nil when no probe has named one, which leaves the generic
+	// words (issue #236).
+	role *roleWords
+	// missing is how many reads port49d's role is refused that close nothing
+	// (grantCheck). Run-owned like cause, so it survives a store gone.
+	missing int
+}
+
+// roleWords is a refusal by the roles said as the key it names.
+type roleWords struct{ what, steps string }
+
+// roleWordsOf says a refused op of the probe: the key, whether port49d was
+// reading or writing it, and the command that grants it.
+func roleWordsOf(op etcdstore.RefusedOp) *roleWords {
+	verb := "reading"
+	if op.Writing {
+		verb = "writing"
+	}
+	return &roleWords{
+		what:  fmt.Sprintf("etcd refuses port49d's role %s %s, which every token login needs, so token logins fail.", verb, op.Grant.Key),
+		steps: "Run: " + etcdstore.GrantLine(op.Grant),
+	}
+}
+
+// words are what c is told as, and what to do: the key a probe named for a
+// refusal by the roles, when one did. The caller holds s.mu.
+func (s *writeState) words(c writeCause, timeout time.Duration) (what, steps string) {
+	if c == causeRole && s.role != nil {
+		return s.role.what, s.role.steps
+	}
+	return c.what(timeout), c.steps()
+}
+
+// name keeps the grant a refused probe named; nil keeps the generic words.
+func (s *writeState) name(r *roleWords) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.role = r
+}
+
+// why is the store gone a close for c is told as (writeCause.goneWhy, with the
+// key a probe named).
+func (s *writeState) why(c writeCause, timeout time.Duration) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	what, steps := s.words(c, timeout)
+	return strings.TrimSuffix(what+" "+steps+c.byItself(), ".")
+}
+
+// setMissing is the count of reads the role is refused that close nothing.
+func (s *writeState) setMissing(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.missing = n
+	s.gauge()
 }
 
 // bind points the state at a run's registry and gauges it at once. A cause
@@ -153,6 +209,7 @@ func (s *writeState) gauge() {
 	if s.m == nil {
 		return
 	}
+	s.m.StoreGrantsMissing.Set(float64(s.missing))
 	if s.cause == "" {
 		s.m.StoreWritable.Set(1)
 	} else {
@@ -181,7 +238,8 @@ func (s *writeState) shut(c writeCause, timeout time.Duration, how string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cause, s.closed = c, true
-	s.line = c.what(timeout) + " " + how + " " + c.steps()
+	what, steps := s.words(c, timeout)
+	s.line = what + " " + how + " " + steps
 	s.gauge()
 }
 
@@ -190,7 +248,7 @@ func (s *writeState) shut(c writeCause, timeout time.Duration, how string) {
 func (s *writeState) ok() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.cause, s.closed, s.line = "", false, ""
+	s.cause, s.closed, s.line, s.role = "", false, "", nil
 	s.gauge()
 }
 
@@ -214,10 +272,17 @@ type writeWatch struct {
 	every, timeout        time.Duration
 	closeAfter, openAfter int
 	probe                 func(context.Context) error
-	kicks                 chan struct{} // a login's write was refused: probe at once
-	state                 *writeState
-	out                   io.Writer
-	now                   func() time.Time
+	// refused, when set, names the grant a probe refused by the roles was
+	// refused (RefusedProbeGrant). It names and decides nothing: a failure of
+	// its own leaves the generic words.
+	refused func(context.Context) (etcdstore.RefusedOp, bool, error)
+	// grants, when set, is the check of the reads that close nothing, run
+	// after each accepted scheduled probe.
+	grants *grantCheck
+	kicks  chan struct{} // a login's write was refused: probe at once
+	state  *writeState
+	out    io.Writer
+	now    func() time.Time
 	// ticker is the schedule; a test's is one it moves by hand.
 	ticker func(time.Duration) (<-chan time.Time, func())
 	// readsFailing, when set, says that the store health checks are failing
@@ -255,6 +320,21 @@ func (w *writeWatch) kick() {
 	case w.kicks <- struct{}{}:
 	default:
 	}
+}
+
+// name asks which grant the roles refused, within w.timeout, and keeps the
+// answer for the lines. No answer keeps the generic words.
+func (w *writeWatch) name(ctx context.Context) {
+	if w.refused == nil {
+		return
+	}
+	cctx, cancel := context.WithTimeout(ctx, w.timeout)
+	defer cancel()
+	if op, ok, err := w.refused(cctx); ok && err == nil {
+		w.state.name(roleWordsOf(op))
+		return
+	}
+	w.state.name(nil)
 }
 
 // once is one probe within w.timeout.
@@ -300,13 +380,16 @@ func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
 				}
 				fails = 0
 				w.state.ok()
+				if w.grants != nil {
+					w.grants.once(ctx, w.timeout)
+				}
 			}
 			continue
 		}
 		cause := writeCauseOf(err)
 		if cause.atOnce() {
 			w.state.close(cause, w.timeout)
-			gone(&storeGone{why: cause.goneWhy(w.timeout)})
+			gone(&storeGone{why: w.state.why(cause, w.timeout)})
 			return
 		}
 		if !scheduled {
@@ -315,17 +398,23 @@ func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
 		if cause == causeHanging && w.readsFailing != nil && w.readsFailing() {
 			continue // etcd answers nothing: the health checks' case
 		}
+		if cause == causeRole {
+			w.name(ctx)
+		}
 		fails++
 		if fails >= w.closeAfter {
 			w.state.close(cause, w.timeout)
-			gone(&storeGone{why: cause.goneWhy(w.timeout)})
+			gone(&storeGone{why: w.state.why(cause, w.timeout)})
 			return
 		}
 		w.state.failing(cause)
 		if fails == 1 {
 			at := w.now().Add(time.Duration(w.closeAfter-1) * w.every)
+			w.state.mu.Lock()
+			what, steps := w.state.words(cause, w.timeout)
+			w.state.mu.Unlock()
 			fmt.Fprintf(w.out, "port49d: store: %s If the next %d probes fail too, port49d will close its listeners at %s, "+
-				"and open sessions end then. %s (%v)\n", cause.what(w.timeout), w.closeAfter-1, at.UTC().Format(time.RFC3339), cause.steps(), err)
+				"and open sessions end then. %s (%v)\n", what, w.closeAfter-1, at.UTC().Format(time.RFC3339), steps, err)
 		}
 	}
 }
@@ -357,13 +446,19 @@ func (w *writeWatch) accepted(ctx context.Context) error {
 		}
 		ok = 0
 		cause := writeCauseOf(err)
+		if cause == causeRole {
+			w.name(ctx)
+		}
 		w.state.keepClosed(cause, w.timeout)
 		if w.said != nil {
 			w.said(w.state.readyLine())
 		}
 		if !failing {
+			w.state.mu.Lock()
+			what, steps := w.state.words(cause, w.timeout)
+			w.state.mu.Unlock()
 			fmt.Fprintf(w.out, "port49d: store: %s %s %s counting %d accepted write probes again (%v)\n",
-				cause.what(w.timeout), writesStayClosed, cause.steps(), w.openAfter, err)
+				what, writesStayClosed, steps, w.openAfter, err)
 			failing = true
 		}
 	}

@@ -108,6 +108,7 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 		"port49_crypt_open_failures_total":                  false,
 		"port49_store_index_records_undecodable_total":      false,
 		"port49_store_keyspace_held":                        false,
+		"port49_store_grants_missing":                       false,
 		"port49_store_feed_up":                              false,
 		"port49_store_feed_rescans_total":                   false,
 		"port49_store_fence_timeouts_total":                 false,

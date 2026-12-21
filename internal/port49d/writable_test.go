@@ -207,7 +207,7 @@ func TestARoleWithoutWriteClosesAtTheFifthScheduledProbe(t *testing.T) {
 	}
 	// The first failure says what is coming and when: four more probes, 10 s apart.
 	said := x.out.String()
-	for _, want := range []string{"refuses port49d's writes", "If the next 4 probes fail too, port49d will close its listeners at 2026-12-19T03:00:40Z",
+	for _, want := range []string{"refuses port49d's role a key every token login reads or writes", "If the next 4 probes fail too, port49d will close its listeners at 2026-12-19T03:00:40Z",
 		"open sessions end then", "port49d store-roles"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("the first refused probe said %q, without %q", said, want)
@@ -221,7 +221,7 @@ func TestARoleWithoutWriteClosesAtTheFifthScheduledProbe(t *testing.T) {
 	}
 	x.mustStayOpen("four scheduled probes")
 	x.tick()
-	x.mustClose("the fifth refused scheduled probe", "refuses port49d's writes")
+	x.mustClose("the fifth refused scheduled probe", "refuses port49d's role a key every token login reads or writes")
 	if line := x.w.state.readyLine(); !strings.Contains(line, "closed its listeners") {
 		t.Fatalf("/readyz after the close: %q", line)
 	}
@@ -398,7 +398,7 @@ func TestARefusalCountsWhileTheHealthChecksFail(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		x.tick()
 	}
-	x.mustClose("five refused probes", "refuses port49d's writes")
+	x.mustClose("five refused probes", "refuses port49d's role")
 }
 
 // While the listeners wait to open, /readyz follows the cause: closed for a
