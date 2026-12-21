@@ -27,6 +27,8 @@ aaa authorization config-commands
 aaa authorization commands 15 default group port49 local
 ```
 
+Each `tacacs server` in the files also sets `timeout 5`. Every wait on this page was measured with it, and no other value was.
+
 Over TLS each server object carries these instead of a key:
 
 ```text

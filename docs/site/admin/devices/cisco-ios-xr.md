@@ -34,7 +34,7 @@ With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always s
 
 ## Reference configuration
 
-Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) first, by hand, with a secret only you know.
+Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887; XRd 26.1.1 has the client, and the oldest release that has it is not known here: [L71-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_xrd.md)). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) first, by hand, with a secret only you know.
 
 Add the [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml) block to your policy file. Without it, platform set 1.4.0 has no `cisco_iosxr` adapter, the generic adapter sends no priv-lvl, and XR refuses every command locally with `% This command is not authorized` while asking port49 about none; it fails safe, but nothing works ([QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md)). The block:
 
@@ -79,6 +79,7 @@ tacacs-server host <PORT49_1> port <TLS_PORT> single-connection
 - After a refused handshake and then an ERROR reply, the login was refused and break-glass failed (862 ms, the SSH session closed). Don't count on the console: it [refuses break-glass too](#break-glass-while-port49d-answers), over plain TCP and over TLS ([L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell i).
 - With `single-connection` over TLS, XR notices port49d's idle close only on its next request, even 5 s later. That request is reset, XR resends it on a new connection, and it is answered about 0.35 s later. No command or logout record was lost or answered locally in 27 cycles ([L95-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L95-cisco_xrd.md)).
 - The reference over TLS, applied unchanged over a lab enrolment: break-glass in 120 ms with port49d stopped and 470 ms with its listeners closed, and a token login through the second server after 26 s, the device's dead window as over plain TCP ([L88-cisco_xrd-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md)).
+- XR's CLI offers a `timeout` and a `holddown-time` for each TACACS+ server ([L71-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_xrd.md)). The files set neither.
 
 ### Break-glass while port49d answers {#break-glass-while-port49d-answers}
 
@@ -165,6 +166,18 @@ What the lab found ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/bl
 
 !!! warning "Unmeasured: commands in sessions already open"
     What XR does with a session that is already open when port49d stops, or closes its listeners, is unknown: the lab did not run it.
+
+!!! warning "Unmeasured: taking port49 off the router"
+    Removing the file's lines again was not measured on XR. [The first paste](#first-paste) has what the lab did measure: one line removed and committed by break-glass, with the router out of the inventory.
+
+!!! warning "Unmeasured: a denied login outside the dead window"
+    The lab ran no deny test on XRd as it did on the other platforms. What is measured is the window after failures, in which XR answers locally (the first bullet under [What the lab measured](#what-the-lab-measured)).
+
+!!! warning "Unmeasured: a timeout or hold-down line"
+    The files set no `timeout` and no `holddown-time`. XR offers both per server, and every wait on this page was measured with the defaults. What other values change was not measured.
+
+!!! warning "Unmeasured: other XR releases and hardware"
+    The lab ran XRd control plane 26.1.1, a container, over TCP and RFC 9887. What other releases and hardware routers do is unknown.
 
 ## Lab evidence
 

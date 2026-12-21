@@ -29,8 +29,8 @@ did. What still reaches the log differs by platform, and each device page says i
 [the console lines](cisco-ios-xr.md#console-lines), and for IOS XE, [the console](cisco-ios-xe.md#the-console).
 
 The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-glass in on the console at all
-times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. port49 doesn't recommend it. Each device page says what its
-console does.
+times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. On Junos and SR Linux the console was not measured. port49 doesn't recommend it. Each device page says what its
+console does, or that it was not measured.
 
 ### When port49d's machine gives no answer {#no-answer}
 
@@ -87,7 +87,7 @@ One silent and listed first, one healthy, logging in as a port49 user:
 
 ## How to read a device page
 
-Every device page has the same sections: the lead (the one thing that bites), Reference configuration (files under `deploy/device-aaa/`), What the lab measured, Traps, Unmeasured and Lab evidence.
+Every device page has the lead (the one thing that bites), Reference configuration (files under `deploy/device-aaa/`), What the lab measured, Traps, Unmeasured and Lab evidence. The EOS, IOS XE, IOS XR and NX-OS pages also have sections on pasting the file and on the console, because the lab measured them there. Where the lab did not measure the paste, the console or taking port49 off again, the page says so under Unmeasured.
 
 A claim is measured when a linked results note shows it, and unmeasured when it appears only in a yellow "Unmeasured" box. A box that says a device is "reported" to do something means a person saw it and the lab did not measure it, so treat it as an expectation, not a limit. The evidence table gives each note's image, date and register entry, and an open entry means a claim resting on that row alone is unmeasured. A result for one image is not a result for a release or hardware family the page does not name, and a platform not listed was not tested.
 

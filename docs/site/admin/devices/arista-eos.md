@@ -42,7 +42,7 @@ On a switch that doesn't use port49 yet:
 3. Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows `% Invalid input`: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS, in case the switch still answers by itself.
 5. Log in over SSH as a port49 user, and save from there with `write memory`. Once port49 serves the switch, it refuses break-glass's commands, also in the session you pasted in.
-6. Decide whether you want [the console lines](#turn-on-the-console-lines). Without them, break-glass has no full access while port49d can't reach its store.
+6. Leave the file's two console lines off. port49 doesn't recommend turning them on. [Turn on the console lines](#turn-on-the-console-lines) says what they change and what they cost.
 
 On a switch that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was measured only after a paste that had broken off, not on a switch that already had a finished file. If you have no such login, follow [Locked out partway](#locked-out-partway).
 
@@ -86,8 +86,11 @@ The steps and the order were measured on vEOS-lab 4.31.2F over plain TCP only ([
 - Over RFC 9887 EOS sends no server name and offers a session ticket, which port49 accepted 11 of 11 times ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cells c and g).
 - Break-glass with single-connection on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md)).
 - With `single-connection` set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command; commands answered in 0.25 s with three failing logins under way ([L94-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md)).
+- EOS's CLI offers a `timeout` for each TACACS+ server ([L71-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md)). The file sets none.
 
 ## Turn on the console lines
+
+port49 [doesn't recommend this](index.md#break-glass): break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. What port49's log still gets from the console with the lines on was not measured on EOS.
 
 The file carries two console lines, commented out. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type `enable` and get full control without being asked for a password.
 
@@ -143,6 +146,9 @@ The earlier reference file had `aaa authentication enable default group port49 l
 
 !!! warning "Unmeasured: the source-interface clause"
     The EOS reference adds `ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>`; the lab's own startup config set none. The reference README reports that the clause loaded as shipped, in the default VRF, on vEOS and cEOS, which this page cannot confirm against a note line. Check that port49 sees the source address you pinned.
+
+!!! warning "Unmeasured: a timeout or dead-time line"
+    The file sets no `timeout`. EOS offers one per server, and every wait on this page was measured with the default. What another value changes was not measured, and neither was a dead-time setting.
 
 !!! warning "Unmeasured: other EOS releases and hardware"
     The lab ran vEOS-lab 4.31.2F over TCP and cEOS-lab 4.36.3M over TCP and RFC 9887. What other releases and hardware do is unknown.
