@@ -32,7 +32,7 @@ Three secrets make it work, each with its own job:
 | Secret | What it is for |
 |---|---|
 | The token from NetBox or Nautobot | lets port49-inventory read your devices there |
-| port49-inventory's certificate | tells port49d and the broker that they reach the real service. It comes from etcd's CA, which you have already; you need no new CA, and not the broker's issuing CA, which is for people. |
+| port49-inventory's certificate | tells port49d and the broker that they reach the real service. Issue it from etcd's CA, which you have already; you need no new CA, and not the broker's issuing CA, which is for people. |
 | The signing key | tells port49d and the broker that the device list came from your port49-inventory, unchanged |
 
 For example: someone adds `leaf-07` in NetBox. At the next sync, port49-inventory signs a new list with `leaf-07` in it, and port49d
@@ -66,6 +66,13 @@ In NetBox's or Nautobot's web pages:
 **The certificate.** Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will use in the
 URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a
 setting, and they show it the certificates they already have.
+
+**NetBox's CA.** port49-inventory checks NetBox's HTTPS certificate with it, before it sends the token. This is not etcd's CA, but the
+one that issued NetBox's certificate:
+
+- If your company's CA issued it, take that CA's root certificate.
+- If a public CA issued it, take your host's own bundle, such as `/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu, or
+  `/etc/pki/tls/certs/ca-bundle.crt` on RHEL. With systemd, you can point `ca_file` at that file instead of copying it.
 
 === "systemd"
 
