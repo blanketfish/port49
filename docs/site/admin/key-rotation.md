@@ -48,9 +48,16 @@ file, never an edit.
         sudo port49d key device core-v2   # a new name for every version
         ```
 
-        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. Copy the file to every other port49d host over
-        a private channel, with the same owner and mode, before step 2: a host without it refuses the policy line
-        that names it. Then save a copy with your other secrets.
+        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. If you run several port49d hosts, copy the
+        file to each of them before step 2, over a private channel, and install it with the same owner and mode:
+
+        ```sh
+        sudo install -o root -g port49d -m 0440 core-v2 /etc/port49/keys/core-v2 && shred -u core-v2
+        ```
+
+        A running port49d that gets the policy line without the file keeps the policy it has and tries again
+        every 30 seconds. A port49d that restarts in that state does not start. Then save a copy of the file
+        with your other secrets.
 
     === "Containers"
 
@@ -246,6 +253,8 @@ The order cannot change:
     `sudo -u port49d port49d check-config`, the same for the broker, `sudo systemctl restart port49d port49-broker`,
     and `port49d healthcheck --ready && port49-broker healthcheck --ready`, which must exit 0.
     For step 2, swap `current:` and `previous:` in both files; for step 3, remove `previous:` and the old file.
+    Keep your saved copy of the old key:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Containers"
 
@@ -264,7 +273,8 @@ The order cannot change:
     `broker-encryption.key` are the old key's), so an `up` in between cannot install it again, then from the volumes:
     `docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b alpine:3.22 rm /e/secrets/encryption.key /b/secrets/broker-encryption.key`,
     with the old file's name. Setup skips a sealing key that is in neither place, so once the config no longer names the old file, every later `up`
-    starts clean and the old key stays gone.
+    starts clean and the old key stays gone. Keep a saved copy of the old key off the host:
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Helm"
 
