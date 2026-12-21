@@ -377,8 +377,10 @@ sudo systemctl restart port49d port49-broker
 
 The package reloads systemd's unit files and never restarts a unit, so the restart is yours. The checks run
 the new binaries against your config while the old processes still serve, so a key the release removed (refused
-before beta) shows here, before the restart. Each ends `0 refusals`; if one refuses, fix it before the restart. A restart
-closes the sessions in flight on that host. To check, run:
+before beta) shows here, before the restart. Each ends `0 refusals`; if one refuses, fix it before the restart. What it
+checks is in the
+[configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart).
+A restart closes the sessions in flight on that host. To check, run:
 
 ```sh
 port49d --version
@@ -386,6 +388,20 @@ port49d healthcheck --ready && port49-broker healthcheck --ready
 ```
 
 The version is the new one, and both healthchecks exit 0.
+
+If this host runs `port49-inventory`, restart it too. The package does not, so until you do, the service
+runs the old version:
+
+```sh
+systemctl is-enabled port49-inventory          # "enabled" means this host runs it
+sudo -u port49-inventory port49-inventory check-config
+sudo systemctl restart port49-inventory
+port49-inventory --version
+port49-inventory healthcheck --ready
+```
+
+The check ends `the offline checks pass`, the version is the new one, and the healthcheck exits 0. Logins go
+on while the service restarts: port49d and the broker keep the devices they have.
 
 ## 2. Re-apply the roles when the release notes say so
 
@@ -399,6 +415,32 @@ refusal.
 Two groups that upgrade independently are two hosts, each with its own `listen`, `metrics_listen` and spool
 directory. A second unit beside the first on one host needs its own three. Start the new group beside the
 old, check it as in step 1, then stop the old one. Upgrade one host at a time within a group.
+
+## 4. Change the policy or the inventory
+
+Do this as a change of its own, not together with an upgrade. Edit `/etc/port49/policy.yaml` or
+`/etc/port49/inventory.yaml` on every port49d and broker host, then on each:
+
+```sh
+sudo systemctl reload port49d port49-broker
+```
+
+This restarts nothing. Both also read a changed file by themselves within seconds. To see
+whether the policy is in force, look for its hash in the log:
+
+```sh
+sha256sum /etc/port49/policy.yaml
+sudo journalctl -u port49d -u port49-broker -b | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 2
+```
+
+`reloaded` or `in force again` with that hash means that it is. `refused` gives the reason. After a refusal,
+the policy before it stays in force, logins go on, and the alert
+[port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused)
+fires after 5 minutes. For an inventory, look for `inventory reload` instead. Fix the file and reload again.
+Don't restart port49d to push it through: at a start it doesn't compare the file with the one before, so it
+can lock out every device that the file leaves out.
+
+If your devices come from NetBox or Nautobot, the inventory file is not used: change the device there.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

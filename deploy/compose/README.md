@@ -290,18 +290,56 @@ curl 127.0.0.1:9049/readyz
 
 Both containers are `healthy`, the version is the new one, and `/readyz` answers `200`.
 
-## 2. Edit the policy separately
+The recreate closes the sessions in flight, and no login is answered on this host until port49d is
+`healthy` again. Devices that list a second port49d use it meanwhile.
 
-Edit `config/policy.yaml` on the host, then run `docker compose up -d`. `setup` copies it over the
-volumes' copies at every `up`, and port49d reads it at `policy.watch_interval` with no restart. A policy
-edited inside a volume is reverted at the next `up`.
+With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
+before the `up` and after it:
 
-## 3. Re-apply the roles when the release notes say so
+```sh
+docker compose run --rm --no-deps port49-inventory check-config      # before: ends "the offline checks pass"
+docker compose exec port49-inventory port49-inventory --version     # after: the new version
+```
+
+## 2. Re-apply the roles when the release notes say so
 
 `etcd-init` applies `port49d store-roles`' output once and finds auth enabled on every later `up`. When a
 release changes the roles, apply the new output by hand as etcd's root. port49d does not apply it for you.
 It refuses to start for some missing grants and names `port49d store-roles` in the line, but it does not
 check every grant.
+
+## 3. Two groups of servers
+
+The stack is one host with its own etcd. Two groups of servers, for example a lab and production, are two
+hosts that each run the stack with their own secrets. They share nothing. Upgrade one host, check it, then
+the other.
+
+## 4. Change the policy or the inventory
+
+Do this as a change of its own, not together with an upgrade. Edit `config/policy.yaml` or
+`config/inventory.yaml` on the host, then run:
+
+```sh
+docker compose up -d
+```
+
+`setup` copies the files over the volumes' copies at every `up`, and port49d and the broker read them
+again by themselves within seconds, with no restart. A file edited inside a volume is reverted at the next `up`. To see
+whether the policy is in force, look for its hash in the log:
+
+```sh
+sha256sum config/policy.yaml
+docker compose logs port49d port49-broker | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 2
+```
+
+`reloaded` or `in force again` with that hash means that it is. `refused` gives the reason. After a refusal,
+the policy before it stays in force, logins go on, and the alert
+[port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused)
+fires after 5 minutes. For an inventory, look for `inventory reload` instead. Fix the file and run `up -d`
+again. Don't restart port49d to push it through: at a start it doesn't compare the file with the one before,
+so it can lock out every device that the file leaves out.
+
+With `port49-inventory`, the inventory file is not used: change the device in NetBox or Nautobot.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

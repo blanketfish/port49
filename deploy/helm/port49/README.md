@@ -351,11 +351,22 @@ to your own list. To check, run:
 ```sh
 kubectl -n port49 rollout status statefulset/port49-port49d
 kubectl -n port49 rollout status statefulset/port49-broker
+kubectl -n port49 exec port49-port49d-0 -- port49d --version
 ```
 
-Both rollouts complete and every pod is `Ready`. A pod that refuses its config crash-loops and the rollout
-stops there; the pods not yet updated keep serving. `kubectl -n port49 logs --previous <pod>` shows the refusal, the
-line `check-config` would print.
+Both rollouts complete, every pod is `Ready`, and the version is the new one. A pod that refuses its config
+crash-loops and the rollout stops there; the pods not yet updated keep serving.
+`kubectl -n port49 logs --previous <pod>` shows the refusal, the line `check-config` would print. The chart
+has no step that runs `check-config` before the upgrade, so this stopped rollout is the check.
+
+With `inventoryService.sync` filled, the same upgrade restarts `port49-inventory` too. Check it:
+
+```sh
+kubectl -n port49 rollout status statefulset/port49-inventory
+kubectl -n port49 exec port49-inventory-0 -- port49-inventory --version
+```
+
+Logins go on while it restarts: port49d and the brokers keep the devices they have.
 
 ## 2. Re-run the roles Job when the release notes say so
 
