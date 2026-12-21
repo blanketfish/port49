@@ -79,7 +79,15 @@ func (m Mapping) check(p Profile, api string) error {
 		if path == "status" || customKey.MatchString(path) {
 			continue
 		}
+		if why := RefusedPath(path); why != "" {
+			return fmt.Errorf("map.%s: %s", attr, why)
+		}
 		f, ok := p.fieldOf(path)
+		if _, _, tree := treePath(path); tree && !ok {
+			return fmt.Errorf("map.%s: %s is not read on profile %s: %s has no regions or site groups. Map "+
+				"location_type.<type> for a level of its tree of locations, or a custom field", attr, path, p.Name,
+				productName(p.Product))
+		}
 		if !ok {
 			return fmt.Errorf("map.%s: %s is not read on profile %s; it reads %s", attr, path, p.Name,
 				strings.Join(p.paths(), ", "))

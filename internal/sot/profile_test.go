@@ -164,3 +164,44 @@ func TestTheVocabularyIsWhatWasRecorded(t *testing.T) {
 		t.Fatalf("ProfilesOf: %v %v", ProfilesOf("netbox"), ProfilesOf("nautobot"))
 	}
 }
+
+func TestTheRegionPathsAreReadOnNetBoxOnly(t *testing.T) {
+	for _, path := range []string{"site.region.top", "site.region.path", "site.group.top", "site.group.path"} {
+		if _, ok := profiles[NetBox4].fieldOf(path); !ok {
+			t.Errorf("netbox_4 doesn't read %s", path)
+		}
+		if _, ok := profiles[Nautobot2].fieldOf(path); ok {
+			t.Errorf("nautobot_2 reads %s", path)
+		}
+		if !ValidPath(path) {
+			t.Errorf("%s is not a valid path", path)
+		}
+	}
+	if f, _ := profiles[NetBox4].virtualMachines().fieldOf("site.region.top"); f.rest == nil || f.graphql == nil {
+		t.Errorf("virtual machines don't read a region over both APIs: %v", f)
+	}
+}
+
+func TestARegionsOwnSlugIsRefusedWithTheTwoThatWork(t *testing.T) {
+	m := Mapping{Map: map[string]string{"platform": "platform.slug", "region": "site.region.slug"}}
+	err := m.check(profiles[NetBox4], "graphql")
+	if err == nil || !strings.Contains(err.Error(), "site.region.top") || !strings.Contains(err.Error(), "site.region.path") ||
+		!strings.Contains(err.Error(), "emea/netherlands/amsterdam") {
+		t.Fatalf("%v", err)
+	}
+	if ValidPath("site.group.slug") {
+		t.Error("a site group's slug is a valid path")
+	}
+	if RefusedPath("site.group.slug") == "" || RefusedPath("site.slug") != "" || RefusedPath("site.region.top") != "" {
+		t.Error("RefusedPath refuses the wrong paths")
+	}
+}
+
+func TestARegionPathOnNautobotSaysThereIsNone(t *testing.T) {
+	m := Mapping{Map: map[string]string{"platform": "platform.name", "region": "site.region.top"}}
+	err := m.check(profiles[Nautobot2], "graphql")
+	if err == nil || !strings.Contains(err.Error(), "Nautobot has no regions or site groups") ||
+		!strings.Contains(err.Error(), "location_type.<type>") {
+		t.Fatalf("%v", err)
+	}
+}

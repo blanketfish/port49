@@ -27,6 +27,10 @@ func (p Profile) fieldOf(path string) (field, bool) {
 		own := append(slices.Clone(p.kind().place), "id")
 		return field{own, own}, p.locations
 	}
+	if _, _, ok := treePath(path); ok {
+		// A tree is read through the device's site, by its id (L99).
+		return field{[]string{"site", "id"}, []string{"site", "id"}}, p.regions
+	}
 	f, ok := p.fields[path]
 	return f, ok
 }
