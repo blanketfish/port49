@@ -76,7 +76,7 @@ The [`platforms` entry](../../reference/config/policy.md#platforms) in the polic
     commit now
     ```
 
-5. Add the device to the inventory on every port49d it uses.
+5. [Add the device to the inventory](index.md#add-to-the-inventory) on every port49d it uses.
 
 These steps were tested with the whole file in place.
 

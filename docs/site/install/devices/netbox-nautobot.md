@@ -12,6 +12,12 @@ an admin account in NetBox or Nautobot.
 
 The steps are the same for NetBox 4.x and for Nautobot 2.x and 3.x. Where they differ, the step says so.
 
+!!! note "On a new install, nothing is published until a device has its tag"
+    The service publishes a device list only when at least one device is in it. On a new install no device has the tag yet,
+    because each device gets it at the step of its [device page](../device/index.md#add-to-the-inventory) that adds it. So steps 1 to 4
+    end with a read that works and no published list, and port49d and the broker go on with their file. Step 6 switches them, after
+    the first device page. If port49 serves devices already, do all the steps in one go.
+
 If port49-inventory or your source is down, logins go on with the last devices.
 
 ## What you will set up {#how-it-works}
@@ -61,7 +67,9 @@ In NetBox's or Nautobot's web pages:
    [these objects](what-is-read.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
-4. Decide which devices port49 serves now. Devices you haven't set up yet must stay out until their device page adds them ([how](index.md#set-up-later)).
+4. Make a tag named `port49`, and give it to no device yet. A device gets it at its device page's adding step ([why](index.md#set-up-later)). Make
+   the tag now: NetBox and Nautobot refuse a read that names a tag that doesn't exist. On a running install, give the tag to the devices port49
+   serves now.
 
 ## 2. Put the files in place
 
@@ -244,8 +252,19 @@ ignores a name that is only in the common name (CN).
 
     Settings that aren't about a source, such as [`interval`](../../reference/config/port49-inventory.md#interval) and [`safety`](../../reference/config/port49-inventory.md#safety-max_removed_percent), go under `config.inventory` in the same file.
 
-Your policy's `key_groups` must match the devices, by address, site, role or name. port49d has no shared key for a device that none of them
-matches, so its logins fail.
+Two settings of your own go in before the first start:
+
+1. **Only tagged devices.** Under the source, at the same indent as `url`, add [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags)
+   with the tag from step 1. A device without the tag stays out ([more](what-is-read.md#filter-devices)):
+
+    ```yaml title="Under the source, in the service's config"
+    filter: {tags: [port49]}
+    ```
+
+2. **Key groups that cover your devices.** In the policy, [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) must match each device by address, site, role or
+   name. port49d has no shared key for a device that none of them matches, so its logins fail. The service reads the same policy: when
+   `key_groups` admit none of the devices, it publishes nothing. The shipped policy has `192.0.2.0/24`, so replace that network
+   with the one your devices connect from. Do it on every port49d and broker host, and on this host if it is another one.
 
 Each device needs its own name and its own address. port49 tells devices apart by them, but NetBox allows the same name in two
 sites and the same address in two VRFs.
@@ -264,12 +283,28 @@ strips, are only left out.
     ```sh title="On the inventory sync server"
     sudo -u port49-inventory port49-inventory check-config
     sudo systemctl enable --now port49-inventory
+    ```
+
+    [`check-config`](../../reference/commands.md#port49-inventory-check-config) ends with `the offline checks pass`.
+
+    **On a new install,** no device has the tag yet, so the service publishes nothing, and that is right. Check that it can read your
+    source, with [`sync --dry-run`](../../reference/commands.md#port49-inventory-sync):
+
+    ```sh title="On the inventory sync server"
+    sudo port49-inventory sync --dry-run
+    ```
+
+    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. A wrong URL, CA or token gives another
+    reason, naming the source. A tag that doesn't exist in NetBox is named too. Fix it, and run the dry run again. When the only reason left is that no device is in the list, go on
+    with [What next](#what-next). Step 6 waits for your first device.
+
+    **If port49 serves devices already,** wait for the first sync ([`healthcheck`](../../reference/commands.md#port49-inventory-healthcheck)). That takes under a minute, and
+    longer for thousands of devices:
+
+    ```sh title="On the inventory sync server"
     until port49-inventory healthcheck --ready; do sleep 5; done
     sudo journalctl -u port49-inventory -b | grep 'published bundle'
     ```
-
-    [`check-config`](../../reference/commands.md#port49-inventory-check-config) ends with `the offline checks pass`. The `until` line waits for the first sync ([`healthcheck`](../../reference/commands.md#port49-inventory-healthcheck)). That takes under a minute, and
-    longer for thousands of devices.
 
     If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says what
     failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
@@ -287,7 +322,7 @@ strips, are only left out.
 
     A command with `-f compose.yaml` ignores that line, and `up` with it goes back to the file. So leave `-f` out from now on.
 
-    If port49 runs already, start the service alone. port49d and the broker keep their devices, and a changed
+    Start the service alone. port49 runs already, also on a new install, and port49d and the broker keep their devices. A changed
     `config/policy.yaml` reaches them too:
 
     ```sh title="On the inventory sync server, in the Compose folder"
@@ -297,24 +332,25 @@ strips, are only left out.
     docker compose up -d --no-deps port49-inventory
     ```
 
-    On a new install, start everything. port49d and the broker wait for the first sync:
+    `check-config` ends with `the offline checks pass`.
+
+    **On a new install,** no device has the tag yet, so the service publishes nothing, and that is right. Check that it can read your
+    source:
 
     ```sh title="On the inventory sync server, in the Compose folder"
-    docker compose build
-    docker compose run --rm setup
-    docker compose run --rm --no-deps port49-inventory check-config
-    docker compose up -d
+    docker compose exec port49-inventory port49-inventory sync --dry-run
     ```
 
-    Then, in both cases:
+    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. A wrong URL, CA or token gives another
+    reason, naming the source. A tag that doesn't exist in NetBox is named too. Fix it, and run the dry run again. When the only reason left is that no
+    device is in the list, go on with [What next](#what-next). Step 6 waits for your first device.
+
+    **If port49 serves devices already,** wait for the first sync. That takes under a minute, and longer for thousands of devices:
 
     ```sh title="On the inventory sync server, in the Compose folder"
     until docker compose exec port49-inventory port49-inventory healthcheck --ready; do sleep 5; done
     docker compose logs port49-inventory | grep 'published bundle'
     ```
-
-    `check-config` ends with `the offline checks pass`. The `until` line waits for the first sync. That takes under a minute, and
-    longer for thousands of devices.
 
     If it goes on for more than 5 minutes, stop it with Ctrl-C and read `docker compose logs port49-inventory`. The log says what
     failed, and the service tries again after 5 minutes. To try at once, run
@@ -334,7 +370,7 @@ strips, are only left out.
 
 === "Helm"
 
-    If port49 runs already, start the service alone. port49d and the brokers keep their devices, and their pods don't restart:
+    Start the service alone. port49 runs already, also on a new install, and port49d and the brokers keep their devices. Their pods don't restart:
 
     ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml \
@@ -342,15 +378,18 @@ strips, are only left out.
       --set inventoryService.startOnly=true
     ```
 
-    On a new install, add two flags to `helm install` in the [install guide](../helm.md), and leave
-    `--set-file inventory=inventory.yaml` out. port49d and the brokers wait for the first sync:
+    **On a new install,** no device has the tag yet, so the service publishes nothing, and that is right. It isn't ready until it has published a list, so
+    don't wait for the rollout. Check that it can read your source:
 
-    ```text title="Where you run kubectl and helm"
-    -f ~/port49-inventory/values.yaml
-    --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing/signing.pub"
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
     ```
 
-    Then, in both cases:
+    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. A wrong URL, CA or token gives another
+    reason, naming the source. A tag that doesn't exist in NetBox is named too. Fix it, and run the dry run again. When the only reason left is that no
+    device is in the list, go on with [What next](#what-next). Step 6 waits for your first device.
+
+    **If port49 serves devices already,** wait for the first sync:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 rollout status statefulset/port49-inventory --timeout=5m
@@ -460,7 +499,12 @@ too many devices would go or change, they keep the old ones, the alert
 [port49_inventory_bundle_refused](../../reference/alerts.md#port49_inventory_bundle_refused) fires, and the log names the devices and says what
 to do.
 
-## 6. Point port49d and the broker at it
+## 6. Point port49d and the broker at it {#point-at-service}
+
+**On a new install, do this step after the adding step of your first [device page](../device/index.md#add-to-the-inventory), not before.** That step gives one
+device the tag and runs a sync, and you should see `published bundle` in the service's log. Until a list is published, port49d
+and the broker would keep their TACACS+ port and their API closed, and nobody could sign in. Meanwhile they keep
+`inventory_file`, with an empty list or your first devices in it.
 
 === "systemd"
 
@@ -490,8 +534,7 @@ to do.
     The `until` line ends within about a minute. If it goes on for longer, stop it with Ctrl-C and read `sudo journalctl -u port49d -b` and
     `sudo journalctl -u port49-broker -b`.
 
-    The last command prints a number above 0 for both when they have the devices from NetBox. That takes up to 30 seconds. On a new install,
-    port49d opens its TACACS+ ports and the broker its API only then.
+    The last command prints a number above 0 for both when they have the devices from NetBox. That takes up to 30 seconds.
 
 === "Containers"
 
@@ -515,8 +558,6 @@ to do.
 
 === "Helm"
 
-    On a new install, skip the first command: port49d and the brokers use the service already.
-
     ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set inventoryService.startOnly=false
     kubectl -n port49 rollout status statefulset/port49-port49d
@@ -539,9 +580,7 @@ to do.
 
 ## 7. Log in
 
-On a new install, skip this step: no policy or device is set up yet, and you log in at the end of [Set up a device](../device/index.md).
-
-On an install that works already, run [`port49 ssh`](../../reference/commands.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
+On a new install, you did this at your first device. On an install that works already, run [`port49 ssh`](../../reference/commands.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
 
 ```sh title="On your workstation"
 port49 ssh leaf-01 -- show version

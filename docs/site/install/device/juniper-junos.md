@@ -104,7 +104,7 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
     commit
     ```
 
-7. Add the device to the inventory on every port49d it uses.
+7. [Add the device to the inventory](index.md#add-to-the-inventory) on every port49d it uses.
 
 These steps were tested by loading the whole file and taking it back with `rollback 0`. Nothing changes before a `commit`, which is why the commit comes last.
 

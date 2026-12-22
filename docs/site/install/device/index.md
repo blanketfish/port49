@@ -46,6 +46,44 @@ Keep it in a password manager or a vault that records who read it. A shared acco
 
 What the device does when port49d's machine gives no answer, and how long users wait, is on [the break-glass page](../../fix/break-glass.md#no-answer). Each platform's details page has its own measurements.
 
+## Add the device to the inventory {#add-to-the-inventory}
+
+A device page sends you here at the step that adds the device. Until then the device stays out of the inventory, so port49d doesn't answer it
+while you paste ([why](../devices/index.md#set-up-later)).
+
+=== "From a file"
+
+    1. Add the device's entry to your `inventory.yaml` ([the format](../devices/file.md#set-up)).
+    2. Put the file on every port49d and broker server, as in step 3 of that page.
+    3. Wait for `inventory reloaded` in each log. For systemd, on each server:
+
+        ```sh title="On the port49d and broker servers"
+        sudo journalctl -u port49d -b | grep 'inventory reloaded'
+        sudo journalctl -u port49-broker -b | grep 'inventory reloaded'
+        ```
+
+=== "From NetBox or Nautobot"
+
+    1. In NetBox or Nautobot, give the device the tag `port49` (the tag you set in [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags)).
+    2. Make the service read now, with [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync). Without it, the next read comes
+       within 10 minutes. For systemd:
+
+        ```sh title="On the inventory sync server"
+        sudo port49-inventory sync
+        sudo journalctl -u port49-inventory -b | grep 'published bundle'
+        ```
+
+        For containers and Helm, use the `sync` command of [step 4 of First sync](../devices/netbox-nautobot.md#4-start-it) for your method.
+    3. **If port49d and the broker still read `inventory_file` (a new install),** do [step 6 of First sync](../devices/netbox-nautobot.md#point-at-service)
+       now, and the check at its end replaces the next one.
+    4. Wait until the bundle number goes up on every port49d host. It takes up to 30 seconds. For systemd:
+
+        ```sh title="On the port49d server"
+        curl -s 127.0.0.1:9049/metrics | grep '^port49_inventory_bundle_sequence'
+        ```
+
+The device page's wait, such as a minute over TCP, counts from the moment every port49d has the device.
+
 ## How to read a device page
 
 Each setup page has the same sections in the same order:

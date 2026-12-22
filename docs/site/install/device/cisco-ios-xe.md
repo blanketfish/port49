@@ -87,7 +87,7 @@ On a router that doesn't use port49 yet:
     ```
 
 3. Type `configure terminal`, then paste the whole file, in its order and without a pause. When it has finished, look for refused lines.
-4. If the router isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS. The router can answer by itself that long without asking port49.
+4. If the router isn't in the inventory yet, [add it to the inventory](index.md#add-to-the-inventory) on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS. The router can answer by itself that long without asking port49.
 5. Log in over SSH as a port49 user, and save ([`port49 ssh`](../../reference/commands.md#port49-ssh)). Do this before you close the pasting session. Once port49 serves the router, it refuses break-glass's commands, also in that session.
 
     ```sh title="On your workstation"

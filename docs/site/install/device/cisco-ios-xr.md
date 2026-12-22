@@ -127,7 +127,7 @@ On a router that doesn't use port49 yet:
     show running-config
     ```
 
-8. Put the router into the inventory on every port49d it uses, or start port49d again if you stopped it.
+8. [Put the router into the inventory](index.md#add-to-the-inventory) on every port49d it uses, or start port49d again if you stopped it.
 9. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands.md#port49-ssh)). XR has no save step: the `commit` put the file in.
 
     ```sh title="On your workstation"
