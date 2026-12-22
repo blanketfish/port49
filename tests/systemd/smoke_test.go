@@ -491,10 +491,10 @@ func TestSystemdSmoke(t *testing.T) {
 	backupsCell(t, u)
 
 	// 6. The admin calls: an unproved revoke is 401 with a challenge; then the break-glass with the
-	// broker stopped, as the README writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
+	// broker stopped, as the page on revoking access writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
 	// As root the same command refuses and revokes nothing: the owner check comes before the write.
 	shapetest.AdminNeedsTouch(t, brokerDir, "127.0.0.1:8443", bob)
-	breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "deploy", "systemd", "README.md"))))
+	breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "docs", "site", "admin", "revocation.md"))))
 	for _, lift := range []bool{false, true} {
 		line := breakGlass
 		if lift {
