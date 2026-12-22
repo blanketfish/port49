@@ -309,7 +309,7 @@ port49 workload identity --broker https://broker.example.com:8443 --broker-ca ca
 
 Show whether someone may use a device, or run one command on it, and why.
 
-Run it on: your policy repository (with --policy and --inventory); or your workstation (without them, to ask the broker).
+Run it on: your policy repository (your workstation, without --policy and --inventory, to ask the broker).
 
 ```text title="Usage"
 port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
@@ -441,7 +441,7 @@ Exit codes:
 
 Show what a new inventory changes, and whether port49d would accept it.
 
-Run it on: your policy repository (to compare two files); or your workstation (with --service).
+Run it on: your policy repository (your workstation, with --service).
 
 ```text title="Usage"
 port49 inventory diff --policy FILE [--new-policy FILE]
@@ -1241,7 +1241,7 @@ Each command refuses to replace a file that is already there.
 
 Make the key that port49d and the broker encrypt their stored records with.
 
-Run it on: the port49d server (to make the key); the broker server (and every other host that uses the same store, with --import); or the machine where you run kubectl and helm (for a Helm install).
+Run it on: the port49d server (the broker server, and every other host that uses the same store, with --import; the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
 port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
@@ -1277,7 +1277,7 @@ Exit codes:
 
 Make a shared key for your devices, in a file of its own.
 
-Run it on: the port49d server; or the machine where you run kubectl and helm (for a Helm install).
+Run it on: the port49d server (the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
@@ -1309,7 +1309,7 @@ Exit codes:
 
 Make the key pair the inventory service signs its inventory with.
 
-Run it on: the inventory sync server; or the machine where you run kubectl and helm (for a Helm install).
+Run it on: the inventory sync server (the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
 port49d key inventory --dir DIR
