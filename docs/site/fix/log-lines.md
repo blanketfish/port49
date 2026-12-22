@@ -31,14 +31,14 @@ copy it last read. A forget made in another region has not arrived here yet.
 
 **Do this:**
 
-1. Restore the link to the directory store. `port49d store-status` shows which store is down, and
-   [port49_store_directory_unreachable](../../reference/alerts.md#port49_store_directory_unreachable) fires.
+1. Restore the link to the directory store. [`port49d store-status`](../reference/commands.md#port49d-store-status) shows which store is down, and
+   [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable) fires.
 2. Nothing else. When the link comes back, the forget reaches the region by itself
-   ([stores](../stores.md#forgetting-a-directory-membership)).
+   ([stores](../operate/stores.md#forgetting-a-directory-membership)).
 
 **Don't:**
 
-- Run `port49 directory forget` in the region that cannot reach the directory. It is refused there. Run it
+- Run [`port49 directory forget`](../reference/commands.md#port49-directory-forget) in the region that cannot reach the directory. It is refused there. Run it
   from a region that reaches the directory.
 - Size the outage by counting these lines.
 
@@ -68,11 +68,11 @@ broker answered 503 so the provider may retry, and the provider's event log show
 does not retry, the line ends with the commands to run, in one of two forms.
 
 **Do this:** both forms run through your agent and need the `revoke_others` and `lift_revocations` rights
-([Revoking access](../../admin/revocation.md)).
+([Revoking access](../admin/revocation.md)).
 
 | Form | How you tell | Steps |
 |---|---|---|
-| 1 | The decision log has a `revoke` record with origin `backchannel_logout` for the principal just before the line. The logout wrote its record and a later step failed. | 1. `port49 revoke --principal <principal>` ends its contexts. 2. `port49 revoke --lift --principal <principal>`. 3. `port49 revoke --list` shows no mark for it. |
+| 1 | The decision log has a `revoke` record with origin `backchannel_logout` for the principal just before the line. The logout wrote its record and a later step failed. | 1. [`port49 revoke --principal <principal>`](../reference/commands.md#port49-revoke) ends its contexts. 2. `port49 revoke --lift --principal <principal>`. 3. `port49 revoke --list` shows no mark for it. |
 | 2 | No such record. Nothing was written, so nothing refuses the held ID token or issued certificate. | 1. `port49 revoke --principal <principal>`. 2. Lift it only after the time the line prints, when that token or certificate has expired. |
 
 For a token that names only a `sid`, the line first offers `port49 revoke --sid <sid> --sid-issuer <issuer>`.
@@ -90,8 +90,8 @@ names the floor revision.
 - Tokens minted before the restore are refused `token_spent` once, and users mint again.
 - Revocations and lifts made after the snapshot are lost.
 
-**Do this:** follow [backup and restore](../backup-and-restore.md), from the revocations step. Users run
-`port49 token` again.
+**Do this:** follow [backup and restore](../operate/restore.md), from the revocations step. Users run
+[`port49 token`](../reference/commands.md#port49-token) again.
 
 **Don't:**
 
@@ -102,13 +102,13 @@ Other signs of a restore:
 
 | You see | It means | Do this |
 |---|---|---|
-| `port49_store_restore_detected_timestamp_seconds` above 0, and [port49_store_restore_detected](../../reference/alerts.md#port49_store_restore_detected) | The same event, as a metric. | Follow the runbook, as above. |
+| `port49_store_restore_detected_timestamp_seconds` above 0, and [port49_store_restore_detected](../reference/alerts.md#port49_store_restore_detected) | The same event, as a metric. | Follow the runbook, as above. |
 | A login fails and `port49_redemption_restored_refused_total` rises | The token is from before the restore. | The user runs `port49 token`. |
 | A broker says `runner: <why>; every unspent token is purged and must be minted again (port49 token)` | The broker purged the tokens. | Nothing. Every user mints again. |
-| A broker says `runner: N revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Lift again, with `port49 revoke --lift`, any that were lifted on purpose before the snapshot. |
-| A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's `state_dir` survived, re-issue every revocation made since the snapshot (step 4 of the runbook). |
-| `port49_broker_mint_gate_closed` at 1, and `POST /v1/token` answers `503 store_unavailable` with `Retry-After: 5` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([port49_broker_mint_gate_closed](../../reference/alerts.md#port49_broker_mint_gate_closed)), check that exactly one broker holds the region's records (`port49_store_keyspace_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
-| `port49_redemption_restore_unjudged` at 1, and `port49d: store: reading meta/witness, to tell whether the store was restored: ...; token redemptions are refused (store_unavailable)` | port49d cannot read `meta/witness`, so it refuses every token login. [port49_redemption_restore_unjudged](../../reference/alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the daemon role's read of `meta/witness`. Do not delete `restore.json` to clear it. |
+| A broker says `runner: N revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Lift again, with [`port49 revoke --lift`](../reference/commands.md#port49-revoke), any that were lifted on purpose before the snapshot. |
+| A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's [`state_dir`](../reference/config/port49-inventory.md#state_dir) survived, re-issue every revocation made since the snapshot (step 4 of the runbook). |
+| `port49_broker_mint_gate_closed` at 1, and `POST /v1/token` answers `503 store_unavailable` with `Retry-After: 5` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([port49_broker_mint_gate_closed](../reference/alerts.md#port49_broker_mint_gate_closed)), check that exactly one broker holds the region's records (`port49_store_keyspace_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
+| `port49_redemption_restore_unjudged` at 1, and `port49d: store: reading meta/witness, to tell whether the store was restored: ...; token redemptions are refused (store_unavailable)` | port49d cannot read `meta/witness`, so it refuses every token login. [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the daemon role's read of `meta/witness`. Do not delete `restore.json` to clear it. |
 
 !!! warning "Break-glass during an unjudged restore"
     While port49d cannot read `meta/witness`, a device whose authentication `ERROR` is final (IOS XE, and
@@ -118,7 +118,7 @@ Other signs of a restore:
 
 **You see:** `clock: a token was minted <N> ahead of this host's clock`, at most once every ten minutes, and
 `port49_token_minted_ahead_total` rising. The ticket
-[port49_token_clock_skew](../../reference/alerts.md#port49_token_clock_skew) fires on it.
+[port49_token_clock_skew](../reference/alerts.md#port49_token_clock_skew) fires on it.
 
 **It means:** the broker that minted the token has a clock `N` ahead of this port49d's, so its tokens live
 `N` longer here.
@@ -127,9 +127,9 @@ Other signs of a restore:
 
 1. Put every broker host and every port49d host on NTP.
 2. Check with `chronyc tracking` or `timedatectl` on each host. Look for clocks that agree to well under the
-   smallest `token_ttl`.
+   smallest [`token_ttl`](../reference/config/policy.md#subjects-token_ttl).
 3. Alert on the hosts' own NTP sync, since port49 cannot see a broker that is behind
-   ([Requirements](../../reference/requirements.md#clocks)).
+   ([Requirements](../reference/requirements.md#clocks)).
 
 **Don't:** lengthen `token_ttl` to cover the skew. It gives an unused token longer to be replayed, and leaves
 the clocks wrong for everything else.
@@ -147,15 +147,15 @@ the clocks wrong for everything else.
 tries its next server. While it lasts, port49d says once a minute
 `still shedding: <N> connections reset at Accept in the last minute; <N> of <N> slots in use`.
 
-**Do this:** raise `limits.max_connections` or add replicas ([monitoring](../monitoring.md#shedding)). The
-alerts are under [Connections](../../reference/alerts.md#connections).
+**Do this:** raise [`limits.max_connections`](../reference/config/port49d.md#limits-max_connections) or add replicas ([monitoring](../operate/monitoring.md#shedding)). The
+alerts are under [Connections](../reference/alerts.md#connections).
 
 **Don't:** treat it as an outage. Devices are sent to their next server on purpose.
 
 ## A saved directory entry does not open {#a-directory-pin-is-not-re-sealed-or-does-not-open}
 
 **You see:** `directory store: <principal>'s pin does not open` and the alert
-[port49_directory_pins_unopenable](../../reference/alerts.md#port49_directory_pins_unopenable), on the one
+[port49_directory_pins_unopenable](../reference/alerts.md#port49_directory_pins_unopenable), on the one
 broker that owns the store's records for its region (`port49_store_keyspace_held` 1).
 
 **It means:** port49 ties each principal to the directory entry it first saw (its "pin"). It stores that
@@ -167,18 +167,18 @@ Sign-in, mint and refresh fail for that principal.
 | The line says | Fix |
 |---|---|
 | An unknown key (`ErrUnknownKey`) | A key was retired while it still encrypted the pin. Put the retired key back as `previous` and restart. This deletes nothing, and the next pass re-encrypts the pin. |
-| The record does not match its seal | It was changed outside port49, and no key helps. Run `port49 directory forget <principal>`. |
-| The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../stores.md)). |
+| The record does not match its seal | It was changed outside port49, and no key helps. Run [`port49 directory forget <principal>`](../reference/commands.md#port49-directory-forget). |
+| The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../operate/stores.md)). |
 
 Any admin with `forget_principals` whose own pin opens can run `forget`. There is no offline forget on
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
-([Key rotation](../../admin/key-rotation.md#the-encryption-key)).
+([Key rotation](../admin/key-rotation.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
     From the code (we haven't tested it), sessions already open are denied `context_stale` once
-    `session.staleness_ceiling` has passed. Each pass tries the pin again, so
+    [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) has passed. Each pass tries the pin again, so
     `port49_crypt_open_failures_total{record="membership"}` rises at least once per pass for each such pin. The
     pass never deletes or rewrites it. It says the line once an hour for at most 20 principals a pass
     (the first 20 in sorted order). The count's line says how many more are not named.
@@ -208,7 +208,7 @@ it.
    entries that name this provider.
 2. Tighten the one that should not match the token. It is usually a `machines` entry whose client list is
    too broad, or two entries that share an audience.
-3. Apply the change (the [reference](../../reference/config/port49d.md) says which settings need a restart),
+3. Apply the change (the [reference](../reference/config/port49d.md) says which settings need a restart),
    then have the person or workload try again. Look for the line to stop.
 
 **Don't:** widen either entry to make the login pass.
@@ -220,7 +220,7 @@ it.
 
 **It means:** port49 refuses to read a key or secret file when the file, or any directory above it, can be
 written by a group or by other users, because they could replace the file
-([the secret-file rule](../secrets.md#the-secret-file-rule)). The line names the path.
+([the secret-file rule](../operate/secrets.md#the-secret-file-rule)). The line names the path.
 
 **Do this:**
 
@@ -233,14 +233,14 @@ written by a group or by other users, because they could replace the file
 
 ## A directory outage past 24 hours {#a-directory-outage-past-24-hours}
 
-**You see:** `identity_unmapped` (or `no_grants_matched`, if `broker.directory.grace` is shorter than 24 hours)
+**You see:** `identity_unmapped` (or `no_grants_matched`, if [`broker.directory.grace`](../reference/config/port49d.md#broker-directory-grace) is shorter than 24 hours)
 for people who held sessions, right after a broker restart or a policy reload, during or just after a long
 directory outage.
 
 **It means:** a person's directory membership is stored for 24 hours from its last check
 (`broker.directory.grace` cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a
 broker restart or any policy reload finds no membership and ends every directory session, whatever
-`session.staleness_ceiling` is, including `0s`. Before 24 hours, sessions continue until the ceiling.
+[`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) is, including `0s`. Before 24 hours, sessions continue until the ceiling.
 
 **Do this:** bring the directory back before 24 hours. Once it is back, people sign in again.
 
@@ -253,9 +253,9 @@ broker restart or any policy reload finds no membership and ends every directory
 
 **You see:** `port49_revocations_file_failed` at 1.
 
-**It means:** the last write of `broker.revocations_file` failed, on a hung or full disk or mount. The
+**It means:** the last write of [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) failed, on a hung or full disk or mount. The
 revocation itself is in the store and in force, but the file is behind, so a restart would forget a mark the
-file does not hold. `port49 revoke` exits 3 for this.
+file does not hold. [`port49 revoke`](../reference/commands.md#port49-revoke) exits 3 for this.
 
 **Do this:**
 

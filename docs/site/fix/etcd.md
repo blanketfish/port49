@@ -1,28 +1,76 @@
 ---
-title: When a store is down
-description: What port49d and the broker do when the directory store or the session store fails, what you see, and what to do.
+title: etcd is down, full or damaged
+description: What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
 ---
 
-# When a store is down
+# etcd is down, full or damaged
 
-This page says what you will see when one of port49's [two stores](stores.md) fails, what port49 does by
-itself, and what you do. Start with the section for the store that is down. If etcd is full, go straight to
-[make room in a full etcd](stores.md#etcd-make-room).
+Use this page when a store does not answer, or etcd answers but is full, corrupt or takes no writes. You will
+find what port49 does by itself, and what you do. If etcd is full, go straight to
+[make room](#etcd-make-room).
 
 | What is wrong | Go to |
 |---|---|
+| etcd is full (alarm `NOSPACE`) | [Make room in a full etcd](#etcd-make-room) |
+| etcd reports corruption (alarm `CORRUPT`) | [etcd reports corruption](#etcd-corrupt) |
 | A region cannot reach the directory store | [A region loses the directory](#a-cut-region-at-3am) |
 | The session store does not answer | [When the session store is down](#when-the-session-store-is-the-one-that-is-down) |
-| etcd answers but is full, corrupt, or takes no writes | [When etcd takes no writes](#etcd-takes-no-writes) |
+| etcd answers reads and takes no writes | [When etcd takes no writes](#etcd-takes-no-writes) |
 | A warning says port49d's etcd role lacks a read | [A missing read](#grants-missing) |
 | A store has trouble and port49d keeps answering | [When port49d stays open](#port49d-stays-open) |
+
+## Make room in a full etcd {#etcd-make-room}
+
+Use this when etcd is full (alarm `NOSPACE`) and port49d has closed its listeners. You will end with etcd
+taking writes again, and port49d opening by itself about a minute later. Do not restart port49d.
+
+Run this on an etcd member, as etcd's root, with `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379` and
+`ETCDCTL_CACERT`, `ETCDCTL_CERT` and `ETCDCTL_KEY` set to root's identity (the same flags as in
+[backup and restore](../operate/restore.md)). It works on etcd 3.5 and 3.6, for one member or several.
+
+```sh title="On an etcd server"
+etcdctl alarm list                          # NOSPACE is the one to fix; for CORRUPT, stop and see below
+rev=$(etcdctl endpoint status -w json | grep -o '"revision":[0-9]*' | head -1 | cut -d: -f2)
+etcdctl --command-timeout=10m compact --physical "$rev"  # drops old history, waits until it is gone; run once
+etcdctl --command-timeout=10m defrag --cluster            # gives the space back, one member after the other
+etcdctl endpoint status --cluster -w table  # DB SIZE must now be well under the quota
+etcdctl alarm disarm                        # last, and only when the size is down; run once
+```
+
+- **Keep the order.** A bare `alarm disarm` changes nothing: etcd is still over its quota and raises the
+  alarm again at the next write.
+- **Expect a wait.** A member that defragments answers nothing until it is done. The members go one after the
+  other, so with three members the other two keep answering. port49d is already closed, so nothing is lost.
+  On a full 2 GB etcd the defrag alone took 44 seconds. The long `--command-timeout` is there for that: let it
+  finish.
+- **If a member's advertised address is not reachable** from where you run this, run
+  `ETCDCTL_ENDPOINTS=https://<that member>:2379 etcdctl --command-timeout=10m defrag` on that member instead
+  of using `--cluster`.
+- **If DB SIZE is still near the quota,** run the `defrag` line once more, then check again. A compact without
+  `--physical` returns before the old data is gone, and a defrag right after it frees nothing.
+- **If DB SIZE stays near the quota after that,** live data fills it and compacting frees nothing. On etcd 3.6
+  the table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` on
+  every member and restart it one at a time, then run `etcdctl alarm disarm`. See also
+  [if you run your own etcd](../operate/etcd.md#your-own-etcd).
+
+## etcd reports corruption {#etcd-corrupt}
+
+An etcd member found that its data differs from the other members' and raised the `CORRUPT` alarm. etcd then
+refuses every write on the whole cluster. Compacting does not help.
+
+port49 has no tested repair for this. Follow etcd's own guide for a corrupt member. port49d stays closed until
+etcd takes writes again.
+
+If the repair restores etcd from a snapshot, the rules for a restored session store apply: see
+[backup and restore](../operate/restore.md) and
+[the session store was restored from a snapshot](log-lines.md#the-session-store-was-restored-from-a-snapshot).
 
 ## A region loses the directory {#a-cut-region-at-3am}
 
 This is about the directory store only: a region that cannot reach the directory etcd. Its session store still
 answers. Devices notice nothing, and port49 serves from the copy it last read.
 
-1. Run `port49d store-status` on the server. It prints `unreachable` and exits 3 for the directory.
+1. Run [`port49d store-status`](../reference/commands.md#port49d-store-status) on the server. It prints `unreachable` and exits 3 for the directory.
 2. Restore the link to the directory. The revocation marks catch up when it comes back.
 3. Until then, run admin commands from a region that reaches the directory.
 
@@ -32,12 +80,12 @@ What else you can see while the link is down:
 |---|---|---|
 | The link to the directory goes down | The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. |
 | Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
-| A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region (`port49 revoke --lift`). |
+| A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region ([`port49 revoke --lift`](../reference/commands.md#port49-revoke)). |
 | A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
-| `port49 revoke`, `port49 directory unlock`, `reset-second-factor` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
-| `port49-broker init-enrollments` on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
-| A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than `session.staleness_ceiling` (4 hours). |
-| A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after `start_timeout`. Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
+| `port49 revoke`, [`port49 directory unlock`](../reference/commands.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
+| [`port49-broker init-enrollments`](../reference/commands.md#port49-broker-init-enrollments) on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
+| A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours). |
+| A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after [`start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout). Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
 
 ??? info "How a restarted process keeps its revocations while the directory is unreachable"
     This applies when the session store is separate from the directory store.
@@ -58,11 +106,11 @@ What else you can see while the link is down:
 
 The session store holds tokens, contexts and receipts. When it stops answering:
 
-1. Once a second (`etcd.health.interval`) port49d checks it.
-2. After 5 failed checks in a row (`etcd.health.close_after`) port49d closes every listener. That is about 5
-   seconds, and 5.5 seconds at the defaults when the last check has to time out (`etcd.call_timeout`, 500 ms).
+1. Once a second ([`etcd.health.interval`](../reference/config/port49d.md#stores-session-etcd-health-interval)) port49d checks it.
+2. After 5 failed checks in a row ([`etcd.health.close_after`](../reference/config/port49d.md#stores-session-etcd-health-close_after)) port49d closes every listener. That is about 5
+   seconds, and 5.5 seconds at the defaults when the last check has to time out ([`etcd.call_timeout`](../reference/config/port49d.md#stores-session-etcd-call_timeout), 500 ms).
    Devices then use their local login.
-3. After 3 passing checks in a row (`etcd.health.open_after`) it opens them again.
+3. After 3 passing checks in a row ([`etcd.health.open_after`](../reference/config/port49d.md#stores-session-etcd-health-open_after)) it opens them again.
 4. While the listeners are closed, its `/readyz` answers 503 `waiting for the store`
    ([Health checks](../reference/health-checks.md)).
 
@@ -78,9 +126,9 @@ broker's `/readyz` never shows a store outage.
     `authentication-order tacplus` alone treat that as final and refuse the local account until the listener
     closes. IOS XE and IOS XR consoles are no way in as their files ship: wait, or stop port49d. IOS XR also
     refuses break-glass over SSH until port49d stops listening. See
-    [A device refuses its local login](troubleshooting/break-glass.md),
+    [A device refuses its local login](break-glass.md),
     [The IOS XE console](../admin/devices/cisco-ios-xe.md#the-console) and
-    [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
+    [IOS XE and a down store](../operate/tls.md#ios-xe-and-a-down-store).
 
 ??? info "When port49d stops asking the store"
     When one kind of request to the store keeps failing, port49d stops sending that kind for a short while,
@@ -88,7 +136,7 @@ broker's `/readyz` never shows a store outage.
 
     | Kind | Used for | If it stays stopped |
     |---|---|---|
-    | Token | minting and redeeming tokens | After `etcd.hold_ttl` (15 seconds), port49d closes its listeners without waiting for the checks. |
+    | Token | minting and redeeming tokens | After [`etcd.hold_ttl`](../reference/config/port49d.md#stores-session-etcd-hold_ttl) (15 seconds), port49d closes its listeners without waiting for the checks. |
     | Context | authorizing commands | The same. |
     | Bulk | scans | port49d raises an alarm and closes nothing. |
 
@@ -110,14 +158,14 @@ is no, port49d closes every listener, as it does for a store that is down.
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
-| etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](stores.md#etcd-make-room). |
-| etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](stores.md#etcd-corrupt). |
-| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
+| etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
+| etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
+| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants [`port49d store-roles`](../reference/commands.md#port49d-store-roles) prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
 What you see:
 
-- port49d says the cause on stderr. `port49d healthcheck --ready` fails with the same sentence, and
+- port49d says the cause on stderr. [`port49d healthcheck --ready`](../reference/commands.md#port49d-healthcheck) fails with the same sentence, and
   `port49_store_writable` is 0.
 - The alert [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages.
 - For a role or for hanging writes, the first line names the time the listeners will close.
@@ -132,7 +180,7 @@ What to expect:
   still refused after a minute, stop every port49d the device uses.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about a minute after etcd takes writes again. You do not restart it.
-- **Disarming is not enough.** `etcdctl alarm disarm` without [making room](stores.md#etcd-make-room) leaves
+- **Disarming is not enough.** `etcdctl alarm disarm` without [making room](#etcd-make-room) leaves
   etcd over its quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only
   a few kilobytes under its quota, it can take small writes for a while: port49d then opens after about a
   minute and closes again at the next refused write.
@@ -146,7 +194,7 @@ What to expect:
 - **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
   closes within about 10 seconds. A region with its own session etcd is not affected.
 - **A start.** A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
-  first start ends after `etcd.start_timeout`.
+  first start ends after [`etcd.start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout).
 - **A full directory store** does not close port49d: port49d does not write it.
 
 Each question is one entry in etcd's log: 8,640 a day for each port49d. It adds no revision and no data.

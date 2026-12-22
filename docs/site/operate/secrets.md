@@ -26,7 +26,7 @@ A key version in the policy names its secret with `secret_ref`:
 | `env:NAME` | `env:PORT49_KEY_CORE_V1` | The environment variable `NAME`, read once, exactly as set. |
 | `file:/absolute/path` | `file:/etc/port49/keys/core-v1` | A file, with one trailing newline removed. The path must be absolute and clean (no `..`, no doubled `/`). |
 
-```yaml
+```yaml title="policy.yaml"
 keys:
   core:
     current: {version: 2, secret_ref: "file:/etc/port49/keys/core-v2"}
@@ -37,7 +37,7 @@ keys:
 A reference that does not parse is refused without being printed, because the likeliest cause is the secret
 pasted where its name goes: rotate that secret. An empty secret is refused. A `file:` secret can be added
 while port49d runs, but an `env:` variable is read once, so a new one needs a restart.
-`encryption.current.secret_ref` and `encryption.previous.secret_ref` take the same forms and must be exactly
+[`encryption.current.secret_ref`](../reference/config/port49d.md#encryption-current-secret_ref) and [`encryption.previous.secret_ref`](../reference/config/port49d.md#encryption-previous-secret_ref) take the same forms and must be exactly
 32 bytes ([`encryption` reference](../reference/config/port49d.md#encryption)).
 
 ### Where a policy may point: `key_secret_refs`
@@ -47,11 +47,11 @@ The policy is committed and reviewed, so it must not pick which of the host's se
 Two settings make the allowance, and changing either needs a restart
 ([reference](../reference/config/port49d.md#key_secret_refs)):
 
-- `key_secret_refs.env_prefix` (default `PORT49_KEY_`)
-- `key_secret_refs.file_dir` (default `/run/port49/keys`; absolute, clean, never `/`)
+- [`key_secret_refs.env_prefix`](../reference/config/port49d.md#key_secret_refs-env_prefix) (default `PORT49_KEY_`)
+- [`key_secret_refs.file_dir`](../reference/config/port49d.md#key_secret_refs-file_dir) (default `/run/port49/keys`; absolute, clean, never `/`)
 
 `port49-broker` refuses a `key_secret_refs` setting. To check a policy against your allowance in CI, run
-`port49 policy test --config port49d.yaml`.
+[`port49 policy test --config port49d.yaml`](../reference/commands.md#port49-policy-test).
 
 The encryption key is never under `file_dir`, because a policy could then name it as a TACACS+ key. It is
 `/etc/port49/secrets/encryption.key`, and on systemd the broker's copy is
@@ -92,7 +92,7 @@ Never rewrite a file in place. `port49_key_secret_files_changed` counts that
 systemd keeps TACACS+ keys in `/etc/port49/keys` (`file_dir` is set there in the shipped config). Containers
 and Helm keep them in `/run/port49/keys`. The install pages hold the commands:
 [systemd](systemd/install.md), [containers](containers/install.md), [Helm](helm/install.md). The key that
-seals records is made by `port49d key sealing` in each install.
+seals records is made by [`port49d key sealing`](../reference/commands.md#port49d-key-sealing) in each install.
 
 ### systemd: LoadCredential=
 
@@ -101,7 +101,7 @@ seals records is made by `port49d key sealing` in each install.
 
 1. In a drop-in (`systemctl edit port49d`), add
    `LoadCredential=encryption.key:/etc/port49/secrets/encryption.key`.
-2. In `port49d.yaml`, set `encryption.current.secret_ref` to
+2. In `port49d.yaml`, set [`encryption.current.secret_ref`](../reference/config/port49d.md#encryption-current-secret_ref) to
    `file:/run/credentials/port49d.service/encryption.key`. Leave `file_dir` as shipped.
 
 TACACS+ keys stay in `/etc/port49/keys`. systemd cannot add a credential to a running unit, and a restart

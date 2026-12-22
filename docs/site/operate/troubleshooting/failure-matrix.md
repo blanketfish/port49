@@ -7,7 +7,7 @@ description: What a device login does when each part of port49 is down.
 
 This page says what a device does when each part of port49 is down, what you see, and what to do. Start with
 "At 3am", the table of the failures that cost a login. If you begin from a report, an alert or a log line
-instead, use [Troubleshooting](index.md).
+instead, use [Troubleshooting](../../fix/index.md).
 
 Each row says what the device does, what you see, what to do, and the test or lab note that shows it.
 

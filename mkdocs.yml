@@ -98,6 +98,8 @@ nav:
       - Identities: concepts/identities.md
       - Revocation: concepts/revocation.md
       - Trust domains: concepts/trust-domains.md
+      - What the stores do: how-it-works/stores.md
+      - What a restore does: how-it-works/restore.md
   - Install:
       - operate/deploy/index.md
       - systemd:
@@ -117,19 +119,25 @@ nav:
       - "Optional: devices from NetBox or Nautobot": operate/first-sync.md
       - "Optional: TACACS+ over TLS (RFC 9887)": operate/tls.md
   - Operate:
-      - A lost or leaked inventory key: operate/inventory-keys.md
       - Stores: operate/stores.md
-      - When a store is down: operate/store-outages.md
       - Secrets: operate/secrets.md
       - Backup and restore: operate/backup-and-restore.md
       - Monitoring: operate/monitoring.md
       - Versions and upgrades: operate/versions.md
-      - Troubleshooting:
-          - operate/troubleshooting/index.md
-          - A device refuses its local login: operate/troubleshooting/break-glass.md
-          - A login was refused store_unavailable: operate/troubleshooting/store-unavailable.md
-          - Alerts: operate/troubleshooting/alerts.md
-          - Log lines: operate/troubleshooting/log-lines.md
+      - Check that everything is healthy: operate/check-health.md
+      - Restore from a backup: operate/restore.md
+      - Look after etcd: operate/etcd.md
+  - Fix a problem:
+      - fix/index.md
+      - Nobody can log in: fix/nobody-can-log-in.md
+      - One person or one device cannot log in: fix/one-login-fails.md
+      - Get in with break-glass: fix/break-glass.md
+      - etcd is down, full or damaged: fix/etcd.md
+      - A login was refused store_unavailable: fix/store-unavailable.md
+      - An admin command is refused: fix/admin-command-refused.md
+      - A lost or leaked inventory key: fix/inventory-key.md
+      - An alert fired: fix/alerts.md
+      - Log lines: fix/log-lines.md
   - Sign in:
       - use/index.md
       - Install the client: use/install-client.md
