@@ -107,7 +107,7 @@ These steps were tested with the whole file in place.
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
     ```
 
-3. Check that the device refuses break-glass over SSH while port49 is up and denies it. That is correct.
+3. Check that the device refuses break-glass over SSH while port49 is up and denies it. That is correct. Also test that it gets you in when port49d is stopped, before you need it: [how to test it](index.md#break-glass-password).
 
 ## Locked out partway
 

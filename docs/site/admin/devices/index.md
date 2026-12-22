@@ -40,7 +40,7 @@ Keep it in a password manager or a vault that records who read it. A shared acco
 - **Use a different password on each device,** or at least at each site. One that leaks then opens little.
 - **Store the enable secret with it** where the device page has you set one.
 - **Change it after an emergency,** and when someone who knew it leaves.
-- **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. The steps are in [troubleshooting](../../fix/break-glass.md#no-token-way-in).
+- **Test break-glass on each platform before you need it,** and again after you change the password. While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. The steps are in [troubleshooting](../../fix/break-glass.md#no-token-way-in).
     - On IOS XE, NX-OS, EOS and IOS XR, take that one device out of the inventory, log in with break-glass, and put it back. The lab did this on all four.
     - On SR Linux and Junos, stop every port49d the device uses. Taking the device out of the inventory was not tested there. Nobody can log in with port49 on any device they serve until they run again, so do it in a maintenance window.
 

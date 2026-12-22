@@ -120,7 +120,7 @@ The paste steps were tested over plain TCP only.
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
     ```
 
-3. Check that the switch refuses break-glass while port49d answers, over SSH and on the console. That is correct.
+3. Check that the switch refuses break-glass while port49d answers, over SSH and on the console. That is correct. Also test that it gets you in when port49d is stopped, before you need it: [how to test it](index.md#break-glass-password).
 
 ## Locked out partway
 

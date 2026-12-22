@@ -2,6 +2,11 @@ package ci
 
 // Task 19: policy, roles and grants, revocation. Each string is a fact the page owes the operator.
 func init() {
+	// A typing mistake in the break-glass password shows only in an emergency, so every platform page says to test it.
+	mustSay["admin/devices/index.md"] = append(mustSay["admin/devices/index.md"], "Test break-glass on each platform before you need it")
+	for _, p := range []string{"arista-eos", "cisco-ios-xe", "cisco-ios-xr", "cisco-nx-os", "juniper-junos", "nokia-sr-linux"} {
+		mustSay["admin/devices/"+p+".md"] = append(mustSay["admin/devices/"+p+".md"], "test that it gets you in when port49d is stopped, before you need it")
+	}
 	mustSay["admin/policy.md"] = append(mustSay["admin/policy.md"],
 		"on_missing: exclude", "acknowledge:",
 	)

@@ -149,7 +149,7 @@ These steps were tested over plain TCP only. On a router that uses port49 alread
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
     ```
 
-3. Check that the router refuses break-glass, over SSH and on the console, while port49d answers. That is correct.
+3. Check that the router refuses break-glass, over SSH and on the console, while port49d answers. That is correct. Also test that it gets you in when port49d is stopped, before you need it: [how to test it](index.md#break-glass-password).
 
 ## Locked out partway
 

@@ -110,7 +110,7 @@ These steps were tested by loading the whole file and taking it back with `rollb
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
     ```
 
-4. Check that the device refuses break-glass over SSH while port49d answers. That is correct.
+4. Check that the device refuses break-glass over SSH while port49d answers. That is correct. Also test that it gets you in when port49d is stopped, before you need it: [how to test it](index.md#break-glass-password).
 
 An open shell keeps its access until logout. Junos asks port49 again only if `authorization-time-interval` is set, and then it asks once. If you revoke someone, close the session on the device.
 

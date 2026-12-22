@@ -121,7 +121,7 @@ These steps were tested over plain TCP only. On a switch that uses port49 alread
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
     ```
 
-3. Check that the switch refuses break-glass while port49d answers. That is correct.
+3. Check that the switch refuses break-glass while port49d answers. That is correct. Also test that it gets you in when port49d is stopped, before you need it: [how to test it](index.md#break-glass-password).
 
     ```sh title="On your workstation"
     ssh <BREAKGLASS_USER>@<SWITCH>
