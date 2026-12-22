@@ -127,7 +127,7 @@ blinks. If you don't touch it in about 15 seconds, the request ends with
 spent.
 
 If the agent's connection drops, its reconnect is another use of the key and asks for the PIN or a touch
-again ([the session](../concepts/tokens-receipts-contexts.md#the-session)).
+again ([the session](../how-it-works/tokens-receipts-contexts.md#the-session)).
 
 !!! warning "A wrong PIN typed anywhere on the machine logs the agent off the key"
     A mistyped PIN in another process, such as a second terminal's `port49 login`, logs the running
@@ -139,8 +139,8 @@ again ([the session](../concepts/tokens-receipts-contexts.md#the-session)).
 
 !!! warning "A lent key plus its PIN is the person's login"
     The PIN is the only thing between whoever holds the key and `port49 login` as that person. As soon as a
-    key is lent, lost or taken, [revoke](../concepts/index.md#glossary) the certificate or the
-    [principal](../concepts/index.md#glossary). Don't wait for the certificate to expire. See
+    key is lent, lost or taken, [revoke](../start/words-we-use.md) the certificate or the
+    [principal](../start/words-we-use.md). Don't wait for the certificate to expire. See
     [Administer: revocation](../admin/revocation.md).
 
 !!! warning "Unmeasured"

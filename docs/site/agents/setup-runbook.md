@@ -20,7 +20,7 @@ Do not choose these. Ask, and write the answers down before step 1.
    [The directory](../admin/directory.md)).
 3. **The trust domain.** The SPIFFE trust domain for workloads, and the CA that signs the agent's certificate
    (or the cluster that issues its service account token). It must be unrelated to the people's anchor
-   ([Trust domains](../concepts/trust-domains.md), [Workloads](../admin/workloads.md)).
+   ([Trust domains](../how-it-works/trust-domains.md), [Workloads](../admin/workloads.md)).
 4. **The devices.** Which platforms, which devices the agent may read, and which stay human because they
    require a hardware key or a sign-in ([Devices](../admin/devices/index.md)).
 
@@ -55,7 +55,7 @@ Have the human issue the agent's certificate and add the verifier to the broker
 reads or prints it, and passes the file's path to the tooling.
 
 **Check:** [`port49 workload identity --broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json`](../reference/commands.md#port49-workload-identity)
-prints the agent's [principal](../concepts/index.md#glossary) and subject, and no token. If the principal is
+prints the agent's [principal](../start/words-we-use.md) and subject, and no token. If the principal is
 a person's (`user:`), stop: the wrong certificate is in use.
 
 ### 4. List the devices
@@ -128,7 +128,7 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 - **Hardware keys.** Setting one up, entering its PIN, touching it, or choosing which person's key covers a
   device ([Hardware keys](../use/hardware-keys.md)). The agent has no key and no touch.
 - **Any device's AAA configuration.** Adding, changing or removing the TACACS+ lines on a device, including
-  the source interface and the [break-glass](../concepts/index.md#glossary) login. A wrong line can lock
+  the source interface and the [break-glass](../start/words-we-use.md) login. A wrong line can lock
   everyone out of the device.
 - **Merging a policy that grants access.** Opening the change is the agent's.
   Reviewing and merging a policy that grants access is a human's, after reading [`port49 policy diff`](../reference/commands.md#port49-policy-diff) and

@@ -27,16 +27,16 @@ For automation:
 | Static hosts | A workload certificate |
 | Anywhere your identity provider issues it a token | A machine OIDC client |
 
-All three people paths end the same way. port49 has a [principal](index.md#glossary) (the name it gives
+All three people paths end the same way. port49 has a [principal](../start/words-we-use.md) (the name it gives
 the person), the person's groups and a session. Nothing downstream differs.
 
 ## Where each fact comes from
 
 | Policy uses | It comes from | Example |
 |---|---|---|
-| The principal | The credential, checked by a [verifier](index.md#glossary) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from the OIDC [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim). For a certificate, it is the directory entry the certificate maps to ([`principal_attribute`](../reference/config/port49d.md#broker-directory-principal_attribute)). |
-| Groups | The directory (LDAP or Active Directory), read when the token is [minted](index.md#glossary). Never the credential. | A `groups` claim inside an OIDC token is ignored. |
-| The device | The [inventory](index.md#glossary), by the connection's source address | A scope that selects `site: dc1` |
+| The principal | The credential, checked by a [verifier](../start/words-we-use.md) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from the OIDC [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim). For a certificate, it is the directory entry the certificate maps to ([`principal_attribute`](../reference/config/port49d.md#broker-directory-principal_attribute)). |
+| Groups | The directory (LDAP or Active Directory), read when the token is [minted](../start/words-we-use.md). Never the credential. | A `groups` claim inside an OIDC token is ignored. |
+| The device | The [inventory](../start/words-we-use.md), by the connection's source address | A scope that selects `site: dc1` |
 | The command | The device's authorization request | `show version` |
 
 Two things follow:

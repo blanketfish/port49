@@ -12,8 +12,8 @@ group.
 
 ## The rule
 
-A principal's [trust domain](index.md#glossary) is whichever of your configured
-[verifiers](index.md#glossary) checked its credential (for example, your CA's certificates or your Okta
+A principal's [trust domain](../start/words-we-use.md) is whichever of your configured
+[verifiers](../start/words-we-use.md) checked its credential (for example, your CA's certificates or your Okta
 tokens). Configuration declares the verifiers in two lists, `broker.identity.humans` and
 `broker.identity.machines`.
 

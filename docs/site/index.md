@@ -17,7 +17,7 @@ password, with no changes to the devices.
 - **Policy as reviewed code.** [`port49 policy diff`](reference/commands.md#port49-policy-diff) fails a change that widens access until a
   [test](admin/policy.md#writing-tests) or a written acknowledgment accounts for it.
 - **Built for a bad day.** What happens when port49 is down, and how the device's
-  [break-glass](concepts/index.md#glossary) account behaves, is measured in the lab platform by platform.
+  [break-glass](start/words-we-use.md) account behaves, is measured in the lab platform by platform.
   Each [device page](admin/devices/index.md) says what was measured and what is still open.
 
 ## Where to start

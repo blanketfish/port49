@@ -85,7 +85,7 @@ The agent exits at whichever comes first:
   the sign-in. The log says `the session reached max_session_age`.
 - The end of its certificate. For a certificate `port49` issued, the next [`port49 login`](../reference/commands.md#port49-login) signs you in
   again.
-- The broker ending the session, for a [revocation](../concepts/index.md#glossary) or a certificate it no
+- The broker ending the session, for a [revocation](../start/words-we-use.md) or a certificate it no
   longer trusts.
 - `SIGTERM` or `SIGINT`.
 
@@ -97,7 +97,7 @@ session that policy still grants. You should see `this login lasts until <time>`
 exits next, and one line per device.
 
 If the connection drops, the agent dials again by itself. A hardware key asks for its PIN or a touch again
-when that happens. [The session](../concepts/tokens-receipts-contexts.md#the-session) explains why.
+when that happens. [The session](../how-it-works/tokens-receipts-contexts.md#the-session) explains why.
 
 If the broker does not answer, `port49 login` says `the broker at <broker> did not answer`. A new sign-in
 fails at the same place, so try again when the broker is back. A device login already in progress carries

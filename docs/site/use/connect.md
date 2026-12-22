@@ -6,7 +6,7 @@ description: Reach a network device with port49 ssh, or get a token from port49 
 # Connect to a device
 
 This page shows how to reach a device without typing a password. You need to be [logged in](login.md).
-[`port49 ssh`](../reference/commands.md#port49-ssh) [mints](../concepts/index.md#glossary) a token and connects in one command. [`port49 token`](../reference/commands.md#port49-token)
+[`port49 ssh`](../reference/commands.md#port49-ssh) [mints](../start/words-we-use.md) a token and connects in one command. [`port49 token`](../reference/commands.md#port49-token)
 prints the token for a tool of your own. Run both on your workstation.
 
 ## 1. Connect with port49 ssh

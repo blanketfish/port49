@@ -6,8 +6,8 @@ description: What a token, a receipt and a context are, and how a device login u
 # Tokens, receipts and contexts
 
 This page explains what port49 stores for one device login, and for how long. A login touches three
-records. The broker writes the [token](index.md#glossary) when it [mints](index.md#glossary) it. port49d
-writes the [receipt](index.md#glossary) and the [context](index.md#glossary) when the device presents the
+records. The broker writes the [token](../start/words-we-use.md) when it [mints](../start/words-we-use.md) it. port49d
+writes the [receipt](../start/words-we-use.md) and the [context](../start/words-we-use.md) when the device presents the
 token.
 
 ## The session
@@ -92,7 +92,7 @@ is denied.
 
 It records:
 
-- the [principal](index.md#glossary) and the groups
+- the [principal](../start/words-we-use.md) and the groups
 - the privilege and the compiled policy for this device
 - the credential that authorized it
 - the session clock and a revocation mark

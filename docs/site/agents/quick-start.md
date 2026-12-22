@@ -21,7 +21,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
    read-only role first, and widen it only when a human decides to ([Workloads](../admin/workloads.md),
    [Roles and grants](../admin/roles-and-grants.md#machine_group)).
 
-3. **The tooling [mints](../concepts/index.md#glossary) and presents the token. The token never enters the
+3. **The tooling [mints](../start/words-we-use.md) and presents the token. The token never enters the
    agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
    else:
 
@@ -41,7 +41,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
 
 4. **A refusal arrives as a reason code.** The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.
-5. **Every command is recorded under the agent's [principal](../concepts/index.md#glossary)**
+5. **Every command is recorded under the agent's [principal](../start/words-we-use.md)**
    ([what is recorded](#5-what-is-recorded)).
 6. **A device that asks for a person's second factor stays human: the agent's subject has no grant on it**
    ([per_login_mfa_required devices](#per_login_mfa_required-devices-stay-human)).

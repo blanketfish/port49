@@ -5,7 +5,7 @@ description: How port49 ends access that was already granted, and how quickly it
 
 # Revocation
 
-This page explains what happens when you [revoke](index.md#glossary) someone's access, and what a revoke
+This page explains what happens when you [revoke](../start/words-we-use.md) someone's access, and what a revoke
 can't reach. Short tokens let expiry do most of the work. Revoke for a stolen laptop, an offboarding or a
 certificate that must stop now. To run one, see [Administer: revoking access](../admin/revocation.md).
 
@@ -20,7 +20,7 @@ certificate that must stop now. To run one, see [Administer: revoking access](..
 Revoking another principal needs the `revoke_others` right and a press of the operator's security key.
 
 A principal or certificate revocation leaves a standing mark. The mark stays until someone
-[lifts](index.md#glossary) it. It is kept in the store, with a copy in [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir). On the memory
+[lifts](../start/words-we-use.md) it. It is kept in the store, with a copy in [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir). On the memory
 store it is kept in [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file). Either way a restart forgets nothing.
 
 A mark never expires. The agent reconnects with the same key by itself, so an expiring mark would undo the

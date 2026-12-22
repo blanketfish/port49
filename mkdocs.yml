@@ -92,12 +92,16 @@ validation:
 
 nav:
   - Home: index.md
-  - Concepts:
+  - Start here:
       - concepts/index.md
-      - Tokens, receipts and contexts: concepts/tokens-receipts-contexts.md
-      - Identities: concepts/identities.md
-      - Revocation: concepts/revocation.md
-      - Trust domains: concepts/trust-domains.md
+      - Try it on one machine: start/try-it.md
+      - Words we use: start/words-we-use.md
+  - How it works:
+      - how-it-works/index.md
+      - Identities: how-it-works/identities.md
+      - Tokens, receipts and contexts: how-it-works/tokens-receipts-contexts.md
+      - Trust domains: how-it-works/trust-domains.md
+      - Revocation: how-it-works/revocation.md
   - Install:
       - operate/deploy/index.md
       - systemd:
