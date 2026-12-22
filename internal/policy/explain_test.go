@@ -94,7 +94,7 @@ func TestExplainStatesDecision21sLimit(t *testing.T) {
 		_, out := explained(t, p, "svc_oxidized", "", "srx-fw-04", line, false)
 		mustContain(t, out, "note: juniper_junos does not send per-command authorization",
 			"a session ceiling, a revocation, a username change and the session-ceiling warning each act at the "+
-				"next authorization request", "§13 decision 21")
+				"next authorization request", "which the device makes after login only where authorization-time-interval is set")
 		// Junos re-authorizes with authorization-time-interval set (L36) whether
 		// or not the platform set projects; a non-projected Junos has no classes.
 		mustContain(t, out, "authorization-time-interval", "L36-juniper_", "L40-juniper_", "close it on the device",
@@ -111,8 +111,7 @@ func TestSessionOnlyLimitOnAnotherPlatformClaimsNoJunosFact(t *testing.T) {
 	// juniper_evo is not juniper_junos: L36 measured only the latter.
 	for _, name := range []string{"some_other_os", "juniper_evo"} {
 		got := sessionOnlyLimit(name, platform.Dialect{Supports: []string{"session"}})
-		for _, want := range []string{"is not known to make one", "do not rely on any of them to reach a live session there",
-			"§13 decision 21"} {
+		for _, want := range []string{"is not known to make one", "do not rely on any of them to reach a live session there"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: want %q in %q", name, want, got)
 			}

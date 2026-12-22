@@ -298,7 +298,7 @@ var className = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 func Validate(name string, d Dialect) error {
 	field := func(f string) string { return "platforms." + name + "." + f }
 	if len(d.Supports) == 0 {
-		return fmt.Errorf("%s is required: which of %s the platform authorizes (spec §9)", field("supports"),
+		return fmt.Errorf("%s is required: which of %s the platform authorizes", field("supports"),
 			strings.Join(capabilities, ", "))
 	}
 	for i, c := range d.Supports {
@@ -321,7 +321,7 @@ func Validate(name string, d Dialect) error {
 			// A level's rendering is the level: a placeholder in it would let a
 			// principal's name decide what the device is told (spec §6).
 			if slices.ContainsFunc(engine.Placeholders, func(p string) bool { return strings.Contains(a, p) }) {
-				return fmt.Errorf("%s: a level's rendering takes no placeholder (spec §6)", at)
+				return fmt.Errorf("%s: a level's rendering takes no placeholder", at)
 			}
 			n := engine.AttributeName(a)
 			if engine.NotALevel(a) {
@@ -515,7 +515,7 @@ func Validate(name string, d Dialect) error {
 		// device in the lab has sent that username form (spec §7, L3).
 		return fmt.Errorf("%s: %q is refused: no platform in the lab has been measured sending that username "+
 			"form, and port49 does not ship an unexercised enable path for it. Every platform with an enable "+
-			"exchange sends the operator's own username (tests/lab/results/L3-arista_eos.md, L3-cisco_iosxe.md). "+
+			"exchange sends the operator's own username (tests/lab/results/L3-arista_eos.md, tests/lab/results/L3-cisco_iosxe.md). "+
 			"To enable it, add a tests/lab/results/ note showing a device sending it and lift this refusal with "+
 			"the code that reads it", field("enable_username"), EnableEnab)
 	default:
@@ -841,7 +841,7 @@ func validateProjection(field func(string) string, d Dialect) error {
 	}
 	if !slices.Equal(d.Supports, []string{"session"}) {
 		return fmt.Errorf("%s: a projected platform authorizes its sessions and nothing else, so supports is "+
-			"[session]; a platform that asks port49 about commands is answered per command (spec §8)", field("supports"))
+			"[session]; a platform that asks port49 about commands is answered per command", field("supports"))
 	}
 	if d.Levels != nil {
 		// Unreachable through a file: Over routes `privilege` to CeilingBits
@@ -854,13 +854,12 @@ func validateProjection(field func(string) string, d Dialect) error {
 	}
 	for _, n := range ProjectionAttributes(d.CommandProjection) {
 		if !slices.Contains(d.PrivilegeAttributes, n) {
-			return fmt.Errorf("%s: %s is missing: the projection sends it, and it carries privilege (spec §8)",
+			return fmt.Errorf("%s: %s is missing: the projection sends it, and it carries privilege",
 				field("privilege_attributes"), n)
 		}
 	}
 	if len(d.Bits) == 0 {
-		return fmt.Errorf("%s is required with command_projection: each permission bit's reach in rule form "+
-			"(spec §8)", field("bits"))
+		return fmt.Errorf("%s is required with command_projection: each permission bit's reach in rule form", field("bits"))
 	}
 	for k, bit := range sortedKeys(d.Bits) {
 		if !bitName.MatchString(bit) {
@@ -934,13 +933,13 @@ func validateProjection(field func(string) string, d Dialect) error {
 	switch d.BitDelivery {
 	case BitDeliveryUserPermissions, BitDeliveryLocalUserName:
 	default:
-		return fmt.Errorf("%s is %s or %s (spec §8)", field("bit_delivery"), BitDeliveryUserPermissions,
+		return fmt.Errorf("%s is %s or %s", field("bit_delivery"), BitDeliveryUserPermissions,
 			BitDeliveryLocalUserName)
 	}
 	// With no ceiling bits a level would be projected against nothing the
 	// adapter says; every projected level names its bits.
 	if len(d.CeilingBits) == 0 {
-		return fmt.Errorf("%s is required with command_projection: each level's ceiling in permission bits (spec §8)",
+		return fmt.Errorf("%s is required with command_projection: each level's ceiling in permission bits",
 			field("privilege"))
 	}
 	for _, level := range sortedKeys(d.CeilingBits) {
@@ -978,18 +977,18 @@ func validateProjection(field func(string) string, d Dialect) error {
 		}
 		if name == remoteUser {
 			return fmt.Errorf("%s: %s is the device's own fallback template, the bitless one a session lands under "+
-				"when its template is missing; a level's template is p49-<name> (spec §8)",
+				"when its template is missing; a level's template is p49-<name>",
 				field("local_user_names."+level), name)
 		}
 		if strings.EqualFold(name, RemoteClass) {
 			return fmt.Errorf("%s: %s is the fallback remote user's bitless class, which a session whose template "+
-				"the device lacks lands in; a level under it would give every such session the level's bits (spec §8)",
+				"the device lacks lands in; a level under it would give every such session the level's bits",
 				field("local_user_names."+level), name)
 		}
 		if !p49Template.MatchString(name) || ContainsName(systemUserNames(), name) {
 			return fmt.Errorf("%s: %s is not a p49- template: a level's template is p49-<name>, since one the "+
 				"device already has, root or a local account, puts the session in its own class whatever bits the "+
-				"projection proved (spec §8)", field("local_user_names."+level), name)
+				"projection proved", field("local_user_names."+level), name)
 		}
 		// One template is one class: two levels sharing it get the same bits.
 		if other, ok := byName[name]; ok && !slices.Equal(d.ExpandBits(d.CeilingBits[other]),

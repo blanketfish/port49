@@ -366,7 +366,7 @@ func (p *Policy) projectOnce(c composition, b engine.Blob, dialect platform.Dial
 			// device dark for one composition.
 			return projection.FailClosed(in, projection.FailUnwritable, fmt.Sprintf("on %s, level %s maps to "+
 				"no permission bits and has no parent that does, so its ceiling cannot be written as the "+
-				"device's bits: map it under privilege, or give it a parent that is mapped (spec §6, §8)",
+				"device's bits: map it under privilege, or give it a parent that is mapped",
 				b.Platform, c.level))
 		}
 		in.Level, in.Template = level, dialect.LocalUserNames[level]
@@ -409,7 +409,7 @@ func (p *Policy) layerAttributes(c composition, platformName string, dialect pla
 	} else if c.level != "" {
 		attrs, rendered, ok := p.render(dialect, c.level)
 		if !ok {
-			return nil, fmt.Errorf("level %s has no rendering on %s and no parent that has one (spec §6)",
+			return nil, fmt.Errorf("level %s has no rendering on %s and no parent that has one",
 				c.level, platformName)
 		}
 		for _, a := range attrs {
@@ -839,7 +839,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 		if at, ok := p.exceeds(p.dialect(d.Platform), res.Ceiling, res.Level, res.Blob.Attributes); ok {
 			return fmt.Sprintf("on %s its session reply sends %s (%s), which is not what max_privilege %s renders "+
 				"there or a role its role_order ranks below that: the ceiling bounds every attribute the reply sends "+
-				"that bears privilege, and a role no role_order ranks counts as the highest (spec §7); raise "+
+				"that bears privilege, and a role no role_order ranks counts as the highest; raise "+
 				"max_privilege or remove the attribute", d.Platform, res.Attributes[at].Attribute,
 				res.Attributes[at].Source, res.Ceiling)
 		}
@@ -935,8 +935,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 	if res.Enable == "auto" {
 		if p.dialect(d.Platform).EnableUsername != platform.EnablePrincipal {
 			return fmt.Sprintf("enable: auto reaches this device, whose platform %s does not put the operator's "+
-				"own username on the enable exchange; use token or none (spec §5.6, \"Why enable: auto is "+
-				"restricted\")", d.Platform)
+				"own username on the enable exchange; use token or none", d.Platform)
 		}
 	}
 	return ""

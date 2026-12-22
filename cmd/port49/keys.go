@@ -192,8 +192,7 @@ func keysShow(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if !p.KeysDeclared() {
-		fmt.Fprintln(stderr, "port49 keys show: the policy declares no keys: block, so port49d refuses it "+
-			"(decision 53 ruling 3); add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS")
+		fmt.Fprintln(stderr, "port49 keys show: the policy declares no keys: block, so port49d refuses it; add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS")
 	}
 	name := fs.Arg(0)
 	r, ok := p.Admitted(name)
@@ -228,6 +227,6 @@ func keysShow(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	fmt.Fprintln(stdout, "  the secret is not shown: rendering it is a separately authorized operation this build "+
-		"does not offer (spec §12)")
+		"does not offer")
 	return 0
 }

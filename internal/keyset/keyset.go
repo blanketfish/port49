@@ -177,7 +177,7 @@ func Notices(sets map[string]Set, now time.Time) []string {
 			switch {
 			case v.RetireAt.IsZero():
 				out = append(out, fmt.Sprintf("key %s version %d has no retire_after; an indefinitely "+
-					"accepted version is what rotation exists to prevent (spec §10)", ref, v.Version))
+					"accepted version is what rotation exists to prevent", ref, v.Version))
 			case !now.Before(v.RetireAt):
 				out = append(out, fmt.Sprintf("key %s version %d: retire_after %s has passed, so it "+
 					"identifies devices and admits none; move it to retired, or remove it", ref, v.Version, v.RetireAfter))

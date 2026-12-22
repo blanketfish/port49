@@ -163,7 +163,7 @@ func (p *Policy) explain(subject string, m *Member, device, line string, now tim
 	if !dialect.ShowsServerMsg && dialect.Authorizes("commands") {
 		e.Caveats = append(e.Caveats, fmt.Sprintf("%s never displays port49's server_msg: it prints its own error "+
 			"for a denied command, so the session-ceiling warning, a context_stale notice and a credential_revoked "+
-			"notice reach nobody there (spec §5.6; tests/lab/results/L2-cisco_nxos.md)", d.Platform))
+			"notice reach nobody there (tests/lab/results/L2-cisco_nxos.md)", d.Platform))
 	}
 	if line == "" {
 		// The daemon decodes and compiles the blob at session authorization
@@ -184,12 +184,12 @@ func (p *Policy) explain(subject string, m *Member, device, line string, now tim
 				sessionOnlyLimit(d.Platform, dialect)))
 		}
 		if pr := res.Projection; pr != nil {
-			e.Caveats = append(e.Caveats, fmt.Sprintf("the reply projects these rules as the %s shape (spec §8): what "+
+			e.Caveats = append(e.Caveats, fmt.Sprintf("the reply projects these rules as the %s shape: what "+
 				"the device runs is its class ∩ the wire, and the class half is the device's configuration, outside "+
 				"port49 (port49 platform export --classes prints the reference)", pr.Shape))
 			if pr.FailClosed != "" {
 				e.Caveats = append(e.Caveats, fmt.Sprintf("the composition cannot be told to %s faithfully (%s): %s; "+
-					"this subject gets the fail-closed reply there, and policy test fails on it (spec §13 decision 26)",
+					"this subject gets the fail-closed reply there, and policy test fails on it",
 					d.Platform, pr.FailClosed, pr.Refusal.Why))
 			}
 		}
@@ -205,7 +205,7 @@ func (p *Policy) explain(subject string, m *Member, device, line string, now tim
 	if dialect.Authorizes("commands") && !dialect.Authorizes("config_commands") {
 		e.Caveats = append(e.Caveats, fmt.Sprintf("%s does not declare config_commands: whether a command typed in "+
 			"configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command "+
-			"the device may apply it whatever this answer says (spec §9, §12)", d.Platform))
+			"the device may apply it whatever this answer says", d.Platform))
 	}
 	// A pipe stage denial is about the pipe allowlist; the command's permits
 	// already match, so who would permit the command is not the question.
@@ -452,13 +452,13 @@ func (e Explanation) render(w io.Writer, attributes bool) {
 	}
 	if e.Refused != "" {
 		fmt.Fprintf(w, "deny %s\n  %s (%s) is in the inventory and admission refuses it: %s; nothing is minted "+
-			"for it, and port49d closes its connections after the header (spec §10)\n", decision.DeviceUnknown,
+			"for it, and port49d closes its connections after the header\n", decision.DeviceUnknown,
 			e.Device, e.Platform, e.Refused)
 		return
 	}
 	if e.Quarantined {
 		fmt.Fprintf(w, "deny %s\n  %s (%s) fails a joint check now, so nothing is minted for it and port49d "+
-			"closes its connections without a reply while the check fails (spec §10):\n",
+			"closes its connections without a reply while the check fails:\n",
 			decision.DeviceQuarantined, e.Device, e.Platform)
 		for _, c := range e.Quarantine {
 			fmt.Fprintf(w, "    %s\n", c)
@@ -474,7 +474,7 @@ func (e Explanation) render(w io.Writer, attributes bool) {
 			on += " (" + e.Platform + ")"
 		}
 		fmt.Fprintf(w, "deny %s\n  %s holds no grant whose scope selects %s; attached roles never add a "+
-			"device (spec §5.5)\n", decision.NoGrantsMatched, e.Subject, on)
+			"device\n", decision.NoGrantsMatched, e.Subject, on)
 		return
 	}
 	if e.MintError != "" {
@@ -533,7 +533,7 @@ func (e Explanation) render(w io.Writer, attributes bool) {
 	}
 	fmt.Fprintf(w, "%s\n", r.PerLoginMFA.explainLine())
 	for _, s := range r.Incomparable {
-		fmt.Fprintf(w, "  scope       %s selected this device because its version could not be compared (spec §5.5)\n", s)
+		fmt.Fprintf(w, "  scope       %s selected this device because its version could not be compared\n", s)
 	}
 	if e.Command != "" {
 		fmt.Fprintf(w, "  command     %s\n", e.Command)

@@ -69,7 +69,7 @@ func ParseRule(rule string) ([]Term, error) {
 		switch {
 		case f == "**":
 			if i != len(fields)-1 {
-				return nil, fmt.Errorf("term %d: `**` is trailing-only (spec §4)", n)
+				return nil, fmt.Errorf("term %d: `**` is trailing-only", n)
 			}
 			terms = append(terms, Term{Kind: Rest})
 		case f == "*":
@@ -95,7 +95,7 @@ func ParseRule(rule string) ([]Term, error) {
 			}
 			terms = append(terms, Term{Kind: Regex, Text: body})
 		case strings.Contains(f, "*"):
-			return nil, fmt.Errorf("term %d puts a wildcard inside a word; a wildcard is a whole term (spec §4)", n)
+			return nil, fmt.Errorf("term %d puts a wildcard inside a word; a wildcard is a whole term", n)
 		default:
 			terms = append(terms, Term{Kind: Word, Text: f})
 		}

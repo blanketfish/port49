@@ -219,8 +219,8 @@ func (s *Set) verify(ctx context.Context, raw string) (Assertion, string, error)
 	case len(accepted) == 1:
 		return accepted[0], head.Iss, nil
 	case len(accepted) > 1:
-		r := refuse(ErrInvalid, "invalid", "two verifiers of %s accept it, so neither "+
-			"does (decision 39)", head.Iss)
+		r := refuse(ErrInvalid, "invalid", "this token matches two of the configured identity sources for %s, so port49 can't tell which one "+
+			"issued it and accepts neither. Check that no two sources share an issuer and audience", head.Iss)
 		r.method = k8sMethod(k8sOnly)
 		return Assertion{}, head.Iss, r
 	}
@@ -400,7 +400,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 	case Machines:
 		if v.Kind == KindK8s && (len(auds) != 1 || auds[0] != v.Audience) {
 			return Assertion{}, refuseK8s(ErrInvalid, "invalid", "its aud is not exactly [%s]: a token another "+
-				"audience accepts could be replayed here (decision 49 ruling 5)", v.Audience)
+				"audience accepts could be replayed here", v.Audience)
 		}
 		if !slices.Contains(auds, v.Audience) {
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its aud does not name audience %s", v.Audience)
@@ -447,8 +447,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		at, ok := numericDate(c.AuthTime)
 		switch {
 		case !ok:
-			return Assertion{}, refuse(ErrInvalid, "invalid", "it has no auth_time, so no session ceiling can be set "+
-				"(spec §5.6)")
+			return Assertion{}, refuse(ErrInvalid, "invalid", "it has no auth_time, so no session ceiling can be set")
 		case at.After(now.Add(t.ClockSkew)):
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its auth_time is ahead of the broker's clock by more "+
 				"than broker.identity.clock_skew")
@@ -461,7 +460,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		}
 		if !v.Owns(p) {
 			return Assertion{}, refuse(ErrUnmapped, "unmapped", "its principal %s is outside the principal_domains "+
-				"of %s's human verifier (%s): an issuer gives only its own domains' people (decision 39 ruling 22)",
+				"of %s's human verifier (%s): an issuer gives only its own domains' people",
 				printsafe.Line(p, 120), iss, strings.Join(v.PrincipalDomains, ", "))
 		}
 		a.Principal = p
@@ -480,12 +479,12 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		for _, name := range MachineSessionClaims {
 			if _, ok := all[name]; ok {
 				return Assertion{}, refuse(ErrInvalid, "invalid", "it carries %s, a person's session or delegated "+
-					"grant: a person's token is never a machine's (decision 39 ruling 21)", name)
+					"grant: a person's token is never a machine's", name)
 			}
 		}
 		if c.Idtyp != "" && c.Idtyp != "app" {
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its idtyp %q is not app: a person's token is never a "+
-				"machine's (decision 39 ruling 21)", printsafe.Line(c.Idtyp, 20))
+				"machine's", printsafe.Line(c.Idtyp, 20))
 		}
 		if c.Azp != "" && c.ClientID != "" && c.Azp != c.ClientID {
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its azp and client_id name two clients")
@@ -505,7 +504,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 				"(audience %s) lists in clients", id, iss, v.Audience)
 		case c.Sub != mc.Sub:
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its sub is not the one pinned for client %s: a token "+
-				"another identity obtained through the client is not the client's (decision 39 ruling 21)", id)
+				"another identity obtained through the client is not the client's", id)
 		}
 		a.Principal, a.AuthTime = "app:"+id, iat
 	}

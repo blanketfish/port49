@@ -249,7 +249,7 @@ func removalPR(path, subject string, edited []byte, r policy.Removal, remote, ba
 		return "", err
 	}
 	title := platform.RedactQuoted(rules, "chore(policy): offboard "+subject)
-	body := platform.RedactQuoted(rules, fmt.Sprintf("`port49 grants remove --subject %s` (spec §12): %d grant "+
+	body := platform.RedactQuoted(rules, fmt.Sprintf("`port49 grants remove --subject %s`: %d grant "+
 		"row(s), the subject block, and %d test(s) removed. The edited file loads against the inventory; run "+
 		"`port49 policy test` and `port49 policy diff` in CI as for any policy change.", subject, r.Grants, r.Tests))
 	if _, err := runGit(work, "commit", "--quiet", "-m", title, "-m", body, "--", rel); err != nil {

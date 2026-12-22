@@ -549,7 +549,7 @@ func (g *guarded) changed(p Pool, open bool, cause error) {
 		}
 		// The broker's pools serve its API; devices and break-glass are the
 		// daemon's (Task 15a review M-4).
-		impact := "devices see store_unavailable, and break-glass is refused (L4)"
+		impact := "devices see store_unavailable, and break-glass is refused"
 		switch {
 		case g.c.Component == "broker":
 			impact = "mints, refreshes and revocations through it fail"

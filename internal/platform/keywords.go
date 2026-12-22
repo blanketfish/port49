@@ -318,7 +318,7 @@ func OverlayRuns(overlay []byte, runs ...[]byte) ([]*Keywords, error) {
 		for p, n := range over.nodes {
 			if !slices.Equal(nodes[p].Words, pinned.nodes[p].Words) {
 				return nil, fmt.Errorf("keywords overlay: run %d offers other words than the overlay's run at %q: "+
-					"rerun L26b", i+2, p)
+					"rerun the keyword measurement", i+2, p)
 			}
 			words := slices.Concat(nodes[p].Words, n.Words)
 			slices.Sort(words)

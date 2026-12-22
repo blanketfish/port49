@@ -490,7 +490,7 @@ func refusedKeys(raw []byte) error {
 	for _, key := range sortedKeys(loose.Defaults) {
 		if key != "per_login_mfa" {
 			return fmt.Errorf("defaults: %q is not a key; defaults takes per_login_mfa alone, and a requirement is "+
-				"never spelled mfa: required (spec §5.1.5)", key)
+				"never spelled mfa: required", key)
 		}
 	}
 	if v, ok := loose.Defaults["per_login_mfa"]; ok {
@@ -519,8 +519,7 @@ func refusedKeys(raw []byte) error {
 		block, _ := loose.Platforms[name].(map[string]any)
 		for _, key := range sortedKeys(block) {
 			if block[key] == nil {
-				return fmt.Errorf("platforms.%s.%s is null: give it a value, or remove the key to take the set's "+
-					"(spec §8)", name, key)
+				return fmt.Errorf("platforms.%s.%s is null: give it a value, or remove the key to take the set's", name, key)
 			}
 		}
 	}
@@ -533,7 +532,7 @@ func refusedKeys(raw []byte) error {
 				role = fmt.Sprintf("role %q", name)
 			}
 			return fmt.Errorf("%s: max_session_age is null: give it a duration or never, or remove the key to "+
-				"take session.max_session_age_default (spec §5.6)", role)
+				"take session.max_session_age_default", role)
 		}
 	}
 	return nil
@@ -543,7 +542,7 @@ func refusedKeys(raw []byte) error {
 // set and mean no requirement, and any key it does not take.
 func checkMFAKeys(at string, v any) error {
 	if v == nil {
-		return fmt.Errorf("%s: per_login_mfa is null: give it accept, or remove the key for no requirement (spec §5.1.5)", at)
+		return fmt.Errorf("%s: per_login_mfa is null: give it accept, or remove the key for no requirement", at)
 	}
 	block, ok := v.(map[string]any)
 	if !ok {
@@ -552,7 +551,7 @@ func checkMFAKeys(at string, v any) error {
 	for _, key := range sortedKeys(block) {
 		if key != "accept" && key != "reuse_for" && key != "applies_to_machines" {
 			return fmt.Errorf("%s: per_login_mfa.%s is not a key; the keys are accept, reuse_for and "+
-				"applies_to_machines (spec §5.1.5)", at, key)
+				"applies_to_machines", at, key)
 		}
 	}
 	return nil
@@ -583,7 +582,7 @@ func (p *Policy) buildPlatforms(f file) error {
 	set, ok := p.builtinSet(p.set)
 	if !ok {
 		return fmt.Errorf("platform_set: %s is not a set this binary ships; it ships %s. Pin one of those, or run "+
-			"a binary that ships %s (spec §8)", p.set, strings.Join(platform.Sets(), ", "), p.set)
+			"a binary that ships %s", p.set, strings.Join(platform.Sets(), ", "), p.set)
 	}
 	builtin, _ := p.builtinSet(p.set)
 	generic, _ := p.builtinGeneric(p.set)
@@ -609,14 +608,13 @@ func (p *Policy) buildPlatforms(f file) error {
 			return fmt.Errorf("%s: generic is reserved: it names the generic adapter a platform with no adapter "+
 				"gets, which a set ships and a block does not change; name the platform as the inventory does", at)
 		case b.Verified != nil:
-			return fmt.Errorf("%s: verified is port49's own claim about its lab (spec §8); an adapter written "+
+			return fmt.Errorf("%s: verified is port49's own claim about its lab; an adapter written "+
 				"here is unverified until it is contributed and measured, so remove the key", at)
 		case b.UnreachableNote != nil:
 			return fmt.Errorf("%s: unreachable_note is port49's own record of a block's unreachable rules the set "+
-				"did not measure (spec §12); write the rules under unreachable", at)
+				"did not measure; write the rules under unreachable", at)
 		case b.FallbackNote != nil:
-			return fmt.Errorf("%s: fallback_note is port49's own record of a block's fallback text over the set's "+
-				"(spec §12); write the text under fallback", at)
+			return fmt.Errorf("%s: fallback_note is port49's own record of a block's fallback text over the set's; write the text under fallback", at)
 		case b.Replace && b.BasedOn != "":
 			return fmt.Errorf("%s: replace starts from nothing and based_on from another platform; use one", at)
 		case b.BasedOn != "" && shipped:
@@ -665,7 +663,7 @@ func (p *Policy) buildPlatforms(f file) error {
 				if k.set {
 					return fmt.Errorf("%s.%s: platform set %s does not project %s, and only a platform the pinned set "+
 						"projects is projected: nothing measured there sets a floor under a bit's reach or measures a "+
-						"carve-out, so a deny could be sent as nothing; remove the key (spec §8, §15 L12)", at, k.key,
+						"carve-out, so a deny could be sent as nothing; remove the key", at, k.key,
 						p.set, shippedAs)
 				}
 			}
@@ -745,7 +743,7 @@ func inertBearsNoPrivilege(at string, d platform.Dialect) error {
 	for _, n := range d.InertAttributes {
 		if platform.ContainsName(platform.PrivilegeAttributeNames(), n) {
 			return fmt.Errorf("%s.inert_attributes: %s bears privilege in a platform set port49 ships, so no block "+
-				"may list it inert (spec §8)", at, n)
+				"may list it inert", at, n)
 		}
 	}
 	return nil
@@ -765,19 +763,19 @@ func keepsSetClaims(at, shippedAs string, d, ref platform.Dialect, version strin
 	for _, n := range ref.PrivilegeAttributes {
 		if !slices.Contains(d.PrivilegeAttributes, n) {
 			return fmt.Errorf("%s.privilege_attributes: %s is missing, and platform set %s lists it as bearing "+
-				"privilege on %s; a block may add to the list, not remove from it (spec §8)", at, n, version, shippedAs)
+				"privilege on %s; a block may add to the list, not remove from it", at, n, version, shippedAs)
 		}
 	}
 	if ref.AcceptedAttributes != nil {
 		if d.AcceptedAttributes == nil {
 			return fmt.Errorf("%s.accepted_attributes: platform set %s lists what %s takes (%s), and the device "+
-				"refuses a session for any other; restate the list, or narrow it (spec §8)", at, version, shippedAs,
+				"refuses a session for any other; restate the list, or narrow it", at, version, shippedAs,
 				strings.Join(ref.AcceptedAttributes, ", "))
 		}
 		for _, n := range d.AcceptedAttributes {
 			if !slices.Contains(ref.AcceptedAttributes, n) {
 				return fmt.Errorf("%s.accepted_attributes: %s is not in platform set %s's list for %s (%s); a block "+
-					"may narrow it, not widen it (spec §8)", at, n, version, shippedAs,
+					"may narrow it, not widen it", at, n, version, shippedAs,
 					strings.Join(ref.AcceptedAttributes, ", "))
 			}
 		}
@@ -787,7 +785,7 @@ func keepsSetClaims(at, shippedAs string, d, ref platform.Dialect, version strin
 	for _, n := range d.InertAttributes {
 		if !slices.Contains(ref.InertAttributes, n) {
 			return fmt.Errorf("%s.inert_attributes: %s is not listed inert by platform set %s on %s, so it bears "+
-				"privilege there; a block may drop a name from the list, not add one (spec §8)", at, n, version,
+				"privilege there; a block may drop a name from the list, not add one", at, n, version,
 				shippedAs)
 		}
 	}
@@ -797,7 +795,7 @@ func keepsSetClaims(at, shippedAs string, d, ref platform.Dialect, version strin
 	for _, c := range d.Supports {
 		if !slices.Contains(ref.Supports, c) {
 			return fmt.Errorf("%s.supports: %s is not a capability platform set %s measured on %s; a rule would read "+
-				"as enforced where the device never asks (spec §8, §9)", at, c, version, shippedAs)
+				"as enforced where the device never asks", at, c, version, shippedAs)
 		}
 	}
 	// The token cuts a command into its stages before any rule reads it, so a
@@ -805,7 +803,7 @@ func keepsSetClaims(at, shippedAs string, d, ref platform.Dialect, version strin
 	// device sends, and there is no tighter value.
 	if d.PipeToken != ref.PipeToken {
 		return fmt.Errorf("%s.pipe_token: platform set %s measured %q on %s, and another token would split a "+
-			"command where the device does not, walking it past a deny; a block may not change it (spec §8)", at,
+			"command where the device does not, walking it past a deny; a block may not change it", at,
 			version, ref.PipeToken, shippedAs)
 	}
 	for _, f := range []struct {
@@ -821,7 +819,7 @@ func keepsSetClaims(at, shippedAs string, d, ref platform.Dialect, version strin
 	} {
 		if f.is != f.set && f.is == f.weak {
 			return fmt.Errorf("%s.%s: platform set %s measured %v on %s, and %v would let a command past a deny "+
-				"or a rule the device does not enforce; a block may not loosen it (spec §8)", at, f.key, version,
+				"or a rule the device does not enforce; a block may not loosen it", at, f.key, version,
 				f.set, shippedAs, f.is)
 		}
 	}
@@ -842,13 +840,13 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 	}
 	if d.CommandProjection != ref.CommandProjection {
 		return fmt.Errorf("%s.command_projection: platform set %s projects %s's rules as %s, and without it no rule "+
-			"reaches a session there; a block may not remove or change it (spec §8)", at, version, shippedAs,
+			"reaches a session there; a block may not remove or change it", at, version, shippedAs,
 			ref.CommandProjection)
 	}
 	for _, bit := range sortedKeys(d.Bits) {
 		if _, measured := ref.Bits[bit]; !measured {
 			return fmt.Errorf("%s.bits.%s: platform set %s does not declare this bit on %s, so its reach is "+
-				"unmeasured; a block may not add a bit (spec §8, §15 L12)", at, bit, version, shippedAs)
+				"unmeasured; a block may not add a bit", at, bit, version, shippedAs)
 		}
 	}
 	// Every bit the set declares, read from the set's side: a `replace: true`
@@ -858,7 +856,7 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 		for _, rule := range ref.Bits[bit] {
 			if !slices.Contains(d.Bits[bit], rule) {
 				return fmt.Errorf("%s.bits.%s: a rule platform set %s measured in this bit's reach is missing; a "+
-					"block may add to a bit's reach, not take from it (spec §8)", at, bit, version)
+					"block may add to a bit's reach, not take from it", at, bit, version)
 			}
 		}
 	}
@@ -866,7 +864,7 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 		for _, rule := range d.CarveOuts[bit] {
 			if !slices.Contains(ref.CarveOuts[bit], rule) {
 				return fmt.Errorf("%s.carve_outs.%s: platform set %s does not measure this carve-out on %s; a carve-out "+
-					"says the held bits reach less, so a block may drop one, not add one (spec §8, §15 L12)", at, bit,
+					"says the held bits reach less, so a block may drop one, not add one", at, bit,
 					version, shippedAs)
 			}
 		}
@@ -874,7 +872,7 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 	for i, bit := range d.DenyReachBits {
 		if !slices.Contains(ref.DenyReachBits, bit) {
 			return fmt.Errorf("%s.deny_reach_bits[%d]: platform set %s does not measure %s sent with its other "+
-				"reach denied on %s; a block may drop one, not add one (spec §8, §15 L68)", at, i, version, bit,
+				"reach denied on %s; a block may drop one, not add one", at, i, version, bit,
 				shippedAs)
 		}
 	}
@@ -884,8 +882,7 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 	for i, rule := range d.RPCEntryDenies {
 		if !slices.Contains(ref.RPCEntryDenies, rule) {
 			faults = append(faults, fmt.Sprintf("%s.rpc_entry_denies[%d]: platform set %s does not measure this deny "+
-				"closing an RPC entry point on %s; a block may keep the whole list or drop it, not add one "+
-				"(spec §8, §15 L26c)", at, i, version, shippedAs))
+				"closing an RPC entry point on %s; a block may keep the whole list or drop it, not add one", at, i, version, shippedAs))
 		}
 	}
 	// The whole list or none: a partial list leaves an RPC entry open (`op url`
@@ -901,8 +898,7 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 		if len(left) > 0 {
 			faults = append(faults, fmt.Sprintf("%s.rpc_entry_denies: entries left out: %s; a partial list leaves an "+
 				"RPC entry open, so keep platform set %s's whole list or write `[]` (the platform then renders as set "+
-				"1.1.0 does: a deny beneath a sent bit fails closed, and check-config requires NETCONF off) "+
-				"(spec §8, §15 L26c)", at, strings.Join(left, ", "), version))
+				"1.1.0 does: a deny beneath a sent bit fails closed, and check-config requires NETCONF off)", at, strings.Join(left, ", "), version))
 		}
 	}
 	if len(faults) > 0 {
@@ -924,7 +920,7 @@ func keepsRoleOrder(at string, d, set platform.Dialect, version string) error {
 				rh, okh := d.RoleRank(attr, higher)
 				if okl && okh && rl > rh {
 					return fmt.Errorf("%s.role_order.%s: %s is ranked above %s, and platform set %s ranks it below "+
-						"(its lab note); a block may rank a value the set does not, not reorder the set's (spec §8)",
+						"(its lab note); a block may rank a value the set does not, not reorder the set's",
 						at, attr, lower, higher, version)
 				}
 			}
@@ -1053,7 +1049,7 @@ func (p *Policy) buildLevels(f file) error {
 	for _, r := range reservedLevels {
 		if !seen[r] {
 			return fmt.Errorf("privilege_levels must list %s: readonly, operator and admin are reserved and cannot "+
-				"be removed, so every shipped platform keeps working (spec §6); put them where they belong in the order", r)
+				"be removed, so every shipped platform keeps working; put them where they belong in the order", r)
 		}
 	}
 	// The reserved levels keep their relative order, or "higher" would mean
@@ -1061,7 +1057,7 @@ func (p *Policy) buildLevels(f file) error {
 	for i := 1; i < len(reservedLevels); i++ {
 		if slices.Index(p.levels, reservedLevels[i-1]) > slices.Index(p.levels, reservedLevels[i]) {
 			return fmt.Errorf("privilege_levels: the reserved levels keep their order: readonly, then operator, then " +
-				"admin; custom levels may go anywhere their parent allows (spec §6)")
+				"admin; custom levels may go anywhere their parent allows")
 		}
 	}
 	for name, parent := range p.parents {
@@ -1083,7 +1079,7 @@ func (p *Policy) buildLevels(f file) error {
 	// renders (spec §6).
 	for name, parent := range p.parents {
 		if slices.Index(p.levels, name) < slices.Index(p.levels, parent) {
-			return fmt.Errorf("privilege level %q must be listed after its parent %q in privilege_levels (spec §6)",
+			return fmt.Errorf("privilege level %q must be listed after its parent %q in privilege_levels",
 				name, parent)
 		}
 	}
@@ -1233,14 +1229,14 @@ func checkRule(rule string, deny bool) error {
 		}
 		if deny && caseSensitive(t.Text) {
 			return fmt.Errorf("term %d turns case-insensitivity off; port49 matches case-insensitively, and a "+
-				"case-sensitive deny could be walked past by changing case (spec §4)", i+1)
+				"case-sensitive deny could be walked past by changing case", i+1)
 		}
 		if simpler, ok := rankLint(t.Text); ok {
 			if simpler != anyTerm {
 				// The word itself is the term's text: not quoted.
-				return fmt.Errorf("term %d is a regex that is one word; write the word instead (spec §4)", i+1)
+				return fmt.Errorf("term %d is a regex that is one word; write the word instead", i+1)
 			}
-			return fmt.Errorf("term %d is a regex that is %s; write that instead (spec §4)", i+1, simpler)
+			return fmt.Errorf("term %d is a regex that is %s; write that instead", i+1, simpler)
 		}
 	}
 	return nil
@@ -1288,7 +1284,7 @@ func (p *Policy) checkProjected(at, key, a string) error {
 		d := p.adapters[plat]
 		if (key == plat || key == "all") && d.ProjectionOwns(name) {
 			return fmt.Errorf("%s: %s is rendered by %s's projection from the rules (command_projection: %s), so no "+
-				"role or grant sets it there; write the rule instead (spec §8)", at, name, plat, d.CommandProjection)
+				"role or grant sets it there; write the rule instead", at, name, plat, d.CommandProjection)
 		}
 	}
 	return nil
@@ -1306,12 +1302,12 @@ func (p *Policy) checkPlaceholder(at, key, a string) error {
 	name := a[:strings.IndexAny(a, "=*")]
 	if platform.ContainsName(engine.NumericAttributes, name) {
 		return fmt.Errorf("%s: %s is a number and takes no placeholder: a mint fills in an identity, which is "+
-			"never a value the device takes, and on IOS-XE a refused session locks out SSH (spec §6)", at, name)
+			"never a value the device takes, and on IOS-XE a refused session locks out SSH", at, name)
 	}
 	if platform.ContainsName(platform.PrivilegeAttributeNames(), name) || slices.ContainsFunc(sortedKeys(p.adapters),
 		func(n string) bool { return platform.ContainsName(p.adapters[n].PrivilegeAttributes, name) }) {
 		return fmt.Errorf("%s: %s carries privilege and takes no placeholder: the device would get "+
-			"whatever the mint fills in, which no review tool can see (spec §6)", at, name)
+			"whatever the mint fills in, which no review tool can see", at, name)
 	}
 	platforms := []string{key}
 	if key == "all" {
@@ -1325,7 +1321,7 @@ func (p *Policy) checkPlaceholder(at, key, a string) error {
 	for _, name2 := range platforms {
 		if p.dialect(name2).BearsPrivilege(name) {
 			return fmt.Errorf("%s: %s is not listed inert on %s, so it takes no placeholder: only an "+
-				"attribute an adapter holds to carry no privilege may (spec §6)", at, name, platformName(name2))
+				"attribute an adapter holds to carry no privilege may", at, name, platformName(name2))
 		}
 	}
 	return nil
@@ -1366,7 +1362,7 @@ func (p *Policy) checkInertOnProjected(at, key, a string) error {
 		if d := p.dialect(plat); d.Projected() && d.BearsPrivilege(name) {
 			return fmt.Errorf("%s: %s is not listed inert on %s, whose reply is its projection's: whether the "+
 				"device reads it is unmeasured, and one it read would stand beside what the projection proved, so "+
-				"only an attribute the adapter lists inert is set there (spec §8)", at, name, plat)
+				"only an attribute the adapter lists inert is set there", at, name, plat)
 		}
 	}
 	return nil
@@ -1409,7 +1405,7 @@ func (p *Policy) buildScopes(f file) error {
 			}
 			if key == "name" && v.Cmp != nil {
 				return fmt.Errorf("scope %q: match.name pins devices by inventory name: list them, as a string "+
-					"or a list, not a comparison (spec §10)", s.Name)
+					"or a list, not a comparison", s.Name)
 			}
 			if v.Equal == nil && v.Cmp == nil {
 				return fmt.Errorf("scope %q: match.%s: a match value is a string, a list or a comparison", s.Name, key)
@@ -1442,7 +1438,7 @@ func (p *Policy) buildScopes(f file) error {
 					if why := widens(role); why != "" {
 						return fmt.Errorf("scope %q: attached_roles.%s: role %q %s, and the scope is on_missing: include, "+
 							"so a device the inventory cannot describe would get it; an include scope attaches only roles "+
-							"with no permit, privilege or attributes (put this one on an exclude scope; spec §5.5)",
+							"with no permit, privilege or attributes (put this one on an exclude scope)",
 							s.Name, domain, r, why)
 					}
 				}
@@ -1461,7 +1457,7 @@ func (p *Policy) buildScopes(f file) error {
 			// buildGrants checks the other way a scope carries a deny.
 			if deny && len(s.Match) > 0 {
 				return fmt.Errorf("scope %q attaches a deny: declare on_missing (include assumes a device with no "+
-					"data for the match is affected, which is the safe direction for a mitigation; spec §5.5)", s.Name)
+					"data for the match is affected, which is the safe direction for a mitigation)", s.Name)
 			}
 			sc.OnMissing = "exclude"
 		default:
@@ -1480,10 +1476,10 @@ func (p *Policy) buildScopes(f file) error {
 			switch {
 			case !sc.onMissingDeclared:
 				return fmt.Errorf("scope %q carries per_login_mfa: declare on_missing (a restriction, read as a deny "+
-					"is: a device with no value for the match is, with include, held to it; spec §5.5)", s.Name)
+					"is: a device with no value for the match is, with include, held to it)", s.Name)
 			case s.SecurityLog == nil || !*s.SecurityLog:
 				return fmt.Errorf("scope %q carries per_login_mfa: declare security_log: true, so the log says who "+
-					"edits an attribute that lifts the requirement (spec §5.1.5)", s.Name)
+					"edits an attribute that lifts the requirement", s.Name)
 			}
 		}
 		p.scopes[s.Name] = sc
@@ -1508,7 +1504,7 @@ func identityDomain(id string) (string, error) {
 		email := strings.TrimPrefix(id, "user:")
 		if !strings.Contains(email, "@") {
 			return "", fmt.Errorf("identity %q: a human principal is `user:<email>`, as the x509 and OIDC "+
-				"verifiers give it (spec §2)", id)
+				"verifiers give it", id)
 		}
 		if lower := strings.ToLower(email); lower != email {
 			return "", fmt.Errorf("identity %q must be lower-case, because certificate identities are compared "+
@@ -1521,7 +1517,7 @@ func identityDomain(id string) (string, error) {
 		// fails CI rather than minting for no one (decision 40 ruling 4).
 		if _, err := spiffe.ParseWorkload(id); err != nil {
 			return "", fmt.Errorf("identity %q: a workload certificate's principal is its SPIFFE ID, "+
-				"spiffe://<trust domain>/<path>, verbatim (spec §2; §13 decision 40): %w", id, err)
+				"spiffe://<trust domain>/<path>, verbatim: %w", id, err)
 		}
 		return DomainMachines, nil
 	case strings.HasPrefix(strings.ToLower(id), k8sid.Prefix):
@@ -1530,14 +1526,14 @@ func identityDomain(id string) (string, error) {
 		// (decision 49 ruling 8).
 		if _, err := k8sid.Parse(id); err != nil {
 			return "", fmt.Errorf("identity %q: a service account's principal is "+
-				"system:serviceaccount:<namespace>:<name>, as its cluster names it (spec §2; §13 decision 49): %w", id, err)
+				"system:serviceaccount:<namespace>:<name>, as its cluster names it: %w", id, err)
 		}
 		return DomainMachines, nil
 	case strings.HasPrefix(id, "app:") && len(id) > len("app:"):
 		return DomainMachines, nil
 	}
 	return "", fmt.Errorf("identity %q is in no recognized form: user:<email>, spiffe://…, "+
-		"system:serviceaccount:<namespace>:<name>, or app:<client_id> (spec §2)", id)
+		"system:serviceaccount:<namespace>:<name>, or app:<client_id>", id)
 }
 
 func (p *Policy) buildSubjects(f file) error {
@@ -1555,11 +1551,11 @@ func (p *Policy) buildSubjects(f file) error {
 		switch {
 		case s.Group != "" && s.MachineGroup != "":
 			return fmt.Errorf("subject %q: group names people and machine_group names workloads; a subject is one "+
-				"trust domain, so give each its own subject (spec §2; §13 decision 41 ruling 5)", s.Name)
+				"trust domain, so give each its own subject", s.Name)
 		case sub.Group != "" && len(s.Identity) > 0:
-			return fmt.Errorf("subject %q: a subject is a group or a list of identities, not both (spec §2)", s.Name)
+			return fmt.Errorf("subject %q: a subject is a group or a list of identities, not both", s.Name)
 		case sub.Group == "" && len(s.Identity) == 0:
-			return fmt.Errorf("subject %q: give it a group or an identity list (spec §2)", s.Name)
+			return fmt.Errorf("subject %q: give it a group or an identity list", s.Name)
 		case sub.Group != "":
 			// A group: is resolved through the directory, whose members are
 			// people, each username from the same query (spec §2). A
@@ -1583,7 +1579,7 @@ func (p *Policy) buildSubjects(f file) error {
 					"remove username", s.Name)
 			case s.Username != "":
 				return fmt.Errorf("subject %q: a machine_group's members take the username their identity subject "+
-					"declares, or their entry's (§13 decision 41 ruling 4); remove username", s.Name)
+					"declares, or their entry's; remove username", s.Name)
 			}
 		}
 		for _, id := range s.Identity {
@@ -1593,7 +1589,7 @@ func (p *Policy) buildSubjects(f file) error {
 			}
 			if sub.Domain != "" && sub.Domain != domain {
 				return fmt.Errorf("subject %q lists a human and a machine identity; trust domains must stay "+
-					"distinguishable, so give each its own subject (spec §2)", s.Name)
+					"distinguishable, so give each its own subject", s.Name)
 			}
 			sub.Domain = domain
 			if other, dup := p.byID[id]; dup {
@@ -1605,7 +1601,7 @@ func (p *Policy) buildSubjects(f file) error {
 			}
 			p.byID[id] = s.Name
 			if domain == DomainHumans && s.Username != "" && p.env.Directory == DirectoryOn {
-				return fmt.Errorf("subject %q: the directory supplies human usernames (spec §2; decision 38); "+
+				return fmt.Errorf("subject %q: the directory supplies human usernames; "+
 					"remove username", s.Name)
 			}
 		}
@@ -1615,16 +1611,16 @@ func (p *Policy) buildSubjects(f file) error {
 			if token.ReservedUsername(s.Username) {
 				return fmt.Errorf("subject %q: username %q is reserved: `remote`, every p49-* name and every "+
 					"platform's system user are the device's own accounts, and a session under one lands in that "+
-					"account's class whatever the reply says (spec §8, §13 decision 26)", s.Name, s.Username)
+					"account's class whatever the reply says", s.Name, s.Username)
 			}
 			if !token.CanonicalUsername(s.Username) {
 				return fmt.Errorf("subject %q: username %q must be printable ASCII and already canonical — lower "+
 					"case, no DOMAIN\\ prefix, no @suffix — because the daemon looks tokens up by the canonical form "+
-					"of what the device sends (spec §2)", s.Name, s.Username)
+					"of what the device sends", s.Name, s.Username)
 			}
 			if other, dup := users[s.Username]; dup {
 				return fmt.Errorf("subjects %q and %q both claim username %q; usernames must be unique across "+
-					"subjects, or two principals share one (nas, username) context (spec §2)", other, s.Name, s.Username)
+					"subjects, or two principals share one (nas, username) context", other, s.Name, s.Username)
 			}
 			users[s.Username] = s.Name
 		}
@@ -1633,10 +1629,10 @@ func (p *Policy) buildSubjects(f file) error {
 			sub.Enable = "none"
 		case "none", "token", "auto":
 		default:
-			return fmt.Errorf("subject %q: enable must be none, auto or token (spec §7)", s.Name)
+			return fmt.Errorf("subject %q: enable must be none, auto or token", s.Name)
 		}
 		if s.TokenTTL != 0 && (s.TokenTTL < minTokenTTL || s.TokenTTL > MaxTokenTTL) {
-			return fmt.Errorf("subject %q: token_ttl must be between %s and %s (design §8); got %s",
+			return fmt.Errorf("subject %q: token_ttl must be between %s and %s; got %s",
 				s.Name, minTokenTTL, MaxTokenTTL, s.TokenTTL)
 		}
 		for i, r := range s.API {
@@ -1686,8 +1682,8 @@ func (p *Policy) buildGrants(f file) error {
 		}
 		if _, ok := p.scopes[g.Scope]; !ok {
 			if g.Scope == "all_devices" {
-				return fmt.Errorf("%s: scope all_devices is not declared; it is an ordinary scope since "+
-					"plan 4 (spec §5.5) — add `scopes: [{name: all_devices, match: {}}]`", row)
+				return fmt.Errorf("%s: scope all_devices is not declared; declare it "+
+					"with `scopes: [{name: all_devices, match: {}}]`", row)
 			}
 			return fmt.Errorf("%s: scope %q is not declared", row, g.Scope)
 		}
@@ -1707,7 +1703,7 @@ func (p *Policy) buildGrants(f file) error {
 		}
 		if g.MaxPrivilege != "" && !p.numberedAnywhere(g.MaxPrivilege) {
 			return fmt.Errorf("%s: max_privilege %s has no priv-lvl number on any platform, so no token "+
-				"could carry it; use a level a platform numbers (spec §5.3, §6)", row, g.MaxPrivilege)
+				"could carry it; use a level a platform numbers", row, g.MaxPrivilege)
 		}
 		// A deny reaches a scope through a grant as surely as through
 		// attached_roles, and a broken sync that drops the device from the
@@ -1721,7 +1717,7 @@ func (p *Policy) buildGrants(f file) error {
 					return fmt.Errorf("%s: role %q carries a deny onto scope %q: declare on_missing on the "+
 						"scope (include assumes a device with no data for the match is affected, the safe direction "+
 						"for a mitigation; exclude says the grant must be earned by data: write exclude for a grant; "+
-						"put a mitigation's deny in attached_roles on an include scope; spec §5.5)", row, r, g.Scope)
+						"put a mitigation's deny in attached_roles on an include scope)", row, r, g.Scope)
 				}
 			}
 		}
@@ -1749,8 +1745,7 @@ func (p *Policy) buildGrants(f file) error {
 			}
 			return fmt.Errorf("%s: scope %q is on_missing: include and %s, so a device the inventory cannot "+
 				"describe would get a session from this grant; put the grant on a separate scope with the same "+
-				"match and on_missing: exclude, and put a mitigation's deny in the include scope's attached_roles "+
-				"(spec §5.5)", row, g.Scope, admits)
+				"match and on_missing: exclude, and put a mitigation's deny in the include scope's attached_roles", row, g.Scope, admits)
 		}
 		// Roles are kept sorted, so nothing a grant reports — the mint
 		// record, explain, access review — depends on how the file lists them.
@@ -1809,11 +1804,11 @@ func (p *Policy) checkMinters(file) error {
 			// (spec §2). A human identity declares one too when no directory
 			// supplies it (plan 7g, Ruling 16).
 			return fmt.Errorf("subject %q: username is required: a grant names it, and an identity-list subject "+
-				"has no directory to derive one from (spec §2; §14, \"Username resolution\")", s.Name)
+				"has no directory to derive one from", s.Name)
 		}
 		if s.TokenTTL == 0 {
 			return fmt.Errorf("subject %q: token_ttl is required: a grant names it, so it mints device tokens, "+
-				"which live %s to %s (design §8)", s.Name, minTokenTTL, MaxTokenTTL)
+				"which live %s to %s", s.Name, minTokenTTL, MaxTokenTTL)
 		}
 	}
 	return nil
@@ -1851,7 +1846,7 @@ func (p *Policy) buildTests(f file) error {
 		case strings.TrimSpace(t.Command) != "" && t.Expect != "permit" && t.Expect != "deny":
 			return fmt.Errorf("%s: expect is permit or deny", row)
 		case t.Reason != "" && !decision.Known(decision.Reason(t.Reason)):
-			return fmt.Errorf("%s: the reason is not in spec §5.7's vocabulary", row)
+			return fmt.Errorf("%s: the reason is not one of the reason codes port49 uses", row)
 		}
 		// A principal no verifier could produce resolves to no subject, and
 		// an `expect: deny` test on it passes without testing anything.
@@ -1926,17 +1921,16 @@ func (p *Policy) buildAcknowledgments(f file) error {
 			return fmt.Errorf("acknowledge[%d]: another entry names the same key_from and key_to; keep one", i)
 		case byRule && (a.Role == "" || a.Rule == ""):
 			return fmt.Errorf("acknowledge[%d]: role and rule are required: the entry names the exact deny it "+
-				"acknowledges (spec §12)", i)
+				"acknowledges", i)
 		case byAdapter && (a.Platform == "" || !slices.Contains(platform.SpecKeys(), a.Field)):
 			return fmt.Errorf("acknowledge[%d]: platform and field are required, and field is one of an adapter's "+
-				"keys: %s (spec §8, §12)", i, strings.Join(platform.SpecKeys(), ", "))
+				"keys: %s", i, strings.Join(platform.SpecKeys(), ", "))
 		case byAdapter && !sha256Hex.MatchString(a.Sha256):
 			return fmt.Errorf("acknowledge[%d]: sha256 is required: the digest `port49 policy diff` prints for the "+
-				"key's new value, 64 lower-case hex digits, so the entry acknowledges that edit and no later one "+
-				"(spec §12)", i)
+				"key's new value, 64 lower-case hex digits, so the entry acknowledges that edit and no later one", i)
 		case strings.TrimSpace(a.Reason) == "":
 			return fmt.Errorf("acknowledge[%d]: reason is required: review reads it beside the change it "+
-				"acknowledges (spec §12)", i)
+				"acknowledges", i)
 		}
 		p.acked = append(p.acked, Acknowledgment(a))
 	}
@@ -2000,7 +1994,7 @@ func (p *Policy) checkClasses(rule string) error {
 			}
 		}
 		if !defined {
-			return fmt.Errorf("term %d names a class which no platform defines; a class is a platform's (spec §4, §8)",
+			return fmt.Errorf("term %d names a class which no platform defines; a class is a platform's",
 				i+1)
 		}
 	}
@@ -2027,8 +2021,7 @@ func (p *Policy) checkDenyClasses(rule string) error {
 			for _, pattern := range p.adapters[name].EntityClasses[t.Text] {
 				if caseSensitive(pattern) {
 					return fmt.Errorf("term %d names a class whose pattern on %s turns case-insensitivity off; "+
-						"port49 matches case-insensitively, and a differently-cased name would walk past the deny "+
-						"(spec §4); remove the (?-i) from that class under platforms.%s.entity_classes", i+1, name,
+						"port49 matches case-insensitively, and a differently-cased name would walk past the deny; remove the (?-i) from that class under platforms.%s.entity_classes", i+1, name,
 						name)
 				}
 			}
