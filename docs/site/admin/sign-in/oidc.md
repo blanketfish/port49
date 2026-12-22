@@ -5,8 +5,9 @@ description: Register port49 with an OIDC provider, turn on certificate issuance
 
 # OIDC sign-in
 
-People sign in at an OIDC provider such as Keycloak, Entra ID or Okta. The broker checks the sign-in and issues a
-short-lived certificate. [Identities](../../concepts/identities.md) explains how that certificate becomes a login.
+This page connects port49 to an OIDC provider such as Keycloak, Entra ID or Okta. At the end people sign in at the
+provider, the broker checks the sign-in and issues a short-lived certificate, and a logout at the provider ends their port49
+sessions. [Identities](../../concepts/identities.md) explains how that certificate becomes a login.
 
 ## Set it up
 
@@ -96,13 +97,17 @@ sign the request, or a thief gets `sign_in_not_bound`. A sign-in is exchanged on
 When a person signs out at the provider, or an administrator ends their session there, the provider tells the broker and
 the broker ends the person's port49 sessions. The body is form-encoded, at most 16 KiB.
 
-A logout token that carries both `sid` and `sub` is handled as two logouts, so every session of that `sub` ends, not only
-the one that signed out. This was measured: both sessions' ID tokens were refused `credential_revoked` (cells 6a to 6e of
-the [Arista EOS end-to-end run](https://github.com/blanketfish/port49/blob/main/tests/lab/results/oidc-e2e-arista_eos.md);
-the token forms and the no-retry result are in
-[L45](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L45-keycloak.md); spec decision 39, ruling B).
+A logout token that carries both `sid` and `sub` is handled as two logouts. So every session of that `sub` ends, not only
+the one that signed out. Both sessions' ID tokens were refused `credential_revoked`.
+
 A logout leaves no standing mark, so the person can sign in again after `clock_skew`. In the decision log the revoke has
 origin `backchannel_logout <issuer>`.
+
+??? info "How we tested this"
+    Cells 6a to 6e of the
+    [Arista EOS end-to-end run](https://github.com/blanketfish/port49/blob/main/tests/lab/results/oidc-e2e-arista_eos.md).
+    The token forms and the no-retry result are in
+    [L45](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L45-keycloak.md).
 
 The broker keeps the logout record for `max_token_age` plus twice `clock_skew` (on an issuing broker,
 `max(max_token_age, 24h)` plus twice `clock_skew`).
