@@ -1,5 +1,3 @@
-//go:build kind
-
 package kind
 
 import (
