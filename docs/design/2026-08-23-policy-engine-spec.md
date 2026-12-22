@@ -13133,6 +13133,22 @@ router with no enable secret no longer names the console lines. Ruling 5: the la
 writes L102; `PORT49_L98_CONSOLE_LISTS=on` turns the twelve lines on first and measures L98's file again. EOS is unchanged:
 its two console lines already ship commented out.
 
+**75. An inventory change that leaves a device nobody can log in to is said, and counts toward the removal bound** (#206,
+2026-12-21). Ruling 1: a device loses access when it is in the bundle in force and in the new inventory, its platform or
+attributes changed, some scope that an unexpired grant uses selected its old record, and none selects its new record.
+Only grants count: a scope that attaches roles gives no access (§5.5). Ruling 2: both records are read under the new
+policy and one clock, so a policy edit never counts (`policy diff` says that), a grant that expires between two syncs
+never counts, and a device that had no grant before never counts. Nor does one that the bundle in force refused or
+gave no address, since nobody could log in to it. Ruling 3: a device counts under one reason only. One
+removed, newly refused or left with no address is counted under that reason. Ruling 4: the devices count toward
+`safety.max_removed_percent` and `inventory.max_removed_percent` through one function, so the service and port49d agree under the same policy.
+The existing refusal text keeps its words; it gains `and nobody could log in to N more` and the names. Ruling 5: below the
+bound the devices are published, and `port49 inventory diff`, `port49-inventory`'s log, the answer of `POST /v1/sync`
+(`no_access`), port49d's and the broker's swap log each carry one `!` line with the first ten names. Ruling 6: it is not
+a ticket and not a reason code: taking a device out of every scope before removing it is normal, and the bound covers the
+fleet-wide case. It does not count in `port49_inventory_served_devices_lost_total`. Ruling 7: the signed document does not
+change. If versions differ, port49d refuses the mass change and keeps the last good inventory.
+
 **76. A device's region and site group are read from NetBox's site, by `top` and by `path`; the slug is refused** (#154, 2026-12-21).
 Ruling 1: `site.region.top` and `site.region.path` (and `site.group.top`, `site.group.path`) are map paths on NetBox, for
 devices and virtual machines; `group` is NetBox's own name for a site's site group, and the attribute is the operator's
@@ -13173,21 +13189,6 @@ the three commands whole too, since their words are the same whichever device th
 would hide the very words it has to name, and every `0` beside them. Ruling 5: this lets nobody run the commands. A Junos reply still leaves out a rule with words the
 lab has not recorded after `set cli`, and says so (L101).
 
-**75. An inventory change that leaves a device nobody can log in to is said, and counts toward the removal bound** (#206,
-2026-12-21). Ruling 1: a device loses access when it is in the bundle in force and in the new inventory, its platform or
-attributes changed, some scope that an unexpired grant uses selected its old record, and none selects its new record.
-Only grants count: a scope that attaches roles gives no access (§5.5). Ruling 2: both records are read under the new
-policy and one clock, so a policy edit never counts (`policy diff` says that), a grant that expires between two syncs
-never counts, and a device that had no grant before never counts. Nor does one that the bundle in force refused or
-gave no address, since nobody could log in to it. Ruling 3: a device counts under one reason only. One
-removed, newly refused or left with no address is counted under that reason. Ruling 4: the devices count toward
-`safety.max_removed_percent` and `inventory.max_removed_percent` through one function, so the service and port49d agree under the same policy.
-The existing refusal text keeps its words; it gains `and nobody could log in to N more` and the names. Ruling 5: below the
-bound the devices are published, and `port49 inventory diff`, `port49-inventory`'s log, the answer of `POST /v1/sync`
-(`no_access`), port49d's and the broker's swap log each carry one `!` line with the first ten names. Ruling 6: it is not
-a ticket and not a reason code: taking a device out of every scope before removing it is normal, and the bound covers the
-fleet-wide case. It does not count in `port49_inventory_served_devices_lost_total`. Ruling 7: the signed document does not
-change. If versions differ, port49d refuses the mass change and keeps the last good inventory.
 
 ---
 

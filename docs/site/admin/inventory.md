@@ -517,7 +517,8 @@ site. One with no site has no region.
   `site.region.top` instead, or shorten the slugs. The sync fails the same way for a slug that is empty or holds anything
   but letters, digits, `-` and `_`, since a `/` in one would give two regions one path.
 - Changing a value on a running system changes every device's value. Don't change `region` from `top` to `path` in place:
-  add the new one under another name first, as [for `site`](#site-above-a-room).
+  add the new one under another name first, as [for `site`](#site-above-a-room). port49 refuses the change if it leaves
+  many devices that nobody can log in to ([why](#nobody-can-log-in)).
 - To go back to an older port49-inventory, take these `map` entries out first: it refuses to start with a path it doesn't
   read.
 - **Nautobot has no regions or site groups** beyond its tree of locations. `location_type.Region` is the nearest location
@@ -744,8 +745,8 @@ It doesn't count a device that gets another shared key, transport or address. Th
 
 ### A device that nobody can log in to {#nobody-can-log-in}
 
-A device can lose every grant without leaving the inventory. Its platform or an attribute such as `site` changes in
-NetBox or Nautobot, and no scope that a grant uses selects it any more. Nothing is wrong with the device, but nobody can
+A device can lose every grant without leaving the inventory. Its platform or an attribute such as `site` or `region`
+changes in NetBox or Nautobot, and no scope that a grant uses selects it any more. Nothing is wrong with the device, but nobody can
 log in to it through port49. port49 says so, once for the change:
 
 ```text
@@ -763,9 +764,14 @@ the new inventory removes 12 of 400 devices and refuses 0 more, and nobody could
 ```
 
 What to do: check the device's platform and attributes in the source of truth. If the change is a mistake, fix it
-there. If you took the device out of every scope on purpose, nothing more is needed. A device that had no grant before,
-or that port49d could not serve (refused, or with no address), never counts, and neither does one whose grant expired, or that a policy edit alone left without one: `port49 policy diff`
-shows policy edits.
+there. If you took the device out of every scope on purpose, nothing more is needed.
+
+These never count:
+
+- a device that had no grant before;
+- a device port49d could not serve, because it was refused or had no address;
+- a device whose grant expired;
+- a device that a policy edit alone left without a grant. `port49 policy diff` shows those.
 
 A refused change keeps the last good snapshot serving and raises `port49_inventory_sync_refused` on the service, or
 `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
