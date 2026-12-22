@@ -274,3 +274,60 @@ func TestTwoDifferentRecordsNeverShareAMemoKey(t *testing.T) {
 		t.Fatalf("one key for two records: %q", a)
 	}
 }
+
+// A scope that matches on the platform reads it: the same attributes on another platform are another record. This is the
+// case of a platform changed in the source (juniper_junos to junos_trial).
+func TestAGrantScopeThatMatchesOnThePlatformReadsThePlatform(t *testing.T) {
+	raw := strings.Replace(siteGrants, "{name: dc1, match: {site: dc1}, on_missing: exclude}",
+		"{name: dc1, match: {platform: arista_eos}}", 1)
+	raw = strings.Replace(raw, "{subject: s, scope: dc2, roles: [r]}", "{subject: s, scope: dc1, roles: [r]}, {subject: s, scope: dc2, roles: [r]}", 1)
+	raw = strings.Replace(raw, "{subject: s, scope: dc1, roles: [r]}, {subject: s, scope: dc1", "{subject: s, scope: dc1", 1)
+	on := func(name, addr, platform, serial string) admission.Device {
+		d := dev(name, addr, map[string]string{"serial": serial})
+		d.Platform = platform
+		return d
+	}
+	// mx1 changes platform and loses its grant. mx2 was never on arista_eos and only changes an attribute.
+	old := siteBundle(t, raw, on("mx1", "10.0.0.1", "arista_eos", "a"), on("mx2", "10.0.0.2", "cisco_nxos", "b"))
+	new := siteBundle(t, raw, on("mx1", "10.0.0.1", "cisco_nxos", "a"), on("mx2", "10.0.0.2", "cisco_nxos", "c"))
+	if got := NoAccess(old, new, time.Now()); !slices.Equal(got, []string{"mx1"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// Only the length prefix keeps these two records apart: without it both read "=a=b=c".
+func TestTheMemoKeyKeepsApartRecordsThatOnlyALengthPrefixDistinguishes(t *testing.T) {
+	raw := strings.Replace(siteGrants, "{name: dc1, match: {site: dc1}, on_missing: exclude}",
+		"{name: dc1, match: {role: \"a=b\", site: c}, on_missing: exclude}", 1)
+	old := siteBundle(t, raw, dev("mx1", "10.0.0.1", map[string]string{"role": "a=b", "site": "c"}),
+		dev("mx2", "10.0.0.2", map[string]string{"role": "a", "site": "b=c"}))
+	new := siteBundle(t, raw, dev("mx1", "10.0.0.1", map[string]string{"role": "x", "site": "x"}),
+		dev("mx2", "10.0.0.2", map[string]string{"role": "y", "site": "y"}))
+	for range 20 {
+		if got := NoAccess(old, new, time.Now()); !slices.Equal(got, []string{"mx1"}) {
+			t.Fatalf("%v", got)
+		}
+	}
+}
+
+// A device that is newly refused, or left with no address, and also leaves its last grant scope is counted under that
+// reason by the bound; the report's `!` line does not name it a second time.
+func TestANewlyRefusedDeviceIsNotNamedAsLosingItsGrantToo(t *testing.T) {
+	old := siteBundle(t, siteGrants, site("mx00", "10.0.3.1", "dc1"), site("mx01", "10.0.3.2", "dc1"))
+	new := siteBundle(t, siteGrants, site("mx00", "192.0.2.1", "lab"), site("mx01", "10.0.3.2", "lab"))
+	if got := NewlyRefused(old, new); len(got) != 1 {
+		t.Fatalf("the fixture is wrong, mx00 is newly refused: %v", got)
+	}
+	if rep := Diff(old, new, time.Now()); !slices.Equal(rep.NoAccess, []string{"mx01"}) {
+		t.Fatalf("the report names a refused device twice: %v", rep.NoAccess)
+	}
+	// The same for a device left with no address (admitted by attribute, so the address is what takes it out of service).
+	old = siteBundle(t, siteGroupGrants, site("mx00", "10.0.3.1", "dc1"), site("mx01", "10.0.3.2", "dc1"))
+	new = siteBundle(t, siteGroupGrants, site("mx00", "", "lab"), site("mx01", "10.0.3.2", "lab"))
+	if got := Unaddressed(old, new); len(got) != 1 {
+		t.Fatalf("the fixture is wrong, mx00 is left with no address: %v", got)
+	}
+	if rep := Diff(old, new, time.Now()); !slices.Equal(rep.NoAccess, []string{"mx01"}) {
+		t.Fatalf("the report names a bare device twice: %v", rep.NoAccess)
+	}
+}
