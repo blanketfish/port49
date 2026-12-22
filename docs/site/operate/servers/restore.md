@@ -117,7 +117,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
             ```sh title="On an etcd server"
             sudo systemctl stop etcd@etcd-1
             ```
-        2. **Restore.** Run this as root, because the snapshot is root's and mode 0600, then give the folder to `etcd`.
+        2. **Restore.** Copy the same snapshot file to all three servers first. Run this as root, because the snapshot is root's and mode 0600, then give the folder to `etcd`.
            Take `--initial-cluster` and the other `initial-` values from `/etc/etcd/etcd-1.yaml`, with this member's own `--name` and peer URL:
 
             ```sh title="On an etcd server"
