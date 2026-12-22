@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // L104 (spec section 15): what a device sees when the session etcd reaches its quota under a running port49d, and after the
@@ -138,25 +140,16 @@ func l104Block(path string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	page := string(raw)
-	i := strings.Index(page, "{#etcd-make-room}")
-	if i < 0 {
+	rest, ok := docblocks.After(string(raw), "{#etcd-make-room}")
+	if !ok {
 		return nil, fmt.Errorf("%s has no section with the anchor etcd-make-room", path)
 	}
-	rest := page[i:]
-	// The fence may carry a title: ```sh title="On an etcd server".
-	open := strings.Index(rest, "```sh")
-	if open < 0 {
+	// docblocks reads the block with or without a title (```sh title="On an etcd server") and however it is indented.
+	blocks := docblocks.Lang(rest, "sh")
+	if len(blocks) == 0 {
 		return nil, fmt.Errorf("the section etcd-make-room in %s has no sh block", path)
 	}
-	eol := strings.Index(rest[open:], "\n")
-	if eol < 0 {
-		return nil, fmt.Errorf("the section etcd-make-room in %s has no sh block", path)
-	}
-	body, _, ok := strings.Cut(rest[open+eol+1:], "```")
-	if !ok {
-		return nil, fmt.Errorf("the sh block of etcd-make-room in %s is not closed", path)
-	}
+	body := blocks[0].Body
 	var lines []string
 	for _, l := range strings.Split(body, "\n") {
 		if cmd, _, _ := strings.Cut(l, "  #"); strings.TrimSpace(cmd) != "" {

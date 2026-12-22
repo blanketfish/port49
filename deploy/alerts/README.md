@@ -98,7 +98,7 @@ with any value it can have, so leave them alone.
 | OIDC back-channel logouts not fully applied: logouts `store_error\|partial` | `port49_oidc_logouts_failing` | ticket | none | Each one is a logout that port49 could not carry out completely. |
 | A port49d that cannot tell whether its store was restored: `port49_redemption_restore_unjudged` at 1 | `port49_redemption_restore_unjudged` | page | 2m | A page, because port49d refuses every token login meanwhile, and IOS XE and Junos under `tacplus` alone then don't try the local login. A short fault clears in seconds. After two minutes, the store or port49d's etcd role needs fixing. |
 | A broker's clock runs ahead of a port49d's: `port49_token_minted_ahead_total` increasing | `port49_token_clock_skew` | ticket | none | The broker writes a token's times by its own clock, and port49d reads them by its own. Any difference makes every token last longer or shorter by that much. |
-| A session store restored from a snapshot: `port49_store_restore_detected_timestamp_seconds` above 0 | `port49_store_restore_detected` | ticket | none | It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/). |
+| A session store restored from a snapshot: `port49_store_restore_detected_timestamp_seconds` above 0 | `port49_store_restore_detected` | ticket | none | It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#what-to-back-up). |
 | Bearer tokens refused because their issuer's keys are unavailable: tokens `unavailable` | `port49_oidc_tokens_unavailable` | ticket | none | Each one is someone who could not sign in because the broker has no usable keys from the identity provider. |
 | Workload certificates presented with their renewal late: `increase(port49_workload_certificates_renewal_late_total[1h]) > 0`, summed over replicas | `port49_workload_certificates_renewal_late` | ticket | none | Each broker counts a certificate once in 24 hours, so any increase is a certificate that is late for renewal. |
 | No scheduled directory refresh completed for three intervals: `time() - port49_directory_refresh_last_complete_timestamp_seconds > 3 × refresh_interval` | `port49_directory_refresh_stale` | ticket | 15m | 300 seconds is the default of `broker.refresh_interval` (5m). If you set another, use yours. Three missed refreshes are more than bad luck. The 15 minutes leave time for another broker to take over and finish its first refresh. [Notes](#notes) explains the rest of the expression. |
@@ -197,7 +197,7 @@ Each family below is a group of rules in the file, in the same order.
 `curl :9049/readyz`, and that the Prometheus job names are `port49d` and `port49-broker`.
 
 **Don't:** read `port49_target_absent` as "port49d is down" before you check the scrape config: a wrong job
-name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#scraping)).
+name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#4-let-prometheus-scrape-port49)).
 
 #### Connections
 
@@ -210,7 +210,7 @@ over, its loopback has a new address, or it uses the wrong VRF. Set the device's
 or put the new address in the source of truth.
 
 **Don't:** restart port49d to clear it: a restart closes every open connection and does not change the limit
-([monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#shedding)).
+([monitoring](https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/)).
 
 #### Keys and the issuing CA
 
@@ -271,7 +271,7 @@ listener declines it.
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
 `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login
-at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
+at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/restore/).
 
 **Don't:** expect a restart to clear the unjudged page: it clears when a read of `meta/witness` answers.
 Don't skip re-issuing the revocations a restore lost.
@@ -295,7 +295,7 @@ etcd is down, and restarting it does not help. Do not restart port49d while `por
 start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
-`port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
+`port49 directory import` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/restore/#restore-the-enrollment-store)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
 `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is
@@ -318,7 +318,7 @@ break-glass and console logins: a local login during an outage is expected.
 
 **Don't:** ignore the write-failure page: a decision that is not recorded cannot be reconstructed. Don't
 treat `foreign` as a port49 bug before you check the device's local accounts
-([monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#accounting-is-delivered-at-least-once)).
+([monitoring](https://blanketfish.github.io/port49/latest/reference/decision-log/#accounting-at-least-once)).
 
 #### Inventory
 
@@ -376,7 +376,7 @@ deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that incl
 **Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
 defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see
-[monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#disks).
+[monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#5-load-the-alert-rules).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under
 10 ms.

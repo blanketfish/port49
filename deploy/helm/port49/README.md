@@ -341,7 +341,7 @@ port49d and the broker run. Do these in order:
 5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/) from Vault or another store. Chart settings are under
+Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/) from Vault or another store. Chart settings are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options) in the chart README.
 <!-- --8<-- [end:install] -->
 
@@ -371,9 +371,9 @@ Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [K
 
 Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/).
 
-Mounts, the secret-file rule and the secret agents that were measured: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
+Mounts, the secret-file rule and the secret agents that were measured: [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 
-Backup CronJobs and Velero: [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
+Backup CronJobs and Velero: [Backup and restore](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#what-to-back-up).
 
 ## Velero checks
 

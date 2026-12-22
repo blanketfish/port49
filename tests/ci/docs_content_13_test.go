@@ -5,8 +5,8 @@ func init() {
 	mustSay["operate/deploy/index.md"] = append(mustSay["operate/deploy/index.md"],
 		"externalTrafficPolicy: Local", "`port49-broker init-issuer`", "port49-broker",
 	)
-	// The memory-store rows live on operate/stores.md with the section that holds them (Task 10a).
-	mustSay["operate/stores.md"] = append(mustSay["operate/stores.md"],
+	// The memory-store steps are on the trial page.
+	mustSay["install/memory-store.md"] = append(mustSay["install/memory-store.md"],
 		"init-revocations",
 		"`broker.revocations_file` itself",
 	)

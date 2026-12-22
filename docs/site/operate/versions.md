@@ -60,4 +60,4 @@ without the `v`, marked `-dirty` when the tree has changes, and a plain `go buil
 Read the release notes for config changes before a `0.x` upgrade. The upgrade steps are on
 [systemd](systemd/upgrade.md), [containers](containers/upgrade.md) and [Helm](helm/upgrade.md). After an
 upgrade that changes the etcd roles, apply them again by hand: port49 never does it for you (see
-[Stores](stores.md)).
+[Stores](../how-it-works/stores.md)).

@@ -32,7 +32,7 @@ start line names every member it checked, for example `etcd https://etcd-1.examp
 or above the floor (3.4.24, 3.5.8 or 3.6)`. Every config names every member's URL, never a load
 balancer or a VIP.
 
-The memory store is one process and is for a trial only. See [Stores](../operate/stores.md).
+The memory store is one process and is for a trial only. See [Stores](../how-it-works/stores.md).
 
 ## etcd disk
 

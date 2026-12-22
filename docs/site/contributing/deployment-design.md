@@ -24,7 +24,7 @@ port49 won't read a key or secret if any directory above it can be written by a 
 users, because they could replace the file. It skips this check for a directory above the one holding
 the file when that directory is on a read-only mount, since nothing there can change. The directory
 holding the file is never skipped, because a read-only bind of a host directory that others can write
-is still writable on the host (`internal/fence/fence_linux.go:129`, `:383`). See [the secret-file rule](../operate/secrets.md#the-secret-file-rule).
+is still writable on the host (`internal/fence/fence_linux.go:129`, `:383`). See [the secret-file rule](../how-it-works/secret-files.md#the-secret-file-rule).
 
 `ProtectSystem=strict` or `full`, or `ReadOnlyPaths=/etc`, would make `/etc` read-only inside the unit.
 A group-writable `/etc/port49` on the host would then pass the check, and port49 would read keys from a

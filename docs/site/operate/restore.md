@@ -101,7 +101,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
 7.  **Run [`port49 directory forget`](../reference/commands.md#port49-directory-forget) again** for every principal you forgot since the snapshot: a restore
     brings the old link to its directory entry back
-    ([Stores](stores.md#forgetting-a-directory-membership)).
+    ([Someone's directory entry was re-created](recreated-directory-entry.md)).
 
 8.  If a replay fails `token_not_found` with the log line
     `etcd: superseded record "<prefix>v1/meta/superseded_all" does not decode`, delete that one key as
@@ -115,27 +115,28 @@ live again until its idle TTL: revoke it again.
 The lines and metrics a restore leaves, and what to do about each, are in
 [Log lines](../fix/log-lines.md#the-session-store-was-restored-from-a-snapshot).
 
-## Restoring with Velero
-
-A Velero restore that includes `port49-etcd` is a store restore. It cannot use `--bump-revision`, so
-[the 5-minute window](../how-it-works/restore.md#the-revision-bump-and-the-5-minute-band) applies and step 3's delete is required. The
-procedure, the bucket warning and the evidence are on [Back up with Velero](helm/velero.md).
-
 ## Restore the enrollment store {#restore-the-enrollment-store}
 
-Only for directory password sign-in. Restore the enrollment store from an export made by
-[`port49-broker export-enrollments`](../reference/commands.md#port49-broker-export-enrollments), as an admin with a key press:
+Only for directory password sign-in. Use this when people's second factors are lost and you have an export from [`port49-broker export-enrollments`](../reference/commands.md#port49-broker-export-enrollments).
 
-```sh title="On your workstation"
-port49 directory import < enrollments-<date>.json
-```
+1. Import it, as an admin with a key press, on your workstation:
 
-The import refuses when the store holds a second factor enrolled or reset after the export was taken,
-because it would undo it. `--replace` replaces the store anyway: those changes are lost, and an
-authenticator that was reset since the export works again. An export sealed under a key the broker
-does not hold is refused, and the message tells you to set that key as `encryption.previous`.
+    ```sh title="On your workstation"
+    port49 directory import < enrollments-<date>.json
+    ```
+
+    [`port49 directory import`](../reference/commands.md#port49-directory-import) refuses when the store holds a second factor enrolled or reset after the export was taken, because it would undo it.
+2. To import anyway, add `--replace`. Those changes are lost, and an authenticator that was reset since the export works again.
+
+An export sealed under a key the broker does not hold is refused, and the message tells you to set that key as `encryption.previous`.
 
 !!! warning "Unmeasured"
     The Helm export has been run only against a freshly initialised store, which holds the creation mark
     and no enrolled person. We haven't tested an export that holds enrolled people. The systemd timer
     has not been run on a real host: run it once by hand before you rely on it.
+
+## Restoring with Velero
+
+A Velero restore that includes `port49-etcd` is a store restore. It cannot use `--bump-revision`, so
+[the 5-minute window](../how-it-works/restore.md#the-revision-bump-and-the-5-minute-band) applies and step 3's delete is required. The
+procedure, the bucket warning and the evidence are on [Back up with Velero](helm/velero.md).

@@ -127,9 +127,9 @@ login with a token minted after the lift joins them. On a principal that is not 
 A standing mark is kept in the [directory store](../start/words-we-use.md) and is read by every broker.
 
 - A broker on etcd (the normal split) keeps each mark in the store and a copy in [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir), which puts a mark
-  back after a store restore. Back that directory up ([Backup and restore](../operate/backup-and-restore.md)).
+  back after a store restore. Back that directory up ([Backup and restore](../install/backups-and-monitoring.md#what-to-back-up)).
 - A single-process port49d on the memory store also writes every mark to [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file)
-  ([The memory store](../operate/stores.md#the-memory-store)).
+  ([The memory store](../install/memory-store.md)).
 
 When the file could not be written, the report says `NOT saved to broker.revocations_file`, [`port49 revoke`](../reference/commands.md#port49-revoke) exits 3 and
 `port49_revocations_file_failed` is 1. Revoke again once the disk is fixed
