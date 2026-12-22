@@ -203,7 +203,7 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
-| etcd is full (alarm `NOSPACE`) | At once when a login's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
+| etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
 | etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
 | port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
@@ -253,13 +253,13 @@ etcdctl alarm disarm                        # last, and only when the size is do
 - **Order matters.** A bare `alarm disarm` changes nothing: etcd is still over its quota and raises the alarm again at the next write.
 - **While it runs.** A member that defragments answers nothing until it is done. The members go one after the other, so with three members the other two keep answering.
   port49d is already closed, so nothing is lost. If a member's advertised address is not reachable from
-  where you run this, run `etcdctl --endpoints <that member> defrag` on it instead of using `--cluster`.
+  where you run this, run `ETCDCTL_ENDPOINTS=https://<that member>:2379 etcdctl --command-timeout=10m defrag` on that member instead of using `--cluster`.
 - **It can take a minute or so.** On a full 2 GB etcd the defrag alone took 44 seconds. The long
   `--command-timeout` is there for that: let it finish.
-- **If DB SIZE is still near the quota but DB SIZE IN USE is small,** the old data was not freed yet (a compact
+- **If DB SIZE is still near the quota but IN USE is small,** the old data was not freed yet (a compact
   without `--physical` returns before it is gone). Run the `defrag` line again, then the disarm.
-- **If DB SIZE stays over the quota,** live data fills it and compacting frees nothing (on etcd 3.6,
-  DB SIZE IN USE close to DB SIZE says the same). Raise `quota-backend-bytes`
+- **If DB SIZE stays over the quota,** live data fills it and compacting frees nothing (on etcd 3.6, IN USE
+  close to DB SIZE says the same). Raise `quota-backend-bytes`
   on every member and restart it one at a time, then run `etcdctl alarm disarm`. See also
   [if you run your own etcd](#your-own-etcd).
 - **After the disarm** port49d opens by itself, about 50 seconds later. Do not restart it.
