@@ -106,6 +106,16 @@ Optional certificates: one for the [TLS listener](../tls.md) (port 300), and one
 
     **You should see:** each of the two files followed by `OK`, then `subject=CN=port49d` and `TLS Web Client Authentication`.
 
+    **Note the dates.** The example certificates last 365 days and the CA lasts 3650. When a certificate expires, the processes that use it can no longer reach etcd. Write down the date of each, and read it later with:
+
+    ```sh title="On your CA"
+    openssl x509 -in ~/port49-pki/etcd-1.pem -noout -enddate
+    ```
+
+    To replace one, make a new certificate with the same name and the same commands, copy it over the old file on its server, and restart the process that uses it, one server at a time.
+
+    port49 warns you about two of them. The ticket [port49_store_client_cert_expiring](../../reference/alerts.md#port49_store_client_cert_expiring) fires 30 days before the `port49d` or broker login certificate expires. [port49_issuing_ca_expiring](../../reference/alerts.md#port49_issuing_ca_expiring) does the same for the broker's issuing CA. Nothing in port49 warns about etcd's member certificates, etcd's CA or the `root` certificate: check those dates yourself.
+
 ## How people sign in
 
 Decide this now, because steps 7 and 8 of the install guide depend on it. You set it up in the Install step after the guide:
