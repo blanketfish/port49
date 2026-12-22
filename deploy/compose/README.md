@@ -8,9 +8,9 @@ The trial runs the whole stack on one host with a PKI that protects nothing real
 
 ## 1. Start it
 
-From the repository root:
+On the port49d server (the Docker host), from the repository root:
 
-```sh
+```sh title="On the port49d server"
 go run ./tests/compose/cmd/compose-pki        # writes deploy/compose/local/ (valid 24h, git-ignored)
 docker compose -f deploy/compose/compose.yaml up -d --build
 ```
@@ -20,9 +20,9 @@ Bring the whole stack up the first time, or run `docker compose build` first: on
 `127.0.0.1:49`, the broker on `127.0.0.1:8443`, and the metrics on `127.0.0.1:9049` (port49d) and
 `127.0.0.1:9050` (the broker).
 
-To check, run:
+To check, run this on the Docker host:
 
-```sh
+```sh title="On the port49d server"
 docker compose -f deploy/compose/compose.yaml ps
 curl 127.0.0.1:9049/readyz
 ```
@@ -33,9 +33,9 @@ grace period.
 
 ## 2. Log in
 
-Mint a token with the trial's client certificate (`alice@example.com`):
+Mint a token with the trial's client certificate (`alice@example.com`), on your workstation, with [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login):
 
-```sh
+```sh title="On your workstation"
 port49 login --broker https://127.0.0.1:8443 \
   --cert deploy/compose/local/broker/client.pem --key deploy/compose/local/broker/client-key.pem \
   --broker-ca deploy/compose/local/broker/broker-ca.pem
@@ -79,7 +79,9 @@ No secret is in any container's environment, so `docker inspect` shows none. Eac
 
 ## 1. Build the images
 
-```sh
+On the Docker host, in the Compose folder:
+
+```sh title="On the port49d server, in the Compose folder"
 docker compose build
 ```
 
@@ -99,9 +101,9 @@ Put them under `PORT49_COMPOSE_LOCAL`, in the layout `compose-pki` writes: `etcd
    example policy's `secret_ref` points at. Use a new name for each version and never overwrite one that is in
    use.
 
-Run these commands from `deploy/compose/`. git ignores `local/` there, and nowhere else:
+On the Docker host, in `deploy/compose/` (git ignores `local/` there, and nowhere else), run [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) and [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device):
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
   key sealing --dir /s --daemon-user 0 --broker-user 0
 
@@ -141,10 +143,10 @@ If your devices are in NetBox or Nautobot, port49 can take them from there, now 
     [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/) and
     [The directory](https://blanketfish.github.io/port49/latest/admin/directory/).
 
-In `config/port49d.yaml`, name your devices' break-glass account, so that its logins are readable in the
+In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to name your devices' break-glass account, so that its logins are readable in the
 [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
-```yaml
+```yaml title="config/port49d.yaml"
 decision_log: {local_usernames: [breakglass]}
 ```
 
@@ -155,24 +157,24 @@ decision_log: {local_usernames: [breakglass]}
 ## 4. Start
 
 Check both configs first. `setup` copies them into the volumes, and the check reads no secret and does not
-wait for etcd:
+wait for etcd. On the Docker host, in the Compose folder, run [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) and [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config):
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose run --rm setup
 docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
 ```
 
-The last line of each says `0 refusals`. Then start:
+The last line of each says `0 refusals`. Then start, on the same host:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose up -d
 ```
 
 `etcd-init` applies `port49d store-roles`' output once and enables auth. A later `up` changes nothing.
-To check, run:
+To check, run this on the Docker host, in the Compose folder:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose ps
 curl 127.0.0.1:9049/readyz
 curl 127.0.0.1:9050/readyz
@@ -196,9 +198,9 @@ gateway's address, which is not the address in your inventory. We haven't tested
 
 ## 5. Make the issuing CA
 
-Only when the broker issues certificates (OIDC and directory password do; x509 may). On one broker:
+Only when the broker issues certificates (OIDC and directory password do; x509 may). On the Docker host, in the Compose folder, make it with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer):
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose exec port49-broker port49-broker init-issuer
 docker compose restart port49-broker
 ```
@@ -211,7 +213,7 @@ under it stops working.
 The broker loads the CA at start, so it needs the restart. A second broker must hold the same CA, or it
 refuses to start. Copy both files into its volume, then restart it:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker run --rm -v port49_broker-state:/a -v port49_broker2-state:/b alpine:3.22 sh -c \
   'install -o 65532 -g 65532 -m 0600 /a/issuing-ca.key /b/ && install -o 65532 -g 65532 -m 0644 /a/issuing-ca.pem /b/'
 ```
@@ -221,9 +223,9 @@ fingerprint on every broker.
 
 ## 6. Create the enrollment store
 
-Only for directory password sign-in. Run it once, by hand:
+Only for directory password sign-in. On the Docker host, in the Compose folder, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose run --rm port49-broker init-enrollments
 ```
 
@@ -252,7 +254,7 @@ admin needs a security key, so do this before you need it.
 4. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
    touch. Look for the answer `no such revocation is in force`:
 
-    ```sh
+    ```sh title="On your workstation"
     port49 login
     port49 revoke --lift --principal user:nobody@example.com
     ```
@@ -274,11 +276,11 @@ restore.
 
 ## 9. First device and first login
 
-Add the device to `config/inventory.yaml` and run `docker compose up -d`. If your devices are in NetBox or
+Add the device to `config/inventory.yaml` and, on the Docker host, in the Compose folder, run `docker compose up -d`. If your devices are in NetBox or
 Nautobot, do [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead. Then log
-in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To check, run:
+in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To check, run this on your workstation:
 
-```sh
+```sh title="On your workstation"
 port49 ssh <device> -- show version
 ```
 
@@ -311,7 +313,9 @@ the release changes the roles, the config or the sealing key.
 
 ## 1. Rebuild and recreate
 
-```sh
+On the Docker host, in the Compose folder:
+
+```sh title="On the port49d server, in the Compose folder"
 git pull
 docker compose build
 docker compose run --rm --no-deps port49d check-config
@@ -325,9 +329,9 @@ An `up -d` after the image was rebuilt recreates port49d and the broker, so a po
 change arrives by a restart, not a reload. Rebuild and `up -d` as one change, then make policy edits
 with a plain `up -d`.
 
-To check, run:
+To check, run this on the Docker host, in the Compose folder:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose ps
 docker compose exec port49d port49d --version
 curl 127.0.0.1:9049/readyz
@@ -339,9 +343,9 @@ The recreate closes the sessions in flight, and no login is answered on this hos
 `healthy` again. Devices that list a second port49d use it meanwhile.
 
 With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
-before the `up` and after it:
+before the `up` and after it, on the Docker host, in the Compose folder:
 
-```sh
+```sh title="On the inventory sync server, in the Compose folder"
 docker compose run --rm --no-deps port49-inventory check-config      # before: ends "the offline checks pass"
 docker compose exec port49-inventory port49-inventory --version     # after: the new version
 ```
@@ -364,7 +368,7 @@ the other.
 Do this as a change of its own, not together with an upgrade. Edit `config/policy.yaml` or
 `config/inventory.yaml` on the host, then run:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose up -d
 ```
 
@@ -372,7 +376,7 @@ docker compose up -d
 again by themselves within seconds, with no restart. A file edited inside a volume is reverted at the next `up`. To see
 whether the policy is in force, look for its hash in the log:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 sha256sum config/policy.yaml
 for svc in port49d port49-broker; do
   docker compose logs "$svc" | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
@@ -392,6 +396,8 @@ With `port49-inventory`, the inventory file is not used: change the device in Ne
 
 <!-- --8<-- [start:troubleshoot] -->
 ## port49d or the broker will not start
+
+Commands in this section run on the Docker host, in the Compose folder.
 
 To see why it failed, read its log: `docker compose logs port49d`, or `docker compose logs port49-broker`
 for the broker. The error names the file, setting or key that's wrong.

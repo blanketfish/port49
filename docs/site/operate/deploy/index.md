@@ -67,7 +67,7 @@ Run these once per etcd cluster, in this order. The Install guide for your deplo
    the `etcdctl` commands to run as etcd's root. It changes nothing itself. Look for the two roles and two
    users in the output:
 
-    ```text
+    ```text title="You should see"
     etcdctl role add port49_daemon
     etcdctl role grant-permission port49_daemon readwrite --prefix=true /port49/v1/t/
     ...

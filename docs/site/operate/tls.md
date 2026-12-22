@@ -12,7 +12,7 @@ working port49d and a CA for your devices' certificates.
 port49 can listen on two ports: 49 for classic TACACS+ with a shared key, and 300 for TLS. Each device uses one of them.
 port49 expects classic TACACS+ unless the device's inventory entry says `transport: tls`:
 
-```yaml
+```yaml title="/etc/port49/inventory.yaml"
 devices:
   - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}                   # classic, port 49
   - {name: edge1, platform: cisco_iosxe, addresses: [192.0.2.21], transport: tls}  # TLS, port 300
@@ -29,14 +29,14 @@ devices:
 
 ## Turn the listener on
 
-Run both listeners while you migrate, or only one: `listen: none` serves TLS alone. port49d refuses a file with neither
+Run both listeners while you migrate, or only one: [`listen: none`](../reference/config/port49d.md#listen) serves TLS alone. port49d refuses a file with neither
 listener, and the two may not use one address.
 
 First do the part for your install. Then add the `tls_listener:` block below, and look for the check at the end of this section.
 
 === "systemd"
 
-    Uncomment `tls_listener:` in `/etc/port49/port49d.yaml`. Put the server certificate chain, its key and
+    Uncomment [`tls_listener:`](../reference/config/port49d.md#tls_listener-listen) in `/etc/port49/port49d.yaml`. Put the server certificate chain, its key and
     the device CA in `/etc/port49/tls/`, the key mode 0400 and owned by `port49d`, and open TCP 300 from
     your devices.
 
@@ -48,7 +48,7 @@ First do the part for your install. Then add the `tls_listener:` block below, an
     port49d refuses a file or directory that another user owns or can write. So the directory and the two
     certificates belong to root, and the key to uid 65532, the user port49d runs as:
 
-    ```sh
+    ```sh title="On the port49d server, in the Compose folder"
     sudo install -d -o root -g root -m 0755 local/tls
     sudo install -o root -g root -m 0644 server.pem device-ca.pem local/tls/
     sudo install -o 65532 -g 65532 -m 0400 server-key.pem local/tls/
@@ -63,7 +63,7 @@ First do the part for your install. Then add the `tls_listener:` block below, an
     Set `tlsListener.enabled: true` and `tlsListener.existingSecret` to a Secret holding `tls.crt`,
     `tls.key` and `ca.crt` (the devices' CA). The chart adds port 300 (`tlsListener.port`).
 
-```yaml
+```yaml title="/etc/port49/port49d.yaml"
 listen: none
 tls_listener:
   listen: ":300"
@@ -81,10 +81,10 @@ tls_listener:
 
 What the files are:
 
-- `cert_file` holds the server chain, leaf first. Its key must be owned by port49's user or root, with no group or other bit.
-- `client_ca_file` holds the anchors a device certificate chains to.
-- `intermediates_file` holds the issuing CAs, so a device that sends only its leaf still verifies.
-- `certificate_status` is required: CRLs, OCSP, or `disabled: true`. You always write the choice down.
+- [`cert_file`](../reference/config/port49d.md#tls_listener-cert_file) holds the server chain, leaf first. Its key must be owned by port49's user or root, with no group or other bit.
+- [`client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file) holds the anchors a device certificate chains to.
+- [`intermediates_file`](../reference/config/port49d.md#tls_listener-intermediates_file) holds the issuing CAs, so a device that sends only its leaf still verifies.
+- [`certificate_status`](../reference/config/port49d.md#tls_listener-certificate_status-disabled) is required: CRLs, OCSP, or `disabled: true`. You always write the choice down.
 
 The other keys are in the [reference](../reference/config/port49d.md#tls_listener).
 
