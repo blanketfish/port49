@@ -45,6 +45,13 @@ To check that the release workflow built the archive, run this on the same machi
 gh attestation verify port49_${PORT49_VERSION}_linux_amd64.tar.gz --repo blanketfish/port49
 ```
 
+To build it from source instead, for a release that isn't published yet, run this in a checkout of the release you install. It needs Go. The
+file it writes is the client, and step 2 installs it:
+
+```sh title="In a checkout of the port49 repository"
+go build -o port49 ./cmd/port49
+```
+
 ## 2. Install it with mode 0755
 
 Install `port49` with mode `0755`, owned by root, with no setgid bit and no file capabilities. The

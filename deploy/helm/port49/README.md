@@ -147,6 +147,8 @@ job:
       --from-file=ca.crt="$HOME/port49-secrets/client-ca.crt"
     ```
 
+The chart runs two broker pods, and both use the certificate in `port49-broker-tls`. People and the provider reach them through one name: put it in that certificate, in [`broker:`](https://blanketfish.github.io/port49/latest/reference/config/client/#broker) of every client config, and in the provider's logout URL. The name is the broker's Service (`brokerService`, a `ClusterIP` by default), or a load balancer or ingress you put in front of it. We haven't tested either. Any broker serves any person, because their sessions and logouts are in etcd.
+
 !!! warning "The key shows on your screen"
     Do this where nobody can see the screen, and clear the terminal afterwards.
 
@@ -207,7 +209,7 @@ needs it. The provider's own side is on the page for each choice.
 2. They also turn on certificate issuance with `issuance: {}`.
 3. Leave `ca.crt` out of the Secret `port49-broker-tls` in step 3.
 
-The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side. `check-config` doesn't ask the provider, so it passes with a wrong `issuer`: the first sign-in tests it.
 
 ```yaml title="values.yaml"
 config:
@@ -218,7 +220,7 @@ config:
           - type: oidc
             issuer: https://idp.example.com/realms/corp
             client_id: port49
-            principal_claim: preferred_username
+            principal_claim: email
             principal_domains: ["example.com"]
         issuance: {}
 ```
@@ -227,7 +229,7 @@ The keys:
 
 - [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
 - [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
-- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it.
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
 **Directory password only.** In `values.yaml`:

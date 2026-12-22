@@ -87,7 +87,8 @@ The agent exits at whichever comes first:
   again.
 - The broker ending the session, for a [revocation](../start/words-we-use.md) or a certificate it no
   longer trusts.
-- `SIGTERM` or `SIGINT`.
+- `SIGTERM` or `SIGINT`. To end your session now, send one to the agent: `kill <pid>`, with the `agent pid` that
+  [`port49 login`](../reference/commands.md#port49-login) printed. No command signs you out.
 
 When the agent is gone, every command says `no agent at <path>` and names `port49 login`. A token already
 minted is single use and short-lived whether or not an agent runs.
