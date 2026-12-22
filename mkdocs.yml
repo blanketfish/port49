@@ -167,7 +167,9 @@ nav:
           - Other platforms: admin/devices/other-platforms.md
   - Automation:
       - Python library: automation/python.md
+      - "Python host keys: every case": automation/python-host-keys.md
       - Ansible collection: automation/ansible.md
+      - "Ansible host keys: every case": automation/ansible-host-keys.md
       - AI agents quick start: agents/quick-start.md
       - AI agents setup runbook: agents/setup-runbook.md
   - Reference:
