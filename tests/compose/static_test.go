@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/edkey"
 )
 
@@ -413,10 +414,10 @@ var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
 func hostFiles(text string) []string {
 	var out []string
-	for _, block := range regexp.MustCompile("(?s)```sh(?: title=\"[^\"]*\")?\n(.*?)```").FindAllStringSubmatch(text, -1) {
+	for _, b := range docblocks.Lang(text, "sh") {
 		// what runs in setup's container writes there
 		// a placeholder such as <device> is not a redirect
-		body := unplaceholder(block[1])
+		body := unplaceholder(b.Body)
 		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(body, ""), "\n") {
 			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
 				if m[1] != "/dev/null" && m[1] != "-" {

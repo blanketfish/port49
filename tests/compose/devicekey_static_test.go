@@ -3,9 +3,10 @@ package compose
 import (
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // keyRotationPage is the page whose Containers tab makes a new device key and saves a copy of it.
@@ -13,8 +14,6 @@ const keyRotationPage = "../../docs/site/admin/key-rotation.md"
 
 // The saved copy of the new device key, as the page's command names it, relative to deploy/compose.
 const savedDeviceKey = "local/tacacs_v2.tar"
-
-var tabShellBlock = regexp.MustCompile("(?s)```sh\n(.*?)```")
 
 // newDeviceKeyCommands are the shell commands of the Containers tab under "Make the new key" on the key
 // rotation page, in the page's order and as written there: the one that makes the key in the volume, then
@@ -30,9 +29,9 @@ func newDeviceKeyCommands(t *testing.T) (makeKey, saveKey string) {
 			continue
 		}
 		var blocks []string
-		for _, m := range tabShellBlock.FindAllStringSubmatch(tab, -1) {
+		for _, b := range docblocks.Lang(tab, "sh") {
 			var lines []string
-			for _, l := range strings.Split(strings.TrimRight(m[1], " \n"), "\n") {
+			for _, l := range strings.Split(strings.TrimRight(b.Body, " \n"), "\n") {
 				lines = append(lines, strings.TrimSpace(l))
 			}
 			blocks = append(blocks, strings.Join(lines, "\n"))

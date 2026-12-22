@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
@@ -349,8 +350,11 @@ func newPageCommands(t *testing.T, s stack) pageCommands {
 	if err := os.Symlink(s.local, filepath.Join(p.dir, "local")); err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
-		p.blocks = append(p.blocks, m[1])
+	for _, b := range docblocks.Lang(string(raw), "sh") {
+		p.blocks = append(p.blocks, b.Body)
+	}
+	if len(p.blocks) == 0 {
+		t.Fatal("first-sync.md and inventory-keys.md have no shell block: the check no longer reads its commands")
 	}
 	return p
 }
