@@ -73,63 +73,96 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
     port49d may run on: while the store is down it closes its listeners, so devices use their local login.
     **Also stop every port49d** in any of these cases, because port49d may then not see the restore, and the
-    delete below must land before it reaches the store (`sudo systemctl stop port49d`, `docker compose stop port49d`,
-    or the same scale to 0 of `statefulset/port49-port49d`):
+    delete below must land before it reaches the store:
 
     - the restore also restored the spool directory or [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir);
     - a port49d's spool is new;
-    - you cannot serve the restored store on loopback only (a StatefulSet cannot).
+    - you cannot serve the restored store on loopback only. A StatefulSet cannot, and neither can containers: **on Helm and
+      containers, always stop port49d.**
 
-2.  **Restore with `--bump-revision` and `--mark-compacted`** on each member, from the same snapshot:
-    `etcdutl snapshot restore <snapshot> --data-dir <new dir> --bump-revision 1000000000 --mark-compacted`,
-    with the member flags your cluster uses (`--name`, `--initial-cluster`,
-    `--initial-advertise-peer-urls`).
+    === "systemd"
 
-    This part is for an etcd you run on hosts, as on systemd. For the stack's own etcd, see the Containers steps below. For the
-    chart's example etcd, **we haven't tested these steps**: restore each member's data volume (the StatefulSet's claims) with
-    the same `etcdutl` command, from etcd's own image. A Velero restore of the Helm volumes is [tested](../../install/velero.md).
+        ```sh title="On the port49d server"
+        sudo systemctl stop port49d
+        ```
 
-    **Containers.** Step 1 stopped every broker and port49d, so nothing reaches the restored store, and the loopback-only
-    start below is not needed. `etcdutl snapshot restore` refuses a folder that isn't empty, and each member's volume is its
-    data folder, so restore into a new folder, keep the old data in `before-restore`, and put the restored data in its place.
-    Put the snapshot's path in `SNAP`. `--user 0` is needed because the snapshot is root's, mode 0600.
+    === "Containers"
 
-    ```sh title="On the port49d server, in the Compose folder"
-    export SNAP=/path/to/etcd-<date>.db
-    docker compose stop etcd-1 etcd-2 etcd-3
-    for n in 1 2 3; do
-      docker compose run -T --rm --no-deps --user 0 -v "$SNAP:/snap.db:ro" --entrypoint etcdutl etcd-$n \
-        snapshot restore /snap.db --data-dir /var/lib/etcd/restored \
-        --name etcd-$n --initial-advertise-peer-urls https://etcd-$n:2380 \
-        --initial-cluster etcd-1=https://etcd-1:2380,etcd-2=https://etcd-2:2380,etcd-3=https://etcd-3:2380 \
-        --initial-cluster-token port49-compose-restored \
-        --bump-revision 1000000000 --mark-compacted
-    done
-    ```
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose stop port49d
+        ```
 
-    The etcd image has no shell, so move the data with the `setup` service's image, which mounts the three volumes:
+    === "Helm"
 
-    ```sh title="On the port49d server, in the Compose folder"
-    docker compose run -T --rm --no-deps --entrypoint sh setup -c '
-      set -e
-      for n in 1 2 3; do cd /vol/etcd-$n-data
-        mkdir before-restore && mv member before-restore/
-        mv restored/member . && rmdir restored
-        chown -R 65532:65532 .
-      done'
-    docker compose start etcd-1 etcd-2 etcd-3
-    ```
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 get statefulset/port49-port49d -o jsonpath='{.spec.replicas}{"\n"}'
+        kubectl -n port49 scale statefulset/port49-port49d --replicas=0
+        ```
 
-    **Check:** the three members are healthy, the revision is above 1,000,000,000 and auth is still on (use the etcdctl shell
-    of [Make room in a full etcd](../../fix/etcd.md#make-room-containers-helm)). etcd logs one warning, "found invalid file
-    under data directory", for `before-restore`. That is expected. When everything works, delete that folder: it holds the old
-    tokens and sessions. We tested these steps on a small etcd, without port49d and the broker running on the restored store,
-    and we haven't tested etcds on several hosts.
+        Write down the number it printed, to put the replicas back in step 5.
 
-    Start the members serving clients on **loopback only**, for example
-    `--listen-client-urls https://127.0.0.1:2379 --advertise-client-urls https://127.0.0.1:2379`. Leave the
-    TLS flags unchanged, and the peer URLs as they were, so quorum forms. On systemd and containers, no
-    port49d or broker can reach the restored store yet. On Helm only the stopped StatefulSets keep them off it.
+2.  **Restore with `--bump-revision` and `--mark-compacted`** on each member, from the same snapshot, with the member
+    flags your cluster uses (`--name`, `--initial-cluster`, `--initial-advertise-peer-urls`).
+
+    === "systemd"
+
+        Run this on each etcd member, with its own flags:
+
+        `etcdutl snapshot restore <snapshot> --data-dir <new dir> --bump-revision 1000000000 --mark-compacted`
+
+        Start the members serving clients on **loopback only**, for example
+        `--listen-client-urls https://127.0.0.1:2379 --advertise-client-urls https://127.0.0.1:2379`. Leave the
+        TLS flags unchanged, and the peer URLs as they were, so quorum forms. No port49d or broker can reach the restored
+        store yet.
+
+    === "Containers"
+
+        Step 1 stopped every broker and port49d, so nothing reaches the restored store. `etcdutl snapshot restore` refuses a
+        folder that isn't empty, and each member's volume is its data folder, so restore into a new folder, keep the old data
+        in `before-restore`, and put the restored data in its place. Put the snapshot's path in `SNAP`. `--user 0` is needed
+        because the snapshot is root's, mode 0600.
+
+        ```sh title="On the port49d server, in the Compose folder"
+        export SNAP=/path/to/etcd-<date>.db
+        docker compose stop etcd-1 etcd-2 etcd-3
+        for n in 1 2 3; do
+          docker compose run -T --rm --no-deps --user 0 -v "$SNAP:/snap.db:ro" --entrypoint etcdutl etcd-$n \
+            snapshot restore /snap.db --data-dir /var/lib/etcd/restored \
+            --name etcd-$n --initial-advertise-peer-urls https://etcd-$n:2380 \
+            --initial-cluster etcd-1=https://etcd-1:2380,etcd-2=https://etcd-2:2380,etcd-3=https://etcd-3:2380 \
+            --initial-cluster-token port49-compose-restored \
+            --bump-revision 1000000000 --mark-compacted
+        done
+        ```
+
+        The etcd image has no shell, so move the data with the `setup` service's image, which mounts the three volumes:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose run -T --rm --no-deps --entrypoint sh setup -c '
+          set -e
+          for n in 1 2 3; do cd /vol/etcd-$n-data
+            mkdir before-restore && mv member before-restore/
+            mv restored/member . && rmdir restored
+            chown -R 65532:65532 .
+          done'
+        docker compose start etcd-1 etcd-2 etcd-3
+        ```
+
+        If `mkdir before-restore` fails, an earlier try already moved the old data there. Stop, look at what
+        `before-restore` and the volume hold, and don't delete `before-restore` until you know which one is the original data.
+
+        **Check:** the three members are healthy, the revision is above 1,000,000,000 and auth is still on (use the etcdctl
+        shell of [Make room in a full etcd](../../fix/etcd.md#make-room-containers-helm)). etcd logs one warning, "found
+        invalid file under data directory", for `before-restore`. That is expected. When everything works, delete that folder:
+        it holds the old tokens and sessions. We tested these steps on a small etcd, without port49d and the broker running on
+        the restored store, and we haven't tested etcds on several hosts.
+
+    === "Helm"
+
+        **We haven't tested these steps** for the chart's example etcd. Restore each member's data volume (the StatefulSet's
+        claims) with the same `etcdutl` command, from etcd's own image. A Velero restore of the Helm volumes is
+        [tested](../../install/velero.md): use it if you have one. The StatefulSets are stopped, so nothing reaches the restored
+        store.
 
     If the store was restored without `--bump-revision` anyway, also restart every port49d only after step
     5's first broker has logged its put-back line. Otherwise two things go wrong:
@@ -139,30 +172,47 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     - a port49d started after the restore seals below what a port49d that ran across it knows, so its
       logins are denied `store_unavailable` until that process writes at the key.
 
-3.  **Delete the unspent tokens and the judged records,** on the loopback address, as etcd's root. Use your
-    store prefix ([`stores.session.etcd.prefix`](../../reference/config/port49d.md#stores-session-etcd-prefix), `/port49/` by default):
+3.  **Delete the unspent tokens and the judged records,** as etcd's root. Use your store prefix
+    ([`stores.session.etcd.prefix`](../../reference/config/port49d.md#stores-session-etcd-prefix), `/port49/` by default):
 
-    ```sh title="On an etcd server"
-    etcdctl --endpoints https://127.0.0.1:2379 del --prefix /port49/v1/t/
-    etcdctl --endpoints https://127.0.0.1:2379 del /port49/v1/meta/judged
-    etcdctl --endpoints https://127.0.0.1:2379 del /port49/v1/meta/judged_bundle
-    ```
+    === "systemd"
 
-    Add the `--cacert`, `--cert` and `--key` of etcd's root identity. In a container, run `etcdctl` in the
-    member's own network namespace. **Check:** all three returned. Only then restart the members on their
-    usual client URLs.
+        On the loopback address, with the `--cacert`, `--cert` and `--key` of etcd's root identity added:
 
-    On Helm the one-shot Job `restore-unspent` runs these three deletes from etcd's own image, as etcd's
-    root. Run it from a checkout of the release you run. Edit `PREFIX` in the file if your store prefix is not `/port49/`:
+        ```sh title="On an etcd server"
+        etcdctl --endpoints https://127.0.0.1:2379 del --prefix /port49/v1/t/
+        etcdctl --endpoints https://127.0.0.1:2379 del /port49/v1/meta/judged
+        etcdctl --endpoints https://127.0.0.1:2379 del /port49/v1/meta/judged_bundle
+        ```
 
-    ```sh title="Where you run kubectl and helm"
-    kubectl apply -f deploy/helm/port49/examples/velero/restore-unspent.yaml
-    kubectl -n port49-etcd wait --for=condition=complete job/restore-unspent --timeout=4m
-    kubectl -n port49-etcd logs job/restore-unspent --all-containers
-    kubectl -n port49-etcd delete job/restore-unspent
-    ```
+        **Check:** all three returned. Only then restart the members on their usual client URLs.
 
-    **Check:** the `wait` returns. If it times out, read the log: it says why. Don't go on.
+    === "Containers"
+
+        Open the etcdctl shell of [Make room in a full etcd](../../fix/etcd.md#make-room-containers-helm), which already has
+        root's identity and the three members as endpoints, and run:
+
+        ```sh title="On an etcd server"
+        etcdctl del --prefix /port49/v1/t/
+        etcdctl del /port49/v1/meta/judged
+        etcdctl del /port49/v1/meta/judged_bundle
+        ```
+
+        **Check:** all three returned.
+
+    === "Helm"
+
+        The one-shot Job `restore-unspent` runs these three deletes from etcd's own image, as etcd's root. Run it from a
+        checkout of the release you run. Edit `PREFIX` in the file if your store prefix is not `/port49/`:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl apply -f deploy/helm/port49/examples/velero/restore-unspent.yaml
+        kubectl -n port49-etcd wait --for=condition=complete job/restore-unspent --timeout=4m
+        kubectl -n port49-etcd logs job/restore-unspent --all-containers
+        kubectl -n port49-etcd delete job/restore-unspent
+        ```
+
+        **Check:** the `wait` returns. If it times out, read the log: it says why. Don't go on.
 
 4.  **Re-issue the revocations no broker's `marks.json` holds,** while every broker is still stopped. These
     are:
