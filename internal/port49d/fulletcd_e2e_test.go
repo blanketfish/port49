@@ -13,6 +13,7 @@ import (
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/store/etcd/etcdtest"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 )
@@ -232,26 +233,16 @@ func makeRoomBlock(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := string(raw)
-	i := strings.Index(page, "{#etcd-make-room}")
-	if i < 0 {
+	rest, ok := docblocks.After(string(raw), "{#etcd-make-room}")
+	if !ok {
 		t.Fatal("etcd.md has no section with the anchor etcd-make-room")
 	}
-	rest := page[i:]
-	// The fence may carry a title: ```sh title="On an etcd server".
-	open := strings.Index(rest, "```sh")
-	if open < 0 {
+	// docblocks reads the block with or without a title (```sh title="On an etcd server") and however it is indented.
+	blocks := docblocks.Lang(rest, "sh")
+	if len(blocks) == 0 {
 		t.Fatal("the section etcd-make-room has no sh block")
 	}
-	eol := strings.Index(rest[open:], "\n")
-	if eol < 0 {
-		t.Fatal("the section etcd-make-room has no sh block")
-	}
-	rest = rest[open+eol+1:]
-	body, _, ok := strings.Cut(rest, "```")
-	if !ok {
-		t.Fatal("the sh block of etcd-make-room is not closed")
-	}
+	body := blocks[0].Body
 	var lines []string
 	for _, l := range strings.Split(body, "\n") {
 		if cmd, _, _ := strings.Cut(l, "  #"); strings.TrimSpace(cmd) != "" {

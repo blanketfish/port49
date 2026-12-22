@@ -384,14 +384,21 @@ func TestL104TheBlockIsReadFromThePage(t *testing.T) {
 		t.Errorf("block %q, want %q", got, want)
 	}
 	for name, page := range map[string]string{
-		"no section": "## Nothing\n```sh\netcdctl alarm list\n```\n",
-		"no block":   "## Make room {#etcd-make-room}\n\nNo block.\n",
-		"unclosed":   "## Make room {#etcd-make-room}\n```sh\netcdctl alarm list\n",
-		"empty":      "## Make room {#etcd-make-room}\n```sh\n```\n",
+		"no section":       "## Nothing\n```sh\netcdctl alarm list\n```\n",
+		"no block":         "## Make room {#etcd-make-room}\n\nNo block.\n",
+		"unclosed":         "## Make room {#etcd-make-room}\n```sh\netcdctl alarm list\n",
+		"empty":            "## Make room {#etcd-make-room}\n```sh\n```\n",
+		"titled but empty": "## Make room {#etcd-make-room}\n```sh title=\"On an etcd server\"\n```\n",
 	} {
 		if _, err := l104Block(l104PageFile(t, page)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+	// A titled, indented block is read, and it is the first one below the anchor: a block above the anchor is not.
+	titled := "```sh title=\"On the port49d server\"\nport49d wrong-block\n```\n\n## Make room {#etcd-make-room}\n\n" +
+		"=== \"tab\"\n\n    ```sh title=\"On an etcd server\"\n    etcdctl alarm list\n    etcdctl alarm disarm  # last\n    ```\n"
+	if got, err := l104Block(l104PageFile(t, titled)); err != nil || !slices.Equal(got, []string{"etcdctl alarm list", "etcdctl alarm disarm"}) {
+		t.Errorf("a titled, indented block: %q, %v", got, err)
 	}
 	if _, err := l104Block(filepath.Join(t.TempDir(), "absent.md")); err == nil {
 		t.Error("an absent page: no error")
