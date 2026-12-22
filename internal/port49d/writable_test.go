@@ -167,7 +167,7 @@ func TestAFullEtcdClosesTheListenersAtOnce(t *testing.T) {
 				t.Fatalf("port49_store_writable = %v after the close, want 0", got)
 			}
 			line := x.w.state.readyLine()
-			for _, want := range []string{"is full", "closed its listeners", "etcdctl alarm disarm"} {
+			for _, want := range []string{"is full", "closed its listeners", "Make room, then disarm"} {
 				if !strings.Contains(line, want) {
 					t.Errorf("/readyz says %q, without %q", line, want)
 				}

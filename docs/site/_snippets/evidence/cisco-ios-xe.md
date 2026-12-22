@@ -66,3 +66,4 @@
 | [L103 (closed)](../../reference/lab-register.md#l103) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-20 | [L103-both-silent-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md) |
 | [L103 (closed)](../../reference/lab-register.md#l103) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-20 | [L103-first-silent-cisco_iosxe-run2.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md) |
 | [L103 (closed)](../../reference/lab-register.md#l103) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-20 | [L103-first-silent-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md) |
+| [L104 (closed)](../../reference/lab-register.md#l104) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-22 | [L104-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L104-cisco_iosxe.md) |

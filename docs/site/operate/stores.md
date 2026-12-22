@@ -92,6 +92,10 @@ List every member. The list is static: there is no member discovery, so a member
 needs a config change and a restart. With one endpoint, a reboot of that member sends the region's devices
 to break-glass.
 
+Put the port49d of one region only in a device's server list. A token lives in the session etcd of the region
+that minted it, so another region's port49d finds none and answers `FAIL` (`token_not_found`), and most devices
+do not go on to break-glass after a `FAIL` ([why](troubleshooting/index.md#no-token-way-in)).
+
 Never mix backends. A split starts on fresh stores: there is no migration from one store to two.
 
 At start each process scans every live context, 500 to a page, under `bulk_timeout` (30 seconds). That
@@ -199,12 +203,13 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
-| etcd is full (alarm `NOSPACE`) | At the next question: within about 10 seconds. | Compact and defragment etcd, then run `etcdctl alarm disarm`. |
+| etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
 | etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
 | port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
-- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. For
+- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds
+  ([L104](../reference/lab-register.md#l104)). For
   a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
   refused after a minute, stop every port49d the device uses.
 - **What you see.** port49d says the cause on stderr. `port49d healthcheck --ready` fails with the same sentence,
@@ -212,14 +217,18 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages on it.
   For a role or for hanging writes, the first line names the time the listeners will close.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
-  accepted, about 50 seconds after etcd takes writes again. You do not restart it.
-- **Disarming is not enough.** `etcdctl alarm disarm` without compacting and defragmenting leaves etcd over its
+  accepted, about a minute after etcd takes writes again (56 seconds in the lab, [L104](../reference/lab-register.md#l104)). You do not restart it.
+- **Disarming is not enough.** `etcdctl alarm disarm` without [making room](#etcd-make-room) leaves etcd over its
   quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
-  kilobytes under its quota, it can take small writes for a while: port49d then opens after about 50 seconds and
+  kilobytes under its quota, it can take small writes for a while: port49d then opens after about a minute and
   closes again at the next refused write.
+- **A login or command that meets the full etcd may be cut off.** The write it makes is refused and port49d
+  closes at once, so that request can end in a dropped connection instead of an answer. A command that needs no
+  write is still answered until port49d closes ([L104](../reference/lab-register.md#l104)).
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
   NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
-  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down.
+  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down. Once port49d
+  opens again, a session on IOS XE goes on without a new login ([L104](../reference/lab-register.md#l104)).
 - **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
   closes within about 10 seconds. A region with its own session etcd is not affected.
 - **A start.** A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
@@ -227,6 +236,35 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 - **A full directory store** does not close port49d: port49d does not write it.
 
 Each question is one entry in etcd's log: 8,640 a day for each port49d. It adds no revision and no data.
+
+#### Make room in a full etcd {#etcd-make-room}
+
+Run this on an etcd member, as etcd's root, with `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379` and
+`ETCDCTL_CACERT`, `ETCDCTL_CERT` and `ETCDCTL_KEY` set to root's identity (the same flags as in
+[backup and restore](backup-and-restore.md)). It works on etcd 3.5 and 3.6, for one member or several.
+
+```sh
+etcdctl alarm list                          # NOSPACE is the one to fix; for CORRUPT, stop and see below
+rev=$(etcdctl endpoint status -w json | grep -o '"revision":[0-9]*' | head -1 | cut -d: -f2)
+etcdctl --command-timeout=10m compact --physical "$rev"  # drops old history, waits until it is gone; run once
+etcdctl --command-timeout=10m defrag --cluster            # gives the space back, one member after the other
+etcdctl endpoint status --cluster -w table  # DB SIZE must now be well under the quota
+etcdctl alarm disarm                        # last, and only when the size is down; run once
+```
+
+- **Order matters.** A bare `alarm disarm` changes nothing: etcd is still over its quota and raises the alarm again at the next write.
+- **While it runs.** A member that defragments answers nothing until it is done. The members go one after the other, so with three members the other two keep answering.
+  port49d is already closed, so nothing is lost. If a member's advertised address is not reachable from
+  where you run this, run `ETCDCTL_ENDPOINTS=https://<that member>:2379 etcdctl --command-timeout=10m defrag` on that member instead of using `--cluster`.
+- **It can take a minute or so.** On a full 2 GB etcd the defrag alone took 44 seconds. The long
+  `--command-timeout` is there for that: let it finish.
+- **If DB SIZE is still near the quota,** run the `defrag` line once more, then check again. A compact without
+  `--physical` returns before the old data is gone, and a defrag right after it frees nothing.
+- **If DB SIZE stays near the quota after that,** live data fills it and compacting frees nothing. On etcd 3.6 the
+  table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` on every
+  member and restart it one at a time, then run `etcdctl alarm disarm`. See also
+  [if you run your own etcd](#your-own-etcd).
+- **After the disarm** port49d opens by itself, about a minute later. Do not restart it.
 
 #### etcd reports corruption {#etcd-corrupt}
 
@@ -251,11 +289,11 @@ An etcd that never cleans up its history fills its quota. port49 cannot see from
   default, or when a member's database uses more than 80% of its limit. They name the members, and the start goes on.
   A member that gave no answer is left out. Fix it before etcd is full: a full etcd refuses every write, and then no
   login by token works. Set `quota-backend-bytes`, turn on auto-compaction (`auto-compaction-mode` and
-  `auto-compaction-retention`), then compact and defragment. A 2 GiB limit set on purpose gets the line too.
+  `auto-compaction-retention`), then [compact and defragment](#etcd-make-room). A 2 GiB limit set on purpose gets the line too.
 - etcd before 3.6 does not report its size limit (3.5.21 was checked; 3.6 reports it). For such a member port49d says
   how big its database is, only when that is more than 80% of etcd's 2 GiB default, and says it cannot see the member's
   limit. Check `--quota-backend-bytes` on the member first: if the database is under 80% of it, there is nothing to do. If
-  not, raise it, then compact and defragment. Below that size port49d says nothing.
+  not, raise it, then [compact and defragment](#etcd-make-room). Below that size port49d says nothing.
 - Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
   80% of the quota, before anything is refused.
 
@@ -287,7 +325,7 @@ them again, nobody can log in with a token on any device that uses them.
 | What is wrong | Why port49d stays open |
 |---|---|
 | etcd fails on and off | Each passing check starts the count again. |
-| etcd is full: it answers reads and refuses writes | It stays open only until port49d's next write question, about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#etcd-takes-no-writes). |
+| etcd is full: it answers reads and refuses writes | It stays open only until a request's write is refused or port49d asks again, within about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#etcd-takes-no-writes). |
 | port49d's etcd role can't read `meta/witness` | The checks read another key. Every login gets an `ERROR`. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
 | The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
 | You use the memory store | It runs inside port49d: there is no outside store to fail, and no checks. |
