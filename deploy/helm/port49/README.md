@@ -5,8 +5,8 @@ supply.
 
 <!-- --8<-- [start:install] -->
 This page installs port49 on Kubernetes with the Helm chart. At the end `port49d` (the TACACS+ server) and `port49-broker` (the
-program that signs people in) run as two StatefulSets on your own etcd, and every pod is `Ready`. About one afternoon, if your
-[certificates are ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates).
+program that signs people in) run as two StatefulSets on your own etcd, and every pod is `Ready`. Have your
+[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
 
 Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the cluster, the
 certificates and the choices you need. You need a cluster, `kubectl` and `helm`.
@@ -76,7 +76,7 @@ kubectl -n port49-etcd get pods
 A Kubernetes Secret holds each file. Make each from a file with `--from-file`, never `--from-literal`, so no secret reaches a shell
 history or a process list. Keep the files outside the repository, so that no key gets into a commit.
 
-First make the two keys that port49 needs, as yourself. Neither needs root. The commands need the `port49d` program on this machine: take it from the release archive on GitHub. [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the key you type into each device, and
+First make the two keys that port49 needs, as yourself. Neither needs root. The commands need the `port49d` program on this machine. Download `port49-server_<version>_linux_<arch>.tar.gz` from the [GitHub release](https://github.com/blanketfish/port49/releases) and unpack `port49d` from it. Step 5 needs it too. [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the key you type into each device, and
 [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the 32-byte key that encrypts what port49 stores in etcd. The sealing command also writes a
 `broker-encryption.key` that this chart does not use:
 

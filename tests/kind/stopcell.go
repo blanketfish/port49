@@ -3,10 +3,11 @@ package kind
 import (
 	"errors"
 	"net"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // stopTabBlocks is the commands of the Helm tab of step 3 on the break-glass page of the troubleshooting guide, with the
@@ -23,9 +24,8 @@ func stopTabBlocks(page, release string) []string {
 		tab = append(tab, l)
 	}
 	var blocks []string
-	for _, m := range regexp.MustCompile("(?s)\n        ```sh\n(.*?)\n        ```").FindAllStringSubmatch("\n"+strings.Join(tab, ""), -1) {
-		b := strings.ReplaceAll("\n"+m[1], "\n        ", "\n")[1:]
-		blocks = append(blocks, strings.ReplaceAll(b, "<release>", release))
+	for _, blk := range docblocks.Lang(strings.Join(tab, ""), "sh") {
+		blocks = append(blocks, strings.ReplaceAll(strings.TrimSuffix(blk.Body, "\n"), "<release>", release))
 	}
 	return blocks
 }

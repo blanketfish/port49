@@ -146,6 +146,10 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 		if len(secretsInTheRepository("```sh\n"+bad+"\n```", true)) == 0 {
 			t.Errorf("the check misses %q", bad)
 		}
+		// a titled block is read as well as a plain one
+		if len(secretsInTheRepository("```sh title=\"On the port49d server\"\n"+bad+"\n```", true)) == 0 {
+			t.Errorf("the check misses %q in a block with a title", bad)
+		}
 	}
 	// tabs that are not about the deployment, as in deploy/compose/README.md, leave the whole page in deploy/compose
 	if got := secretsInTheRepository("=== \"OIDC\"\n\n    ```sh\n    x > local/a.key\n    ```\n", true); len(got) != 0 {

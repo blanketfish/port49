@@ -9,8 +9,6 @@ This page lists everything you need before the first install step: servers, cert
 way to run it. Check it against your own list first. At the end you know your install method and have nothing left to find
 or request.
 
-A first install is a few hours, mostly spent on certificates. We haven't timed it. If your certificates are ready, it goes much faster.
-
 ## The parts
 
 port49 is two programs and an etcd. Each install method runs the same ones.
@@ -74,6 +72,39 @@ You need these before step 3. Someone must issue them, so ask now. A trial with 
 
 Optional certificates: one for the [TLS listener](../tls.md) (port 300), and one for
 [`port49-inventory`](../first-sync.md#2-put-the-files-in-place), issued by etcd's CA for server use only.
+
+??? example "Make the etcd certificates with openssl"
+    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`. For the broker's TLS certificate, use the member's extension file with `extendedKeyUsage=serverAuth` and the name people type.
+
+    ```sh title="On your CA"
+    umask 077
+    mkdir -p ~/port49-pki
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+      -subj "/CN=port49 etcd CA" -keyout ~/port49-pki/etcd-ca-key.pem -out ~/port49-pki/etcd-ca.pem
+
+    # a member: server and client use, with its name
+    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectAltName=DNS:etcd-1.example.com\n' > ~/port49-pki/member.ext
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+      -subj "/CN=etcd-1.example.com" -keyout ~/port49-pki/etcd-1-key.pem -out ~/port49-pki/etcd-1.csr
+    openssl x509 -req -in ~/port49-pki/etcd-1.csr -CA ~/port49-pki/etcd-ca.pem -CAkey ~/port49-pki/etcd-ca-key.pem -CAcreateserial \
+      -days 365 -extfile ~/port49-pki/member.ext -out ~/port49-pki/etcd-1.pem
+
+    # port49d's login to etcd: client use only, common name port49d
+    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=clientAuth\n' > ~/port49-pki/client.ext
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+      -subj "/CN=port49d" -keyout ~/port49-pki/port49d-key.pem -out ~/port49-pki/port49d.csr
+    openssl x509 -req -in ~/port49-pki/port49d.csr -CA ~/port49-pki/etcd-ca.pem -CAkey ~/port49-pki/etcd-ca-key.pem -CAcreateserial \
+      -days 365 -extfile ~/port49-pki/client.ext -out ~/port49-pki/port49d.pem
+    ```
+
+    To check, ask openssl whether both certificates chain to the CA and look at their uses:
+
+    ```sh title="On your CA"
+    openssl verify -CAfile ~/port49-pki/etcd-ca.pem ~/port49-pki/etcd-1.pem ~/port49-pki/port49d.pem
+    openssl x509 -in ~/port49-pki/port49d.pem -noout -subject -ext extendedKeyUsage
+    ```
+
+    **You should see:** each of the two files followed by `OK`, then `subject=CN=port49d` and `TLS Web Client Authentication`.
 
 ## How people sign in
 
