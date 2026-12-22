@@ -94,9 +94,9 @@ Each of these marks the live context revoked. Its next authorization is denied `
 
 - a certificate appearing on a CRL or OCSP response
 - an OIDC back-channel logout, by `sid` or `sub`
-- the broker's periodic refresh finding that the principal has no grant on the device any more, or that the
-  directory no longer maps the principal (the entry is gone, ambiguous, or renamed to a username another
-  entry holds)
+- the broker's periodic refresh finding that the principal has no grant on the device any more
+- the same refresh finding that the directory no longer maps the principal: the entry is gone, ambiguous,
+  or renamed to a username another entry holds
 - a subject's username changing, because the principal can no longer mint under the name the context is
   keyed by
 

@@ -84,10 +84,11 @@ until it ends.
 ### A directory password and an authenticator code
 
 Use this if your company has neither a PKI nor an identity provider. The person runs
-`port49 login --directory`. The directory password and a TOTP code go to the broker over TLS. The broker
-checks the code first, then the password, with one bind as the person's own directory entry (LDAPS or
-StartTLS). It then issues the same certificate as the OIDC path. The password is never stored, logged or
-given to a device.
+`port49 login --directory`. The directory password and a TOTP code go to the broker over TLS.
+
+The broker checks the code first, then the password, with one bind as the person's own directory entry
+(LDAPS or StartTLS). It then issues the same certificate as the OIDC path. The password is never stored,
+logged or given to a device.
 
 Wrong attempts are limited:
 

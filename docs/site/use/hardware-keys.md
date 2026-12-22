@@ -130,11 +130,12 @@ If the agent's connection drops, its reconnect is another use of the key and ask
 again ([the session](../concepts/tokens-receipts-contexts.md#the-session)).
 
 !!! warning "A wrong PIN typed anywhere on the machine logs the agent off the key"
-    A mistyped PIN in another process, such as a second terminal's `port49 login`, makes the token log the
-    running agent's session off. The agent's next refresh says `your key needs its PIN: run port49 login`,
-    and its status reads `locked`. This is intended, so log in again with `port49 login`. Never let a
-    script try a PIN on a token that an agent holds. It logs the agent off each time and spends the token's
-    tries.
+    A mistyped PIN in another process, such as a second terminal's `port49 login`, logs the running
+    agent's session off the key. The agent's next refresh says `your key needs its PIN: run port49 login`,
+    and its status reads `locked`. This is intended, so log in again with `port49 login`.
+
+    Never let a script try a PIN on a token that an agent holds. It logs the agent off each time and spends
+    the token's tries.
 
 !!! warning "A lent key plus its PIN is the person's login"
     The PIN is the only thing between whoever holds the key and `port49 login` as that person. As soon as a
@@ -152,11 +153,13 @@ again ([the session](../concepts/tokens-receipts-contexts.md#the-session)).
       that key an untouched request ended after 14.4 seconds, and a touch right after the timeout signed
       with no PIN. Other tokens, firmware and libykcs11 versions are unknown
       ([L60](../reference/lab-register.md#l60), open).
-    - Also unknown under L60: whether a `port49 login` to the running agent puts it back on the key after
-      a wrong PIN typed in another process, and whether `port49 token` still mints on the held connection
-      after it. We also don't know what other processes using the token do to the agent, or whether
-      parallel forks sharing one agent, such as Ansible workers, are asked for one touch or several when a
-      device requires `hardware_key_touch`.
+    - Also unknown under L60:
+        - whether a `port49 login` to the running agent puts it back on the key after a wrong PIN typed in
+          another process
+        - whether `port49 token` still mints on the held connection after that
+        - what other processes using the token do to the agent
+        - whether parallel forks sharing one agent, such as Ansible workers, are asked for one touch or
+          several when a device requires `hardware_key_touch`
     - The agent [batches queued requests](connect.md#many-devices-at-once). A mint whose caller gave up
       after its batch was sent still happens, and its token goes unused, so the person can revoke it. Run
       `port49 ssh <device>` once for such a device before a play.
