@@ -1,10 +1,16 @@
 package port49d
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/etcd"
 	"github.com/blanketfish/port49/internal/store/etcd/etcdtest"
 )
@@ -30,4 +36,38 @@ func TestTheBrokerNamesTheDirectoryStoreWhenThatIsFull(t *testing.T) {
 	if strings.Contains(out.String(), "the session store, is full") {
 		t.Fatalf("the session store was named:\n%s", out.String())
 	}
+}
+
+// The stores a broker opens say it when a write to its directory store is
+// refused as a full etcd. The write is made directly on the opened handle:
+// nothing the broker writes there by itself runs at a set time. What does
+// write there is a revocation, a logout from the identity provider, a
+// forget, and the pin or refusal of a principal the directory resolves.
+func TestARunningBrokerSaysItsDirectoryStoreIsFull(t *testing.T) {
+	var out syncBuffer
+	p := writeProbeEvery
+	t.Cleanup(func() { writeProbeEvery = p })
+	writeProbeEvery = time.Second
+	f := splitFleet(t)
+	dsrv, _ := rolesMemberScopedOpts(t, etcd.ScopeDirectory, etcdtest.Options{TLS: true, QuotaBytes: 2 << 20})
+	f.twoStoresOn(t, dsrv)
+	f.judged(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	bs, _ := openBrokerFor(t, ctx, f.broker, metrics.New(prometheus.NewRegistry()), &out)
+	fillEtcd(t, f.dsrv)
+	err := bs.dir.get().PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:bob@example.com", At: time.Now()})
+	if !errors.Is(err, etcd.ErrNoSpace) {
+		t.Fatalf("the directory write was %v, want a full etcd", err)
+	}
+	waitWithin(t, &out, "port49-broker: store: etcd, the directory store, is full: it answers reads and refuses writes, "+
+		"so revocations and logouts cannot be recorded. Make room, then disarm: ", 5*time.Second)
+	if strings.Contains(out.String(), "the session store, is full") {
+		t.Fatalf("the session store was named:\n%s", out.String())
+	}
+	makeRoomInEtcd(t, f.dsrv)
+	disarmEtcd(t, f.dsrv)
+	waitUntil(t, "the recovery", func() bool {
+		return strings.Contains(out.String(), "port49-broker: store: etcd, the directory store, takes the broker's writes again.")
+	})
 }
