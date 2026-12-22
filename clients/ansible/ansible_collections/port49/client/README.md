@@ -45,53 +45,60 @@ password prompt.
     - arista.eos.eos_facts:
 ```
 
-`inventory_hostname` must be the name port49's inventory knows. A token is single-use and short
-lived; each call of the lookup is a mint.
+`inventory_hostname` must be the name port49's inventory knows. A token is single-use and short lived.
+Each call of the lookup is a mint.
 
-- **Keep `| default(omit)` on the connection variables**, in the play's `vars` or in inventory.
-  Under `network_cli`, ansible-core templates all three for every task, the mint's `set_fact`
-  included, before the fact exists. Without the default, the mint itself fails with
-  `Error processing keyword 'remote_user': 'port49' is undefined` (or `'password'`,
-  `'become_pass'`). Measured on 2.21.4, and the collection's real-ansible test runs this play.
-  The `omit` lasts only until the `set_fact`: a host whose mint fails stops there, so no task
-  connects without the token.
-- **Keep `gather_facts: false`, and make the mint the first `pre_tasks` entry.** Anything that
-  connects before the mint connects without the token: fact gathering would log in as you, with
-  your own credentials. **`ansible_look_for_keys: false`** stops `network_cli` offering your own
-  ssh keys ahead of the token.
-- **Never put the lookup itself in `ansible_password`.** Ansible templates connection variables
-  many times per task. Measured on EOS, NX-OS, IOS-XE, vJunos-router and vSRX ([L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66) (a),
-  `tests/lab/results/L66-<platform>.md`): with the lookup in `ansible_password` and `ansible_user`,
-  a ten-task play minted 10 tokens for its first 2 tasks. The ninth unspent token was refused
-  `candidate_cap_reached` (port49's `token.candidate_cap`, 8 by default), and the play failed at
-  task 2. Mint once in a `set_fact` and point `ansible_password` at the fact: the same play then
-  minted once and logged in once for all ten tasks.
-- **Never `cacheable: true` on the mint.** It writes the token to the fact-cache backend (a
-  jsonfile, or Redis in a real deployment).
-- **A reconnect reuses the spent token, and that works only inside the receipt's window.**
-  `network_cli` closes an idle persistent connection (`persistent_connect_timeout`, 30 s by
-  default), and `meta: reset_connection` closes it too. The next task logs in again with the same
-  token. Measured on all five lab platforms ([L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66) (b2)): both an idle gap and a `reset_connection` led to a
-  second login, which port49 answered PASS `receipt_replayed` from the stored decision. That holds
-  within `receipt_idle_ttl` (15 m by default) of the last use and `receipt_max_age` (2 h) of the
-  first. Past either, the login fails `token_spent`, and the device reports an authentication
-  error that points nowhere near port49. Mint again (a second `set_fact`) before a gap that long.
-- **Never enable `persistent_log_messages`** (`ANSIBLE_PERSISTENT_LOG_MESSAGES`). The persistent
-  socket carries the connection's options, password included, to the connection process, and
-  with this setting the log file records them. Measured on all five lab platforms ([L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66) (d)): the token is
-  in that log in the clear. Ansible prints a warning saying so; believe it. `-vvv` and `-vvvv`
-  output held no token.
-- **`no_log: true` on the mint.** The fact holds the token. With `no_log`, `-v`, `-vvv` and
-  `-vvvvv` print `censored` for the task and nothing else (the collection's real-ansible test
-  runs all four and searches the output for the token).
-- **A play longer than `receipt_max_age`** needs a new mint: the token is single-use and expires,
-  so a long play re-mints (a second `set_fact`) rather than reusing one. Keep each mint close to
-  the work that uses it.
-- **A device that asks for `hardware_key_touch`** wants a touch per mint, and forks mint at once.
-  So a person runs `port49 ssh <one such device>` once before the play, and the agent's
-  `reuse_for` covers the forks. That command logs in to the device; exit at once.
-- **`field`** is `login` (the default), `enable` (needs `enable=true`), `username`, `address`,
-  `platform` or `all`, a dict of those plus `expires_at`.
+Follow these rules, or the play fails or leaks the token:
+
+- **Keep `| default(omit)` on the connection variables**, in the play's `vars` or in inventory. Under
+  `network_cli`, ansible-core templates all three for every task, the mint's `set_fact` included, before
+  the fact exists. Without the default, the mint itself fails with
+  `Error processing keyword 'remote_user': 'port49' is undefined` (or `'password'`, `'become_pass'`).
+  The `omit` lasts only until the `set_fact`. A host whose mint fails stops there, so no task connects
+  without the token.
+- **Keep `gather_facts: false`, and make the mint the first `pre_tasks` entry.** Anything that connects
+  before the mint connects without the token. Fact gathering would log in as you, with your own
+  credentials.
+- **Keep `ansible_look_for_keys: false`.** It stops `network_cli` offering your own ssh keys ahead of the
+  token.
+- **Never put the lookup itself in `ansible_password`.** Ansible templates connection variables many times
+  per task, so a ten-task play mints 10 tokens in its first 2 tasks. The ninth unspent token is refused
+  `candidate_cap_reached` (port49's `token.candidate_cap`, 8 by default), and the play fails at task 2.
+  Mint once in a `set_fact` and point `ansible_password` at the fact.
+- **Never `cacheable: true` on the mint.** It writes the token to the fact-cache backend (a jsonfile, or
+  Redis in a real deployment).
+- **Never enable `persistent_log_messages`** (`ANSIBLE_PERSISTENT_LOG_MESSAGES`). The persistent socket
+  carries the connection's options, password included, to the connection process. With this setting the
+  log file records the token in the clear. Ansible prints a warning saying so. `-vvv` and `-vvvv` output
+  held no token.
+- **Keep `no_log: true` on the mint.** The fact holds the token. With `no_log`, `-v`, `-vvv` and `-vvvvv`
+  print `censored` for the task and nothing else.
+- **Mint again before a long gap.** `network_cli` closes an idle persistent connection
+  (`persistent_connect_timeout`, 30 s by default), and `meta: reset_connection` closes it too. The next task
+  logs in again with the same token.
+    - Inside the window, that works. port49 answers PASS `receipt_replayed` from the stored decision. The
+      window is `receipt_idle_ttl` (15 m by default) from the last use and `receipt_max_age` (2 h) from
+      the first.
+    - Past either limit, the login fails `token_spent`. The device reports an authentication error that
+      points nowhere near port49.
+    - So add a second `set_fact` before a gap that long. A play longer than `receipt_max_age` re-mints
+      for the same reason.
+- **A device that asks for `hardware_key_touch`** wants a touch per mint, and forks mint at once. So a
+  person runs `port49 ssh <one such device>` once before the play, and the agent's `reuse_for` covers the
+  forks. That command logs in to the device. Exit at once.
+- **`field`** is `login` (the default), `enable` (needs `enable=true`), `username`, `address`, `platform`
+  or `all`, a dict of those plus `expires_at`.
+
+??? info "How we tested this"
+    Measured on ansible-core 2.21.4 with EOS, NX-OS, IOS-XE, vJunos-router and vSRX
+    ([L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66),
+    `tests/lab/results/L66-<platform>.md`). The collection's real-ansible test runs this play.
+
+    - With the lookup in `ansible_password` and `ansible_user`, a ten-task play minted 10 tokens for its
+      first 2 tasks. With one `set_fact`, the same play minted once and logged in once for all ten tasks.
+    - Both an idle gap and a `reset_connection` led to a second login, answered `receipt_replayed`.
+    - The token was in the `persistent_log_messages` log in the clear.
+    - The real-ansible test runs `-v`, `-vvv` and `-vvvvv` and searches the output for the token.
 
 ### A machine: workload mode
 
