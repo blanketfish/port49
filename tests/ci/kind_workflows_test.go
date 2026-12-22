@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	kindsmoke "github.com/blanketfish/port49/tests/kind"
 )
 
 // The kind workflows (plan 12b, Tasks 11 and 13) run the Kubernetes smokes and the kind lab entries
@@ -19,6 +21,7 @@ import (
 type kindWorkflow struct {
 	On   yaml.Node `yaml:"on"`
 	Jobs map[string]struct {
+		Name           string            `yaml:"name"`
 		If             string            `yaml:"if"`
 		RunsOn         any               `yaml:"runs-on"`
 		TimeoutMinutes minutes           `yaml:"timeout-minutes"`
@@ -32,7 +35,8 @@ type kindWorkflow struct {
 		Strategy struct {
 			FailFast *bool `yaml:"fail-fast"`
 			Matrix   struct {
-				Cell []string `yaml:"cell"`
+				Cell  []string `yaml:"cell"`
+				Group []string `yaml:"group"`
 			} `yaml:"matrix"`
 		} `yaml:"strategy"`
 		Steps []struct {
@@ -180,15 +184,35 @@ func kindWorkflowProblems(lab, kind []byte, mk string) []string {
 	if got := triggers(k.On); strings.Join(got, ",") != "pull_request,push" {
 		add("kind.yml: triggers %v, want pull_request and push", got)
 	}
-	want := map[string]string{"make kind-smoke": "", "make kind-smoke-red": "", "make kind-enrollments": ""}
+	// The smoke runs one job per group of its cells (tests/kind/groups.go), each on its own cluster. A cell in
+	// no group is caught by tests/kind's own test; here the jobs must be exactly the groups, so a group no job
+	// runs, or a job for a group that is gone, fails.
+	const smokeRun = "make kind-smoke KIND_GROUP=${{ matrix.group }}"
+	want := map[string]string{smokeRun: "", "make kind-smoke-red": "", "make kind-enrollments": ""}
+	var groups []string
+	for _, g := range kindsmoke.SmokeGroups {
+		groups = append(groups, g.Name)
+	}
+	sort.Strings(groups)
 	for id, j := range k.Jobs {
 		hosted("kind.yml", id, j.RunsOn, j.Env)
-		limit := 45
-		if id == "smoke" {
-			limit = 60 // its go test may take 55 minutes
+		if j.TimeoutMinutes.Default != 45 || len(j.TimeoutMinutes.Cell) != 0 {
+			add("kind.yml job %s: timeout-minutes %d, want 45 for every cell", id, j.TimeoutMinutes.Min())
 		}
-		if j.TimeoutMinutes.Default != limit || len(j.TimeoutMinutes.Cell) != 0 {
-			add("kind.yml job %s: timeout-minutes %d, want %d for every cell", id, j.TimeoutMinutes.Min(), limit)
+		if id == "smoke" {
+			got := append([]string(nil), j.Strategy.Matrix.Group...)
+			sort.Strings(got)
+			if strings.Join(got, ",") != strings.Join(groups, ",") {
+				add("kind.yml job smoke: matrix groups %v, want exactly the smoke's groups %v (tests/kind/groups.go)", j.Strategy.Matrix.Group, groups)
+			}
+			if j.Strategy.FailFast == nil || *j.Strategy.FailFast {
+				add("kind.yml job smoke: fail-fast is not false, so one group's failure would cancel the others' results")
+			}
+			if j.Name != "kind-smoke (${{ matrix.group }})" {
+				add("kind.yml job smoke: name %q, want %q, the check name a ruleset requires", j.Name, "kind-smoke (${{ matrix.group }})")
+			}
+		} else if len(j.Strategy.Matrix.Group) != 0 {
+			add("kind.yml job %s: has a group matrix; only smoke does", id)
 		}
 		if j.Permissions["contents"] != "read" || len(j.Permissions) != 1 {
 			add("kind.yml job %s: permissions %v, want contents: read alone", id, j.Permissions)
@@ -224,6 +248,9 @@ func kindWorkflowProblems(lab, kind []byte, mk string) []string {
 	}
 	if !strings.Contains(mk, "\nkind-enrollments: smoke-keyhost ") {
 		add("Makefile kind-enrollments does not depend on smoke-keyhost, so it would run on a machine that holds a key")
+	}
+	if !strings.Contains(makeRecipe(mk, "kind-smoke"), "KIND_GROUP=$(KIND_GROUP)") {
+		add("Makefile kind-smoke does not pass KIND_GROUP=$(KIND_GROUP) to the test, so every job would run every cell")
 	}
 	if !strings.Contains(makeRecipe(mk, "kind-smoke"), "-skip '^TestEnrollmentsExportRuns$$'") {
 		add("Makefile kind-smoke does not skip TestEnrollmentsExportRuns, so the smoke's job would run it a second time")
@@ -301,7 +328,15 @@ func TestTheKindWorkflowRulesCatchEachMistake(t *testing.T) {
 		{"a hard-coded cell", "lab", "run: make lab-${{ matrix.cell }}", "run: make lab-l82", "make lab-<cell>"},
 		{"a log that is not filtered", "lab", " 2>&1 | bash tests/qual/secret-filter.sh", "", "make lab-<cell>"},
 		{"the smoke job without its override", "kind", envLine, "", "override"},
-		{"no red run", "kind", "- run: make kind-smoke-red", "- run: make kind-smoke", "runs no"},
+		{"no red run", "kind", "- run: make kind-smoke-red", "- run: make kind-smoke KIND_GROUP=${{ matrix.group }}", "runs no"},
+		{"a smoke job that runs every cell", "kind", "- run: make kind-smoke KIND_GROUP=${{ matrix.group }}", "- run: make kind-smoke", "runs no \"make kind-smoke KIND_GROUP"},
+		{"a group no job runs", "kind", "group: [core, policy, inventory]", "group: [core, policy]", "matrix groups"},
+		{"a job for a group that is gone", "kind", "group: [core, policy, inventory]", "group: [core, policy, inventory, extra]", "matrix groups"},
+		{"no group matrix", "kind", "    strategy:\n      fail-fast: false\n      matrix:\n        group: [core, policy, inventory]\n", "", "matrix groups"},
+		{"smoke fail-fast", "kind", "fail-fast: false", "fail-fast: true", "fail-fast"},
+		{"smoke job named otherwise", "kind", "name: kind-smoke (${{ matrix.group }})", "name: kind-smoke", "name \"kind-smoke\""},
+		{"a smoke timeout that is not the others'", "kind", "  smoke:\n    name: kind-smoke (${{ matrix.group }})\n    runs-on: ubuntu-24.04\n    timeout-minutes: 45", "  smoke:\n    name: kind-smoke (${{ matrix.group }})\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60", "job smoke: timeout-minutes 60"},
+		{"a smoke target that ignores the group", "mk", "KIND_GROUP=$(KIND_GROUP) ", "", "does not pass KIND_GROUP"},
 		{"kind.yml on push only", "kind", "  pull_request:\n", "", "triggers"},
 		{"no enrollments run", "kind", "- run: make kind-enrollments", "- run: make kind-smoke", "runs no \"make kind-enrollments\""},
 		{"an enrollments job on a self-hosted runner", "kind", "  enrollments:\n    runs-on: ubuntu-24.04", "  enrollments:\n    runs-on: self-hosted", "job enrollments: runs-on"},
