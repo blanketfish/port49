@@ -54,7 +54,7 @@ This page holds the measurements behind the [Nokia SR Linux setup page](nokia-sr
     Whether SR Linux speaks RFC 9887 is unknown ([L92](../../reference/lab-register.md#l92), open). The schema has `server tls-profile`. One observation on 26.7.2: with a profile set and port 300 the client sent plain TACACS+ (first byte `0xc0`, not `0x16`) and the device logged no error and no TLS line in its aaa log, while the login failed ([the TLS observation](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux-tls.md)). That is not a finding that the device cannot do TLS, and it is not a promise that it can. Keep SR Linux on port 49 with the shared key, and do not count on a profile for confidentiality.
 
 !!! warning "Unmeasured: a port49d whose machine gives no answer"
-    A power cut or a dead link, where the device's connection gets no answer at all, is not measured on SR Linux. [When port49d's machine gives no answer](index.md#no-answer) has the other platforms.
+    A power cut or a dead link, where the device's connection gets no answer at all, is not measured on SR Linux. [The waits section of the break-glass page](../../fix/break-glass.md#no-answer) has the other platforms. We haven't tested SR Linux for it, and not the TLS files either.
 
 !!! warning "Unmeasured: the console"
     What the SR Linux console does with this file was not measured. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.

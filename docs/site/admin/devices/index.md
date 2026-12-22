@@ -41,54 +41,10 @@ Keep it in a password manager or a vault that records who read it. A shared acco
 - **Store the enable secret with it** where the device page has you set one.
 - **Change it after an emergency,** and when someone who knew it leaves.
 - **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. The steps are in [troubleshooting](../../fix/break-glass.md#no-token-way-in).
-    - On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass, and put it back.
-    - On IOS XR, SR Linux and Junos, stop every port49d the device uses. Nobody can log in with port49 on any device they serve until they run again, so do it in a maintenance window.
+    - On IOS XE, NX-OS, EOS and IOS XR, take that one device out of the inventory, log in with break-glass, and put it back. The lab did this on all four.
+    - On SR Linux and Junos, stop every port49d the device uses. Taking the device out of the inventory was not tested there. Nobody can log in with port49 on any device they serve until they run again, so do it in a maintenance window.
 
-### When port49d's machine gives no answer {#no-answer}
-
-A power cut, a dead link or a firewall that drops packets gives the device no answer at all. A stopped port49d is different: it refuses the connection at once. Our files list two servers.
-
-- **One port49d dead, one healthy:** users notice little, except on NX-OS, where every command waits about 6 seconds. Break-glass is refused, because a port49d answered.
-- **Both dead:** be patient. Break-glass got in on every platform we measured, after the waits below. On IOS XE give it two minutes before you decide that break-glass does not work.
-
-Both silent, logging in as break-glass:
-
-| Platform | Login | Each command after it |
-|---|---|---|
-| IOS XE | between 10 and 80 seconds | about 10 seconds |
-| NX-OS | about 13 seconds | about 11 seconds |
-| EOS | about 26 seconds | about 10 seconds |
-| Junos (vSRX) | about 6 seconds | no wait |
-| IOS XR | under 1 second | no wait |
-
-One silent and listed first, one healthy, logging in as a port49 user:
-
-| Platform | Login | Each command after it | Break-glass |
-|---|---|---|---|
-| IOS XE | under 1 second | no wait | refused after about 6 seconds |
-| NX-OS | 6 to 10 seconds | about 6 seconds | refused after about 13 seconds |
-| EOS | under 1 second | no wait | refused at once |
-| Junos (vSRX) | about 3 seconds | no wait | refused after about 13 seconds |
-| IOS XR | about 1 second | no wait | refused after about 2 seconds |
-
-After a port49d comes back, users are not let in at once on every platform. A user got in after about 6 seconds on EOS, 8 on NX-OS, 17 on IOS XE and half a minute on IOS XR. NX-OS has a `deadtime` line that takes the per-command wait away, at a price: [the NX-OS details](cisco-nx-os-details.md#deadtime) have both sides. Our file ships without it.
-
-We haven't tested SR Linux, the TLS files, or the console this way, except on XRd.
-
-??? info "How we tested this"
-    We measured over plain TCP, logging in by SSH, in December 2026, with the timeouts of the files as shipped. No timeout or dead-time line was changed.
-
-    - On IOS XE the login time varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds.
-    - With one silent and one healthy server, EOS and IOS XE stopped asking the silent server once they had found it dead. For how long is not measured. NX-OS asks it again for every login and every command.
-    - On IOS XR, the first command after the file was committed waited 10 seconds once ([L103-paste-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-paste-cisco_xrd.md)).
-    - **When a port49d comes back:** the lab stopped the healthy port49d while the first server was silent, started it again, and tried a login every 5 seconds. The times above were the same in both runs on IOS XE and IOS XR.
-    - On IOS XE the first login was refused in both runs and the second one worked. On IOS XR the five logins before that were refused without port49d being asked.
-    - On Junos the first login worked, but the lab does not show that Junos had found port49d dead before. A login may itself keep the device from asking again, which the lab did not exclude.
-    - The very first login after an outage begins is not measured: the servers had been silent for a minute or more.
-
-    Both silent: [IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md) (and [run 2](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md), [run 3](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md)), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md), [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-juniper_vsrx.md), [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd.md) (and [run 2](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd-run2.md)).
-
-    One silent: [IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md), [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-juniper_vsrx.md), [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd.md). Second runs for [IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md) and [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd-run2.md).
+What the device does when port49d's machine gives no answer, and how long users wait, is on [the break-glass page](../../fix/break-glass.md#no-answer). Each platform's details page has its own measurements.
 
 ## How to read a device page
 
