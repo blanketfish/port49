@@ -550,47 +550,6 @@ Use a device that is only in NetBox, if you have one.
 
 Then add `port49-inventory` to [Prometheus](monitoring.md#scraping). Without it, no alert tells you that a sync fails.
 
-## Later: allow a held change {#allow-a-held-change}
-
-If more than 3 devices get another address, shared key or transport within an hour, port49 holds them back. A mistake in your source
-could lock you out of all of them. They go on working as before. The alert
-[port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) tells you. To look at them and let them through:
-
-=== "systemd"
-
-    On the host that runs port49-inventory:
-
-    ```sh title="On the inventory sync server"
-    sudo port49-inventory sync --dry-run
-    sudo port49-inventory sync --allow-changes ID
-    ```
-
-    Whoever is root on this host can allow held changes.
-
-=== "Containers"
-
-    ```sh title="On the inventory sync server, in the Compose folder"
-    docker compose exec port49-inventory port49-inventory sync --dry-run
-    docker compose exec port49-inventory port49-inventory sync --allow-changes ID
-    ```
-
-    Whoever may use Docker on this host can allow held changes.
-
-=== "Helm"
-
-    ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
-    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --allow-changes ID
-    ```
-
-    Whoever may run `kubectl exec` in this pod can allow held changes. The log shows the same user, 65532, for all of them, and the audit log of
-    Kubernetes has the person.
-
-The first command prints the devices and the ID. [Held changes](../admin/inventory.md#held-changes) has the details.
-
-You need no certificate on this host. To do it from another computer, see
-[Who may read and who may sync](../admin/inventory.md#who-may-sync).
-
 ## Going back to a file {#going-back}
 
 If devices changed in NetBox since the move, save them first with `port49 inventory export` as in [step 5](#moving-from-a-file). Otherwise take your
@@ -625,27 +584,6 @@ old file.
     `inventory.yaml` is your old file, or an export from step 5. port49d and the brokers restart with it, one pod after the other, and the service's pod goes.
     Its Secrets and its volume claim `data-port49-inventory-0` stay.
 
-## If a key is lost or leaks
+## What next
 
-[A lost or leaked inventory key](inventory-keys.md) has the steps, also for a port49-inventory that doesn't start.
-
-## Replacing etcd's CA {#replacing-etcds-ca}
-
-port49-inventory checks port49d's and the broker's certificates with etcd's CA, and they check its certificate with the same one. So
-port49-inventory needs the new CA before any of these certificates changes.
-
-!!! warning "Finish before the old CA expires"
-    port49d and the broker don't start while `ca.pem` has an expired CA in it, even beside a valid one.
-
-Restart only one host, or one etcd member, at a time:
-
-1. **Trust both CAs.** Put both certificates, the old and the new one, into `trusted-ca-file` of each etcd member and into
-   `/etc/port49/etcd/ca.pem` on every port49 host (with containers, `local/etcd/ca.pem`, then
-   `docker compose up -d`; with Helm, `ca.crt` in the Secret `port49-etcd-ca`). Restart etcd's members, then port49-inventory, port49d and the broker.
-2. **Replace the certificates** of etcd's members, port49d, the broker and port49-inventory with ones from the new CA. Restart port49d and the broker:
-   they read their certificate only at the start, and would lose etcd in step 3. etcd and port49-inventory need no restart here.
-
-    Replace the certificate of etcd's `root` user too. The [daily snapshots](backup-and-restore.md) use it, and after step 3 they would
-    fail without a word in port49's logs. If they run on a host that isn't an etcd member, the file in its `ETCDCTL_CACERT` needs both CAs in
-    step 1 and loses the old one in step 3.
-3. **Take the old CA out** of all these files, and restart etcd's members, port49-inventory, port49d and the broker again.
+The devices now come from your source. Next, [write your first policy](../admin/policy.md) if you have not, and [set up admin access](../admin/admin-access.md). To let a held change through, or when an inventory key is lost, see [Held changes](../admin/inventory.md#held-changes) and [A lost or leaked inventory key](inventory-keys.md).
