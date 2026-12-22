@@ -40,7 +40,7 @@ func TestAlertsPageHasOneAnchoredSectionPerRuleInOrder(t *testing.T) {
 	if i < 0 || j < i {
 		t.Fatalf("sections missing or out of order (%d, %d):\n%s", i, j, page)
 	}
-	for _, want := range []string{Header, "Intro text.", "```promql\nup == 0\n```", "First is down.", "Because of two minutes.",
+	for _, want := range []string{Header, "Intro text.", "```promql title=\"expr in port49.rules.yaml\"\nup == 0\n```", "First is down.", "Because of two minutes.",
 		"**Severity:** page", "**For:** 2m", "**For:** none", `x{a=~"b|c"}`,
 		"**Why this threshold:** Because of two minutes.",
 		"**Edit in the safe direction.** Preamble end.", "## Notes", "**A restart is not evidence.** Read the decision log."} {

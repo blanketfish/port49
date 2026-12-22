@@ -248,7 +248,7 @@ the device that had the address. After 30 days without a device, an address coun
 Nothing tells you about any other new device that someone added without permission. The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
 ticket on each new device, add a rule of your own:
 
-```yaml
+```yaml title="A rule of your own, in your Prometheus rules file"
 - alert: inventory_device_added
   expr: >-
     increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
@@ -300,7 +300,7 @@ defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-ma
 
 Prometheus cannot reach a port49d or port49-broker (the job label says which). If port49d is down, its devices try their next TACACS+ server, then their local accounts. If the broker is down, it issues no new tokens. Check that the process is running, then that Prometheus can reach its metrics port.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 up{job=~"port49d|port49-broker"} == 0
 ```
 
@@ -312,7 +312,7 @@ up{job=~"port49d|port49-broker"} == 0
 
 Prometheus is not watching any port49d. Either no port49d is running and devices are using another TACACS+ server or their local accounts, or the scrape job is missing or is not named port49d. First check that port49d is running. Then check the scrape job, because other port49d alerts cannot fire for a port49d that Prometheus does not watch.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 absent(up{job="port49d"})
 ```
 
@@ -324,7 +324,7 @@ absent(up{job="port49d"})
 
 Prometheus is not watching any port49-broker. Either no broker is running and nobody can get a new token, or the scrape job is missing or is not named port49-broker. Check that a broker is running, then check the scrape job. If your broker runs inside port49d (the memory-store trial), silence this alert.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 absent(up{job="port49-broker"})
 ```
 
@@ -336,7 +336,7 @@ absent(up{job="port49-broker"})
 
 port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). Then add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_connections_shed_total{reason="global_cap"}[5m]) > 0
 ```
 
@@ -348,7 +348,7 @@ increase(port49_connections_shed_total{reason="global_cap"}[5m]) > 0
 
 A port49d has used more than 80% of its connection limit for 10 minutes. At the limit it turns devices away. Before that happens, add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 sum by (instance) (port49_connections{state="open"}) / on(instance) port49_connections_max > 0.8
 ```
 
@@ -360,7 +360,7 @@ sum by (instance) (port49_connections{state="open"}) / on(instance) port49_conne
 
 port49d refused a connection from an address that is not in the inventory. If it is one of your devices, port49 logins on it fail. Find the address in the decision log (`unvalidated.source`). If one of your devices now uses it, correct the device's source interface or update the inventory. If you do not recognize it, find out what is connecting.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) > 0
 ```
 
@@ -372,7 +372,7 @@ increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) >
 
 A broker's clock is more than a second ahead of this port49d's clock, so tokens from that broker last longer here than they should. Check NTP on every broker and port49d host, for example with `chronyc tracking`. This alert cannot see a broker whose clock is behind: if it is behind by a whole token lifetime (`token_ttl`), its tokens have already expired and every login with one fails.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_token_minted_ahead_total[15m]) > 0
 ```
 
@@ -384,7 +384,7 @@ increase(port49_token_minted_ahead_total[15m]) > 0
 
 A device key file that port49d uses was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back. To change a key, add a new file and a new key version in the policy.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_key_secret_files_changed > 0
 ```
 
@@ -396,7 +396,7 @@ port49_key_secret_files_changed > 0
 
 A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1
 ```
 
@@ -408,7 +408,7 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 
 The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with `port49-broker rotate-issuer`. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (port49_issuing_ca_not_after_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_not_after_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1
 ```
 
@@ -420,7 +420,7 @@ The certificate authority (CA) that port49 uses for sign-in certificates expires
 
 An old device key stops working within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (port49_key_version_devices > 0) and on(key_ref, version) (port49_key_retirement_seconds < 7 * 86400)
 ```
 
@@ -432,7 +432,7 @@ An old device key stops working within 7 days, and some devices still use it. Af
 
 An old device key stops working within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one. If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (port49_key_version_devices > 0) and on(key_ref, version) (port49_key_retirement_seconds < 86400)
 ```
 
@@ -444,7 +444,7 @@ An old device key stops working within a day, or already has, and some devices s
 
 port49 refused an admin command because its security-key check failed. Someone may be using a stolen login. It can also be harmless, such as a prompt that expired or a command sent with a bearer token. Find the `admin_touch` record in the decision log: it names the person, and `admin.why` gives the reason. Ask them about it. If it was not them, run `port49 revoke` for that person.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_admin_touch_total{outcome="refused"}[10m]) > 0
 ```
 
@@ -456,7 +456,7 @@ increase(port49_admin_touch_total{outcome="refused"}[10m]) > 0
 
 Some users have permissions that port49 cannot translate exactly for one of your device platforms. On those devices they can run only the commands port49 could translate, and every other command is denied. Run `port49 policy test` to see who is affected, then change their rules.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_policy_fail_closed_compositions > 0
 ```
 
@@ -468,7 +468,7 @@ port49_policy_fail_closed_compositions > 0
 
 port49 rejected the policy file on disk, or the file keeps changing, so your latest policy edit is not in force. A running process keeps the previous policy. Do not restart a broker until it is fixed: it may issue no tokens, or may load the rejected policy. A restarted port49d keeps the previous policy if the file is still the one it rejected. It does not start if it cannot read the file. The log says what is wrong. Fix the file, and check it with `port49 policy test`.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_policy_file_refused == 1
 ```
 
@@ -480,7 +480,7 @@ port49_policy_file_refused == 1
 
 A policy change, or the end of a temporary grant, has not reached every open session. Until it does, someone may keep access they should have lost. port49 tries again every 30 seconds. If this continues, check the store with `port49-broker store-status` and look for policy refresh in the log. To end someone's access now, use `port49 revoke`.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_policy_refresh_pending == 1
 ```
 
@@ -492,7 +492,7 @@ port49_policy_refresh_pending == 1
 
 This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (`policy.file`) and every broker (`broker.policy_file`). Each one loads the new file without a restart.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_policy_bundle_matches_runner == 0
 ```
 
@@ -504,7 +504,7 @@ port49_policy_bundle_matches_runner == 0
 
 A broker has been refusing to issue tokens for over a minute, so people who reach it cannot get a new one. Either the store is not answering it, no broker has approved the policy it uses, or it is clearing old tokens after a store restore. Run `port49-broker store-status` on that broker, then read its log for the reason.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_broker_mint_gate_closed == 1
 ```
 
@@ -516,7 +516,7 @@ port49_broker_mint_gate_closed == 1
 
 Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends them no privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_devices_generic_platform > 0
 ```
 
@@ -528,7 +528,7 @@ port49_devices_generic_platform > 0
 
 port49 could not bring one or more open sessions up to date with the current policy. It either ended the session, so that person has to log in again, or left it as it was and will try again. The log names the person and the cause, and the device where it is known. If the log mentions an encryption key that is not held, first compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_context_refreshes_total{outcome="failed"}[10m]) > 0
 ```
 
@@ -540,7 +540,7 @@ increase(port49_context_refreshes_total{outcome="failed"}[10m]) > 0
 
 Several per-login MFA checks failed in the last 10 minutes. Someone may be trying another person's security key or sign-in, or one person may be having trouble with theirs. Find the `per_login_mfa` records in the decision log and ask the people they name. If it was not them, run `port49 revoke` for that person.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_per_login_mfa_total{outcome="refused"}[10m]) > 2
 ```
 
@@ -552,7 +552,7 @@ increase(port49_per_login_mfa_total{outcome="refused"}[10m]) > 2
 
 A port49d or broker cannot reach the directory store, the etcd that holds revocations. Someone revoked in another region may still have access here. On a broker, password sign-ins and `port49 revoke` fail. With a single etcd, port49 logins fail too. Run `port49d store-status` (`port49-broker store-status` on a broker) and restore the connection. Do not restart port49: it may then not serve at all.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_directory_reachable == 0
 ```
 
@@ -564,7 +564,7 @@ port49_store_directory_reachable == 0
 
 A port49d or broker has not confirmed its copy of the directory store (the etcd that holds revocations) for over a minute. A recent revocation may not be in force here yet. Run `port49d store-status` (`port49-broker store-status` on a broker) to see how old the copy is and whether the store answers.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (time() - port49_store_directory_confirmed_timestamp_seconds > 60) and on(instance) port49_store_directory_confirmed_timestamp_seconds > 0
 ```
 
@@ -576,7 +576,7 @@ A port49d or broker has not confirmed its copy of the directory store (the etcd 
 
 People signed out at your identity provider, but port49 has not been able to tell the other regions for 5 minutes, so their sessions there may still be open. port49 sends the sign-outs when the directory store answers. Run `port49-broker store-status` and restore the connection. To end someone's access before then, run `port49 revoke` from a region that reaches the directory store.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_logouts_pending > 0
 ```
 
@@ -588,7 +588,7 @@ port49_store_logouts_pending > 0
 
 A port49d or broker has stopped receiving new revocations from the store, so someone revoked elsewhere may still have access here. Run `port49d store-status` (`port49-broker store-status` on a broker) to see whether the store answers, and restore the connection. port49 reconnects by itself.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_feed_up{feed="marks"} == 0
 ```
 
@@ -600,7 +600,7 @@ port49_store_feed_up{feed="marks"} == 0
 
 A port49d or broker has stopped receiving one kind of update from the store (see the feed label). Without `contexts`, port49d can close its listeners, and devices try their next TACACS+ server, then their local accounts. Without `pins` or `logouts`, a broker misses directory resets or sign-outs from other regions. Run `port49d store-status` (`port49-broker store-status` on a broker) and restore the connection.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_feed_up{feed!="marks"} == 0
 ```
 
@@ -612,7 +612,7 @@ port49_store_feed_up{feed!="marks"} == 0
 
 port49 keeps two connections for {{ $labels.feed }} updates so that it can lose one etcd member, but both now go to the same member. If that member stops answering, those updates stall. Check that the other etcd members are running and that this host can reach them.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_feed_legs_colocated == 1
 ```
 
@@ -624,7 +624,7 @@ port49_store_feed_legs_colocated == 1
 
 port49 has paused one kind of request to the store because those requests kept failing (see the pool label). On port49d, token or context means logins or commands fail and it closes its listeners; bulk does not affect logins. On a broker, new tokens, refreshes, revocations or password sign-ins fail. Run `port49d store-status` (`port49-broker store-status` on a broker) and fix the store. port49 tries again by itself.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_circuit_open == 1
 ```
 
@@ -636,7 +636,7 @@ port49_store_circuit_open == 1
 
 port49 found open sessions whose lookup records in the store were missing or altered, and repaired or ended them. Until then, a revocation could have missed those sessions. port49 does not do this to its own records, so something else changed the store. The log names each session. Check who and what can write to port49's etcd.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_contexts_reindexed_total[10m]) > 0
 ```
 
@@ -648,7 +648,7 @@ increase(port49_contexts_reindexed_total[10m]) > 0
 
 port49 found an open session in the store that it could not repair or check, and will try again. A common cause is an encryption key port49 does not have: that session is refused, but not ended. The log names the device and the user. Check that `encryption.current` and `encryption.previous` hold the keys the store was written with (check `PORT49_ENC_V1` if a key comes from there).
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_contexts_reindex_failures_total[10m]) > 0
 ```
 
@@ -660,7 +660,7 @@ increase(port49_contexts_reindex_failures_total[10m]) > 0
 
 etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 ```
 
@@ -672,7 +672,7 @@ increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 
 No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.staleness_ceiling`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`).
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (sum(port49_store_keyspace_held) == 0) or (count(last_over_time(port49_store_keyspace_held[1d])) unless count(port49_store_keyspace_held))
 ```
 
@@ -684,7 +684,7 @@ No port49-broker is doing the store's background work. Policy and directory chan
 
 The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Renew it, then restart that process, one replica at a time.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
@@ -696,7 +696,7 @@ port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
 
 This port49 process does not hold the encryption key its store was last written with, or could not tell at its start which key that was. It refuses sessions saved under a missing key. None is deleted. Its log names the store's key, if it can tell, and its own. First compare `encryption.current` on every port49 process, because this process may be the one with the wrong key. If one process has a wrong key, correct it there (or in `PORT49_ENC_V1`, if the key comes from there). If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_crypt_store_key_unknown == 1
 ```
 
@@ -708,7 +708,7 @@ port49_crypt_store_key_unknown == 1
 
 This port49 process could not decrypt the saved record of an open session, so port49d refuses that session's commands, and a broker cannot bring the session up to date. Its log gives the cause. If the line says this process does not hold the key, compare `encryption.current` on every port49 process: correct a wrong key where it is set, and if a rotation is under way or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
 ```
 
@@ -720,7 +720,7 @@ increase(port49_crypt_open_failures_total{record="context"}[10m]) > 0
 
 port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. An encryption key was removed while its tokens were in use, or one process has a wrong key, or the record was changed outside port49. If this repeats, compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If an old key was removed too early, set it as `encryption.previous` again on every process. Restart each process you change, one replica at a time.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0
 ```
 
@@ -732,7 +732,7 @@ increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0
 
 port49 cannot decrypt its record of which directory entry belongs to one or more people or workloads. They cannot sign in, get tokens or refresh a session. The broker's log names them and says which fix applies. Either set the missing key as `encryption.previous` and restart the broker, or confirm who the person is and run `port49 directory forget` for them.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held == 1
 ```
 
@@ -744,7 +744,7 @@ port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held
 
 port49 fell so far behind on updates from the store that it had to read everything again (the feed label says which kind). Updates such as revocations may have reached it late. Once is harmless. If it repeats, check the load on this host and etcd, the network between them, and how often etcd is compacted.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_store_feed_rescans_total[10m]) > 0
 ```
 
@@ -756,7 +756,7 @@ increase(port49_store_feed_rescans_total[10m]) > 0
 
 The broker cannot save its latest list of session versions to the store. No login is refused for this. port49 uses the list to reject an old copy of a session that is put back into the store. Until the list is saved, a restarted port49 could accept one. Run `port49-broker store-status` and fix the store before you restart port49.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_ledger_pending > 0
 ```
 
@@ -768,7 +768,7 @@ port49_ledger_pending > 0
 
 The broker has stopped seeing session changes made by other port49 processes, so the list of session versions it saves is out of date. port49 uses the list to reject an old copy of a session that is put back into the store, and a restarted port49 could accept one. Run `port49-broker store-status` and fix the store before you restart port49.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_ledger_behind == 1
 ```
 
@@ -780,7 +780,7 @@ port49_ledger_behind == 1
 
 port49d has closed its TACACS+ listeners because its session store, or the updates from it, stopped answering. Devices try their next TACACS+ server, then their local accounts. Run `port49d store-status` and bring etcd back. port49d opens its listeners again by itself, so a restart does not help.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_health_failures >= 5
 ```
 
@@ -792,7 +792,7 @@ port49_store_health_failures >= 5
 
 etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: make room, then disarm (https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_writable == 0
 ```
 
@@ -804,7 +804,7 @@ port49_store_writable == 0
 
 port49d's etcd role is refused a read that only some logins and commands need. port49d keeps its listeners open. A login repeated with the same token gets ERROR, which fails every login after the first of a job on a certificate, and commands fail in sessions whose policy port49d has not loaded yet. port49d will not start again until this is fixed. port49d's stderr names the etcdctl command; `port49d store-roles` prints every grant.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_store_grants_missing > 0
 ```
 
@@ -816,7 +816,7 @@ port49_store_grants_missing > 0
 
 Many of port49d's checks of its session store are failing. After 5 failures in a row (`etcd.health.close_after`) port49d closes its listeners, and devices try their next TACACS+ server, then their local accounts. Run `port49d store-status`, then check etcd's members, disks and network. Defragmenting an etcd member can also cause this while it runs.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_store_health_checks_total{outcome="fail"}[10m]) > 60
 ```
 
@@ -828,7 +828,7 @@ increase(port49_store_health_checks_total{outcome="fail"}[10m]) > 60
 
 port49d allowed or denied commands from its saved copy of open sessions because the session store did not answer. Someone whose session was just ended may still be able to run commands, until the store answers or port49d closes its listeners. Run `port49d store-status` and bring etcd back.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_context_cache_lookups_total{outcome="stale"}[5m]) > 0
 ```
 
@@ -840,7 +840,7 @@ increase(port49_context_cache_lookups_total{outcome="stale"}[5m]) > 0
 
 port49d is refusing TLS connections from one or more devices, so port49 logins on them fail. The outcome label says why, for example certificate_expired, unknown_ca or identity_mismatch. Find the `tls_refused` records in the decision log to see which devices. If every device fails with handshake_failed, check port49d's own certificate first.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 sum by (outcome) (rate(port49_tls_handshakes_total{outcome!~"ok|resumed"}[5m])) > 0
 ```
 
@@ -852,7 +852,7 @@ sum by (outcome) (rate(port49_tls_handshakes_total{outcome!~"ok|resumed"}[5m])) 
 
 A device's TLS certificate has less than a third of its lifetime left and has not been renewed. If it expires, port49 logins on that device fail. port49d's log names the device: fix its certificate renewal. This alert can take up to a day to clear after the device renews.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_tls_device_certificate_lifetime_left_ratio < 0.33
 ```
 
@@ -864,7 +864,7 @@ port49_tls_device_certificate_lifetime_left_ratio < 0.33
 
 port49d's own TLS certificate has less than a third of its lifetime left and has not been renewed. If it expires, devices that use TLS cannot connect to port49d. Replace the files named in `tls_listener.cert_file` and `tls_listener.key_file`. port49d loads them within a minute (`tls_listener.reload_interval`), without a restart.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_tls_server_certificate_lifetime_left_ratio < 0.33
 ```
 
@@ -876,7 +876,7 @@ port49_tls_server_certificate_lifetime_left_ratio < 0.33
 
 port49d's own TLS certificate has expired, so devices that use TLS fail to connect to this port49d. They try their next TACACS+ server, then their local accounts. Replace the files named in `tls_listener.cert_file` and `tls_listener.key_file`. port49d loads them within a minute (`tls_listener.reload_interval`), without a restart.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_tls_server_certificate_lifetime_left_ratio < 0
 ```
 
@@ -888,7 +888,7 @@ port49_tls_server_certificate_lifetime_left_ratio < 0
 
 port49d could not check whether a device's certificate has been revoked. By default it refuses that device. With `on_unavailable: allow` it lets the device in unchecked. Check that port49d can reach the CRL or OCSP server named in `tls_listener.certificate_status`. Its log says which check failed.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_cert_status_unavailable_total{component="tls_listener"}[10m]) > 0
 ```
 
@@ -900,7 +900,7 @@ increase(port49_cert_status_unavailable_total{component="tls_listener"}[10m]) > 
 
 A certificate revocation list (CRL) that port49d uses for device certificates expires within an hour, or has already expired (the crl label says which). Once it expires, port49d cannot use it to check certificates, and by default it refuses devices it cannot check. Make sure the CA has published a new list and that port49d can download or read it.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 time() - port49_crl_next_update_timestamp_seconds{component="tls_listener"} > -3600
 ```
 
@@ -912,7 +912,7 @@ time() - port49_crl_next_update_timestamp_seconds{component="tls_listener"} > -3
 
 An inventory change moved a device between TLS and plain TCP. port49d now accepts that device only the new way, so its logins fail until the device matches. A move to TCP also takes away TLS protection. Find the `inventory_change` record with kind transport_changed in the decision log: it names the device. If it says `tls_unconfirmed` or `invalid`, port49d refuses the device until its transport in your source of truth says tls or tcp. If the change was a mistake, undo it in your source of truth, or in port49-inventory.yaml if that is what changed.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0
 ```
 
@@ -924,7 +924,7 @@ increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0
 
 The broker has not fetched an identity provider's signing keys for over 12 hours, or has none at all since it started (the issuer label says which provider). Sign-ins through that provider are refused once the keys are 24 hours old (`jwks_max_age`), or already if there are none. Check that the broker can reach the provider. Its log gives the error.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 time() - port49_oidc_keys_last_success_timestamp_seconds > 12 * 3600
 ```
 
@@ -936,7 +936,7 @@ time() - port49_oidc_keys_last_success_timestamp_seconds > 12 * 3600
 
 Someone signed out at your identity provider, but port49 could not finish ending their sessions because its store did not answer. Those sessions may still be open. Fix the store first (`port49-broker store-status`). The provider may try again by itself. If it does not, the broker's log gives the exact commands to end the sessions by hand.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_oidc_logouts_total{outcome=~"store_error|partial"}[10m]) > 0
 ```
 
@@ -948,7 +948,7 @@ increase(port49_oidc_logouts_total{outcome=~"store_error|partial"}[10m]) > 0
 
 The broker is refusing sign-ins because it has no usable signing keys for an identity provider (the issuer label says which). People and workloads that sign in through it cannot get new device tokens. Check that the broker can reach the provider. The broker recovers by itself once it fetches the keys.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
 ```
 
@@ -960,7 +960,7 @@ increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
 
 A workload (a script or service) is using a certificate with less than a quarter of its lifetime left, so its renewal may be broken. Once the certificate expires, the workload cannot get device tokens with it. The broker's log names the workload. Fix its certificate renewal.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0
 ```
 
@@ -972,7 +972,7 @@ sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0
 
 port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). Some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Stopping port49d lets devices use local accounts, but first check that you have a working local login.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_redemption_restore_unjudged == 1
 ```
 
@@ -984,7 +984,7 @@ port49_redemption_restore_unjudged == 1
 
 port49d found that its session store was restored from a backup, or could not rule that out. Tokens issued before then are refused, and people need a new one (`port49 token`). Revocations made after the backup may be lost, so someone you revoked may have access again. Follow Restoring etcd from a snapshot in the backup and restore guide, and check the revocations first.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (port49_store_restore_detected_timestamp_seconds > 0) and (time() - port49_store_restore_detected_timestamp_seconds < 86400)
 ```
 
@@ -996,7 +996,7 @@ port49d found that its session store was restored from a backup, or could not ru
 
 port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`).
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300)
 ```
 
@@ -1008,7 +1008,7 @@ port49 has not managed to check everyone with an open session against the direct
 
 port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600)
 ```
 
@@ -1020,7 +1020,7 @@ port49 has not managed to check everyone with an open session against the direct
 
 port49 could not tell which directory entry belongs to a person or workload, usually because two entries hold the same value, so it refused them. This can be a mistake, or someone trying to pass as another person. Look for identity_ambiguous in the decision log, then correct the duplicate in the directory.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 ```
 
@@ -1032,7 +1032,7 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 port49 has stopped using a directory server because it kept failing (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`). Check that server, the network to it, and port49's account on it. port49 uses it again once it answers.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_directory_server_up == 0
 ```
 
@@ -1044,7 +1044,7 @@ port49_directory_server_up == 0
 
 Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_directory_group_names_ambiguous > 0
 ```
 
@@ -1056,7 +1056,7 @@ port49_directory_group_names_ambiguous > 0
 
 A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_directory_enrollment_store_ok == 0 or (port49_directory_password_configured == 1 unless on(instance) port49_directory_enrollment_store_ok)
 ```
 
@@ -1068,7 +1068,7 @@ port49_directory_enrollment_store_ok == 0 or (port49_directory_password_configur
 
 port49 is blocking password sign-ins for a person or an address after too many failed attempts. Someone may be guessing passwords, or a script may have an old one. Look for sign_in_throttled in the decision log. The block ends by itself. If a real person is locked out, an admin can clear it with `port49 directory unlock`. That does not clear a blocked address.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_sign_ins_total{outcome="throttled"}[10m]) > 0
 ```
 
@@ -1080,7 +1080,7 @@ increase(port49_sign_ins_total{outcome="throttled"}[10m]) > 0
 
 A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_sign_ins_total{outcome="enrollment_store_lost"}[10m]) > 0
 ```
 
@@ -1092,7 +1092,7 @@ increase(port49_sign_ins_total{outcome="enrollment_store_lost"}[10m]) > 0
 
 port49d could not keep an accounting record (the stage label says where). With offer_refused, the device was told and may send it again: check free space and permissions on `accounting.spool_path`. With drain_unparseable or drain_set_aside, the device was told it was saved, but it is missing from the decision log. Keep any file ending in .unencodable beside the spool.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_accounting_spool_drops_total[10m]) > 0
 ```
 
@@ -1104,7 +1104,7 @@ increase(port49_accounting_spool_drops_total[10m]) > 0
 
 The disk port49d saves accounting records on is too slow. Devices wait until each record is saved, so accounting on them can be slow or fail. Check what else is using that disk. If nothing is, move `accounting.spool_path` to a disk that keeps 99% of its syncs (fsync) under 10 ms.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) > 0.010
 ```
 
@@ -1116,7 +1116,7 @@ histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) 
 
 port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_decision_log_write_failures_total[10m]) > 0
 ```
 
@@ -1128,7 +1128,7 @@ increase(port49_decision_log_write_failures_total[10m]) > 0
 
 A device reported a session that port49 never saw start, under the username of someone who has a port49 session on that device. It can be a local account with the same name or a console login. Expect it if people used local accounts during an outage. Find the records with attribution foreign in the decision log, then ask that person and check the local accounts on that device.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 ```
 
@@ -1140,7 +1140,7 @@ increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 
 The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new, changed or removed devices may not be picked up. The inventory service's log names what failed.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_sync_failing == 1
 ```
 
@@ -1152,7 +1152,7 @@ port49_inventory_sync_failing == 1
 
 The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_sync_refused == 1
 ```
 
@@ -1164,7 +1164,7 @@ port49_inventory_sync_refused == 1
 
 The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_devices_held > 0
 ```
 
@@ -1176,7 +1176,7 @@ port49_inventory_devices_held > 0
 
 The latest device data gives the address of one device to another, and port49 holds that change back. port49 still treats whoever connects from that address as the old device. If the two share a TACACS+ key, people who may log in to the old device get into the other one with the same rights. The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_held_addresses_claimed > 0
 ```
 
@@ -1188,7 +1188,7 @@ port49_inventory_held_addresses_claimed > 0
 
 While this lasts, port49 gets no change from your source of truth, so a stolen device that you remove there stays in port49. A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet. Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_bundle_refused == 1
 ```
 
@@ -1200,7 +1200,7 @@ port49_inventory_bundle_refused == 1
 
 A port49d or broker (the job label says which) refused the inventory file on disk, or the file keeps changing. While this lasts, no change in the file applies, so a stolen device that you remove from it stays in port49. Logins go on with the last good inventory. Its log gives the reason. Fix the file. A restarted port49d keeps the last good inventory if the file is still the one it refused. If the file changed since, port49d loads it without comparing it, or does not start.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_file_refused == 1
 ```
 
@@ -1212,7 +1212,7 @@ port49_inventory_file_refused == 1
 
 Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_connection_changes_unconfirmed > 0
 ```
 
@@ -1224,7 +1224,7 @@ port49_connection_changes_unconfirmed > 0
 
 port49d started with a policy or inventory file that it had refused before, because it could not use its saved copy of the previous one. The refused change is now in force, so some devices or people may have lost access. The log names the file, why port49d refused it and why the copy could not be used. Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_start_took_refused_file == 1
 ```
 
@@ -1236,7 +1236,7 @@ port49_start_took_refused_file == 1
 
 port49d or a broker (the job label says which) started with an inventory from the inventory service and could not compare it with the one from its last run. If devices are missing in it, logins on them fail. If some have a wrong address, `port49 ssh` connects to the wrong device. The log says why it could not compare. Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_start_took_unchecked_inventory == 1
 ```
 
@@ -1248,7 +1248,7 @@ port49_start_took_unchecked_inventory == 1
 
 The inventory service's own certificate expires within 30 days, or has already expired. The listener label says whose: api is the one port49d and port49-broker connect to, webhook the one NetBox or Nautobot sends to. Once the api certificate expires, port49d and port49-broker get no new inventory, so a device that you remove stays in port49. Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
@@ -1260,7 +1260,7 @@ port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
 
 The spare copy of the inventory (`mirror_dir`) is out of date, or the inventory service cannot read or write it. Logins are not affected. If the inventory service is down when a new port49d starts, that port49d could start with an old device list, or none. Check that `mirror_dir` is mounted, writable and has free space.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_mirror_behind == 1
 ```
 
@@ -1272,7 +1272,7 @@ port49_inventory_mirror_behind == 1
 
 A port49d or broker (the job label says which) cannot save the current inventory to its own disk. Logins are not affected now. If it restarts while the inventory service is down, it starts with an older device list or waits without serving. Check free space and permissions on `inventory.service.state_dir` before you restart it.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_persist_failed == 1
 ```
 
@@ -1284,7 +1284,7 @@ port49_inventory_persist_failed == 1
 
 A port49d or broker (the job label says which) has not confirmed its device list for over a day, or has none yet. With an old list, logins continue without recent device changes. With none (the value is NaN), port49d serves no devices and a broker issues no tokens. Check that the inventory service is running and that this host can reach it. The log says what it is waiting for.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_snapshot_age_seconds > 86400 or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds
 ```
 
@@ -1296,7 +1296,7 @@ port49_inventory_snapshot_age_seconds > 86400 or port49_inventory_snapshot_age_s
 
 The inventory service has a different policy file from a port49d or broker (the job label says which). Each process uses its own policy, never the service's. But the service checked the device list against its different policy, so it may have missed a problem. Put the same policy file on all of them.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_policy_mismatch == 1
 ```
 
@@ -1308,7 +1308,7 @@ port49_inventory_policy_mismatch == 1
 
 An inventory change may have given someone more access to a device that port49 already knew. The device got another key, platform or address, was newly accepted, joined a scope that gives access, or joined or left a scope marked `security_log`. A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
@@ -1320,7 +1320,7 @@ increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|
 
 An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The `inventory_change` record with kind address_moved in the decision log names both. Undo the change if nobody meant it.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)
 ```
 
@@ -1332,7 +1332,7 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 
 The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 port49_inventory_devices_hidden > 0
 ```
 
@@ -1344,7 +1344,7 @@ port49_inventory_devices_hidden > 0
 
 A device that port49 served has lost its address in the source of truth, or the inventory service had to leave it out, for example because it has no platform. Logins through port49 fail on that device. The inventory service's log names it and gives the reason. If nobody meant the change, correct the device in the source of truth, and the next sync brings it back.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
@@ -1356,7 +1356,7 @@ increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventor
 
 An etcd member has no leader: it lost contact with the others, or too many members are down. If most still work, port49 uses them, with pauses of up to 12 seconds. If not, that store has stopped. If it is the session store, devices try their next TACACS+ server, then their local accounts. Check which members are running and can reach each other, and bring back a majority. Do not restart them all at once.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 etcd_server_has_leader == 0
 ```
 
@@ -1368,7 +1368,7 @@ etcd_server_has_leader == 0
 
 An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8
 ```
 
@@ -1380,7 +1380,7 @@ etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8
 
 etcd's disk is too slow, so port49's requests to the store can time out, and logins can be slow or fail. Check what else is using that disk. If nothing is, move etcd, one member at a time, to a disk that keeps 99% of its syncs (fsync) under 10 ms, such as a datacenter NVMe drive or a cloud SSD volume.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m])) > 0.010 or histogram_quantile(0.99, rate(etcd_disk_backend_commit_duration_seconds_bucket[5m])) > 0.025
 ```
 
@@ -1392,7 +1392,7 @@ histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m])) 
 
 etcd changed its leader more than 3 times in the last hour. Each change briefly holds up port49's requests to the store. The usual causes are an unstable network between the members or a slow disk. Check both, and check whether someone was restarting etcd members.
 
-```promql
+```promql title="expr in port49.rules.yaml"
 increase(etcd_server_leader_changes_seen_total[1h]) > 3
 ```
 

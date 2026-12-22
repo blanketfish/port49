@@ -80,7 +80,7 @@ func AlertsPage(as []Alert, readme []byte) (string, error) {
 		if forDur == "" {
 			forDur = "none"
 		}
-		fmt.Fprintf(&b, "\n### %s {#%s}\n\n**Severity:** %s. **For:** %s.\n\n%s\n\n```promql\n%s\n```\n\n"+
+		fmt.Fprintf(&b, "\n### %s {#%s}\n\n**Severity:** %s. **For:** %s.\n\n%s\n\n```promql title=\"expr in port49.rules.yaml\"\n%s\n```\n\n"+
 			"**Why this threshold:** %s\n",
 			a.Name, a.Name, a.Severity, forDur, strings.TrimSpace(a.Summary), strings.TrimSpace(a.Expr),
 			strings.TrimSpace(r.why))

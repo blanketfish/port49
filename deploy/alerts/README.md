@@ -337,7 +337,7 @@ the device that had the address. After 30 days without a device, an address coun
 Nothing tells you about any other new device that someone added without permission. The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
 ticket on each new device, add a rule of your own:
 
-```yaml
+```yaml title="A rule of your own, in your Prometheus rules file"
 - alert: inventory_device_added
   expr: >-
     increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
