@@ -471,14 +471,18 @@ func TestRetiredKeyIdentifiesButIsRefused(t *testing.T) {
 	log := &syncBuffer{}
 	addr, _, _ := startServer(t, log)
 	c := dial(t, addr, []byte("k1"))
-	c.send(t, wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP, Service: wire.AuthenServiceLogin, User: []byte("alice"), Data: []byte("p49_e2e")}.Encode(), 0)
+	body := wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP, Service: wire.AuthenServiceLogin, User: []byte("alice"), Data: []byte("p49_e2e")}.Encode()
+	c.send(t, wire.TypeAuthen, body, 0)
 	c.conn.SetReadDeadline(time.Now().Add(time.Second))
 	if _, err := c.conn.Read(make([]byte, 1)); err == nil {
 		t.Fatal("a retired key must get no reply")
 	}
-	if !log.contains(`"diagnosis":"matches_retired"`) || log.contains("p49_e2e") {
+	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"matches_retired"`) }) {
 		t.Fatalf("log: %s", log.String())
 	}
+	h := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 1, SessionID: c.sid, Length: uint32(len(body))}
+	requireHeaderOnly(t, log, wantRecord{diag: "matches_retired", typ: wire.TypeAuthen, seq: 1, sid: c.sid,
+		length: uint32(len(body)), keyRef: "prod_key", version: 1}, body, wire.Obfuscate(h, c.key, body))
 }
 
 func TestUnencryptedFlagIsRefusedBeforeBody(t *testing.T) {
@@ -1050,14 +1054,17 @@ func TestContinueWithoutSessionClosesTheConnection(t *testing.T) {
 	addr, _, _ := startServer(t, log)
 	c := dial(t, addr, []byte("k2"))
 	c.seq = 3 // a CONTINUE for a session this connection never started
-	c.send(t, wire.TypeAuthen, wire.AuthenContinue{UserMsg: []byte("alice")}.Encode(), 0)
+	cont := wire.AuthenContinue{UserMsg: []byte("p49_cont_secret")}.Encode()
+	c.send(t, wire.TypeAuthen, cont, 0)
 	c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	if _, err := c.conn.Read(make([]byte, 1)); err == nil {
 		t.Fatal("a CONTINUE with no live session must get no reply")
 	} else if errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("the connection must be closed, not left open: %v", err)
 	}
-	assertProtocolErrorRecorded(t, log)
+	hc := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 3, SessionID: c.sid, Length: uint32(len(cont))}
+	assertProtocolErrorRecorded(t, log, wantRecord{typ: wire.TypeAuthen, seq: 3, sid: c.sid, length: uint32(len(cont)),
+		keyRef: "prod_key", version: 2}, cont, wire.Obfuscate(hc, c.key, cont))
 }
 
 // assertProtocolErrorRecorded checks what an operator has to go on after a
@@ -1066,17 +1073,13 @@ func TestContinueWithoutSessionClosesTheConnection(t *testing.T) {
 // source; and the cleartext at that point may hold a credential, so the
 // record must carry header fields only (spec §10, "malformed after
 // validation").
-func assertProtocolErrorRecorded(t *testing.T, log *syncBuffer) {
+func assertProtocolErrorRecorded(t *testing.T, log *syncBuffer, w wantRecord, bodies ...[]byte) {
 	t.Helper()
 	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"malformed_after_validation"`) }) {
 		t.Fatalf("a protocol-error close must leave one record naming the source: %s", log.String())
 	}
-	if !log.contains(`"source":"127.0.0.1"`) {
-		t.Fatalf("the record must name the source: %s", log.String())
-	}
-	if log.contains("body_sha256") {
-		t.Fatalf("a protocol-error record must carry header fields only: %s", log.String())
-	}
+	w.diag = "malformed_after_validation"
+	requireHeaderOnly(t, log, w, bodies...)
 }
 
 // TestSeqNoWrapGetsNoReplyAndCloses uses an authorization request, not a
@@ -1089,9 +1092,10 @@ func TestSeqNoWrapGetsNoReplyAndCloses(t *testing.T) {
 	addr, _, m := startServer(t, log)
 	c := dial(t, addr, []byte("k2"))
 	c.seq = 255 // RFC 8907: seq_no 255 has no valid successor; the session must restart
-	c.send(t, wire.TypeAuthor, wire.AuthorRequest{AuthenMethod: wire.AuthenMethodTACACSPlus, PrivLvl: 15,
+	areq := wire.AuthorRequest{AuthenMethod: wire.AuthenMethodTACACSPlus, PrivLvl: 15,
 		AuthenType: wire.AuthenTypeASCII, Service: wire.AuthenServiceLogin, User: []byte("alice"), Port: []byte("vty0"),
-		Args: [][]byte{[]byte("service=shell"), []byte("cmd=")}}.Encode(), 0)
+		Args: [][]byte{[]byte("service=shell"), []byte("cmd=p49_cmd_secret")}}.Encode()
+	c.send(t, wire.TypeAuthor, areq, 0)
 	c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	if _, err := c.conn.Read(make([]byte, 1)); err == nil {
 		t.Fatal("a request with seq_no 255 must get no reply; the wrap guard is missing")
@@ -1101,7 +1105,9 @@ func TestSeqNoWrapGetsNoReplyAndCloses(t *testing.T) {
 	if !waitFor(t, func() bool { return testutil.ToFloat64(m.ConnectionEvents.WithLabelValues("malformed_backoff")) >= 1 }) {
 		t.Fatalf("malformed_backoff metric was not incremented for a seq_no wrap")
 	}
-	assertProtocolErrorRecorded(t, log)
+	ha := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthor, SeqNo: 255, SessionID: c.sid, Length: uint32(len(areq))}
+	assertProtocolErrorRecorded(t, log, wantRecord{typ: wire.TypeAuthor, seq: 255, sid: c.sid, length: uint32(len(areq)),
+		keyRef: "prod_key", version: 2}, areq, wire.Obfuscate(ha, c.key, areq))
 }
 
 // TestLiveSessionCapClosesTheConnection covers maxLiveSessions: the device
@@ -1115,10 +1121,11 @@ func TestLiveSessionCapClosesTheConnection(t *testing.T) {
 
 	// An ASCII START with no username is answered GETUSER and leaves the
 	// session live, which is exactly what fills the map.
+	startBody := wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypeASCII,
+		Service: wire.AuthenServiceLogin, Port: []byte("vty0_p49_cap")}.Encode()
 	start := func(sid uint32) {
 		c.sid, c.seq = sid, 1
-		c.send(t, wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypeASCII,
-			Service: wire.AuthenServiceLogin, Port: []byte("vty0")}.Encode(), wire.FlagSingleConnect)
+		c.send(t, wire.TypeAuthen, startBody, wire.FlagSingleConnect)
 	}
 	for i := 0; i < maxLiveSessions; i++ {
 		start(uint32(1000 + i))
@@ -1134,7 +1141,9 @@ func TestLiveSessionCapClosesTheConnection(t *testing.T) {
 	} else if errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Fatalf("the connection must be closed, not left open: %v", err)
 	}
-	assertProtocolErrorRecorded(t, log)
+	hs := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 1, Flags: wire.FlagSingleConnect, SessionID: c.sid, Length: uint32(len(startBody))}
+	assertProtocolErrorRecorded(t, log, wantRecord{typ: wire.TypeAuthen, seq: 1, sid: c.sid, length: uint32(len(startBody)),
+		keyRef: "prod_key", version: 2}, startBody, wire.Obfuscate(hs, c.key, startBody))
 }
 
 // gateStore parks the first GetContext until the test releases it, which puts
@@ -1942,6 +1951,9 @@ func TestAPacketPastItsDateIsClosedWithAReset(t *testing.T) {
 	if !waitFor(t, func() bool { return log.contains(`"diagnosis":"matches_retired"`) }) {
 		t.Fatalf("no matches_retired record: %s", log.String())
 	}
+	h := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 1, Flags: wire.FlagSingleConnect, SessionID: c.sid, Length: uint32(len(start))}
+	requireHeaderOnly(t, log, wantRecord{diag: "matches_retired", typ: wire.TypeAuthen, seq: 1, sid: c.sid,
+		length: uint32(len(start)), keyRef: "prod_key", version: 1}, start, wire.Obfuscate(h, c.key, start))
 	// The strike: the next connection from this source is refused at Accept,
 	// with a reset. On loopback that reset can reach the client before
 	// connect() returns, so the dial itself may fail with it: the same
@@ -2689,7 +2701,9 @@ func TestAuthorAndAcctRefuseASeqNoOtherThanOne(t *testing.T) {
 			if log.contains("authorize_") || log.contains(`"event":"account"`) {
 				t.Fatalf("no handler may run: %s", log.String())
 			}
-			assertProtocolErrorRecorded(t, log)
+			hb := wire.Header{MajorVersion: 0xc, Type: b.typ, SeqNo: 3, SessionID: c.sid, Length: uint32(len(b.body))}
+			assertProtocolErrorRecorded(t, log, wantRecord{typ: b.typ, seq: 3, sid: c.sid, length: uint32(len(b.body)),
+				keyRef: "prod_key", version: 2}, b.body, wire.Obfuscate(hb, c.key, b.body))
 		})
 	}
 }
