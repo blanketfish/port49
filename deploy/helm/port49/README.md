@@ -13,15 +13,19 @@ certificates and the choices you need. You need a cluster, `kubectl` and `helm`.
 
 The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/install/systemd/)
 and [containers](https://blanketfish.github.io/port49/latest/install/containers/) guides. Run every command on the machine where you run
-`kubectl` and `helm`, from the root of the repository, unless a step says otherwise. The examples use the namespace `port49` for the
-release and `port49-etcd` for etcd.
+`kubectl` and `helm`, from the root of the repository, unless a step says otherwise. The examples use the namespace `port49` and the release name `port49`, and `port49-etcd` for etcd. With another release name, replace `port49-` at the start of each name the chart makes, such as `port49-port49d-0`.
 
 ## 1. Get the software
 
 The chart pulls the image `ghcr.io/blanketfish/port49` at the chart's version. You need the chart from the repository and a
 namespace for it.
 
-1. Get a copy of the repository and open its root.
+1. Get a copy of the repository, check out the release you install, and open its root:
+
+    ```sh title="Where you run kubectl and helm"
+    git clone https://github.com/blanketfish/port49.git && cd port49
+    git checkout v<version>
+    ```
 2. Check that the release workflow built the image. This needs the `gh` CLI, logged in:
 
     ```sh title="Where you run kubectl and helm"
@@ -41,7 +45,7 @@ namespace for it.
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 does not create
-or run etcd. It needs its own cluster of three members, etcd 3.4.24, 3.5.8 or 3.6 or later. `examples/etcd/` is a three-member
+or run etcd. It needs its own cluster of three members. [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd) names the oldest version port49 accepts. `examples/etcd/` is a three-member
 example that the kind smoke runs. You can use it as it is, or point the chart at your own etcd.
 
 !!! info "etcd's disk"
@@ -55,7 +59,7 @@ example that the kind smoke runs. You can use it as it is, or point the chart at
     kubectl create namespace port49-etcd
     ```
 2. Make the Secret `etcd-tls` in that namespace. It holds `ca.crt`, and a server and peer certificate and key per member
-   as `etcd-N.crt` and `etcd-N.key`, with the name `etcd-N.etcd.port49-etcd.svc` in each certificate.
+   as `etcd-N.crt` and `etcd-N.key`, with the name `etcd-N.etcd.port49-etcd.svc` in each certificate. With the example etcd, the members are `etcd-0`, `etcd-1` and `etcd-2`, so N is 0, 1 and 2.
 3. Apply the example's Service and StatefulSet. The folder also holds `etcd-init-job.yaml`, which you apply in step 5, so name the
    two files:
 
@@ -244,9 +248,17 @@ etcd decides who may read and write what with roles. port49 needs two: one for t
 cannot lift a revocation. This step makes the commands that create them, and a Job runs them as etcd's root and turns on etcd
 authentication.
 
-1. Make local copies of both configs, from the `port49d.yaml` and `port49-broker.yaml` keys of the chart's two config ConfigMaps in
-   `helm template` output. Point the broker's etcd `cert_file` and `key_file` at `port49-etcd-broker`'s own `tls.crt` and `tls.key`,
-   because [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name.
+1. Make local copies of both configs, from what the chart would render. Give `helm template` the same `-f`, `--set` and `--set-file` flags as the install in step 6.
+   `yq` (version 4) picks each file out of its ConfigMap. We haven't run these commands:
+
+    ```sh title="Where you run kubectl and helm"
+    helm template port49 deploy/helm/port49 -n port49 --show-only templates/configmaps.yaml <the flags of step 6> > rendered.yaml
+    yq 'select(.metadata.name == "port49-port49d") | .data."port49d.yaml"' rendered.yaml > port49d.yaml
+    yq 'select(.metadata.name == "port49-broker") | .data."port49-broker.yaml"' rendered.yaml > port49-broker.yaml
+    ```
+
+    Then point each config's etcd `cert_file` and `key_file` at its own login's files in `~/port49-secrets`: `port49d.crt` and `port49d.key` for `port49d`, `broker-etcd.crt` and `broker-etcd.key` for the broker.
+    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name, and the rendered files name one path for both.
 2. Make the roles script and put it in a ConfigMap. If `store-roles` prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands):
 
     ```sh title="Where you run kubectl and helm"
@@ -298,13 +310,12 @@ With the example etcd, the endpoints are `https://etcd-0.etcd.port49-etcd.svc:23
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 get pods
-kubectl -n port49 port-forward <release>-port49d-0 9049:9049 &
+kubectl -n port49 port-forward port49-port49d-0 9049:9049 &
 curl -fsS 127.0.0.1:9049/readyz
-kubectl -n port49 logs <release>-port49d-0 | grep 'at or above the floor'
+kubectl -n port49 logs port49-port49d-0 | grep 'at or above the floor'
 ```
 
-**You should see:** every pod `Ready`, `/readyz` printing `serving`, and a log line that names every etcd member and the floor
-(3.4.24, 3.5.8 or 3.6). If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.
+**You should see:** every pod `Ready`, `/readyz` printing `serving`, and a log line that names every etcd member and says each is at or above the floor. If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.
 
 If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/).
 
@@ -681,7 +692,7 @@ kubectl -n port49 logs <pod> -c data-dir-owner
 Ask it why. The body says (`starting`, `waiting for the store`, `draining`). It does not name the store: `port49d store-status` does.
 
 ```sh title="Where you run kubectl and helm"
-kubectl -n port49 port-forward <release>-port49d-0 9049:9049 &
+kubectl -n port49 port-forward port49-port49d-0 9049:9049 &
 curl 127.0.0.1:9049/readyz
 ```
 <!-- --8<-- [end:troubleshoot] -->

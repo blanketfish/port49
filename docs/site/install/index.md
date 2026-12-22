@@ -39,14 +39,16 @@ The three guides have the same eight steps in the same order, so you can read on
 
 | Method | Servers |
 |---|---|
-| systemd | three hosts for etcd. Two hosts for `port49d` and the broker: they can share a host. One works, with the cost below. Each device must reach `port49d` on port 49. Each person must reach the broker on port 8443. Optional: a host for `port49-inventory`, which reads NetBox or Nautobot (it can be a `port49d` host). Put the `port49-server` package on it. |
-| Containers | one Docker host. It runs one `port49d`, the broker and a three-member etcd, so it has the cost below. |
+| systemd | three hosts for etcd, and two for `port49d` and the broker. They can share a host. Each device reaches `port49d` on port 49, each person the broker on port 8443. |
+| Containers | one Docker host. It runs one `port49d`, the broker and a three-member etcd. |
 | Helm | a cluster with room for the two StatefulSets and a three-member etcd. `port49d` runs two replicas behind one address. |
 
-**What one `port49d` costs.** While it is stopped or restarted, for an upgrade or a fault, devices can't log anyone in, and only
-[break-glass](device/index.md#break-glass) works. With two, a device that lists both goes on with the other. The device pages say which
-lines to leave out when you have one. We tested the device setup steps against one `port49d`. We haven't tested what each platform
-does while its only server restarts.
+Optional: a host for [`port49-inventory`](devices/netbox-nautobot.md), which reads NetBox or Nautobot. It may be a `port49d` host, and it needs
+the `port49-server` package.
+
+**What one `port49d` costs.** While it is stopped or restarted, devices can't log anyone in, and only
+[break-glass](device/index.md#break-glass) works. Two servers avoid that. The device pages say which lines to leave out when you have one. We
+haven't tested what each platform does while its only server restarts.
 
 Whatever the method, these must hold:
 
@@ -79,7 +81,7 @@ Optional certificates: one for the [TLS listener](tls.md) (port 300), and one fo
 [`port49-inventory`](devices/netbox-nautobot.md#2-put-the-files-in-place), issued by etcd's CA for server use only.
 
 ??? example "Make the etcd certificates with openssl"
-    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`. For the broker's TLS certificate, use the member's extension file with `extendedKeyUsage=serverAuth` and the name people type.
+    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`; with Helm's example etcd the members are `etcd-0`, `etcd-1` and `etcd-2`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`. For the broker's TLS certificate, use the member's extension file with `extendedKeyUsage=serverAuth` and the name people type.
 
     ```sh title="On your CA"
     umask 077

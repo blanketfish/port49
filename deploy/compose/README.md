@@ -67,7 +67,13 @@ and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides. Ru
 
 You build the images from the source you check out, so there is no downloaded file to verify.
 
-1. Get a copy of the repository and open `deploy/compose/`.
+1. Get a copy of the repository, check out the release you install, and open `deploy/compose/`:
+
+    ```sh title="On the port49d server"
+    git clone https://github.com/blanketfish/port49.git && cd port49
+    git checkout v<version>
+    cd deploy/compose
+    ```
 2. Build the images:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -105,14 +111,14 @@ Every secret is a file. No secret is in any container's environment, so `docker 
 | `etcd/port49-broker.pem` and `port49-broker-key.pem` | the broker's login to etcd | etcd's CA, common name `port49-broker` |
 | `etcd/root.pem` and `root-key.pem` | etcd's root login, used once to apply roles | etcd's CA, common name `root` |
 | `broker/broker.pem` and `broker-key.pem` | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
-| `broker/broker-ca.pem` | the CA that issued your people's certificates (the name is the file's; it is not the CA of the broker's own certificate). Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
+| `broker/broker-ca.pem` | the CA that issued your people's certificates (despite its name, this is your people's CA, not the CA of the broker's own certificate). Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
 | `keys/tacacs_v1` | the TACACS+ key: the shared secret that encrypts traffic between a device and `port49d`. You type it into each device. | `port49d key device`, below |
 | `secrets/encryption.key` and `secrets/broker-encryption.key` | the sealing key: 32 bytes that encrypt what port49 stores in etcd. Both files hold the same bytes. | `port49d key sealing`, below |
 
 `setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. A key is placed once and
 never replaced.
 
-1. Put the certificates and keys of the first six rows in place.
+1. Put the certificates and keys of the first six rows in place, and `broker/broker-ca.pem` if people sign in with certificates.
 2. Run these with the setup image. [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the two sealing keys, and [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the device key.
    `tacacs_v1` is the name the example policy's `secret_ref` points at. A group of devices can share one. Give each version a new name and never overwrite one in use:
 
@@ -254,7 +260,7 @@ shows up before a restart loop.
     ```
 
 **You should see:** `port49d` and `port49-broker` `healthy`, both `/readyz` calls answering `200` `serving`, and a `port49d` line that names all
-three etcd members and the floor (3.4.24, 3.5.8 or 3.6). `running` alone says only that the process started. If you chose OIDC or directory password, the broker's log also says its
+three etcd members and says each is at or above the floor. `running` alone says only that the process started. If you chose OIDC or directory password, the broker's log also says its
 issuing CA is missing. That is right until step 7.
 
 !!! warning "A published port may change the device's source address"
@@ -284,7 +290,7 @@ in. Do this if you added `issuance: {}` in step 4, as OIDC and directory passwor
     ```sh title="On the broker server, in the Compose folder"
     docker compose restart port49-broker
     ```
-3. A second broker on the same etcd must hold the same CA, or it refuses to start. Copy both files into its volume, then restart it:
+3. The stack has one broker, so skip this. If you add a second broker service on the same etcd, it must hold the same CA, or it refuses to start. Copy both files into its volume (here `port49_broker2-state`; use your own name), then start it:
 
     ```sh title="On the broker server, in the Compose folder"
     docker run --rm -v port49_broker-state:/a -v port49_broker2-state:/b alpine:3.22 sh -c \

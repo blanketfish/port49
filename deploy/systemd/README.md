@@ -22,20 +22,20 @@ and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides.
 
 ## 1. Get the software
 
-The package holds the programs, the three units and the users that run them. Do this on every `port49d` and broker server.
+The package holds the programs, the three units, the users that run them and the example files for etcd. Do this on every `port49d`, broker and etcd server. An etcd server uses only the example files: its port49 units stay off.
 
 1. Download the `.deb` or `.rpm` from the [GitHub release](https://github.com/blanketfish/port49/releases).
 2. Check that the release workflow built it. This needs the `gh` CLI, logged in.
 3. Install it.
 
-```sh title="On the port49d and broker servers"
+```sh title="On the port49d, broker and etcd servers"
 gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49
 sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm, with your rpm tool
 ```
 
 **You should see:** `Verification succeeded`. To check the install, run this on the same servers:
 
-```sh title="On the port49d and broker servers"
+```sh title="On the port49d, broker and etcd servers"
 systemctl list-unit-files 'port49*'
 id port49d && id port49-broker && id port49-inventory
 ```
@@ -45,7 +45,7 @@ id port49d && id port49-broker && id port49-inventory
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 needs its
-own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd`. Download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases). The archive also holds `etcdctl`, which step 5 needs. Do all of this on each etcd server.
+own etcd cluster of three members, with the binary at `/usr/local/bin/etcd`. [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd) names the oldest version port49 accepts. The example files here are for etcd 3.6.15 or later, so download that from [etcd's releases](https://github.com/etcd-io/etcd/releases). The archive also holds `etcdctl`, which step 5 needs. Do all of this on each etcd server.
 
 !!! info "etcd's disk"
     etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
@@ -72,14 +72,16 @@ The example files are in `/usr/share/doc/port49-server/examples/systemd/` (`depl
     ```
 3. Edit the member file for your host names. The examples turn on TLS, client-certificate login, compaction every 10 minutes
    and an 8 GiB size limit.
-4. Put this member's certificates in `/etc/etcd/pki/`: `ca.pem`, `etcd-1.pem` and `etcd-1-key.pem`.
+4. Put this member's certificates in `/etc/etcd/pki/`: etcd's CA as `ca.pem` (the openssl example in
+   [Before you start](https://blanketfish.github.io/port49/latest/install/#the-certificates) calls it `etcd-ca.pem`, so rename it), `etcd-1.pem` and `etcd-1-key.pem`. etcd runs as the user `etcd`,
+   so give the key `etcd:etcd` and mode 0400, and the certificates mode 0644.
 5. Start the member:
 
     ```sh title="On an etcd server"
     sudo systemctl enable --now etcd@etcd-1       # etcd-2, etcd-3 on the others
     ```
 
-To check, run this on an etcd server, with etcd's `root` client certificate. You use these `ETCDCTL_*` variables again in step 5:
+To check, put etcd's `root` client certificate and key on one etcd server, in a folder only root can read, and run this there as root. Step 5 uses the same `ETCDCTL_*` variables again, and so does the snapshot timer in [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/):
 
 ```sh title="On an etcd server"
 export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
@@ -113,7 +115,8 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
     sudo port49d key sealing
     ```
 2. On every other `port49d` and broker server, copy one of the two files over a private channel and import it. A second
-   `key sealing` would make a different key, and the hosts could not open each other's records:
+   `key sealing` would make a different key, and the hosts could not open each other's records. The command writes both files
+   on every host, and a broker-only host uses only `broker-encryption.key`:
 
     ```sh title="On the port49d server"
     sudo cat /etc/port49/secrets/encryption.key | ssh host 'umask 077; cat > encryption.key'   # on the first host
@@ -128,6 +131,13 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
 
     The command creates `/etc/port49/keys/example-v1` and prints its path, never the key. To rotate, make a new file with a new name, such as `example-v2`, and add a policy line for
     it. Never overwrite a file that is in use. The command refuses a name that exists.
+
+    With more than one `port49d` host, every one needs the same file under the same name, owned by `root:port49d` with mode 0440. The broker doesn't use it. Copy it from the first host over a private channel:
+
+    ```sh title="On the port49d server"
+    sudo cat /etc/port49/keys/example-v1 | ssh host 'umask 077; cat > example-v1'     # on the first host
+    ssh -t host 'sudo install -o root -g port49d -m 0440 example-v1 /etc/port49/keys/example-v1 && shred -u example-v1'
+    ```
 4. Read the key that you type into each device. Every device in the group gets the same one:
 
     ```sh title="On the port49d server"
@@ -217,8 +227,8 @@ To check, run [`check-config`](https://blanketfish.github.io/port49/latest/refer
 
 ## 5. Give port49 its etcd roles
 
-etcd decides who may read and write what with roles. port49 needs two. This step makes the commands that create them, and you
-run them as etcd's root.
+etcd decides who may read and write what with roles. port49 needs two. You make the commands that create them on a port49d server,
+and run them as etcd's root on an etcd server.
 
 - The broker's role can read and write every port49 key.
 - The daemon's role can write only what a login needs. It can read the revocation marks but not write them, so a stolen
@@ -230,9 +240,14 @@ run them as etcd's root.
     ```sh title="On the port49d server"
     port49d store-roles --config /etc/port49/port49d.yaml --broker-config /etc/port49/port49-broker.yaml > roles.sh
     ```
-2. Read `roles.sh`, then run it once per etcd cluster, on a server that has `etcdctl` and reaches etcd, as etcd's root, with the `ETCDCTL_*` variables of step 2 set. A directory with its own session store prints two sections, one for each cluster:
+2. Read `roles.sh`. The port49d server has no `etcdctl` and no etcd root certificate, so copy the file to an etcd server:
 
     ```sh title="On the port49d server"
+    scp roles.sh <etcd-server>:
+    ```
+3. Run it once per etcd cluster, on an etcd server, as etcd's root, with the `ETCDCTL_*` variables of step 2 set. A directory with its own session store prints two sections, one for each cluster:
+
+    ```sh title="On an etcd server"
     sh roles.sh
     ```
 
@@ -271,7 +286,7 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     journalctl -u port49d -b | grep 'at or above the floor'
     ```
 
-**You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
+**You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and says each is at or above the floor.
 If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.
 
 If a unit does not start, see [Fix: port49 won't start on systemd](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/).
@@ -286,10 +301,12 @@ in. Do this if you added `issuance: {}` in step 4, as OIDC and directory passwor
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-issuer
     ```
-2. Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy `issuing-ca.pem` and `issuing-ca.key` from `/var/lib/port49-broker/` to each other broker server over a private channel. Then, on that server, put them in place:
+2. Every other broker on the same etcd must hold the same CA, or it refuses to start. The folder is private to the broker, so read it as root, copy `issuing-ca.pem` and `issuing-ca.key` over a private channel, and put them in place on each other broker server:
 
     ```sh title="On the broker server"
-    install -o port49-broker -g port49-broker -m 0600 issuing-ca.pem issuing-ca.key /var/lib/port49-broker/
+    sudo cat /var/lib/port49-broker/issuing-ca.pem | ssh host 'umask 077; cat > issuing-ca.pem'     # on the first broker
+    sudo cat /var/lib/port49-broker/issuing-ca.key | ssh host 'umask 077; cat > issuing-ca.key'
+    ssh -t host 'sudo install -o port49-broker -g port49-broker -m 0600 issuing-ca.pem issuing-ca.key /var/lib/port49-broker/ && shred -u issuing-ca.pem issuing-ca.key'
     ```
 3. Restart each broker, so that it loads the CA:
 
