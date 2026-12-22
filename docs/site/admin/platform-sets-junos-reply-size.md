@@ -31,8 +31,7 @@ on the live store proves nothing, because the live broker decides what is sent.
 - `the reply is at least` means that a name is sent which `policy test` can't know, such as the user name of someone in a
   directory group. Add its length yourself.
 - If your `port49d.yaml` lists `juniper_junos` or a Junos platform of your own under
-  [`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), port49 adds a
-  warning of up to 52 bytes in a login shortly before the session ends. Run `policy test` with `--config port49d.yaml`, and
+  [`session.ceiling_warning_platforms`](../reference/config/port49d.md#session-ceiling_warning_platforms), port49 adds a warning of up to 52 bytes in a login. It does that shortly before the session ends. Run `policy test` with `--config port49d.yaml`, and
   it counts the warning too. Junos didn't show that warning in our tests, so you lose nothing if you take Junos off that
   list.
 - Someone who matches several subjects gets one reply made from all of them, and `policy test` can't add it up. To see its

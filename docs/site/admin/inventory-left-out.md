@@ -55,3 +55,28 @@ A longer list is cut. [`port49-inventory sync --show-left-out`](../reference/com
 
 Devices that share a name and all have no address don't stop the sync. They are left out, and listed like the others above.
 As soon as one gets an address, the sync stops until each has its own name.
+
+## A device is quarantined {#quarantine}
+
+What you see: logins to one device get no answer, and the device uses its local login. A mint for it is refused with
+`device_quarantined`. port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M
+before; ...`), the log names each device and its cause at start and at every reload that loads, and `port49_devices_quarantined`
+is the count in force. `port49 policy test` ends with `... 0 quarantined, 0 projection refusals`.
+
+Why: the policy and the inventory don't fit for this device. For example its platform has no privilege level the policy
+asks for, or a role's reply is above the grant's ceiling, or `enable: auto` is set on a platform whose enable exchange
+carries no person's name. The device itself is not suspect.
+
+What to do:
+
+1. Read the cause in port49d's log. It names the device and the check.
+2. Make the change the cause names: edit the policy, change the platform set, or correct the device's attribute in NetBox or
+   Nautobot.
+3. Don't weaken a ceiling just to make the check pass.
+4. Run the check on your workstation. You should see `0 quarantined`:
+
+    ```sh title="In your policy repository"
+    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    ```
+
+    Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).

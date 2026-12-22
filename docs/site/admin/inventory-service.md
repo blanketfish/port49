@@ -101,3 +101,15 @@ you remove in NetBox or Nautobot stays in port49. If you allow a change by its I
 ## If a sync fails
 
 See [When a sync fails](inventory-sync-problems.md).
+
+## Save a verified copy of what is published
+
+Run this on a workstation. It writes a verified copy of the published bundle. Without `--from` it accepts an older genuine
+bundle, so read the header's sequence first.
+
+```sh title="On your workstation"
+port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE --out inventory.yaml
+```
+
+Command reference: [`port49 inventory export`](../reference/commands.md#port49-inventory-export). The flags are the same as for
+[`port49 inventory sync`](../reference/commands.md#port49-inventory-sync) from another computer.

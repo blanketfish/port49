@@ -93,10 +93,14 @@ identity: <issuer>: no key refreshed within broker.identity.jwks_max_age (<jwks_
 
 ## A person's ID token is not a bearer credential
 
-The broker accepts a person's ID token in two places only: `POST /v1/certificate`, to exchange a fresh sign-in (at most 5
-minutes old, bound to the request) for a certificate, which otherwise answers `sign_in_not_fresh`, `sign_in_not_bound` or
-`sign_in_not_certifiable`; and as the proof of an `idp_mfa` per-login check (`POST /v1/mfa`). Anywhere else, including
-`/v1/refresh`, it is refused 401 `trust_domain_unresolved`, so a stolen ID token cannot be replayed to act as the person.
+The broker accepts a person's ID token in two places only:
+
+- `POST /v1/certificate`, to exchange a fresh sign-in for a certificate. The sign-in must be at most 5 minutes old and bound
+  to the request. Otherwise the answer is `sign_in_not_fresh`, `sign_in_not_bound` or `sign_in_not_certifiable`.
+- `POST /v1/mfa`, as the proof of an `idp_mfa` per-login check.
+
+Anywhere else, including `/v1/refresh`, it is refused 401 `trust_domain_unresolved`. So a stolen ID token can't be replayed
+to act as the person.
 
 Even at `POST /v1/certificate` the token's nonce must name the public key of the certificate request, and that key must
 sign the request, or a thief gets `sign_in_not_bound`. A sign-in is exchanged once; a second exchange gets

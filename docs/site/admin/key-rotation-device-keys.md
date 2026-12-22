@@ -155,7 +155,9 @@ normal for a couple of minutes after you add a key to a Secret.
 ??? info "When a held key file changes or goes missing"
     port49d keeps the bytes it holds and says `keys.<name> version N: <path> has changed since port49d read it` (or `... can
     no longer be read (...); port49d keeps the secret it read, but a restart will refuse to start until the file is back or
-    the policy no longer names the version`). A restart would take the new bytes on that replica alone, leaving two replicas
+    the policy no longer names the version`).
+
+    A restart would take the new bytes on that replica alone, leaving two replicas
     with two secrets for one version.
 
 !!! warning "If a key leaked"

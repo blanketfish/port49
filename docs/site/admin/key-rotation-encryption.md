@@ -73,8 +73,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
         docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b alpine:3.22 rm /e/secrets/encryption.key /b/secrets/broker-encryption.key
         ```
 
-    Setup skips a sealing key that is in neither place, so once the config no longer names the old file, every later `up`
-    starts clean and the old key stays gone. Keep a saved copy of the old key off the host:
+    Setup skips a sealing key that is in neither place. Once the config no longer names the old file, every later `up` starts clean and the old key stays gone. Keep a saved copy of the old key off the host:
     [backups made before the rotation need it](key-rotation-encryption-waits.md#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Helm"
@@ -188,8 +187,7 @@ naming the store and the id. See also [Stores](../operate/stores.md#one-set-of-e
 
     - **One process has a wrong key:** correct it on that process and restart it. Do not add the other key as `previous`
       there instead. That clears the page, and every other process still refuses the sessions it saves.
-    - **A rotation is under way, or step 3 came too early:** give every process both keys, one as `current` and the other as
-      `previous`, and restart each one you change. Then go on from step 2.
+    - **A rotation is under way, or step 3 came too early:** give every process both keys, one as `current` and the other as `previous`. Restart each one you change. Then go on from step 2.
 
     After you correct a key, port49d clears by itself. One `port49-broker` can keep paging: the one that took over the
     store's background work next, which may not be the one you corrected. Restart the broker that still pages. Sessions saved

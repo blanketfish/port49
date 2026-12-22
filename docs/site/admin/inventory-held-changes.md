@@ -141,8 +141,7 @@ or starts without its own saved inventory, takes the removed devices back until 
 port49-inventory no longer knows which devices port49d serves. Before you start the service again, make sure that it can
 reach the REST API of NetBox or Nautobot.
 
-If it also [can't check what the token may see](inventory-sync-problems.md#token-cant-see) at that first sync, it leaves out
-every device with an empty field that [`map`](../reference/config/port49-inventory.md#sync-map) uses, such as a router that has no tenant. Logins through port49 fail on these
+It may also be unable to [check what the token may see](inventory-sync-problems.md#token-cant-see) at that first sync. Then it leaves out every device with an empty field that [`map`](../reference/config/port49-inventory.md#sync-map) uses, such as a router that has no tenant. Logins through port49 fail on these
 devices until a check works. The log names them and the reason, and the alert `port49_inventory_devices_hidden` fires after
 10 minutes.
 
@@ -214,8 +213,7 @@ port49d checks this only when it can't rely on the service's own count. Its log 
     2. If that shows [held changes](#held-changes), let them through with `port49-inventory sync --allow-changes ID`.
     3. Only if it holds nothing, or you can't use the service, compare port49d's list with the devices. If the new values
        are right, use [`inventory.allow_changes`](../reference/config/port49d.md#inventory-allow_changes) as above.
-- **The sequence went back and one of its sources can't be read.** A device that you removed since the backup may be back
-  in its inventory, so port49d refuses it, and changes from every source wait. Get the source working again, and it ends by
+- **The sequence went back and one of its sources can't be read.** A device that you removed since the backup may be back in its inventory. So port49d refuses it, and changes from every source wait. Get the source working again, and it ends by
   itself.
 - **It is the first inventory after an `inventory_file`.** The service had nothing to compare it with. If the new values are
   right, use `inventory.allow_changes` as above. If not, correct them in the source of truth.

@@ -45,8 +45,7 @@ After step 2 has finished everywhere, check each kind of record:
     - the **directory membership lease** (24 hours: [`broker.directory.grace`](../reference/config/port49d.md#broker-directory-grace) is capped at 24 hours, and the lease is the
       larger of the two).
 
-    The lease counts because every verify reads a principal's membership record before it rewrites it, so a record sealed
-    under the old key keeps failing for that principal until its lease runs out. This holds on a single shared store too.
+    The lease counts because every verify reads a principal's membership record before it rewrites it. A record sealed under the old key keeps failing for that principal until its lease runs out. This holds on a single shared store too.
     Tokens are also purged at every start on etcd.
 
 ??? info "Directory pins"

@@ -122,6 +122,7 @@ nav:
       - Move a device to TLS: operate/move-a-device-to-tls.md
       - Reset a lost authenticator or hardware key: operate/reset-a-second-factor.md
       - Someone's directory entry was re-created: operate/recreated-directory-entry.md
+      - Protect your most important devices: operate/protect-important-devices.md
       - Replace etcd's CA: operate/replace-etcds-ca.md
       - A lost or leaked inventory key: operate/inventory-keys.md
       - Stores: operate/stores.md

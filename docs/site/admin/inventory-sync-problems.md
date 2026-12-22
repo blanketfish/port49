@@ -34,8 +34,7 @@ second list, with requests of their own.
 
 1. Look at the log and the alert. They name the source and the reason.
 2. Get the source working: its address, its CA, the token, the proxy.
-3. **Don't restart port49-inventory during a long outage.** If the last good read is more than 24 hours old at a start,
-   port49-inventory publishes no change from any source until the failing one answers. The log says from when on that
+3. **Don't restart port49-inventory during a long outage.** Say the last good read is more than 24 hours old at a start. Then port49-inventory publishes no change from any source until the failing one answers. The log says from when on that
    would happen. It also waits for the failing source if:
 
     - port49 has no device from that source yet
@@ -85,8 +84,7 @@ In NetBox, give the token's user view permission on dcim.platform.
 
 ### Up to 3 new devices don't stop the sync
 
-If someone adds a switch whose platform the token can't see, for example because its permission is limited to some
-platforms, port49 leaves that device out and goes on with the rest:
+Say someone adds a switch whose platform the token can't see, because its permission is limited to some platforms. port49 leaves that device out and goes on with the rest:
 
 ```text title="You should see"
 source netbox: 1 device is left out, because the token can't see its platform: sw-junos-1. Its logins through port49 fail. The token's user may not see every platform: in NetBox, widen the permission on dcim.platform so that it covers this one. The other devices go on as usual

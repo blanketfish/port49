@@ -20,19 +20,11 @@ other hardware. That is why a name pin or TLS is the answer for crown-jewel devi
 
 ## Quarantine {#quarantine}
 
-Some checks need both the policy and the inventory: a privilege level a platform can't number, a session reply or role
-above the grant's ceiling, and `enable: auto` on a platform whose enable exchange carries no principal. A device racked
-tomorrow with a new platform can fail them against a policy that was valid today.
+Some checks need both the policy and the inventory. Examples are a privilege level a platform has no number for, and a
+session reply that is longer than the grant allows. A device racked tomorrow with a new platform can fail a check against a
+policy that was valid today.
 
-Refusing the whole bundle would block every inventory change fleet-wide. So port49 **quarantines the device**: it is
-published with `admission: quarantined` and the reason, and the rest of the fleet moves on.
-
-- A mint for the device is refused (`device_quarantined`), and its connection is closed without a reply, as for
-  `device_unknown`. The device then uses its local login, so break-glass works ([device pages](../admin/devices/index.md)).
-- port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M before; ...`), and
-  each is logged with its cause at start and at every reload that loads. `port49_devices_quarantined` is the count in
-  force. [`port49 policy test`](../reference/commands.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
-
-Quarantine means port49 can't compute a correct policy for the device. It doesn't mean the device is suspect. The way out
-is the change the cause names: a policy edit, an adapter or platform-set change, or a corrected attribute in the source.
-Don't weaken a ceiling to make the check pass.
+Refusing the whole inventory would block every change for the whole fleet. So port49 **quarantines the device**: the rest
+of the fleet moves on, and logins to that device get no answer, so it uses its local login. Quarantine means port49 can't
+compute a correct policy for the device. It doesn't mean the device is suspect. What to do when it happens is on
+[A device is quarantined](../admin/inventory-left-out.md#quarantine).

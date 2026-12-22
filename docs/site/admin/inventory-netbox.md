@@ -5,45 +5,37 @@ description: Connect port49 to NetBox or Nautobot so it reads your devices, with
 
 # Devices from NetBox or Nautobot
 
-This page connects port49 to NetBox or Nautobot. At the end `port49-inventory` reads your devices and port49d serves
-them. It takes about fifteen minutes once the service runs ([First sync](../operate/first-sync.md) installs it). Most
-fleets need no custom field. If you aren't sure, see [which settings need one](inventory-fields.md).
+This page is for after your first sync. The setup steps (token, certificates, config, start) are in
+[First sync from NetBox or Nautobot](../operate/first-sync.md), and a first successful sync needs nothing else. Come back
+here to decide which devices port49 reads, to give the token the right permissions, and to check the result. Most fleets
+need no custom field: [see which settings do](inventory-fields.md).
 
-## Connect a source
+The source in `port49-inventory.yaml` looks like this. `first-sync.md` explains each key.
 
-1. In NetBox or Nautobot, make an API token for a user that has **view** permission only
-   ([which permissions](#token-permissions)).
-2. In `port49-inventory.yaml`, add the source:
+```yaml title="port49-inventory.yaml"
+sync:
+  - name: netbox
+    type: netbox              # or nautobot
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token
+```
 
-    ```yaml title="port49-inventory.yaml"
-    sync:
-      - name: netbox
-        type: netbox              # or nautobot
-        url: https://netbox.example.com
-        ca_file: /etc/port49-inventory/source-ca.pem
-        token_secret_ref: file:/etc/port49-inventory/source-token
-    ```
+The keys that matter:
 
-    The keys that matter:
+- [`type`](../reference/config/port49-inventory.md#sync-type): `netbox` or `nautobot`
+- [`url`](../reference/config/port49-inventory.md#sync-url): where the source is
+- [`ca_file`](../reference/config/port49-inventory.md#sync-ca_file): the CA that signs its certificate
+- [`token_secret_ref`](../reference/config/port49-inventory.md#sync-token_secret_ref): where the API token is stored
 
-    - [`name`](../reference/config/port49-inventory.md#sync-name): a name for this source
-    - [`type`](../reference/config/port49-inventory.md#sync-type): `netbox` or `nautobot`
-    - [`url`](../reference/config/port49-inventory.md#sync-url): where the source is
-    - [`ca_file`](../reference/config/port49-inventory.md#sync-ca_file): the CA that signs its certificate
-    - [`token_secret_ref`](../reference/config/port49-inventory.md#sync-token_secret_ref): where the API token is stored
+port49 reads only active devices unless you set [`filter.status`](../reference/config/port49-inventory.md#sync-filter-status).
+The service honors `HTTPS_PROXY` and `NO_PROXY` for each source. After an edit, check the file on the inventory sync server:
 
-3. Check the file, then restart the service:
+```sh title="On the inventory sync server"
+sudo -u port49-inventory port49-inventory check-config
+```
 
-    Command reference: [`port49-inventory check-config`](../reference/commands.md#port49-inventory-check-config).
-
-    ```sh title="On the inventory sync server"
-    sudo -u port49-inventory port49-inventory check-config
-    ```
-
-4. Run [`sudo port49-inventory sync`](../reference/commands.md#port49-inventory-sync). You should see the devices counted in its output and the log.
-
-port49 reads only active devices unless you set [`filter.status`](../reference/config/port49-inventory.md#sync-filter-status). The service honors `HTTPS_PROXY` and `NO_PROXY` for each
-source. Every key is in the [service reference](../reference/config/port49-inventory.md).
+Command reference: [`port49-inventory check-config`](../reference/commands.md#port49-inventory-check-config).
 
 ## Check your devices first
 

@@ -35,8 +35,7 @@ Raise **both** limits, in this order:
    what port49d's own policy edit does to admission, so it applies to a policy edit that newly refuses or quarantines devices.
 3. Make the change, watch it apply, and **lower both back**.
 
-Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to, so
-port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.
+Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to. So port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.
 
 ## Check a change before it ships
 
