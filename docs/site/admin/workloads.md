@@ -5,9 +5,9 @@ description: Giving a cron job or a pod its own identity at the device, with a w
 
 # Workloads
 
-A workload is a program that logs in to devices without a person: a configuration backup, a compliance check, a
-deployment job. It has an identity of its own, so its access is granted, logged and [revoked](../concepts/index.md#glossary)
-apart from any person's.
+This page helps you choose how a program that logs in to devices without a person gets its own identity. Examples are a
+configuration backup, a compliance check and a deployment job. At the end you know which guide to follow. A workload's access
+is granted, logged and [revoked](../concepts/index.md#glossary) apart from any person's.
 
 | Identity | Proof | Principal | Use it when | Guide |
 |---|---|---|---|---|
@@ -31,12 +31,14 @@ case, such as `NightlyBackupCoreRouters`, looks like a token and is hidden.
 
 ## Workload certificates and step-ca
 
-The host holds a certificate valid for a few hours, a renewal timer replaces it, and the broker verifies it against the
-CA you name in `broker.identity.machines` ([port49d reference](../reference/config/port49d.md)). The
-[Oxidized guide](workloads-oxidized.md) uses [step-ca](https://smallstep.com/docs/step-ca) and has the provisioner's
-`step-ca-workload.tpl`, the broker's verifier, enrolling, renewing and the bad-day table. Give each host its own
-provisioner, with the SPIFFE ID fixed in its template, so a host can only obtain its own name. For an immediate stop,
-use `port49 revoke` ([Revocation](revocation.md)) instead of waiting for the CA's CRL.
+The host holds a certificate valid for a few hours, a renewal timer replaces it, and the broker verifies it against the CA
+you name in `broker.identity.machines` ([port49d reference](../reference/config/port49d.md)).
+
+The [Oxidized guide](workloads-oxidized.md) uses [step-ca](https://smallstep.com/docs/step-ca). It has the provisioner's
+`step-ca-workload.tpl`, the broker's verifier, enrolling, renewing and the bad-day table.
+
+Give each host its own provisioner, with the SPIFFE ID fixed in its template, so a host can only obtain its own name. For an
+immediate stop, use `port49 revoke` ([Revocation](revocation.md)) instead of waiting for the CA's CRL.
 
 !!! warning "The certificate must name the CA's CRL"
     A certificate whose CRL distribution points do not name step-ca's CRL is refused
@@ -45,10 +47,11 @@ use `port49 revoke` ([Revocation](revocation.md)) instead of waiting for the CA'
 
 ## The workload directory
 
-By default a workload's groups come only from the policy: a subject names the SPIFFE ID in `identity:`. At fleet
-scale you can use a directory group instead, so that adding a host to `cn=ci-runners` grants it what the group has,
-with no policy edit. That is the `machine_group:` subject. It matches workloads only, takes no `username:` (the name
-comes from the entry) and never sits beside `group:` or `identity:` in one subject.
+By default a workload's groups come only from the policy: a subject names the SPIFFE ID in `identity:`. At fleet scale you
+can use a directory group instead. Adding a host to `cn=ci-runners` then grants it what the group has, with no policy edit.
+
+That is the `machine_group:` subject. It matches workloads only, takes no `username:` (the name comes from the entry) and
+never sits beside `group:` or `identity:` in one subject.
 
 ```yaml
 subjects:
