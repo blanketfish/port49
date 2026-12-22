@@ -208,9 +208,8 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 | port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
-- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. On IOS XE
-  ([L104](../reference/lab-register.md#l104)) a login started 0.3 seconds after etcd filled was refused once, port49d closed 3 seconds after the fill, and
-  the same SSH login was in after 4.8 seconds. A login after the close was in after 0.8 seconds. For
+- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds
+  ([L104](../reference/lab-register.md#l104)). For
   a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
   refused after a minute, stop every port49d the device uses.
 - **What you see.** port49d says the cause on stderr. `port49d healthcheck --ready` fails with the same sentence,
@@ -219,21 +218,18 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   For a role or for hanging writes, the first line names the time the listeners will close.
   The broker says it once on its stderr (`port49-broker: store: etcd, the session store, is full ...`), and again when etcd takes its writes. Its `/readyz` stays 200, because every broker shares that etcd.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
-  accepted, about a minute after etcd takes writes again (56 seconds on IOS XE, [L104](../reference/lab-register.md#l104)). You do not restart it.
-  The first token login after that worked.
+  accepted, about a minute after etcd takes writes again (56 seconds in the lab, [L104](../reference/lab-register.md#l104)). You do not restart it.
 - **Disarming is not enough.** `etcdctl alarm disarm` without [making room](#etcd-make-room) leaves etcd over its
   quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
   kilobytes under its quota, it can take small writes for a while: port49d then opens after about a minute and
   closes again at the next refused write.
 - **A login or command that meets the full etcd may be cut off.** The write it makes is refused and port49d
   closes at once, so that request can end in a dropped connection instead of an answer. A command that needs no
-  write is still answered until port49d closes. On IOS XE ([L104](../reference/lab-register.md#l104)) the first token login after the fill was refused with
-  `store_unavailable`, and port49d closed 90 milliseconds later.
+  write is still answered until port49d closes ([L104](../reference/lab-register.md#l104)).
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
   NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
-  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down. On IOS XE a session opened before the
-  fill worked until port49d closed, was refused with `% Authorization failed.` while it was closed, and worked again after
-  it opened, with no new login ([L104](../reference/lab-register.md#l104)).
+  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down. Once port49d
+  opens again, a session on IOS XE goes on without a new login ([L104](../reference/lab-register.md#l104)).
 - **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
   closes within about 10 seconds. A region with its own session etcd is not affected.
 - **A start.** A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
@@ -330,7 +326,7 @@ them again, nobody can log in with a token on any device that uses them.
 | What is wrong | Why port49d stays open |
 |---|---|
 | etcd fails on and off | Each passing check starts the count again. |
-| etcd is full: it answers reads and refuses writes | It stays open only until port49d's next write question, about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#etcd-takes-no-writes). |
+| etcd is full: it answers reads and refuses writes | It stays open only until a request's write is refused or port49d asks again, within about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#etcd-takes-no-writes). |
 | port49d's etcd role can't read `meta/witness` | The checks read another key. Every login gets an `ERROR`. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
 | The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
 | You use the memory store | It runs inside port49d: there is no outside store to fail, and no checks. |
