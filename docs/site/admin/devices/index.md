@@ -28,7 +28,7 @@ When port49d is stopped, can't be reached, or has closed its listeners because i
 port49 keeps break-glass out of the way while it works, for two reasons:
 
 - A shared account such as `breakglass` or `admin` doesn't say who logged in.
-- Where a device checks a login against its own lists, port49 decides nothing, and its log has no decision for what that account did. What still reaches the log differs by platform: for IOS XR, see [the console lines](cisco-ios-xr-details.md#console-lines), and for IOS XE, [the console](cisco-ios-xe.md#the-console).
+- Where a device checks a login against its own lists, port49 decides nothing, and its log has no decision for what that account did. What still reaches the log differs by platform: for IOS XR, see [the console lines](cisco-ios-xr-details.md#console-lines), and for IOS XE, [the console](cisco-ios-xe-details.md#the-console).
 
 The IOS XR, IOS XE and EOS files carry lines, commented out, that let break-glass in on the console at all times. port49 doesn't recommend them. On NX-OS we found no line that does it. On Junos and SR Linux we didn't measure the console. Each setup page says what its console does.
 
@@ -94,16 +94,15 @@ We haven't tested SR Linux, the TLS files, or the console this way, except on XR
 
 Each setup page has the same sections in the same order:
 
-1. What you'll have and what you need
-2. The configuration to load
+1. Before you start
+2. Load the configuration
 3. Paste it, step by step
 4. Check that it works
 5. Locked out partway
-6. What happens when port49 is down
-7. Turning it off again
-8. Problems you may see
+6. Turn it off again
+7. What we haven't tested
 
-If something doesn't exist or isn't tested on a platform, the section says so in one sentence.
+If something doesn't exist on a platform, the section says so in one sentence. What happens when port49 is down is not on these pages: [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has it for every platform.
 
 The details page lists every measured fact, sorted by topic, with the release it was measured on and a link to the lab note. A fact is measured when a linked results note shows it. A fact is unmeasured when it appears only in a yellow "Unmeasured" box.
 

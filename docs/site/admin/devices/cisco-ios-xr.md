@@ -1,33 +1,42 @@
 ---
 title: Cisco IOS XR
-description: Set up a Cisco IOS XR router so people log in through port49, and what to do when something goes wrong.
+description: Set up a Cisco IOS XR router so people log in through port49, and what to do when you are locked out partway.
 ---
 
 # Cisco IOS XR
 
-## What you'll have and what you need
+## Before you start
 
-This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It takes about fifteen minutes.
+This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It takes about fifteen minutes. It is step 6 of the install and ends when the router works.
 
 You need:
 
-- SSH access, and a local [break-glass](../../concepts/index.md#glossary) account: the device's own login for when port49 can't answer.
-- Two running port49d servers, and a `platforms:` block for XR in your policy file.
-- We tested XRd control plane 26.1.1, a container, over plain TCP and TLS. We haven't tested hardware routers or other releases. We don't know the oldest release with the TLS client.
+- SSH access to the router.
+- Two running port49d servers, with the router in [the inventory](../inventory.md).
+- A `platforms:` block for XR in your policy file ([`platforms`](../../reference/config/policy.md#platforms) in the policy reference). Without it the login works, but XR refuses every command locally with `% This command is not authorized`, and nothing works.
+- The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
-!!! warning "Break-glass is refused while port49d answers, on the console too"
-    XR's console asks port49 as well. If port49 has a problem, you may have to stop port49d to get in. [The steps are below](#what-happens-when-port49-is-down).
+!!! warning "The router refuses break-glass while port49d answers"
+    [Break-glass](index.md#break-glass) is the router's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. On XR the console asks port49 as well. If port49 has a problem, you may have to stop port49d to get in. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the steps.
 
-## The configuration to load
+## Load the configuration
 
 Load one file from `deploy/device-aaa/`:
 
 - [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) uses TACACS+ on port 49.
-- [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) uses TLS. Always set the server's `port` to port49d's RFC 9887 listener, because XR dials 49 otherwise.
+- [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. Then add the [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml) block to your policy file. Without it the login works, but XR refuses every command locally with `% This command is not authorized`, and nothing works:
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. The group's `vrf` line is for a named management VRF only. If you manage in the default VRF, leave it out.
 
-```yaml
+What the file does, in the order it does it:
+
+- **Who may log in:** the router asks port49 for every login and exec session. It uses its own accounts only when no port49d answers.
+- **What they may run:** every command is asked of port49 first. Keep `aaa authorization commands default group port49 local`: without it port49 never sees a command.
+- **What port49 hears:** the router sends port49 a record of every login and command.
+
+Add the [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml) block to your policy file (in your policy repository):
+
+```yaml title="policy.yaml"
 platforms:
   cisco_iosxr:
     privilege:
@@ -36,96 +45,126 @@ platforms:
       admin: ["priv-lvl=15"]
 ```
 
-These lines do the work:
+- The `privilege` list under `cisco_iosxr`: the attributes port49 sends the router at each level. The [`platforms` entry](../../reference/config/policy.md#platforms) in the policy reference lists every key.
 
-```text
-tacacs source-interface <SOURCE_INTERFACE> vrf <MGMT_VRF>
-tacacs-server host <PORT49_1> key 0 <KEY>
-aaa group server tacacs+ port49
- server <PORT49_1>
- server <PORT49_2>
-aaa authentication login default group port49 local
-aaa authorization exec default group port49 local
-aaa authorization commands default group port49 local
-```
+We measured only `priv-lvl=15`. Level 1 for `readonly` and `operator` can only grant less than the role says.
 
-Over TLS, each host carries its port and options, one option per line:
+### If you use TLS, do this first
 
-```text
-tacacs-server host <PORT49_1> port <TLS_PORT> tls trustpoint <CERT_ID>
-tacacs-server host <PORT49_1> port <TLS_PORT> single-connection
-```
+The TLS file needs a device certificate, and a port.
 
-The group's `vrf` line is for a named management VRF only. If you manage in the default VRF, leave it out.
+1. Set a domain name on the router, under your own domain. XR enrols nothing without one.
+
+    ```text title="On the device"
+    configure
+    domain name <YOUR_DOMAIN>
+    commit
+    ```
+
+2. Make the key, authenticate your root and your intermediate, and enrol. Have your CA sign the request, then load the answer.
+
+    ```text title="On the device"
+    crypto key generate rsa <CERT_ID>
+    crypto ca authenticate port49-root
+    crypto ca authenticate <CERT_ID>
+    crypto ca enroll <CERT_ID>
+    crypto ca import <CERT_ID> certificate
+    ```
+
+3. Always set the TLS server's `port` in the file to port49d's TLS port: XR dials 49 without one. Each TLS option goes on a line of its own.
 
 ## Paste it, step by step
 
 !!! warning "A wrong line doesn't stop the commit"
-    XR can accept a `commit` with a refused line missing, and then show nothing about it. Read the paste for `% Invalid input` before you `commit`. After the `commit`, the pasting session can do nothing more, and break-glass is refused. Don't use `commit confirmed`: the file was gone after the timer in all four runs.
+    XR can accept a `commit` with a refused line missing, and show nothing about it. Read the paste for `% Invalid input` before you `commit`. After the `commit`, the pasting session can do nothing more, and break-glass is refused. Don't use `commit confirmed`: the file was gone after the timer in all four runs.
 
 On a router that doesn't use port49 yet:
 
-1. Create the break-glass account by hand, with a secret only you know, and add the `platforms:` block to your policy.
-2. Use the safe order: paste with the router out of the inventory or with port49d stopped, read the config back, and then add the router.
-3. Log in over SSH with break-glass, go to configuration mode, and paste the whole file. Read the paste for `% Invalid input`.
-4. Type `commit`. Nothing changes before it. A session that closed before it left none of the file's lines.
-5. Read the configuration back, and check that every line of the file is there.
-6. Add the router to the inventory on every port49d it uses, or start port49d again if you stopped it. We haven't measured a wait here on XR.
-7. Log in over SSH as a port49 user. XR has no save step: the `commit` put the file in.
+1. Add the `platforms:` block to your policy (above). Then log in with the admin account you use today, and create the break-glass account.
 
-On a router that uses port49 already, a port49 user who may configure it pastes the file and commits. We tested that once, to put a corrected file in.
+    ```text title="On the device"
+    configure
+    username <BREAKGLASS_USER> group root-lr, group cisco-support, secret <a password only you know>
+    commit
+    ```
+
+2. Use the safe order: paste with the router out of the inventory or with port49d stopped, read the config back, and then add the router.
+3. Log in over SSH with break-glass.
+
+    ```sh title="On your workstation"
+    ssh <BREAKGLASS_USER>@<ROUTER>
+    ```
+
+4. Go to configuration mode and paste the whole file. Read the paste for `% Invalid input`.
+5. Type `commit`. Nothing changes before it. A session that closed before it left none of the file's lines.
+6. Read the configuration back, and check that every line of the file is there.
+
+    ```text title="On the device"
+    show running-config | include port49
+    ```
+
+7. Add the router to the inventory on every port49d it uses, or start port49d again if you stopped it.
+8. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands.md#port49-ssh)). XR has no save step: the `commit` put the file in.
+
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <ROUTER>
+    ```
+
+These steps were tested over plain TCP only. On a router that uses port49 already, a port49 user who may configure it pastes the file and commits.
 
 ## Check that it works
 
-1. Read the configuration back and check that every line of the file is there.
-2. Log in over SSH as a port49 user. You should get in, with what your policy allows.
-3. Try break-glass over SSH and on the console. While port49d answers, the router refuses it. That is correct.
+1. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)), and run a command your policy allows. It should print its output.
+
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <ROUTER> -- show version
+    ```
+
+2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b | grep '"event":"redeem"'
+    ```
+
+3. Check that the router refuses break-glass, over SSH and on the console, while port49d answers. That is correct.
 
 ## Locked out partway
 
-Use the first of these that you can:
+You are locked out when the router refuses your session after the `commit`. Break-glass is refused while port49d answers, over SSH and on the console.
 
-1. A port49 user who may configure the router logs in and repairs it.
-2. If there is no such user, take the router out of the inventory on every port49d it uses. Wait for `inventory reloaded` in each port49d's log, then wait a minute, and log in as break-glass.
-3. Or stop every port49d the router uses. Break-glass logs in then.
+**Can you log in with a port49 account that may configure this router?**
 
-Stopping port49d takes port49 away from every device it serves. Once you are in, remove `aaa authorization commands default group port49 local` and `commit`. Then fix the file, paste it again, and put the router back in the inventory. [To get in with break-glass](../../operate/troubleshooting/index.md#no-token-way-in) has the cases of a synced inventory and a small fleet.
+**Yes.** Log in over SSH, repair the configuration, and `commit`.
 
-## What happens when port49 is down
+**No.** Take the router out of port49's hands, and use break-glass:
 
-| What you see | How long | What to do |
-|---|---|---|
-| port49d is stopped. Break-glass logs in, over SSH and on the console. | Until port49d runs | Use break-glass. Start port49d. |
-| port49d answers but its store is down. Break-glass is refused, over SSH and on the console. | About 5 seconds on etcd, until port49d stops listening | Wait 15 seconds, then stop port49d if it is still refused. |
-| No port49d answers at all. Break-glass gets in, in under a second. | Until one answers | Use break-glass. |
-| A port49d just came back. Users are refused. | About half a minute | Wait. |
+1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the router back. port49 users can't log in until you put it back.
+2. Wait for `inventory reloaded` in each port49d's log, then wait a minute. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory.md#a-deliberate-large-removal).
+3. Log in as break-glass. Remove the line that locked you out, and commit.
 
-### Break-glass while port49d answers {#break-glass-while-port49d-answers}
+    ```text title="On the device"
+    configure
+    no aaa authorization commands default group port49 local
+    commit
+    ```
 
-| port49d | Over SSH | On the console |
-|---|---|---|
-| Answers, store healthy | Refused | Refused |
-| Answers `ERROR` | Refused, in three tries | Refused |
-| Stopped | Logs in | Logs in |
+4. Fix the file, paste it again, and put the router back in the inventory.
 
-To get in while port49d answers:
+### If you can't leave port49d running
 
-1. If port49 works, log in over SSH as a port49 user.
-2. If not, stop every port49d in the router's server list. Then log in with break-glass. Until you start port49d again, nobody can log in with a token on any device that uses it.
+Stopping port49d takes port49 away from every device it serves. If you can't take the router out of the inventory, stop every port49d the router uses. Break-glass logs in then. Start port49d again when you are done.
 
-The console then shows `port49: authentication failed` or `not authorized to start an EXEC shell`. [Break-glass on the console at all times](cisco-ios-xr-details.md#console-lines) is possible, and port49 doesn't recommend it. We haven't tested a hardware router's console.
-
-## Turning it off again
+## Turn it off again
 
 We haven't tested taking port49 off an XR router. Before you try, take the router out of the inventory so break-glass can log in, and keep a session open.
 
-## Problems you may see
+## What we haven't tested
 
-| What you see | Why | What to do |
-|---|---|---|
-| Every command is refused with `% This command is not authorized`. | The policy has no `platforms:` block for XR. | Add the block. |
-| A local account logs in without port49 for about 24 to 46 seconds after earlier failures. | XR answers locally after failures. | Keep local accounts to break-glass only. |
-| `commit` is refused after you moved a host's port. | XR may refuse to remove a group member and re-add its host in one commit. We haven't measured it. | Remove the member in its own commit first. |
-| `vrf default` reverts the whole commit. | XR reserves `default`. The file says so. | Leave the group's `vrf` line out. |
+- Taking port49 off the router.
+- A hardware router's console. We tested XRd 26.1.1, a container, over plain TCP and TLS.
+- Commands in sessions that were already open when port49d stopped.
+- A `timeout` or `holddown-time` line, and other releases. We don't know the oldest release with the TLS client.
 
-For the measurements behind this page, see [How Cisco IOS XR behaves, and how we tested it](cisco-ios-xr-details.md). Before enrolling a certificate, set a `domain name`: [why](cisco-ios-xr-details.md#unmeasured).
+[How Cisco IOS XR behaves, and how we tested it](cisco-ios-xr-details.md) has every measurement behind this page, including [break-glass on the console at all times](cisco-ios-xr-details.md#console-lines).

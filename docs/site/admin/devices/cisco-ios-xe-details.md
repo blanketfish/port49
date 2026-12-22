@@ -72,7 +72,7 @@ The cost: any local account's password gets in on the console while port49 works
 
 **To turn them off again:** use a port49 login over SSH that may configure the router, and type `configure terminal`. Then, in this order ([L102-console-lists-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md)):
 
-```text
+```text title="On the device"
 line con 0
  no authorization commands 15 CONSOLE
  no authorization commands 7 CONSOLE

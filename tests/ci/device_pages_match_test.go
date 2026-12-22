@@ -14,14 +14,13 @@ import (
 // details page.
 
 var devicePageSections = []string{
-	"What you'll have and what you need",
-	"The configuration to load",
+	"Before you start",
+	"Load the configuration",
 	"Paste it, step by step",
 	"Check that it works",
 	"Locked out partway",
-	"What happens when port49 is down",
-	"Turning it off again",
-	"Problems you may see",
+	"Turn it off again",
+	"What we haven't tested",
 }
 
 var h2Line = regexp.MustCompile(`(?m)^## (.+?)(?:\s*\{#[^}]+\})?\s*$`)

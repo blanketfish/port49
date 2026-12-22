@@ -36,9 +36,8 @@ change with the route.
 ## Paste the file
 
 The steps for each platform are on its setup page in the documentation. Each page has the same
-sections in the same order: what you need, the file to load, the paste step by step, how to check
-it, what to do if you are locked out partway, what happens when port49 is down, how to turn it
-off again, and problems you may see.
+sections in the same order: before you start, load the configuration, the paste step by step,
+check that it works, locked out partway, turn it off again, and what we haven't tested.
 
 | Platform | Setup page | What we measured |
 |---|---|---|
@@ -58,7 +57,7 @@ Stopping every port49d the device uses is a second way in, and it takes port49 a
 other device those servers serve. Each setup page says when it is the right one.
 
 To take port49 off an IOS XE router, follow
-[Turning it off again](../../docs/site/admin/devices/cisco-ios-xe.md#take-port49-off-the-router).
+[Turn it off again](../../docs/site/admin/devices/cisco-ios-xe.md#turn-it-off-again).
 
 ## What is measured
 

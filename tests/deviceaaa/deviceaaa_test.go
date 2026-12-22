@@ -651,7 +651,7 @@ func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, text, _ := strings.Cut(string(b), "**To turn them off again:**")
-	_, text, _ = strings.Cut(text, "```text\n")
+	_, text, _ = strings.Cut(text, "```text title=\"On the device\"\n")
 	text, _, ok := strings.Cut(text, "\n```")
 	if !ok || !slices.Equal(strings.Split(text, "\n"), iosxeConsoleListsOff) {
 		t.Errorf("the page's lines that turn the console lists off are\n%s", text)
@@ -714,7 +714,7 @@ func pasteSections(page string) string {
 	if _, text, ok := strings.Cut(page, "## Paste it, step by step\n"); ok {
 		text, _, _ = strings.Cut(text, "\n## Check that it works")
 		_, locked, _ := strings.Cut(page, "\n## Locked out partway\n")
-		locked, _, _ = strings.Cut(locked, "\n## What happens when port49 is down")
+		locked, _, _ = strings.Cut(locked, "\n## Turn it off again")
 		return text + "\n" + locked
 	}
 	_, text, _ := strings.Cut(page, "## Paste the file\n")
@@ -788,8 +788,8 @@ func TestThePageTakesPort49OffARouterAsTheLabDid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, text, _ := strings.Cut(string(b), "## Turning it off again {#take-port49-off-the-router}\n")
-	_, text, _ = strings.Cut(text, "```text\n")
+	_, text, _ := strings.Cut(string(b), "## Turn it off again\n")
+	_, text, _ = strings.Cut(text, "```text title=\"On the device\"\n")
 	text, _, ok := strings.Cut(text, "\n    ```")
 	var got []string
 	for _, l := range strings.Split(text, "\n") {
@@ -820,8 +820,8 @@ func TestTheEOSBackOutUndoesTheFileFromTheEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, text, _ := strings.Cut(string(b), "## Turning it off again {#take-port49-off-the-switch}\n")
-	_, text, _ = strings.Cut(text, "```text\n")
+	_, text, _ := strings.Cut(string(b), "## Turn it off again\n")
+	_, text, _ = strings.Cut(text, "```text title=\"On the device\"\n")
 	text, _, _ = strings.Cut(text, "```")
 	var got []string
 	for _, l := range strings.Split(text, "\n") {

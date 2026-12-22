@@ -1,59 +1,103 @@
 ---
 title: Cisco IOS XE
-description: Set up a Cisco IOS XE router so people log in through port49, and what to do when something goes wrong.
+description: Set up a Cisco IOS XE router so people log in through port49, and what to do when you are locked out partway.
 ---
 
 # Cisco IOS XE
 
-## What you'll have and what you need
+## Before you start
 
-This page sets up a Cisco IOS XE router so people log in through port49, and port49 decides what each may run. It takes about ten minutes, plus a short wait for the inventory to load.
+This page sets up a Cisco IOS XE router so people log in through port49, and port49 decides what each may run. It takes about ten minutes, plus a short wait for the inventory to load. It is step 6 of the install and ends when the router works.
 
 You need:
 
-- SSH access, and a local [break-glass](../../concepts/index.md#glossary) account: the device's own login for when port49 can't answer.
-- Two running port49d servers, with the router in the inventory.
-- IOS XE 17.18.1 or later for TLS. We tested a Catalyst 8000V on 17.13.01a and 17.18.02, and nothing else.
+- SSH access to the router.
+- Two running port49d servers, with the router in [the inventory](../inventory.md).
+- IOS XE 17.18.1 or later for TLS. Plain TCP works on older releases.
+- The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
-!!! warning "While port49 answers, it refuses break-glass"
-    If port49 has a problem, the router can refuse every login for a few seconds, your local account included. Wait ten seconds and try again. [The times are below](#what-happens-when-port49-is-down).
+!!! warning "While port49 answers, the router refuses break-glass"
+    [Break-glass](index.md#break-glass) is the router's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the router can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do when port49 is down.
 
-## The configuration to load
+## Load the configuration
 
 Load one file from `deploy/device-aaa/`:
 
 - [`cisco_iosxe.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe.cfg) uses TACACS+ on port 49. Over plain TCP the shared secret only obscures the traffic.
-- [`cisco_iosxe-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg) uses TLS. You install a device certificate first, and you must set `tls port`: without it the router dials 6049.
+- [`cisco_iosxe-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. The lines that do the work:
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is.
 
-```text
-aaa group server tacacs+ port49
- server name port49-1
- server name port49-2
- ip vrf forwarding <MGMT_VRF>
- ip tacacs source-interface <SOURCE_INTERFACE>
-aaa authentication login default group port49 local
-aaa authorization exec default group port49 local
-aaa authentication enable default group port49
-aaa authorization config-commands
-aaa authorization commands 15 default group port49 local
-```
+What the file does, in the order it does it:
+
+- **Who may log in:** the router asks port49 for every login and exec session. It uses its own accounts only when no port49d answers.
+- **What they may run:** commands at levels 1, 7 and 15, and configuration commands, are each asked of port49 first.
+- **What happens without port49:** the enable password is asked of port49 alone. The router never falls back to a local enable.
+- **What port49 hears:** the router sends port49 a record of every login and command.
+- **The console** follows the same lists as SSH.
 
 Keep the file's order. Its last line turns on command authorization, and from then on port49 refuses break-glass's commands over SSH.
 
+### If you use TLS, do this first
+
+The TLS file needs a device certificate on the router. Do these steps before the paste, and always set `tls port` to port49d's TLS port: without it the router dials 6049.
+
+1. Make the key. If your CA publishes no revocation list, set `revocation-check` in the two `crypto pki trustpoint` blocks at the top of the file to match what your CA publishes.
+
+    ```text title="On the device"
+    crypto key generate ec keysize 256 label <CERT_ID>
+    ```
+
+2. Paste the two `crypto pki trustpoint` blocks from the top of the file, then give the router your root and your intermediate. At each prompt, paste the certificate, then type `quit` on a line by itself, and answer `yes` when it asks whether to accept it.
+
+    ```text title="On the device"
+    crypto pki authenticate port49-root
+    crypto pki authenticate <CERT_ID>
+    ```
+
+3. Ask for the certificate, have your CA sign the request, and load the answer. Paste the signed certificate at the prompt, then type `quit`.
+
+    ```text title="On the device"
+    crypto pki enroll <CERT_ID>
+    crypto pki import <CERT_ID> certificate
+    ```
+
+Then paste the rest of the file in step 4 below, from `aaa new-model` on.
+
 ## Paste it, step by step
 
-!!! warning "Set an enable secret, and paste without a pause"
+!!! warning "Set an enable secret first, and paste without a pause"
     Right after `aaa new-model`, anyone at the console gets a prompt at level 1, and `enable` gives level 15. That lasts until the default login list is in. Without an enable secret, `enable` asks for nothing.
 
 On a router that doesn't use port49 yet:
 
-1. Create the break-glass account by hand, and set an enable secret. Keep both together. For the TLS file, install the device certificate now: the file's first lines have the steps. We haven't tested pasting the TLS file in two parts.
-2. Log in over SSH with break-glass and type `configure terminal`. Keep that session open.
-3. Paste the whole file, in its order and without a pause. Then look for refused lines.
+1. Log in with the admin account you use today, and create the break-glass account and the enable secret. Keep both together.
+
+    ```text title="On the device"
+    configure terminal
+    username <BREAKGLASS_USER> privilege 15 secret <a password only you know>
+    enable secret <a secret only you know>
+    end
+    ```
+
+2. Log in over SSH with break-glass. Keep that session open.
+
+    ```sh title="On your workstation"
+    ssh <BREAKGLASS_USER>@<ROUTER>
+    ```
+
+3. Type `configure terminal`, then paste the whole file, in its order and without a pause. When it has finished, look for refused lines.
 4. If the router isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS. The router can answer by itself that long without asking port49.
-5. Log in over SSH as a port49 user, and save with `write memory`. Do this before you close the pasting session. Once port49 serves the router, it refuses break-glass's commands, also in that session.
+5. Log in over SSH as a port49 user, and save ([`port49 ssh`](../../reference/commands.md#port49-ssh)). Do this before you close the pasting session. Once port49 serves the router, it refuses break-glass's commands, also in that session.
+
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <ROUTER>
+    ```
+
+    ```text title="On the device"
+    write memory
+    ```
 
 A refused line shows one of two messages:
 
@@ -62,52 +106,61 @@ A refused line shows one of two messages:
 
 On 17.18.02 over plain TCP, the router prints a security warning for each `tacacs server`. The line is accepted, so keep pasting.
 
-We tested these steps over plain TCP only. On a router that uses port49 already, paste with a port49 login that may configure it. We haven't tested that on a router with a finished file.
+These steps were tested over plain TCP only. On a router that uses port49 already, paste with a port49 login that may configure it.
 
 ## Check that it works
 
-1. Log in over SSH as a port49 user. You should get in, with what your policy allows.
-2. Try break-glass over SSH or on the console. While port49d answers, the router refuses it. That is correct.
+1. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)), and ask the router for your privilege level.
+
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <ROUTER> -- show privilege
+    ```
+
+    ```text title="You should see"
+    Current privilege level is 15
+    ```
+
+    The level is the one your policy gives you. Level 15 is an admin.
+
+2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b | grep '"event":"redeem"'
+    ```
+
+3. Check that the router refuses break-glass while port49d answers. That is correct.
+
+    ```sh title="On your workstation"
+    ssh <BREAKGLASS_USER>@<ROUTER>
+    ```
 
 ## Locked out partway
 
-!!! warning "Break-glass can't do this while port49d answers"
-    It is refused over SSH and on the console. You need a port49 login, or the router out of the inventory.
+You are locked out when a refused line shows `port49: this session was not authenticated by port49`, or when your session can run nothing more. Break-glass can't paste the file while port49d answers, over SSH or on the console.
 
-If you have a port49 login over SSH that may configure the router:
+**Can you log in with a port49 account that may configure this router?**
 
-1. Log in and type `configure terminal`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret.
+**Yes.**
+
+1. Log in over SSH, as in step 5 above, and type `configure terminal`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret.
 2. Paste the whole file again. For the TLS file, start at `aaa new-model`. The router can stay in the inventory, and port49d can keep running. This works once the default exec list is in.
 
-If you have no such login:
+**No.** Use break-glass, which means taking the router out of port49's hands:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the router back. port49 users can't log in until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
 3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`.
 4. Put the router back in the inventory, and lower the limit again. Then go on with step 4 of the paste.
 
+### If you can't leave port49d running
+
 Stopping port49d takes port49 away from every device it serves. In two cases only, stop port49d on every server the router uses, in place of steps 1 and 2:
 
-- port49d can't reach its store. port49 works for no device then anyway. After the paste, type `end` and save with `write memory` in that session before you start port49d again. We haven't tested that.
+- port49d can't reach its store. port49 works for no device then anyway. After the paste, type `end` and save with `write memory` in that session before you start port49d again.
 - The router is the only device in the inventory. port49d refuses an empty inventory.
 
-## What happens when port49 is down
-
-| What you see | How long | What to do |
-|---|---|---|
-| port49d is stopped. Break-glass logs in at once. Commands in sessions already open fail with `% Authorization failed.` | Until port49d runs | Use break-glass. Start port49d. |
-| port49d runs but can't reach its store. Every login is refused, break-glass too. | About 6 seconds | Wait ten seconds and try again. |
-| No port49d answers at all (power cut, dead link). Break-glass gets in after a wait. | Login 10 to 80 seconds, each command about 10 | Wait two minutes before you decide it doesn't work. |
-| One port49d silent, one healthy. Users notice little. Break-glass is refused. | Until the silent one answers | Fix the silent port49d. |
-| port49d just came back. A port49 login is refused, and port49d sees nothing. | 30 to 39 seconds over TCP. 57 to 67 over TLS, measured once | Wait, or use break-glass. |
-
-### The console {#the-console}
-
-The console follows the same lists as SSH. While port49d answers, it refuses break-glass. With port49d stopped, it takes break-glass at level 15. With port49d unable to reach its store, it refuses break-glass until port49d closes its listeners.
-
-To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses. [Locked out partway](#locked-out-partway) has the steps. port49 doesn't recommend letting break-glass in on the console at all times, but you can: [the console's own lists](cisco-ios-xe-details.md#console-lists). We haven't tested a hardware console.
-
-## Turning it off again {#take-port49-off-the-router}
+## Turn it off again
 
 !!! warning "Set an enable secret and keep a session open"
     Check that an enable secret is set. Keep your session open until break-glass has logged in again over SSH and on the console. If you stop partway, a port49 user can't log in once `aaa authorization exec default local` is in.
@@ -115,7 +168,7 @@ To get in with break-glass while port49 works, take the router out of the invent
 1. Take the router out of the inventory and wait, as in steps 1 and 2 of [Locked out partway](#locked-out-partway).
 2. Log in over SSH with break-glass, type `configure terminal`, and enter these lines in this order. If you named the servers differently, use your names in the last two lines:
 
-    ```text
+    ```text title="On the device"
     no aaa authorization commands 15 default group port49 local
     no aaa authorization config-commands
     no aaa authorization commands 7 default group port49 local
@@ -149,13 +202,14 @@ To get in with break-glass while port49 works, take the router out of the invent
 3. Check that break-glass logs in again over SSH and on the console. On the console it starts at level 1, and `enable` with the router's own secret raises it.
 4. Save with `write memory`.
 
-The `CONSOLE` lines are for a router with the console's own lists on. After the last line, the router doesn't ask port49 any more. We haven't tested saving, a reload, or the TLS file, and the list leaves the TLS trustpoints.
+The `CONSOLE` lines are for a router with the console's own lists on. After the last line, the router doesn't ask port49 any more.
 
-## Problems you may see
+## What we haven't tested
 
-| What you see | Why | What to do |
-|---|---|---|
-| Over TLS, the router never reaches port49d. | No `tls port` is set, so it dials 6049. | Set the port. |
-| Over TLS, the router accepts a certificate that names another address. | It doesn't check what the certificate names. | Trust only your own CA, and set `revocation-check` to match what it publishes. |
+- Pasting the TLS file in two parts, and pasting on a router that already had a finished file.
+- Saving after stopping port49d so that it can't reach its store.
+- A hardware console, and the console over TLS.
+- Taking port49 off: saving, a reload, or the TLS file. The list leaves the TLS trustpoints.
+- Other releases and hardware. We tested a Catalyst 8000V on 17.13.01a and 17.18.02.
 
-For the measurements behind this page, see [How Cisco IOS XE behaves, and how we tested it](cisco-ios-xe-details.md).
+[How Cisco IOS XE behaves, and how we tested it](cisco-ios-xe-details.md) has every measurement behind this page.

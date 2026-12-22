@@ -27,7 +27,7 @@ This page holds the measurements behind the [Cisco NX-OS setup page](cisco-nx-os
 - With one port49d silent and the other healthy, break-glass is refused, and every user's login waits 6 to 10 seconds and every command about 6 ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md)). The [shared page](index.md#no-answer) has the other platforms.
 - Break-glass with `single-connection` on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-breakglass-cisco-singleconnection.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md)).
 
-### The console {#break-glass-on-the-console-measured}
+### The console {#break-glass-on-the-console}
 
 The file sets no list of its own for the console, so the console follows `aaa authentication login default`. Measured on 10.6(2)F and 10.4(2)F ([L100-cisco_nxos-nxos106.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md), [L100-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md)):
 

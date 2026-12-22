@@ -1,95 +1,129 @@
 ---
 title: Juniper Junos
-description: Set up a Juniper Junos device so people log in through port49, and what to do when something goes wrong.
+description: Set up a Juniper Junos device so people log in through port49, and what to do when you are locked out partway.
 ---
 
 # Juniper Junos
 
-## What you'll have and what you need
+## Before you start
 
-This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It takes about ten minutes.
+This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It takes about ten minutes. It is step 6 of the install and ends when the device works.
 
 You need:
 
-- SSH access, and a local [break-glass](../../concepts/index.md#glossary) account: the device's own login for when port49 can't answer.
-- Two running port49d servers, with the device in the inventory.
-- Junos 26.2R1 or later on a routing and switching platform for TLS. We tested virtual machines only: vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7. We haven't tested hardware.
+- SSH access to the device.
+- Two running port49d servers, with the device in [the inventory](../inventory.md).
+- Junos 26.2R1 or later on a routing and switching platform for TLS.
+- The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
-!!! warning "If port49 answers with an error, break-glass waits"
-    The error is final. Break-glass waits until port49d closes its listener, about 6 seconds. Keep a console path open for that wait. [The times are below](#what-happens-when-port49-is-down).
+!!! warning "If port49 answers with an error, the device refuses break-glass for a few seconds"
+    [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. An error from port49 is final: break-glass waits until port49d closes its listener, about 6 seconds. Keep a console path open for that wait. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do.
 
-## The configuration to load
+## Load the configuration
 
 Load one file from `deploy/device-aaa/` with `load set terminal`:
 
 - [`juniper_junos.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set) uses TACACS+ on port 49.
-- [`juniper_junos-tls.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set) uses TLS. Always set the port, and the certificate lines the file gives.
+- [`juniper_junos-tls.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. These lines do the work:
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. `source-address` must be an address the device holds on that routing instance.
 
-```text
-delete system authentication-order
-set system authentication-order tacplus
-set system tacplus-server <PORT49_1> secret "<KEY>"
-set system tacplus-server <PORT49_1> routing-instance <MGMT_VRF>
-set system tacplus-server <PORT49_1> source-address <SOURCE_ADDRESS>
-set system login user <BREAKGLASS_USER> class super-user
+What the file does, in the order it does it:
+
+- **Who may log in:** `authentication-order tacplus` alone. Don't list `password` after it: a login that port49 denies would fall through to the local password.
+- **Where port49 is:** two servers, each with a routing instance and a source address. Over TLS they also carry the port and the certificate lines.
+- **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
+- **The break-glass account** has `class super-user`. You set its password by hand.
+
+The login classes and the remote template user are not in the files. After loading the file, load the lines from [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export):
+
+```sh title="On the port49d server"
+port49 platform export --classes --config port49d.yaml juniper_junos
 ```
 
-Leave `authentication-order` at `tacplus` alone. If you list `password` after it, a login that port49 denies falls through to the local password. `source-address` must be an address the device holds on that routing instance.
+### If you use TLS, do this first
 
-The login classes and the remote template user are not in the files. Run `port49 platform export --classes --config port49d.yaml juniper_junos` and load its `set` and `delete` lines after the reference file.
+The TLS file needs trust files and a client key on the device, and a port. Always set the port in the file to port49d's TLS port: without it the device dials 49.
+
+If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names) on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.
 
 ## Paste it, step by step
 
-1. Set the break-glass account's password by hand: no file holds one. The account can't log in until you do.
-2. Log in over SSH and enter configuration mode.
-3. Load the file with `load set terminal`, and paste it.
-4. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
-5. Load the lines from `port49 platform export --classes` the same way.
-6. Read the candidate with `show | compare`, then `commit`.
-7. Add the device to the inventory on every port49d it uses.
+1. Log in with the admin account you use today, and create the break-glass account. It can't log in until you set its password.
 
-We loaded the whole file this way and took it back with `rollback 0`. We haven't tested pasting on a device that already uses port49. Nothing changes before a `commit`, which is why step 6 comes last.
+    ```text title="On the device"
+    configure
+    set system login user <BREAKGLASS_USER> class super-user
+    set system login user <BREAKGLASS_USER> authentication plain-text-password
+    commit
+    ```
+
+2. Load the file, and paste it. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
+
+    ```text title="On the device"
+    configure
+    load set terminal
+    ```
+
+3. Load the lines from `port49 platform export --classes` the same way.
+4. Read the candidate, then commit.
+
+    ```text title="On the device"
+    show | compare
+    commit
+    ```
+
+5. Add the device to the inventory on every port49d it uses.
+
+These steps were tested by loading the whole file and taking it back with `rollback 0`. Nothing changes before a `commit`, which is why step 4 comes last.
 
 ## Check that it works
 
-1. Log in over SSH as a port49 user. You should get in, with what your policy allows.
-2. Run `show configuration system authentication-order`. It must show `tacplus` alone.
-3. Try break-glass over SSH. While port49d answers, the device refuses it. That is correct.
+1. Check that the order is `tacplus` alone.
+
+    ```text title="On the device"
+    show configuration system authentication-order
+    ```
+
+2. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)). You should get in, with what your policy allows.
+
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <DEVICE> -- show version
+    ```
+
+3. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b | grep '"event":"redeem"'
+    ```
+
+4. Check that the device refuses break-glass over SSH while port49d answers. That is correct.
+
+An open shell keeps its access until logout. Junos asks port49 again only if `authorization-time-interval` is set, and then it asks once. If you revoke someone, close the session on the device.
 
 ## Locked out partway
 
-We haven't tested a load that stops partway, or a lockout after the commit. Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with `show | compare`.
+**Can you log in with a port49 account that may configure this device?**
 
-!!! warning "Test break-glass before you need it"
-    Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. The [steps are in troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
+**Yes.** Log in, load the file again, read it with `show | compare`, and commit.
 
-## What happens when port49 is down
+**No.** Stop every port49d the device uses, so that break-glass can log in. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. [The steps are in troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
 
-| What you see | How long | What to do |
-|---|---|---|
-| port49d is stopped. Break-glass logs in in under a second. | Until port49d runs | Use break-glass. Start port49d. |
-| port49d runs but can't reach its store. Every login is refused, break-glass too. | About 6 seconds, at most 10.5 | Wait, or use the console. |
-| No port49d answers at all. Break-glass gets in after about 6 seconds. Commands don't wait. | Until one answers | Use break-glass. |
-| One port49d silent, one healthy. A user's login takes about 3 seconds. Break-glass is refused. | Until the silent one answers | Fix the silent port49d. |
+Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with `show | compare`.
 
-An open shell keeps its access until logout. Junos asks port49 again only if `authorization-time-interval` is set, and then it asks once. If you revoke someone, close the session on the device. We haven't tested the Junos console, so test a break-glass login there before you count on it.
-
-## Turning it off again
+## Turn it off again
 
 We haven't tested taking port49 off a Junos device. Take the device out of the inventory first, so break-glass can log in, and keep a session open.
 
-## Problems you may see
+## What we haven't tested
 
-| What you see | Why | What to do |
-|---|---|---|
-| Over TLS, the device sees an `internal_error` alert. | You set `server_names` on port49d, and the device sends its server address as the name. | List every address the device may dial, or leave `server_names` unset. |
-| The device never reaches port49d. | `source-address` is not an address the device holds on that instance. | Use an address it holds. |
-| Accounting records never leave the device. | The accounting destination needs the routing instance too. | Set it, as the file does. |
-| A user is locked out after a long policy reply. | An operator saw a reply over 255 bytes lock a user out on hardware. We haven't measured it. port49 keeps replies inside that budget. | Test any long policy on your hardware first. |
-| A readonly user can write a file. | `| save` works for a readonly. | Keep that in mind when you grant readonly. |
+- A load that stops partway, a lockout after the commit, and taking port49 off.
+- The Junos console.
+- Pasting on a device that already uses port49.
+- The certificate enrolment through the PKI store, and whether SRX speaks TLS.
+- Replies over 255 bytes on hardware: an operator saw a lockout on hardware, port49 keeps replies inside that budget, and you should test any long policy on your hardware first.
+- A readonly user can write a file with `| save`. Keep that in mind when you grant readonly.
+- Hardware and other releases. We tested vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual.
 
-### What the lab measured {#what-the-lab-measured}
-
-The measurements moved to [How Juniper Junos behaves, and how we tested it](juniper-junos-details.md).
+[How Juniper Junos behaves, and how we tested it](juniper-junos-details.md) has every measurement behind this page.

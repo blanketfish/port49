@@ -50,7 +50,7 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 ### TLS (RFC 9887)
 
 - EOS dials 300 when no port is set, sends no server name, and offers a session ticket, which port49 accepted 11 of 11 times ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cells a, c and g).
-- EOS sends its leaf certificate alone, so set `intermediates_file` under `tls_listener` in `port49d.yaml` to give port49 the intermediate it needs to verify that leaf ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell e).
+- EOS sends its leaf certificate alone, so set [`tls_listener.intermediates_file`](../../reference/config/port49d.md#tls_listener-intermediates_file) in `port49d.yaml` to give port49 the intermediate it needs to verify that leaf ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell e).
 - EOS refuses a server certificate that does not name the address it was configured with, with a `bad_certificate` alert ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell d).
 - On cEOS 4.36.3M over RFC 9887, break-glass logged in in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login went through the second server in 2.9 s ([L88-arista_ceos-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md)).
 - The reference over TLS on cEOS 4.36.3M passed cells a, b, d, e and f. EOS shows a TLS host without `port 300`, the default ([L88-arista_ceos-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md)).
@@ -85,7 +85,7 @@ The earlier reference file had `aaa authentication enable default group port49 l
 - With port49d stopped, anyone who can log in on the console can type `enable` and get full control without being asked for a password. If port49d can't reach its store, the console asks for a password and accepts an empty one.
 - If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control.
 
-`port49 devices check-config` reports the `local` on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)).
+[`port49 devices check-config`](../../reference/commands.md#port49-devices-check-config) reports the `local` on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)).
 
 ## Traps
 
