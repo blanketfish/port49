@@ -8,6 +8,9 @@ description: List your devices in one YAML file that port49d reads, which suits 
 This page shows how to list your devices in one YAML file. At the end port49d serves those devices and re-reads the file
 when you change it. If your devices live in NetBox or Nautobot, use [that route](what-is-read.md) instead.
 
+A device goes into the file at the step of its own [device page](../device/index.md) that adds it, not before. Until then the file
+holds `devices: []`, an empty list, as the install left it ([why](index.md#set-up-later)).
+
 ## Set it up
 
 !!! warning "List every address a device may connect from"
@@ -16,7 +19,13 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
     at the inventory. Fix the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
     platform's equivalent), so the address never changes.
 
-1. Write the file. Each device needs a name, a platform and at least one address:
+!!! warning "Every device's address must fall in a `key_groups` network of the policy"
+    The policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) name the networks whose devices share a key. port49d refuses a device that is in none of them. If that is
+    true of every device in the file, port49d refuses the whole file: `the new inventory admits none of the 2 device(s)`. The starting policy covers only an example network:
+    `192.0.2.0/24` with systemd and `172.30.49.0/24` with containers. Widen it, or write your own first
+    ([Write your first policy](../first-policy.md)), before you add a device.
+
+1. Add the device to `inventory.yaml`, replacing `devices: []`. Each device needs a name, a platform and at least one address:
 
     ```yaml title="inventory.yaml"
     devices:
