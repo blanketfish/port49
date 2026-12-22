@@ -4,11 +4,16 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/etcd/etcdtest"
@@ -351,5 +356,96 @@ func TestTheProbeWithReadsIsSentAgainWhenItsFirstCopyHangs(t *testing.T) {
 	defer cancel()
 	if err := d.ProbeWrites(ctx, ScopeShared); err != nil || f.sends < 2 {
 		t.Fatalf("the probe whose first copy hangs: %v with %d copies", err, f.sends)
+	}
+}
+
+// An etcd user that lost its whole role is refused every key, the one the
+// compare reads included. No grant is the one to name: the role holds them
+// all already, so the command would succeed and change nothing.
+func TestARefusedProbeNamesNoGrantWhenTheUserLostItsRole(t *testing.T) {
+	const prefix = "/port49/"
+	srv := provisionedFor(t, prefix, ScopeShared)
+	d, ctx := openAs(t, srv, "port49-daemon", prefix), context.Background()
+	root := srv.Client(t, "root")
+	k := newKeys(prefix)
+
+	if _, err := root.UserRevokeRole(ctx, "port49-daemon", RoleDaemon); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ProbeWrites(ctx, ScopeShared); !errors.Is(err, ErrRefused) {
+		t.Fatalf("the probe without the role: %v", err)
+	}
+	got, ok, err := d.RefusedProbeGrant(ctx, ScopeShared)
+	if ok || !errors.Is(err, ErrNoRole) {
+		t.Errorf("a user without its role: named %v ok=%v err=%v, want no grant and ErrNoRole", got, ok, err)
+	}
+	if _, err := root.UserGrantRole(ctx, "port49-daemon", RoleDaemon); err != nil {
+		t.Fatal(err)
+	}
+
+	// meta/ping gone and another grant too: the compare would be refused first.
+	ping, receipts := covering(t, prefix, ScopeShared, k.meta("ping")), covering(t, prefix, ScopeShared, k.family(famReceipt))
+	revoke(t, srv, ping)
+	writeOnly(t, srv, receipts)
+	got, ok, err = d.RefusedProbeGrant(ctx, ScopeShared)
+	restore(t, srv, ping)
+	restore(t, srv, receipts)
+	if ok || !errors.Is(err, ErrNoRole) {
+		t.Errorf("meta/ping and r/ gone: named %v ok=%v err=%v, want no grant and ErrNoRole", got, ok, err)
+	}
+	if _, ok, err := d.RefusedProbeGrant(ctx, ScopeShared); ok || err != nil {
+		t.Errorf("everything restored: ok=%v err=%v", ok, err)
+	}
+}
+
+// The named check's refusal is expected: it is not told as a refused login
+// write, which would start another probe each time it runs.
+func TestTheNamedChecksRefusalIsNotToldAsARefusedWrite(t *testing.T) {
+	const prefix = "/port49/"
+	srv := provisionedFor(t, prefix, ScopeShared)
+	d, ctx := openAs(t, srv, "port49-daemon", prefix), context.Background()
+	var c told
+	d.OnWriteRefused(c.tell)
+	g := covering(t, prefix, ScopeShared, newKeys(prefix).family(famByCert))
+	writeOnly(t, srv, g)
+	got, err := d.NamedGrants(ctx)
+	restore(t, srv, g)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("the named check: %v, %v", got, err)
+	}
+	if told := c.take(); len(told) != 0 {
+		t.Fatalf("a refused named check was told as %v", told)
+	}
+}
+
+// failingReads answers the named check's transaction as the roles refuse it and one
+// key's read as an outage.
+func failingReads(key string) grpc.UnaryClientInterceptor {
+	return func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker,
+		opts ...grpc.CallOption) error {
+		switch {
+		case method == "/etcdserverpb.KV/Txn":
+			return rpctypes.ErrGRPCPermissionDenied
+		case method == "/etcdserverpb.KV/Range" && strings.HasSuffix(string(req.(*pb.RangeRequest).Key), key):
+			return status.Error(codes.Internal, "no member answers")
+		}
+		return invoker(ctx, method, req, reply, cc, opts...)
+	}
+}
+
+// One key that gets no answer while the check is being narrowed down is an
+// outage: no grant is named for it, and none after it.
+func TestAnOutageOnOneKeyOfTheNamedCheckNamesNothing(t *testing.T) {
+	srv := etcdtest.Start(t, etcdtest.Options{})
+	cli, err := clientv3.New(clientv3.Config{Endpoints: []string{srv.Endpoint}, DialTimeout: 5 * time.Second,
+		DialOptions: []grpc.DialOption{grpc.WithChainUnaryInterceptor(failingReads("/ic/_probe"))}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	d := newStore(cli, cli, Config{Prefix: "/port49/"})
+	got, err := d.NamedGrants(context.Background())
+	if len(got) != 0 || err == nil || errors.Is(err, ErrRefused) || !errors.Is(err, store.ErrUnavailable) {
+		t.Fatalf("the check with one key unanswered: %v, %v, want an outage and no grant", got, err)
 	}
 }

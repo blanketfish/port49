@@ -3,6 +3,7 @@ package etcd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
@@ -79,6 +80,11 @@ func (k keys) namedOps() []clientv3.Op {
 	return ops
 }
 
+// ErrNoRole is RefusedProbeGrant's answer when etcd refuses even meta/ping,
+// the one key every role may read: the user has probably lost its role, and
+// no single grant is the one to name.
+var ErrNoRole = errors.New("etcd refuses even the one key every role may read")
+
 // RefusedOp is the one op of the write probe that etcd's roles refuse, as the
 // daemon's grant that holds it; Writing says whether the op was a put.
 type RefusedOp struct {
@@ -106,6 +112,15 @@ func (s *Store) grantOf(scope Scope, key string) (Grant, bool) {
 // and a probe whose every part is answered names nothing. At most about 15
 // calls, and only while a probe is refused.
 func (s *Store) RefusedProbeGrant(ctx context.Context, scope Scope) (RefusedOp, bool, error) {
+	// The puts below compare on meta/ping. If even that is refused, the
+	// refusal is no grant's: the user has probably lost its role, and the first
+	// grant tried would be named wrongly.
+	if _, err := s.tok.Get(ctx, s.k.meta("ping"), clientv3.WithKeysOnly()); err != nil {
+		if err = unavailable(err); errors.Is(err, ErrRefused) {
+			return RefusedOp{}, false, fmt.Errorf("%w: %v", ErrNoRole, err)
+		}
+		return RefusedOp{}, false, err
+	}
 	try := func(key string, write bool) (RefusedOp, bool, error) {
 		var err error
 		if write {
@@ -142,11 +157,11 @@ func (s *Store) RefusedProbeGrant(ctx context.Context, scope Scope) (RefusedOp, 
 
 // NamedGrants checks the reads that do not close port49d (spec §13, decision
 // 35, grants checked without closing): one read-only transaction of
-// namedReads, which adds no raft entry. nil, nil when etcd answers it. When
+// namedReads, which adds no raft entry and is not told as a refused login write. nil, nil when etcd answers it. When
 // the roles refuse it, each key alone, and every refused one is returned as
 // its grant. Any other error is returned as it is: an outage names nothing.
 func (s *Store) NamedGrants(ctx context.Context) ([]Grant, error) {
-	_, err := s.tok.Txn(idempotent(ctx)).Then(s.k.namedOps()...).Commit()
+	_, err := s.tok.Txn(probing(idempotent(ctx))).Then(s.k.namedOps()...).Commit()
 	if err = unavailable(err); err == nil {
 		return nil, nil
 	} else if !errors.Is(err, ErrRefused) {
