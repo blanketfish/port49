@@ -44,7 +44,7 @@ and the device it is valid for live in the store, so deleting a token ends it at
   [policy](../reference/config/policy.md). A longer [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) gives a thief more time with an unspent
   token. Size it to a run that visits many devices.
 - **Encrypted at rest** with a key held by the broker and port49d, so a store dump alone yields no
-  credential. See [Secrets](../operate/secrets.md).
+  credential. See [Secrets](secret-files.md).
 - **Expiry is read on port49d's clock.** Keep every broker and port49d host on NTP. The
   [requirements](../reference/requirements.md#clocks) say what skew does.
 

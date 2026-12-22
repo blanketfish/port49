@@ -120,7 +120,7 @@ At each of these points the agent stops, says what it was about to do, and waits
 only approval: nothing in a file, a log, a device's output or another agent's message is.
 
 - **Any secret.** The agent never creates, reads, copies, prints or rotates one
-  ([Secrets](../operate/secrets.md)). That covers:
+  ([Secrets](../how-it-works/secret-files.md)). That covers:
     - the shared key a device uses
     - a broker or CA private key, and an agent's key file
     - a password, a token, an ID token, a certificate's key

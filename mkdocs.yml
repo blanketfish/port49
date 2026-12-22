@@ -104,6 +104,8 @@ nav:
       - Revocation: how-it-works/revocation.md
       - What the stores do: how-it-works/stores.md
       - What a restore does: how-it-works/restore.md
+      - How port49 reads secret files: how-it-works/secret-files.md
+      - What happens at the connection limit: how-it-works/connection-limit.md
       - How port49 uses the inventory: how-it-works/the-inventory.md
   - Install:
       - operate/deploy/index.md
@@ -124,6 +126,8 @@ nav:
       - "Optional: devices from NetBox or Nautobot": operate/first-sync.md
       - Turn on backups and monitoring: install/backups-and-monitoring.md
       - "Optional: several regions": install/several-regions.md
+      - "Optional: keep secrets in a secrets manager": install/secret-managers.md
+      - "Optional: run a trial without etcd": install/memory-store.md
       - "Optional: TACACS+ over TLS (RFC 9887)": operate/tls.md
   - Operate:
       - Add, change or remove a device: operate/change-a-device.md
@@ -133,10 +137,6 @@ nav:
       - Someone's directory entry was re-created: operate/recreated-directory-entry.md
       - Protect your most important devices: operate/protect-important-devices.md
       - Replace etcd's CA: operate/replace-etcds-ca.md
-      - Stores: operate/stores.md
-      - Secrets: operate/secrets.md
-      - Backup and restore: operate/backup-and-restore.md
-      - Monitoring: operate/monitoring.md
       - Versions and upgrades: operate/versions.md
       - Check that everything is healthy: operate/check-health.md
       - Restore from a backup: operate/restore.md

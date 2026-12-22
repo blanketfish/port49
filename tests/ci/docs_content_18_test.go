@@ -29,10 +29,12 @@ func init() {
 	mustSay["reference/health-checks.md"] = append(mustSay["reference/health-checks.md"],
 		"`retries` from 3 to 6",
 	)
-	mustSay["operate/monitoring.md"] = append(mustSay["operate/monitoring.md"],
-		"task_id", "global_cap", "10 ms", "etcd_disk_slow", "port49_accounting_spool_disk_slow",
-		"load-beehive-gates.md", `job="port49-broker"`,
+	mustSay["install/backups-and-monitoring.md"] = append(mustSay["install/backups-and-monitoring.md"],
+		"10 ms", "etcd_disk_slow", "port49_accounting_spool_disk_slow",
+		"load-beehive-gates.md", "job_name: port49-broker",
 	)
+	mustSay["reference/decision-log.md"] = append(mustSay["reference/decision-log.md"], "task_id")
+	mustSay["how-it-works/connection-limit.md"] = append(mustSay["how-it-works/connection-limit.md"], "global_cap")
 	mustSay["operate/troubleshooting/failure-matrix.md"] = append(mustSay["operate/troubleshooting/failure-matrix.md"],
 		`--8<-- "deploy/failure-matrix.md:3"`,
 	)

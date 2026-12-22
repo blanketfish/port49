@@ -77,4 +77,4 @@ open N second factors` line and without `sign-in: the re-seal of second factors 
 ## Backups and exports need every key that sealed their records {#backups-and-exports-need-every-key-that-sealed-their-records}
 
 Keep every old key file, offline, as long as any backup that holds its records is kept
-([Backup and restore](../operate/backup-and-restore.md#what-to-back-up)).
+([Backup and restore](../install/backups-and-monitoring.md#what-to-back-up)).

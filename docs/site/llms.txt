@@ -26,6 +26,8 @@
 - [Revocation](https://blanketfish.github.io/port49/latest/how-it-works/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
 - [What the stores do](https://blanketfish.github.io/port49/latest/how-it-works/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
 - [What a restore does](https://blanketfish.github.io/port49/latest/how-it-works/restore/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [How port49 reads secret files](https://blanketfish.github.io/port49/latest/how-it-works/secret-files/): How a policy names a secret, which files port49 accepts, and why it refuses the others.
+- [What happens at the connection limit](https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/): How port49d sheds connections when its pool of slots is full, and which alerts say so.
 - [How port49 uses the inventory](https://blanketfish.github.io/port49/latest/how-it-works/the-inventory/): Why port49d names a device by its source address, why write access to the inventory is a privilege, and what quarantine means.
 
 ## Install
@@ -45,6 +47,8 @@
 - [Optional: devices from NetBox or Nautobot](https://blanketfish.github.io/port49/latest/operate/first-sync/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
 - [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/): Schedule the etcd and enrollment backups, scrape port49's metrics and load its alert rules, step by step for systemd, containers and Helm.
 - [Optional: several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
+- [Optional: keep secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put the sealing key in a systemd credential, a Compose secret, or a Vault or External Secrets file, and which of these port49 accepts.
+- [Optional: run a trial without etcd](https://blanketfish.github.io/port49/latest/install/memory-store/): Start port49d with the memory store for a trial, and keep its revocations file safe.
 - [Optional: TACACS+ over TLS (RFC 9887)](https://blanketfish.github.io/port49/latest/operate/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 
 ## Operate
@@ -56,10 +60,6 @@
 - [Someone's directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/protect-important-devices/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
 - [Replace etcd's CA](https://blanketfish.github.io/port49/latest/operate/replace-etcds-ca/): Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
-- [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, how to set them up for one site or several regions, and and where each is kept.
-- [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/): Where port49's secrets live, who may read them, and how they are mounted on each deployment.
-- [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/): Everything port49 needs a copy of, where each is kept, and why.
-- [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/): The metrics, alerts and logs that show whether port49 is healthy.
 - [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
 - [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and the stores are healthy.
 - [Restore from a backup](https://blanketfish.github.io/port49/latest/operate/restore/): The steps to restore etcd from a snapshot without letting a revoked person back in.

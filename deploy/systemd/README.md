@@ -298,7 +298,7 @@ port49d and the broker run. Do these in order:
 5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/operate/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
+Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/operate/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 
 A distribution with no `.deb` or `.rpm` can unpack the release `.tar.gz`. It holds the same files the package
 installs, and `.goreleaser.yaml` lists where each goes. Development work uses `make build`, not this page.

@@ -60,7 +60,7 @@ one. So port49-inventory needs the new CA before any of these certificates chang
 
 ## Don't forget etcd's `root` user
 
-Replace the certificate of etcd's `root` user in step 2. The [daily snapshots](backup-and-restore.md) use it, and after
+Replace the certificate of etcd's `root` user in step 2. The [daily snapshots](../install/backups-and-monitoring.md#what-to-back-up) use it, and after
 step 3 they would fail without a word in port49's logs. If they run on a host that isn't an etcd member, the file in its
 `ETCDCTL_CACERT` needs both CAs in step 1 and loses the old one in step 3.
 
@@ -74,5 +74,5 @@ port49d healthcheck --ready && port49-broker healthcheck --ready
 
 Command reference: [`port49d healthcheck`](../reference/commands.md#port49d-healthcheck),
 [`port49-broker healthcheck`](../reference/commands.md#port49-broker-healthcheck). Both exit 0 when the process can reach
-etcd. A host that still has only the old CA fails to connect, and its log names the certificate. [Stores](stores.md) shows what
+etcd. A host that still has only the old CA fails to connect, and its log names the certificate. [Stores](../how-it-works/stores.md) shows what
 a healthy store looks like.

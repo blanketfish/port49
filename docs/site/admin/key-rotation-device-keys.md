@@ -51,7 +51,7 @@ The keys that matter:
 port49d reads each key file once, when the version comes into force, and holds what it read. So a new version is a new file,
 never an edit.
 
-1. Make the new key as a **new file**, owned and moded as [the secret-file rule](../operate/secrets.md#the-secret-file-rule)
+1. Make the new key as a **new file**, owned and moded as [the secret-file rule](../how-it-works/secret-files.md#the-secret-file-rule)
    says. Give each version its own name, such as `core-v1` and `core-v2`. The policy's `secret_ref` points at the file.
 
     The command refuses a name that exists (`<path> exists; pick a new key id`, exit 1). It prints where the key is and never
