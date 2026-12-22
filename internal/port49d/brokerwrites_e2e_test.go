@@ -104,7 +104,7 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 		var mu sync.Mutex
 		probeErr := error(etcd.ErrNoSpace)
 		w := &brokerWrites{ctx: t.Context(), out: &out, store: "etcd, the session store", effect: "nobody can get a token",
-			timeout: time.Second, probe: func(context.Context) error { mu.Lock(); defer mu.Unlock(); return probeErr }}
+			timeout: time.Second, every: 10 * time.Millisecond, probe: func(context.Context) error { mu.Lock(); defer mu.Unlock(); return probeErr }}
 		w.refused(tc.err)
 		w.refused(tc.err)
 		waitUntil(t, "the cause: "+tc.want, func() bool { return strings.Contains(out.String(), tc.want) })
@@ -128,7 +128,7 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 	var mu sync.Mutex
 	probeErr := error(etcd.ErrCorrupt)
 	w := &brokerWrites{ctx: t.Context(), out: &out, store: "etcd, the session store", effect: "nobody can get a token",
-		timeout: time.Second, probe: func(context.Context) error { mu.Lock(); defer mu.Unlock(); return probeErr }}
+		timeout: time.Second, every: 10 * time.Millisecond, probe: func(context.Context) error { mu.Lock(); defer mu.Unlock(); return probeErr }}
 	w.refused(etcd.ErrNoSpace)
 	waitUntil(t, "both causes", func() bool {
 		return strings.Contains(out.String(), "is full") && strings.Contains(out.String(), "reports corruption")
@@ -136,7 +136,7 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 	// The run ending ends the episode without a word.
 	var quiet syncBuffer
 	ctx, cancel := context.WithCancel(context.Background())
-	q := &brokerWrites{ctx: ctx, out: &quiet, store: "etcd, the session store", effect: "x", timeout: time.Second,
+	q := &brokerWrites{ctx: ctx, out: &quiet, store: "etcd, the session store", effect: "x", timeout: time.Second, every: 10 * time.Millisecond,
 		probe: func(context.Context) error { cancel(); return nil }} // the run ends during the probe
 	q.refused(etcd.ErrNoSpace)
 	time.Sleep(100 * time.Millisecond)
@@ -181,7 +181,7 @@ func TestARefusalRacingTheRecoveryIsTheLastLine(t *testing.T) {
 	t.Cleanup(func() { writeProbeEvery = p })
 	writeProbeEvery = 10 * time.Millisecond
 	o := &orderedOut{hold: "takes the broker's writes again", held: make(chan struct{}), release: make(chan struct{})}
-	w := &brokerWrites{ctx: t.Context(), out: o, store: sessionStoreName, effect: sessionStoreEffect, timeout: time.Second,
+	w := &brokerWrites{ctx: t.Context(), out: o, store: sessionStoreName, effect: sessionStoreEffect, timeout: time.Second, every: 10 * time.Millisecond,
 		probe: func(context.Context) error { return nil }}
 	w.refused(etcd.ErrNoSpace)
 	<-o.held // the recovery line is being written
@@ -204,7 +204,7 @@ func TestARoleRefusalIsSaidOnceAndNeverRecovers(t *testing.T) {
 	t.Cleanup(func() { writeProbeEvery = p })
 	writeProbeEvery = 10 * time.Millisecond
 	var out syncBuffer
-	w := &brokerWrites{ctx: t.Context(), out: &out, store: sessionStoreName, effect: sessionStoreEffect, timeout: time.Second,
+	w := &brokerWrites{ctx: t.Context(), out: &out, store: sessionStoreName, effect: sessionStoreEffect, timeout: time.Second, every: 10 * time.Millisecond,
 		probe: func(context.Context) error { return nil }}
 	for i := 0; i < 3; i++ {
 		w.refused(etcd.ErrRefused)

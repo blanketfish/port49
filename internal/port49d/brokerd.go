@@ -1082,7 +1082,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 // calls it for every store a broker's start opens, so none is missed.
 func sayBrokerWrites(ctx context.Context, out io.Writer, st *etcdstore.Store, ref storeRef) {
 	name, effect := brokerStoreWords(ref.dir)
-	w := &brokerWrites{ctx: ctx, out: out, store: name, effect: effect, timeout: ref.cfg.Etcd.CallTimeout,
+	w := &brokerWrites{ctx: ctx, out: out, store: name, effect: effect, timeout: ref.cfg.Etcd.CallTimeout, every: writeProbeEvery,
 		probe: func(c context.Context) error { return st.ProbeWrites(c, ref.scope) }}
 	st.OnWriteRefused(w.refused)
 }

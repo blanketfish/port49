@@ -30,6 +30,7 @@ type brokerWrites struct {
 	effect  string // what the refusal costs
 	probe   func(context.Context) error
 	timeout time.Duration
+	every   time.Duration // between probes: writeProbeEvery, read when the hook is made
 
 	mu    sync.Mutex
 	cause writeCause // "" while no episode runs
@@ -126,7 +127,7 @@ func brokerRefusal(err error, dir bool) error {
 // asks about port49d's families, and the broker writes others, so an accepted
 // probe proves nothing about the broker's own role.
 func (w *brokerWrites) episode() {
-	t := time.NewTicker(writeProbeEvery)
+	t := time.NewTicker(w.every)
 	defer t.Stop()
 	for {
 		select {
