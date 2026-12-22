@@ -257,12 +257,25 @@ shows up before a restart loop.
     host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
     haven't tested a connection that docker-proxy itself relays.
 
+!!! warning "Docker's published ports pass by many host firewalls"
+    Docker adds its own rules, so a port it publishes can be open to the network when the host's firewall (`ufw`, `firewalld`) says it is closed.
+    Publish on one address, as step 1 does, and limit who may reach the ports in Docker's `DOCKER-USER` chain. We haven't tested this.
+
 !!! warning "The shipped healthcheck probes with `--ready`"
     That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
     both `healthcheck` blocks first. See
     [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
 
-1. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
+1. Say which address people and devices reach port49 on. The stack publishes TACACS+ and the broker on `127.0.0.1` unless you say
+   otherwise, and then no device and no other computer can reach them. Put the Docker host's address into the file `.env`, beside `compose.yaml`. `docker compose` reads it by itself:
+
+    ```env title=".env"
+    PORT49_TACACS_PUBLISH=192.0.2.10:49
+    PORT49_BROKER_PUBLISH=192.0.2.10:8443
+    ```
+
+    Use your host's address, not `192.0.2.10`. The metrics ports `9049` and `9050` stay on `127.0.0.1`: [monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/) says how to open them. The broker's TLS certificate must name what people type to reach it: an `IP:` entry for an address, a `DNS:` entry for a name ([the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates)). A device or a person who types an address the certificate lacks is refused.
+2. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -274,12 +287,12 @@ shows up before a restart loop.
     **You should see:** `0 refusals` on the last line of each, and a warning above it that the inventory lists no devices (step 4).
 
     If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
-2. Start everything:
+3. Start everything:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose up -d
     ```
-3. Check that it is ready:
+4. Check that it is ready:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose ps
