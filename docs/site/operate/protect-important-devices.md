@@ -25,18 +25,22 @@ You can instead move the device to [TLS](move-a-device-to-tls.md), where its cer
    [If the device is renamed](#renamed).
 
     The new set also accepts the key the device uses now, as an older version that points at the same file. That is what
-    lets the device go on logging in until you change it. Use the file of the shared key it has today.
+    lets the device go on logging in until you change it. Use the file of the shared key it has today. With systemd that is `/etc/port49/keys/example-v1`; with containers it is
+    `/run/port49/keys/tacacs_v1`, and with Helm `/run/port49/keys/core_v1`.
 
     ```yaml title="policy.yaml"
     keys:
       leaf1:
         current: {version: 2, secret_ref: "file:/etc/port49/keys/leaf1-v2"}
         accept:
-          - {version: 1, secret_ref: "file:/etc/port49/keys/core-v1", retire_after: "2027-01-31"}
+          - {version: 1, secret_ref: "file:/etc/port49/keys/example-v1", retire_after: "2027-01-31"}
 
     key_groups:
       - {match: {name: leaf1}, key_ref: leaf1}
     ```
+
+    `retire_after` is the last day, in UTC, that the old key still admits the device. From midnight after that day port49d
+    refuses it, so finish the change before then.
 
     The keys that matter:
 

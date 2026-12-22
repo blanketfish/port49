@@ -62,12 +62,15 @@ than 3 devices an hour until you allow it ([held changes](../admin/inventory-hel
         ```
 
         Command reference: [`port49-inventory sync`](../reference/commands.md#port49-inventory-sync). A held change shows with an
-        ID. Anything that shows as a removal or a device that nobody can log in to needs a look first. The check
-        reads NetBox as it is now, so edit first. But the service also syncs by itself every `interval`, so a half-done edit
-        can be published before you run it. What protects you: port49 holds more than 3 changes of key, transport or address
-        an hour ([held changes](../admin/inventory-held-changes.md)) and refuses a removal of more than a tenth of the fleet.
-        What doesn't: one device's new address, name or platform goes live at the next sync, with no hold. Make each edit
-        complete in one save, and run `--dry-run` before a change you can't undo.
+        ID. Look for removals, and for a device that nobody can log in to.
+
+        Edit first, then check, because the dry run reads NetBox as it is now. The service also syncs by itself every
+        `interval`, so a half-done edit can go live before you run it.
+
+        - **What protects you:** port49 holds more than 3 changes of key, transport or address an hour
+          ([held changes](../admin/inventory-held-changes.md)), and refuses a removal of more than a tenth of the fleet.
+        - **What doesn't:** one device's new address, name or platform goes live at the next sync, with no hold. Make each
+          edit complete in one save.
 
     - **A file:** compare the old file with the new one.
 
@@ -95,7 +98,8 @@ The new switch has a new name at the old address, or the old name at a new addre
 
 1. Set the new switch up on its [platform page](../admin/devices/index.md), with its own key if you use
    [one key per device](protect-important-devices.md).
-2. In one edit, add the new device and remove or rename the old one.
+2. In one edit, add the new device and remove or rename the old one. A removal is refused if it is more than a tenth of the
+   fleet, which with nine devices or fewer is every removal. Then [raise the limit on purpose](../admin/inventory-removals.md#a-deliberate-large-removal) first.
     - **NetBox or Nautobot:** make the edit, then run `sudo port49-inventory sync`.
     - **A file:** edit it. port49d reads it by itself.
 3. Check that port49 took it, as above. You should see `published bundle N` and then `inventory reloaded`.
@@ -114,13 +118,14 @@ The new switch has a new name at the old address, or the old name at a new addre
 
 ## Remove a device
 
-1. Take the device out of the list. In NetBox or Nautobot, remove the device or the tag that selects it. In a file, delete
+1. Check the size of the removal first. port49 refuses a removal of more than a tenth of the fleet. With nine or fewer
+   devices, that is any removal. Then [raise the limit on purpose](../admin/inventory-removals.md#a-deliberate-large-removal)
+   before you edit, or the sync stops with your edit in NetBox.
+2. Take the device out of the list. In NetBox or Nautobot, remove the device or the tag that selects it. In a file, delete
    its entry.
-2. Check that port49 took it, as above. You should see `inventory reloaded`, and the device's next login attempt closed
+3. Check that port49 took it, as above. You should see `inventory reloaded`, and the device's next login attempt closed
    without a reply (`device_unknown`).
-3. People who are logged in to the device keep their session on the device. port49 no longer answers it, so what they can do
+4. People who are logged in to the device keep their session on the device. port49 no longer answers it, so what they can do
    next depends on the device: it falls to its local method. [Break-glass](../admin/devices/index.md#break-glass) says what
    that is.
-4. If you remove more than a tenth of the fleet at once, port49 refuses the change until you
-   [raise the limit on purpose](../admin/inventory-removals.md#a-deliberate-large-removal).
 5. Take the TACACS+ server out of the device's own configuration last.
