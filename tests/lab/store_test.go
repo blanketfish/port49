@@ -704,6 +704,10 @@ type realEtcd struct {
 	daemC, daemK  string
 	brokC, brokK  string
 	data, restore string
+	// quota, when set, is --quota-backend-bytes. pidPath, when set, is where start writes the member's pid and data dir, for the
+	// sweep of the next run (L104 fills this member, and a crash would leave it on its disk).
+	quota   int64
+	pidPath string
 }
 
 func freeAddr(t *testing.T) string {
@@ -767,10 +771,18 @@ func (e *realEtcd) start(t *testing.T, dir string) {
 		"--initial-cluster", e.name+"=http://"+e.peer,
 		"--cert-file", filepath.Join(e.pki, "server.pem"), "--key-file", filepath.Join(e.pki, "server-key.pem"),
 		"--trusted-ca-file", e.ca, "--client-cert-auth")
+	if e.quota > 0 {
+		e.cmd.Args = append(e.cmd.Args, "--quota-backend-bytes="+strconv.FormatInt(e.quota, 10))
+	}
 	e.cmd.Stdout, e.cmd.Stderr = lf, lf
 	if err := e.cmd.Start(); err != nil {
 		lf.Close()
 		t.Fatal(err)
+	}
+	if e.pidPath != "" {
+		if err := l104WritePidfile(e.pidPath, e.cmd.Process.Pid, dir); err != nil {
+			t.Fatal(err)
+		}
 	}
 	e.done = make(chan struct{})
 	go func() { e.cmd.Wait(); lf.Close(); close(e.done) }()
@@ -793,6 +805,9 @@ func (e *realEtcd) stop() {
 	case <-time.After(15 * time.Second):
 		e.cmd.Process.Kill()
 		<-e.done
+	}
+	if e.pidPath != "" {
+		os.Remove(e.pidPath) // a member that ended is nothing to sweep
 	}
 	e.cmd = nil
 }

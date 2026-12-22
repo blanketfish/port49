@@ -111,4 +111,5 @@ var labTitles = map[string]string{
 	"L101": "Moving Junos devices to a newer platform set",
 	"L102": "The IOS XE file with its console lines off",
 	"L103": "Servers that give no answer at all",
+	"L104": "IOS XE while the session etcd is full",
 }
