@@ -1827,6 +1827,15 @@ func brokerStartWording(line string) string {
 			" (a SIGHUP is not read until the start has passed)")
 }
 
+// daemonStartWording is brokerStartWording for port49d. A start that refuses a copy goes on from another copy if one is
+// taken, and ends if none is, so a SIGHUP is read in the one case and not the other. A restart reads the raised bound
+// in both, so it is what the line says.
+func daemonStartWording(line string) string {
+	return strings.ReplaceAll(line, bundle.RaiseBound,
+		"raise inventory.max_removed_percent in port49d.yaml and restart port49d "+advice.StoreFirst+
+			" (a SIGHUP is not read until the start has passed)")
+}
+
 // unguardedAtStart ends the line of a reload the guard refused (pre-flight
 // I4): the refused file stays on disk, and a start has no policy in force to
 // bound against, so a pod rescheduled, a crash or the next deploy would

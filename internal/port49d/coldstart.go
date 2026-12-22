@@ -392,9 +392,10 @@ func startCopy(cfg config.Config, picks []coldPick, m *metrics.Metrics) (coldPic
 			return coldPick{}, err
 		}
 		m.InventoryBundleRefused.Set(1)
-		cause := oneLine(quotesCut{err})
+		// A restart is what reads a raised bound: a SIGHUP is read only once the start has passed, and this start may end.
+		cause := daemonStartWording(oneLine(quotesCut{err}))
 		if procOf(cfg) == "port49-broker" {
-			cause = brokerStartWording(cause) // its own file, and a restart: a SIGHUP is read only once the start has passed
+			cause = brokerStartWording(oneLine(quotesCut{err}))
 		}
 		fmt.Fprintf(stderr, procOf(cfg)+": inventory: %s, bundle %d, is not taken: %s; trying %s, bundle %d\n", pk.from,
 			pk.p.Doc.Sequence, cause, picks[i+1].from, picks[i+1].p.Doc.Sequence)
