@@ -192,45 +192,12 @@ func (b box) reports(name, version string) {
 // path, type, owner and mode. A file that nothing writes to while the services stop (the configuration, the
 // keys, the backups) has a second line with its checksum. The broker and port49-inventory may still write their
 // state, so that has none, and port49d may drain its accounting spool, so only the spool's directory is listed.
-// Sockets are left out: port49-inventory takes its own away as it stops.
+// Sockets are left out: port49-inventory takes its own away as it stops. The services run while the first list is
+// made, so a file may go away while find reads its directory; that is no error.
 const kept = `set -e
-find /etc/port49 /etc/port49-inventory /var/backups/port49-broker /var/lib/port49-broker /var/lib/port49-broker-inventory /var/lib/port49-inventory ! -type s -printf '%p %y %u:%g %m\n'
+find /etc/port49 /etc/port49-inventory /var/backups/port49-broker /var/lib/port49-broker /var/lib/port49-broker-inventory /var/lib/port49-inventory -ignore_readdir_race ! -type s -printf '%p %y %u:%g %m\n'
 find /var/spool/port49d -maxdepth 0 -printf '%p %y %u:%g %m\n'
 find /etc/port49 /etc/port49-inventory /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
-
-// keptFiles is kept's output by path. Some values are checksums of keys: never print one.
-func keptFiles(out string) map[string]string {
-	m := map[string]string{}
-	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
-		path, rest, _ := strings.Cut(l, " ")
-		m[path] = rest
-	}
-	return m
-}
-
-// keptProblems names the paths the removal took, changed or added. A new file in a service's state
-// directory is no problem: the service may write one as it stops.
-func keptProblems(before, after map[string]string) []string {
-	var p []string
-	for path, was := range before {
-		now, ok := after[path]
-		switch name, content := strings.CutSuffix(path, "#content"); {
-		case !ok && !content:
-			p = append(p, name+" is gone")
-		case ok && now != was && content:
-			p = append(p, name+" has other content")
-		case ok && now != was:
-			p = append(p, name+" has another type, owner or mode")
-		}
-	}
-	for path := range after {
-		if _, ok := before[path]; !ok && !strings.HasSuffix(path, "#content") && !strings.HasPrefix(path, "/var/lib/") {
-			p = append(p, path+" is new")
-		}
-	}
-	sort.Strings(p)
-	return p
-}
 
 // removeCell removes the server package while its units run. Removal stops them and takes the binaries, the
 // units and their enable links away, and leaves what kept lists as it was. The client package, which
@@ -266,7 +233,7 @@ func removeCell(t *testing.T, u stack) {
 			t.Fatalf("%s is %s before the removal, so this cell could not show that the removal stops it", unit, s)
 		}
 	}
-	before := keptFiles(b.sh(kept))
+	before := sdtest.KeptFiles(b.sh(kept))
 	for _, dir := range []string{"/etc/port49/", "/etc/port49-inventory/signing/", "/var/backups/port49-broker/", "/var/lib/port49-broker/",
 		"/var/lib/port49-broker-inventory/", "/var/lib/port49-inventory/"} {
 		found := false
@@ -289,8 +256,8 @@ func removeCell(t *testing.T, u stack) {
 			}
 		}
 	}
-	after := keptFiles(b.sh(kept))
-	for _, p := range keptProblems(before, after) {
+	after := sdtest.KeptFiles(b.sh(kept))
+	for _, p := range sdtest.KeptProblems(before, after) {
 		t.Errorf("removing the package should leave this alone: %s", p)
 	}
 	b.sh("id port49d && id port49-broker && id port49-inventory")

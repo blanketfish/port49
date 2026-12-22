@@ -631,9 +631,13 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 				return fail("map has a key that is not an attribute name (lowercase letters, digits and _, starting " +
 					"with a letter; not name)")
 			}
+			if why := sot.RefusedPath(s.Map[attr]); why != "" {
+				return fail("map.%s: %s", attr, why)
+			}
 			if !sot.ValidPath(s.Map[attr]) {
 				return fail("map.%s names no path a profile reads (site.slug, role.slug, platform.slug, "+
-					"tenant.slug, platform.network_driver, location.name, location_type.<type>, role.name, platform.name, "+
+					"tenant.slug, site.region.top, site.region.path, site.group.top, site.group.path, "+
+					"platform.network_driver, location.name, location_type.<type>, role.name, platform.name, "+
 					"tenant.name, status, custom_fields.<key>)", attr)
 			}
 		}

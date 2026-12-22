@@ -66,6 +66,9 @@ type Profile struct {
 	tagFilter string
 	// locations is whether a device is in a tree of locations with types, read for location_type.<type>.
 	locations bool
+	// regions is whether a site is in trees of regions and site groups, read for site.region.<top|path> and
+	// site.group.<top|path>.
+	regions bool
 	// machines is whether the list is the virtual machines' (virtualMachines).
 	machines bool
 }
@@ -135,7 +138,7 @@ var profiles = map[string]Profile{
 		tagKey: "slug", status: field{[]string{"status"}, []string{"status", "value"}},
 		customFields: both("custom_fields"), fields: netboxFields,
 		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
-		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag"},
+		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag", regions: true},
 	// L27, L30: Nautobot 2.4.43 and 3.2.6 take role and location, no slug;
 	// _custom_field_data over GraphQL, custom_fields over REST; REST names a
 	// related object only at ?depth=1; status {name} both ways.
@@ -162,6 +165,9 @@ func (p Profile) paths() []string {
 	}
 	if p.locations {
 		out = append(out, locationType+"<type>")
+	}
+	if p.regions {
+		out = append(out, treePaths...)
 	}
 	sort.Strings(out)
 	return out

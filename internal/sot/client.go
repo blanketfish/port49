@@ -340,7 +340,8 @@ var permissionOf = map[string]string{"/api/dcim/devices/": "dcim.device", "/api/
 	"/api/virtualization/virtual-machines/": "virtualization.virtualmachine",
 	"/api/virtualization/interfaces/":       "virtualization.vminterface",
 	"/api/dcim/locations/":                  "dcim.location", "/api/dcim/location-types/": "dcim.locationtype",
-	"/api/ipam/ip-addresses/": "ipam.ipaddress"}
+	"/api/ipam/ip-addresses/": "ipam.ipaddress",
+	"/api/dcim/sites/":        "dcim.site", "/api/dcim/regions/": "dcim.region", "/api/dcim/site-groups/": "dcim.sitegroup"}
 
 // refusal is a's status as an error. The answer's own text is compared and never shown.
 func refusal(method string, u *url.URL, a answer) error {

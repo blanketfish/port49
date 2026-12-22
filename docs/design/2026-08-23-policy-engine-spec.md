@@ -6123,7 +6123,8 @@ always, whatever the source, rather than falling back to generic in silence; and
 `{"name": "Active"}` on Nautobot 2.4.43 and 3.2.6, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`; on Nautobot
+(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
+`site.group.top`, `site.group.path`; on Nautobot
 `location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
 `tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
 device's platform. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
@@ -6153,6 +6154,28 @@ are. A device with no such location above it leaves the attribute unset, and one
 change. A location on the way that the list lacks is asked for by its id, since it may have been made after the list was
 read; if REST doesn't give it, the token can't see it and the sync fails. A location above the one that is found doesn't
 matter.
+
+**Regions and site groups (NetBox).** A device or virtual machine is in a region and a site group through its site, and both
+are trees. `site.region.top` is the slug of the outermost region above the site, and `site.region.path` the slugs from there
+down to the site's own region, joined by `/`, such as `emea/netherlands/amsterdam`; `site.group.top` and `site.group.path`
+are the same over site groups. A site directly in `emea` gives `emea` for both. The tree's own slug (`site.region.slug`) is
+refused when the configuration loads, since NetBox lets two regions have one slug under different parents (L99), so a scope
+for one would give access to both. None of the four is in the default map, so no token needs a new permission after an
+upgrade. They are read over REST, since GraphQL gives a region's parent as `null` to a token that may not view it on 3.7.8
+(L99): the sites, the regions and the site groups are read as lists, only for the trees the map names, and each list is
+read to its end, with a bound on its pages and on how deep a tree may be, so a loop in the data ends the walk. REST names
+each site's region and group, and each region's parent, whatever the token may view (L99), so a region that a site or
+a region names and the list lacks is one the token can't see, after it was asked for by its id once in case it is new. That
+fails the sync, naming the permission (`dcim.region` or `dcim.sitegroup`); the last good inventory stays in use, and no
+device is published with a value silently empty. A list that is 403 fails it the same way. A device whose site is in no
+region, and a virtual machine with no site (one in a cluster that belongs to a region is, on 4.7.1, L99), leaves the
+attribute unset, one line counts them when they change, and `on_missing` decides what that means. A path of more than 255 bytes, and a slug that is empty or holds anything but letters, digits, `-` and `_` (a `/` in one
+would give two regions one path), fail the sync too, naming the devices or the region: an unset value would switch off a
+deny scope. Two outermost regions
+with one slug (L99 did not try it, and NetBox's constraints should refuse it) fail the sync and name both ids. A region
+renamed in NetBox changes no device, so a device webhook doesn't fire; the scheduled sync picks it up. Nautobot has no
+regions or site groups beyond its tree of locations: `location_type.Region` is the nearest location of that type, the
+innermost one, and nothing there gives the outermost or the path.
 
 A custom field the map names that no device's answer has is said once: every release gives a field that exists on every
 device, empty or not (L99).
@@ -13116,6 +13139,17 @@ router with them and one without both pass (`TestReferencesPassTheirOwnConfigChe
 router with no enable secret no longer names the console lines. Ruling 5: the lab harness measures the file as it ships and
 writes L102; `PORT49_L98_CONSOLE_LISTS=on` turns the twelve lines on first and measures L98's file again. EOS is unchanged:
 its two console lines already ship commented out.
+
+**76. A device's region and site group are read from NetBox's site, by `top` and by `path`; the slug is refused** (#154, 2026-12-21).
+Ruling 1: `site.region.top` and `site.region.path` (and `site.group.top`, `site.group.path`) are map paths on NetBox, for
+devices and virtual machines; `group` is NetBox's own name for a site's site group, and the attribute is the operator's
+choice. Ruling 2: the tree's own slug (`site.region.slug`, `site.group.slug`) is refused at load, since two regions may have
+one slug under different parents (L99). Ruling 3: they are read over REST, since a hidden parent is `null` over GraphQL on
+3.7.8 (L99); NetBox 3.7 is not supported anyway (decision 71). Ruling 4: a region the token can't see fails the sync and names
+the permission, as a hidden location does; it never publishes a device with a silently empty value. Ruling 5: none of the
+four is in the default map. Ruling 6: a virtual machine with no site, as one in a cluster that belongs to a region, has no
+region, and the scope's `on_missing` decides. Ruling 7: Nautobot has no equivalent beyond `location_type.<type>`, which is the
+innermost location of a type, not the outermost, and its docs say so.
 
 **71. port49 supports NetBox 4.x and Nautobot 2.x and 3.x** (#230, 2026-12-19). Ruling 1: the profiles `netbox_3_7` and
 `nautobot_1_6` are removed, with everything only they needed: a GraphQL list read without paging, a field read over
