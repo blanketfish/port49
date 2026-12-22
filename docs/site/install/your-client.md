@@ -30,15 +30,16 @@ Create `~/.port49/config.yaml`. Give it the broker's address and CA, and your si
 broker: https://broker.example.com:8443
 broker_ca: ~/.port49/broker-ca.pem
 method: oidc
+oidc_redirect_port: 18749
 ```
 
 The keys:
 
-- [`broker`](../reference/config/client.md#broker): the broker's address, with the port (8443 unless you changed it)
+- [`broker`](../reference/config/client.md#broker): the broker's address, with the port (8443 unless you changed it). With two brokers, it is the one name both brokers' certificates carry ([step 3 of your install guide](systemd.md#3-make-the-secrets))
 - [`broker_ca`](../reference/config/client.md#broker_ca): the CA file from step 2
 - [`method`](../reference/config/client.md#method): `oidc`, `directory` for a directory password, or `x509` for a client certificate. Without it, the client uses `x509`.
 
-With OIDC, also set [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) to the port you registered at the provider ([OIDC](sign-in/oidc.md)). With a client certificate, also set
+With OIDC, [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) is the port you registered at the provider ([OIDC](sign-in/oidc.md)). With a client certificate, drop that line and set
 [`cert`](../reference/config/client.md#cert) and [`key`](../reference/config/client.md#key) to your own certificate and key.
 
 ## 4. Log in once
