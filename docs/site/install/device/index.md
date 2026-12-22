@@ -53,7 +53,7 @@ while you paste ([why](../devices/index.md#set-up-later)).
 
 === "From a file"
 
-    1. Add the device's entry to your `inventory.yaml` ([the format](../devices/file.md#set-up)).
+    1. Add the device's entry to your `inventory.yaml` ([the format](../devices/file.md#set-it-up)).
     2. Put the file on every port49d and broker server, as in step 3 of that page.
     3. Wait for `inventory reloaded` in each log. For systemd, on each server:
 
