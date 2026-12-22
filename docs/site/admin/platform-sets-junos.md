@@ -38,8 +38,10 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 !!! warning "Between steps 5 and 6, some people can do nothing"
     From the moment a device has the new classes until the new policy is in force, people without a `local-user-name` can
     still log in there, but every command is refused. With many devices, this lasts from the first device's commit to the
-    policy. So prepare every device first (step 4), and then do steps 5 and 6 in one go, at an announced time. Pause backup
-    jobs such as Oxidized for that time: their commands are refused too.
+    policy.
+
+    So prepare every device first (step 4), and then do steps 5 and 6 in one go, at an announced time. Pause backup jobs such
+    as Oxidized for that time: their commands are refused too.
 
 ## The steps
 

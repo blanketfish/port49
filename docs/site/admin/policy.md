@@ -50,7 +50,7 @@ tests:
   - {subject: netops, device: leaf1, command: "configure terminal", expect: deny}
 ```
 
-### What each block does
+### What each block does {#the-pieces}
 
 A decision is made in four steps, and each has a block in the file:
 
