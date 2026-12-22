@@ -180,9 +180,15 @@ func BenchmarkPolicyEditLoad(b *testing.B) {
 }
 
 // BenchmarkNoAccessFleet is the worst case of the devices-nobody-can-log-in-to check: 10 000 devices over 50 sites, 500
-// site scopes each with a grant, and every device moved to another site. The memo by platform and attributes is what
-// keeps it to a few distinct records.
-func BenchmarkNoAccessFleet(b *testing.B) {
+// site scopes each with a grant, and every device moved to another site. The memo by what the scopes read is what keeps it
+// to a few distinct records.
+func BenchmarkNoAccessFleet(b *testing.B) { noAccessFleet(b, false) }
+
+// BenchmarkNoAccessFleetSerial is the same with a serial number on every device, which no scope reads: it must cost what
+// the one without does.
+func BenchmarkNoAccessFleetSerial(b *testing.B) { noAccessFleet(b, true) }
+
+func noAccessFleet(b *testing.B, serial bool) {
 	const devices, sites, scopes = 10000, 50, 500
 	var t strings.Builder
 	t.WriteString("scopes:\n")
@@ -205,6 +211,9 @@ func BenchmarkNoAccessFleet(b *testing.B) {
 			devs[i] = admission.Device{Name: fmt.Sprintf("load-%05d", i), Platform: "arista_eos",
 				Addresses:  []netip.Addr{netip.AddrFrom4([4]byte{127, byte(1 + i/254/256), byte(i / 254 % 256), byte(1 + i%254)})},
 				Attributes: map[string]string{"site": site(i)}}
+			if serial {
+				devs[i].Attributes["serial"] = fmt.Sprintf("SN%06d", i)
+			}
 		}
 		p, err := Parse(raw, admission.Inventory{Devices: devs}, policy.Env{})
 		if err != nil {

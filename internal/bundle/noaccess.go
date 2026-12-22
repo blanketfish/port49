@@ -14,27 +14,28 @@ import (
 // lostGrants is the names, sorted, of the devices in both before and after whose record in before some scope of grants
 // selects and whose record in after none does, every record read under scopes. Only a device whose platform or
 // attributes differ is read: nothing else decides what a scope selects, a name being the same in both. Records are
-// memoised by platform and attributes, and by name too when a grant's scope matches on the name.
+// memoised by what the scopes read of them, which is the platform, the name only when a scope matches on it, and the
+// attributes that a scope matches on: a serial number that no scope reads gives no record of its own.
 func lostGrants(scopes []*policy.Scope, grants map[string]bool, before, after map[string]admission.Device) []string {
 	var used []*policy.Scope
-	byName := false
+	read := map[string]bool{}
 	for _, s := range scopes {
 		if grants[s.Name] {
 			used = append(used, s)
-			if _, ok := s.Match["name"]; ok {
-				byName = true
+			for k := range s.Match {
+				read[k] = true
 			}
 		}
 	}
 	if len(used) == 0 {
 		return nil
 	}
+	byName := read["name"]
+	attributes := slices.Sorted(maps.Keys(read))
+	attributes = slices.DeleteFunc(attributes, func(k string) bool { return k == "name" || k == "platform" })
 	memo := map[string]bool{}
 	has := func(d admission.Device) bool {
-		key := d.Platform + "\x00" + attrs(d.Attributes)
-		if byName {
-			key = d.Name + "\x00" + key
-		}
+		key := memoKey(d, byName, attributes)
 		if v, ok := memo[key]; ok {
 			return v
 		}
@@ -54,6 +55,26 @@ func lostGrants(scopes []*policy.Scope, grants map[string]bool, before, after ma
 	}
 	slices.Sort(out)
 	return out
+}
+
+// memoKey is what the scopes read of d: its platform, its name if byName, and the value of each of attributes, or that
+// it has none. Each part is length-prefixed, so no value can run into the next.
+func memoKey(d admission.Device, byName bool, attributes []string) string {
+	var b strings.Builder
+	part := func(s string) { fmt.Fprintf(&b, "%d:%s", len(s), s) }
+	part(d.Platform)
+	if byName {
+		part(d.Name)
+	}
+	for _, k := range attributes {
+		if v, ok := d.Attributes[k]; ok {
+			b.WriteByte('=')
+			part(v)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	return b.String()
 }
 
 // NoAccess is the devices that old and new both hold and that nobody can log in to any more because of new's inventory:

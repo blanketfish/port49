@@ -217,3 +217,21 @@ func TestADeviceThatWasOutOfServiceAndComesBackWithoutAGrantLosesNothing(t *test
 		}
 	}
 }
+
+// A scope that matches on two attributes reads both of them: a record that differs in either is another record. Without
+// one in the memo's key, a device that never had a grant is named for the answer of one that did.
+func TestEveryAttributeAGrantScopeReadsIsInTheMemoKey(t *testing.T) {
+	raw := strings.Replace(siteGrants, "{name: dc1, match: {site: dc1}, on_missing: exclude}",
+		"{name: dc1, match: {site: dc1, role: edge}, on_missing: exclude}", 1)
+	rec := func(name, addr, site, role, serial string) admission.Device {
+		return dev(name, addr, map[string]string{"site": site, "role": role, "serial": serial})
+	}
+	old := siteBundle(t, raw, rec("mx1", "10.0.0.1", "dc1", "edge", "a"), rec("mx2", "10.0.0.2", "dc1", "core", "b"),
+		rec("mx3", "10.0.0.3", "dc1", "edge", "c"))
+	new := siteBundle(t, raw, rec("mx1", "10.0.0.1", "lab", "edge", "a"), rec("mx2", "10.0.0.2", "lab", "core", "b"),
+		rec("mx3", "10.0.0.3", "dc1", "edge", "d"))
+	// mx1 lost its grant. mx2 never had one (its role is core). mx3 only has another serial number, which nothing reads.
+	if got := NoAccess(old, new, time.Now()); !slices.Equal(got, []string{"mx1"}) {
+		t.Fatalf("%v", got)
+	}
+}
