@@ -5,9 +5,14 @@ description: Set up who may run port49 revoke and port49 directory commands, how
 
 # Admin access
 
-Admin commands are [`port49 revoke`](../reference/commands.md#port49-revoke) and `port49 directory ...`. You run them on your own workstation, through your agent,
-and never on the server host. Each one needs two things: the right in the policy, and a press of your security key,
-once per operation. An exposed certificate or token alone authorizes nothing admin-level.
+This page sets up who may run the admin commands, [`port49 revoke`](../reference/commands.md#port49-revoke) and
+`port49 directory ...`. It takes about fifteen minutes, and each admin needs a security key. At the end your admins can end
+someone's access from their own workstation. Do it before you need it: until it is done, only the offline break-glass revoke
+works.
+
+You run admin commands on your own workstation, through your agent, and never on the server host. Each one needs two things:
+the right in the policy, and a press of your security key, once per operation. An exposed certificate or token alone
+authorizes nothing admin-level.
 
 !!! warning "Grant the right before you rely on it"
     Until a subject in the policy has an admin right (step 2), the broker refuses every admin call. Only the
@@ -52,7 +57,9 @@ needs to check the key itself.
         After you change that line, run `sudo systemctl restart port49-broker`: a reload reads only the path the
         broker started with. After you change the contents of the file at that path, or put the file there when it
         was missing, `sudo systemctl reload port49-broker` is enough. A file the broker cannot use keeps the old
-        roots in force and logs one line saying so.
+        roots in force and logs one line saying so. To check the file, run
+        [`sudo -u port49-broker port49-broker check-config`](../reference/commands.md#port49-broker-check-config) on the broker
+        server. It warns if the file is missing or unusable.
 
     === "Containers"
 
@@ -97,7 +104,34 @@ needs to check the key itself.
 
     The rights are listed under [`api:` rights](roles-and-grants.md#api-rights).
 
-3. On your workstation, each admin logs in with a session key on their security key. It is `key: pkcs11:...` in their
+3. Apply the policy, so the broker reads it.
+
+    === "systemd"
+
+        ```sh title="On the port49d and broker servers"
+        sudo systemctl reload port49d port49-broker
+        ```
+
+        Both also read the policy on their watch interval.
+
+    === "Containers"
+
+        Put the policy in `config/policy.yaml`, then run both commands, so the broker reads the changed files:
+
+        ```sh title="On the broker server, in the Compose folder"
+        docker compose up -d
+        docker compose restart port49-broker
+        ```
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file policy=policy.yaml
+        ```
+
+        No pod restarts. It takes up to about 2 minutes.
+
+4. On your workstation, each admin logs in with a session key on their security key. It is `key: pkcs11:...` in their
    client config ([Hardware keys](../use/hardware-keys.md)):
 
     Command reference: [`port49 login`](../reference/commands.md#port49-login).
@@ -106,7 +140,7 @@ needs to check the key itself.
     port49 login
     ```
 
-4. Check it from your workstation. [`port49 identity`](../reference/commands.md#port49-identity) lists your `api:` rights. The second command needs a touch and
+5. Check it from your workstation. [`port49 identity`](../reference/commands.md#port49-identity) lists your `api:` rights. The second command needs a touch and
    changes nothing:
 
     Command reference: [`port49 revoke`](../reference/commands.md#port49-revoke).
@@ -116,7 +150,7 @@ needs to check the key itself.
     port49 revoke --lift --principal user:nobody@example.com
     ```
 
-    Look for `no such revocation is in force` after the touch. That answer means the roots and the right are in place.
+    You should see `no such revocation is in force` after the touch. That answer means the roots and the right are in place.
     [`port49 revoke --list`](../reference/commands.md#port49-revoke) also shows what is in force, and needs the right but no touch.
 
 ## How many admins

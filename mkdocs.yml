@@ -118,10 +118,12 @@ nav:
           - Upgrade: operate/helm/upgrade.md
           - Troubleshoot: operate/helm/troubleshoot.md
           - Back up with Velero: operate/helm/velero.md
+      - Write your first policy: install/first-policy.md
       - "Optional: devices from NetBox or Nautobot": operate/first-sync.md
       - "Optional: TACACS+ over TLS (RFC 9887)": operate/tls.md
   - Operate:
       - Add, change or remove a device: operate/change-a-device.md
+      - Change the policy or the inventory file: operate/change-the-policy.md
       - Move a device to TLS: operate/move-a-device-to-tls.md
       - Reset a lost authenticator or hardware key: operate/reset-a-second-factor.md
       - Someone's directory entry was re-created: operate/recreated-directory-entry.md
@@ -170,6 +172,8 @@ nav:
           - Rules and scopes: admin/policy-rules.md
           - Roles and grants: admin/roles-and-grants.md
           - Tests: admin/policy-tests.md
+          - Explain a decision and replay a log: admin/policy-explain.md
+          - A second factor at each device login: admin/policy-per-login-mfa.md
           - Reviewing a change: admin/policy-review.md
           - Platform sets:
               - admin/platform-sets.md

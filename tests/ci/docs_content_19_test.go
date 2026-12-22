@@ -17,7 +17,7 @@ func init() {
 	mustSay["admin/platform-sets.md"] = append(mustSay["admin/platform-sets.md"],
 		"rpc_entry_denies", "view-configuration",
 	)
-	mustSay["admin/roles-and-grants.md"] = append(mustSay["admin/roles-and-grants.md"],
+	mustSay["admin/policy-per-login-mfa.md"] = append(mustSay["admin/policy-per-login-mfa.md"],
 		"per_login_mfa_weakened", "new or changed", "core_access", "Do not put the requirement on an `on_missing: exclude` scope",
 	)
 	mustSay["admin/revocation.md"] = append(mustSay["admin/revocation.md"],
