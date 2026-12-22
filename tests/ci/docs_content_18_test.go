@@ -19,8 +19,11 @@ import (
 // during an outage.
 func init() {
 	mustSay["operate/troubleshooting/index.md"] = append(mustSay["operate/troubleshooting/index.md"],
-		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed", "store_unavailable",
-		"the session store was restored from a snapshot", "../../reference/alerts.md#port49_target_absent",
+		"store_unavailable", "../../reference/alerts.md#port49_target_absent",
+	)
+	mustSay["operate/troubleshooting/log-lines.md"] = append(mustSay["operate/troubleshooting/log-lines.md"],
+		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed",
+		"the session store was restored from a snapshot",
 	)
 	mustSay["operate/helm/troubleshoot.md"] = append(mustSay["operate/helm/troubleshoot.md"], "debug pod")
 	mustSay["reference/health-checks.md"] = append(mustSay["reference/health-checks.md"],
@@ -35,7 +38,11 @@ func init() {
 	)
 }
 
-const indexPage = "operate/troubleshooting/index.md"
+const (
+	indexPage    = "operate/troubleshooting/index.md"
+	logLinesPage = "operate/troubleshooting/log-lines.md"
+	alertsPage   = "operate/troubleshooting/alerts.md"
+)
 
 // goStringLiterals is every string literal in non-test Go under internal/ and cmd/, and every run of
 // literals joined by + (one BinaryExpr of BasicLits) as one string.
@@ -117,8 +124,8 @@ var (
 func quotedLinesOf(text string) (spans, bad []string) {
 	in := false
 	for _, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(line, "## ") {
-			in = strings.HasPrefix(line, "## Log lines")
+		if strings.HasPrefix(line, "# ") {
+			in = strings.HasPrefix(line, "# Log lines")
 			continue
 		}
 		if !in || !strings.HasPrefix(line, "**You see:**") {
@@ -134,7 +141,7 @@ func quotedLinesOf(text string) (spans, bad []string) {
 }
 
 func TestAWrappedYouSeeIsAnError(t *testing.T) {
-	text := "## Log lines\n\n**You see:** `a line that wraps\nonto a second line`\n\n**You see:** `fine`\n"
+	text := "# Log lines\n\n**You see:** `a line that wraps\nonto a second line`\n\n**You see:** `fine`\n"
 	spans, bad := quotedLinesOf(text)
 	if len(spans) != 1 || spans[0] != "fine" || len(bad) != 1 {
 		t.Errorf("spans %q, bad %q: want the one whole span and the wrapped one reported", spans, bad)
@@ -143,7 +150,7 @@ func TestAWrappedYouSeeIsAnError(t *testing.T) {
 
 func quotedLines(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(indexPage)))
+	b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(logLinesPage)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,9 +203,14 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(indexPage)))
-	if err != nil {
-		t.Fatal(err)
+	// An alert is in the families table, or in the log-line entry its line belongs to.
+	var b []byte
+	for _, page := range []string{alertsPage, logLinesPage} {
+		pb, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(page)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b = append(b, pb...)
 	}
 	pages := 0
 	for _, a := range alerts {
@@ -206,7 +218,7 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 			pages++
 		}
 		if want := "../../reference/alerts.md#" + a.Name + ")"; !strings.Contains(string(b), want) {
-			t.Errorf("%s does not link alert %s (%s)", indexPage, a.Name, want)
+			t.Errorf("%s does not link alert %s (%s)", alertsPage+" or "+logLinesPage, a.Name, want)
 		}
 	}
 	if pages == 0 {

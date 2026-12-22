@@ -39,12 +39,17 @@
 ## Operate
 
 - [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
-- [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, the single-site and multi-region recipes, and what each looks like when a store is down.
+- [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, how to set them up for one site or several regions, and how to repair a full etcd.
+- [When a store is down](https://blanketfish.github.io/port49/latest/operate/store-outages/): What port49d and the broker do when the directory store or the session store fails, what you see, and what to do.
 - [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/): Where port49's secrets live, who may read them, and how they are mounted on each deployment.
 - [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/): What to back up, how to restore it, and what a restore does to live sessions.
 - [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/): The metrics, alerts and logs that show whether port49 is healthy.
 - [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
 - [Troubleshooting](https://blanketfish.github.io/port49/latest/operate/troubleshooting/): Where to start when port49 or a device login is not working.
+- [A device refuses its local login](https://blanketfish.github.io/port49/latest/operate/troubleshooting/break-glass/): Why a device refuses break-glass while port49d answers, and how to get in anyway.
+- [A login was refused store_unavailable](https://blanketfish.github.io/port49/latest/operate/troubleshooting/store-unavailable/): Read the store_outcome of a refused login to find out why port49 could not reach its store.
+- [Alerts](https://blanketfish.github.io/port49/latest/operate/troubleshooting/alerts/): What to do first for each family of port49 alerts, and which family an alert belongs to.
+- [Log lines](https://blanketfish.github.io/port49/latest/operate/troubleshooting/log-lines/): What the lines port49 writes to its log mean, and what to do about each.
 
 ## Sign in
 

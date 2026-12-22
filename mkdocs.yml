@@ -119,11 +119,17 @@ nav:
   - Operate:
       - A lost or leaked inventory key: operate/inventory-keys.md
       - Stores: operate/stores.md
+      - When a store is down: operate/store-outages.md
       - Secrets: operate/secrets.md
       - Backup and restore: operate/backup-and-restore.md
       - Monitoring: operate/monitoring.md
       - Versions and upgrades: operate/versions.md
-      - Troubleshooting: operate/troubleshooting/index.md
+      - Troubleshooting:
+          - operate/troubleshooting/index.md
+          - A device refuses its local login: operate/troubleshooting/break-glass.md
+          - A login was refused store_unavailable: operate/troubleshooting/store-unavailable.md
+          - Alerts: operate/troubleshooting/alerts.md
+          - Log lines: operate/troubleshooting/log-lines.md
   - Sign in:
       - use/index.md
       - Install the client: use/install-client.md

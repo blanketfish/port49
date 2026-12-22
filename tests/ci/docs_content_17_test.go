@@ -17,8 +17,8 @@ func init() {
 	mustSay["operate/helm/velero.md"] = append(mustSay["operate/helm/velero.md"],
 		"--8<-- \"deploy/helm/port49/examples/velero/README.md", "L89-kind.md",
 	)
-	// The lines and metrics a restore leaves moved to the 3am index with their entry.
-	mustSay["operate/troubleshooting/index.md"] = append(mustSay["operate/troubleshooting/index.md"],
+	// The lines and metrics a restore leaves moved to the log-lines page with their entry.
+	mustSay["operate/troubleshooting/log-lines.md"] = append(mustSay["operate/troubleshooting/log-lines.md"],
 		"port49_redemption_restore_unjudged", "port49_store_restore_detected",
 		"port49_store_restore_detected_timestamp_seconds", "the session store was restored from a snapshot",
 		"port49_broker_mint_gate_closed",
