@@ -412,7 +412,34 @@ Read the [release notes](https://github.com/blanketfish/port49/releases) and
 [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
 the release changes the roles, the values or the sealing key.
 
-## 1. Upgrade the release
+## 1. Check out the release
+
+The chart comes from your checkout of the port49 repository. Check out a release, never a branch: `main` holds code that no
+release has. Use the version from the release notes.
+
+```sh title="Where you run kubectl and helm"
+git fetch --tags
+git checkout v<version>
+```
+
+## 2. Take a snapshot
+
+Before the roles or the pods change, take a snapshot of etcd, as in
+[Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Note the
+revision to go back to:
+
+```sh title="Where you run kubectl and helm"
+helm -n port49 history port49
+```
+
+## 3. Re-run the roles Job when the release notes say so
+
+Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. Make `roles.sh` again with
+`port49d store-roles` of the new release, replace the `port49-etcd-roles` ConfigMap, and run the
+etcd roles Job as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles). port49d does not apply roles for you. It names `port49d store-roles` in its refusal for some missing
+grants, but it does not check every grant.
+
+## 4. Upgrade the release
 
 Where you run `kubectl` and `helm`:
 
@@ -445,13 +472,20 @@ kubectl -n port49 exec port49-inventory-0 -- port49-inventory --version
 
 Logins go on while it restarts: port49d and the brokers keep the devices they have.
 
-## 2. Re-run the roles Job when the release notes say so
+## 5. Go back if the new version won't start
 
-Make `roles.sh` again with `port49d store-roles`, replace the `port49-etcd-roles` ConfigMap, and run the
-etcd roles Job as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles). port49d does not apply roles for you. It refuses to start for some missing
-grants and names `port49d store-roles` in the line, but it does not check every grant.
+Roll the release back to the revision you noted, then check out the old tag so that your checkout matches it:
 
-## 3. Keep a login from dropping during a rollout
+```sh title="Where you run kubectl and helm"
+helm -n port49 rollback port49 <revision>
+git checkout v<old-version>
+```
+
+Don't roll back after a sealing key rotation: the earlier revision names a key file the rotation removed
+([Rotate the sealing key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/)). A values file with a
+new key that the old port49d doesn't know is refused too, so use the old values. We haven't tested going back.
+
+## 6. Keep a login from dropping during a rollout
 
 A terminating port49d pod keeps serving for `port49d.preStopSeconds` (default 15) before it closes its
 listeners, so the route to it is withdrawn first. Without the wait, a login that a router or load balancer
@@ -466,7 +500,7 @@ Kubernetes 1.30 or later. On an older cluster set `port49d.preStopSeconds: 0`.
 `port49d.terminationGracePeriodSeconds` (default 60) must be at least the sleep plus 30, port49d's longest
 drain. The chart refuses a smaller value.
 
-## 4. Two groups of servers
+## 7. Two groups of servers
 
 Two server groups, for example a lab and production, are two releases in two namespaces with their own
 Secrets and their own etcd. They share nothing. Upgrade one release, check it, then the other.

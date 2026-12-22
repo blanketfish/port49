@@ -114,7 +114,9 @@ never an edit.
         Recreate the Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
         ExternalSecret. Then save `~/port49-secrets` again, and delete it here.
 
-2. Edit the policy: the new version becomes `current`, and the old one moves to `accept` with a `retire_after` date. Run
+2. Edit the policy: the new version becomes `current`, and the old one moves to `accept` with a `retire_after` date.
+   Pick a date after which you can have changed every device. From midnight (UTC) after that date, a device still on
+   the old key can't log in through port49 ([what happens](device-key-retire.md#what-happens-at-the-deadline)). Run
    [`port49 policy test`](../../reference/commands.md#port49-policy-test) and [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) in CI. `policy test` refuses a `secret_ref` outside `key_secret_refs`, and
    `diff` names any version that now points at a different reference.
 3. Apply the policy. A new version is in force for the next packet.
@@ -134,8 +136,13 @@ never an edit.
 
     === "Helm"
 
-        `helm upgrade` with `--set-file policy=policy.yaml`. No pod restarts, and it takes
-        [up to about 2 minutes](../policy/change.md).
+        Keep `--reuse-values`. Without it, `helm upgrade` resets every other setting of the release to the chart's defaults.
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file policy=policy.yaml
+        ```
+
+        No pod restarts, and it takes [up to about 2 minutes](../policy/change.md).
 
 4. Put the new key on each device. [`port49 keys show --policy FILE --inventory FILE DEVICE`](../../reference/commands.md#port49-keys-show) says which key set a device is
    admitted under, by which rule, and which version to provision. It never prints the secret.

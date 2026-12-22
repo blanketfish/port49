@@ -46,6 +46,15 @@ Use the first one your platform allows.
    server (systemd, containers), or in every cluster the device uses (Helm). On Junos and SR Linux this is the
    only way we tested.
 
+    !!! warning "What this step costs"
+        This step reaches every device that uses those port49d, not only the one you want. While they are stopped,
+        people with a valid token cannot log in on any of those devices.
+
+        On IOS XE, a command typed in a session that is already open is refused (`% Authorization failed.`) while
+        port49d is down. On EOS and NX-OS, commands in open sessions run without port49 being asked, so port49's
+        policy doesn't stop anyone there until port49d is back. (We tested a permitted command, not a denied one.)
+        Step 2 costs only that device. Don't stop every port49d of the fleet to reach one device if step 1 or 2 works.
+
     === "systemd"
 
         ```sh title="On the port49d server"
@@ -95,15 +104,6 @@ When you are done, put things back:
 - Start port49d again: `sudo systemctl start port49d`, `docker compose start port49d`, or the second block of
   the Helm tab. Then turn the GitOps sync on again, as step 11 of the Velero steps says.
 - Or put the device back in the inventory, and lower the 10% limit again if you raised it.
-
-!!! warning "What step 3 costs"
-    Step 3 reaches every device that uses those port49d, not only the one you want. While they are stopped,
-    people with a valid token cannot log in on any of those devices.
-
-    On IOS XE, a command typed in a session that is already open is refused (`% Authorization failed.`) while
-    port49d is down. On EOS and NX-OS, commands in open sessions run without port49 being asked, so port49's
-    policy doesn't stop anyone there until port49d is back. (We tested a permitted command, not a denied one.)
-    Step 2 costs only that device. Don't stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
 ## What each platform does
 

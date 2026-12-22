@@ -98,13 +98,16 @@ The new switch has a new name at the old address, or the old name at a new addre
 
 1. Set the new switch up on its [platform page](../../install/device/index.md), with its own key if you use
    [one key per device](protect.md).
-2. In one edit, add the new device and remove or rename the old one. A removal is refused if it is more than a tenth of the
-   fleet, which with nine devices or fewer is every removal. Then [raise the limit on purpose](remove-many.md#a-deliberate-large-removal) first.
+2. If your policy names the old switch, change it there too, in the same merge. A rule for `leaf-07` doesn't cover
+   `leaf-07b`: after the swap, nobody with that grant can log in, or a deny stops applying.
+3. A removal is refused if it is more than a tenth of the fleet, which with nine devices or fewer is every removal. In that case
+   [raise the limit on purpose](remove-many.md#a-deliberate-large-removal) before you edit.
+4. In one edit, add the new device and remove or rename the old one.
     - **NetBox or Nautobot:** make the edit, then run `sudo port49-inventory sync`.
     - **A file:** edit it. port49d reads it by itself.
-3. Check that port49 took it, as above. You should see `published bundle N` and then `inventory reloaded`.
-4. Log in to the new switch with [`port49 ssh`](../../reference/commands.md#port49-ssh). You should get a session.
-5. Expect an alert. A new name at an old address raises the ticket alert
+5. Check that port49 took it, as above. You should see `published bundle N` and then `inventory reloaded`.
+6. Log in to the new switch with [`port49 ssh`](../../reference/commands.md#port49-ssh). You should get a session.
+7. Expect an alert. A new name at an old address raises the ticket alert
    [`port49_inventory_privilege_changes`](../../reference/alerts.md#port49_inventory_privilege_changes). port49 can't tell a
    replacement from an old switch renamed to give other people access, so someone reads the change.
 

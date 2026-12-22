@@ -81,6 +81,10 @@ You need to run commands on the inventory service. Whoever can do that can allow
 3. Run the same command with `--allow-changes ID`, using the ID it printed. Only the changes on that list go through. An
    edit that someone made since stays held, with a new ID.
 
+    !!! warning "Their logins through port49 fail from the moment you run this"
+        Each device on the list stops logging people in through port49 until you change it in step 4. Keep the batch
+        small and have the local login ready.
+
     === "systemd"
 
         ```sh title="On the inventory sync server"
@@ -99,8 +103,7 @@ You need to run commands on the inventory service. Whoever can do that can allow
         kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --allow-changes ID
         ```
 
-4. Change the devices. **Their logins through port49 fail between step 3 and this step,** so keep the batch small and have
-   the local login ready. For TLS, leave the old server on the device until the new one works.
+4. Change the devices now. For TLS, leave the old server on the device until the new one works.
 
 You need no certificate on the service's host. From another computer, use
 [`port49 inventory sync`](../../reference/commands.md#port49-inventory-sync) with the same flags
@@ -121,6 +124,9 @@ The switches trust port49's CA and have certificates ([Migrating a device](move-
     ```sh title="On the inventory sync server"
     sudo port49-inventory sync --dry-run
     sudo port49-inventory sync --allow-changes ID
+    ```
+
+    ```sh title="On your workstation"
     port49 ssh leaf-01
     ```
 

@@ -298,19 +298,45 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades a Compose install of port49. At the end the containers run the new version. A device that lists a second
-`port49d` uses it while the first restarts.
+This page upgrades a Compose install of port49. At the end the containers run the new version. The stack is one host, so
+**no login is answered on it while port49d restarts. Have break-glass ready** (the device's local account).
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
 [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
-## 1. Rebuild and recreate
+## 1. Check out the release
+
+Build a release, never a branch: `main` holds code that no release has. Use the version from the release notes.
+
+```sh title="On the port49d server, in the Compose folder"
+git fetch --tags
+git checkout v<version>
+```
+
+If git says your edits to `config/` would be overwritten, copy those files aside first, check out, then put them back.
+We haven't tested this.
+
+## 2. Take a snapshot
+
+Before the roles or the containers change, take a snapshot of etcd, as in
+[Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Copy your
+`config/` folder and `.env` aside too. They are how you go back.
+
+## 3. Re-apply the roles when the release notes say so
+
+Do this before the containers are recreated: a new port49d can refuse to start for a grant the old roles lack. Run
+`docker compose build` first, so that you print the roles with the new release's `port49d`. The build leaves the running
+containers alone. `etcd-init` applies
+`port49d store-roles`' output once and finds auth enabled on every later `up`. When a release changes the roles, apply the
+new output by hand as etcd's root. port49d does not apply it for you. It names `port49d store-roles` in its refusal for
+some missing grants, but it does not check every grant.
+
+## 4. Rebuild and recreate
 
 On the Docker host, in the Compose folder:
 
 ```sh title="On the port49d server, in the Compose folder"
-git pull
 docker compose build
 docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
@@ -334,7 +360,7 @@ curl 127.0.0.1:9049/readyz
 Both containers are `healthy`, the version is the new one, and `/readyz` answers `200`.
 
 The recreate closes the sessions in flight, and no login is answered on this host until port49d is
-`healthy` again. Devices that list a second port49d use it meanwhile.
+`healthy` again.
 
 With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
 before the `up` and after it, on the Docker host, in the Compose folder:
@@ -344,14 +370,13 @@ docker compose run --rm --no-deps port49-inventory check-config      # before: e
 docker compose exec port49-inventory port49-inventory --version     # after: the new version
 ```
 
-## 2. Re-apply the roles when the release notes say so
+## 5. Go back if the new version won't start
 
-`etcd-init` applies `port49d store-roles`' output once and finds auth enabled on every later `up`. When a
-release changes the roles, apply the new output by hand as etcd's root. port49d does not apply it for you.
-It refuses to start for some missing grants and names `port49d store-roles` in the line, but it does not
-check every grant.
+Check out the old tag, put your copied `config/` folder and `.env` back, then rebuild and `up -d` as in step 4. A new
+config or policy can name keys the old port49d refuses, so the copies matter. If the notes say the sealing key changed, follow
+their way back, not this one. We haven't tested going back.
 
-## 3. Two groups of servers
+## 6. Two groups of servers
 
 The stack is one host with its own etcd. Two groups of servers, for example a lab and production, are two
 hosts that each run the stack with their own secrets. They share nothing. Upgrade one host, check it, then
