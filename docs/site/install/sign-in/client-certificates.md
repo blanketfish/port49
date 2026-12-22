@@ -30,6 +30,8 @@ This page sets up sign-in with a client certificate. At the end the broker trust
     A config with no `identity:` block can set [`broker.client_ca_file`](../../reference/config/port49d.md#broker-client_ca_file) instead. It means the same, takes no OIDC, and
     cannot be used together with `identity:`.
 
+    The person's name comes from the certificate's one email address, an `rfc822Name` entry in its subject alternative names, in lower case. `alice@example.com` there becomes `user:alice@example.com` in the policy. The common name isn't read. The broker refuses a certificate with no email address, or with two.
+
     The file holds one certificate, and it must be a CA's. The broker refuses to start with any other kind, including an
     old version 1 certificate, which cannot say whether it is a CA. Run [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config) first (or
     [`port49d check-config`](../../reference/commands.md#port49d-check-config) if the broker runs inside port49d).
@@ -38,7 +40,9 @@ This page sets up sign-in with a client certificate. At the end the broker trust
    [verifier](../../start/words-we-use.md) (a configured way of checking a credential) is configured. That is in the
    broker block and in the `tls_listener` block, so skipping the check is always a choice you wrote down.
 
-    The shipped configs ask each certificate's own OCSP responder. To use CRLs, name each under `crls:`:
+    The systemd and Helm configs ask each certificate's own OCSP responder. The Compose config turns the check off for the trial
+    (`disabled: true`, see the warning below): replace it. To use CRLs, name each under `crls:`. `issuer_file` is the CA that signs the list,
+    usually the file of `trust_anchor_file` in step 1 (`/etc/port49/broker/client-ca.pem`, and `/etc/port49/broker/ca.crt` with Helm):
 
     ```yaml title="port49-broker.yaml"
     broker:
@@ -46,7 +50,7 @@ This page sets up sign-in with a client certificate. At the end the broker trust
         crls:
           - name: corp_ca
             url: http://crl.example.com/corp-ca.crl
-            issuer_file: /etc/port49/corp-ca.pem
+            issuer_file: /etc/port49/broker/client-ca.pem
         # ocsp: {use_aia: true}
         refresh_interval: 10m
         on_unavailable: refuse
@@ -59,6 +63,32 @@ This page sets up sign-in with a client certificate. At the end the broker trust
     - [`ocsp.use_aia`](../../reference/config/port49d.md#broker-certificate_status-ocsp-use_aia): ask the responder each certificate names
     - [`refresh_interval`](../../reference/config/port49d.md#broker-certificate_status-refresh_interval): how often to fetch the lists
     - [`on_unavailable`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable): `refuse` or `allow` when no status is known
+
+    ??? example "A list kept as a file, with containers"
+        With no server for the list, keep it as a file. Put it in `local/broker/` as `<name>.crl`, in PEM or DER form. `setup` copies every `*.crl` there into
+        the broker's folder, beside `client-ca.pem`, at every `docker compose run --rm setup` and `up`. Name it with `file:` in place of `url:`:
+
+        ```yaml title="config/port49-broker.yaml"
+        broker:
+          certificate_status:
+            crls:
+              - name: corp_ca
+                file: /etc/port49/broker/corp_ca.crl
+                issuer_file: /etc/port49/broker/client-ca.pem
+        ```
+
+        To replace the list, put the new file over the old one and run `setup` again. The broker reads it again within `refresh_interval`, with no restart.
+        With Helm there is no way to mount a file for it: use a `url`.
+
+        For a test CA that has no list yet, make an empty one. Run this where the CA's certificate and key are, here `client-ca.pem` and `client-ca-key.pem`:
+
+        ```sh title="On your CA"
+        printf '[ca]\ndefault_ca = c\n[c]\ndatabase = index.txt\ncrlnumber = crlnumber\ndefault_md = sha256\ndefault_crl_days = 30\ncertificate = client-ca.pem\nprivate_key = client-ca-key.pem\n' > crl.cnf
+        touch index.txt && echo 01 > crlnumber
+        openssl ca -config crl.cnf -gencrl -out corp_ca.crl
+        ```
+
+        A list is good for `default_crl_days` days. Make the next one before then, or the broker refuses every certificate, as `on_unavailable: refuse` says.
 
 3. Restart the broker. Then sign in with a test certificate, once `port49` is installed ([Set up your own client](../your-client.md) is the next Install step). On a workstation, run:
 

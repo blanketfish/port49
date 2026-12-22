@@ -188,7 +188,7 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 Pick the way your people sign in, and set it up in `config/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
 needs it. The provider's own side is on the page for each choice.
 
-**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. To keep a list as a file, put it in `local/broker/` as `<name>.crl`: `setup` copies it into the broker's folder, and the config names it `file: /etc/port49/broker/<name>.crl` with `issuer_file: /etc/port49/broker/client-ca.pem`. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
 **OIDC only.** In `config/port49-broker.yaml`:
 

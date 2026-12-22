@@ -61,6 +61,14 @@ conf() { # source, destination
 devices() { # destination: the file may be gone once port49-inventory has the devices
   [ "${PORT49_INVENTORY:-}" = service ] && [ ! -e "$C/inventory.yaml" ] || pub "$C/inventory.yaml" "$1"
 }
+# Revocation lists kept as files (docs: "Client certificate sign-in"): each *.crl in local/broker goes into the broker's
+# folder beside the client CA, where certificate_status.crls names it as file: /etc/port49/broker/<name>.crl.
+crls() { # the directory that holds the lists, the broker's directory in its volume
+  for f in "$1"/*.crl; do
+    [ -e "$f" ] || continue
+    pub "$f" "$2/$(basename "$f")"
+  done
+}
 need() { # file, what it is
   [ -s "$1" ] && return 0
   echo "setup: ${1#/src/} is missing or empty: $2. The stack stays as it is until you put it there (the page \"First sync\" of the docs)" >&2
@@ -248,6 +256,7 @@ pub "$L/etcd/port49-broker.pem" /vol/broker-etc/etcd/port49-broker.pem
 key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem
 # The client CA: only for certificate sign-in (README, "How people sign in"). OIDC or a directory password has none.
 [ ! -f "$L/broker/client-ca.pem" ] || pub "$L/broker/client-ca.pem" /vol/broker-etc/broker/client-ca.pem
+crls "$L/broker" /vol/broker-etc/broker
 pub "$L/broker/broker.pem" /vol/broker-etc/broker/broker.pem
 key "$L/broker/broker-key.pem" /vol/broker-etc/broker/broker-key.pem
 once "$L/secrets/broker-encryption.key" /vol/broker-etc/secrets/broker-encryption.key "$U" "$U" 0400
