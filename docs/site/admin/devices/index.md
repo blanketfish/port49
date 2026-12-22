@@ -99,7 +99,7 @@ One silent and listed first, one healthy, logging in as a port49 user:
   [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-juniper_vsrx.md), [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd.md); second runs for
   [IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md) and [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_xrd-run2.md).
 - NX-OS has a `deadtime` line that takes the per-command wait away, at a price:
-  [the NX-OS page](cisco-nx-os.md#deadtime) has both sides. Our file ships without it.
+  [the NX-OS page](cisco-nx-os-details.md#deadtime) has both sides. Our file ships without it.
 
 ## How to read a device page
 

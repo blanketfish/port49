@@ -14,7 +14,7 @@ func init() {
 	mustSay["admin/devices/cisco-ios-xe.md"] = append(mustSay["admin/devices/cisco-ios-xe.md"],
 		"break-glass",
 	)
-	mustSay["admin/devices/cisco-nx-os.md"] = append(mustSay["admin/devices/cisco-nx-os.md"],
+	mustSay["admin/devices/cisco-nx-os-details.md"] = append(mustSay["admin/devices/cisco-nx-os-details.md"],
 		"single-connect",
 	)
 }
