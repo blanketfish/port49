@@ -31,7 +31,7 @@ Pick the one your team already runs. All three give you the same result.
 |---|---|---|
 | systemd | Linux hosts with root, and the `.deb` or `.rpm` | [Install with systemd](systemd.md) |
 | Containers | one Docker host with Compose | [Install with containers](containers.md) |
-| Helm | a Kubernetes cluster, `kubectl` and `helm` | [Install with Helm](helm.md) |
+| Helm | a Kubernetes cluster, `kubectl`, `helm` 3.14 or later and `yq` 4 | [Install with Helm](helm.md) |
 
 The three guides have the same eight steps in the same order, so you can read one and know the others.
 

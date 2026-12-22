@@ -77,10 +77,21 @@ a plaintext index of principals, devices and sessions, so keep it readable by ro
 
 === "Containers"
 
-    1. Snapshot etcd on a schedule, with `etcdctl snapshot save`, as etcd's root. The root certificate is `local/etcd/root.pem` and its key `local/etcd/root-key.pem`.
-    2. Keep the files off this host, readable by root only.
+    The stack ships no backup job, and nothing deletes old snapshots, so the schedule and the clean-up are yours. `snapshot save` takes one endpoint. This command runs `etcdctl` in the `etcd-init` image, with etcd's root certificate from the stack, and writes into a folder only root can read:
 
-    The stack has no command for this, so you write the job and run it once by hand yourself. **You should see:** a snapshot file where you sent it.
+    1. Take a snapshot ([`etcdctl snapshot save`](https://etcd.io/docs/v3.6/op-guide/recovery/)):
+
+        ```sh title="On the port49d server, in the Compose folder"
+        sudo install -d -m 700 /var/backups/port49
+        docker compose run -T --rm --no-deps -v /var/backups/port49:/snap \
+          -e ETCDCTL_ENDPOINTS=https://etcd-1:2379 \
+          -e ETCDCTL_CACERT=/etcd-root/ca.pem -e ETCDCTL_CERT=/etcd-root/root.pem -e ETCDCTL_KEY=/etcd-root/root-key.pem \
+          --entrypoint etcdctl etcd-init snapshot save "/snap/etcd-$(date +%Y%m%dT%H%M%S).db"
+        ```
+
+        **You should see:** `Snapshot saved at /snap/etcd-...db`. The file belongs to root, mode 0600.
+    2. Run that command from root's cron, once an hour, in the Compose folder.
+    3. Copy the files off this host, and delete the ones older than 14 days. A snapshot that stays on the host is lost with it.
 
 === "Helm"
 
