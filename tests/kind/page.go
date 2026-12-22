@@ -45,4 +45,4 @@ func helmTab(page, heading string) string {
 	return tab.String()
 }
 
-const sealingKeyHeading = "## The `encryption:` key"
+const sealingKeyHeading = "## Do it"

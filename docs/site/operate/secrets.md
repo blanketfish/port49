@@ -82,7 +82,7 @@ others than its owner`. Run `chmod go-w /etc/port49` on the server, restart port
 
 Never rewrite a file in place. `port49_key_secret_files_changed` counts that
 ([alert](../reference/alerts.md#port49_key_secret_files_changed)). Put the new bytes in a new file, as
-[Key rotation](../admin/key-rotation.md#add-a-version-with-a-new-file) says.
+[Key rotation](../admin/key-rotation-device-keys.md#add-a-version-with-a-new-file) says.
 
 ## What each deployment does
 

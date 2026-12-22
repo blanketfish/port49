@@ -358,7 +358,7 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate
 - **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
   in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
   has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
-  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes).
+  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/).
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -367,7 +367,7 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate
 
 ## Key versions
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/).
 
 Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/).
 
@@ -506,7 +506,7 @@ with the one before, so it can lock out every device that the file leaves out.
 | `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
 | `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
 | `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/). |
-| A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys). |
+| A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/). |
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
 
@@ -547,7 +547,7 @@ config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
 The Secret `port49-device-keys` is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every
-version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys)), or take the policy line that names it out.
+version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/)), or take the policy line that names it out.
 
 A pod that stays in `ContainerCreating` for minutes is missing a Secret or ConfigMap it names. That is a kubelet event in `kubectl describe pod`, never a port49 line. Make the Secret from [step 3 of the install](https://blanketfish.github.io/port49/latest/operate/helm/install/#3-make-the-secrets).
 
@@ -612,7 +612,7 @@ This broker missed a CA rotation. `copy-issuer.sh` can't fix it: it never overwr
 3. Read the three files off the source broker's claim, mounted `readOnly: true`. `kubectl exec ... -- tar c -C /s/state issuing-ca.pem issuing-ca.key issuing-ca-previous.pem` streams them. Write them into `state/` on the crash-looping broker's claim, with owner 65532:65532 and mode 0600.
 4. Delete the debug pods and let the broker start. Compare the `issuing as ... (sha256:<fingerprint>)` line on every broker. The fingerprints must be identical.
 
-Do not run `init-issuer` on this broker: it would make a different CA. Do not run `forget-issuer`: every certificate the old CA issued would stop working. The [key rotation page](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca) has the other refusals.
+Do not run `init-issuer` on this broker: it would make a different CA. Do not run `forget-issuer`: every certificate the old CA issued would stop working. The [key rotation page](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/) has the other refusals.
 
 ## The broker can't write its state directory
 

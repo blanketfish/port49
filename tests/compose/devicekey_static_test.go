@@ -10,7 +10,7 @@ import (
 )
 
 // keyRotationPage is the page whose Containers tab makes a new device key and saves a copy of it.
-const keyRotationPage = "../../docs/site/admin/key-rotation.md"
+const keyRotationPage = "../../docs/site/admin/key-rotation-device-keys.md"
 
 // The saved copy of the new device key, as the page's command names it, relative to deploy/compose.
 const savedDeviceKey = "local/tacacs_v2.tar"

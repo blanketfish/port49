@@ -16,3 +16,8 @@ the Install, Operate or Fix a problem pages instead. If you are new, read
   for how long.
 - [Trust domains](trust-domains.md): why a workload can never act as a person.
 - [Revocation](revocation.md): how access is ended, and what it can't reach.
+
+## Devices
+
+- [How port49 uses the inventory](the-inventory.md): why a device is named by where it connects from, why editing the
+  inventory is a privilege, and what quarantine means.

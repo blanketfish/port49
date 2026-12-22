@@ -12,7 +12,7 @@ order. Each row links the page that does it.
 |---|---|---|
 | 1 | How people sign in | [OIDC](sign-in/oidc.md), [client certificates](sign-in/x509.md) or [directory password](sign-in/directory-password.md) |
 | 2 | Where groups come from | [The directory](directory.md), if a policy names a `group:` |
-| 3 | Which devices exist and their attributes | [Inventory](inventory.md) |
+| 3 | Which devices exist and their attributes | [Inventory](inventory.md): [NetBox or Nautobot](inventory-netbox.md), or [a file](inventory-file.md) |
 | 4 | Who may do what | [Policy](policy.md), [roles and grants](roles-and-grants.md) |
 | 5 | What each platform needs | [Devices](devices/index.md) |
 | 6 | Who may run admin commands | [Admin access](admin-access.md), [revoking access](revocation.md) |
@@ -43,13 +43,17 @@ Run these on a workstation that has your policy and inventory files. They work o
 1. Check that the policy loads and passes its tests. Look for a last line that counts tests and failures, such as
    `2 tests, 0 failed`:
 
-    ```sh
+    Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
+
+    ```sh title="In your policy repository"
     port49 policy test --policy policy.yaml --inventory inventory.yaml
     ```
 
 2. Ask why one subject gets what it gets on one device. Look for the subject, the grants that matched, the roles, the
    level and the session age:
 
-    ```sh
+    Command reference: [`port49 explain`](../reference/commands.md#port49-explain).
+
+    ```sh title="In your policy repository"
     port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
     ```

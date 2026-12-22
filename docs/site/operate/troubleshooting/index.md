@@ -178,8 +178,8 @@ the inventory. First see which case you are in.
 
 | Platform | What it does | To reach break-glass |
 |---|---|---|
-| IOS XE, NX-OS, EOS | A `FAIL` never falls through to the local account ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory ([L96](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). On EOS, and on IOS XE if you turned the console's own lists on, the console takes break-glass ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As its file ships, the IOS XE console refuses break-glass while port49d answers ([The console](../../admin/devices/cisco-ios-xe.md#the-console)). The NX-OS console refuses it too while port49d is healthy ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md)). | [Stop every port49d in its server list, or take the device out of the inventory](#no-token-way-in). |
-| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | [Stop every port49d in its server list](#no-token-way-in). |
+| IOS XE, NX-OS, EOS | A `FAIL` never falls through to the local account ([IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)). On EOS break-glass over SSH works only while port49d is stopped or the switch is out of the inventory ([L96](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). On EOS, and on IOS XE if you turned the console's own lists on, the console takes break-glass ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As its file ships, the IOS XE console refuses break-glass while port49d answers ([The console](../../admin/devices/cisco-ios-xe-details.md#the-console)). The NX-OS console refuses it too while port49d is healthy ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md)). | [Stop every port49d in its server list, or take the device out of the inventory](#no-token-way-in). |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr-details.md#break-glass-while-port49d-answers) while port49d answers ([L100](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console.md)). | [Stop every port49d in its server list](#no-token-way-in). |
 | SR Linux | With `exit-on-reject true` it is refused while port49 is up ([L76](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)). | [Stop every port49d in its server list](#no-token-way-in). |
 | Junos | With `authentication-order tacplus` alone, which is what the shipped file sets, a `FAIL` is final and break-glass is refused. With `[ tacplus password ]` the device accepts the local password after the `FAIL` ([vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vsrx.md), [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vjunos-router.md)). | With `tacplus` alone, [stop every port49d in its server list](#no-token-way-in). |
 
@@ -188,8 +188,8 @@ the inventory. First see which case you are in.
 | Platform | What it does | To reach break-glass |
 |---|---|---|
 | IOS XE, Junos with `authentication-order tacplus` alone | An `ERROR` from port49d is final: the device refuses the local account. | Stop port49d. The device then finds TCP 49 refused and uses its local login. Or wait about 5.5 seconds for port49d to close its listener. |
-| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) until port49d stops listening, whether port49d is healthy or answers `ERROR`. | Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds. |
-| NX-OS | With port49d healthy, break-glass is refused over SSH and [on the console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console). On an `ERROR` the console works; over SSH the login works but every command is refused. | Store down: use the console. Otherwise stop every port49d the switch uses. |
+| IOS XR | It refuses break-glass over SSH and [on its console](../../admin/devices/cisco-ios-xr-details.md#break-glass-while-port49d-answers) until port49d stops listening, whether port49d is healthy or answers `ERROR`. | Stop every port49d in its server list. If the store is down, port49d usually stops listening by itself after about 5.5 seconds. |
+| NX-OS | With port49d healthy, break-glass is refused over SSH and [on the console](../../admin/devices/cisco-nx-os-details.md#break-glass-on-the-console). On an `ERROR` the console works; over SSH the login works but every command is refused. | Store down: use the console. Otherwise stop every port49d the switch uses. |
 | IOS XE, IOS XR, just after port49d came back or failed over | The device answers locally for a while and sends port49 nothing. Break-glass works; a token login is refused. | Wait for the window to end (about a minute or less). |
 | Others | See the [failure matrix](failure-matrix.md) and the [device page](../../admin/devices/index.md). | |
 
@@ -198,8 +198,8 @@ the inventory. First see which case you are in.
     only break-glass accounts local on XR.
 
 On IOS XE the console refuses break-glass while port49d answers, as its file ships, and takes it at level 15 once
-port49d is stopped ([The console](../../admin/devices/cisco-ios-xe.md#the-console)). On IOS XR the console
-[refuses break-glass too](../../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers, and so does the [NX-OS console](../../admin/devices/cisco-nx-os.md#break-glass-on-the-console) while port49d is healthy, so know
+port49d is stopped ([The console](../../admin/devices/cisco-ios-xe-details.md#the-console)). On IOS XR the console
+[refuses break-glass too](../../admin/devices/cisco-ios-xr-details.md#break-glass-while-port49d-answers) while port49d answers, and so does the [NX-OS console](../../admin/devices/cisco-nx-os-details.md#break-glass-on-the-console) while port49d is healthy, so know
 how to stop every port49d in its server list. Test break-glass on each platform before you need it.
 
 **Don't:**
@@ -242,7 +242,7 @@ If that takes too long, use the first of these that your platform allows. They a
    other platforms it is not measured, so try it. If the inventory is synced from NetBox or Nautobot, change it
    there, or the next sync puts the device back. Wait for `inventory reloaded` in each port49d's log, then log in
    with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
-   limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
+   limit refuses the removal: [raise it for this change](../../admin/inventory-removals.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, and log in with break-glass. If every port49d host in the list is down and
    gives no answer at all, break-glass works too, but [each login and command waits](../../admin/devices/index.md#no-answer): on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Helm):
@@ -595,7 +595,7 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
-([Key rotation](../../admin/key-rotation.md#the-encryption-key)).
+([Key rotation](../../admin/key-rotation-encryption.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
     From the code (not measured), sessions already open are denied `context_stale` once
