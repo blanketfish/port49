@@ -18,23 +18,28 @@ That is [a different case](nobody-can-log-in.md#nobody-can-get-a-token).
 
 Use the first one your platform allows.
 
-1. **Use the console, where you turned the console lines on (EOS, or IOS XE).** Break-glass works there while
-   port49d runs, and no other device loses anything
+1. **Use the console, where you turned the console lines on (IOS XE, IOS XR or EOS).** Break-glass works there
+   while port49d runs, and no other device loses anything
    ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As
-   shipped, the IOS XE, XR and NX-OS consoles refuse it while port49d answers.
+   shipped, the lines are off: the IOS XE, IOS XR and NX-OS consoles refuse break-glass while port49d answers,
+   and the EOS console can't log in at all.
 2. **Take the device out of the inventory** on every port49d it uses. This costs only that device. We measured it
    on IOS XE, EOS, NX-OS and IOS XR. We haven't tested it on Junos or SR Linux.
     - If the inventory comes from NetBox or Nautobot, change it there, or the next sync puts the device back.
     - Wait for `inventory reloaded` in each port49d's log. Then break-glass logs in after 1 minute over TCP, or
       2 minutes over TLS.
-    - If break-glass is still refused after that, restart port49d on those servers, one at a time. A restart is
-      how we measured it. It reads the inventory afresh, so it needs no change to the 10% limit, and the other
-      devices stay served. It takes a few seconds, until [the check](index.md#check-port49d) says `serving`.
-      While it restarts, that port49d answers nobody, so a device that has only that one server uses its local
-      login.
-    - A reload that removes more than 10% of the devices is refused. In a fleet of fewer than ten devices that is
-      every removal: [raise the limit for this change](../admin/inventory-removals.md#a-deliberate-large-removal),
-      or restart port49d as above.
+    - A reload that removes more than 10% of the devices is refused, and so is the sync that comes before it.
+      With ten devices one removal passes. With nine or fewer every removal is refused. Then raise the limits for
+      this change, in the order that [the removals page](../admin/inventory-removals.md#a-deliberate-large-removal)
+      gives: the inventory service's `safety.max_removed_percent` first (if the devices come from NetBox or
+      Nautobot), then port49d's `inventory.max_removed_percent`. Lower them again afterwards.
+    - If `inventory reloaded` has appeared and break-glass is still refused, restart port49d on those servers,
+      one at a time. It already has the new list, so the restart changes nothing about it. It takes a few
+      seconds, until [the check](index.md#check-port49d) says `serving`. While it restarts, a device that has only
+      that one server uses its local login.
+    - **If port49d's log says the refused file "is NOT what is serving", do not restart it.** A restart loads that
+      inventory without the 10% check, and it can take most of the fleet out of service. Fix or revert the
+      inventory file first.
     - port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, then log in with break-glass. Run this on each port49d
    server (systemd, containers), or in every cluster the device uses (Helm). On Junos and SR Linux this is the
@@ -115,19 +120,14 @@ in the middle column.
 
 Notes:
 
-- **While port49d's store is failing** (`/readyz` says `waiting for the store`), port49d is still answering.
-  IOS XE, Junos and IOS XR refuse everyone, break-glass too, until port49d closes its listeners (about 5.5
-  seconds at the defaults, at most 10.5). NX-OS lets you log in over SSH and refuses every command. EOS lets you
-  in, then throws you out.
+- **NX-OS and EOS while port49d's store is failing:** NX-OS lets you log in over SSH and refuses every command.
+  EOS lets you in, then throws you out.
 - **Junos** with `authentication-order tacplus password` accepts the local password after port49d says no.
 - **Just after port49d came back,** IOS XE and IOS XR refuse token logins for a while with nothing sent to
   port49d (IOS XE 30 to 39 seconds over TCP, about a minute over TLS; IOS XR 24 to 46 seconds). Break-glass
   works then.
-- **The console.** The IOS XE, EOS and IOS XR files ship with the console lines commented out. Turn them on
-  and break-glass gets in at all times, but any local account's password then works, and port49 records no
-  decision there ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)).
-- **Open sessions** when port49d is stopped: IOS XE refuses their commands (`% Authorization failed.`). EOS and
-  NX-OS decide them locally, so a command port49 would deny is allowed.
+- **With the console lines on,** any local account's password works there, and port49 records no decision
+  ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)).
 
 !!! warning "IOS XR accepts any local password during its window"
     While IOS XR answers locally after failures, it accepts the password of any local account, including one
