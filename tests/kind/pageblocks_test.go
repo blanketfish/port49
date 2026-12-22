@@ -1,5 +1,3 @@
-//go:build kind
-
 package kind
 
 import (
@@ -20,9 +18,9 @@ func TestPageBlocksReadTitledAndIndentedBlocks(t *testing.T) {
 }
 
 func TestStopTabBlocksReadTitledBlocks(t *testing.T) {
-	page := "intro\n    === \"Helm\"\n\n        ```sh title=\"Where you run kubectl and helm\"\n        kubectl scale <release>\n        ```\n"
+	page := "intro\n    === \"Helm\"\n\n        ```sh title=\"Where you run kubectl and helm\"\n        kubectl scale statefulset/port49-port49d --replicas=0\n        ```\n"
 	got := stopTabBlocks(page, "t")
-	if len(got) != 1 || got[0] != "kubectl scale t" {
+	if len(got) != 1 || got[0] != "kubectl scale statefulset/t-port49d --replicas=0" {
 		t.Fatalf("stopTabBlocks = %q", got)
 	}
 }
