@@ -250,7 +250,8 @@ What to expect:
   once, so the request can end in a dropped connection. A command that needs no write is still answered until
   port49d closes.
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
-  NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny.
+  On NX-OS and EOS, commands in open sessions run without port49 being asked, so port49's policy doesn't stop anyone there
+  (measured with a permitted command).
   It is the same when the store is down. Once port49d opens again, a session on IOS XE goes on without a new
   login.
 - **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
@@ -301,7 +302,7 @@ This table comes from port49d's code, not from a test.
     - A full etcd, the 10-second and 56-second timings, and commands answered until port49d closes:
       [L104](../reference/lab-register.md#l104).
     - IOS XR refuses break-glass over SSH while port49d reports a problem: [L93](../reference/lab-register.md#l93).
-    - NX-OS and EOS decide commands locally when port49 is gone: [L41](../reference/lab-register.md#l41).
+    - NX-OS and EOS run commands in open sessions without asking port49, measured with a permitted command: [L41](../reference/lab-register.md#l41).
     - The three-region runs, where a region that could not reach the directory permitted an open session's
       command, are in
       [L74](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L74-regions.md) and

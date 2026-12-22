@@ -17,7 +17,7 @@ of port49 is down and what to do. Start with the check below.
 | You see | What is wrong | What to do |
 |---|---|---|
 | The check gets no answer | port49d is down or unreachable. Devices get TCP 49 refused, or no answer, and use their local login. With no answer they [wait before each login and command](break-glass.md#no-answer). | [Start port49d](#start-port49d). Use [break-glass](break-glass.md) meanwhile. |
-| The check says `waiting for the store` | port49d's store is failing. port49d refuses token logins with `store_unavailable`, and after about 5 seconds at the defaults (up to 11 on some devices) it closes its listeners. Devices then use their local login. | Fix the store: [when the session store is down](etcd.md#when-the-session-store-is-the-one-that-is-down). |
+| The check says `waiting for the store` | port49d's store is failing. port49d refuses token logins with `store_unavailable` and has closed its listeners (it does so about 5 seconds after the store fails, at the defaults; up to 11 on some devices). Devices use their local login. | Fix the store: [when the session store is down](etcd.md#when-the-session-store-is-the-one-that-is-down). |
 | The check says etcd `is full` | etcd answers reads and takes no writes. port49d has closed its listeners. | [Make room in a full etcd](etcd.md#etcd-make-room). |
 | The check says etcd `reports corruption` | The same, and compacting does not help. | [etcd reports corruption](etcd.md#etcd-corrupt). |
 | The check says etcd `refuses port49d's writes` or `does not finish port49d's writes` | The same. | [When etcd takes no writes](etcd.md#etcd-takes-no-writes). |

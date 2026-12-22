@@ -321,7 +321,13 @@ We haven't tested this.
 
 Before the roles or the containers change, take a snapshot of etcd, as in
 [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Copy your
-`config/` folder and `.env` aside too. They are how you go back.
+`config/` folder and `.env` aside too. They are how you go back. They hold no secrets: the keys are in `local/`, which git
+doesn't touch, and in the volumes.
+
+```sh title="On the port49d server, in the Compose folder"
+cp -a config config.before-<version>
+cp -a .env .env.before-<version>        # if you have one
+```
 
 ## 3. Re-apply the roles when the release notes say so
 
@@ -363,7 +369,7 @@ The recreate closes the sessions in flight, and no login is answered on this hos
 `healthy` again.
 
 With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
-before the `up` and after it, on the Docker host, in the Compose folder:
+before the `up` and after it, on the Docker host, in the Compose folder ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-inventory-check-config)):
 
 ```sh title="On the inventory sync server, in the Compose folder"
 docker compose run --rm --no-deps port49-inventory check-config      # before: ends "the offline checks pass"

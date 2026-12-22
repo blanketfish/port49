@@ -20,7 +20,8 @@ Use the first one your platform allows.
 
 1. **Use the console, where you turned the console lines on (IOS XE, IOS XR or EOS).** Break-glass works there
    while port49d runs, and no other device loses anything
-   ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As
+   (the console sections of the [IOS XE](../reference/platforms/cisco-ios-xe.md#the-console),
+   [IOS XR](../reference/platforms/cisco-ios-xr.md#console-lines) and [EOS](../reference/platforms/arista-eos.md#turn-on-the-console-lines) pages). As
    shipped, the lines are off: the IOS XE, IOS XR and NX-OS consoles refuse break-glass while port49d answers,
    and the EOS console can't log in at all. We measured the XR lines on XRd only, not on a hardware router.
 2. **Take the device out of the inventory** on every port49d it uses. This costs only that device. We measured it
@@ -150,10 +151,10 @@ Notes:
 
 - **NX-OS and EOS while port49d's store is failing:** NX-OS lets you log in over SSH and refuses every command.
   EOS lets you in, then throws you out.
-- **Junos** with `authentication-order tacplus password` accepts the local password after port49d says no.
+- **Junos** with `authentication-order tacplus password` accepts the local password after port49d says no. The file as shipped doesn't do that, and must not: with `tacplus` alone, a refusal is final.
 - **With the console lines on,** any local account's password works there. port49 is not asked, so it decides and records nothing,
   though the device's own accounting may still log the session
-  ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)).
+  (see [IOS XE](../reference/platforms/cisco-ios-xe.md#the-console), [IOS XR](../reference/platforms/cisco-ios-xr.md#console-lines) and [EOS](../reference/platforms/arista-eos.md#turn-on-the-console-lines)).
 
 !!! warning "IOS XR accepts any local password during its window"
     While IOS XR answers locally after failures, it accepts the password of any local account, including one
@@ -192,8 +193,8 @@ before the refusal:
 ### Just after port49d came back {#just-came-back}
 
 For a while the device refuses token logins before it asks port49d again. Break-glass works meanwhile.
-IOS XE: about 17 to 39 seconds over TCP, and 57 to 67 seconds over TLS (measured once). IOS XR: about 26 seconds
-in the silent-server test. EOS: a token login got in after about 6 seconds, NX-OS after about 8.
+IOS XE: about 17 to 39 seconds over TCP, and 57 to 67 seconds over TLS (measured once). IOS XR: 24 to 51 seconds
+after a stop ([L88](../reference/lab-register.md#l88)), about 26 seconds after a silent server ([L103](../reference/lab-register.md#l103)). EOS: a token login got in after about 6 seconds, NX-OS after about 8.
 
 ??? info "How we tested this"
     - Helm: in our kind test (a NodePort service with `externalTrafficPolicy: Local`) the device's connection was

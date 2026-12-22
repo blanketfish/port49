@@ -63,9 +63,10 @@ You can instead move the device to [TLS](move-to-tls.md), where its certificate 
    as the old version of `leaf1`, so logins go on. Order matters: if you change the device first, its packets use a key port49d
    doesn't know yet, and port49d logs `no_known_key_matches` and doesn't answer. Logins then fall to the device's local
    accounts until port49d has the policy ([break-glass](../../install/device/index.md#break-glass)).
-5. Put the new key on the device, on its console, from `leaf1-v2`. Keep your session open. An open session goes on, and
-   the next login or command uses the new key.
-6. Log in through port49 from another terminal before you close the console session:
+5. Put the new key on the device, on its console, from `leaf1-v2`. Keep the console session open. The next command in
+   another session that was already open may be refused, because the device now sends the new key. We haven't tested this on every
+   platform.
+6. Log in through port49 ([`port49 ssh`](../../reference/commands.md#port49-ssh)) from another terminal before you close the console session:
 
     ```sh title="On your workstation"
     port49 ssh leaf1

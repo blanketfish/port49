@@ -441,13 +441,15 @@ grants, but it does not check every grant.
 
 ## 4. Upgrade the release
 
-Where you run `kubectl` and `helm`:
+A new release is a new chart version. Use `--reset-then-reuse-values` for it: it takes the new chart's defaults and puts
+your own values on top. `--reuse-values` would keep the old chart's defaults, so a default that the new release adds would
+be missing. It needs Helm 3.14 or later. Where you run `kubectl` and `helm`:
 
 ```sh title="Where you run kubectl and helm"
-helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values
+helm upgrade port49 deploy/helm/port49 -n port49 --reset-then-reuse-values
 ```
 
-Pass the same `-f` and `--set` flags as the install if you do not use `--reuse-values`. If your values set
+Pass the same `-f` and `--set` flags as the install if you leave this option out. If your values set
 `config.broker.broker.client_ca_file`, the upgrade stops at once with a message: the chart now names the client CA
 under `identity`, and the broker refuses both. Remove that key, or set `config.broker.broker.identity.humans`
 to your own list. To check, run this where you run `kubectl`:

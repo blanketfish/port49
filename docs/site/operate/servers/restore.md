@@ -176,8 +176,8 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     etcd's root (`etcdctl del <prefix>v1/meta/superseded_all`). The next purge writes it again. That is
     availability, never an admission.
 
-A restored snapshot also brings back every context it held. A revocation by principal or certificate that
-ended one is denied again at once by the marks. One that a self or key revocation ended has no mark and is
+A restored snapshot also brings back every context it held. One that a revocation by principal or certificate
+ended is denied again at once by the marks. One that a self or key revocation ended has no mark and is
 live again until its idle TTL: revoke it again.
 
 The lines and metrics a restore leaves, and what to do about each, are in

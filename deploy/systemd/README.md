@@ -325,7 +325,14 @@ Take a snapshot of etcd before the roles or the services change, as in
 sudo systemctl start port49-etcd-snapshot.service
 ```
 
-Copy `/etc/port49` aside on each port49d and broker server too.
+Copy `/etc/port49` aside on each port49d and broker server too. It holds the device keys and the etcd client keys, so the
+copy goes where only root can read it, with the owners and modes kept:
+
+```sh title="On the port49d and broker servers"
+sudo cp -a /etc/port49 /root/port49-etc-before-<version>
+```
+
+Delete the copy once the new version runs: `sudo rm -r /root/port49-etc-before-<version>`.
 
 ## 3. Re-apply the roles when the release notes say so
 
@@ -377,7 +384,7 @@ on while the service restarts: port49d and the broker keep the devices they have
 
 ## 5. Go back if the new version won't start
 
-Install the old package again and restart, with the copy of `/etc/port49` you made. A new config or policy can name keys
+Install the old package again and restart, with the copy of `/etc/port49` you made (copy it back with `sudo cp -a`). A new config or policy can name keys
 the old port49d refuses. If the notes say the sealing key changed, follow their way back, not this one. We haven't tested
 going back.
 
