@@ -21,7 +21,13 @@ import (
 // and writes its inventory_change records to a buffer.
 func baselineRig(t *testing.T, path string) (*reloadRig, *syncBuffer) {
 	t.Helper()
-	rig := newReloadRig(t, minimalPolicy)
+	return baselineRigWith(t, minimalPolicy, path)
+}
+
+// baselineRigWith is baselineRig for the policy body.
+func baselineRigWith(t *testing.T, policyBody, path string) (*reloadRig, *syncBuffer) {
+	t.Helper()
+	rig := newReloadRig(t, policyBody)
 	var buf syncBuffer
 	rig.b.Log = decision.NewJSONLines(&buf)
 	rig.r.log = rig.b.Log

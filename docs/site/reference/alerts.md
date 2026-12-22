@@ -1144,7 +1144,7 @@ The inventory service rejected the latest device data, for example because two s
 port49_inventory_sync_refused == 1
 ```
 
-**Why this threshold:** The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes.
+**Why this threshold:** The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes. One cause is a change that leaves many devices that nobody can log in to: the log line says `nobody could log in to`, and the fix is the devices' platform or attributes in the source.
 
 ### port49_inventory_changes_held {#port49_inventory_changes_held}
 
@@ -1180,7 +1180,7 @@ While this lasts, port49 gets no change from your source of truth, so a stolen d
 port49_inventory_bundle_refused == 1
 ```
 
-**Why this threshold:** A ticket, because port49 keeps using the inventory it has. A rollout takes less than five minutes.
+**Why this threshold:** A ticket, because port49 keeps using the inventory it has. A rollout takes less than five minutes. The refusal can also be for many devices that nobody can log in to, and it names them.
 
 ### port49_inventory_file_refused {#port49_inventory_file_refused}
 

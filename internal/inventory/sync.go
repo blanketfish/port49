@@ -53,7 +53,10 @@ type Result struct {
 	Duplicates []string `json:"duplicates,omitempty"`
 	// LostDevices is a line for each device served until this bundle, at most maxLostNamed.
 	LostDevices []string `json:"lost_devices,omitempty"`
-	groups      []unserved
+	// NoAccess is the devices that nobody can log in to any more: no scope with a grant selects them now, and one did
+	// before (spec §10, decision 75).
+	NoAccess []string `json:"no_access,omitempty"`
+	groups   []unserved
 	// Generic is each platform the service's policy has no adapter for, with
 	// how many devices it serves with the generic one (spec §8, §10).
 	Generic []GenericPlatform `json:"generic,omitempty"`
@@ -834,7 +837,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	for name := range owner {
 		present[name] = true
 	}
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile); err != nil {
+	now := s.Now()
+	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
 		by := s.names()
 		// Every source, since the devices one lost may be in another now. None when the source left the config:
 		// reading the others doesn't mend that.
@@ -843,7 +847,6 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		return held(Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by})
 	}
-	now := s.Now()
 	quarantined := quarantinedIn(next, now)
 	generic := genericIn(next)
 	// Counted where the bundle in force is next's: unchanged, or published
@@ -874,6 +877,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 			rep := bundle.Diff(prevPol, next, now)
 			r.Sequence, r.Summary, r.Changes = prev.Doc.Sequence, rep.Summary(), rep.Changes
 			r.LostDevices, _ = lost(prevPol, next, owner, problems)
+			r.NoAccess = rep.NoAccess
 		}
 		return withHeld(r)
 	}
@@ -911,7 +915,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	s.Metrics.ServedLost.Add(float64(n))
 	rep := bundle.Diff(prevPol, next, now)
 	return withHeld(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
-		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, Generic: generic})
+		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, NoAccess: rep.NoAccess, Generic: generic})
 }
 
 // maxWait is the longest that a source's Retry-After keeps port49-inventory from reading it.
@@ -1364,6 +1368,9 @@ func (s *Syncer) say(trigger string, res Result) {
 			if c.Security {
 				fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, c.Line(""))
 			}
+		}
+		if len(res.NoAccess) > 0 {
+			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, bundle.NoAccessLine(res.NoAccess))
 		}
 		for _, q := range res.Quarantined {
 			fmt.Fprintf(s.Log, "port49-inventory: bundle %d: device %s (%s) is quarantined against the service's "+

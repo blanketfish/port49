@@ -378,7 +378,7 @@ func startCopy(cfg config.Config, picks []coldPick, m *metrics.Metrics) (coldPic
 		if err == nil && pk.from == "the mirror's copy" {
 			for j := i + 1; j < len(picks); j++ {
 				if picks[j].from == "the persisted copy" && errs[j] == nil {
-					err = bundle.CheckFrom(pols[j], pols[i], cfg.MaxRemovedPercent, "fix the source of truth")
+					err = bundle.CheckFrom(pols[j], pols[i], cfg.MaxRemovedPercent, "fix the source of truth", coldNow())
 					if err == nil && procOf(cfg) != "port49-broker" {
 						err = mirrorConnections(cfg, picks[j].p, pk.p, pols[j], pols[i])
 					}
@@ -392,8 +392,16 @@ func startCopy(cfg config.Config, picks []coldPick, m *metrics.Metrics) (coldPic
 			return coldPick{}, err
 		}
 		m.InventoryBundleRefused.Set(1)
+		cause := oneLine(quotesCut{err})
+		if procOf(cfg) == "port49-broker" {
+			// Its own file, and a SIGHUP, as the reload that follows says for the same document. The bound is checked only
+			// for the mirror's copy against a persisted copy that loaded, and that copy is never bounded itself, so it is
+			// taken next: the start goes on and opens, and a SIGHUP is read afterwards. brokerStartWording is for a start
+			// that is held (passGuardAtStart), where nothing is read until the file is fixed.
+			cause = brokerWording(cause)
+		}
 		fmt.Fprintf(stderr, procOf(cfg)+": inventory: %s, bundle %d, is not taken: %s; trying %s, bundle %d\n", pk.from,
-			pk.p.Doc.Sequence, oneLine(quotesCut{err}), picks[i+1].from, picks[i+1].p.Doc.Sequence)
+			pk.p.Doc.Sequence, cause, picks[i+1].from, picks[i+1].p.Doc.Sequence)
 	}
 	return coldPick{}, errors.New(procOf(cfg) + ": inventory: no copy to start from") // picks is never empty
 }

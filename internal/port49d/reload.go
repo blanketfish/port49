@@ -732,7 +732,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	}
 	pol, err := parseBundle(r.cfg, raw, inv)
 	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix)
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1043,7 +1043,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 		pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg))
 	}
 	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth")
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1360,7 +1360,7 @@ func (r *reloader) loadInventory(ctx context.Context, trigger string, raw []byte
 func (r *reloader) inventoryBundle(old *policy.Policy, inv admission.Inventory) (*policy.Policy, keyChangesTaken, error) {
 	pol, err := bundle.Parse(old.Raw(), inv, policyEnv(r.cfg))
 	if err == nil {
-		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent)
+		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1454,6 +1454,7 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 		r.sayf("%s: %d security change(s) written as inventory_change records "+
 			"(spec §10)\n", file, n)
 	}
+	r.sayNoAccess(rep)
 	r.keepBaseline(base)
 	sayPolicy(r.procName(), pol, now)
 	if r.generic != nil {
@@ -1479,6 +1480,14 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 	}
 	// Last: it reads the inventory file again, for the lines it names.
 	sayHiddenNames(stderr, r.cfg, r.procName(), old, pol)
+}
+
+// sayNoAccess says which devices nobody can log in to any more after the swap or the start rep describes (spec §10,
+// decision 75). It writes nothing when there are none.
+func (r *reloader) sayNoAccess(rep bundle.Report) {
+	if len(rep.NoAccess) > 0 {
+		r.sayf("inventory: %s\n", bundle.NoAccessLine(rep.NoAccess))
+	}
 }
 
 // securityEvents writes one inventory_change record for each security change
@@ -1529,6 +1538,7 @@ func (r *reloader) diffAtStart(now time.Time) {
 		n := r.securityEvents(rep, now)
 		r.sayf("inventory at start: %s since the bundle last in force (%s); %d security change(s) written as "+
 			"inventory_change records (spec §10)\n", rep.Summary(), r.baseline, n)
+		r.sayNoAccess(rep)
 		r.connectionsAtStart(old, now)
 	}
 	r.keepBaseline(base)

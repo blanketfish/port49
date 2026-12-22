@@ -274,7 +274,7 @@ func TestCheckAdmissionOverJudgesThePolicysEffectAlone(t *testing.T) {
 	if n := len(NewlyQuarantined(old, combined, now)); n != 2 {
 		t.Fatalf("the fixture: the inventory quarantines %d, not 2", n)
 	}
-	if err := Check(old, combined, 10); err != nil {
+	if err := Check(old, combined, 10, time.Now()); err != nil {
 		t.Fatalf("the inventory's bound: %v", err)
 	}
 	if err := CheckAdmissionOver(old, base, combined, 10, now); err != nil {
@@ -449,13 +449,13 @@ func TestASwapThatAdmitsNoDeviceIsRefusedWhateverTheBound(t *testing.T) {
 		t.Fatalf("policy reload admitting nothing: %v", err)
 	}
 	outside := mustBundle(t, dev("a", "192.0.2.1", nil), dev("b", "192.0.2.2", nil))
-	if err := Check(old, outside, 100); err == nil || !strings.Contains(err.Error(), "admits none of the 2 device(s)") ||
+	if err := Check(old, outside, 100, time.Now()); err == nil || !strings.Contains(err.Error(), "admits none of the 2 device(s)") ||
 		!strings.Contains(err.Error(), "stop port49d") {
 		t.Fatalf("inventory reload admitting nothing: %v", err)
 	}
 	// From an old bundle that admitted nothing either, still refused: the
 	// bound is not what refuses it.
-	if err := Check(outside, outside, 100); err == nil {
+	if err := Check(outside, outside, 100, time.Now()); err == nil {
 		t.Fatal("a bundle admitting nothing was taken")
 	}
 }
@@ -466,10 +466,10 @@ func TestCheckRefusesAnEmptyOrOverShrinkingInventory(t *testing.T) {
 		ten = append(ten, dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), nil))
 	}
 	old := mustBundle(t, ten...)
-	if err := Check(old, mustBundle(t, ten[1:]...), 10); err != nil {
+	if err := Check(old, mustBundle(t, ten[1:]...), 10, time.Now()); err != nil {
 		t.Fatalf("one of ten at 10%%: %v", err)
 	}
-	err := Check(old, mustBundle(t, ten[2:]...), 10)
+	err := Check(old, mustBundle(t, ten[2:]...), 10, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "removes 2 of 10 devices and refuses 0 more (20%)") ||
 		!strings.Contains(err.Error(), "send SIGHUP") {
 		t.Fatalf("two of ten at 10%%: %v", err)
@@ -479,14 +479,14 @@ func TestCheckRefusesAnEmptyOrOverShrinkingInventory(t *testing.T) {
 	moved := append([]admission.Device(nil), ten...)
 	moved[0].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.1")}
 	moved[1].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.2")}
-	err = Check(old, mustBundle(t, moved...), 10)
+	err = Check(old, mustBundle(t, moved...), 10, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "refuses 2 more") || !strings.Contains(err.Error(), "d0, d1") {
 		t.Fatalf("two of ten newly refused at 10%%: %v", err)
 	}
-	if err := Check(old, mustBundle(t, ten[2:]...), 100); err != nil {
+	if err := Check(old, mustBundle(t, ten[2:]...), 100, time.Now()); err != nil {
 		t.Fatalf("the bound off: %v", err)
 	}
-	if err := Check(old, mustBundle(t), 100); err == nil || !strings.Contains(err.Error(), "names no device") {
+	if err := Check(old, mustBundle(t), 100, time.Now()); err == nil || !strings.Contains(err.Error(), "names no device") {
 		t.Fatalf("empty: %v", err)
 	}
 }
@@ -495,7 +495,7 @@ func TestCheckFromNamesTheFixAndHintsOnlyWhereKeyGroupsWere(t *testing.T) {
 	// A policy and inventories as the file's other Check tests build them;
 	// old carries no inventory key groups.
 	old, new := checkPair(t, 10, 5) // ten devices, then five
-	err := CheckFrom(old, new, 10, "fix the source of truth")
+	err := CheckFrom(old, new, 10, "fix the source of truth", time.Now())
 	if err == nil || !strings.Contains(err.Error(), "fix the source of truth") ||
 		strings.Contains(err.Error(), "key_groups was deleted") {
 		t.Fatalf("got %v", err)
@@ -505,7 +505,7 @@ func TestCheckFromNamesTheFixAndHintsOnlyWhereKeyGroupsWere(t *testing.T) {
 	moved := old.Inventory().Devices
 	moved[0].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.1")}
 	moved[1].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.2")}
-	err = CheckFrom(old, mustBundle(t, moved...), 10, "fix the source of truth")
+	err = CheckFrom(old, mustBundle(t, moved...), 10, "fix the source of truth", time.Now())
 	if err == nil || !strings.Contains(err.Error(), "newly refused: d0, d1") ||
 		strings.Contains(err.Error(), "key_groups was deleted") {
 		t.Fatalf("got %v", err)
@@ -559,12 +559,12 @@ keys: {lab_key: {current: {version: 1, secret_ref: "env:PORT49_KEY_TEST"}}}
 	if got := strings.Join(Unaddressed(old, bare), ","); got != "leaf-01,leaf-02,leaf-03" {
 		t.Fatalf("Unaddressed: %q", got)
 	}
-	err = CheckFrom(old, bare, 10, "fix the source of truth")
+	err = CheckFrom(old, bare, 10, "fix the source of truth", time.Now())
 	if err == nil || !strings.Contains(err.Error(), "removes 0 of 3 devices and refuses 0 more and leaves 3 more with "+
 		"no address (100%)") || !strings.Contains(err.Error(), "left with no address: leaf-01, leaf-02, leaf-03") {
 		t.Fatalf("got %v", err)
 	}
-	if err := CheckFrom(old, bare, 100, "fix the source of truth"); err != nil {
+	if err := CheckFrom(old, bare, 100, "fix the source of truth", time.Now()); err != nil {
 		t.Fatalf("a bound of 100 is off: %v", err)
 	}
 	if got := Unaddressed(bare, old); len(got) != 0 {
@@ -600,7 +600,7 @@ keys: {lab_key: {current: {version: 1, secret_ref: "env:PORT49_KEY_TEST"}}}
 	if got := Unaddressed(before, next); len(got) != 0 {
 		t.Fatalf("an already refused device is counted: %v", got)
 	}
-	if err := CheckFrom(before, next, 10, "fix the source of truth"); err != nil {
+	if err := CheckFrom(before, next, 10, "fix the source of truth", time.Now()); err != nil {
 		t.Fatalf("stripping an already refused device: %v", err)
 	}
 }
@@ -613,7 +613,7 @@ func TestCheckPrintsTheShareRoundedUp(t *testing.T) {
 	for i := range 200 {
 		devs = append(devs, dev(fmt.Sprintf("e%03d", i), fmt.Sprintf("10.1.%d.%d", i/200, i%200+1), nil))
 	}
-	if err := Check(mustBundle(t, devs...), mustBundle(t, devs[21:]...), 10); err == nil ||
+	if err := Check(mustBundle(t, devs...), mustBundle(t, devs[21:]...), 10, time.Now()); err == nil ||
 		!strings.Contains(err.Error(), "removes 21 of 200 devices and refuses 0 more (11%)") {
 		t.Fatalf("%v", err)
 	}
@@ -636,7 +636,7 @@ func TestTheRefusalsCarryTheWordsThatArePerProcess(t *testing.T) {
 		t.Fatalf("admits none: %v", none)
 	}
 	outside := mustBundle(t, dev("a", "192.0.2.1", nil), dev("b", "192.0.2.2", nil))
-	if err := Check(old, outside, 100); err == nil || !strings.Contains(err.Error(), KeyRefsFile) ||
+	if err := Check(old, outside, 100, time.Now()); err == nil || !strings.Contains(err.Error(), KeyRefsFile) ||
 		!strings.Contains(err.Error(), StopFleet) {
 		t.Fatalf("inventory admits none: %v", err)
 	}
@@ -821,5 +821,36 @@ func TestWhatARenamedTLSDeviceLeaves(t *testing.T) {
 	if want := []string{AddressMoved + " leaf-09", DeviceAdded + " leaf-09", DeviceRemoved + " leaf-01",
 		ScopeJoined + " leaf-09", ScopeLeft + " leaf-01"}; !slices.Equal(got, want) {
 		t.Fatalf("%v, want %v", got, want)
+	}
+}
+
+func TestCheckCountsDevicesNobodyCanLogInTo(t *testing.T) {
+	var before, after []admission.Device
+	for i := range 10 {
+		before = append(before, site(fmt.Sprintf("mx%02d", i), fmt.Sprintf("10.0.3.%d", i+1), "dc1"))
+		s := "dc1"
+		if i < 2 {
+			s = "lab"
+		}
+		after = append(after, site(fmt.Sprintf("mx%02d", i), fmt.Sprintf("10.0.3.%d", i+1), s))
+	}
+	old, new := siteBundle(t, siteGrants, before...), siteBundle(t, siteGrants, after...)
+	err := Check(old, new, 10, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "removes 0 of 10 devices and refuses 0 more, and nobody could log in to 2 more (20%)") ||
+		!strings.Contains(err.Error(), "nobody could log in to: mx00, mx01") {
+		t.Fatalf("%v", err)
+	}
+	if err := Check(old, new, 20, time.Now()); err != nil {
+		t.Fatalf("at 20%%: %v", err)
+	}
+}
+
+func TestADeviceRefusedAndWithoutAGrantCountsOnce(t *testing.T) {
+	// mx00 moves to site lab and to an address no key group covers: refused, not also "nobody could log in".
+	old := siteBundle(t, siteGrants, site("mx00", "10.0.3.1", "dc1"), site("mx01", "10.0.3.2", "dc1"))
+	new := siteBundle(t, siteGrants, site("mx00", "192.0.2.1", "lab"), site("mx01", "10.0.3.2", "dc1"))
+	err := Check(old, new, 10, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "refuses 1 more (50%)") || strings.Contains(err.Error(), "nobody could log in") {
+		t.Fatalf("%v", err)
 	}
 }

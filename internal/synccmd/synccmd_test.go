@@ -1,0 +1,26 @@
+package synccmd
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/blanketfish/port49/internal/inventory"
+)
+
+func TestPrintResultSaysWhenNobodyCanLogInToADeviceAnyMore(t *testing.T) {
+	for _, dry := range []bool{false, true} {
+		var out bytes.Buffer
+		res := inventory.Result{Outcome: "published", Sequence: 2, Bundle: "sha256:abc", Summary: "1 changed", DryRun: dry,
+			NoAccess: []string{"mx1"}}
+		if code := PrintResult(&out, res, false); code != 0 ||
+			!strings.Contains(out.String(), "! nobody can log in to mx1 any more: no scope with a grant selects it now") {
+			t.Fatalf("dry run %v, exit %d:\n%s", dry, code, out.String())
+		}
+	}
+	var out bytes.Buffer
+	PrintResult(&out, inventory.Result{Outcome: "published", Sequence: 2, Bundle: "sha256:abc", Summary: "1 changed"}, false)
+	if strings.Contains(out.String(), "nobody can log in") {
+		t.Fatalf("a sync that left nobody without a grant said it:\n%s", out.String())
+	}
+}

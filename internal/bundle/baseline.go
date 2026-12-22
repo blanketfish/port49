@@ -42,6 +42,7 @@ type Baseline struct {
 	// baseline read from a file has none.
 	scopes []*policy.Scope
 	access map[string]bool // policy.AccessScopes
+	grants map[string]bool // policy.GrantScopes
 }
 
 // RemovedDevice is a device as it was when it left the inventory.
@@ -156,7 +157,8 @@ func BaselineOf(p *policy.Policy, now time.Time) Baseline {
 	devices := p.Devices()
 	b := Baseline{Version: BaselineVersion, Bundle: p.Bundle, Assessed: p.AdmissionAssessed(),
 		Devices: make([]BaselineDevice, 0, len(devices)), Scopes: []BaselineScope{}, KeySets: KeyRefsOf(p), KeyAcks: KeyAcks(p), Policy: p.Source,
-		scopes: p.Scopes(), access: p.AccessScopes(now)}
+		scopes: p.Scopes(), access: p.AccessScopes(now),
+		grants: p.GrantScopes(now)}
 	spans := map[string][]QuarantineSpan{}
 	for _, q := range p.Quarantines(now) {
 		for _, e := range q.Entries {

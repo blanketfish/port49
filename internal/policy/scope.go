@@ -400,6 +400,19 @@ func (p *Policy) AccessScopes(now time.Time) map[string]bool {
 	return out
 }
 
+// GrantScopes is the names of the scopes that a grant which has not expired at now uses: the only scopes that can give
+// someone access to a device. Attached roles never create access (spec §5.5), so a scope that only attaches roles is not
+// one of them.
+func (p *Policy) GrantScopes(now time.Time) map[string]bool {
+	out := map[string]bool{}
+	for _, g := range p.grants {
+		if g.Expires.IsZero() || now.Before(g.Expires) {
+			out[g.Scope] = true
+		}
+	}
+	return out
+}
+
 // Selects reports whether the scope selects the device, as a grant reads it.
 func (s *Scope) Selects(d admission.Device) bool {
 	ok, _ := s.selects(d)

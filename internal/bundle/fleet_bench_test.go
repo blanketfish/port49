@@ -55,7 +55,7 @@ func BenchmarkInventoryReloadFleet(b *testing.B) {
 	for range b.N {
 		pol, err := Parse(raw, admission.Inventory{Devices: moved}, policy.Env{Now: now})
 		if err == nil {
-			err = Check(old, pol, 10)
+			err = Check(old, pol, 10, time.Now())
 		}
 		if err != nil {
 			b.Fatal(err)
@@ -159,7 +159,7 @@ func BenchmarkPolicyEditLoad(b *testing.B) {
 	for range b.N {
 		pol, err := Parse([]byte(edited), inv, policy.Env{Now: now})
 		if err == nil {
-			err = CheckFrom(old, pol, 10, "fix the file")
+			err = CheckFrom(old, pol, 10, "fix the file", time.Now())
 		}
 		if err != nil {
 			b.Fatal(err)
@@ -176,5 +176,60 @@ func BenchmarkPolicyEditLoad(b *testing.B) {
 			b.Fatal("no device is held to per_login_mfa")
 		}
 		Diff(old, pol, now)
+	}
+}
+
+// BenchmarkNoAccessFleet is the worst case of the devices-nobody-can-log-in-to check: 10 000 devices over 50 sites, 500
+// site scopes each with a grant, and every device moved to another site. The memo by what the scopes read is what keeps it
+// to a few distinct records.
+func BenchmarkNoAccessFleet(b *testing.B) { noAccessFleet(b, false) }
+
+// BenchmarkNoAccessFleetSerial is the same with a serial number on every device, which no scope reads: it must cost what
+// the one without does.
+func BenchmarkNoAccessFleetSerial(b *testing.B) { noAccessFleet(b, true) }
+
+func noAccessFleet(b *testing.B, serial bool) {
+	const devices, sites, scopes = 10000, 50, 500
+	var t strings.Builder
+	t.WriteString("scopes:\n")
+	for s := range scopes {
+		fmt.Fprintf(&t, "  - {name: s%03d, match: {site: site%03d}, on_missing: exclude}\n", s, s)
+	}
+	t.WriteString("roles: [{name: r, privilege: readonly, permit: [\"show **\"]}]\n" +
+		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\ngrants:\n")
+	for s := range sites {
+		fmt.Fprintf(&t, "  - {subject: s, scope: s%03d, roles: [r]}\n", s)
+	}
+	for s := sites; s < scopes; s++ {
+		fmt.Fprintf(&t, "  - {subject: s, scope: s%03d, roles: [r]}\n", s)
+	}
+	t.WriteString("key_groups: [{match: {cidr: 127.0.0.0/8}, key_ref: prod_key}]\n")
+	raw := []byte(t.String())
+	mk := func(site func(i int) string) *policy.Policy {
+		devs := make([]admission.Device, devices)
+		for i := range devs {
+			devs[i] = admission.Device{Name: fmt.Sprintf("load-%05d", i), Platform: "arista_eos",
+				Addresses:  []netip.Addr{netip.AddrFrom4([4]byte{127, byte(1 + i/254/256), byte(i / 254 % 256), byte(1 + i%254)})},
+				Attributes: map[string]string{"site": site(i)}}
+			if serial {
+				devs[i].Attributes["serial"] = fmt.Sprintf("SN%06d", i)
+			}
+		}
+		p, err := Parse(raw, admission.Inventory{Devices: devs}, policy.Env{})
+		if err != nil {
+			b.Fatal(err)
+		}
+		return p
+	}
+	// Every device moves from a site with a grant to one that no scope names.
+	old := mk(func(i int) string { return fmt.Sprintf("site%03d", i%sites) })
+	moved := mk(func(i int) string { return fmt.Sprintf("elsewhere%02d", i%sites) })
+	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if got := NoAccess(old, moved, now); len(got) != devices {
+			b.Fatalf("%d", len(got))
+		}
 	}
 }

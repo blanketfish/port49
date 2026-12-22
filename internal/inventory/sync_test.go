@@ -1448,8 +1448,8 @@ func TestTheServicesBoundAndPort49dsAgree(t *testing.T) {
 					now[d.Name] = true
 				}
 				service := checkSafety(prev, parse(prevInv, false), parse(next, false), now,
-					map[string]int{"a": bound}, bound, "policy.yaml")
-				port49d := bundle.CheckFrom(parse(prevInv, true), parse(next, true), bound, "fix the source of truth")
+					map[string]int{"a": bound}, bound, "policy.yaml", time.Now())
+				port49d := bundle.CheckFrom(parse(prevInv, true), parse(next, true), bound, "fix the source of truth", time.Now())
 				if (service == nil) != (port49d == nil) {
 					t.Fatalf("removed %d refused %d bare %d: the service says %v, port49d says %v", removed, refused,
 						bare, service, port49d)
@@ -1626,5 +1626,62 @@ func TestTheBaselineIsGivenAfterACutShortFetchReturns(t *testing.T) {
 	want := []string{"leaf-01", "leaf-02", "leaf-03"}
 	if got := src.seen[len(src.seen)-1]; !slices.Equal(got, want) {
 		t.Fatalf("the fetch after the cut-short call began from %q, want the bundle's %q", got, want)
+	}
+}
+
+const siteSyncPolicy = `
+scopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]
+roles: [{name: r, privilege: admin, permit: ["**"]}]
+subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+grants: [{subject: s, scope: dc1, roles: [r]}]
+key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
+`
+
+// inSite is n devices in site dc1, the first moved of them in site to.
+func inSite(n, moved int, to string) admission.Inventory {
+	inv := devices(n)
+	for i := range inv.Devices {
+		s := "dc1"
+		if i < moved {
+			s = to
+		}
+		inv.Devices[i].Attributes = map[string]string{"site": s}
+	}
+	return inv
+}
+
+func TestASyncThatTakesOneDevicesLastGrantPublishesAndSaysSo(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	rig.src.inv = inSite(20, 1, "lab")
+	res := rig.sync(t)
+	if res.Outcome != "published" || !slices.Equal(res.NoAccess, []string{"leaf-01"}) {
+		t.Fatalf("%+v", res)
+	}
+	if !strings.Contains(rig.out.String(), "bundle 2: ! nobody can log in to leaf-01 any more") {
+		t.Fatalf("the log: %s", rig.out.String())
+	}
+}
+
+func TestASyncThatTakesManyDevicesLastGrantIsRefused(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(10, 0, ""))
+	rig.sync(t)
+	rig.src.inv = inSite(10, 3, "lab")
+	res := rig.sync(t)
+	if res.Outcome != "refused" || !strings.Contains(res.Reason,
+		"source a removes 0 of 10 devices and refuses 0 more, and nobody could log in to 3 more (30%)") ||
+		!strings.Contains(res.Reason, "the first one nobody could log in to: leaf-01") {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// A dry run says what a sync would say, so an operator sees it before the change is published.
+func TestADryRunNamesTheDevicesNobodyCouldLogInTo(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	rig.src.inv = inSite(20, 1, "lab")
+	res := rig.s.Preview(t.Context())
+	if !res.DryRun || !slices.Equal(res.NoAccess, []string{"leaf-01"}) || rig.s.Current().Doc.Sequence != 1 {
+		t.Fatalf("%+v", res)
 	}
 }

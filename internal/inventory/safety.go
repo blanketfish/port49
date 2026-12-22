@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
@@ -20,12 +21,13 @@ type overBound struct {
 // admitting none under the service's policy, whatever any bound says; or with
 // a source that takes more than its bound of the devices it gave prev out of
 // service — removed from the bundle, kept and newly refused admission, or
-// kept with no address left (port49d admits by address; pre-flight I2).
+// kept with no address left (port49d admits by address; pre-flight I2), or kept with no scope that a grant uses selecting
+// it any more, read at at under next's policy (decision 75).
 // A source prev had and the configuration no longer names is held to def,
 // since its devices are leaving. prev nil, the first sync the service
 // remembers, is bounded by nothing else: each port49d bounds it again.
-func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]bool, bounds map[string]int, def int,
-	policyFile string) error {
+func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[string]bool, bounds map[string]int, def int,
+	policyFile string, at time.Time) error {
 	n := len(next.Devices())
 	if n == 0 {
 		return errors.New("the sources name no device; an empty inventory admits nothing, so it is never published " +
@@ -51,6 +53,13 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 	for _, name := range bundle.Unaddressed(prevPol, next) {
 		bare[name] = true
 	}
+	// A device that is removed, newly refused or left with no address counts under that reason only.
+	lost := map[string]bool{}
+	for _, name := range bundle.NoAccess(prevPol, next, at) {
+		if !newly[name] && !bare[name] {
+			lost[name] = true
+		}
+	}
 	names := make([]string, 0, len(prev.Doc.Sources))
 	for name := range prev.Doc.Sources {
 		names = append(names, name)
@@ -65,10 +74,10 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 		if len(was) == 0 || b >= 100 {
 			continue
 		}
-		removed, refused, unaddressed, first := 0, 0, 0, ""
+		removed, refused, unaddressed, noAccess, first := 0, 0, 0, 0, ""
 		for _, d := range was {
 			switch {
-			case !now[d]:
+			case !present[d]:
 				removed++
 			case newly[d]:
 				if refused++; first == "" {
@@ -76,13 +85,20 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, now map[string]b
 				}
 			case bare[d]:
 				unaddressed++
+			case lost[d]:
+				if noAccess++; first == "" {
+					first = "; the first one nobody could log in to: " + d
+				}
 			}
 		}
-		if gone := removed + refused + unaddressed; gone*100 > len(was)*b {
+		if gone := removed + refused + unaddressed + noAccess; gone*100 > len(was)*b {
 			what := fmt.Sprintf("source %s removes %d of %d devices and refuses %d more", name, removed, len(was), refused)
 			if unaddressed > 0 {
 				// Pre-flight I2: port49d admits by address.
 				what += fmt.Sprintf(" and leaves %d more with no address", unaddressed)
+			}
+			if noAccess > 0 {
+				what += fmt.Sprintf(", and nobody could log in to %d more", noAccess)
 			}
 			return overBound{name, fmt.Errorf("%s (%d%%), more than its safety.max_removed_percent (%d%%); fix the source, or, if "+
 				"the change is meant, raise safety.max_removed_percent in port49-inventory.yaml and restart "+
