@@ -261,7 +261,7 @@ key at an old store: give a new key a new id.
 #### TLS (RFC 9887)
 
 **Do this:** read the handshake alert's `outcome` and find its row in
-[TLS: What you see at 3am](https://blanketfish.github.io/port49/latest/operate/tls/#what-you-see-at-3am). Replace the listener's certificate only for the two
+[TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/). Replace the listener's certificate only for the two
 server-certificate alerts.
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other

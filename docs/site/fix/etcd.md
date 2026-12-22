@@ -122,7 +122,7 @@ through a store outage. Alert on
 broker's `/readyz` never shows a store outage.
 
 !!! warning "Some devices refuse break-glass in the first seconds"
-    Before port49d closes its listeners, it answers `ERROR`. IOS XE and Junos with
+    Before port49d closes its listeners, it tells devices it has a problem. IOS XE and Junos with
     `authentication-order tacplus` alone treat that as final and refuse the local account until the listener
     closes.
 
@@ -130,7 +130,7 @@ broker's `/readyz` never shows a store outage.
     break-glass over SSH until port49d stops listening. See
     [A device refuses its local login](break-glass.md),
     [The IOS XE console](../admin/devices/cisco-ios-xe.md#the-console) and
-    [IOS XE and a down store](../operate/tls.md#ios-xe-and-a-down-store).
+    [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
 
 ??? info "When port49d stops asking the store"
     When one kind of request to the store keeps failing, port49d stops sending that kind for a short while,
@@ -152,7 +152,7 @@ broker's `/readyz` never shows a store outage.
 ## When etcd takes no writes {#etcd-takes-no-writes}
 
 etcd can answer every read and still take no write. A token login then fails at its write. A typed password
-that is no token, break-glass included, is refused with `FAIL`.
+that is no token, break-glass included, is refused.
 
 So port49d also asks the session store whether it can write, and read what every token login reads. It asks
 every 10 seconds, and at once after etcd refused a login's write. The question writes nothing. When the answer
@@ -211,7 +211,7 @@ minutes.
 
 | Missing read | What fails |
 |---|---|
-| `ic/` | A login repeated with the same certificate-based token gets `ERROR`. A job that reuses its token fails every login after its first. |
+| `ic/` | A login repeated with the same certificate-based token gets an error. A job that reuses its token fails every login after its first. |
 | `is/` | The same, for tokens from a sign-in. |
 | `ip/` | The same, for tokens with neither. |
 | `b/` | Commands fail in sessions whose policy this port49d has not loaded yet. |
@@ -231,7 +231,7 @@ can log in with a token on any device that uses them.
 |---|---|
 | etcd fails on and off | Each passing check starts the count again. |
 | etcd is full: it answers reads and refuses writes | It stays open only until a request's write is refused or port49d asks again, within about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#etcd-takes-no-writes). |
-| port49d's etcd role can't read `meta/witness` | The checks read another key. Every login gets an `ERROR`. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
+| port49d's etcd role can't read `meta/witness` | The checks read another key. Every token login gets an error. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
 | The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
 | You use the memory store | It runs inside port49d: there is no outside store to fail, and no checks. |
 
@@ -240,7 +240,7 @@ This table comes from port49d's code, not from a test.
 ??? info "How we tested this"
     - A full etcd, the 10-second and 56-second timings, and commands answered until port49d closes:
       [L104](../reference/lab-register.md#l104).
-    - IOS XR refuses break-glass over SSH after an `ERROR`: [L93](../reference/lab-register.md#l93).
+    - IOS XR refuses break-glass over SSH while port49d reports a problem: [L93](../reference/lab-register.md#l93).
     - NX-OS and EOS decide commands locally when port49 is gone: [L41](../reference/lab-register.md#l41).
     - The three-region runs, where a region that could not reach the directory permitted an open session's
       command, are in

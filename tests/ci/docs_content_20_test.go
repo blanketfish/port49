@@ -21,7 +21,7 @@ func init() {
 		"directory_unavailable", "spiffe_id",
 	)
 	mustSay["admin/inventory.md"] = append(mustSay["admin/inventory.md"], "inventory.service")
-	mustSay["admin/inventory-left-out.md"] = append(mustSay["admin/inventory-left-out.md"], "device_quarantined")
+	mustSay["fix/devices-left-out.md"] = append(mustSay["fix/devices-left-out.md"], "device_quarantined")
 	mustSay["how-it-works/the-inventory.md"] = append(mustSay["how-it-works/the-inventory.md"], "quarantine")
 	mustSay["admin/inventory-removals.md"] = append(mustSay["admin/inventory-removals.md"], "max_removed_percent")
 	mustSay["admin/inventory-service.md"] = append(mustSay["admin/inventory-service.md"], "`interval`")

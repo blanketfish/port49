@@ -31,7 +31,7 @@ know what to check first. Your devices come from [NetBox or Nautobot](../admin/i
 
 4. Log in to the device with [`port49 ssh`](../reference/commands.md#port49-ssh). You should get a session.
 
-If the device doesn't appear, see [Devices port49 leaves out](../admin/inventory-left-out.md).
+If the device doesn't appear, see [Devices port49 leaves out](../fix/devices-left-out.md).
 
 ## Change a device
 

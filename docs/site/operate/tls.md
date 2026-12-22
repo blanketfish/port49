@@ -182,33 +182,6 @@ What each platform does, when you migrate:
     The table comes from the lab runs of [L73](../reference/lab-register.md#l73), and the certificate-name warning above
     from the same runs.
 
-## What you see at 3am
-
-| What happened | What port49d says | Fix |
-|---|---|---|
-| A device's certificate expired | `tls_refused` with `certificate_expired`, naming the device; `port49_tls_handshakes_total{outcome="certificate_expired"}`. Before it expired, `port49_tls_device_certificate_lifetime_left_ratio` below 0.33. | Renew it on the device. |
-| A device stopped renewing a short-lived certificate | One line a day naming it, in the last third of its life. | Fix its enrolment. |
-| The device CA rotated | `unknown_ca` per device once `client_ca_file` lost the old CA. Open connections close at their next packet. | Keep both CAs in `client_ca_file` until every device has re-enrolled and `outcome="unknown_ca"` is at zero. |
-| The CRL is unreachable | After `nextUpdate`: `tls_listener: certificate status: CRL ...` lines and `status_unavailable` records. `port49_cert_status_unavailable_total{component="tls_listener"}`. | Restore the CRL source. A failed source is retried from 30 seconds, doubling up to `refresh_interval`. |
-| A device speaks TLS 1.2 only | `version_refused`: "offered 303; RFC 9887 requires TLS 1.3". | Upgrade it, or set it back to `transport: tcp`. |
-| A device on the wrong port or transport | `transport_mismatch` naming the device and its record's transport. | Correct the server port or the record's `transport`. |
-| SNI mismatch | `sni_mismatch`, "asked for server name X". A decline, no strike. | Correct the device's server name, or `server_names`. |
-| A device probes the port and hangs up | No record and no strike; `port49_connection_events_total{event="closed_before_hello"}` counts it. IOS XR does this to test the server. | None. A connection that stays open and silent is still `handshake_timeout`. |
-| The certificate names another device | `identity_mismatch`, naming what the certificate carried and what was wanted. | Reissue it, or fix the inventory name or address. |
-| port49d's own certificate expired | "server certificate ... expired"; `port49_tls_server_certificate_lifetime_left_ratio` below 0. Every handshake is recorded `handshake_failed` and struck. | Replace `cert_file`; it is picked up within `reload_interval`. The strikes lapse on their own. |
-
-### IOS XE and a down store
-
-!!! warning "A store outage can lock out the local account"
-    On IOS XE and XRd over TLS, a store outage that makes port49 answer `ERROR` also locks out the device's
-    local [break-glass](../start/words-we-use.md) account. The console is no way in on IOS XE as its file ships
-    ([The console](../admin/devices/cisco-ios-xe.md#the-console)), and on IOS XR the
-    [console is refused too](../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers): wait, or stop port49d.
-
-port49d answers `ERROR` only until it closes its listeners, about 5.5 seconds at the defaults. After that
-the device uses its local login
-([Stores](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down)).
-
 ## Reloads
 
 1. An edit to any `tls_listener:` key needs a restart.

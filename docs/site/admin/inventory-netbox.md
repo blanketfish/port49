@@ -42,8 +42,8 @@ Command reference: [`port49-inventory check-config`](../reference/commands.md#po
 Each device needs a name without spaces, a platform and a primary IP.
 
 - A device without a usable name or platform is left out, and one without an address can't log in.
-  [Devices port49 leaves out](inventory-left-out.md) shows how to see them.
-- Two devices with the same name or the same address [stop the whole sync](inventory-left-out.md#duplicates). Nothing
+  [Devices port49 leaves out](../fix/devices-left-out.md) shows how to see them.
+- Two devices with the same name or the same address [stop the whole sync](../fix/devices-left-out.md#duplicates). Nothing
   changes until you fix it.
 - **Devices behind NAT** work only if each has its own fixed address that port49 sees. If your source doesn't hold that
   address, list the device in a `type: file` source with it. [`port49 ssh`](../reference/commands.md#port49-ssh) connects to the same address, so the device must
@@ -63,7 +63,7 @@ its name on Nautobot.
       name it. The steps below help you find it first.
     - **`filter.has_primary_ip: true` hides a loss.** A device that loses its primary IP is then removed by the filter.
       The log doesn't name it, and the alert for lost devices doesn't fire. port49 also can't see then that a name is
-      there [twice](inventory-left-out.md#duplicates).
+      there [twice](../fix/devices-left-out.md#duplicates).
 
 1. Tag the devices, set `filter.tags` and restart the service, with the limits as they are.
 2. If the sync is refused, its log line says how many devices the filter would remove, such as `removes 500 of 2500
@@ -99,7 +99,7 @@ names the field, some of the devices and the permission to add. Logins go on wit
     A device that you remove from NetBox or Nautobot stays in port49 until the sync works again. Fix the token soon.
 
 If you don't need an attribute such as `role`, leave it out of `map`, and you don't need its permission. What the log says,
-and what port49 does for a few new devices the token can't see, is on [When a sync fails](inventory-sync-problems.md#token-cant-see).
+and what port49 does for a few new devices the token can't see, is on [When a sync fails](../fix/sync-fails.md#token-cant-see).
 
 ## Check after the first sync
 
@@ -118,4 +118,4 @@ port49 can't notice these, so check them yourself:
 - [Settings that need a custom field](inventory-fields.md)
 - [Virtual machines](inventory-virtual-machines.md)
 - [Moving synced devices to TLS](inventory-tls.md)
-- [When a sync fails](inventory-sync-problems.md)
+- [When a sync fails](../fix/sync-fails.md)

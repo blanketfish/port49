@@ -68,11 +68,14 @@
 - [Fix a problem](https://blanketfish.github.io/port49/latest/fix/): Find what you see, and go to the page that says what is wrong and what to do.
 - [Nobody can log in](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/): Find which part of port49 is down when every login fails or devices ask for a local password.
 - [One person or one device cannot log in](https://blanketfish.github.io/port49/latest/fix/one-login-fails/): Read the decision log to find why one person or one device is refused, and what to do.
-- [Get in with break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/): Why a device refuses break-glass while port49d answers, and how to get in anyway.
+- [Get in with break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/): How to log in to a device with its local account when port49 refuses it, and what each platform does.
 - [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/fix/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
 - [A login was refused store_unavailable](https://blanketfish.github.io/port49/latest/fix/store-unavailable/): Read the store_outcome of a refused login to find out why port49 could not reach its store.
 - [An admin command is refused](https://blanketfish.github.io/port49/latest/fix/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
+- [When a sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when a NetBox, Nautobot or file source fails to sync, and what happens to logins meanwhile.
+- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/fix/devices-left-out/): Why a device is not served, and what to do about devices that are left out, share a name, or are quarantined.
 - [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/fix/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
+- [TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/): What port49d says when a device's TLS connection fails, what it means, and what to do.
 - [An alert fired](https://blanketfish.github.io/port49/latest/fix/alerts/): What to do first for each family of port49 alerts, and which family an alert belongs to.
 - [Log lines](https://blanketfish.github.io/port49/latest/fix/log-lines/): What the lines port49 writes to its log mean, and what to do about each.
 
@@ -102,8 +105,6 @@
 - [Moving synced devices to TLS](https://blanketfish.github.io/port49/latest/admin/inventory-tls/): Move devices that come from NetBox or Nautobot from a shared key to TLS, one device at a time.
 - [Devices in a file](https://blanketfish.github.io/port49/latest/admin/inventory-file/): List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
 - [The inventory service](https://blanketfish.github.io/port49/latest/admin/inventory-service/): What port49-inventory does, how to start a sync, who may start one, and how to move from a file to the service.
-- [When a sync fails](https://blanketfish.github.io/port49/latest/admin/inventory-sync-problems/): What port49-inventory does when NetBox or Nautobot is down, rate-limited or hides data from the token, and what to do.
-- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/admin/inventory-left-out/): Why a device from NetBox or Nautobot is missing from port49, and what to do about devices that share a name or address.
 - [Large removals](https://blanketfish.github.io/port49/latest/admin/inventory-removals/): Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
 - [Held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/): What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
 - [Policy](https://blanketfish.github.io/port49/latest/admin/policy/): Write the policy file that decides who may log in to which devices and what they may run, and check a change before it ships.

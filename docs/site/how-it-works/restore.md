@@ -34,7 +34,7 @@ three places, and the steps add a fourth, the delete.
     1. **port49d's restore floor.** Every token records the store revision it was created at. port49d reads
        `meta/witness` once a second. When the witness or the store's revision is lower than its own record
        (`<accounting.spool_path>.restore.json`), the store was restored. The revision of that read becomes the
-       floor: a token at or below it is refused `FAIL` with reason `token_spent`, once, and the user mints
+       floor: a token at or below it is refused with reason `token_spent`, once, and the user mints
        again. A token minted after the read is served. Each refusal adds one to
        `port49_redemption_restored_refused_total`.
     2. **The broker's purge.** The broker that currently owns the store's records for its region compares

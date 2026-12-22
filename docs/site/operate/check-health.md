@@ -10,18 +10,37 @@ reports a problem. It takes a minute. You will know whether each process runs an
 
 ## 1. Ask each process
 
-Run these from any machine that reaches the processes. A `200` with the line `serving` means the process is up.
+The answer `serving` means the process is up. [The start page](../fix/index.md#check-port49d) says what every
+other answer means. The metrics ports listen on `127.0.0.1` by default, so ask on the server that runs the
+process.
 
-```sh title="On your workstation"
-curl <port49d-host>:9049/readyz
-curl <broker-host>:9050/readyz
-```
+=== "systemd"
 
-Anything else is a `503` with a line that says why: `starting`, `waiting for the store` or `draining`.
+    ```sh title="On the port49d server"
+    curl 127.0.0.1:9049/readyz
+    ```
 
-- `waiting for the store` means port49d's store is failing and it has closed its TACACS+ listener. Go to
-  [etcd is down, full or damaged](../fix/etcd.md).
-- The broker's `/readyz` stays `200` through a store outage. Use step 2 to see its stores.
+    ```sh title="On the broker server"
+    curl 127.0.0.1:9050/readyz
+    ```
+
+=== "Containers"
+
+    Run these on the Docker host.
+
+    ```sh title="On the port49d server"
+    curl 127.0.0.1:9049/readyz
+    curl 127.0.0.1:9050/readyz
+    ```
+
+=== "Helm"
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl get --raw "/api/v1/namespaces/port49/pods/<release>-port49d-0:9049/proxy/readyz"
+    kubectl get --raw "/api/v1/namespaces/port49/pods/<release>-broker-0:9050/proxy/readyz"
+    ```
+
+The broker's `/readyz` stays `200` through a store outage. Use step 2 to see its stores.
 
 A supervisor that restarts a container must use `/healthz`, not `/readyz`. See
 [Health checks](../reference/health-checks.md).

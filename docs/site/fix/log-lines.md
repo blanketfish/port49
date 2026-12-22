@@ -84,7 +84,7 @@ That ends the one session and leaves no mark to lift.
 
 **You see:** `the session store was restored from a snapshot`
 
-**It means:** port49d read `meta/witness` and found the store went back to an earlier moment. The full line
+**It means:** port49d compared its record of the store (`meta/witness`) with the store and found that the store went back to an earlier moment. The full line
 names the floor revision.
 
 - Tokens minted before the restore are refused `token_spent` once, and users mint again.
@@ -98,20 +98,20 @@ names the floor revision.
 - Restart port49d to clear the line, or lift anything, before the runbook says to.
 - Assume a revoked person is still revoked until the revocations are re-issued.
 
-Other signs of a restore:
+Other signs of a restore. Each row is one case:
 
 | You see | It means | Do this |
 |---|---|---|
-| `port49_store_restore_detected_timestamp_seconds` above 0, and [port49_store_restore_detected](../reference/alerts.md#port49_store_restore_detected) | The same event, as a metric. | Follow the runbook, as above. |
-| A login fails and `port49_redemption_restored_refused_total` rises | The token is from before the restore. | The user runs `port49 token`. |
-| A broker says `runner: <why>; every unspent token is purged and must be minted again (port49 token)` | The broker purged the tokens. | Nothing. Every user mints again. |
-| A broker says `runner: N revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Lift again, with [`port49 revoke --lift`](../reference/commands.md#port49-revoke), any that were lifted on purpose before the snapshot. |
-| A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's [`state_dir`](../reference/config/port49-inventory.md#state_dir) survived, re-issue every revocation made since the snapshot (step 4 of the runbook). |
-| `port49_broker_mint_gate_closed` at 1, and `POST /v1/token` answers `503 store_unavailable` with `Retry-After: 5` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([port49_broker_mint_gate_closed](../reference/alerts.md#port49_broker_mint_gate_closed)), check that exactly one broker holds the region's records (`port49_store_keyspace_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
-| `port49_redemption_restore_unjudged` at 1, and `port49d: store: reading meta/witness, to tell whether the store was restored: ...; token redemptions are refused (store_unavailable)` | port49d cannot read `meta/witness`, so it refuses every token login. [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the daemon role's read of `meta/witness`. Do not delete `restore.json` to clear it. |
+| Alert [port49_store_restore_detected](../reference/alerts.md#port49_store_restore_detected), or the metric `port49_store_restore_detected_timestamp_seconds` above 0 | The same event, as a metric. | Follow the steps, as above. |
+| A login fails and `port49_redemption_restored_refused_total` rises | The token is from before the restore. | The user runs [`port49 token`](../reference/commands.md#port49-token). |
+| A broker says `every unspent token is purged and must be minted again` | The broker purged the tokens. | Nothing. Every user mints again. |
+| A broker says `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Lift again, with `port49 revoke --lift`, any that were lifted on purpose before the snapshot. |
+| A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's `state_dir` survived, re-issue every revocation made since the snapshot (step 4 of the steps). |
+| `port49_broker_mint_gate_closed` is 1, and `port49 token` fails with `store_unavailable` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([alert](../reference/alerts.md#port49_broker_mint_gate_closed)), check that exactly one broker holds the region's records (`port49_store_keyspace_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
+| `port49_redemption_restore_unjudged` is 1, and port49d says `reading meta/witness, to tell whether the store was restored` | port49d cannot read its record of the store, so it refuses every token login. [The alert](../reference/alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the daemon role's read of `meta/witness`. Do not delete `restore.json` to clear it. |
 
-!!! warning "Break-glass during an unjudged restore"
-    While port49d cannot read `meta/witness`, a device whose authentication `ERROR` is final (IOS XE, and
+!!! warning "Break-glass while port49d cannot tell whether the store was restored"
+    While port49d cannot read `meta/witness`, a device that treats port49d's problem report as final (IOS XE, and
     Junos under `tacplus` alone) refuses break-glass until the read answers or port49d is stopped.
 
 ## A token was minted ahead of this host's clock {#a-token-was-minted-ahead-of-this-hosts-clock}

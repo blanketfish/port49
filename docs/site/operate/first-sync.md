@@ -253,7 +253,7 @@ sites and the same address in two VRFs.
 
 With such a pair, the sync publishes nothing, and the log names the devices with their IDs. A long list is cut there, and
 `port49-inventory sync --show-left-out` lists every one. Give each device its own name and address, or
-[keep the ones nobody logs in to out](../admin/inventory-left-out.md#duplicates). Two devices with the same name and no address, such as power
+[keep the ones nobody logs in to out](../fix/devices-left-out.md#duplicates). Two devices with the same name and no address, such as power
 strips, are only left out.
 
 ## 4. Start it

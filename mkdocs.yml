@@ -147,7 +147,10 @@ nav:
       - etcd is down, full or damaged: fix/etcd.md
       - A login was refused store_unavailable: fix/store-unavailable.md
       - An admin command is refused: fix/admin-command-refused.md
+      - When a sync fails: fix/sync-fails.md
+      - Devices port49 leaves out: fix/devices-left-out.md
       - A lost or leaked inventory key: fix/inventory-key.md
+      - TLS problems: fix/tls.md
       - An alert fired: fix/alerts.md
       - Log lines: fix/log-lines.md
   - Sign in:
@@ -176,8 +179,6 @@ nav:
           - Moving synced devices to TLS: admin/inventory-tls.md
           - Devices in a file: admin/inventory-file.md
           - The inventory service: admin/inventory-service.md
-          - When a sync fails: admin/inventory-sync-problems.md
-          - Devices port49 leaves out: admin/inventory-left-out.md
           - Large removals: admin/inventory-removals.md
           - Held changes: admin/inventory-held-changes.md
       - Policy:

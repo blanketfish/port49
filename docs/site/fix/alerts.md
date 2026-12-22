@@ -17,7 +17,7 @@ A `page` alert means port49 is refusing devices or losing records now. A `ticket
 | Keys and the issuing CA | [Do and don't](../reference/alerts.md#keys-and-the-issuing-ca) |
 | Policy, mint and admin calls | [Do and don't](../reference/alerts.md#policy-mint-and-admin-calls) |
 | Stores | [Do and don't](../reference/alerts.md#stores), and [a region loses the directory at 3am](etcd.md#a-cut-region-at-3am) |
-| TLS (RFC 9887) | [Do and don't](../reference/alerts.md#tls-rfc-9887), and [what you see at 3am](../operate/tls.md#what-you-see-at-3am) |
+| TLS (RFC 9887) | [Do and don't](../reference/alerts.md#tls-rfc-9887), and [TLS problems](tls.md) |
 | Identity providers and restores | [Do and don't](../reference/alerts.md#identity-providers-and-restores) |
 | Directory and password sign-in | [Do and don't](../reference/alerts.md#directory-and-password-sign-in) |
 | Accounting and the decision log | [Do and don't](../reference/alerts.md#accounting-and-the-decision-log) |

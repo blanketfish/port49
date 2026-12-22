@@ -141,7 +141,7 @@ or starts without its own saved inventory, takes the removed devices back until 
 port49-inventory no longer knows which devices port49d serves. Before you start the service again, make sure that it can
 reach the REST API of NetBox or Nautobot.
 
-It may also be unable to [check what the token may see](inventory-sync-problems.md#token-cant-see) at that first sync. Then it leaves out every device with an empty field that [`map`](../reference/config/port49-inventory.md#sync-map) uses, such as a router that has no tenant. Logins through port49 fail on these
+It may also be unable to [check what the token may see](../fix/sync-fails.md#token-cant-see) at that first sync. Then it leaves out every device with an empty field that [`map`](../reference/config/port49-inventory.md#sync-map) uses, such as a router that has no tenant. Logins through port49 fail on these
 devices until a check works. The log names them and the reason, and the alert `port49_inventory_devices_hidden` fires after
 10 minutes.
 

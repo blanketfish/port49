@@ -100,7 +100,7 @@ you remove in NetBox or Nautobot stays in port49. If you allow a change by its I
 
 ## If a sync fails
 
-See [When a sync fails](inventory-sync-problems.md).
+See [When a sync fails](../fix/sync-fails.md).
 
 ## Save a verified copy of what is published
 

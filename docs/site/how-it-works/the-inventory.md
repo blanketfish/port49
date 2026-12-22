@@ -27,4 +27,4 @@ policy that was valid today.
 Refusing the whole inventory would block every change for the whole fleet. So port49 **quarantines the device**: the rest
 of the fleet moves on, and logins to that device get no answer, so it uses its local login. Quarantine means port49 can't
 compute a correct policy for the device. It doesn't mean the device is suspect. What to do when it happens is on
-[A device is quarantined](../admin/inventory-left-out.md#quarantine).
+[A device is quarantined](../fix/devices-left-out.md#quarantine).
