@@ -297,9 +297,9 @@ Compose's own `secrets:` is not used for TACACS+ keys: [Secrets](https://blanket
 
 Break-glass revoke with the broker unreachable: [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/).
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/#device-keys).
 
-Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key).
+Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-encryption/#the-encryption-key).
 
 <!-- --8<-- [start:upgrade] -->
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
@@ -411,7 +411,7 @@ To see every problem at once, run `docker compose run --rm --no-deps port49d che
 | A secret file's POSIX ACL names someone else | `...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; it could read the secret too - remove it with setfacl -x u:N on the file (setfacl -b clears every extended entry)` | same | the file is in a volume, and the images have no `setfacl`: run the `setfacl` the line prints as root on the host, on the file under the volume's directory (`docker volume inspect -f '{{.Mountpoint}}' <volume>` prints it), or `setfacl -b` it. port49d reads the ACL, not the mode's group bits (which are the ACL mask) |
 | The issuing CA differs from the store's | `issuance: this broker's issuing CA (...) is not the one the store records (...)` | `docker compose logs port49-broker` | copy `issuing-ca.pem` and `.key` from a broker that holds it |
 | Two brokers wrote the issuer record at once | `issuance: the store's issuing CA record kept changing under this start; start again` | `docker compose logs port49-broker` | start it again |
-| A broker missed a CA rotation | `issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start` | `docker compose logs port49-broker` | copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca) |
+| A broker missed a CA rotation | `issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start` | `docker compose logs port49-broker` | copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#the-issuing-ca) |
 | etcd below the floor | `etcd at <url> is version <v>, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...` | `docker compose logs port49d` | upgrade the member |
 | etcd unreachable at boot | a store refusal after `start_timeout` (30 s unless you set it), then the container restarts | `docker compose logs port49d` | nothing: it retries; start etcd |
 | A key file is missing after a restart | `lstat ...: no such file` | `docker compose logs port49d` | put the file back under `local/keys/` and run `docker compose up -d` (`setup` installs a key that is absent), or take the policy line that names it out |

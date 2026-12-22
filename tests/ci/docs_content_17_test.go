@@ -8,7 +8,7 @@ func init() {
 		"every unspent token is purged",
 		"port49_redemption_restored_refused_total",
 		"etcdutl snapshot restore", "--mark-compacted", "init-enrollments", "export-enrollments",
-		"port49 directory import", "revoke-offline.sh", "key-rotation.md",
+		"port49 directory import", "revoke-offline.sh", "key-rotation-encryption-waits.md",
 		"directory holding `broker.revocations_file`", "no bundle has been judged on this keyspace",
 		"Check `broker.policy_file` on every broker host", "suspend every GitOps controller",
 		"restart every port49d only after", "the key current at export time",

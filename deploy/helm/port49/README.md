@@ -351,7 +351,7 @@ in the chart README.
 - **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
   in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
   has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
-  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes).
+  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/#held-changes).
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -360,7 +360,7 @@ in the chart README.
 
 ## Key versions
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/#device-keys).
 
 Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/).
 
@@ -491,7 +491,7 @@ with the one before, so it can lock out every device that the file leaves out.
 | `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
 | `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
 | `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/). |
-| A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys). |
+| A device key in its Secret | No restart. Follow [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/#device-keys). |
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
 
@@ -507,7 +507,7 @@ field or reference that is wrong, never a value.
 | You see | Look at | Cause and action |
 |---|---|---|
 | Pod `CrashLoopBackOff` | `kubectl logs --previous <pod>` | The config or a Secret is wrong; the log names the field or reference, never its value. |
-| A port49d pod crash-loops with `config: keys.k version 2 secret_ref file:...: lstat ...: no such file` | `kubectl logs --previous <pod>` | The device keys Secret is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#device-keys)), or take the policy line that names it out. |
+| A port49d pod crash-loops with `config: keys.k version 2 secret_ref file:...: lstat ...: no such file` | `kubectl logs --previous <pod>` | The device keys Secret is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/#device-keys)), or take the policy line that names it out. |
 | Pod `ContainerCreating` for minutes | `kubectl describe pod <pod>` (the Events) | A named Secret or ConfigMap is missing: a kubelet event, never a port49 line. |
 | Pod `Pending` | `kubectl describe pod <pod>` | A named PVC is missing or unbound, or nothing can be scheduled. |
 | port49d refuses to start naming etcd and a version | `kubectl logs --previous <pod>` | A member is below the floor (3.4.24, 3.5.8 or 3.6); upgrade etcd. Every member is listed and checked. |
@@ -567,7 +567,7 @@ Do not run either of these:
 - Do not run `init-issuer` on this broker. It would make a different CA.
 - Do not run `forget-issuer`. Every certificate the old CA issued would stop working.
 
-The [key rotation page](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca)
+The [key rotation page](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#the-issuing-ca)
 has the other refusals. The words every refusal prints are in the
 [3am index](https://blanketfish.github.io/port49/latest/operate/troubleshooting/).
 <!-- --8<-- [end:troubleshoot] -->

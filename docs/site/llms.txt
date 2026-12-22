@@ -38,6 +38,11 @@
 
 ## Operate
 
+- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/change-a-device/): Add a device to port49, change its address or platform, or take it out, with the checks that stop a mistake from locking people out.
+- [Move a device to TLS](https://blanketfish.github.io/port49/latest/operate/move-a-device-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept until the new one works.
+- [Reset a lost authenticator or hardware key](https://blanketfish.github.io/port49/latest/operate/reset-a-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
+- [Someone's directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
+- [Replace etcd's CA](https://blanketfish.github.io/port49/latest/operate/replace-etcds-ca/): Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
 - [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
 - [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, the single-site and multi-region recipes, and what each looks like when a store is down.
 - [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/): Where port49's secrets live, who may read them, and how they are mounted on each deployment.

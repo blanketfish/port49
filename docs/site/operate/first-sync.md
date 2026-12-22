@@ -60,7 +60,7 @@ Step 1 is in NetBox's or Nautobot's web pages. Step 7 is on any computer with th
 In NetBox's or Nautobot's web pages:
 
 1. Make a user for port49 with **view** permission on
-   [these objects](../admin/inventory.md#token-permissions), and nothing else.
+   [these objects](../admin/inventory-netbox.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
 
@@ -243,7 +243,7 @@ matches, so its logins fail.
 **Each name and each address may be there only once.** port49 tells devices apart by them, but NetBox allows the same name in two sites and
 the same address in two VRFs. With such a pair, the sync publishes nothing, and the log names the devices with their IDs. A
 long list is cut there, and `port49-inventory sync --show-left-out` lists every one. Give each device its own name and address, or
-[keep the ones nobody logs in to out](../admin/inventory.md#duplicates). Two devices with the same name and no address, such as power
+[keep the ones nobody logs in to out](../admin/inventory-left-out.md#duplicates). Two devices with the same name and no address, such as power
 strips, are only left out.
 
 ## 4. Start it
@@ -396,7 +396,7 @@ Skip this on a new install.
 
     - **`key_ref` on a device.** Add a key group with the device's name to the policy: `{match: {name: edge-sw1}, key_ref: example}`.
     - **`key_groups` in the file.** Move them to the policy.
-    - **`transport: tls`.** [Set the field in NetBox](../admin/inventory.md#synced-transport) first, or the device goes back to its shared key
+    - **`transport: tls`.** [Set the field in NetBox](../admin/inventory-tls.md#synced-transport) first, or the device goes back to its shared key
       and its logins fail.
 
     With systemd, roll each change of the policy out to every port49d host and to the service's host, and run `sudo systemctl reload port49d`.
@@ -572,10 +572,10 @@ you out of all of them. They go on working as before. The alert
     Whoever may run `kubectl exec` in this pod can allow held changes. The log shows the same user, 65532, for all of them, and the audit log of
     Kubernetes has the person.
 
-The first command prints the devices and the ID. [Held changes](../admin/inventory.md#held-changes) has the details.
+The first command prints the devices and the ID. [Held changes](../admin/inventory-held-changes.md#held-changes) has the details.
 
 You need no certificate on this host. To do it from another computer, see
-[Who may read and who may sync](../admin/inventory.md#who-may-sync).
+[Who may read and who may sync](../admin/inventory-service.md#who-may-sync).
 
 ## Going back to a file {#going-back}
 
