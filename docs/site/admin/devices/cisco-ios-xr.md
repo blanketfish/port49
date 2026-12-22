@@ -80,22 +80,38 @@ The TLS file needs a device certificate, and a port.
 
 On a router that doesn't use port49 yet:
 
-1. Add the `platforms:` block to your policy (above). Then log in with the admin account you use today, and create the break-glass account.
+1. If the router is already in the inventory, take it out on every port49d it uses, and wait for the change. Each port49d's log says `inventory reloaded`. Then wait a minute. The router must be out of the inventory, so that break-glass can paste the file.
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b | grep 'inventory reloaded'
+    ```
+
+    The other way is to stop every port49d the router uses. That takes port49 away from every device they serve, so use it only if you can't change the inventory.
+
+2. Log in with the admin account you use today, and create the break-glass account. XR takes the group and the secret in the account's own mode, and refuses the one-line form.
 
     ```text title="On the device"
     configure
-    username <BREAKGLASS_USER> group root-lr, group cisco-support, secret <a password only you know>
+    username <BREAKGLASS_USER>
+    group root-lr
+    group cisco-support
+    secret <a password only you know>
+    exit
     commit
     ```
 
-2. Use the safe order: paste with the router out of the inventory or with port49d stopped, read the config back, and then add the router.
 3. Log in over SSH with break-glass.
 
     ```sh title="On your workstation"
     ssh <BREAKGLASS_USER>@<ROUTER>
     ```
 
-4. Go to configuration mode and paste the whole file. Read the paste for `% Invalid input`.
+4. Enter configuration mode, and paste the whole file. Read the paste for `% Invalid input` before you go on.
+
+    ```text title="On the device"
+    configure
+    ```
+
 5. Type `commit`. Nothing changes before it. A session that closed before it left none of the file's lines.
 6. Read the configuration back, and check that every line of the file is there.
 
@@ -103,7 +119,7 @@ On a router that doesn't use port49 yet:
     show running-config | include port49
     ```
 
-7. Add the router to the inventory on every port49d it uses, or start port49d again if you stopped it.
+7. Put the router into the inventory on every port49d it uses, or start port49d again if you stopped it.
 8. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands.md#port49-ssh)). XR has no save step: the `commit` put the file in.
 
     ```sh title="On your workstation"
@@ -141,7 +157,7 @@ You are locked out when the router refuses your session after the `commit`. Brea
 **No.** Take the router out of port49's hands, and use break-glass:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the router back. port49 users can't log in until you put it back.
-2. Wait for `inventory reloaded` in each port49d's log, then wait a minute. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory.md#a-deliberate-large-removal).
+2. Wait for `inventory reloaded` in each port49d's log (see step 1 of the paste), then wait a minute. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory.md#a-deliberate-large-removal).
 3. Log in as break-glass. Remove the line that locked you out, and commit.
 
     ```text title="On the device"
@@ -154,7 +170,7 @@ You are locked out when the router refuses your session after the `commit`. Brea
 
 ### If you can't leave port49d running
 
-Stopping port49d takes port49 away from every device it serves. If you can't take the router out of the inventory, stop every port49d the router uses. Break-glass logs in then. Start port49d again when you are done.
+Stopping port49d takes port49 away from every device it serves. Break-glass logs in then (measured on XRd). Use it only if you can't change the inventory, and start port49d again when you are done.
 
 ## Turn it off again
 
