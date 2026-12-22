@@ -61,7 +61,7 @@ Raise **both** limits, in this order. The service has one, and port49d and the b
 
     === "Helm"
 
-        A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Put this in a values file, `limit.yaml`, and upgrade:
+        A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Save this as `limit.yaml` and upgrade:
 
         ```yaml title="values.yaml"
         config:
