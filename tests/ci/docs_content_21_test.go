@@ -5,7 +5,7 @@ func init() {
 	mustSay["admin/devices/nokia-sr-linux.md"] = append(mustSay["admin/devices/nokia-sr-linux.md"],
 		"sends no command authorization", "priv-lvl-authorization true", "services [ cli ]",
 	)
-	mustSay["admin/devices/juniper-junos.md"] = append(mustSay["admin/devices/juniper-junos.md"],
+	mustSay["admin/devices/juniper-junos-details.md"] = append(mustSay["admin/devices/juniper-junos-details.md"],
 		"authentication-order tacplus", "server_names", "sni_mismatch", "Unmeasured",
 	)
 	mustSay["admin/devices/cisco-ios-xr.md"] = append(mustSay["admin/devices/cisco-ios-xr.md"],

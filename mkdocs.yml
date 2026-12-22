@@ -166,7 +166,9 @@ nav:
           - Cisco IOS XR:
               - Set up Cisco IOS XR: admin/devices/cisco-ios-xr.md
               - How Cisco IOS XR behaves: admin/devices/cisco-ios-xr-details.md
-          - Juniper Junos: admin/devices/juniper-junos.md
+          - Juniper Junos:
+              - Set up Juniper Junos: admin/devices/juniper-junos.md
+              - How Juniper Junos behaves: admin/devices/juniper-junos-details.md
           - Nokia SR Linux: admin/devices/nokia-sr-linux.md
           - Other platforms: admin/devices/other-platforms.md
   - Automation:

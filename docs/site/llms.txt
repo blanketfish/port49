@@ -83,7 +83,8 @@
 - [How Cisco NX-OS behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os-details/): Every measured fact about Cisco NX-OS and port49, with the release it was measured on and a link to the lab note.
 - [Set up Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/): Set up a Cisco IOS XR router so people log in through port49, and what to do when something goes wrong.
 - [How Cisco IOS XR behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr-details/): Every measured fact about Cisco IOS XR and port49, with the release it was measured on and a link to the lab note.
-- [Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/): Configuring Juniper Junos to authenticate and authorize logins through port49, and what the lab did and did not measure on it.
+- [Set up Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/): Set up a Juniper Junos device so people log in through port49, and what to do when something goes wrong.
+- [How Juniper Junos behaves](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos-details/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
 - [Nokia SR Linux](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux/): Configuring Nokia SR Linux to authenticate logins through port49, and what it does not send.
 - [Other platforms](https://blanketfish.github.io/port49/latest/admin/devices/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
 
