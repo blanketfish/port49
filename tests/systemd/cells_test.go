@@ -199,60 +199,6 @@ find /etc/port49 /etc/port49-inventory /var/backups/port49-broker /var/lib/port4
 find /var/spool/port49d -maxdepth 0 -printf '%p %y %u:%g %m\n'
 find /etc/port49 /etc/port49-inventory /var/backups/port49-broker -type f -exec sha256sum {} + | while read -r sum path; do echo "$path#content $sum"; done`
 
-// keptFiles is kept's output by path. Some values are checksums of keys: never print one. A service saves its state
-// through a .tmp- file that it renames at once, so one that the list caught is nothing an admin has.
-func keptFiles(out string) map[string]string {
-	m := map[string]string{}
-	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
-		path, rest, _ := strings.Cut(l, " ")
-		if strings.HasPrefix(path, "/var/lib/") && strings.HasPrefix(filepath.Base(path), ".tmp-") {
-			continue
-		}
-		m[path] = rest
-	}
-	return m
-}
-
-// keptProblems names the paths the removal took, changed or added. A new file in a service's state
-// directory is no problem: the service may write one as it stops.
-func keptProblems(before, after map[string]string) []string {
-	var p []string
-	for path, was := range before {
-		now, ok := after[path]
-		switch name, content := strings.CutSuffix(path, "#content"); {
-		case !ok && !content:
-			p = append(p, name+" is gone")
-		case ok && now != was && content:
-			p = append(p, name+" has other content")
-		case ok && now != was:
-			p = append(p, name+" has another type, owner or mode")
-		}
-	}
-	for path := range after {
-		if _, ok := before[path]; !ok && !strings.HasSuffix(path, "#content") && !strings.HasPrefix(path, "/var/lib/") {
-			p = append(p, path+" is new")
-		}
-	}
-	sort.Strings(p)
-	return p
-}
-
-// A file that a service was just saving is not one that the removal took; the state file itself, and a file of that
-// name outside the state directories, still are.
-func TestARemovalMayNotTakeAFileButASavesOwnTemporaryOne(t *testing.T) {
-	before := keptFiles("/var/lib/port49-broker/witness.json f port49-broker:port49-broker 600\n" +
-		"/var/lib/port49-broker/.tmp-witness.json-2475014278 f port49-broker:port49-broker 600\n" +
-		"/etc/port49/.tmp-policy.yaml f root:root 644")
-	if p := keptProblems(before, keptFiles("/var/lib/port49-broker/witness.json f port49-broker:port49-broker 600\n"+
-		"/etc/port49/.tmp-policy.yaml f root:root 644")); len(p) != 0 {
-		t.Errorf("a save's temporary file is named as taken: %q", p)
-	}
-	want := "/etc/port49/.tmp-policy.yaml is gone; /var/lib/port49-broker/witness.json is gone"
-	if got := strings.Join(keptProblems(before, map[string]string{}), "; "); got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
-}
-
 // removeCell removes the server package while its units run. Removal stops them and takes the binaries, the
 // units and their enable links away, and leaves what kept lists as it was. The client package, which
 // conflicts with the server's, then installs and its binary starts. Last the server package comes back, and
@@ -287,7 +233,7 @@ func removeCell(t *testing.T, u stack) {
 			t.Fatalf("%s is %s before the removal, so this cell could not show that the removal stops it", unit, s)
 		}
 	}
-	before := keptFiles(b.sh(kept))
+	before := sdtest.KeptFiles(b.sh(kept))
 	for _, dir := range []string{"/etc/port49/", "/etc/port49-inventory/signing/", "/var/backups/port49-broker/", "/var/lib/port49-broker/",
 		"/var/lib/port49-broker-inventory/", "/var/lib/port49-inventory/"} {
 		found := false
@@ -310,8 +256,8 @@ func removeCell(t *testing.T, u stack) {
 			}
 		}
 	}
-	after := keptFiles(b.sh(kept))
-	for _, p := range keptProblems(before, after) {
+	after := sdtest.KeptFiles(b.sh(kept))
+	for _, p := range sdtest.KeptProblems(before, after) {
 		t.Errorf("removing the package should leave this alone: %s", p)
 	}
 	b.sh("id port49d && id port49-broker && id port49-inventory")
