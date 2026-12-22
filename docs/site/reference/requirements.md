@@ -61,6 +61,17 @@ caps accounting latency. The `port49_accounting_spool_disk_slow` alert watches i
 state) and the issuing CA. It must survive a restart, so put it on a volume that is kept and back it up
 with the host. Each broker has its own.
 
+## State files {#state-files}
+
+port49 writes three small files so that it can tell after an etcd restore what the restore lost. Keep each on a
+volume that survives a restart, and back it up ([what to back up](../install/backups-and-monitoring.md#what-to-back-up)).
+
+| File | Who writes it, and where | If you lose it |
+|---|---|---|
+| `restore.json` | port49d, beside the accounting spool: [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.restore.json`. | After a restore, port49d can't tell that a token it gets back was spent. Delete the unspent tokens before port49d reaches the restored store ([why](../how-it-works/restore.md#the-restore-floor)). |
+| `marks.json` | Each broker, in its `broker.state_dir`. It copies the revocations. | The broker can't put back a revocation that a restore lost, and logs `had no marks.json at this start`. If no broker's copy survived, make every revocation since the snapshot again. |
+| `witness.json` | Each broker, in its `broker.state_dir`. It records the store's last state. | The broker can't tell a restore, so the first time it takes over the store's records it deletes every unspent token. Each person asks for a new token once. |
+
 ## Clocks
 
 Every broker host and every port49d host keeps its clock on NTP. In Kubernetes these are the nodes'
@@ -76,7 +87,9 @@ must differ by far less than that.
       seconds behind mints tokens that are dead on arrival, and every login with one fails
       `token_not_found`, the same as a typo. Nothing else points at the clock.
     - **A broker ahead.** Each token lasts longer by the skew, until its lease reclaims it: at most
-      `lease_grace` (5 minutes) plus two minutes past `token_ttl`. port49d logs `clock: a token was
+      `lease_grace` (5 minutes) plus two minutes past `token_ttl`.
+
+      port49d logs `clock: a token was
       minted ... ahead of this host's clock`, counts it in `port49_token_minted_ahead_total` and raises
       the `port49_token_clock_skew` ticket. Skew never admits a token minted for another device or one
       already spent. It widens an unspent token's window only up to that bound.

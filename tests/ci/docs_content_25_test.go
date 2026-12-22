@@ -10,8 +10,8 @@ func init() {
 	)
 	mustSay["reference/client-commands.md"] = append(mustSay["reference/client-commands.md"],
 		"--json", "per_login_mfa_required", "broker_unavailable", "reason-codes.md",
-		"| `port49 ssh` | 255 |",
-		"| `port49 revoke` | 3 |",
+		"- `255`: ssh's own failure",
+		"- `3`: the revocation is in force but incomplete",
 		"| `port49 hwkey` | 1 |",
 		"revocation_unconfirmed", "store_unavailable",
 	)

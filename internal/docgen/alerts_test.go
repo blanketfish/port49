@@ -40,7 +40,7 @@ func TestAlertsPageHasOneAnchoredSectionPerRuleInOrder(t *testing.T) {
 	if i < 0 || j < i {
 		t.Fatalf("sections missing or out of order (%d, %d):\n%s", i, j, page)
 	}
-	for _, want := range []string{Header, "Intro text.", "```promql\nup == 0\n```", "First is down.", "Because of two minutes.",
+	for _, want := range []string{Header, "Intro text.", "```promql title=\"expr in port49.rules.yaml\"\nup == 0\n```", "First is down.", "Because of two minutes.",
 		"**Severity:** page", "**For:** 2m", "**For:** none", `x{a=~"b|c"}`,
 		"**Why this threshold:** Because of two minutes.",
 		"**Edit in the safe direction.** Preamble end.", "## Notes", "**A restart is not evidence.** Read the decision log."} {
@@ -86,8 +86,10 @@ func TestAlertsPageCarriesTheReadmesGuidance(t *testing.T) {
 	text := string(readme)
 	pre := text[strings.Index(text, "## The rules")+len("## The rules") : strings.Index(text, "\n| Statement")]
 	notes := text[strings.Index(text, "## Notes"):]
+	// A long paragraph is cut after a sentence on the page, so compare the words and not the line breaks.
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	for _, want := range []string{pre, notes} {
-		if want = strings.TrimSpace(want); !strings.Contains(page, want) {
+		if want = flat(want); !strings.Contains(flat(page), want) {
 			t.Errorf("the page lacks the README text %.60q...", want)
 		}
 	}
