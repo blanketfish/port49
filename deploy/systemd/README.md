@@ -278,7 +278,7 @@ and run them as etcd's root on an etcd server.
 - The broker's role can read and write every port49 key.
 - The daemon's role can write only what a login needs. It can read the revocation marks but not write them, so a stolen
   `port49d` credential cannot lift a revocation.
-- Until etcd's authentication is on, the roles do nothing, and `port49d` refuses to start. Step 4 turns it on. `roles.sh` doesn't: its last lines are a comment.
+- Until etcd's authentication is on, the roles do nothing, and `port49d` refuses to start. The fourth point below turns it on. `roles.sh` doesn't: its last lines are a comment.
 
 1. Make the commands. [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) reads both configs and prints `etcdctl` commands. It changes nothing itself:
 
@@ -327,7 +327,7 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     sudo -u port49-broker port49-broker check-config
     ```
 
-    **You should see:** `0 refusals, N not checked; the offline checks pass` at the end of each.
+    **You should see:** `0 refusals` on the last line of each. On a new install there is also one warning, that the inventory lists no devices, and the line ends `a start would go on`. That is right until you add the first device.
 
     If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
 2. Start both:

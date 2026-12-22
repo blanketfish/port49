@@ -106,6 +106,17 @@ Optional certificates: one for the [TLS listener](tls.md) (port 300), and one fo
       -days 365 -extfile ~/port49-pki/client.ext -out ~/port49-pki/port49d.pem
     ```
 
+    A server certificate, for port49-inventory from etcd's CA, or for the broker from a CA of its own, is made the same way with this extension file.
+    Use the name that others reach it by, and `IP:` in place of `DNS:` for an address:
+
+    ```sh title="On your CA"
+    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:inventory.example.com\n' > ~/port49-pki/server.ext
+    openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+      -subj "/CN=inventory.example.com" -keyout ~/port49-pki/inventory-key.pem -out ~/port49-pki/inventory.csr
+    openssl x509 -req -in ~/port49-pki/inventory.csr -CA ~/port49-pki/etcd-ca.pem -CAkey ~/port49-pki/etcd-ca-key.pem -CAcreateserial \
+      -days 365 -extfile ~/port49-pki/server.ext -out ~/port49-pki/inventory.pem
+    ```
+
     To check, ask openssl whether both certificates chain to the CA and look at their uses:
 
     ```sh title="On your CA"

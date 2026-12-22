@@ -141,7 +141,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
             listen-client-urls: https://127.0.0.1:2379
             advertise-client-urls: https://127.0.0.1:2379
             ```
-        4. **Start all three,** one right after the other. `systemctl start` returns at once, but a member that runs alone isn't healthy: it waits for a second one:
+        4. **Start all three,** one right after the other. `systemctl start` returns at once, but a member that runs alone isn't healthy: it waits for a second one. `etcdctl` needs etcd's root identity: set `ETCDCTL_CACERT`, `ETCDCTL_CERT` and `ETCDCTL_KEY` as in step 2 of the install first:
 
             ```sh title="On an etcd server"
             sudo systemctl start etcd@etcd-1
@@ -227,7 +227,11 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
         ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl del /port49/v1/meta/judged_bundle
         ```
 
-        **Check:** each command printed a number (`0` if the key was already gone), and none an error. Also check that the revision is above 1,000,000,000: `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl endpoint status -w table`.
+        **Check:** each command printed a number (`0` if the key was already gone), and none an error. Also check the revision. It must be above 1,000,000,000:
+
+        ```sh title="On an etcd server"
+        ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl endpoint status -w json | grep -o '"revision":[0-9]*'
+        ```
 
         Only then put the client URLs back, one member at a time. In `/etc/etcd/etcd-1.yaml`, set `listen-client-urls` and `advertise-client-urls` to the
         values you wrote down (keep the new `data-dir`), then restart that member, and check it before you go on to the next:
@@ -238,6 +242,8 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
         ```
 
         Use the `ETCDCTL_*` variables of the install step 2 for this check. You should see `is healthy` for the member's usual URL. After the third, `etcdctl endpoint health --cluster` lists all three.
+
+        When port49 works again, delete the old data folder on each server (the `data-dir` you wrote down). It holds the old tokens and sessions.
 
     === "Containers"
 

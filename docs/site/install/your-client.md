@@ -39,7 +39,8 @@ The keys:
 - [`broker_ca`](../reference/config/client.md#broker_ca): the CA file from step 2
 - [`method`](../reference/config/client.md#method): `oidc`, `directory` for a directory password, or `x509` for a client certificate. Without it, the client uses `x509`.
 
-With OIDC, [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) is the port you registered at the provider ([OIDC](sign-in/oidc.md)). With a client certificate, drop that line and set
+With OIDC, [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) is the port you registered at the provider ([OIDC](sign-in/oidc.md)). If the provider's certificate comes from your company's own CA, copy that CA too and
+add [`oidc_ca: ~/.port49/idp-ca.pem`](../reference/config/client.md#oidc_ca). With a client certificate, drop that line and set
 [`cert`](../reference/config/client.md#cert) and [`key`](../reference/config/client.md#key) to your own certificate and key.
 
 ## 4. Log in once

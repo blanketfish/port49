@@ -257,6 +257,21 @@ key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem
 # The client CA: only for certificate sign-in (README, "How people sign in"). OIDC or a directory password has none.
 [ ! -f "$L/broker/client-ca.pem" ] || pub "$L/broker/client-ca.pem" /vol/broker-etc/broker/client-ca.pem
 crls "$L/broker" /vol/broker-etc/broker
+# The CA of an identity provider with a private certificate (humans[].ca_file: /etc/port49/broker/idp-ca.pem).
+[ ! -f "$L/broker/idp-ca.pem" ] || pub "$L/broker/idp-ca.pem" /vol/broker-etc/broker/idp-ca.pem
+# The directory's files (docs: "Connect the directory"), under /etc/port49/directory: ca.pem and krb5.conf are public;
+# anything else, a keytab or a bind password, is the broker's alone.
+directory() { # the directory with the files, the broker's directory in its volume
+  for f in "$1"/*; do
+    [ -f "$f" ] || continue
+    dir "$2"
+    case "$(basename "$f")" in
+      ca.pem|krb5.conf) pub "$f" "$2/$(basename "$f")" ;;
+      *) key "$f" "$2/$(basename "$f")" ;;
+    esac
+  done
+}
+directory "$L/directory" /vol/broker-etc/directory
 pub "$L/broker/broker.pem" /vol/broker-etc/broker/broker.pem
 key "$L/broker/broker-key.pem" /vol/broker-etc/broker/broker-key.pem
 once "$L/secrets/broker-encryption.key" /vol/broker-etc/secrets/broker-encryption.key "$U" "$U" 0400

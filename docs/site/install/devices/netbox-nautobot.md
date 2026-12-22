@@ -80,7 +80,7 @@ You handle two certificates and two CA files here, and people mix them up. This 
 | etcd's CA | The CA you already have for port49d. Nothing new to make. | port49d and the broker, to check the service's certificate. |
 | `source-ca.pem` | The CA that issued the certificate of NetBox or Nautobot. It is **not** etcd's CA. | port49-inventory, to check your source before it sends the token. |
 
-**The service's certificate.** Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will
+**The service's certificate.** Issue it from etcd's CA, as a server certificate only ([commands](../index.md#the-certificates)), with the name that port49d and the broker will
 use in the URL. Don't issue a client certificate from that CA for it: with one, somebody could log in to etcd. port49d and the broker
 trust the service without a setting.
 

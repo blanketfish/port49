@@ -39,6 +39,18 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
     - [`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim): the token claim that names the person
     - [`principal_domains`](../../reference/config/port49d.md#broker-identity-humans-principal_domains): the domains whose people may sign in
     - [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime): how long the issued certificate lasts
+    - [`ca_file`](../../reference/config/port49d.md#broker-identity-humans-ca_file): the CA of the provider's TLS certificate, if it is your company's own CA. Leave it out for a public one.
+
+    **A provider with your company's CA.** Both the broker and each person's client must know that CA. Without it, a login stops with
+    `certificate signed by unknown authority`. The CA file is public. For the broker:
+
+    | Installed with | Put the CA at | `ca_file` |
+    |---|---|---|
+    | systemd | `/etc/port49/idp-ca.pem` on every broker server | `/etc/port49/idp-ca.pem` |
+    | containers | `local/broker/idp-ca.pem`, and `setup` copies it | `/etc/port49/broker/idp-ca.pem` |
+    | Helm | a key `idp-ca.crt` in the Secret `port49-broker-tls` | `/etc/port49/broker/idp-ca.crt` |
+
+    For the client, set [`oidc_ca`](../../reference/config/client.md#oidc_ca) ([your own client](../your-client.md#3-write-the-client-config)).
 
     `issuance: {}` takes the defaults. [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime) is 12h by default and may be 1h to 24h: write
     `issuance: {certificate_lifetime: 12h}` to set it. To keep client certificates beside OIDC, keep the `x509` entry.

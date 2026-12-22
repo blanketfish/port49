@@ -31,7 +31,7 @@ broker:
       #   principal_claim: email               # required: preferred_username, email (needs email_verified) or upn
       #   principal_domains: [corp.example.com] # required: whose people this provider may name
       #   scopes: [email]
-      #   # ca_file: /etc/port49/idp-ca.pem    # omit to trust the system roots
+      #   # ca_file: /etc/port49/broker/idp-ca.pem  # your local/broker/idp-ca.pem; omit to trust the system roots
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
     # machines:
@@ -59,8 +59,8 @@ broker:
   #
   # The directory (spec §14; design §10) is off here: the trial has none, and
   # a subject names its username. Uncomment and adapt to resolve humans and
-  # their groups from LDAP. Put the keytab and krb5.conf in broker-etc, the
-  # keytab 0600 and owned by 65532; set PORT49_SITE per broker container.
+  # their groups from LDAP. Put ca.pem, krb5.conf and the keytab in
+  # local/directory/, and setup copies them; set PORT49_SITE per broker container.
   # directory:
   #   servers:
   #     - {uri: "ldaps://dc1.corp.example.com:636", site: hq, priority: 100}

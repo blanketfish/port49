@@ -62,8 +62,8 @@ A [principal](../../start/words-we-use.md) is the name port49 gives a person aft
 
     === "Containers"
 
-        Put the keytab and `krb5.conf` in the broker's configuration volume (`broker-etc`, under `/etc/port49/`), the
-        keytab mode 0600 and owned by uid 65532. Set `PORT49_SITE` in the broker service's `environment:`. It is not a
+        Put `ca.pem`, and for a Kerberos bind the keytab and `krb5.conf`, in `local/directory/`, beside `compose.yaml`. `setup` copies them to
+        `/etc/port49/directory/` in the broker's volume at every `docker compose run --rm setup` and `up`, the keytab for the broker's user alone. Set `PORT49_SITE` in the broker service's `environment:`. It is not a
         secret, and replicas in different sites set different values.
 
     === "Helm"
