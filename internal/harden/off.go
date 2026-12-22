@@ -11,7 +11,7 @@ import (
 func NoCoreDumps(w io.Writer, proc string, process func() error) {
 	if err := process(); err != nil {
 		fmt.Fprintf(w, "%s: core dumps can't be turned off (%v), so if %s crashes, the system may write a file that holds "+
-			"passwords and keys. %s runs on. Allow it the prctl and setrlimit system calls, for example in the "+
-			"container's seccomp profile\n", proc, err, proc, proc)
+			"passwords and keys. %s runs on. Allow it the prctl and prlimit64 system calls; only a custom seccomp profile "+
+			"can refuse them.\n", proc, err, proc, proc)
 	}
 }

@@ -7580,7 +7580,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
 | `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
 | the providers' kept keys cannot be kept or used | a restart during a provider outage refuses its tokens |
-| port49d, port49-broker or port49-inventory cannot turn its core dumps off | a crash can leave a file that holds passwords, tokens and keys. All three turn them off before they read their config, as `port49 agent` does. `check-config` does not say it: it is about the process that runs |
+| port49d, port49-broker or port49-inventory cannot turn its core dumps off | a crash can leave a file that holds passwords, tokens and keys. All three turn them off before they read their config, as `port49 agent` does, and so does every subcommand of port49d and port49-broker. The stacks port49 itself logs for a panic carry no call arguments; a crash that Go prints itself still shows argument lengths and addresses, but no secret. `check-config` does not say it: it is about the process that runs |
 | `decision_log.show_unknown_usernames_until` is in the future | a password typed as a username is readable in the decision log until then (§5.7) |
 | a `lab:` block | never in production |
 

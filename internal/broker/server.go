@@ -15,6 +15,7 @@ import (
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/platform"
 )
 
@@ -121,7 +122,7 @@ func (b *Broker) Server(addr string, cert tls.Certificate, anchor *x509.CertPool
 	}
 	return &http.Server{
 		Addr:    addr,
-		Handler: b.Handler(),
+		Handler: panicsafe.Wrap(b.Handler(), nil),
 		TLSConfig: &tls.Config{
 			MinVersion:             tls.VersionTLS13,
 			Certificates:           []tls.Certificate{cert},

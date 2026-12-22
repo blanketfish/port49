@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"github.com/blanketfish/port49/internal/panicsafe"
 )
 
 // The local socket is how an administrator on the service's host starts a sync or allows a held change without a certificate
@@ -44,7 +46,7 @@ type localUser struct{}
 
 // LocalServer serves h, LocalHandler's, to the connections of ListenLocal.
 func LocalServer(h http.Handler, errLog *log.Logger) *http.Server {
-	return &http.Server{Handler: h, ErrorLog: errLog, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+	return &http.Server{Handler: panicsafe.Wrap(h, errLog), ErrorLog: errLog, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: 6 * time.Minute, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10, DisableGeneralOptionsHandler: true,
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			if l, ok := c.(localConn); ok {

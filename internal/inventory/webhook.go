@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/sot"
 )
 
@@ -361,7 +362,7 @@ func remoteHost(r *http.Request) string {
 // WebhookServer serves h on addr over TLS under cert, asking no client
 // certificate: no product can present one (decision 31). HTTP/1.1 only.
 func WebhookServer(addr string, cert tls.Certificate, h http.Handler, errLog *log.Logger) *http.Server {
-	return &http.Server{Addr: addr, Handler: h, ErrorLog: errLog,
+	return &http.Server{Addr: addr, Handler: panicsafe.Wrap(h, errLog), ErrorLog: errLog,
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second,
 		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10, DisableGeneralOptionsHandler: true,
 		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert},

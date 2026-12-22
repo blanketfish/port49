@@ -13,7 +13,8 @@ import (
 
 // Process makes this process non-dumpable: no core file or crash report holds
 // its memory, and no process of this user can ptrace it. /proc/<pid> becomes
-// root's. RLIMIT_CORE 0 beside it, for a core a dumpable flag does not cover.
+// root's. The kernel then writes no core and calls no core handler, so
+// RLIMIT_CORE 0 is belt and braces; it also holds if only prctl is refused.
 func Process() error {
 	return errors.Join(unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{}), unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0))
 }

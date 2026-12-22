@@ -38,6 +38,7 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/listenfault"
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/version"
 )
@@ -279,8 +280,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		}
 		w.WriteHeader(http.StatusOK)
 	})
-	msrv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second,
-		ErrorLog: stdlog.New(stderr, prefix+"metrics: ", 0)}
+	mlog := stdlog.New(stderr, prefix+"metrics: ", 0)
+	msrv := &http.Server{Handler: panicsafe.Wrap(mux, mlog), ReadHeaderTimeout: 10 * time.Second, ErrorLog: mlog}
 	metricsErr := make(chan error, 1)
 	go func() { metricsErr <- msrv.Serve(mln) }()
 	fmt.Fprintf(stderr, prefix+"metrics on %s\n", mln.Addr())

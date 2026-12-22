@@ -39,6 +39,7 @@ import (
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/harden"
 	"github.com/blanketfish/port49/internal/hwkey"
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -863,7 +864,7 @@ func agentMain(args []string, stderr io.Writer) int {
 		return 1
 	}
 	defer os.Remove(sf.socket)
-	srv := &http.Server{Handler: a.Handler(), ReadHeaderTimeout: 10 * time.Second, ConnContext: agent.ConnContext}
+	srv := &http.Server{Handler: panicsafe.Wrap(a.Handler(), nil), ReadHeaderTimeout: 10 * time.Second, ConnContext: agent.ConnContext}
 	go func() { _ = srv.Serve(ln) }()
 	fmt.Fprintf(stderr, "port49 agent: connected to %s; the session ends at %s (max_session_age %ds)\n",
 		sf.broker, a.SessionEndsAt().UTC().Format(time.RFC3339), conf.MaxSessionAgeSeconds)
