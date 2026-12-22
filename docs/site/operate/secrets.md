@@ -5,6 +5,9 @@ description: Where port49's secrets live, who may read them, and how they are mo
 
 # Secrets
 
+This page says where port49's secrets live, who may read them, and how to mount them on each deployment. You
+will end knowing which file mode and owner port49 accepts.
+
 port49 holds three kinds of secret: the key that seals its stored records, the keys it uses for etcd and
 TLS, and the TACACS+ keys.
 
@@ -86,53 +89,56 @@ Never rewrite a file in place. `port49_key_secret_files_changed` counts that
 
 ## What each deployment does
 
-systemd keeps TACACS+ keys in `/etc/port49/keys` (`file_dir` is set there in the shipped config), containers
-and Helm in `/run/port49/keys`. The install pages hold the commands:
+systemd keeps TACACS+ keys in `/etc/port49/keys` (`file_dir` is set there in the shipped config). Containers
+and Helm keep them in `/run/port49/keys`. The install pages hold the commands:
 [systemd](systemd/install.md), [containers](containers/install.md), [Helm](helm/install.md). The key that
 seals records is made by `port49d key sealing` in each install.
 
 ### systemd: LoadCredential=
 
-Measured in [L84](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md)
-(systemd 255, Ubuntu 24.04, the shipped unit): systemd renders `LoadCredential=` files `root:root` 0440 with
-an ACL granting only `port49d`, and port49d reads that ACL, so the file is accepted. Use it for port49d's encryption
-key, so the file on disk need not be readable by `port49d`:
+`LoadCredential=` keeps port49d's encryption key unreadable to everyone but port49d. systemd renders the file
+`root:root` 0440 with an ACL granting only `port49d`, and port49d reads that ACL, so the file is accepted.
 
 1. In a drop-in (`systemctl edit port49d`), add
    `LoadCredential=encryption.key:/etc/port49/secrets/encryption.key`.
 2. In `port49d.yaml`, set `encryption.current.secret_ref` to
    `file:/run/credentials/port49d.service/encryption.key`. Leave `file_dir` as shipped.
 
-TACACS+ keys stay in `/etc/port49/keys`: systemd cannot add a credential to a running unit, and a restart
-closes every session in flight. The broker's unit form was not measured, so the broker keeps a file
+TACACS+ keys stay in `/etc/port49/keys`. systemd cannot add a credential to a running unit, and a restart
+closes every session in flight. We haven't tested the broker's unit form, so the broker keeps a file
 readable by `port49-broker`.
 
 ### Compose secrets
 
-Compose's `secrets:` was measured in the same [L84](../reference/lab-register.md#l84) note. The host file must be `root:65532` mode 0440,
-because Compose applies no `uid`, `gid` or `mode` from the long syntax and port49d refuses `0444`. Adding
-a secret recreates port49d, so it is not used for TACACS+ keys. It may carry the encryption key, which was
-not measured on its own.
+The host file must be `root:65532` mode 0440. Compose applies no `uid`, `gid` or `mode` from the long syntax,
+and port49d refuses `0444`. Adding a secret recreates port49d, so don't use it for TACACS+ keys. It may carry
+the encryption key. We haven't tested that on its own.
 
 ### Kubernetes
 
 The chart mounts every secret as a file, never an environment variable, and never with `subPath`. The pod
 sets `fsGroup: 65532` with `fsGroupChangePolicy: OnRootMismatch`, and the volume's `defaultMode` is `0440`,
-so files are `root:65532` 0440. Measured on kind
-([L82](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), kind v0.29.0, node
-image v1.33.1):
+so files are `root:65532` 0440.
 
-- A `subPath` mount of the same Secret did not change after three minutes while the whole mount did, because
-  the kubelet updates only a whole mount in place.
+A `subPath` mount of a Secret does not update in place, because the kubelet updates only a whole mount.
 
 ### Secret agents
 
 port49 has no client for any secret store. A store reaches it as a file its agent renders, and the file has
-to pass the secret-file rule. Two agents were measured on kind
-([L83](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md)):
+to pass the secret-file rule.
 
 | Mechanism | TACACS+ keys | Encryption key | Why |
 |---|---|---|---|
-| External Secrets into a Secret volume | Yes | Yes | A new version reaches a running process ([L82](../reference/lab-register.md#l82)). `examples/external-secret.yaml` has one Secret key per version. |
+| External Secrets into a Secret volume | Yes | Yes | A new version reaches a running process. `examples/external-secret.yaml` has one Secret key per version. |
 | Vault Agent injector | No | Yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` | By default the agent is uid 100 and owns the file, and port49d refuses the owner. With the annotation the file is port49d's own. A new version is a pod rollout, which fails the no-restart need of a TACACS+ key. |
 | Secrets Store CSI driver | No | No | Its files are `root` 0644 (a world bit: refused), or 0440, which the process's user cannot read. The driver sets no group for `fsGroup` to act on. |
+
+??? info "How we tested this"
+    - `LoadCredential=` and Compose `secrets:`:
+      [L84](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md)
+      (systemd 255, Ubuntu 24.04, the shipped unit).
+    - The `subPath` mount did not change after three minutes while the whole mount did, and External Secrets
+      reached a running process: [L82](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md)
+      (kind v0.29.0, node image v1.33.1).
+    - Vault Agent and the CSI driver:
+      [L83](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).
