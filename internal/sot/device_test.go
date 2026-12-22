@@ -82,7 +82,7 @@ func TestAPathAProfileDoesNotGiveIsRefused(t *testing.T) {
 	if err := (Mapping{Map: map[string]string{"platform": "platform.slug", "site": "location.name"}}).check(
 		profiles[NetBox4], "graphql"); err == nil ||
 		!strings.Contains(err.Error(), "map.site: location.name is not read on profile netbox_4; it reads "+
-			"platform.slug, role.slug, site.slug, tenant.slug") {
+			"platform.slug, role.slug, site.group.path, site.group.top, site.region.path, site.region.top, site.slug, tenant.slug") {
 		t.Fatalf("got %v", err)
 	}
 	if err := (Mapping{Addresses: Addresses{AllInterfaces: true}}).check(profiles[NetBox4], "rest"); err == nil ||

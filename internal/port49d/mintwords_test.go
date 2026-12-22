@@ -45,3 +45,31 @@ func TestNoLoginWordsNameTheItemsReasonAndNeverACredential(t *testing.T) {
 		}
 	}
 }
+
+// A mint refused store_unavailable names the store call that failed and how it ended, from the broker's own decision
+// record for that device: the latest one, and only its reason, store_call and store_outcome, never the rest of the record.
+func TestMintCauseWordsNameTheFailedStoreCall(t *testing.T) {
+	const sha = "c0ffee5ha256"
+	log := strings.Join([]string{
+		`{"event":"mint","verdict":"deny","reason":"store_unavailable","device":{"name":"leaf1"},"store_call":"write_policy_blob","store_outcome":"error"}`,
+		`{"event":"mint","verdict":"deny","reason":"store_unavailable","device":{"name":"leaf2"},"store_call":"read_tokens","store_outcome":"circuit_open"}`,
+		`not a record`,
+		`{"event":"mint","verdict":"deny","reason":"store_unavailable","device":{"name":"leaf1"},"store_call":"write_token",` +
+			`"store_outcome":"timeout","auth":{"credential_sha256":"` + sha + `"}}`,
+		`{"event":"redeem","verdict":"deny","reason":"store_unavailable","device":{"name":"leaf1"},"store_call":"x","store_outcome":"y"}`,
+	}, "\n")
+	got := mintCauseWords(log, "leaf1")
+	for _, w := range []string{"store_unavailable", "write_token", "timeout"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("%q does not say %q", got, w)
+		}
+	}
+	for _, w := range []string{sha, "write_policy_blob", "read_tokens", "{", "\""} {
+		if strings.Contains(got, w) {
+			t.Errorf("%q says %q", got, w)
+		}
+	}
+	if got := mintCauseWords(log, "spine1"); !strings.Contains(got, "no mint record") {
+		t.Errorf("a device with no record: %q", got)
+	}
+}

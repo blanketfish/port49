@@ -199,7 +199,7 @@ func TestCheckConfigOnEtcdSaysWhatNeedsTheStore(t *testing.T) {
 	if took := time.Since(begun); took > 2*time.Second {
 		t.Fatalf("the check took %v", took)
 	}
-	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted\n") {
+	if !strings.Contains(out.String(), "port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted\n") {
 		t.Fatalf("%d refusals:\n%s", n, out.String())
 	}
 }

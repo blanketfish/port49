@@ -225,10 +225,10 @@ func notChecked(cfg config.Config, noCopy bool) []string {
 	}
 	switch {
 	case cfg.Role == config.RoleBroker:
-		l = append(l, "needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored "+
+		l = append(l, "needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored "+
 			"revocations, whether the store was restored from a backup, and the issuing CA the store has on record")
 	case cfg.Stores.Session.Backend == config.BackendEtcd:
-		l = append(l, "needs etcd): etcd's version, the etcd users' permissions (port49d store-roles), the stored "+
+		l = append(l, "needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored "+
 			"revocations, whether the store was restored from a backup, and this policy against the last one accepted")
 	}
 	if cfg.InventoryService != nil {

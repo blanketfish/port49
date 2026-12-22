@@ -360,6 +360,16 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 	if m.places, err = s.places(ctx, p, api, in); err != nil {
 		return listing{}, err
 	}
+	regions, err := s.regions(ctx, p, api, in)
+	if err != nil {
+		return listing{}, err
+	}
+	if len(regions) > 0 {
+		if m.places == nil {
+			m.places = map[string]map[string]string{}
+		}
+		maps.Copy(m.places, regions)
+	}
 	s.sayUnknownFields(p, api, in)
 	s.mu.Lock()
 	m.onTLS = s.onTLS

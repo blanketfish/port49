@@ -79,7 +79,15 @@ func (m Mapping) check(p Profile, api string) error {
 		if path == "status" || customKey.MatchString(path) {
 			continue
 		}
+		if why := RefusedPath(path); why != "" {
+			return fmt.Errorf("map.%s: %s", attr, why)
+		}
 		f, ok := p.fieldOf(path)
+		if _, _, tree := treePath(path); tree && !ok {
+			return fmt.Errorf("map.%s: %s is not read on profile %s: %s has no regions or site groups. Map "+
+				"location_type.<type> for a level of its tree of locations, or a custom field", attr, path, p.Name,
+				productName(p.Product))
+		}
 		if !ok {
 			return fmt.Errorf("map.%s: %s is not read on profile %s; it reads %s", attr, path, p.Name,
 				strings.Join(p.paths(), ", "))
@@ -244,7 +252,11 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 					"attribute %s is left unset", label, key, attr))
 			}
 		case m.places[path] != nil:
-			v = m.places[path][p.ownLocation(raw)]
+			if _, _, tree := treePath(path); tree {
+				v = m.places[path][p.ownSite(raw)]
+			} else {
+				v = m.places[path][p.ownLocation(raw)]
+			}
 		default:
 			v = str(lookup(raw, p.fields[path].over(api)))
 		}
