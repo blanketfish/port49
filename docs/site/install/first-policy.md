@@ -174,7 +174,7 @@ looks for it in every process's log. You should see each of them say `reloaded` 
 
 ## 5. See it work through the broker
 
-On your workstation, sign in and ask port49 as yourself. This asks the broker about the policy in force, so it also shows
+On your workstation, sign in ([`port49 login`](../reference/commands.md#port49-login)) and ask port49 as yourself. This asks the broker about the policy in force, so it also shows
 the file reached it.
 
 ```sh title="On your workstation"

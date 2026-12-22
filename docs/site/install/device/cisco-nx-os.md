@@ -79,7 +79,7 @@ On a switch that doesn't use port49 yet:
 
 3. Type `configure terminal`, paste the whole file, in its order, and look for an error line. The prompt stays at `(config)#` after `end` for break-glass. That is expected.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses.
-5. Save as a port49 user: log in over SSH ([`port49 ssh`](../../reference/commands.md#port49-ssh)), then save. Until then the new configuration is only in memory.
+5. Save as a port49 user: log in ([`port49 login`](../../reference/commands.md#port49-login)), then over SSH ([`port49 ssh`](../../reference/commands.md#port49-ssh)), then save. Until then the new configuration is only in memory.
 
     ```sh title="On your workstation"
     port49 login

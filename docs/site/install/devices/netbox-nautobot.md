@@ -16,9 +16,7 @@ If port49-inventory or your source is down, logins go on with the last devices.
 
 ## What you will set up {#how-it-works}
 
-```text
-NetBox or Nautobot ──API──> port49-inventory ──signed device list──> port49d and the broker
-```
+NetBox or Nautobot is read through its API by port49-inventory, which gives port49d and the broker a signed device list.
 
 1. port49-inventory asks the API of NetBox or Nautobot for your devices, with a read-only token, over HTTPS. The source needs
    no plugin and signs nothing.
@@ -283,7 +281,7 @@ strips, are only left out.
 
     Put this line into the file `.env` beside `compose.yaml`:
 
-    ```sh title=".env"
+    ```env title=".env"
     COMPOSE_FILE=compose.yaml:compose.inventory.yaml
     ```
 
@@ -479,7 +477,7 @@ to do.
     If the file has an `inventory:` block already, put `service:` into it. If your stores are in memory, or the service's certificate comes from
     another CA, set [`ca_file`, `tls_cert_file` and `tls_key_file`](../../reference/config/port49d.md#inventory-service-ca_file) too.
 
-    Then, on one host after the other:
+    Then, on one host after the other, run [`check-config`](../../reference/commands.md#port49d-check-config) for both ([`port49-broker`](../../reference/commands.md#port49-broker-check-config)), restart, and [`healthcheck`](../../reference/commands.md#port49d-healthcheck) both ([`port49-broker`](../../reference/commands.md#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     sudo -u port49d port49d check-config
@@ -543,7 +541,7 @@ to do.
 
 On a new install, skip this step: no policy or device is set up yet, and you log in at the end of [Set up a device](../device/index.md).
 
-On an install that works already, run this on any computer with the `port49` client, as a user who may log in to that device:
+On an install that works already, run [`port49 ssh`](../../reference/commands.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
 
 ```sh title="On your workstation"
 port49 ssh leaf-01 -- show version

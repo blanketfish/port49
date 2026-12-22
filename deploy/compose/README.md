@@ -261,7 +261,7 @@ shows up before a restart loop.
     both `healthcheck` blocks first. See
     [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
 
-1. Copy the files into the volumes and check both configs. The check reads no secret and does not wait for etcd. What it checks is in the
+1. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d server, in the Compose folder"

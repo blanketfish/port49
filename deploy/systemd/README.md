@@ -22,20 +22,20 @@ and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides.
 
 ## 1. Get the software
 
-The package holds the programs, the three units, the users that run them and the example files for etcd. Do this on every `port49d`, broker and etcd server. An etcd server uses only the example files: its port49 units stay off.
+The package holds the programs, the three units, the users that run them and the example files for etcd. Do this on every `port49d`, broker and etcd server. The commands below are titled for the first two; run the same ones on each etcd server. An etcd server uses only the example files: its port49 units stay off.
 
 1. Download the `.deb` or `.rpm` from the [GitHub release](https://github.com/blanketfish/port49/releases).
 2. Check that the release workflow built it. This needs the `gh` CLI, logged in.
 3. Install it.
 
-```sh title="On the port49d, broker and etcd servers"
+```sh title="On the port49d and broker servers"
 gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49
 sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm, with your rpm tool
 ```
 
 **You should see:** `Verification succeeded`. To check the install, run this on the same servers:
 
-```sh title="On the port49d, broker and etcd servers"
+```sh title="On the port49d and broker servers"
 systemctl list-unit-files 'port49*'
 id port49d && id port49-broker && id port49-inventory
 ```
@@ -282,7 +282,7 @@ etcdctl role list
 
 Starting turns on `port49d` and the broker. Check the configs first, so a mistake shows up before a restart loop.
 
-1. Check both configs. The check reads no secret and does not wait for etcd. What it checks is in the
+1. Check both configs with [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) and [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d and broker servers"
@@ -298,7 +298,7 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     ```sh title="On the port49d and broker servers"
     sudo systemctl enable --now port49d port49-broker
     ```
-3. Check that they are ready ([`healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-healthcheck)):
+3. Check that they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-healthcheck), [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     port49d healthcheck --ready && port49-broker healthcheck --ready
