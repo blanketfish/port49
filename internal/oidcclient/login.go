@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/printsafe"
 )
 
@@ -84,7 +85,7 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 	}
 	w := &waiter{state: state, issuer: p.Issuer, requireIss: e.IssParameter, redirect: redirect,
 		done: make(chan answer, 1)}
-	srv := &http.Server{Handler: w, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: panicsafe.Wrap(w, nil), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	defer srv.Close()
 	opened := o.Browser != nil && o.Browser(authURL) == nil

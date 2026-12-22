@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/panicsafe"
 )
 
 // VersionInfo is GET /v1/bundle/version: what a daemon compares with what it
@@ -304,7 +305,7 @@ func Server(addr string, cert tls.Certificate, cas *ClientCAs, h http.Handler, e
 		return nil, errors.New("port49-inventory: api: no client trust anchor; client_ca_file names the CA " +
 			"that issues callers' certificates")
 	}
-	return &http.Server{Addr: addr, Handler: h, ErrorLog: errLog,
+	return &http.Server{Addr: addr, Handler: panicsafe.Wrap(h, errLog), ErrorLog: errLog,
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 6 * time.Minute,
 		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 16 << 10,
 		// OPTIONS * goes to h, which refuses it (bad_path), not to net/http's

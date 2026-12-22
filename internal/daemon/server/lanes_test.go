@@ -530,7 +530,7 @@ func TestAPanicInASessionOnASingleConnectionDoesNotStopTheDaemon(t *testing.T) {
 	if !waitFor(t, func() bool { return testutil.ToFloat64(ts.metrics.ConnectionEvents.WithLabelValues("panic")) >= 1 }) {
 		t.Fatal("connection_events_total{panic} was not incremented")
 	}
-	if !panicLog.contains("goroutine") || panicLog.contains("p49_e2e") {
+	if !panicLog.contains("server.panicAuthorizer.Session\n") || panicLog.contains("p49_e2e") || panicLog.contains("0x") {
 		t.Fatalf("the panic log must carry a stack and no credential: %q", panicLog.String())
 	}
 	c.conn.Close()

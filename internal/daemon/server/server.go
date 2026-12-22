@@ -13,7 +13,6 @@ import (
 	"log"
 	"net"
 	"net/netip"
-	"runtime/debug"
 	"sync"
 	"time"
 
@@ -25,6 +24,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/keyring"
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/platform"
 )
 
@@ -277,7 +277,7 @@ func Serve(ctx context.Context, ln net.Listener, d Deps) error {
 // something broke and nothing about where. closeConn ends the connection.
 func recoverConn(src netip.Addr, m *metrics.Metrics, closeConn func()) {
 	if r := recover(); r != nil {
-		log.Printf("conn %s: panic: %v\n%s", src, r, debug.Stack())
+		log.Printf("conn %s: panic: %v\n%s", src, r, panicsafe.Frames())
 		m.ConnectionEvents.WithLabelValues("panic").Inc()
 		closeConn()
 	}

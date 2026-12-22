@@ -58,6 +58,7 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyring"
 	"github.com/blanketfish/port49/internal/listenfault"
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/session"
@@ -116,6 +117,8 @@ func Main(args []string) int {
 	// read port49d.yaml (spec §12; §13 decisions 32, amended, and 35).
 	if len(args) > 0 {
 		if cmd, ok := daemonSubcommands[args[0]]; ok {
+			// Most read a secret or open the store with its key.
+			noCoreDumps("port49d")
 			return cmd(args[1:])
 		}
 	}
@@ -139,6 +142,7 @@ func Main(args []string) int {
 	if fs.NArg() != 0 {
 		return unexpectedWord("port49d", fs.Arg(0), DaemonSubcommands(), os.Stderr)
 	}
+	noCoreDumps("port49d")
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, *cfgPath); err != nil {
@@ -942,7 +946,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// scraper that keeps its connection alive would otherwise go on reading
 	// this run's registry and /readyz after the next run has bound the same
 	// address.
-	msrv := &http.Server{Handler: mux}
+	msrv := &http.Server{Handler: panicsafe.Wrap(mux, nil)}
 	closeMetrics := func() {
 		msrv.Close()
 		mln.Close()

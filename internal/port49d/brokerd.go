@@ -31,6 +31,7 @@ import (
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/listenfault"
+	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/session"
 	"github.com/blanketfish/port49/internal/store"
@@ -85,6 +86,8 @@ func BrokerMain(args []string) int {
 	logToStderr()
 	if len(args) > 0 {
 		if cmd, ok := brokerSubcommands[args[0]]; ok {
+			// Most read a secret or open the store with its key.
+			noCoreDumps("port49-broker")
 			return cmd(args[1:])
 		}
 	}
@@ -106,6 +109,7 @@ func BrokerMain(args []string) int {
 	if fs.NArg() != 0 {
 		return unexpectedWord("port49-broker", fs.Arg(0), BrokerSubcommands(), os.Stderr)
 	}
+	noCoreDumps("port49-broker")
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := runBroker(ctx, *cfgPath); err != nil {
@@ -528,7 +532,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 			}
 			http.Error(w, broker.ReadyStarting, http.StatusServiceUnavailable)
 		})
-		metricsErr <- http.Serve(mln, mux)
+		metricsErr <- http.Serve(mln, panicsafe.Wrap(mux, nil))
 	}()
 	fmt.Fprintf(stderr, "port49-broker: metrics on %s\n", mln.Addr())
 
