@@ -7,7 +7,7 @@ description: Set up a Nokia SR Linux device so people log in through port49, and
 
 ## Before you start
 
-This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It is step 6 of the install and ends when the device works.
+This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It is the [Set up a device](index.md) step of the install and ends when the device works.
 
 !!! warning "SR Linux sends no command authorization to port49"
     port49's command policy does not apply on SR Linux. A command the policy would deny still runs, and the roles on the device decide what a user may run. Accounting start and stop records still reach port49.
@@ -15,7 +15,7 @@ This page sets up a Nokia SR Linux device so people log in through port49. port4
 You need:
 
 - SSH access to the device.
-- Two running port49d servers, with the device in [the inventory](../devices/index.md).
+- One running port49d server, or two. Leave the device out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
 - A `platforms:` block for SR Linux in your policy file ([`platforms`](../../reference/config/policy.md#platforms) in the policy reference). Without it every login is refused.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 - There is no TLS file for this platform. Use TACACS+ on port 49.
@@ -24,7 +24,7 @@ You need:
 
 ## Load the configuration
 
-Load [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli) and replace each placeholder. The [placeholders table](index.md#placeholders) says what each one is.
+Load [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli) and replace each placeholder. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server.
 
 What the file does:
 
@@ -54,21 +54,9 @@ The [`platforms` entry](../../reference/config/policy.md#platforms) in the polic
     enter candidate
     ```
 
-2. Set `source-address` to an address configured on an interface of the network instance. The device's management address is learned by DHCP, and the commit refuses it. One commit deletes the dhcp-client and sets a static address, with its prefix length. Our lab used `mgmt0`:
+2. Check `source-address`. It must be an address configured on an interface of the network instance, and the commit refuses one that DHCP gave the device. If yours came from DHCP, first configure it as a static address, with its prefix length and its route, from the console. A wrong change on the management interface can cut your session.
 
-    ```text title="On the device"
-    delete interface mgmt0 subinterface 0 ipv4 dhcp-client
-    interface mgmt0 {
-        subinterface 0 {
-            ipv4 {
-                address <SOURCE_ADDRESS> {
-                }
-            }
-        }
-    }
-    ```
-
-3. Load the file in the same candidate, then create the break-glass account's password. No file holds one.
+3. Load the file in the candidate, then create the break-glass account's password. No file holds one.
 
     ```text title="On the device"
     system {

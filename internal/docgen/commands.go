@@ -787,7 +787,7 @@ func CommandsPage(cs []Command) string {
 		"%s\n\n# Command reference\n\n"+
 		"Every command of the four programs, written from their code. A command or flag that is not here does not exist.\n\n"+
 		"A script should read a command's exit code, not its text. The exit codes and JSON output of the client\n"+
-		"commands are in [Client commands](client-commands.md).\n\n"+
+		"commands are in [Client exit codes and JSON](client-commands.md).\n\n"+
 		"The two scripts that come with the Helm chart are in the [Helm chart reference](helm-chart.md#scripts).\n", Header)
 	for _, bn := range binaries() {
 		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n| Command | What it does |\n|---|---|\n", bn.Name, bn.Intro)
@@ -828,7 +828,7 @@ func CommandsPage(cs []Command) string {
 				fmt.Fprintf(&b, "\nExit codes:\n\n%s", exitList(c.Exit))
 			}
 			if a := clientCommandsAnchors[c.Name]; a != "" {
-				fmt.Fprintf(&b, "\nMore on its exit codes and output: [Client commands](client-commands.md#%s).\n", a)
+				fmt.Fprintf(&b, "\nMore on its exit codes and output: [Client exit codes and JSON](client-commands.md#%s).\n", a)
 			}
 		}
 	}

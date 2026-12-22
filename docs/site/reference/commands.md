@@ -9,7 +9,7 @@ description: Every command of port49, port49d, port49-broker and port49-inventor
 
 Every command of the four programs, written from their code. A command or flag that is not here does not exist.
 
-A script should read a command's exit code, not its text. The exit codes and JSON output of the client commands are in [Client commands](client-commands.md).
+A script should read a command's exit code, not its text. The exit codes and JSON output of the client commands are in [Client exit codes and JSON](client-commands.md).
 
 The two scripts that come with the Helm chart are in the [Helm chart reference](helm-chart.md#scripts).
 
@@ -118,7 +118,7 @@ Exit codes:
 - `1`: not signed in
 - `2`: the flags or the config file are wrong.
 
-More on its exit codes and output: [Client commands](client-commands.md#exit-codes).
+More on its exit codes and output: [Client exit codes and JSON](client-commands.md#exit-codes).
 
 ### port49 token {#port49-token}
 
@@ -150,7 +150,7 @@ Exit codes:
 - `1`: there is no token
 - `2`: the flags are wrong.
 
-More on its exit codes and output: [Client commands](client-commands.md#port49-token-json).
+More on its exit codes and output: [Client exit codes and JSON](client-commands.md#port49-token-json).
 
 ### port49 refresh {#port49-refresh}
 
@@ -226,7 +226,7 @@ Exit codes:
 - `1`: port49 stopped before it ran ssh
 - `2`: the flags or the device name are wrong.
 
-More on its exit codes and output: [Client commands](client-commands.md#exit-codes).
+More on its exit codes and output: [Client exit codes and JSON](client-commands.md#exit-codes).
 
 ### port49 workload token {#port49-workload-token}
 
@@ -835,7 +835,7 @@ Exit codes:
 - `1`: something is left for you to do
 - `2`: an error.
 
-More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
+More on its exit codes and output: [Client exit codes and JSON](client-commands.md#port49-hwkey).
 
 ### port49 hwkey status {#port49-hwkey-status}
 
@@ -868,7 +868,7 @@ Exit codes:
 - `1`: something is left for you to do
 - `2`: an error.
 
-More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
+More on its exit codes and output: [Client exit codes and JSON](client-commands.md#port49-hwkey).
 
 ### port49 revoke {#port49-revoke}
 
@@ -923,7 +923,7 @@ Exit codes:
 - `2`: the flags are wrong
 - `3`: the revocation holds but a step failed, so run it again.
 
-More on its exit codes and output: [Client commands](client-commands.md#port49-revoke).
+More on its exit codes and output: [Client exit codes and JSON](client-commands.md#port49-revoke).
 
 ### port49 directory forget {#port49-directory-forget}
 

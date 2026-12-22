@@ -7,12 +7,12 @@ description: Set up a Cisco IOS XR router so people log in through port49, and w
 
 ## Before you start
 
-This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It is step 6 of the install and ends when the router works.
+This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It is the [Set up a device](index.md) step of the install and ends when the router works.
 
 You need:
 
 - SSH access to the router.
-- Two running port49d servers, with the router in [the inventory](../devices/index.md).
+- One running port49d server, or two. Leave the router out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
 - A `platforms:` block for XR in your policy file ([`platforms`](../../reference/config/policy.md#platforms) in the policy reference). Without it the login works, but XR refuses every command locally with `% This command is not authorized`, and nothing works.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
@@ -26,7 +26,7 @@ Load one file from `deploy/device-aaa/`:
 - [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) uses TACACS+ on port 49.
 - [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. The group's `vrf` line is for a named management VRF only. If you manage in the default VRF, leave it out.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server. The group's `vrf` line is for a named management VRF only. If you manage in the default VRF, leave it out.
 
 What the file does, in the order it does it:
 
@@ -77,6 +77,9 @@ The TLS file needs a device certificate, and a port.
 
 !!! warning "A wrong line doesn't stop the commit"
     XR can accept a `commit` with a refused line missing, and show nothing about it. Read the paste for `% Invalid input` before you `commit`. After the `commit`, the pasting session can do nothing more, and break-glass is refused. Don't use `commit confirmed`: the file was gone after the timer in all four runs.
+
+!!! warning "Keep only break-glass accounts local"
+    While XR answers locally after failures, it accepts the password of any local account, including one port49 denies. Create no local account except break-glass. After port49 logins work ([Check that it works](#check-that-it-works)), delete the other local accounts, such as the admin account you log in with in step 2 below.
 
 On a router that doesn't use port49 yet:
 

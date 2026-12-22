@@ -131,8 +131,11 @@ needs to check the key itself.
 
         No pod restarts. It takes up to about 2 minutes.
 
-4. On your workstation, each admin logs in with a session key on their security key. It is `key: pkcs11:...` in their
-   client config ([Hardware keys](../use/hardware-keys.md)):
+4. On your workstation, each admin logs in with a session key on their security key, and gives a touch key for admin calls. Which settings of
+   their client config hold them depends on how they sign in ([Hardware keys](../use/hardware-keys.md)):
+
+    - With OIDC or a directory password: [`issued_key_store`](../reference/config/client.md#issued_key_store) is `pkcs11`, and [`issued_key`](../reference/config/client.md#issued_key) and [`touch_key`](../reference/config/client.md#touch_key) are `pkcs11:...` keys. [`port49 hwkey setup`](../reference/commands.md#port49-hwkey-setup) writes them.
+    - With a client certificate: [`key`](../reference/config/client.md#key) is the `pkcs11:...` key, and [`touch_key`](../reference/config/client.md#touch_key) the second one.
 
     Command reference: [`port49 login`](../reference/commands.md#port49-login).
 

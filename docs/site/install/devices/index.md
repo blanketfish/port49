@@ -18,7 +18,7 @@ port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
 
 | Your situation | Use | Start here |
 |---|---|---|
-| NetBox or Nautobot holds your devices | The inventory service, which reads them | [Choose what is read](what-is-read.md) |
+| NetBox or Nautobot holds your devices | The inventory service, which reads them | [First sync](netbox-nautobot.md) |
 | A lab, a small fleet, or CI | One YAML file | [Devices from a file](file.md) |
 
 Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inventory.service` with no `inventory_file`. Naming both is refused at start. The
@@ -28,7 +28,8 @@ Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inv
 
 | I want to | Page |
 |---|---|
-| Read my devices from NetBox or Nautobot | [Choose what is read](what-is-read.md) |
+| Read my devices from NetBox or Nautobot | [First sync](netbox-nautobot.md) |
+| Choose which NetBox devices the sync reads | [Choose what is read](what-is-read.md) |
 | Know which settings need a custom field | [Settings that need a custom field](custom-fields.md) |
 | Use the site above a room, or a NetBox region | [Site, region and room](site-region-room.md) |
 | Log in to virtual firewalls and routers | [Virtual machines](virtual-machines.md) |
@@ -38,6 +39,16 @@ Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inv
 | Fix a sync that fails or a device that is missing | [When a sync fails](../../fix/sync-fails.md), [Devices port49 leaves out](../../fix/devices-left-out.md) |
 | Remove many devices at once | [Remove many devices](../../operate/devices/remove-many.md) |
 | Let through a changed key, transport or address | [Allow a held change](../../operate/devices/held-changes.md) |
+
+## Keep a device out until you set it up {#set-up-later}
+
+A device that is in the inventory is answered by port49d as soon as it asks. A device you are about to set up asks while you paste its
+configuration, and port49d then refuses break-glass in the middle of the paste. So a device stays out of the inventory until the step of its
+[device page](../device/index.md) that adds it.
+
+- **A file:** don't list the device yet. For the first policy's tests, write the two devices into a test copy of the file.
+- **NetBox or Nautobot:** tag only the devices port49 should serve, and name the tag in
+  [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags) ([how](what-is-read.md#filter-devices)). Give the tag to a device at its page's adding step. A device without the tag stays out.
 
 ## Who may write the inventory
 

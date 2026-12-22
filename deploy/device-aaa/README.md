@@ -1,7 +1,8 @@
 # Reference AAA configurations
 
 <!-- --8<-- [start:reference] -->
-One file per platform and transport. Replace each placeholder, create the break-glass
+One file per platform and transport. The files are in the repository, not in the packages: take them
+from the tag of the release you installed. Replace each placeholder, create the break-glass
 account by hand (with a password only you know: no file here holds one), and paste.
 
 | Platform | TCP (RFC 8907) | TLS (RFC 9887) |
@@ -19,7 +20,7 @@ account by hand (with a password only you know: no file here holds one), and pas
 
 | Placeholder | What it is |
 |---|---|
-| `<PORT49_1>`, `<PORT49_2>` | The two port49 servers' addresses. Always two, and distinct. |
+| `<PORT49_1>`, `<PORT49_2>` | The port49 servers' addresses. Two distinct ones are best. With one server, set `<PORT49_1>` and delete every line that names `<PORT49_2>` or `port49-2`: on IOS XE the whole `tacacs server port49-2` block, and on SR Linux the whole `server <PORT49_2> { ... }` block. While the one server is stopped, only break-glass works ([what one costs](https://blanketfish.github.io/port49/latest/install/#the-servers)). |
 | `<KEY>` | The device's shared key (TCP only; an RFC 9887 server carries none). |
 | `<SOURCE_INTERFACE>` | EOS, IOS XE, NX-OS and XR: the interface TACACS+ is sourced from. |
 | `<SOURCE_ADDRESS>` | Junos and SR Linux: the source address. |

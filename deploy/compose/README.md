@@ -67,7 +67,13 @@ and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides. Ru
 
 You build the images from the source you check out, so there is no downloaded file to verify.
 
-1. Get a copy of the repository and open `deploy/compose/`.
+1. Get a copy of the repository, check out the release you install, and open `deploy/compose/`:
+
+    ```sh title="On the port49d server"
+    git clone https://github.com/blanketfish/port49.git && cd port49
+    git checkout v<version>
+    cd deploy/compose
+    ```
 2. Build the images:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -105,14 +111,14 @@ Every secret is a file. No secret is in any container's environment, so `docker 
 | `etcd/port49-broker.pem` and `port49-broker-key.pem` | the broker's login to etcd | etcd's CA, common name `port49-broker` |
 | `etcd/root.pem` and `root-key.pem` | etcd's root login, used once to apply roles | etcd's CA, common name `root` |
 | `broker/broker.pem` and `broker-key.pem` | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
-| `broker/broker-ca.pem` | the CA that issued your people's certificates. Only for certificate sign-in. | your client CA |
+| `broker/client-ca.pem` | the CA that issued your people's certificates. Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
 | `keys/tacacs_v1` | the TACACS+ key: the shared secret that encrypts traffic between a device and `port49d`. You type it into each device. | `port49d key device`, below |
 | `secrets/encryption.key` and `secrets/broker-encryption.key` | the sealing key: 32 bytes that encrypt what port49 stores in etcd. Both files hold the same bytes. | `port49d key sealing`, below |
 
 `setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. A key is placed once and
 never replaced.
 
-1. Put the certificates and keys of the first six rows in place.
+1. Put the certificates and keys of the first six rows in place, and `broker/client-ca.pem` if people sign in with certificates.
 2. Run these with the setup image. [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the two sealing keys, and [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the device key.
    `tacacs_v1` is the name the example policy's `secret_ref` points at. A group of devices can share one. Give each version a new name and never overwrite one in use:
 
@@ -124,14 +130,16 @@ never replaced.
       key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
     ```
 
-3. Read the key that you type into each device. Every device in the group gets the same one:
+3. Read the key that you type into each device. Every device in the group gets the same one.
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+
+    Then run:
 
     ```sh title="On the port49d server, in the Compose folder"
     cat local/keys/tacacs_v1
     ```
-
-    !!! warning "The key shows on your screen"
-        Do this where nobody can see the screen, and clear the terminal afterwards.
 
 To check, list the files:
 
@@ -169,8 +177,64 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
     ```yaml title="config/port49d.yaml"
     decision_log: {local_usernames: [breakglass]}
     ```
-4. In `config/port49-broker.yaml`, replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
-5. Leave the rest of the sign-in part as shipped. You choose how people sign in in the next Install step.
+4. Choose how people sign in, as the next part says.
+
+### How people sign in
+
+Pick the way your people sign in, and set it up in `config/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
+needs it. The provider's own side is on the page for each choice.
+
+**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+
+**OIDC only.** In `config/port49-broker.yaml`:
+
+1. Replace the whole `humans:` list with the one below. The `x509` line goes with it.
+2. Add `issuance: {}`.
+3. Delete the `certificate_status` line, which only certificates use.
+4. Keep the `per_login_mfa:` lines.
+
+You don't need `client-ca.pem`. The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+
+```yaml title="config/port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - type: oidc
+        issuer: https://idp.example.com/realms/corp
+        client_id: port49
+        principal_claim: preferred_username
+        principal_domains: ["example.com"]
+    issuance: {}
+```
+
+The keys:
+
+- [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
+- [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
+
+**Directory password only.** In `config/port49-broker.yaml`:
+
+1. Replace the whole `humans:` list with the one below.
+2. Add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
+3. Delete the `certificate_status` line.
+4. Add the `broker.directory` block from [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/).
+5. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
+
+You don't need `client-ca.pem` either. See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+
+```yaml title="config/port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - type: directory_password
+        second_factor: totp
+        principal_domains: ["example.com"]
+    issuance: {}
+```
+
+**More than one.** Keep one entry for each way under `humans:`. While the `x509` entry stays, so do `client-ca.pem` and `certificate_status`.
 
 To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
 
@@ -187,7 +251,17 @@ two configs. Both run in step 6, and a later `up` changes nothing. There is noth
 Starting runs `setup`, brings up etcd, applies the roles and starts `port49d` and the broker. Check the configs first, so a mistake
 shows up before a restart loop.
 
-1. Copy the files into the volumes and check both configs. The check reads no secret and does not wait for etcd. What it checks is in the
+!!! warning "A published port may change the device's source address"
+    For a device on another host, `port49d` sees the device's own address. For a device on another Docker network on the same
+    host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
+    haven't tested a connection that docker-proxy itself relays.
+
+!!! warning "The shipped healthcheck probes with `--ready`"
+    That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
+    both `healthcheck` blocks first. See
+    [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
+
+1. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -197,6 +271,8 @@ shows up before a restart loop.
     ```
 
     **You should see:** `0 refusals` on the last line of each.
+
+    If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
 2. Start everything:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -212,26 +288,21 @@ shows up before a restart loop.
     ```
 
 **You should see:** `port49d` and `port49-broker` `healthy`, both `/readyz` calls answering `200` `serving`, and a `port49d` line that names all
-three etcd members and the floor (3.4.24, 3.5.8 or 3.6). `running` alone says only that the process started. The broker's log also says its issuing CA is
-missing. That is right until step 7.
-
-!!! warning "A published port may change the device's source address"
-    For a device on another host, `port49d` sees the device's own address. For a device on another Docker network on the same
-    host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
-    haven't tested a connection that docker-proxy itself relays.
-
-!!! warning "The shipped healthcheck probes with `--ready`"
-    That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
-    both `healthcheck` blocks first. See
-    [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
+three etcd members and says each is at or above the floor. `running` alone says only that the process started. If you chose OIDC or directory password, the broker's log also says its
+issuing CA is missing. That is right until step 7.
 
 If a container does not start, see [Fix: port49 won't start with containers](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/).
 
 ## 7. Make the issuing CA
 
 The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
-in. Do this only when the broker issues certificates: OIDC and directory password sign-in do, and certificate sign-in may.
-Skip it otherwise.
+in. Do this if you added `issuance: {}` in step 4, as OIDC and directory password need. With client certificates only, skip it.
+
+!!! warning "Don't make a second CA"
+    If the CA was lost later on, don't run `init-issuer` again. Restore `issuing-ca.pem` and `issuing-ca.key` from
+    another broker or a backup: certificates from the old CA don't work with a new one. Don't run
+    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
+    under it stops working.
 
 1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer):
 
@@ -243,18 +314,12 @@ Skip it otherwise.
     ```sh title="On the broker server, in the Compose folder"
     docker compose restart port49-broker
     ```
-3. A second broker on the same etcd must hold the same CA, or it refuses to start. Copy both files into its volume, then restart it:
+3. The stack has one broker, so skip this. If you add a second broker service on the same etcd, it must hold the same CA, or it refuses to start. Copy both files into its volume (here `port49_broker2-state`; use your own name), then start it:
 
     ```sh title="On the broker server, in the Compose folder"
     docker run --rm -v port49_broker-state:/a -v port49_broker2-state:/b alpine:3.22 sh -c \
       'install -o 65532 -g 65532 -m 0600 /a/issuing-ca.key /b/ && install -o 65532 -g 65532 -m 0644 /a/issuing-ca.pem /b/'
     ```
-
-!!! warning "Don't make a second CA"
-    If the CA was lost later on, don't run `init-issuer` again. Restore `issuing-ca.pem` and `issuing-ca.key` from
-    another broker or a backup: certificates from the old CA don't work with a new one. Don't run
-    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
-    under it stops working.
 
 To check, read the broker's log:
 
@@ -269,6 +334,12 @@ docker compose logs port49-broker
 The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
 directory password sign-in. Skip it otherwise.
 
+!!! warning "Run this once, by hand. Never in the service's `command:` or `entrypoint:`."
+    1. It refuses when a store already exists, so every start after the first would fail.
+    2. A lost store would be hidden. A service that creates the store would make an empty one, and every
+       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
+       and you restore with `port49 directory import`.
+
 1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
 
     ```sh title="On the broker server, in the Compose folder"
@@ -277,22 +348,17 @@ directory password sign-in. Skip it otherwise.
 
 **You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
 
-!!! warning "Run this once, by hand. Never in the service's `command:` or `entrypoint:`."
-    1. It refuses when a store already exists, so every start after the first would fail.
-    2. A lost store would be hidden. A service that creates the store would make an empty one, and every
-       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
-       and you restore with `port49 directory import`.
-
 ## What next
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
-3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
+3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
+4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
+5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
+7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 <!-- --8<-- [end:install] -->

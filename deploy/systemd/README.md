@@ -22,7 +22,7 @@ and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides.
 
 ## 1. Get the software
 
-The package holds the programs, the three units and the users that run them. Do this on every `port49d` and broker server.
+The package holds the programs, the three units, the users that run them and the example files for etcd. Do this on every `port49d`, broker and etcd server. The commands below are titled for the first two; run the same ones on each etcd server. An etcd server uses only the example files: its port49 units stay off.
 
 1. Download the `.deb` or `.rpm` from the [GitHub release](https://github.com/blanketfish/port49/releases).
 2. Check that the release workflow built it. This needs the `gh` CLI, logged in.
@@ -45,7 +45,7 @@ id port49d && id port49-broker && id port49-inventory
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 needs its
-own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd`. Download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases). The archive also holds `etcdctl`, which step 5 needs. Do all of this on each etcd server.
+own etcd cluster of three members, with the binary at `/usr/local/bin/etcd`. [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd) names the oldest version port49 accepts. The example files here are for etcd 3.6.15 or later, so download that from [etcd's releases](https://github.com/etcd-io/etcd/releases). The archive also holds `etcdctl`, which step 5 needs. Do all of this on each etcd server.
 
 !!! info "etcd's disk"
     etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
@@ -72,14 +72,16 @@ The example files are in `/usr/share/doc/port49-server/examples/systemd/` (`depl
     ```
 3. Edit the member file for your host names. The examples turn on TLS, client-certificate login, compaction every 10 minutes
    and an 8 GiB size limit.
-4. Put this member's certificates in `/etc/etcd/pki/`: `ca.pem`, `etcd-1.pem` and `etcd-1-key.pem`.
+4. Put this member's certificates in `/etc/etcd/pki/`: etcd's CA as `ca.pem` (the openssl example in
+   [Before you start](https://blanketfish.github.io/port49/latest/install/#the-certificates) calls it `etcd-ca.pem`, so rename it), `etcd-1.pem` and `etcd-1-key.pem`. etcd runs as the user `etcd`,
+   so give the key `etcd:etcd` and mode 0400, and the certificates mode 0644.
 5. Start the member:
 
     ```sh title="On an etcd server"
     sudo systemctl enable --now etcd@etcd-1       # etcd-2, etcd-3 on the others
     ```
 
-To check, run this on an etcd server, with etcd's `root` client certificate. You use these `ETCDCTL_*` variables again in step 5:
+To check, put etcd's `root` client certificate and key on one etcd server, in a folder only root can read, and run this there as root. Step 5 uses the same `ETCDCTL_*` variables again, and so does the snapshot timer in [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/):
 
 ```sh title="On an etcd server"
 export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
@@ -103,7 +105,7 @@ where it comes from:
 | `/etc/port49/etcd/port49d.pem` and `port49d-key.pem` | the key 0400, its process's own | `port49d`'s login to etcd | etcd's CA, common name `port49d` |
 | `/etc/port49/etcd/port49-broker.pem` and `port49-broker-key.pem` | the key 0400, its process's own | the broker's login to etcd | etcd's CA, common name `port49-broker` |
 | `/etc/port49/broker/broker.pem` and `broker-key.pem` | the key `port49-broker:port49-broker` 0400 | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
-| `/etc/port49/broker/client-ca.pem` | `root:root` 0644 | the CA that issued your people's certificates. Only for certificate sign-in. | your client CA |
+| `/etc/port49/broker/client-ca.pem` | `root:root` 0644 | the CA that issued your people's certificates. Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
 
 The two encryption files hold one value and sit outside `/etc/port49/keys`, which a policy may name files from.
 
@@ -113,7 +115,8 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
     sudo port49d key sealing
     ```
 2. On every other `port49d` and broker server, copy one of the two files over a private channel and import it. A second
-   `key sealing` would make a different key, and the hosts could not open each other's records:
+   `key sealing` would make a different key, and the hosts could not open each other's records. The command writes both files
+   on every host, and a broker-only host uses only `broker-encryption.key`:
 
     ```sh title="On the port49d server"
     sudo cat /etc/port49/secrets/encryption.key | ssh host 'umask 077; cat > encryption.key'   # on the first host
@@ -128,14 +131,23 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
 
     The command creates `/etc/port49/keys/example-v1` and prints its path, never the key. To rotate, make a new file with a new name, such as `example-v2`, and add a policy line for
     it. Never overwrite a file that is in use. The command refuses a name that exists.
-4. Read the key that you type into each device. Every device in the group gets the same one:
+
+    With more than one `port49d` host, every one needs the same file under the same name, owned by `root:port49d` with mode 0440. The broker doesn't use it. Copy it from the first host over a private channel:
+
+    ```sh title="On the port49d server"
+    sudo cat /etc/port49/keys/example-v1 | ssh host 'umask 077; cat > example-v1'     # on the first host
+    ssh -t host 'sudo install -o root -g port49d -m 0440 example-v1 /etc/port49/keys/example-v1 && shred -u example-v1'
+    ```
+4. Read the key that you type into each device. Every device in the group gets the same one.
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+
+    Then run:
 
     ```sh title="On the port49d server"
     sudo cat /etc/port49/keys/example-v1
     ```
-
-    !!! warning "The key shows on your screen"
-        Do this where nobody can see the screen, and clear the terminal afterwards.
 5. Put the certificates and keys from the table in place, with the owners and modes shown.
 
 To check, run this on the port49d server:
@@ -164,7 +176,64 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
     ```yaml title="/etc/port49/port49d.yaml"
     decision_log: {local_usernames: [breakglass]}
     ```
-5. Leave the sign-in part of `port49-broker.yaml` as shipped for now. It trusts your client CA. You choose how people sign in in the next Install step.
+5. Choose how people sign in, as the next part says.
+
+### How people sign in
+
+Pick the way your people sign in, and set it up in `/etc/port49/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
+needs it. The provider's own side is on the page for each choice.
+
+**Client certificates only.** Keep the file as shipped. Its `x509` line trusts the CA in `client-ca.pem` from step 3. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+
+**OIDC only.** In `/etc/port49/port49-broker.yaml`:
+
+1. Replace the whole `humans:` list with the one below. The `x509` line goes with it.
+2. Add `issuance: {}`.
+3. Delete the `certificate_status` line, which only certificates use.
+4. Keep the `per_login_mfa:` lines.
+
+You don't need `client-ca.pem`. The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+
+```yaml title="/etc/port49/port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - type: oidc
+        issuer: https://idp.example.com/realms/corp
+        client_id: port49
+        principal_claim: preferred_username
+        principal_domains: ["example.com"]
+    issuance: {}
+```
+
+The keys:
+
+- [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
+- [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
+
+**Directory password only.** In `/etc/port49/port49-broker.yaml`:
+
+1. Replace the whole `humans:` list with the one below.
+2. Add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
+3. Delete the `certificate_status` line.
+4. Add the `broker.directory` block from [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/).
+5. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
+
+You don't need `client-ca.pem` either. See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+
+```yaml title="/etc/port49/port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - type: directory_password
+        second_factor: totp
+        principal_domains: ["example.com"]
+    issuance: {}
+```
+
+**More than one.** Keep one entry for each way under `humans:`. While the `x509` entry stays, so do `client-ca.pem` and `certificate_status`.
 
 !!! warning "Before the first certificate sign-in"
     If your client CA has no OCSP responder (AD CS and step-ca often have none), set `certificate_status` to `crls:` first.
@@ -175,8 +244,8 @@ To check, run [`check-config`](https://blanketfish.github.io/port49/latest/refer
 
 ## 5. Give port49 its etcd roles
 
-etcd decides who may read and write what with roles. port49 needs two. This step makes the commands that create them, and you
-run them as etcd's root.
+etcd decides who may read and write what with roles. port49 needs two. You make the commands that create them on a port49d server,
+and run them as etcd's root on an etcd server.
 
 - The broker's role can read and write every port49 key.
 - The daemon's role can write only what a login needs. It can read the revocation marks but not write them, so a stolen
@@ -188,9 +257,14 @@ run them as etcd's root.
     ```sh title="On the port49d server"
     port49d store-roles --config /etc/port49/port49d.yaml --broker-config /etc/port49/port49-broker.yaml > roles.sh
     ```
-2. Read `roles.sh`, then run it once per etcd cluster, on a server that has `etcdctl` and reaches etcd, as etcd's root, with the `ETCDCTL_*` variables of step 2 set. A directory with its own session store prints two sections, one for each cluster:
+2. Read `roles.sh`. The port49d server has no `etcdctl` and no etcd root certificate, so copy the file to an etcd server:
 
     ```sh title="On the port49d server"
+    scp roles.sh <etcd-server>:
+    ```
+3. Run it once per etcd cluster, on an etcd server, as etcd's root, with the `ETCDCTL_*` variables of step 2 set. A directory with its own session store prints two sections, one for each cluster:
+
+    ```sh title="On an etcd server"
     sh roles.sh
     ```
 
@@ -208,7 +282,7 @@ etcdctl role list
 
 Starting turns on `port49d` and the broker. Check the configs first, so a mistake shows up before a restart loop.
 
-1. Check both configs. The check reads no secret and does not wait for etcd. What it checks is in the
+1. Check both configs with [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) and [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d and broker servers"
@@ -217,49 +291,52 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     ```
 
     **You should see:** `0 refusals, N not checked; the offline checks pass` at the end of each.
+
+    If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
 2. Start both:
 
     ```sh title="On the port49d and broker servers"
     sudo systemctl enable --now port49d port49-broker
     ```
-3. Check that they are ready ([`healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-healthcheck)):
+3. Check that they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-healthcheck), [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     port49d healthcheck --ready && port49-broker healthcheck --ready
     journalctl -u port49d -b | grep 'at or above the floor'
     ```
 
-**You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
-The broker's log also says its issuing CA is missing. That is right until step 7.
+**You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and says each is at or above the floor.
+If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.
 
 If a unit does not start, see [Fix: port49 won't start on systemd](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/).
 
 ## 7. Make the issuing CA
 
 The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
-in. Do this only when the broker issues certificates: OIDC and directory password sign-in do, and certificate sign-in may.
-Skip it otherwise.
+in. Do this if you added `issuance: {}` in step 4, as OIDC and directory password need. With client certificates only, skip it.
+
+!!! warning "Don't make a second CA"
+    If the CA was lost later on, don't run `init-issuer` again. Restore the two files from another broker or a backup: certificates
+    from the old CA don't work with a new one. Don't run [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the
+    store's record of the CA, and every certificate issued under it stops working.
 
 1. On one broker server, make the CA ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)):
 
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-issuer
     ```
-2. Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy `issuing-ca.pem` and `issuing-ca.key` from `/var/lib/port49-broker/` to each other broker server over a private channel. Then, on that server, put them in place:
+2. Every other broker on the same etcd must hold the same CA, or it refuses to start. The folder is private to the broker, so read it as root, copy `issuing-ca.pem` and `issuing-ca.key` over a private channel, and put them in place on each other broker server:
 
     ```sh title="On the broker server"
-    install -o port49-broker -g port49-broker -m 0600 issuing-ca.pem issuing-ca.key /var/lib/port49-broker/
+    sudo cat /var/lib/port49-broker/issuing-ca.pem | ssh host 'umask 077; cat > issuing-ca.pem'     # on the first broker
+    sudo cat /var/lib/port49-broker/issuing-ca.key | ssh host 'umask 077; cat > issuing-ca.key'
+    ssh -t host 'sudo install -o port49-broker -g port49-broker -m 0600 issuing-ca.pem issuing-ca.key /var/lib/port49-broker/ && shred -u issuing-ca.pem issuing-ca.key'
     ```
 3. Restart each broker, so that it loads the CA:
 
     ```sh title="On the broker server"
     sudo systemctl restart port49-broker
     ```
-
-!!! warning "Don't make a second CA"
-    If the CA was lost later on, don't run `init-issuer` again. Restore the two files from another broker or a backup: certificates
-    from the old CA don't work with a new one. Don't run [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the
-    store's record of the CA, and every certificate issued under it stops working.
 
 To check, run `sudo journalctl -u port49-broker -b` on each broker server.
 
@@ -270,14 +347,6 @@ To check, run `sudo journalctl -u port49-broker -b` on each broker server.
 The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
 directory password sign-in. Skip it otherwise.
 
-1. On one broker server, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
-
-    ```sh title="On the broker server"
-    sudo -u port49-broker port49-broker init-enrollments
-    ```
-
-**You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
-
 !!! warning "Run this once, by hand. Never in the broker's unit."
     Do not put it in `ExecStartPre=`.
 
@@ -287,16 +356,25 @@ directory password sign-in. Skip it otherwise.
        enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
        and you restore with `port49 directory import`.
 
+1. On one broker server, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
+
+    ```sh title="On the broker server"
+    sudo -u port49-broker port49-broker init-enrollments
+    ```
+
+**You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
+
 ## What next
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
-3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
+3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
+4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
+5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
+7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/install/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 

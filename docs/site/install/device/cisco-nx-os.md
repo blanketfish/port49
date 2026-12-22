@@ -7,12 +7,12 @@ description: Set up a Cisco NX-OS switch so people log in through port49, and wh
 
 ## Before you start
 
-This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It is step 6 of the install and ends when the switch works.
+This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It is the [Set up a device](index.md) step of the install and ends when the switch works.
 
 You need:
 
 - SSH access to the switch.
-- Two running port49d servers, with the switch in [the inventory](../devices/index.md).
+- One running port49d server, or two. Leave the switch out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
 - NX-OS 10.6(1)F or later for TLS. Plain TCP works on older releases.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
@@ -26,7 +26,7 @@ Load one file from `deploy/device-aaa/`:
 - [`cisco_nxos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos.cfg) uses TACACS+ on port 49.
 - [`cisco_nxos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server.
 
 What the file does, in the order it does it:
 
@@ -79,7 +79,7 @@ On a switch that doesn't use port49 yet:
 
 3. Type `configure terminal`, paste the whole file, in its order, and look for an error line. The prompt stays at `(config)#` after `end` for break-glass. That is expected.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses.
-5. Save as a port49 user: log in over SSH ([`port49 ssh`](../../reference/commands.md#port49-ssh)), then save. Until then the new configuration is only in memory.
+5. Save as a port49 user: log in ([`port49 login`](../../reference/commands.md#port49-login)), then over SSH ([`port49 ssh`](../../reference/commands.md#port49-ssh)), then save. Until then the new configuration is only in memory.
 
     ```sh title="On your workstation"
     port49 login

@@ -7,12 +7,12 @@ description: Set up a Juniper Junos device so people log in through port49, and 
 
 ## Before you start
 
-This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It is step 6 of the install and ends when the device works.
+This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It is the [Set up a device](index.md) step of the install and ends when the device works.
 
 You need:
 
 - SSH access to the device.
-- Two running port49d servers, with the device in [the inventory](../devices/index.md).
+- One running port49d server, or two. Leave the device out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
 - Junos 26.2R1 or later on a routing and switching platform for TLS.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
@@ -26,22 +26,25 @@ Load one file from `deploy/device-aaa/` with `load set terminal`:
 - [`juniper_junos.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set) uses TACACS+ on port 49.
 - [`juniper_junos-tls.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. `source-address` must be an address the device holds on that routing instance.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server. `source-address` must be an address the device holds on that routing instance.
 
 What the file does, in the order it does it:
 
 - **Who may log in:** `authentication-order tacplus` alone. Don't list `password` after it: a login that port49 denies would fall through to the local password.
-- **Where port49 is:** two servers, each with a routing instance and a source address. Over TLS they also carry the port and the certificate lines.
+- **Where port49 is:** one or two servers, each with a routing instance and a source address. Over TLS they also carry the port and the certificate lines.
 - **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
 - **The break-glass account** has `class super-user`. You set its password by hand.
 
-The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). Run it on a machine that has the `port49` command and your `port49d.yaml`, such as the port49d server. It prints `set` and `delete` lines on standard output, and no secret is read.
+The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). It runs inside the port49d server or its container, where the command and `port49d.yaml` are. It prints `set` and `delete` lines on standard output, and no secret is read.
 
 ### If you use TLS, do this first
 
 The TLS file needs trust files and a client key on the device, and a port. Always set the port in the file to port49d's TLS port: without it the device dials 49.
 
 If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names) on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.
+
+!!! warning "A reply over 255 bytes may lock people out"
+    On hardware, a longer reply locked users out. port49 does not cap the total reply: `port49 policy test` only warns when one is over 255 bytes. Fix every such warning, and test long policies on your own hardware before you rely on them. [A Junos reply over 255 bytes](../../operate/policy/junos-reply-size.md) explains it.
 
 ## Paste it, step by step
 
@@ -59,17 +62,33 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
     commit
     ```
 
-3. Tell the device to take lines you paste, and paste the file. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
+3. Tell the device to take lines you paste. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
 
     ```text title="On the device"
     load set terminal
     ```
 
-4. Print the login classes port49 needs, and paste them the same way.
+    Then paste the file, and press Ctrl-D on an empty line to end the paste.
 
-    ```sh title="On the port49d server"
-    port49 platform export --classes --config port49d.yaml juniper_junos
-    ```
+4. Print the login classes port49 needs. Then paste them the same way: `load set terminal`, the lines, and Ctrl-D.
+
+    === "systemd"
+
+        ```sh title="On the port49d server"
+        port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        ```
+
+    === "Containers"
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose exec port49d port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        ```
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml juniper_junos
+        ```
 
 5. Read the candidate. `show | compare` lists what the commit would change. Nothing has changed on the device yet.
 
@@ -134,7 +153,7 @@ We haven't tested taking port49 off a Junos device, and we haven't tested whethe
 - The Junos console.
 - Pasting on a device that already uses port49.
 - The certificate enrolment through the PKI store, and whether SRX speaks TLS.
-- Replies over 255 bytes on hardware: an operator saw a lockout on hardware, port49 keeps replies inside that budget, and you should test any long policy on your hardware first.
+- A reply over 255 bytes on hardware: see the warning before [Paste it](#paste-it-step-by-step).
 - A readonly user can write a file with `| save`. Keep that in mind when you grant readonly.
 - Hardware and other releases. We tested vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual.
 

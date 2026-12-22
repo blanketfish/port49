@@ -39,9 +39,16 @@ The three guides have the same eight steps in the same order, so you can read on
 
 | Method | Servers |
 |---|---|
-| systemd | three hosts for etcd. One or more hosts for `port49d` and the broker: they can share a host. Each device must reach `port49d` on port 49. Each person must reach the broker on port 8443. |
-| Containers | one Docker host. It runs `port49d`, the broker and a three-member etcd. |
-| Helm | a cluster with room for the two StatefulSets and a three-member etcd. |
+| systemd | three hosts for etcd, and two for `port49d` and the broker. They can share a host. Each device reaches `port49d` on port 49, each person the broker on port 8443. |
+| Containers | one Docker host. It runs one `port49d`, the broker and a three-member etcd. |
+| Helm | a cluster with room for the two StatefulSets and a three-member etcd. `port49d` runs two replicas behind one address. |
+
+Optional: a host for [`port49-inventory`](devices/netbox-nautobot.md), which reads NetBox or Nautobot. It may be a `port49d` host, and it needs
+the `port49-server` package.
+
+**What one `port49d` costs.** While it is stopped or restarted, devices can't log anyone in, and only
+[break-glass](device/index.md#break-glass) works. Two servers avoid that. The device pages say which lines to leave out when you have one. We
+haven't tested what each platform does while its only server restarts.
 
 Whatever the method, these must hold:
 
@@ -74,7 +81,7 @@ Optional certificates: one for the [TLS listener](tls.md) (port 300), and one fo
 [`port49-inventory`](devices/netbox-nautobot.md#2-put-the-files-in-place), issued by etcd's CA for server use only.
 
 ??? example "Make the etcd certificates with openssl"
-    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`. For the broker's TLS certificate, use the member's extension file with `extendedKeyUsage=serverAuth` and the name people type.
+    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`; with Helm's example etcd the members are `etcd-0`, `etcd-1` and `etcd-2`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`. For the broker's TLS certificate, use the member's extension file with `extendedKeyUsage=serverAuth` and the name people type.
 
     ```sh title="On your CA"
     umask 077
@@ -118,7 +125,7 @@ Optional certificates: one for the [TLS listener](tls.md) (port 300), and one fo
 
 ## How people sign in
 
-Decide this now, because steps 7 and 8 of the install guide depend on it. You set it up in the Install step after the guide:
+Decide this now: step 4 of your install guide has you set it up in the broker config, and steps 7 and 8 of that guide depend on it. The provider's side is in the Install step after the guide:
 
 | If people sign in with | You need |
 |---|---|
@@ -126,8 +133,8 @@ Decide this now, because steps 7 and 8 of the install guide depend on it. You se
 | [Client certificates](sign-in/client-certificates.md) | the CA that issued their certificates, and its revocation list or OCSP responder |
 | A [directory password](sign-in/directory-password.md) | the directory's address and a service account to bind with |
 
-If the broker issues certificates (OIDC and directory password do, client certificates may), you make an
-issuing CA in step 7 with `port49-broker init-issuer`. Directory password sign-in also needs the enrollment store of step 8.
+OIDC and directory password need the broker to issue certificates, so you make an issuing CA in step 7 of your install guide with
+`port49-broker init-issuer`. Directory password sign-in also needs the enrollment store of step 8. With client certificates only, you skip both.
 
 ## Admin access
 
@@ -145,12 +152,15 @@ Have these ready for the step after the install:
 
 Open the guide for your method:
 
-1. [Install with systemd](systemd.md), [with containers](containers.md) or [with Helm](helm.md).
-2. Choose how people sign in: [OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md).
-3. [Tell port49 about your devices](devices/netbox-nautobot.md) from NetBox or Nautobot, or from a file.
-4. [Write your first policy](first-policy.md).
-5. [Set up a device](device/index.md).
-6. [Set up admin access](admin-access.md).
-7. [Turn on backups and monitoring](backups-and-monitoring.md).
+The numbers are the ones in the menu. This page is step 1.
+
+2. Install the servers: [with systemd](systemd.md), [with containers](containers.md) or [with Helm](helm.md).
+3. Choose how people sign in: [OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md).
+4. [Set up your own client](your-client.md).
+5. [Tell port49 about your devices](devices/netbox-nautobot.md) from NetBox or Nautobot, or from a file.
+6. [Write your first policy](first-policy.md).
+7. [Set up a device](device/index.md).
+8. [Set up admin access](admin-access.md).
+9. [Turn on backups and monitoring](backups-and-monitoring.md).
 
 Optional: [TACACS+ over TLS](tls.md) and [several regions](several-regions.md).

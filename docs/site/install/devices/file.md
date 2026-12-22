@@ -10,6 +10,12 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
 
 ## Set it up
 
+!!! warning "List every address a device may connect from"
+    TACACS+ is often sourced from a loopback or a management interface. A device that connects from an address the file
+    doesn't list is closed with an `unvalidated` record whose diagnosis is `unadmitted_source`. Nothing in it points back
+    at the inventory. Fix the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
+    platform's equivalent), so the address never changes.
+
 1. Write the file. Each device needs a name, a platform and at least one address:
 
     ```yaml title="inventory.yaml"
@@ -25,17 +31,11 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
     - [`addresses`](../../reference/config/inventory.md#devices-addresses): every address it may connect from
     - [`attributes`](../../reference/config/inventory.md#devices-attributes): free keys that policy scopes match on
 
-2. In `port49d.yaml`, set `inventory_file` to its path. Leave `inventory.service` out: port49d takes only one of them.
-3. Restart port49d, or send it SIGHUP. Look for `inventory reloaded` in its log.
+2. Make sure `port49d.yaml` and `port49-broker.yaml` name the file in [`inventory_file`](../../reference/config/port49d.md#inventory_file), and leave `inventory.service` out: each takes only one of them. The shipped configs already name it: `/etc/port49/inventory.yaml` with systemd, containers and Helm.
+3. Put the file in place for your install method, as in step 2 of [Change the policy or the inventory file](../../operate/policy/change.md). With systemd, that is a copy to `/etc/port49/` on every port49d and broker server, then `sudo systemctl reload port49d port49-broker`. With containers, edit `config/inventory.yaml` and run `docker compose up -d`, which copies it into the volumes. With Helm, `helm upgrade` with `--set-file inventory=inventory.yaml`. Look for `inventory reloaded` in the log of port49d and of the broker.
 
 Every key is in the [inventory file reference](../../reference/config/inventory.md). port49d refuses the whole file for an
 unknown key, a second YAML document, a device without a name or named twice, or one address given to two devices.
-
-!!! warning "List every address a device may connect from"
-    TACACS+ is often sourced from a loopback or a management interface. A device that connects from an address the file
-    doesn't list is closed with an `unvalidated` record whose diagnosis is `unadmitted_source`. Nothing in it points back
-    at the inventory. Fix the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
-    platform's equivalent), so the address never changes.
 
 An address written as IPv4-mapped IPv6 (`::ffff:10.1.1.1`) is read as the IPv4 address. Listing both forms on two devices
 is therefore the usual one-address-on-two-devices refusal. A key group `cidr` in the mapped form is refused at load.

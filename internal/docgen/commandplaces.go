@@ -144,3 +144,22 @@ func checkPlaces(cs []Command) error {
 	sort.Strings(problems)
 	return fmt.Errorf("commandplaces.go: %s", strings.Join(problems, "; "))
 }
+
+// PlaceTitles is every title a command block may have, without what a guide adds after a comma.
+func PlaceTitles() []string {
+	var out []string
+	for _, p := range allPlaces {
+		out = append(out, p.Title)
+	}
+	return out
+}
+
+// CommandsWithAPlace is every command that has an entry in the command reference, such as "port49 policy test".
+func CommandsWithAPlace() []string {
+	var out []string
+	for name := range commandPlaces {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}

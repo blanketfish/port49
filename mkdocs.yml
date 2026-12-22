@@ -107,7 +107,8 @@ nav:
           - Client certificate: install/sign-in/client-certificates.md
           - Directory password: install/sign-in/directory-password.md
           - Connect the directory: install/sign-in/directory.md
-      - 4. Tell port49 about your devices:
+      - 4. Set up your own client: install/your-client.md
+      - 5. Tell port49 about your devices:
           - install/devices/index.md
           - From NetBox or Nautobot: install/devices/netbox-nautobot.md
           - Choose what is read: install/devices/what-is-read.md
@@ -115,8 +116,8 @@ nav:
           - Site, region and room: install/devices/site-region-room.md
           - Virtual machines: install/devices/virtual-machines.md
           - From a file: install/devices/file.md
-      - 5. Write your first policy: install/first-policy.md
-      - 6. Set up a device:
+      - 6. Write your first policy: install/first-policy.md
+      - 7. Set up a device:
           - install/device/index.md
           - Arista EOS: install/device/arista-eos.md
           - Cisco IOS XE: install/device/cisco-ios-xe.md
@@ -125,8 +126,8 @@ nav:
           - Juniper Junos: install/device/juniper-junos.md
           - Nokia SR Linux: install/device/nokia-sr-linux.md
           - Other platforms: install/device/other-platforms.md
-      - 7. Set up admin access: install/admin-access.md
-      - 8. Turn on backups and monitoring: install/backups-and-monitoring.md
+      - 8. Set up admin access: install/admin-access.md
+      - 9. Turn on backups and monitoring: install/backups-and-monitoring.md
       - Optional:
           - TACACS+ over TLS: install/tls.md
           - Several regions: install/several-regions.md

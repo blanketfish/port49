@@ -8,24 +8,46 @@ description: How port49's user and operator docs are written, and the words they
 These rules apply to every page a person reads to install, run or use port49. Reference pages
 and the lab register follow them too, but may carry more detail.
 
+## Where a page goes
+
+Ask one question: **when does the reader need it?** The answer decides the area, whatever the topic is.
+
+| The reader | Area |
+|---|---|
+| wants to know what port49 is, or try it | Start here |
+| sets port49 up, or adds an optional part | Install, as a numbered step or under Optional |
+| changes, checks or renews something that already runs | Operate |
+| has a problem right now | Fix a problem, named by what they see |
+| logs in to devices | Sign in and connect |
+| writes a script, a playbook or an AI agent | Automate |
+| wants to know why it behaves like that | How it works, without steps |
+| looks up one setting, command, metric or message | Reference |
+
+- **Each topic has one home.** Other pages link to it. When you move a page, change every link to it. Don't leave a page behind
+  that only points somewhere else.
+- **An install step uses only what an earlier step made.** That goes for files, certificates, names and accounts.
+- **Pages of a kind match.** systemd, containers and Helm offer the same things in the same order, and so do the platform
+  pages. If one of them can't do something, it says so in the same place.
+
 ## Each page
 
 1. **Give the task first.** A reader should get from the top of the page to a working result
    without reading the reasons. Reasons, mechanics and edge cases go in a collapsed box or on
-   a reference page, one link away.
-2. **Say where a command runs.** Before each command, say whether it runs on the server (where
-   port49d runs) or on a workstation, and, for an admin command, what it needs (a hardware key,
-   a reachable broker).
+   another page, one link away.
+2. **Say where every command runs,** in the title of its block: ```` ```sh title="On the port49d server" ````. The places are a
+   fixed list (`internal/docgen/commandplaces.go`), so a reader learns them once. A file's block has the file's path as its
+   title, and output has `You should see`. If a command needs a user, a right or a hardware key, the sentence before it says so.
 3. **Give each command in three parts:** why you'd run it, the command, and what to look for in
-   its output.
-4. **Use numbered steps for a process.** If a paragraph explains something that happens in
-   order, it becomes a numbered list: what happens, how long, what happens next, who it
-   doesn't affect, what can go wrong.
-5. **Put anything that can hurt in a warning box.** Data loss, a lockout, a step that is easy
-   to miss: `!!! warning`. Background that most readers skip: `??? info`.
-6. **Group like things.** One home per topic. Per-deployment pages (systemd, containers, Helm)
-   each have Install, Upgrade and Troubleshoot.
-7. **Link config keys and commands** to their reference entry instead of explaining them again.
+   its output. Run it yourself before you write down what it prints.
+4. **Link every setting and every command** to its reference entry, at the first mention in each section. Below a YAML example,
+   list the settings that matter, linked, with a few words each. If the entry is missing or unclear, fix the reference.
+5. **Use numbered steps for a process.** If a paragraph explains something that happens in
+   order, it becomes a numbered list.
+6. **Warn before the step, never after it.** Data loss, a lockout, a step that is easy
+   to miss: `!!! warning`, above the command. Background that most readers skip: `??? info`.
+7. **Don't assume that port49 works** on a page about a problem. Give the command that starts, stops or checks it, for all three ways
+   to run it, and what it costs.
+8. **Say what we haven't tested.** A claim about a device needs a lab result. Without one, write "We haven't tested this".
 
 ## Each sentence
 
@@ -37,8 +59,23 @@ and the lab register follow them too, but may carry more detail.
    message the operator will see.
 4. **Check every number and behavior you reword** against the code or a lab results note. A
    rewrite never changes a fact.
-5. **Follow the humanizer rules:** no em dashes, no "not X but Y", no one-line closers, no bold
+5. **Keep it short.** One thought per sentence, and at most about 60 words per paragraph.
+6. **Follow the humanizer rules:** no em dashes, no "not X but Y", no one-line closers, no bold
    label on every item, no inflated words.
+
+## What the checks do
+
+`make test` runs these on every page, and each failure says what to do:
+
+- every block has a title, and a command's title is one of the known places
+- every port49 command in a block is linked to its reference entry on that page
+- every link, also a full web address and a link to a file in this repository, leads somewhere
+- the three install, upgrade and troubleshooting pages and the platform pages have the same sections in the same order
+- the facts a page must keep are still there (`mustSay` in `tests/ci`): when you move a fact, move its line too
+- no message port49 prints names an internal document
+
+They can't tell whether a page makes sense. Before a release, give the pages to someone who doesn't know port49, with a job to do,
+and fix the places where they get stuck.
 
 ## Messages the software prints
 
@@ -49,7 +86,7 @@ things in their words:
 2. **Why it matters** to the people using the device.
 3. **What to do.**
 
-Leave out spec vocabulary, decision numbers and lab IDs. Where a reference helps, put it at the end
+Leave out spec vocabulary, decision numbers and lab IDs. A link to a public lab result is fine, at the end
 in parentheses.
 
 Before:

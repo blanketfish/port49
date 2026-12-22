@@ -16,9 +16,7 @@ If port49-inventory or your source is down, logins go on with the last devices.
 
 ## What you will set up {#how-it-works}
 
-```text
-NetBox or Nautobot ──API──> port49-inventory ──signed device list──> port49d and the broker
-```
+NetBox or Nautobot is read through its API by port49-inventory, which gives port49d and the broker a signed device list.
 
 1. port49-inventory asks the API of NetBox or Nautobot for your devices, with a read-only token, over HTTPS. The source needs
    no plugin and signs nothing.
@@ -63,6 +61,7 @@ In NetBox's or Nautobot's web pages:
    [these objects](what-is-read.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
+4. Decide which devices port49 serves now. Devices you haven't set up yet must stay out until their device page adds them ([how](index.md#set-up-later)).
 
 ## 2. Put the files in place
 
@@ -282,7 +281,7 @@ strips, are only left out.
 
     Put this line into the file `.env` beside `compose.yaml`:
 
-    ```sh title=".env"
+    ```env title=".env"
     COMPOSE_FILE=compose.yaml:compose.inventory.yaml
     ```
 
@@ -478,7 +477,7 @@ to do.
     If the file has an `inventory:` block already, put `service:` into it. If your stores are in memory, or the service's certificate comes from
     another CA, set [`ca_file`, `tls_cert_file` and `tls_key_file`](../../reference/config/port49d.md#inventory-service-ca_file) too.
 
-    Then, on one host after the other:
+    Then, on one host after the other, run [`check-config`](../../reference/commands.md#port49d-check-config) for both ([`port49-broker`](../../reference/commands.md#port49-broker-check-config)), restart, and [`healthcheck`](../../reference/commands.md#port49d-healthcheck) both ([`port49-broker`](../../reference/commands.md#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     sudo -u port49d port49d check-config
@@ -540,7 +539,9 @@ to do.
 
 ## 7. Log in
 
-On any computer with the `port49` client, as a user who may log in to that device:
+On a new install, skip this step: no policy or device is set up yet, and you log in at the end of [Set up a device](../device/index.md).
+
+On an install that works already, run [`port49 ssh`](../../reference/commands.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
 
 ```sh title="On your workstation"
 port49 ssh leaf-01 -- show version
@@ -588,11 +589,14 @@ old file.
 
 The devices now come from your source. Next:
 
-1. [Write your first policy](../first-policy.md), if you have not.
-2. [Set up admin access](../admin-access.md).
-3. [Check which device fields the sync reads](custom-fields.md).
-4. [Choose which NetBox devices the sync reads](what-is-read.md#filter-devices).
-5. [See which devices the sync leaves out, and why](../../fix/devices-left-out.md).
-6. [Fix a sync that fails or shows nothing](../../fix/sync-fails.md).
-7. [Let a held change through](../../operate/devices/held-changes.md).
-8. [Replace a lost or leaked inventory key](../../fix/inventory-key.md).
+1. [Set up your own client](../your-client.md), if you have not.
+2. [Write your first policy](../first-policy.md), if you have not.
+3. [Set up a device](../device/index.md).
+4. [Set up admin access](../admin-access.md).
+5. [Turn on backups and monitoring](../backups-and-monitoring.md).
+6. [Check which device fields the sync reads](custom-fields.md).
+7. [Choose which NetBox devices the sync reads](what-is-read.md#filter-devices).
+8. [See which devices the sync leaves out, and why](../../fix/devices-left-out.md).
+9. [Fix a sync that fails or shows nothing](../../fix/sync-fails.md).
+10. [Let a held change through](../../operate/devices/held-changes.md).
+11. [Replace a lost or leaked inventory key](../../fix/inventory-key.md).
