@@ -21,6 +21,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/internal/testpki"
@@ -177,7 +178,11 @@ func mintWith(t *testing.T, brokerAddr, pkiDir, device, key, certFile, keyFile s
 		// says of itself (verdict, reason, error, detail), which are the broker's own words and hold no credential.
 		var e api.Error
 		_ = json.Unmarshal(raw, &e)
-		t.Fatalf("mint: %s", noLoginWords(status, e, out, took))
+		words := noLoginWords(status, e, out, took)
+		if log, ok := stdout.(*syncBuffer); ok {
+			words += mintCauseWords(log.String(), device)
+		}
+		t.Fatalf("mint: %s", words)
 	}
 	return out.Results[0].Login
 }
@@ -196,6 +201,32 @@ func noLoginWords(status int, e api.Error, out api.MintResponse, took time.Durat
 			i, it.Device, it.Verdict, it.Reason, it.Error, it.Detail)
 	}
 	return b.String()
+}
+
+// mintCauseWords is, from log, the decision log a fleet test set, the latest mint record for device: its verdict, reason,
+// store_call and store_outcome, which name the store call that failed and how it ended (timeout: no answer within
+// call_timeout; circuit_open: refused at once after earlier failures). Nothing else from the record is printed.
+func mintCauseWords(log, device string) string {
+	var last *struct{ Verdict, Reason, StoreCall, StoreOutcome string }
+	for _, line := range strings.Split(log, "\n") {
+		var r struct {
+			Event        string                `json:"event"`
+			Verdict      string                `json:"verdict"`
+			Reason       string                `json:"reason"`
+			Device       struct{ Name string } `json:"device"`
+			StoreCall    string                `json:"store_call"`
+			StoreOutcome string                `json:"store_outcome"`
+		}
+		if json.Unmarshal([]byte(line), &r) != nil || r.Event != decision.EventMint || r.Device.Name != device {
+			continue
+		}
+		last = &struct{ Verdict, Reason, StoreCall, StoreOutcome string }{r.Verdict, r.Reason, r.StoreCall, r.StoreOutcome}
+	}
+	if last == nil {
+		return "; no mint record for " + device + " in the decision log"
+	}
+	return fmt.Sprintf("; decision record for %s: verdict %s reason %s store_call %s store_outcome %s",
+		device, last.Verdict, last.Reason, last.StoreCall, last.StoreOutcome)
 }
 
 // postMint posts mintWith's request and returns the answer unread.
