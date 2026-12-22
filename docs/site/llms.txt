@@ -88,7 +88,7 @@
 - [The inventory signing key](https://blanketfish.github.io/port49/latest/operate/keys/inventory-signing-key/): Change the key the inventory service signs bundles with, while port49d accepts both until the switch is done.
 - [etcd's CA](https://blanketfish.github.io/port49/latest/operate/keys/etcd-ca/): Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
 - [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/servers/check-health/): Three quick checks that show whether port49d, the broker and the stores are healthy.
-- [Which version works with which](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
+- [Versions](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
 - [systemd](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/systemd/): Upgrade a systemd deployment of port49 one server group at a time.
 - [Containers](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/containers/): Upgrade a Docker Compose deployment of port49.
 - [Helm](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/helm/): Upgrade a Helm release of port49 without dropping device logins.

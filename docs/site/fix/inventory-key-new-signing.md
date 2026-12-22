@@ -175,7 +175,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-        If a pod doesn't get ready, the other one goes on with logins. Its log says why.
+        If a pod doesn't get ready, the other one goes on with logins. Its [log](index.md#read-the-log) says why.
 
     5. Put the new key in the place of the old one, and save it as in [First sync, step 4](../install/devices/netbox-nautobot.md#4-start-it). The old public key
        stays in the directory, in case the service's volume [comes back from a backup](inventory-key-put-back.md#service-does-not-start):

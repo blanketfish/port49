@@ -72,6 +72,8 @@ You need to run commands on the inventory service. Whoever can do that can allow
         kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
         ```
 
+        With another release name, replace `port49-` at the start of each name.
+
         Whoever may run `kubectl exec` in this pod can allow held changes. The log shows the same user, 65532, for all of
         them, and the audit log of Kubernetes has the person.
 

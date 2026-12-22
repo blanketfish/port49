@@ -9,11 +9,14 @@ Use this page when a person says [`port49 token`](../reference/commands.md#port4
 its store in time", or when the decision log has a `mint` line with `verdict: deny` and
 `reason: store_unavailable`. You will know why the store call failed, and what to do about it.
 
-**Check:** find the decision log line for that time. It says which call failed and how it ended:
+**Check:** find the decision log line for that time in the broker's [log](index.md#read-the-log). It says which call failed and
+how it ended. On systemd:
 
-```bash title="On the broker server"
-grep '"reason":"store_unavailable"' <your decision log> | grep '"event":"mint"'
+```sh title="On the broker server"
+sudo journalctl -u port49-broker -o cat | grep '"reason":"store_unavailable"' | grep '"event":"mint"'
 ```
+
+On containers and Helm, take the broker's log from [Read port49's log](index.md#read-the-log) and pipe it into the same `grep`.
 
 Read `store_outcome` first. It is the same word as the `outcome` label of [port49_store_calls_total](../reference/metrics.md), so you can look for the same word on the graph.
 
