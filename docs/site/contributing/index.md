@@ -18,7 +18,7 @@ make test && make vet
 ```
 
 - `make test` runs the lab harness's unit tests (no device), the Python client and Ansible collection tests
-  (Python 3.10 or later), and the whole Go suite (`go test ./... -count=1`). A full run takes about 20 minutes.
+  (Python 3.10 or later), and the whole Go suite, with the slowest tests in parts side by side. A full run takes about 8 minutes.
 - `make vet` fails on any file `gofmt` would change, then runs `go vet`. A change is not ready until both
   commands pass, and you should report their real output in the pull request.
 - Anything that needs a device image, a container runtime or the lab is a separate `make lab-*` target and
