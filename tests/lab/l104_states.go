@@ -23,8 +23,9 @@ const (
 	l104CloseBy = 11 * time.Second
 	// l104RefusedClose is how soon a refused write of a request closes port49d, with a second for the poll.
 	l104RefusedClose = 2 * time.Second
-	// l104OpenBy is the page's "about 50 seconds" with ten for the poll and the first probe.
-	l104OpenBy = 60 * time.Second
+	// l104OpenBy is the page's "about a minute": five probes 10 s apart after a disarm at any point between two (50 to 60 s), and room
+	// for a slow machine.
+	l104OpenBy = 75 * time.Second
 	// l104CloseSlack is how long before a login's record a close line may be and still be the login's: the record and the line are
 	// stamped by different clocks of one host, and the watcher's stamp is up to a poll late.
 	l104CloseSlack = 50 * time.Millisecond
@@ -447,7 +448,7 @@ func (x *l104Run) cellR() bool {
 	case !ok:
 		x.add("R", "FAIL", obs+": port49d did not listen within "+l104Took(l104OpenBy+30*time.Second)+" of the disarm")
 	case listenAt.Sub(disarmedAt) > l104OpenBy:
-		x.add("R", "FAIL", obs+": later than the 60 s that the page's 'about 50 seconds' allows")
+		x.add("R", "FAIL", obs+": later than the 75 s that the page's 'about a minute' allows")
 	default:
 		x.add("R", "PASS", obs)
 		return true

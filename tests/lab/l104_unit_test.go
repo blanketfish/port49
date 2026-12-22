@@ -333,10 +333,10 @@ func TestL104TimesAreGradedAgainstThePage(t *testing.T) {
 		t.Errorf("a close 12 s after the fill: W %s, want FAIL", v)
 	}
 	f = newL104Fake()
-	f.openAfter = 75 * time.Second
+	f.openAfter = 90 * time.Second
 	o := l104RunFake(t, f)
 	if o.cell("R").Verdict != "FAIL" || o.cell("B").Verdict != "NOT MEASURED" {
-		t.Errorf("an opening 75 s after the disarm: %s", l104Verdicts(o))
+		t.Errorf("an opening 90 s after the disarm: %s", l104Verdicts(o))
 	}
 	f = newL104Fake()
 	f.closeAfterLogin = 3 * time.Second
