@@ -583,8 +583,8 @@ func TestTheConfigExamplesAreHeldToTheirFilesRole(t *testing.T) {
 }
 
 // notPort49Config are files an example may be titled with that are not one of port49's config files, so
-// there is no loader to decode them with: the Helm chart's values.
-var notPort49Config = map[string]bool{"values.yaml": true}
+// there is no loader to decode them with: the Helm chart's values and Prometheus's own config.
+var notPort49Config = map[string]bool{"values.yaml": true, "prometheus.yml": true}
 
 func TestEveryConfigExampleDecodes(t *testing.T) {
 	pages, err := DocSources(repoRoot)

@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	shellBlock = regexp.MustCompile("(?s)```sh\n(.*?)```")
+	shellBlock = regexp.MustCompile("(?s)```sh(?: title=\"[^\"]*\")?\n(.*?)```")
 	// a tab's header line, with its indent and its name
 	tabHeader = regexp.MustCompile(`^( *)=== "([^"]+)"`)
 	// what a command on another host, or in a container of compose's setup, writes isn't in this repository
