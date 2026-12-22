@@ -173,10 +173,10 @@ ls -l local/keys local/secrets
 
 The config files tell `port49d` and the broker where etcd is, which devices exist and what people may do.
 
-1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step.
+1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step. Now change the network in its [`key_groups`](https://blanketfish.github.io/port49/latest/reference/config/policy/#key_groups-match-cidr) from the trial's `172.30.49.0/24` to the networks your devices connect from. A device outside every `key_groups` network is refused.
 2. Leave `config/inventory.yaml` as it is: `devices: []`, an empty list. Don't list a device yet. A device goes in at the step of its own
    [device page](https://blanketfish.github.io/port49/latest/install/device/), so that `port49d` doesn't answer it while you paste its configuration
-   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list and print a warning that it lists no devices. That is right for now. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
+   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list. `check-config` and the start print a warning that it lists no devices, and port49d's log says `0 devices admitted`. That is right until the first device page. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
 3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 

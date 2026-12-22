@@ -17,7 +17,7 @@ The test commands read your devices from a file.
 
 === "NetBox or Nautobot"
 
-    Save the list that port49-inventory publishes. Run the command on a port49d server: it signs in with that server's own etcd
+    On a new install nothing is published yet, so use the "A file" tab and write your two devices into a test `inventory.yaml`. Otherwise, save the list that port49-inventory publishes. Run the command on a port49d server: it signs in with that server's own etcd
     certificate, so you need no new certificate. Then copy `inventory.yaml` to your policy repository. Command reference:
     [`port49 inventory export`](../reference/commands.md#port49-inventory-export).
 
@@ -146,6 +146,8 @@ PASS bob on leaf1: "show version" -> permit permit_dominates
 PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
+
+With a Junos device, `report:` and `note:` lines also appear. They describe what the device gets, and they aren't faults.
 
 Any other line that starts with `keys:` is a real problem, and the exit code is 1. If it says port49d "refuses the policy", a key
 file path is outside the folder port49d allows: use `--config` as above, or correct the path.
