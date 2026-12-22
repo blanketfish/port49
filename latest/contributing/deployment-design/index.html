@@ -3970,6 +3970,12 @@ inferred to be 0, not read.</p>
 </tr>
 </tbody>
 </table>
+<p><code>make kind-smoke</code> runs every cell of the kind smoke on one cluster, which takes about half an hour. CI
+splits the cells into three groups, each on its own cluster and at the same time: <code>make kind-smoke
+KIND_GROUP=core</code>, <code>policy</code> or <code>inventory</code>. The groups are listed in <code>tests/kind/groups.go</code>. A test fails
+when a cell is in no group or in two, and when the workflow's jobs are not the groups. A new cell goes into
+one group there. The check named <code>kind-smoke</code>, the one a pull request must pass, is a summary job. It is
+green only when all three groups succeeded, so a failed, cancelled or skipped group turns it red.</p>
 <p>The kind smoke checks the volume root against a real kubelet. Its two-generation cell uses a volume type
 the kubelet applies <code>fsGroup</code> to (a <code>local</code> volume or csi-hostpath, never kind's default hostPath
 class, which never applies it). It installs, deletes the pod, and checks that the broker starts again,
