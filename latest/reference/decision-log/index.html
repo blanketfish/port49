@@ -4050,7 +4050,7 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>unvalidated</code></td>
 <td>port49d</td>
-<td>A packet that no shared key could validate, or a connection port49d refused or closed. The <code>unvalidated</code> block says why. It holds a hash of the packet's body, never the body.</td>
+<td>A packet that no shared key could validate, or a connection port49d refused or closed. The <code>unvalidated</code> block says why. It holds at most the header fields, never the packet's body or a hash of it.</td>
 </tr>
 <tr>
 <td><code>inventory_change</code></td>
@@ -4597,12 +4597,7 @@ device. With it, you can replay a logged decision offline and check that it give
 <tr>
 <td><code>unvalidated.length</code></td>
 <td>integer</td>
-<td>The body length in the header.</td>
-</tr>
-<tr>
-<td><code>unvalidated.body_sha256</code></td>
-<td>string</td>
-<td>The SHA-256 of the body. The body itself is never logged.</td>
+<td>The body length in the header. On a packet of type 1 (authentication) it appears only when it is too large to be TACACS+ (above 4096), because the length of a login packet gives away the length of the password. It is always there on authorization and accounting packets. A record with <code>type: 0</code> and no <code>length</code> means port49d read no header, such as a connection refused at accept.</td>
 </tr>
 <tr>
 <td><code>unvalidated.transport</code></td>
@@ -5087,7 +5082,7 @@ device. With it, you can replay a logged decision offline and check that it give
 <h2 id="packet_fields">packet_fields<a class="headerlink" href="#packet_fields" title="Permanent link">&para;</a></h2>
 <p>A record for a validated request carries <code>packet_fields</code>: the request's header fields as names, not numbers. These are <code>action</code> (authentication only), <code>authen_type</code>, <code>service</code>, <code>authen_method</code> (authorization and accounting only) and <code>priv_lvl</code>. A value outside the protocol's list is written <code>unknown_&lt;n&gt;</code>, where <code>&lt;n&gt;</code> is the header byte. A record for an unvalidated packet has no <code>packet_fields</code>; it has the <code>unvalidated</code> block, which holds only cleartext header fields.</p>
 <h2 id="what-the-log-never-holds">What the log never holds<a class="headerlink" href="#what-the-log-never-holds" title="Permanent link">&para;</a></h2>
-<p>The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as <code>credential_sha256</code>. The body of an unvalidated packet is never logged, only its hash. A token typed as a username is left out, and <code>session.username_redacted</code> is <code>true</code>.</p>
+<p>The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as <code>credential_sha256</code>. The body of an unvalidated packet is never logged, nor a hash of it. A token typed as a username is left out, and <code>session.username_redacted</code> is <code>true</code>.</p>
 <p><code>credential_sha256</code> is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has <code>credential_unrecognized: true</code> instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.</p>
 <p><strong>If you ran a build of <code>main</code> from before this change (December 2026):</strong> port49d wrote the hash of every password typed at a login or an <code>enable</code> to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.</p>
 <h3 id="usernames-port49d-doesnt-know">Usernames port49d doesn't know<a class="headerlink" href="#usernames-port49d-doesnt-know" title="Permanent link">&para;</a></h3>
