@@ -64,12 +64,13 @@ Pass `touch_key=` (a `pkcs11:` reference with a `pin-source`), `broker_crl=` and
     - Every device the run left is in `.results.refused` under the stopping code.
     - No answer at all is `Temporary` for exit 75 and `Final` for exit 77 (the certificate expired:
       nothing can mint until someone acts).
-- **The library never reruns a workload run**, not even on `Temporary`. The CLI already retries
-  each page within its `--deadline` under one Idempotency-Key; when that runs out, the page in
-  flight may already be minted at the broker with its answer lost, and a new run has a new key,
-  so it would mint that page's devices again. Deciding to run again is yours: `.results.refused`
-  names the devices a stopped run left. A rerun of a scope sweep, which cannot name what it left,
-  mints every page again, the ones already minted included.
+- **The library never reruns a workload run**, not even on `Temporary`. The CLI already retries each
+  page within its `--deadline` under one Idempotency-Key.
+    - When the deadline runs out, the page in flight may already be minted at the broker with its answer
+      lost. A new run has a new key, so it would mint that page's devices again.
+    - Deciding to run again is yours. `.results.refused` names the devices a stopped run left.
+    - A rerun of a scope sweep can't name what it left, so it mints every page again, the ones already
+      minted included.
 - The answer holds a token for every device and is read whole, up to 64 MiB (some 200,000
   devices). Larger raises `Port49Error` with code `answer_too_large` (the run may have minted):
   split the sweep, or have the CLI write the tokens with `--out`.
@@ -98,11 +99,13 @@ Every exception is a `Port49Error` with `.code`, `.detail` and `.device`.
 An error the runner raised before reading an answer (`not_installed`, `timeout`,
 `answer_too_large`) has no `.results`: what was minted is unknown, not empty.
 
-`tokens()` collects what belongs to one device (a deny, a second factor, a `DeviceFault`) into
-`refused`, so one device never stops a sweep. Test a refusal with `r.per_login_mfa is not None` or
-`isinstance(r.exception(), MFARequired)`, not `r.error`: the same second-factor condition comes
-from the CLI's code (`error`) or from a broker deny (`reason`). Anything else stops the sweep, and
-the exception's `.results` holds the tokens minted so far, so a rerun need not mint them again.
+`tokens()` collects what belongs to one device (a deny, a second factor, a `DeviceFault`) into `refused`,
+so one device never stops a sweep. Anything else stops the sweep. The exception's `.results` holds the
+tokens minted so far, so a rerun need not mint them again.
+
+Test a refusal with `r.per_login_mfa is not None` or `isinstance(r.exception(), MFARequired)`, not
+`r.error`. The same second-factor condition comes from the CLI's code (`error`) or from a broker deny
+(`reason`).
 
 `.results` holds live tokens: use it in the process that caught the error, and do not log or
 serialize it. `str`, `repr`, pickle and `copy` of the exception leave the tokens out (a rebuilt
@@ -177,13 +180,13 @@ and handed to Netmiko (or Ansible) only.
   `password` and `secret`, which Netmiko logs in again with, and Netmiko's own log filter holds it to mask
   it. Call `disconnect()`, or use the connection as a context manager, when done.
 - **A traceback shows no token.** An exception `connect` raises has its frames' locals cleared, in its
-  traceback and in the tracebacks it chains, except a generator's or coroutine's frame or one still running,
-  which hold no token on this path. So a traceback printed with its locals shows no token.
+  traceback and in the tracebacks it chains. The exceptions are a generator's or coroutine's frame, or one
+  still running, which hold no token on this path.
 - **Keep DEBUG off in production.** Netmiko masks the token in its DEBUG log and session log, but everything
   else the session sends is logged in full.
 - **No exception, `repr` or failed-parse error carries the CLI's stdout.** Once a call returns or raises,
-  the library keeps no copy of it, even if a program the CLI started (a wrapper's background job) holds that
-  stdout open. The library reads and drops whatever that program prints until it closes it, and never closes
+  the library keeps no copy of it. That holds even if a program the CLI started (a wrapper's background
+  job) keeps that stdout open. The library reads and drops whatever that program prints, and never closes
   the pipe under it.
 - **The CLI's stderr** (a touch prompt, a sign-in URL) is passed to your stderr as it comes. Pass
   `Agent(stderr=file)` to send it elsewhere.
