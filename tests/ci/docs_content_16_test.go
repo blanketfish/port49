@@ -7,14 +7,23 @@ func init() {
 		"ssl-cert", "key_secret_refs", "env_prefix", "file_dir", "secret_ref",
 		"L82-kind.md", "L83-kind.md", "port49_key_secret_files_changed",
 	)
-	mustSay["admin/key-rotation.md"] = append(mustSay["admin/key-rotation.md"],
-		"port49_key_secret_files_changed", "single_device", "init-issuer", "rotate-issuer",
-		"forget-issuer", "encryption.previous", "port49 keys status", "port49_key_version_devices",
-		"every 30 seconds", "held_refused",
+	// The key-rotation page was split by what the reader rotates; each fact moved with its section.
+	mustSay["admin/key-rotation-device-keys.md"] = append(mustSay["admin/key-rotation-device-keys.md"],
+		"port49_key_secret_files_changed", "every 30 seconds",
+	)
+	mustSay["admin/key-rotation-retire.md"] = append(mustSay["admin/key-rotation-retire.md"],
+		"single_device", "port49 keys status", "port49_key_version_devices", "held_refused",
+	)
+	mustSay["admin/key-rotation-encryption.md"] = append(mustSay["admin/key-rotation-encryption.md"],
+		"encryption.previous", "Always give a new key a new id", "reference/config/port49d.md",
+	)
+	mustSay["admin/key-rotation-encryption-waits.md"] = append(mustSay["admin/key-rotation-encryption-waits.md"],
 		"port49_directory_pins_sealed_previous", "port49_directory_pins_unopenable",
 		"port49_directory_pins_reseal_last_complete_timestamp_seconds",
 		"finish step 2 promptly", "port49_store_keyspace_held", "Rotating again",
-		"Always give a new key a new id", "issuance: this broker's issuing CA", "reference/config/port49d.md",
+	)
+	mustSay["admin/key-rotation-issuing-ca.md"] = append(mustSay["admin/key-rotation-issuing-ca.md"],
+		"init-issuer", "rotate-issuer", "forget-issuer", "issuance: this broker's issuing CA",
 	)
 	// The pin re-seal lines and the forget steps moved to the 3am index with their entry.
 	mustSay["operate/troubleshooting/index.md"] = append(mustSay["operate/troubleshooting/index.md"],

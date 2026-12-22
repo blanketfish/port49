@@ -102,6 +102,7 @@ nav:
       - Tokens, receipts and contexts: how-it-works/tokens-receipts-contexts.md
       - Trust domains: how-it-works/trust-domains.md
       - Revocation: how-it-works/revocation.md
+      - How port49 uses the inventory: how-it-works/the-inventory.md
   - Install:
       - operate/deploy/index.md
       - systemd:
@@ -122,6 +123,12 @@ nav:
       - "Optional: several regions": install/several-regions.md
       - "Optional: TACACS+ over TLS (RFC 9887)": operate/tls.md
   - Operate:
+      - Add, change or remove a device: operate/change-a-device.md
+      - Move a device to TLS: operate/move-a-device-to-tls.md
+      - Reset a lost authenticator or hardware key: operate/reset-a-second-factor.md
+      - Someone's directory entry was re-created: operate/recreated-directory-entry.md
+      - Protect your most important devices: operate/protect-important-devices.md
+      - Replace etcd's CA: operate/replace-etcds-ca.md
       - A lost or leaked inventory key: operate/inventory-keys.md
       - Stores: operate/stores.md
       - Secrets: operate/secrets.md
@@ -146,17 +153,40 @@ nav:
           - admin/workloads.md
           - Oxidized and step-ca: admin/workloads-oxidized.md
           - Kubernetes service accounts: admin/workloads-kubernetes.md
-      - Inventory: admin/inventory.md
+      - Inventory:
+          - admin/inventory.md
+          - Devices from NetBox or Nautobot: admin/inventory-netbox.md
+          - Settings that need a custom field: admin/inventory-fields.md
+          - Site, region and room: admin/inventory-site-region.md
+          - Virtual machines: admin/inventory-virtual-machines.md
+          - Moving synced devices to TLS: admin/inventory-tls.md
+          - Devices in a file: admin/inventory-file.md
+          - The inventory service: admin/inventory-service.md
+          - When a sync fails: admin/inventory-sync-problems.md
+          - Devices port49 leaves out: admin/inventory-left-out.md
+          - Large removals: admin/inventory-removals.md
+          - Held changes: admin/inventory-held-changes.md
       - Policy:
           - admin/policy.md
           - Rules and scopes: admin/policy-rules.md
           - Roles and grants: admin/roles-and-grants.md
           - Tests: admin/policy-tests.md
           - Reviewing a change: admin/policy-review.md
-          - Platform sets: admin/platform-sets.md
+          - Platform sets:
+              - admin/platform-sets.md
+              - Moving Junos devices: admin/platform-sets-junos.md
+              - A Junos reply over 255 bytes: admin/platform-sets-junos-reply-size.md
+          - A policy edit that changes many keys: admin/policy-key-changes.md
       - Admin access: admin/admin-access.md
       - Revoking access: admin/revocation.md
-      - Key rotation: admin/key-rotation.md
+      - Key rotation:
+          - admin/key-rotation.md
+          - Device keys: admin/key-rotation-device-keys.md
+          - Retire the old device key: admin/key-rotation-retire.md
+          - The encryption key: admin/key-rotation-encryption.md
+          - Before removing the old encryption key: admin/key-rotation-encryption-waits.md
+          - The issuing CA: admin/key-rotation-issuing-ca.md
+          - The inventory signing key: admin/key-rotation-signing.md
       - Devices:
           - admin/devices/index.md
           - Arista EOS: admin/devices/arista-eos.md

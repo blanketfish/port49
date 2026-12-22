@@ -252,7 +252,7 @@ func TestTheComposeBrokerSealingKeyHasTheNameKeySealingWrites(t *testing.T) {
 		strings.Contains(s, "/vol/broker-etc/secrets/encryption.key") {
 		t.Error("setup.sh does not place the broker's key as broker-encryption.key alone")
 	}
-	r := read("../../docs/site/admin/key-rotation.md")
+	r := read("../../docs/site/admin/key-rotation-encryption.md")
 	for _, want := range []string{"key sealing --id e2", "--broker-dir"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("the key rotation page does not show %q", want)

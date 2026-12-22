@@ -69,7 +69,7 @@ Break-glass can't do it while port49d answers the router, on the console either.
 If you have no such login:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known. Wait and try again.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory-removals.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known. Wait and try again.
 3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`.
 4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
 

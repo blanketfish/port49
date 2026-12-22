@@ -380,7 +380,7 @@ func (k keyRun) sealing(args []string) int {
 	setHelp(fs, k.err)
 	id := fs.String("id", "", "A name for the key, when you change to a new one: the files are then encryption-ID.key and "+
 		"broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes "+
-		"the files: https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key says how to change "+
+		"the files: https://blanketfish.github.io/port49/latest/admin/key-rotation-encryption/#the-encryption-key says how to change "+
 		"keys without losing records.")
 	dir := fs.String("dir", defaultSecretsDir, "The directory to write the files to. It must exist. Default: "+
 		"/etc/port49/secrets.")

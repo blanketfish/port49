@@ -113,7 +113,7 @@ was last written under. What happens when a process lacks the current id depends
 A process already running when the session store's key changes to one it lacks keeps running, and the same alert fires.
 
 The rotation steps, in every region and in order, are on
-[Key rotation](../admin/key-rotation.md#the-encryption-key).
+[Key rotation](../admin/key-rotation-encryption.md#the-encryption-key).
 
 ## A region loses the directory at 3am {#a-cut-region-at-3am}
 

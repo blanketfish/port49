@@ -693,7 +693,7 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 		text, _, _ = strings.Cut(text, "\n## ")
 		text = flat(text)
 		pasteSteps(t, where, text, device)
-		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
+		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory-removals.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
 			"over plain TCP only", "type `enable`, then `configure`", "type `configure terminal`"} {
 			if page := strings.TrimSuffix(filepath.Base(where), ".md"); page == "arista-eos" && strings.Contains(want, "terminal") || page == "cisco-ios-xe" && strings.Contains(want, "enable") {
 				continue // the other platform's
