@@ -78,6 +78,12 @@ Each deployment has a smoke test that CI runs.
 | `make compose-smoke` | Brings the Compose stack up on a fresh PKI, logs a device in, recreates every container with its volumes kept, and checks that the session, a token [minted](../concepts/index.md#glossary) before the recreate and the broker's `broker.state_dir` survived. It also checks that port49d names all three etcd members at or above the version floor, that a device key version added by writing a file takes effect with no restart, that an admin revoke with no key press is refused, that the [break-glass](../concepts/index.md#glossary) revoke and lift work, and that no secret is in any container's environment. CI runs it on every pull request. |
 | `make kind-smoke`, `make kind-smoke-red` | Run the chart on a kind cluster, whose nodes are privileged containers. CI runs them from `.github/workflows/kind.yml`. |
 
+`make kind-smoke` runs every cell of the kind smoke on one cluster, which takes about half an hour. CI
+splits the cells into three groups, each on its own cluster and at the same time: `make kind-smoke
+KIND_GROUP=core`, `policy` or `inventory`. The groups are listed in `tests/kind/groups.go`. A test fails
+when a cell is in no group or in two, and when the workflow's jobs are not the groups. A new cell goes into
+one group there.
+
 The kind smoke checks the volume root against a real kubelet. Its two-generation cell uses a volume type
 the kubelet applies `fsGroup` to (a `local` volume or csi-hostpath, never kind's default hostPath
 class, which never applies it). It installs, deletes the pod, and checks that the broker starts again,
