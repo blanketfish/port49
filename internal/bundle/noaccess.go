@@ -59,8 +59,25 @@ func lostGrants(scopes []*policy.Scope, grants map[string]bool, before, after ma
 // NoAccess is the devices that old and new both hold and that nobody can log in to any more because of new's inventory:
 // a grant reached the device's record in old, and none reaches its record in new, both read under new's policy at now.
 // A policy edit alone makes none.
+//
+// A device that old already refused, or gave no address, is out of service there: nobody could log in to it before, so it
+// has no access to lose, as NewlyRefused and Unaddressed read it.
 func NoAccess(old, new *policy.Policy, now time.Time) []string {
-	return lostGrants(new.Scopes(), new.GrantScopes(now), byName(old.Devices()), byName(new.Devices()))
+	before := byName(old.Devices())
+	if old.AdmissionAssessed() {
+		for name, d := range before {
+			if r, ok := old.Admitted(name); ok && r.Refused != "" || len(d.Addresses) == 0 {
+				delete(before, name)
+			}
+		}
+	} else {
+		for name, d := range before {
+			if len(d.Addresses) == 0 {
+				delete(before, name)
+			}
+		}
+	}
+	return lostGrants(new.Scopes(), new.GrantScopes(now), before, byName(new.Devices()))
 }
 
 // NoAccessLine is the one line that says names lost every grant, with the first ten names, marked as a security line.

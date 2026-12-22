@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -110,5 +111,109 @@ func TestTheNoAccessLineNamesTenAndCountsTheRest(t *testing.T) {
 	if !strings.HasPrefix(got, "! nobody can log in to 12 devices any more") || !strings.Contains(got, "mx10 and 2 more)") ||
 		strings.Contains(got, "mx11") {
 		t.Fatalf("many: %s", got)
+	}
+}
+
+// moveSites is n devices at 10.0.3.x, the first moved of them in site to; refusedBefore of the first are at an address no
+// key group covers in both inventories, so port49d never served them.
+func moveSites(t *testing.T, n, moved, refused int, to string) (old, new *policy.Policy) {
+	t.Helper()
+	var before, after []admission.Device
+	for i := range n {
+		addr := fmt.Sprintf("10.0.3.%d", i+1)
+		if i < refused {
+			addr = fmt.Sprintf("192.0.2.%d", i+1)
+		}
+		s := "dc1"
+		if i < moved {
+			s = to
+		}
+		before = append(before, site(fmt.Sprintf("mx%02d", i), addr, "dc1"))
+		after = append(after, site(fmt.Sprintf("mx%02d", i), addr, s))
+	}
+	return siteBundle(t, siteGrants, before...), siteBundle(t, siteGrants, after...)
+}
+
+// A device the bundle in force refused was out of service already: nobody could log in to it before, so moving it out of
+// its scope takes nothing. It counts neither in the line nor in the bound.
+func TestADeviceAlreadyRefusedHasNoAccessToLose(t *testing.T) {
+	old, new := moveSites(t, 10, 3, 3, "lab")
+	if refused := NewlyRefused(old, new); len(refused) != 0 {
+		t.Fatalf("the fixture is wrong, the devices are refused in both: %v", refused)
+	}
+	if got := NoAccess(old, new, time.Now()); len(got) != 0 {
+		t.Fatalf("NoAccess: %v", got)
+	}
+	if rep := Diff(old, new, time.Now()); len(rep.NoAccess) != 0 {
+		t.Fatalf("the report: %v", rep.NoAccess)
+	}
+	if err := Check(old, new, 10, time.Now()); err != nil {
+		t.Fatalf("the bound: %v", err)
+	}
+}
+
+// siteGroupGrants admits by attribute, so that a device with no address stays admitted, as port49d reads one: the address
+// is what keeps it out of service, not the key group.
+var siteGroupGrants = strings.Replace(siteGrants, "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]",
+	"key_groups: [{match: {attributes: {site: dc1}}, key_ref: prod_key}, {match: {attributes: {site: lab}}, key_ref: prod_key}]", 1)
+
+// The same for a device with no address in either inventory.
+func TestADeviceAlreadyWithoutAnAddressHasNoAccessToLose(t *testing.T) {
+	var before, after []admission.Device
+	for i := range 10 {
+		addr, s := fmt.Sprintf("10.0.3.%d", i+1), "dc1"
+		if i < 3 {
+			addr, s = "", "lab"
+		}
+		before = append(before, site(fmt.Sprintf("mx%02d", i), addr, "dc1"))
+		after = append(after, site(fmt.Sprintf("mx%02d", i), addr, s))
+	}
+	old, new := siteBundle(t, siteGroupGrants, before...), siteBundle(t, siteGroupGrants, after...)
+	if r, _ := old.Admitted("mx00"); r.Refused != "" {
+		t.Fatalf("the fixture is wrong, mx00 is refused, not only without an address: %s", r.Refused)
+	}
+	if got := Unaddressed(old, new); len(got) != 0 {
+		t.Fatalf("the fixture is wrong, the devices have no address in both: %v", got)
+	}
+	if got := NoAccess(old, new, time.Now()); len(got) != 0 {
+		t.Fatalf("NoAccess: %v", got)
+	}
+	if rep := Diff(old, new, time.Now()); len(rep.NoAccess) != 0 {
+		t.Fatalf("the report: %v", rep.NoAccess)
+	}
+	if err := Check(old, new, 10, time.Now()); err != nil {
+		t.Fatalf("the bound: %v", err)
+	}
+}
+
+// A baseline kept in a file records which devices were refused and which had no address, so a start reads them as a swap does.
+func TestAStartDoesNotCountADeviceThatWasAlreadyOutOfService(t *testing.T) {
+	old, new := moveSites(t, 10, 3, 3, "lab")
+	raw, err := json.Marshal(BaselineOf(old, time.Now()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept Baseline
+	if err := json.Unmarshal(raw, &kept); err != nil {
+		t.Fatal(err)
+	}
+	if rep := DiffFrom(kept, new, time.Now()); len(rep.NoAccess) != 0 {
+		t.Fatalf("%v", rep.NoAccess)
+	}
+}
+
+// A device that was out of service gets what it lacked in the same change, and moves out of its scope: nobody could log in
+// to it before, so nothing is lost. The new inventory is no reason to say so.
+func TestADeviceThatWasOutOfServiceAndComesBackWithoutAGrantLosesNothing(t *testing.T) {
+	for name, c := range map[string]struct{ raw, was string }{"refused": {siteGrants, "192.0.2.1"},
+		"no address": {siteGroupGrants, ""}} {
+		old := siteBundle(t, c.raw, site("mx00", c.was, "dc1"), site("mx01", "10.0.3.2", "dc1"))
+		new := siteBundle(t, c.raw, site("mx00", "10.0.3.1", "lab"), site("mx01", "10.0.3.2", "dc1"))
+		if got := NoAccess(old, new, time.Now()); len(got) != 0 {
+			t.Errorf("%s, NoAccess: %v", name, got)
+		}
+		if rep := Diff(old, new, time.Now()); len(rep.NoAccess) != 0 {
+			t.Errorf("%s, the report: %v", name, rep.NoAccess)
+		}
 	}
 }

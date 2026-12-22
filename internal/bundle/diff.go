@@ -244,13 +244,13 @@ func DiffBaselines(old, new Baseline, now time.Time) Report {
 		add(edited[key])
 	}
 	rep.Changed = len(changed)
-	rep.NoAccess = baselineNoAccess(new, before, after)
+	rep.NoAccess = baselineNoAccess(old, new, before, after)
 	return rep
 }
 
 // baselineNoAccess is lostGrants over the devices in both baselines whose platform or attributes changed, without those
 // that are newly refused or left with no address, which the removal bound counts under those reasons.
-func baselineNoAccess(new Baseline, before, after map[string]*BaselineDevice) []string {
+func baselineNoAccess(old, new Baseline, before, after map[string]*BaselineDevice) []string {
 	if len(new.scopes) == 0 || len(new.grants) == 0 {
 		return nil
 	}
@@ -263,7 +263,12 @@ func baselineNoAccess(new Baseline, before, after map[string]*BaselineDevice) []
 		if o == nil || o.Platform == n.Platform && maps.Equal(o.Attributes, n.Attributes) {
 			continue
 		}
-		if n.Refused != "" && new.Assessed && o.Refused == "" || len(o.Addresses) > 0 && len(n.Addresses) == 0 {
+		// Out of service in old already: nobody could log in to it, so there is no access to lose. Newly refused or left
+		// with no address in new: counted under those reasons.
+		if o.Refused != "" && old.Assessed || len(o.Addresses) == 0 {
+			continue
+		}
+		if n.Refused != "" && new.Assessed || len(n.Addresses) == 0 {
 			continue
 		}
 		was[name], is[name] = record(o), record(n)
