@@ -5,8 +5,13 @@ description: Define roles, grant them to people, groups and workloads, and read 
 
 # Roles and grants
 
-Three blocks of the policy file decide who gets what: a role is what may be done (command rules, a privilege level, a
-session length and an optional per-login proof), a subject is who, and a grant gives a subject some roles in a scope.
+This page explains the three blocks of the policy file that decide who gets what. At the end you can write a role, name who
+it applies to and grant it.
+
+- A **role** is what may be done: command rules, a privilege level, a session length and an optional per-login proof.
+- A **subject** is who.
+- A **grant** gives a subject some roles in a scope.
+
 Every key is in the [policy reference](../reference/config/policy.md). [Policy](policy.md) shows how the pieces fit.
 
 ## Roles
@@ -81,15 +86,18 @@ seconds) is required on any subject a grant names.
 ### `machine_group:`
 
 A `machine_group:` names a directory group whose members are workloads. The broker resolves a workload through
-`broker.identity.machines[].directory`. With no mapping the subject mints for no one, and port49d's start says so. It
-declares no `username:`, and one that does is refused, because one name for many workloads would put them all in one
-device login. Members take the username their own entry gives, or the one an `identity:` subject listing the same SPIFFE ID declares. See [Workloads](workloads.md).
+`broker.identity.machines[].directory`. With no mapping the subject mints for no one, and port49d's start says so.
 
-The device sees a username, not a principal. The directory supplies a person's, so a `group:` subject, and an
-`identity:` subject for a `user:` principal, declare none when `broker.directory` is on. A literal machine identity
-declares one (`username: svc-config-backup` above): lowercase printable ASCII, never `remote`, a `p49-` name or a
-platform's system user. A subject whose identities are all SPIFFE IDs may leave it out where the directory mapping
-supplies one, and an offline `port49 policy test` reports `workload_no_username`.
+It declares no `username:`, and one that does is refused, because one name for many workloads would put them all in one
+device login. Members take the username their own entry gives, or the one an `identity:` subject listing the same SPIFFE ID
+declares. See [Workloads](workloads.md).
+
+The device sees a username, not a principal. The directory supplies a person's, so a `group:` subject, and an `identity:`
+subject for a `user:` principal, declare none when `broker.directory` is on.
+
+A literal machine identity declares one (`username: svc-config-backup` above): lowercase printable ASCII, never `remote`, a
+`p49-` name or a platform's system user. A subject whose identities are all SPIFFE IDs may leave it out where the directory
+mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
 
 ### `api:` rights
 
@@ -135,11 +143,14 @@ grants:
   - {subject: netops_oncall, scope: dc_fabric, roles: [bgp_operator], max_privilege: admin, expires: "2026-12-01"}
 ```
 
-A grant names a declared subject and scope and at least one role, each listed once. Two grants with the same subject,
-scope and roles are refused. `expires` is a date (the start of that day, UTC) or an RFC 3339 time after which the grant
-stops matching, and `policy diff` and `policy test` read the policy at every later expiry as well as now.
-`max_privilege` is a ceiling on the level a token from the grant may carry, which is how far `enable` may take the
-session. The subject's `enable` is `none` (the default), `auto` or `token`. With `none`, nothing escalates to it.
+A grant names a declared subject and scope and at least one role, each listed once. Two grants with the same subject, scope
+and roles are refused.
+
+- `expires` is a date (the start of that day, UTC) or an RFC 3339 time. After it the grant stops matching. `policy diff` and
+  `policy test` read the policy at every later expiry as well as now.
+- `max_privilege` is a ceiling on the level a token from the grant may carry, which is how far `enable` may take the
+  session.
+- The subject's `enable` is `none` (the default), `auto` or `token`. With `none`, nothing escalates to it.
 
 A grant on an `on_missing: include` scope is refused, except on a scope with no match key or pinned by `name` alone
 ([the include-scope refusal](policy-rules.md#the-include-scope-grant-refusal)). When one person matches several
@@ -165,11 +176,13 @@ scopes:
     on_missing: exclude             # the grant is earned by data
 ```
 
-The scope that carries the requirement is `include`, so a device whose `tier` is missing is still held to it. A grant on
-an include scope is refused, so the grant goes on `core_access`, a second scope with the same match. `port49 explain` on
+The scope that carries the requirement is `include`, so a device whose `tier` is missing is still held to it. A grant on an
+include scope is refused, so the grant goes on `core_access`, a second scope with the same match. `port49 explain` on
 `core1` prints `per_login_mfa accept hardware_key_touch (defaults ∩ scope core); reuse_for 5m (scope core); applies to humans`.
-Do not put the requirement on an `on_missing: exclude` scope to be able to grant on it: `port49 policy test` reports
-`per_login_mfa_on_missing_exclude`, because a sync that drops `tier` lifts the proof from the device.
+
+!!! warning "Don't put the requirement on an exclude scope"
+    Do not put the requirement on an `on_missing: exclude` scope to be able to grant on it. `port49 policy test` reports
+    `per_login_mfa_on_missing_exclude`, because a sync that drops `tier` lifts the proof from the device.
 
 The keys:
 

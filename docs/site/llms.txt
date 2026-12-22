@@ -82,6 +82,9 @@
 - [Tests](https://blanketfish.github.io/port49/latest/admin/policy-tests/): Write command and session tests that pin what a policy permits and denies, and see how a test clears a policy diff finding.
 - [Reviewing a change](https://blanketfish.github.io/port49/latest/admin/policy-review/): Check what a policy change grants or removes with policy test, policy diff, replay and explain, and run the checks in CI.
 - [Platform sets](https://blanketfish.github.io/port49/latest/admin/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
+- [Moving Junos devices](https://blanketfish.github.io/port49/latest/admin/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
+- [A Junos reply over 255 bytes](https://blanketfish.github.io/port49/latest/admin/platform-sets-junos-reply-size/): Why a long login reply can lock a user out of Junos hardware, how to check it, and how to shorten a role.
+- [A policy edit that changes many keys](https://blanketfish.github.io/port49/latest/admin/policy-key-changes/): What port49d does when a policy edit would give more than three devices another shared key, and how to allow it or undo it.
 - [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
 - [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 - [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/): Which of port49's keys rotate, and which page to follow for each, so nobody is locked out.

@@ -28,9 +28,12 @@ Every test names who it runs as and the device it runs against:
 
 Give `subject` or `principal`, exactly one. A device the inventory does not name fails the test.
 
-A test is answered as the broker answers a mint, as `port49 explain` does: a subject with no grant on the device is a
-deny, `no_grants_matched`, a device with no platform is refused, `device_unconfigured`, any subject on a quarantined
-device is a deny, `device_quarantined`, and a mint the broker would refuse permits nothing.
+A test is answered as the broker answers a mint, as `port49 explain` does:
+
+- a subject with no grant on the device is a deny, `no_grants_matched`;
+- a device with no platform is refused, `device_unconfigured`;
+- any subject on a quarantined device is a deny, `device_quarantined`;
+- a mint the broker would refuse permits nothing.
 
 ## Command tests
 

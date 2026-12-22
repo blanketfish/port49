@@ -5,8 +5,8 @@ description: How permit and deny rules match, how scopes select devices, and wha
 
 # Rules and scopes
 
-[Policy](policy.md#writing-a-rule) shows how a rule is written. Below: how rules combine and how a scope
-chooses devices.
+This page explains how permit and deny rules combine, and how a scope chooses devices. At the end you can predict what a
+command gets. [Policy](policy.md#writing-a-rule) shows how a rule is written.
 
 ## When a permit and a deny both match
 
@@ -17,9 +17,10 @@ deny that matches the command, at every word. Otherwise the command is denied. T
 - A permit of `copy **` against a deny of `* * /^(tftp|ftp):/`: the permit names the command and the deny names the
   destination. Each wins a different word, neither dominates, and the deny stands.
 
-Prefer literals, `*` and classes to regexes. A regex is the one term whose reach `port49 policy diff` cannot
-enumerate. A regex in a deny may not turn case-insensitivity off, because port49 matches ignoring case and a
-case-sensitive deny could be walked past by changing the case of what is typed. A regex in a permit may.
+Prefer literals, `*` and classes to regexes. A regex is the one term whose reach `port49 policy diff` can't enumerate.
+
+A regex in a deny may not turn case-insensitivity off. port49 matches ignoring case, so a case-sensitive deny could be
+walked past by changing the case of what is typed. A regex in a permit may.
 
 ### Output modifiers
 
@@ -74,9 +75,9 @@ scope takes `on_missing: exclude`.
 
 ### The include-scope grant refusal
 
-A grant on an `on_missing: include` scope is refused at load, whatever its roles carry. A grant is what lets a login
-reach a device, even when its roles only deny, so on an include scope a device the inventory cannot describe would get a
-session from the grant alone. The error reads:
+A grant on an `on_missing: include` scope is refused at load, whatever its roles carry. A grant is what lets a login reach
+a device, even when its roles only deny. On an include scope, a device the inventory can't describe would get a session from
+the grant alone. The error reads:
 
 ```text
 grants[1] (subject netops, scope eos_unpatched): scope "eos_unpatched" is on_missing: include and a grant lets

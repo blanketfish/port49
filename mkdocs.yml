@@ -160,7 +160,11 @@ nav:
           - Roles and grants: admin/roles-and-grants.md
           - Tests: admin/policy-tests.md
           - Reviewing a change: admin/policy-review.md
-          - Platform sets: admin/platform-sets.md
+          - Platform sets:
+              - admin/platform-sets.md
+              - Moving Junos devices: admin/platform-sets-junos.md
+              - A Junos reply over 255 bytes: admin/platform-sets-junos-reply-size.md
+          - A policy edit that changes many keys: admin/policy-key-changes.md
       - Admin access: admin/admin-access.md
       - Revoking access: admin/revocation.md
       - Key rotation:
