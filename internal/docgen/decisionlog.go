@@ -179,7 +179,7 @@ func ReasonPage(spec []byte, desc map[string]string) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Reason codes\ndescription: %s\n---\n\n%s\n\n# Reason codes\n\n%s\n\n"+
 		"| Reason | Meaning |\n|---|---|\n",
-		jsonString(oneLine(desc[descDescription])), Header, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
 	for _, r := range decision.Reasons() {
 		fmt.Fprintf(&b, "| `%s` | %s |\n", r, cell(desc[string(r)]))
 	}
@@ -345,7 +345,7 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Decision log\ndescription: %s\n---\n\n%s\n\n# Decision log\n\n%s\n",
-		jsonString(oneLine(desc[descDescription])), Header, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
 
 	b.WriteString("\n## Events\n\nA decision event records one decision, with a verdict and a reason. `blob` is the one exception.\n\n" +
 		"| Event | Written by | What it records |\n|---|---|---|\n")

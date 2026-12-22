@@ -11,8 +11,7 @@ _intro: |
   token. To redeem is to log in to a device with it. A context is port49's record of one open session on a
   device.
 
-  The full definitions are in section 5.7 of
-  [the policy-engine spec](https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md).
+  The list is closed: port49 never writes a code that is not below.
 
 grants_matched: "At least one grant covers this person or workload on the device. On `mint`, a token was issued. On `refresh`, the open session got the current policy or was extended. On `identity`, the caller holds at least one grant that has not expired."
 no_grants_matched: "No grant covers this person or workload on the device. On `mint`, no token is issued. On `refresh`, they had a grant and no longer do, so the session is revoked. On `identity`, the caller holds no grant. A token request for a whole scope also gets this when it finds no devices: the scope does not exist, or the caller has no grant in it."

@@ -3,6 +3,7 @@ package docgen
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -113,7 +114,9 @@ func TestTheLinkIndex(t *testing.T) {
 		t.Errorf("the key's link is %q", got)
 	}
 	for k := range idx.Keys {
-		if !strings.ContainsAny(k, "._") {
+		// An extra is named on purpose: module-path is no everyday word.
+		linkedOnPurpose := slices.ContainsFunc(Extras(), func(e Extra) bool { return e.label() == k && !e.NoLink })
+		if !strings.ContainsAny(k, "._") && !linkedOnPurpose {
 			t.Errorf("%q is linked, and is a bare word", k)
 		}
 	}
@@ -142,5 +145,79 @@ func TestEveryUsageFlagIsARealFlag(t *testing.T) {
 	}
 	if checked < 100 {
 		t.Errorf("checked only %d usage flags; the scan is broken", checked)
+	}
+}
+
+// A reader who copies a command has to know which machine to type it on. Every command has a place
+// from the brief's list, the page says it under the description, and every code block has a title.
+func TestEveryCommandSaysWhereItRuns(t *testing.T) {
+	cs, err := Commands(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := CommandsPage(cs)
+	original := map[string][]PlaceUse{}
+	for k, v := range commandPlaces {
+		original[k] = v
+	}
+	t.Cleanup(func() {
+		for k := range commandPlaces {
+			delete(commandPlaces, k)
+		}
+		for k, v := range original {
+			commandPlaces[k] = v
+		}
+	})
+	for _, c := range cs {
+		if len(PlacesOf(c.Name)) == 0 {
+			t.Errorf("%s has no place", c.Name)
+		}
+		anchor := c.Anchor()
+		if !strings.Contains(c.Name, " ") {
+			anchor += "-running"
+		}
+		k := strings.Index(page, "{#"+anchor+"}\n")
+		if k < 0 {
+			t.Fatalf("%s has no entry on the page", c.Name)
+		}
+		entry := page[k:]
+		if j := strings.Index(entry[5:], "\n### "); j >= 0 {
+			entry = entry[:j+5]
+		}
+		desc := strings.SplitN(entry, "\n\n", 3)
+		if len(desc) < 3 || !strings.HasPrefix(desc[2], "Run it on: ") {
+			t.Errorf("%s: the line under the description is not \"Run it on: ...\"", c.Name)
+		}
+	}
+	for n, line := range strings.Split(page, "\n") {
+		if strings.HasPrefix(line, "```") && line != "```" && !strings.Contains(line, ` title="`) {
+			t.Errorf("commands.md line %d: a code block with no title: %s", n+1, line)
+		}
+	}
+	// A command with no place, a place for no command, and a place the brief does not list all fail the page.
+	for _, bad := range []map[string][]PlaceUse{
+		{"port49 invented": at(onWorkstation)},
+		{"port49 version": at(Place{"On my laptop", "my laptop"})},
+	} {
+		saved := map[string][]PlaceUse{}
+		for k, v := range commandPlaces {
+			saved[k] = v
+		}
+		for k, v := range bad {
+			commandPlaces[k] = v
+		}
+		if err := checkPlaces(cs); err == nil {
+			t.Errorf("checkPlaces accepted %v", bad)
+		}
+		for k := range commandPlaces {
+			delete(commandPlaces, k)
+		}
+		for k, v := range saved {
+			commandPlaces[k] = v
+		}
+	}
+	delete(commandPlaces, "port49 version")
+	if err := checkPlaces(cs); err == nil {
+		t.Error("checkPlaces accepted a command with no place")
 	}
 }

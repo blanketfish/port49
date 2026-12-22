@@ -8,8 +8,10 @@ description: Every command of port49, port49d, port49-broker and port49-inventor
 # Command reference
 
 Every command of the four programs, written from their code. A command or flag that is not here does not exist.
-A script should read a command's exit code, not its text. The exit codes and JSON output of the client
-commands are in [Client commands](client-commands.md).
+
+A script should read a command's exit code, not its text. The exit codes and JSON output of the client commands are in [Client commands](client-commands.md).
+
+The two scripts that come with the Helm chart are in the [Helm chart reference](helm-chart.md#scripts).
 
 ## port49
 
@@ -54,13 +56,15 @@ The operator's client. `port49 login` starts the agent that holds your session; 
 
 Print this program's version.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 version
 ```
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 version
 ```
 
@@ -68,7 +72,9 @@ port49 version
 
 Sign in to the broker, and start the agent that keeps you signed in.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--broker-crl check|require|off]
              [--oidc [--issuer URL] [--oidc-ca FILE] [--redirect-port PORT] [--no-browser] [--sign-in] |
              --directory [--name NAME] [--sign-in] | --cert FILE --key FILE] [--touch-key REF]
@@ -102,11 +108,15 @@ If an agent is already running for the same broker and certificate, this refresh
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 login --oidc
 ```
 
-Exit codes: 0 signed in, or the running agent's session was refreshed; 1 not signed in; 2 the flags or the config file are wrong.
+Exit codes:
+
+- `0`: signed in, or the running agent's session was refreshed
+- `1`: not signed in
+- `2`: the flags or the config file are wrong.
 
 More on its exit codes and output: [Client commands](client-commands.md#exit-codes).
 
@@ -114,7 +124,9 @@ More on its exit codes and output: [Client commands](client-commands.md#exit-cod
 
 Get a single-use login token for one device.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 token [--enable] [--ttl DURATION] [--json] DEVICE
 ```
 
@@ -128,11 +140,15 @@ Needs `port49 login` first. The token is printed on standard output and works as
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 token --ttl 2m leaf1
 ```
 
-Exit codes: 0 the token was printed; 1 there is no token; 2 the flags are wrong.
+Exit codes:
+
+- `0`: the token was printed
+- `1`: there is no token
+- `2`: the flags are wrong.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-token-json).
 
@@ -140,7 +156,9 @@ More on its exit codes and output: [Client commands](client-commands.md#port49-t
 
 Extend your signed-in session, and the device sessions you have open.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 refresh
 ```
 
@@ -148,7 +166,7 @@ Needs `port49 login` first. A device session is extended only if your policy sti
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 refresh
 ```
 
@@ -156,7 +174,9 @@ port49 refresh
 
 Show who the broker says you are.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 identity [--json]
 ```
 
@@ -168,7 +188,7 @@ Needs `port49 login` first.
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 identity
 ```
 
@@ -176,7 +196,9 @@ port49 identity
 
 Connect to a device with ssh, with a token as the password.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 ssh [--ttl DURATION] [--port N] [--ssh PATH] [--ssh-config FILE] [-v]
            DEVICE [-- COMMAND...]
 ```
@@ -193,11 +215,16 @@ Needs `port49 login` first, and OpenSSH 8.5 or later. A device's host key is sav
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 ssh leaf1 -- show version
 ```
 
-Exit codes: ssh's own status; 255 the connection failed; 1 port49 stopped before it ran ssh; 2 the flags or the device name are wrong.
+Exit codes:
+
+- `ssh's`: own status
+- `255`: the connection failed
+- `1`: port49 stopped before it ran ssh
+- `2`: the flags or the device name are wrong.
 
 More on its exit codes and output: [Client commands](client-commands.md#exit-codes).
 
@@ -205,7 +232,9 @@ More on its exit codes and output: [Client commands](client-commands.md#exit-cod
 
 Get login tokens for devices from a script or a job, with no person signed in.
 
-```text
+Run it on: the machine your agent or job runs on.
+
+```text title="Usage"
 port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE [--touch-key REF] | --token-file FILE)
                       [--broker-crl check|require|off] [--deadline DURATION] [--enable] [--ttl DURATION]
                       [--purpose TEXT] [--format tsv|json] [--out FILE]
@@ -234,18 +263,26 @@ Each output line holds a password. Under cron, use --out, because cron mails wha
 
 Example:
 
-```sh
+```sh title="Where your agent runs"
 port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \
   --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2
 ```
 
-Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.
+Exit codes:
+
+- `0`: every device has a token
+- `1`: some have one and some don't
+- `2`: the flags or a file they name are wrong
+- `75`: the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be
+- `77`: no device has a token, and running it again won't help.
 
 ### port49 workload identity {#port49-workload-identity}
 
 Show who the broker says a script or a job is.
 
-```text
+Run it on: the machine your agent or job runs on.
+
+```text title="Usage"
 port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE)
                          [--broker-crl check|require|off] [--deadline DURATION] [--json]
 ```
@@ -263,7 +300,7 @@ port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE |
 
 Example:
 
-```sh
+```sh title="Where your agent runs"
 port49 workload identity --broker https://broker.example.com:8443 --broker-ca ca.pem \
   --cert backup.pem --key backup-key.pem
 ```
@@ -272,7 +309,9 @@ port49 workload identity --broker https://broker.example.com:8443 --broker-ca ca
 
 Show whether someone may use a device, or run one command on it, and why.
 
-```text
+Run it on: your policy repository (with --policy and --inventory); or your workstation (without them, to ask the broker).
+
+```text title="Usage"
 port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
                [--command "LINE"] [--show-attributes]
 port49 explain --device NAME [--command "LINE"] [--principal ID]
@@ -292,18 +331,24 @@ With --policy and --inventory it reads those files and needs no broker. Without 
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 explain --policy policy.yaml --inventory inventory.yaml \
   --principal user:alice@example.com --device leaf1 --command "show version"
 ```
 
-Exit codes: 0 there is an answer, whether it is permit or deny; 1 there is none; 2 the flags are wrong.
+Exit codes:
+
+- `0`: there is an answer, whether it is permit or deny
+- `1`: there is none
+- `2`: the flags are wrong.
 
 ### port49 policy test {#port49-policy-test}
 
 Check a policy file, and run the tests written in it.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
 ```
 
@@ -317,17 +362,23 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-Exit codes: 0 no problem; 1 a problem, or the policy does not load; 2 the flags are wrong.
+Exit codes:
+
+- `0`: no problem
+- `1`: a problem, or the policy does not load
+- `2`: the flags are wrong.
 
 ### port49 policy replay {#port49-policy-replay}
 
 Decide logged commands again, and list any that now come out differently.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
 ```
 
@@ -343,17 +394,23 @@ Give --policy and --inventory only when a record can't be checked because the lo
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 policy replay decisions.jsonl
 ```
 
-Exit codes: 0 every record agrees; 1 one does not, or the log can't be read; 2 the flags are wrong.
+Exit codes:
+
+- `0`: every record agrees
+- `1`: one does not, or the log can't be read
+- `2`: the flags are wrong.
 
 ### port49 policy diff {#port49-policy-diff}
 
 Compare two versions of a policy, and list who gains or loses what.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
 ```
 
@@ -370,17 +427,23 @@ It also fails if many devices would get another shared key, because their logins
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
 ```
 
-Exit codes: 0 nothing needs a test or a fix; 1 something does, or a file does not load; 2 the flags are wrong.
+Exit codes:
+
+- `0`: nothing needs a test or a fix
+- `1`: something does, or a file does not load
+- `2`: the flags are wrong.
 
 ### port49 inventory diff {#port49-inventory-diff}
 
 Show what a new inventory changes, and whether port49d would accept it.
 
-```text
+Run it on: your policy repository (to compare two files); or your workstation (with --service).
+
+```text title="Usage"
 port49 inventory diff --policy FILE [--new-policy FILE]
                       [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
                       OLD_INVENTORY NEW_INVENTORY
@@ -404,7 +467,7 @@ Give two files, or use --service to compare an older published inventory with th
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
 ```
 
@@ -412,7 +475,9 @@ port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
 
 Make the inventory service read its sources now.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
   [--dry-run | --allow-changes ID [--device NAME]...]
 ```
@@ -435,18 +500,25 @@ If many devices would get another shared key or address, or move between TCP and
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 inventory sync --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.
+Exit codes:
+
+- `0`: the service published a new inventory, or found nothing changed
+- `1`: it did neither, or did not answer, or a dry run shows changes it would hold back
+- `2`: the flags are wrong
+- `3`: as 0, but without an answer from every source.
 
 ### port49 inventory export {#port49-inventory-export}
 
 Save what the inventory service publishes as an inventory file.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE
                         [--from SEQUENCE] [--out FILE]
 ```
@@ -465,7 +537,7 @@ The other commands can then use the file as --inventory. Nothing is written if t
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 inventory export --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem \
   --verify-key signing.pub --out inventory.yaml
@@ -475,7 +547,9 @@ port49 inventory export --service https://port49-inventory.example.com:8445 \
 
 List everything the policy grants one subject.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 access review --policy FILE --inventory FILE --subject NAME
 ```
 
@@ -487,7 +561,7 @@ port49 access review --policy FILE --inventory FILE --subject NAME
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 access review --policy policy.yaml --inventory inventory.yaml --subject netops
 ```
 
@@ -495,7 +569,9 @@ port49 access review --policy policy.yaml --inventory inventory.yaml --subject n
 
 Remove a subject, and everything it is granted, from the policy.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 grants remove --policy FILE --inventory FILE --subject NAME [--write | --pr [--remote R] [--base B]]
 ```
 
@@ -513,7 +589,7 @@ By default this changes nothing: it prints the new policy. It removes every gran
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 grants remove --policy policy.yaml --inventory inventory.yaml \
   --subject backup-job > policy-new.yaml
 ```
@@ -522,7 +598,9 @@ port49 grants remove --policy policy.yaml --inventory inventory.yaml \
 
 List the device platforms port49 knows, and how each was tested.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 platform list [--set VERSION | --policy FILE --inventory FILE]
 ```
 
@@ -534,7 +612,7 @@ port49 platform list [--set VERSION | --policy FILE --inventory FILE]
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 platform list
 ```
 
@@ -542,7 +620,9 @@ port49 platform list
 
 Print how port49 handles one platform.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
 ```
 
@@ -554,7 +634,7 @@ port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 platform show arista_eos
 ```
 
@@ -562,7 +642,9 @@ port49 platform show arista_eos
 
 Write platform definitions as files, or the login classes a device needs.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
                        --classes --config PORT49D_YAML PLATFORM)
 ```
@@ -579,7 +661,7 @@ port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFOR
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 platform export arista_eos > arista_eos.yaml
 ```
 
@@ -587,7 +669,9 @@ port49 platform export arista_eos > arista_eos.yaml
 
 Show what a newer platform set would change, and switch to it with --write.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 platform upgrade --policy FILE --inventory FILE --to VERSION [--write]
 ```
 
@@ -602,7 +686,7 @@ Without --write it changes nothing. Read the report first: a new set can change 
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
@@ -610,7 +694,9 @@ port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4
 
 Check a device's saved configuration against what port49 needs on it.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
                             (--device NAME CONFIGFILE | --batch CONFIGFILE...)
 ```
@@ -627,18 +713,24 @@ It reads the file and never contacts the device. Passwords and keys in the file 
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 devices check-config --policy policy.yaml --inventory inventory.yaml \
   --device leaf1 leaf1.conf
 ```
 
-Exit codes: 0 no problem found; 1 a problem, or a file can't be read; 2 the flags are wrong, or port49 has no checks for the platform.
+Exit codes:
+
+- `0`: no problem found
+- `1`: a problem, or a file can't be read
+- `2`: the flags are wrong, or port49 has no checks for the platform.
 
 ### port49 devices capabilities {#port49-devices-capabilities}
 
 Find devices whose logs contradict what the inventory says they support.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
 ```
 
@@ -652,18 +744,24 @@ It reads the log and never contacts a device.
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 devices capabilities --policy policy.yaml --inventory inventory.yaml \
   --since 168h decisions.jsonl
 ```
 
-Exit codes: 0 no contradiction; 1 a contradiction or a possible one, or a file can't be read; 2 the flags are wrong.
+Exit codes:
+
+- `0`: no contradiction
+- `1`: a contradiction or a possible one, or a file can't be read
+- `2`: the flags are wrong.
 
 ### port49 keys status {#port49-keys-status}
 
 Show which devices still use an old version of their shared key.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
 ```
 
@@ -678,7 +776,7 @@ Read this before you remove an old key version. A device still on that version w
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jsonl
 ```
 
@@ -686,7 +784,9 @@ port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jso
 
 Show which shared key, and which version, to put on a device.
 
-```text
+Run it on: your policy repository.
+
+```text title="Usage"
 port49 keys show --policy FILE --inventory FILE DEVICE
 ```
 
@@ -699,7 +799,7 @@ It never prints the key itself.
 
 Example:
 
-```sh
+```sh title="In your policy repository"
 port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1
 ```
 
@@ -707,7 +807,9 @@ port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1
 
 Check your security key, and save its two keys in your config file.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
 ```
 
@@ -723,11 +825,15 @@ It changes nothing on the security key. If something is missing there, it prints
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 hwkey setup
 ```
 
-Exit codes: 0 ready, and your config file names the keys; 1 something is left for you to do; 2 an error.
+Exit codes:
+
+- `0`: ready, and your config file names the keys
+- `1`: something is left for you to do
+- `2`: an error.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
 
@@ -735,7 +841,9 @@ More on its exit codes and output: [Client commands](client-commands.md#port49-h
 
 Check that your security key is ready for port49. It changes nothing.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
 ```
 
@@ -750,11 +858,15 @@ port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots 
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 hwkey status
 ```
 
-Exit codes: 0 ready; 1 something is left for you to do; 2 an error.
+Exit codes:
+
+- `0`: ready
+- `1`: something is left for you to do
+- `2`: an error.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
 
@@ -762,7 +874,9 @@ More on its exit codes and output: [Client commands](client-commands.md#port49-h
 
 End access now: a person's, a certificate's or one session's. Or undo that.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 revoke --principal PRINCIPAL [--yes]
 port49 revoke (--cert FILE | --cert-issuer DN --cert-serial HEX)
 port49 revoke --device NAME --username NAME
@@ -797,12 +911,17 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 revoke --principal user:alice@example.com
 port49 revoke --lift --principal user:alice@example.com
 ```
 
-Exit codes: 0 done; 1 refused, or it is not known whether it ran; 2 the flags are wrong; 3 the revocation holds but a step failed, so run it again.
+Exit codes:
+
+- `0`: done
+- `1`: refused, or it is not known whether it ran
+- `2`: the flags are wrong
+- `3`: the revocation holds but a step failed, so run it again.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-revoke).
 
@@ -810,7 +929,9 @@ More on its exit codes and output: [Client commands](client-commands.md#port49-r
 
 Forget which directory entry belongs to a person or workload.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 directory forget PRINCIPAL
 ```
 
@@ -818,7 +939,7 @@ Use it when someone's directory entry was deleted and made again, so port49 refu
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 directory forget user:alice@example.com
 ```
 
@@ -826,7 +947,9 @@ port49 directory forget user:alice@example.com
 
 Let someone who lost their authenticator set up a new one.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 directory reset-second-factor (PRINCIPAL | --all)
 ```
 
@@ -838,7 +961,7 @@ Their old authenticator stops working at once. Until they set up a new one, or t
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 directory reset-second-factor user:alice@example.com
 ```
 
@@ -846,7 +969,9 @@ port49 directory reset-second-factor user:alice@example.com
 
 Clear someone's failed password sign-ins, so they can try again.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 directory unlock PRINCIPAL
 ```
 
@@ -854,7 +979,7 @@ Needs the unlock_sign_in right and a press of your security key.
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 directory unlock user:alice@example.com
 ```
 
@@ -862,7 +987,9 @@ port49 directory unlock user:alice@example.com
 
 Restore people's second factors from an export.
 
-```text
+Run it on: your workstation.
+
+```text title="Usage"
 port49 directory import [--replace] < FILE
 ```
 
@@ -874,7 +1001,7 @@ It replaces every second factor the broker holds with those in the export. Make 
 
 Example:
 
-```sh
+```sh title="On your workstation"
 port49 directory import < enrollments.sealed
 ```
 
@@ -905,7 +1032,9 @@ The TACACS+ server. With no command it runs the server. Its commands do one job 
 
 The TACACS+ server that your devices ask about logins and commands.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d [--config FILE]
 port49d --version
 port49d COMMAND [FLAGS]
@@ -920,7 +1049,7 @@ With no command it runs the server, until you stop it.
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 port49d --config /etc/port49/port49d.yaml
 ```
 
@@ -928,7 +1057,9 @@ port49d --config /etc/port49/port49d.yaml
 
 Check that port49d could start with this config. It starts nothing.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d check-config [--config FILE] [--as-root]
 ```
 
@@ -941,17 +1072,23 @@ Run it after an edit and before a restart, as the user port49d runs as, because 
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d check-config
 ```
 
-Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a start would work, though there may be warnings
+- `1`: a start would fail, or you ran this as root without --as-root
+- `2`: the flags are wrong.
 
 ### port49d export-enrollments {#port49d-export-enrollments}
 
 Save an encrypted copy of people's second factors.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d export-enrollments [--config FILE] [--out FILE]
 ```
 
@@ -964,17 +1101,23 @@ Restore it with `port49 directory import`. It opens only with the encryption key
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d export-enrollments > enrollments.sealed
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong, or the output is a terminal.
 
 ### port49d healthcheck {#port49d-healthcheck}
 
 Check that port49d is running, for a container's health check.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d healthcheck [--ready] [--config FILE]
 ```
 
@@ -985,17 +1128,22 @@ port49d healthcheck [--ready] [--config FILE]
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 port49d healthcheck --ready
 ```
 
-Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+Exit codes:
+
+- `0`: the check passed
+- `1`: it failed, or the flags are wrong.
 
 ### port49d init-enrollments {#port49d-init-enrollments}
 
 Create the store for people's second factors. Run it once, on a new install.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d init-enrollments [--config FILE]
 ```
 
@@ -1007,17 +1155,23 @@ For a port49d that runs the broker itself, with directory password sign-in. Run 
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d init-enrollments
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49d init-issuer {#port49d-init-issuer}
 
 Create the CA the broker signs people's certificates with. Run it once.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d init-issuer [--config FILE]
 ```
 
@@ -1031,17 +1185,23 @@ If the CA was lost, restore it from a backup instead: certificates from the old 
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d init-issuer
 ```
 
-Exit codes: 0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done, or it was there already
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49d init-revocations {#port49d-init-revocations}
 
 Create the file where port49d keeps revocations. Run it once, on a new install.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d init-revocations [--config FILE]
 ```
 
@@ -1055,17 +1215,23 @@ From then on port49d won't start if the file goes missing, because everyone in i
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d init-revocations
 ```
 
-Exit codes: 0 the file was created, or was there already; 1 it was not; 2 the flags are wrong.
+Exit codes:
+
+- `0`: the file was created, or was there already
+- `1`: it was not
+- `2`: the flags are wrong.
 
 ### port49d key {#port49d-key}
 
 Make the key files port49 needs. It prints no key.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d key sealing|device|inventory [FLAGS]
 ```
 
@@ -1075,7 +1241,9 @@ Each command refuses to replace a file that is already there.
 
 Make the key that port49d and the broker encrypt their stored records with.
 
-```text
+Run it on: the port49d server (to make the key); the broker server (and every other host that uses the same store, with --import); or the machine where you run kubectl and helm (for a Helm install).
+
+```text title="Usage"
 port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
                     [--daemon-user USER] [--broker-user USER]
 ```
@@ -1095,17 +1263,23 @@ Records made with one key can't be read with another. Keep a safe copy, and don'
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo port49d key sealing
 ```
 
-Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
 
 ### port49d key device {#port49d-key-device}
 
 Make a shared key for your devices, in a file of its own.
 
-```text
+Run it on: the port49d server; or the machine where you run kubectl and helm (for a Helm install).
+
+```text title="Usage"
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 ```
 
@@ -1121,17 +1295,23 @@ It never replaces a file, and needs root to give the file to its owner.
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo port49d key device leafs-v1
 ```
 
-Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
 
 ### port49d key inventory {#port49d-key-inventory}
 
 Make the key pair the inventory service signs its inventory with.
 
-```text
+Run it on: the inventory sync server; or the machine where you run kubectl and helm (for a Helm install).
+
+```text title="Usage"
 port49d key inventory --dir DIR
 ```
 
@@ -1145,17 +1325,23 @@ If you make a new pair, give port49d the new signing.pub before the service uses
 
 Example:
 
-```sh
+```sh title="On the inventory sync server"
 sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
 ```
 
-Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
 
 ### port49d keys-diagnose {#port49d-keys-diagnose}
 
 Find which shared key a device is using, from a packet capture.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]
 ```
 
@@ -1169,17 +1355,23 @@ Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
 ```
 
-Exit codes: 0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a key matches
+- `1`: none does, or the capture has no packet from the device
+- `2`: the flags are wrong.
 
 ### port49d revoke {#port49d-revoke}
 
 Lock someone out, or undo that, while port49d is stopped.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
 port49d revoke --offline [--config FILE] --list
 ```
@@ -1200,17 +1392,23 @@ It locks the person or certificate out until someone lifts it, and that includes
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d revoke --offline --principal user:alice@example.com
 ```
 
-Exit codes: 0 done; 1 refused, or only partly done; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, or only partly done
+- `2`: the flags are wrong.
 
 ### port49d rotate-issuer {#port49d-rotate-issuer}
 
 Replace the CA the broker signs people's certificates with, in two steps.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d rotate-issuer [--config FILE]
 ```
 
@@ -1228,17 +1426,23 @@ Certificates from the old CA keep working until they expire. The output says whe
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 sudo -u port49d port49d rotate-issuer
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49d store-roles {#port49d-store-roles}
 
 Print the commands that create port49's users and roles in etcd.
 
-```text
+Run it on: the port49d server (it prints the commands, and you run them on an etcd server as etcd's root user).
+
+```text title="Usage"
 port49d store-roles [--config FILE] [--broker-config FILE]
 ```
 
@@ -1251,7 +1455,7 @@ It changes nothing and doesn't contact etcd. Read what it prints, then run it as
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 port49d store-roles
 ```
 
@@ -1259,7 +1463,9 @@ port49d store-roles
 
 Show whether a running port49d can reach its stores.
 
-```text
+Run it on: the port49d server.
+
+```text title="Usage"
 port49d store-status [--metrics HOST:PORT]
 ```
 
@@ -1271,11 +1477,16 @@ It asks the port49d that is running on this host.
 
 Example:
 
-```sh
+```sh title="On the port49d server"
 port49d store-status
 ```
 
-Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.
+Exit codes:
+
+- `0`: every store answers
+- `3`: a store does not answer, or is not open yet
+- `1`: port49d did not answer, or is busy with another store-status
+- `2`: the flags are wrong.
 
 ## port49-broker
 
@@ -1298,7 +1509,9 @@ The broker, as a program of its own that keeps its records in etcd. With no comm
 
 The broker, which signs people in and gives out login tokens.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker [--config FILE]
 port49-broker --version
 port49-broker COMMAND [FLAGS]
@@ -1313,7 +1526,7 @@ With no command it runs the broker, until you stop it.
 
 Example:
 
-```sh
+```sh title="On the broker server"
 port49-broker --config /etc/port49/port49-broker.yaml
 ```
 
@@ -1321,7 +1534,9 @@ port49-broker --config /etc/port49/port49-broker.yaml
 
 Check that the broker could start with this config. It starts nothing.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker check-config [--config FILE] [--as-root]
 ```
 
@@ -1334,17 +1549,23 @@ Run it after an edit and before a restart, as the user the broker runs as, becau
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker check-config
 ```
 
-Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a start would work, though there may be warnings
+- `1`: a start would fail, or you ran this as root without --as-root
+- `2`: the flags are wrong.
 
 ### port49-broker export-enrollments {#port49-broker-export-enrollments}
 
 Save an encrypted copy of people's second factors.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker export-enrollments [--config FILE] [--out FILE]
 ```
 
@@ -1357,17 +1578,23 @@ Restore it with `port49 directory import`. It opens only with the encryption key
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker export-enrollments > enrollments.sealed
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong, or the output is a terminal.
 
 ### port49-broker forget-issuer {#port49-broker-forget-issuer}
 
 Let the brokers start with a new CA, after every one of them lost the old one.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker forget-issuer --current sha256:HEX [--config FILE]
 ```
 
@@ -1382,17 +1609,23 @@ If one broker still has the CA, copy its files to the others instead.
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker forget-issuer --current sha256:FINGERPRINT
 ```
 
-Exit codes: 0 done, or there was no record; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done, or there was no record
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker healthcheck {#port49-broker-healthcheck}
 
 Check that the broker is running, for a container's health check.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker healthcheck [--ready] [--config FILE]
 ```
 
@@ -1403,17 +1636,22 @@ port49-broker healthcheck [--ready] [--config FILE]
 
 Example:
 
-```sh
+```sh title="On the broker server"
 port49-broker healthcheck --ready
 ```
 
-Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+Exit codes:
+
+- `0`: the check passed
+- `1`: it failed, or the flags are wrong.
 
 ### port49-broker init-enrollments {#port49-broker-init-enrollments}
 
 Create the store for people's second factors. Run it once, on a new install.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker init-enrollments [--config FILE]
 ```
 
@@ -1425,17 +1663,23 @@ Needed only with directory password sign-in. Run it on one broker, as the user t
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker init-enrollments
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker init-issuer {#port49-broker-init-issuer}
 
 Create the CA the broker signs people's certificates with. Run it once.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker init-issuer [--config FILE]
 ```
 
@@ -1449,17 +1693,23 @@ If the CA was lost, restore it from another broker or a backup instead: certific
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker init-issuer
 ```
 
-Exit codes: 0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done, or it was there already
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker revoke {#port49-broker-revoke}
 
 Lock someone out, or undo that, while every broker is down.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
 port49-broker revoke --offline [--config FILE] --list
 ```
@@ -1482,17 +1732,23 @@ After --lift, another host's broker can put the revocation back when it starts. 
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker revoke --offline --principal user:alice@example.com
 ```
 
-Exit codes: 0 done; 1 refused, or only partly done; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, or only partly done
+- `2`: the flags are wrong.
 
 ### port49-broker rotate-issuer {#port49-broker-rotate-issuer}
 
 Replace the CA the broker signs people's certificates with, in two steps.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker rotate-issuer [--config FILE]
 ```
 
@@ -1510,17 +1766,23 @@ Certificates from the old CA keep working until they expire. The output says whe
 
 Example:
 
-```sh
+```sh title="On the broker server"
 sudo -u port49-broker port49-broker rotate-issuer
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker store-status {#port49-broker-store-status}
 
 Show whether a running broker can reach its stores.
 
-```text
+Run it on: the broker server.
+
+```text title="Usage"
 port49-broker store-status [--metrics HOST:PORT]
 ```
 
@@ -1532,11 +1794,16 @@ It asks the broker that is running on this host.
 
 Example:
 
-```sh
+```sh title="On the broker server"
 port49-broker store-status
 ```
 
-Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.
+Exit codes:
+
+- `0`: every store answers
+- `3`: a store does not answer, or is not open yet
+- `1`: the broker did not answer, or is busy with another store-status
+- `2`: the flags are wrong.
 
 ## port49-inventory
 
@@ -1553,7 +1820,9 @@ The inventory service, an optional program that collects your devices from sever
 
 The inventory service, which collects your devices and publishes one signed inventory.
 
-```text
+Run it on: the inventory sync server.
+
+```text title="Usage"
 port49-inventory [--config FILE]
 port49-inventory --version
 port49-inventory check-config [FLAGS]
@@ -1570,7 +1839,7 @@ It runs until you stop it. Make its signing key once with `port49d key inventory
 
 Example:
 
-```sh
+```sh title="On the inventory sync server"
 port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 ```
 
@@ -1578,7 +1847,9 @@ port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 
 Check that the inventory service could start with this config. It starts nothing.
 
-```text
+Run it on: the inventory sync server.
+
+```text title="Usage"
 port49-inventory check-config [--config FILE] [--as-root]
 ```
 
@@ -1591,17 +1862,23 @@ Run it after an edit and before a restart, as the user the service runs as, beca
 
 Example:
 
-```sh
+```sh title="On the inventory sync server"
 sudo -u port49-inventory port49-inventory check-config
 ```
 
-Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a start would work, though there may be warnings
+- `1`: a start would fail, or you ran this as root without --as-root
+- `2`: the flags are wrong.
 
 ### port49-inventory healthcheck {#port49-inventory-healthcheck}
 
 Check that the inventory service is running, for a container's health check.
 
-```text
+Run it on: the inventory sync server.
+
+```text title="Usage"
 port49-inventory healthcheck [--ready] [--config FILE]
 ```
 
@@ -1612,17 +1889,22 @@ port49-inventory healthcheck [--ready] [--config FILE]
 
 Example:
 
-```sh
+```sh title="On the inventory sync server"
 port49-inventory healthcheck --ready
 ```
 
-Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+Exit codes:
+
+- `0`: the check passed
+- `1`: it failed, or the flags are wrong.
 
 ### port49-inventory sync {#port49-inventory-sync}
 
 Make the inventory service on this host read its sources now, or let a held change through.
 
-```text
+Run it on: the inventory sync server.
+
+```text title="Usage"
 port49-inventory sync [--config FILE] [--show-left-out] [--json]
 port49-inventory sync --dry-run [--config FILE] [--json]
 port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json]
@@ -1643,8 +1925,13 @@ If many devices would get another shared key or address, or move between TCP and
 
 Example:
 
-```sh
+```sh title="On the inventory sync server"
 port49-inventory sync --dry-run
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.
+Exit codes:
+
+- `0`: the service published a new inventory, or found nothing changed
+- `1`: it did neither, or did not answer, or a dry run shows changes it would hold back
+- `2`: the flags are wrong
+- `3`: as 0, but without an answer from every source.
