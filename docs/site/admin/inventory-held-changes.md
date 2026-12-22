@@ -109,7 +109,7 @@ until then. With `--json`, the ID is in `allow_id`.
 
 ### Example: move 40 switches to TLS
 
-The switches trust port49's CA and have certificates ([Migrating a device](../operate/tls.md#migrating-a-device-from-tcp-to-tls)).
+The switches trust port49's CA and have certificates ([Migrating a device](../operate/move-a-device-to-tls.md)).
 
 1. Add the TLS server to each switch, and keep the old server.
 2. Set the [transport field](inventory-tls.md) of the 40 switches to `tls` in NetBox or Nautobot. After the next sync they

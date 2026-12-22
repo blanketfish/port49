@@ -140,48 +140,6 @@ When a certificate's status cannot be established (a CRL source down past the li
 `status_unavailable`. That is a decline, not a strike, so a device falls to its local method at once.
 `on_unavailable: allow` admits the connection and says so.
 
-## Migrating a device from `tcp` to `tls`
-
-1. Issue the device a client certificate (`clientAuth`) from a CA in `client_ca_file`, naming the device by
-   its inventory name or address. If the device sends only its leaf, put the issuing CA in
-   `intermediates_file`.
-2. Start the TLS listener beside the RFC 8907 one.
-3. On the device, add the TLS server with its port set explicitly: the platforms differ with none set
-   (table below).
-4. Change the device's inventory `transport` to `tls`. The device is then declined on 49 and served on 300. If the
-   device comes from NetBox or Nautobot, write `tls` in its [transport field](../admin/inventory-tls.md#synced-transport).
-5. Remove the shared-key server from the device.
-
-!!! note "The name in NetBox or Nautobot must match the certificate"
-    port49 uses the device name exactly as the source gives it. The certificate must carry that name, that name plus one
-    of your `device_identity.dns_suffixes`, or one of the device's addresses. For example, a device named `leaf-01` with
-    a certificate for `leaf-01.example.com` needs `dns_suffixes: [example.com]`. Renaming the device in the source can
-    therefore stop its logins until it has a new certificate.
-
-Keep the window in which a device lists both a TLS server and a plain one short (RFC 9887 section 6.1).
-A sync that flips a device from `tls` to `tcp` is recorded `transport_changed`
-([alert](../reference/alerts.md#port49_inventory_transport_changed)). port49 does not block it for up to 3 devices in an hour.
-port49-inventory [holds](../admin/inventory-held-changes.md#held-changes) a larger change until someone allows it.
-
-What each platform does, when you migrate:
-
-| Platform | Port with none set | Sends | Mixed list, plain server | Falls to local on an ERROR answer |
-|---|---|---|---|---|
-| IOS XE | 6049 | leaf and intermediate | connection reset before any header | No |
-| EOS | 300 | leaf only | connection reset before any header | Yes |
-| Junos | 49 | leaf and intermediate | connection reset before any header | Yes, with `password` after `tacplus` |
-| NX-OS | 49 | leaf and intermediate | no connection | Yes |
-| XRd | 49 | leaf and intermediate | sends plain TACACS+ headers | No |
-
-!!! warning "A device may still send a plain header"
-    We haven't tested whether the three that reset the connection would have sent a plain header if the server had
-    stayed up. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not
-    served, but its header is on the wire.
-
-??? info "How we tested this"
-    The table comes from the lab runs of [L73](../reference/lab-register.md#l73), and the certificate-name warning above
-    from the same runs.
-
 ## Reloads
 
 1. An edit to any `tls_listener:` key needs a restart.

@@ -289,7 +289,7 @@ port49d and the broker run. Do these in order:
 
 1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
 2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot, or from a file.
-3. [Write your first policy](https://blanketfish.github.io/port49/latest/admin/policy/).
+3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
 4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
 5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
@@ -356,36 +356,6 @@ check every grant.
 The stack is one host with its own etcd. Two groups of servers, for example a lab and production, are two
 hosts that each run the stack with their own secrets. They share nothing. Upgrade one host, check it, then
 the other.
-
-## 4. Change the policy or the inventory
-
-Do this as a change of its own, not together with an upgrade. Edit `config/policy.yaml` or
-`config/inventory.yaml` on the host, then run:
-
-```sh title="On the port49d server, in the Compose folder"
-docker compose up -d
-```
-
-`setup` copies the files over the volumes' copies at every `up`, and port49d and the broker read them
-again by themselves within seconds, with no restart. A file edited inside a volume is reverted at the next `up`. To see
-whether the policy is in force, look for its hash in the log:
-
-```sh title="On the port49d server, in the Compose folder"
-sha256sum config/policy.yaml
-for svc in port49d port49-broker; do
-  docker compose logs "$svc" | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
-done
-```
-
-It prints one line for each process. `reloaded`, `in force again` or `unchanged ... in force` with that hash
-means that it is. `refused` gives the reason. After a refusal,
-the policy before it stays in force, logins go on, and the alert
-[port49_policy_file_refused](https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_file_refused)
-fires after 5 minutes. For an inventory, look for `inventory reload` instead. Fix the file and run `up -d`
-again. Don't restart port49d to push it through: at a start it doesn't compare the file with the one before,
-so it can lock out every device that the file leaves out.
-
-With `port49-inventory`, the inventory file is not used: change the device in NetBox or Nautobot.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

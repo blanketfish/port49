@@ -30,7 +30,7 @@ var installSteps = []string{
 var whatNextLinks = []struct{ what, target string }{
 	{"how people sign in", "/admin/sign-in/oidc/"},
 	{"your devices from NetBox or Nautobot", "/operate/first-sync/"},
-	{"your first policy", "/admin/policy/"},
+	{"your first policy", "/install/first-policy/"},
 	{"setting up a device", "/admin/devices/"},
 	{"admin access", "/admin/admin-access/"},
 	{"backups and monitoring", "/install/backups-and-monitoring/"},

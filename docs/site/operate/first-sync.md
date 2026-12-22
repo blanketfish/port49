@@ -415,7 +415,7 @@ Skip this on a new install.
 
     With systemd, roll each change of the policy out to every port49d host and to the service's host, and run `sudo systemctl reload port49d`.
     With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
-    for the comparison. With Helm, [upgrade with the changed policy](helm/upgrade.md#5-change-the-policy-or-the-inventory), and wait until it is in force.
+    for the comparison. With Helm, [upgrade with the changed policy](change-the-policy.md), and wait until it is in force.
 
 2. Compare the two lists, with [`port49 inventory export`](../reference/commands.md#port49-inventory-export) and [`port49 inventory diff`](../reference/commands.md#port49-inventory-diff).
 
@@ -588,7 +588,7 @@ old file.
 
 The devices now come from your source. Next:
 
-1. [Write your first policy](../admin/policy.md), if you have not.
+1. [Write your first policy](../install/first-policy.md), if you have not.
 2. [Set up admin access](../admin/admin-access.md).
 3. [Check which device fields the sync reads](../admin/inventory-fields.md).
 4. [Choose which NetBox devices the sync reads](../admin/inventory-netbox.md#filter-devices).

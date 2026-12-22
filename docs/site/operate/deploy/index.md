@@ -148,7 +148,7 @@ Open the guide for your method:
 1. [Install with systemd](../systemd/install.md), [with containers](../containers/install.md) or [with Helm](../helm/install.md).
 2. Choose how people sign in: [OIDC](../../admin/sign-in/oidc.md), [client certificates](../../admin/sign-in/x509.md) or [directory password](../../admin/sign-in/directory-password.md).
 3. [Tell port49 about your devices](../first-sync.md) from NetBox or Nautobot, or from a file.
-4. [Write your first policy](../../admin/policy.md).
+4. [Write your first policy](../../install/first-policy.md).
 5. [Set up a device](../../admin/devices/index.md).
 6. [Set up admin access](../../admin/admin-access.md).
 7. [Turn on backups and monitoring](../../install/backups-and-monitoring.md).
