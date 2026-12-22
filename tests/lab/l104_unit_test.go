@@ -17,8 +17,8 @@ import (
 const l104Page = "## Make room {#etcd-make-room}\n\nText.\n\n```sh\n" +
 	"etcdctl alarm list                          # a comment\n" +
 	"rev=$(etcdctl endpoint status -w json | cut -d: -f2)\n" +
-	"etcdctl compact \"$rev\"\n" +
-	"etcdctl defrag --cluster\n" +
+	"etcdctl --command-timeout=10m compact --physical \"$rev\"\n" +
+	"etcdctl --command-timeout=10m defrag --cluster\n" +
 	"etcdctl alarm disarm                        # last\n" +
 	"```\n\nMore text.\n"
 
@@ -82,7 +82,7 @@ func (f *l104Fake) Alarms() (string, error) {
 	}
 	return "memberID:1 alarm:NOSPACE", nil
 }
-func (f *l104Fake) DBSize() (int64, error) { return 1 << 20, nil }
+func (f *l104Fake) DBSize() (int64, int64, error) { return 1 << 20, 1 << 19, nil }
 
 // closeAt is when port49d said it closed, after fill generation g.
 func (f *l104Fake) closeAt(g int) (time.Time, bool) {
@@ -112,7 +112,7 @@ func (f *l104Fake) Run(setup []string, line string) l104Line {
 		f.disarmAt[f.fills] = f.now
 	}
 	f.now = f.now.Add(300 * time.Millisecond)
-	l := l104Line{Cmd: line, Took: 300 * time.Millisecond, DBFrom: 16 << 20, DBTo: 1 << 20}
+	l := l104Line{Cmd: line, Took: 300 * time.Millisecond, DBFrom: 16 << 20, DBTo: 1 << 20, InFrom: 512 << 10, InTo: 512 << 10}
 	if f.failLine != "" && strings.Contains(line, f.failLine) {
 		l.Exit = 1
 	}
@@ -253,9 +253,9 @@ func TestL104CellsRunInOrder(t *testing.T) {
 		}
 	}
 	want := []string{"fill",
-		"run etcdctl alarm list", `run etcdctl compact "$rev"`, "run etcdctl defrag --cluster", "run etcdctl alarm disarm",
+		"run etcdctl alarm list", `run etcdctl --command-timeout=10m compact --physical "$rev"`, "run etcdctl --command-timeout=10m defrag --cluster", "run etcdctl alarm disarm",
 		"fill",
-		"run etcdctl alarm list", `run etcdctl compact "$rev"`, "run etcdctl defrag --cluster", "run etcdctl alarm disarm"}
+		"run etcdctl alarm list", `run etcdctl --command-timeout=10m compact --physical "$rev"`, "run etcdctl --command-timeout=10m defrag --cluster", "run etcdctl alarm disarm"}
 	if !slices.Equal(seq, want) {
 		t.Fatalf("fills and block lines ran as\n%v\nwant\n%v", seq, want)
 	}
@@ -264,7 +264,10 @@ func TestL104CellsRunInOrder(t *testing.T) {
 			t.Errorf("cell %s has no lines", id)
 		}
 	}
-	if !strings.Contains(o.cell("W").Obs, "close line came") || !strings.Contains(o.cell("R").Obs, "`etcdctl defrag --cluster` exit 0") {
+	if !strings.Contains(o.cell("R").Obs, "in use 524288 to 524288 bytes") {
+		t.Errorf("R has no DB SIZE IN USE: %s", o.cell("R").Obs)
+	}
+	if !strings.Contains(o.cell("W").Obs, "close line came") || !strings.Contains(o.cell("R").Obs, "`etcdctl --command-timeout=10m defrag --cluster` exit 0") {
 		t.Errorf("W: %s\nR: %s", o.cell("W").Obs, o.cell("R").Obs)
 	}
 	if i, j := slices.Index(f.calls, "breakglass"), slices.Index(f.calls, "fill"); i < j {
@@ -352,8 +355,8 @@ func TestL104TheBlockIsReadFromThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"etcdctl alarm list", "rev=$(etcdctl endpoint status -w json | cut -d: -f2)", `etcdctl compact "$rev"`,
-		"etcdctl defrag --cluster", "etcdctl alarm disarm"}
+	want := []string{"etcdctl alarm list", "rev=$(etcdctl endpoint status -w json | cut -d: -f2)", `etcdctl --command-timeout=10m compact --physical "$rev"`,
+		"etcdctl --command-timeout=10m defrag --cluster", "etcdctl alarm disarm"}
 	if !slices.Equal(got, want) {
 		t.Errorf("block %q, want %q", got, want)
 	}

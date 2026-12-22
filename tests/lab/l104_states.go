@@ -47,6 +47,10 @@ type l104Line struct {
 	Output string // sizes and alarm names only; never a key or a value
 	DBFrom int64  // the member's DB size before it and after it, -1 when it could not be read
 	DBTo   int64
+	// InFrom and InTo are DB SIZE IN USE: what is still data. A size near the quota with a small in-use size is free space that
+	// a defrag has not given back.
+	InFrom int64
+	InTo   int64
 }
 
 // l104Mark is where port49d's logs and records stood: what came after it is the cell's own.
@@ -72,7 +76,7 @@ type l104Rig interface {
 	// Etcd, as its root.
 	Fill() error // overwrite l104FillKey with 512 KiB of random bytes until etcd refuses for space
 	Alarms() (string, error)
-	DBSize() (int64, error)
+	DBSize() (size, inUse int64, err error)
 	Run(setup []string, line string) l104Line
 
 	// port49d.
@@ -385,7 +389,7 @@ func (x *l104Run) blockSaid(lines []l104Line) string {
 	for _, l := range lines {
 		size := ""
 		if l.DBFrom >= 0 || l.DBTo >= 0 {
-			size = fmt.Sprintf(", DB size %d to %d bytes", l.DBFrom, l.DBTo)
+			size = fmt.Sprintf(", DB size %d to %d bytes, in use %d to %d bytes", l.DBFrom, l.DBTo, l.InFrom, l.InTo)
 		}
 		parts = append(parts, fmt.Sprintf("`%s` exit %d in %s%s", l.Cmd, l.Exit, l104Took(l.Took), size))
 	}

@@ -280,11 +280,16 @@ func runMakeRoom(t *testing.T, srv *etcdtest.Server, lines []string) (said []str
 				t.Fatalf("%s: %v", l, err)
 			}
 			rev = st.Header.Revision
-		case l == `etcdctl compact "$rev"`:
+		case l == `etcdctl compact "$rev"` || l == `etcdctl compact --physical "$rev"`:
 			if rev == 0 {
 				t.Fatal("the block compacts before it has read the revision")
 			}
-			if _, err := root.Compact(ctx, rev, clientv3.WithCompactPhysical()); err != nil {
+			// --physical waits until the old data is gone; without it compact returns first.
+			var opts []clientv3.CompactOption
+			if strings.Contains(l, "--physical") {
+				opts = append(opts, clientv3.WithCompactPhysical())
+			}
+			if _, err := root.Compact(ctx, rev, opts...); err != nil {
 				t.Fatalf("%s: %v", l, err)
 			}
 		case l == "etcdctl defrag --cluster":
@@ -398,6 +403,29 @@ func TestTheBlockParserSkipsACommandTimeout(t *testing.T) {
 	} {
 		if got := commandTimeoutFlag.ReplaceAllString(in, ""); got != want {
 			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The block keeps the two flags that small databases hide: compact --physical, so that the old data is gone before defrag runs,
+// and a command timeout of minutes on compact and defrag, since the default 5 s is shorter than a defrag of a full 2 GB etcd.
+func TestTheMakeRoomBlockKeepsItsPhysicalAndItsTimeout(t *testing.T) {
+	var compact, defrag string
+	for _, l := range makeRoomBlock(t) {
+		switch {
+		case strings.Contains(l, " compact "):
+			compact = l
+		case strings.Contains(l, " defrag "):
+			defrag = l
+		}
+	}
+	if !strings.Contains(compact, "compact --physical ") {
+		t.Errorf("the compact line is %q: without --physical it returns before the old data is gone", compact)
+	}
+	for _, l := range []string{compact, defrag} {
+		m := regexp.MustCompile(`--command-timeout=(\d+)m `).FindStringSubmatch(l)
+		if m == nil || m[1] == "0" {
+			t.Errorf("%q has no --command-timeout of minutes: etcdctl's default is 5 s", l)
 		}
 	}
 }

@@ -286,7 +286,7 @@ deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that incl
 
 **Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
-defragment as etcd's documentation describes, before it reaches its quota. For a slow disk, see
+defragment (steps: https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room) before it reaches its quota. For a slow disk, see
 [monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#disks).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under

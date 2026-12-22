@@ -244,8 +244,8 @@ Run this on an etcd member, as etcd's root, with `ETCDCTL_ENDPOINTS=https://127.
 ```sh
 etcdctl alarm list                          # NOSPACE is the one to fix; for CORRUPT, stop and see below
 rev=$(etcdctl endpoint status -w json | grep -o '"revision":[0-9]*' | head -1 | cut -d: -f2)
-etcdctl compact "$rev"                      # drops old history, on every member; run once
-etcdctl defrag --cluster                    # gives the space back, one member after the other
+etcdctl --command-timeout=10m compact --physical "$rev"  # drops old history, waits until it is gone; run once
+etcdctl --command-timeout=10m defrag --cluster            # gives the space back, one member after the other
 etcdctl endpoint status --cluster -w table  # DB SIZE must now be well under the quota
 etcdctl alarm disarm                        # last, and only when the size is down; run once
 ```
@@ -254,6 +254,10 @@ etcdctl alarm disarm                        # last, and only when the size is do
 - **While it runs.** A member that defragments answers nothing until it is done. The members go one after the other, so with three members the other two keep answering.
   port49d is already closed, so nothing is lost. If a member's advertised address is not reachable from
   where you run this, run `etcdctl --endpoints <that member> defrag` on it instead of using `--cluster`.
+- **It can take a minute or so.** On a full 2 GB etcd the defrag alone took 44 seconds. The long
+  `--command-timeout` is there for that: let it finish.
+- **If DB SIZE is still near the quota but DB SIZE IN USE is small,** the old data was not freed yet (a compact
+  without `--physical` returns before it is gone). Run the `defrag` line again, then the disarm.
 - **If DB SIZE stays over the quota,** live data fills it and compacting frees nothing (on etcd 3.6,
   DB SIZE IN USE close to DB SIZE says the same). Raise `quota-backend-bytes`
   on every member and restart it one at a time, then run `etcdctl alarm disarm`. See also
@@ -283,11 +287,11 @@ An etcd that never cleans up its history fills its quota. port49 cannot see from
   default, or when a member's database uses more than 80% of its limit. They name the members, and the start goes on.
   A member that gave no answer is left out. Fix it before etcd is full: a full etcd refuses every write, and then no
   login by token works. Set `quota-backend-bytes`, turn on auto-compaction (`auto-compaction-mode` and
-  `auto-compaction-retention`), then compact and defragment. A 2 GiB limit set on purpose gets the line too.
+  `auto-compaction-retention`), then [compact and defragment](#etcd-make-room). A 2 GiB limit set on purpose gets the line too.
 - etcd before 3.6 does not report its size limit (3.5.21 was checked; 3.6 reports it). For such a member port49d says
   how big its database is, only when that is more than 80% of etcd's 2 GiB default, and says it cannot see the member's
   limit. Check `--quota-backend-bytes` on the member first: if the database is under 80% of it, there is nothing to do. If
-  not, raise it, then compact and defragment. Below that size port49d says nothing.
+  not, raise it, then [compact and defragment](#etcd-make-room). Below that size port49d says nothing.
 - Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
   80% of the quota, before anything is refused.
 

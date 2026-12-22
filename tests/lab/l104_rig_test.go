@@ -70,27 +70,29 @@ func (r *l104Real) Fill() error {
 
 func (r *l104Real) Alarms() (string, error) { return r.re.ctl("alarm", "list") }
 
-func (r *l104Real) DBSize() (int64, error) {
+// DBSize is the member's DB size and DB SIZE IN USE from `endpoint status`, -1 for both when it cannot be read.
+func (r *l104Real) DBSize() (size, inUse int64, err error) {
 	out, err := r.re.ctl("endpoint", "status", "-w", "json")
 	if err != nil {
-		return -1, fmt.Errorf("%v: %s", err, out)
+		return -1, -1, fmt.Errorf("%v: %s", err, out)
 	}
 	var st []struct {
 		Status struct {
-			DbSize int64 `json:"dbSize"`
+			DbSize      int64 `json:"dbSize"`
+			DbSizeInUse int64 `json:"dbSizeInUse"`
 		} `json:"Status"`
 	}
 	if err := json.Unmarshal([]byte(out), &st); err != nil || len(st) != 1 {
-		return -1, fmt.Errorf("endpoint status: %v", err)
+		return -1, -1, fmt.Errorf("endpoint status: %v", err)
 	}
-	return st[0].Status.DbSize, nil
+	return st[0].Status.DbSize, st[0].Status.DbSizeInUse, nil
 }
 
 // Run runs one line of the page's block in sh, as etcdctl's own environment names the member, after the lines that set a variable.
 // The page's lines are run as the page gives them.
 func (r *l104Real) Run(setup []string, line string) l104Line {
 	l := l104Line{Cmd: line}
-	l.DBFrom, _ = r.DBSize() // -1 when it cannot be read
+	l.DBFrom, l.InFrom, _ = r.DBSize() // -1 when it cannot be read
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	script := strings.Join(append(append([]string{"set -e"}, setup...), line), "\n")
@@ -108,7 +110,7 @@ func (r *l104Real) Run(setup []string, line string) l104Line {
 	}
 	// Only what these commands print: alarm names, sizes and member lines. Never a key or a value.
 	l.Output = oneLineMax(strings.TrimSpace(string(out)), 300)
-	l.DBTo, _ = r.DBSize()
+	l.DBTo, l.InTo, _ = r.DBSize()
 	r.e.logf("L104 block line %q: exit %d in %s: %s", line, l.Exit, l.Took.Round(time.Millisecond), l.Output)
 	return l
 }
