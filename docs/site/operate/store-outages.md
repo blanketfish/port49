@@ -101,11 +101,12 @@ broker's `/readyz` never shows a store outage.
 
 ## When etcd takes no writes {#etcd-takes-no-writes}
 
-etcd can answer every read and still take no write. A token login then fails at its write, and a typed
-password that is no token, break-glass included, is refused with `FAIL`. So port49d also asks the session
-store whether it can write, and read what every token login reads. It asks every 10 seconds, and at once after
-etcd refused a login's write. The question writes nothing. When the answer is no, port49d closes every
-listener, as it does for a store that is down.
+etcd can answer every read and still take no write. A token login then fails at its write. A typed password
+that is no token, break-glass included, is refused with `FAIL`.
+
+So port49d also asks the session store whether it can write, and read what every token login reads. It asks
+every 10 seconds, and at once after etcd refused a login's write. The question writes nothing. When the answer
+is no, port49d closes every listener, as it does for a store that is down.
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
@@ -135,9 +136,9 @@ What to expect:
   etcd over its quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only
   a few kilobytes under its quota, it can take small writes for a while: port49d then opens after about a
   minute and closes again at the next refused write.
-- **A login or command that meets the full etcd may be cut off.** The write it makes is refused and port49d
-  closes at once, so that request can end in a dropped connection instead of an answer. A command that needs
-  no write is still answered until port49d closes.
+- **A login or command that meets the full etcd may be cut off.** Its write is refused and port49d closes at
+  once, so the request can end in a dropped connection. A command that needs no write is still answered until
+  port49d closes.
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
   NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny.
   It is the same when the store is down. Once port49d opens again, a session on IOS XE goes on without a new
@@ -171,8 +172,10 @@ Add the grant before port49d restarts: it does not start while its role lacks a 
 
 At the defaults, port49d closes its listeners when 5 checks in a row fail, or when its token or command
 requests keep failing for 15 seconds. In the cases below it goes on answering, so a device that refuses
-break-glass while port49d answers goes on refusing it. To use break-glass there, stop every port49d in that
-device's server list. Until you start them again, nobody can log in with a token on any device that uses them.
+break-glass while port49d answers goes on refusing it.
+
+To use break-glass there, stop every port49d in that device's server list. Until you start them again, nobody
+can log in with a token on any device that uses them.
 
 | What is wrong | Why port49d stays open |
 |---|---|

@@ -81,7 +81,7 @@ Use the first of these that your platform allows. They are in order of what they
 1. **Use the console, only where you turned the console lines on (EOS, or IOS XE).** Break-glass works there
    while port49d runs, and no other device loses anything
    ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)).
-   As their files ship, IOS XE, XR and NX-OS consoles refuse break-glass while port49d is healthy.
+   As shipped, the IOS XE, XR and NX-OS consoles refuse it while port49d is healthy.
 2. **Take the device out of the inventory** on every port49d it uses. This works on IOS XE, EOS and NX-OS. On
    other platforms we haven't tested it, so try it.
     - If the inventory comes from NetBox or Nautobot, change it there, or the next sync puts the device back.
@@ -138,11 +138,11 @@ Use the first of these that your platform allows. They are in order of what they
         not one.
 
         Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
-        in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR. With no answer,
-        [each login and command waits](../../admin/devices/index.md#no-answer), up to 80 seconds for a login on IOS XE.
-        We haven't tested SR Linux for this. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the
-        connection was refused at once, with and without the autoscaler. Behind your own load balancer we haven't
-        tested it.
+        in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR. We haven't tested SR Linux for this.
+
+        With no answer, [each login and command waits](../../admin/devices/index.md#no-answer), up to 80 seconds
+        for a login on IOS XE. In our kind test (a NodePort, `externalTrafficPolicy: Local`) the connection was
+        refused at once, with and without the autoscaler. Behind your own load balancer we haven't tested it.
 
     If every port49d host in the list is down and gives no answer at all, break-glass works too, but
     [each login and command waits](../../admin/devices/index.md#no-answer). On IOS XE give a login two minutes.
@@ -158,9 +158,11 @@ port49. That is the device's window, not a new fault.
 
 !!! warning "What step 3 costs"
     Step 3 reaches every device that uses those port49d, not only the one you want. While they are stopped,
-    people with a valid token cannot log in on any of those devices. Commands in open sessions are decided as
-    each platform does when port49 is gone. IOS XE refuses them. EOS and NX-OS decide them locally, so a command
-    port49 would deny is then allowed. Step 2 costs only that device.
+    people with a valid token cannot log in on any of those devices.
+
+    Commands in open sessions are decided as each platform does when port49 is gone. IOS XE refuses them. EOS
+    and NX-OS decide them locally, so a command port49 would deny is then allowed. Step 2 costs only that
+    device.
 
 **Don't:** stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
