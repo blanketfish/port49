@@ -54,8 +54,7 @@ never an edit.
 1. Make the new key as a **new file**, owned and moded as [the secret-file rule](../../how-it-works/secret-files.md#the-secret-file-rule)
    says. Give each version its own name, such as `core-v1` and `core-v2`. The policy's `secret_ref` points at the file.
 
-    The command refuses a name that exists (`<path> exists; pick a new key id`, exit 1). It prints where the key is and never
-    the key. The key is 32 hex characters you can type into the device's CLI (`tacacs-server key`, `key`, `secret`). The
+    The key is 32 hex characters you can type into the device's CLI (`tacacs-server key`, `key`, `secret`). The
     newline the file ends in is dropped when it is read, so type the key in from the file.
 
     === "systemd"
@@ -66,7 +65,8 @@ never an edit.
         sudo port49d key device core-v2   # a new name for every version
         ```
 
-        It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. If you run several port49d hosts, copy the file to each
+        The command prints where the key is and never the key. It refuses a name that exists (`<path> exists; pick a new key
+        id`, exit 1). It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. If you run several port49d hosts, copy the file to each
         of them before step 2, over a private channel, and install it with the same owner and mode:
 
         ```sh title="On the port49d server"
@@ -78,7 +78,9 @@ never an edit.
 
     === "Containers"
 
-        From the repository root, with the project name `port49` (`docker compose -p` changes the volume prefix):
+        Run these in the Compose folder (`deploy/compose/`), with the project name `port49` (`docker compose -p` changes the
+        volume prefix). The command prints where the key is and never the key, and refuses a name that exists. The name `tacacs_v2` is an example:
+        use the name your policy gives the new version.
 
         ```sh title="On the port49d server, in the Compose folder"
         docker run --rm -v port49_port49d-keys:/k --entrypoint port49d port49-setup:dev \
@@ -88,7 +90,7 @@ never an edit.
         The file is `0:65532`, 0440, in the `port49d-keys` volume. The policy names it as
         `file:/run/port49/keys/tacacs_v2`.
 
-        Then save a copy with your other secrets. From `deploy/compose/`, with the stack running:
+        Then save a copy with your other secrets, with the stack running:
 
         ```sh title="On the port49d server, in the Compose folder"
         (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
@@ -96,6 +98,9 @@ never an edit.
 
         `local/tacacs_v2.tar` is a tar archive of the one file, mode 0600, and nothing of it reaches the terminal. git
         ignores `local/` in that directory and nowhere else. Move the archive to where you keep your other secrets.
+
+        Each Compose host runs its own stack, so a device that lists port49d on two hosts needs the same key file in each
+        host's `port49d-keys` volume. We haven't tested copying a key between hosts.
 
     === "Helm"
 
@@ -111,10 +116,22 @@ never an edit.
         port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
         ```
 
-        Recreate the Secret with both `--from-file` entries, never a literal, or add a remote key and an entry to the
-        ExternalSecret. Then save `~/port49-secrets` again, and delete it here.
+        Recreate the Secret `port49-device-keys` with both `--from-file` entries, never a literal. If you use an
+        ExternalSecret, add the remote key and an entry to it instead.
 
-2. Edit the policy: the new version becomes `current`, and the old one moves to `accept` with a `retire_after` date. Run
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create secret generic port49-device-keys \
+          --from-file=core_v1="$HOME/port49-secrets/core_v1" \
+          --from-file=core_v2="$HOME/port49-secrets/core_v2" \
+          --dry-run=client -o yaml | kubectl apply -f -
+        ```
+
+        Then save `~/port49-secrets` again, and delete it here. With another release name, replace `port49-` at the start of
+        the Secret's name.
+
+2. Edit the policy: the new version becomes `current`, and the old one moves to `accept` with a `retire_after` date.
+   Pick a date after which you can have changed every device. From midnight (UTC) after that date, a device still on
+   the old key can't log in through port49 ([what happens](device-key-retire.md#what-happens-at-the-deadline)). Run
    [`port49 policy test`](../../reference/commands.md#port49-policy-test) and [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) in CI. `policy test` refuses a `secret_ref` outside `key_secret_refs`, and
    `diff` names any version that now points at a different reference.
 3. Apply the policy. A new version is in force for the next packet.
@@ -134,11 +151,19 @@ never an edit.
 
     === "Helm"
 
-        `helm upgrade` with `--set-file policy=policy.yaml`. No pod restarts, and it takes
-        [up to about 2 minutes](../policy/change.md).
+        Keep `--reuse-values`. Without it, `helm upgrade` resets every other setting of the release to the chart's defaults.
 
-4. Put the new key on each device. [`port49 keys show --policy FILE --inventory FILE DEVICE`](../../reference/commands.md#port49-keys-show) says which key set a device is
-   admitted under, by which rule, and which version to provision. It never prints the secret.
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file policy=policy.yaml
+        ```
+
+        No pod restarts, and it takes [up to about 2 minutes](../policy/change.md).
+
+4. Put the new key on each device. The key line is on each [platform page](../../install/device/index.md). For many devices at
+   once, see [Ansible](../../automate/ansible.md). [`port49 keys show --policy FILE --inventory FILE DEVICE`](../../reference/commands.md#port49-keys-show)
+   says which key set a device is admitted under, by which rule, and which version to provision. It never prints the secret.
+   With NetBox or Nautobot you have no inventory file: make one with
+   [`port49 inventory export`](../../install/devices/netbox-nautobot.md#moving-from-a-file) (step 2 of that section).
 5. Watch the old version empty out, then remove it: [Retire the old device key](device-key-retire.md).
 
 ## Never edit a key file in place

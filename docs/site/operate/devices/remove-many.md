@@ -70,7 +70,7 @@ log in to it through port49. port49 says so, once for the change:
 ! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
 ```
 
-The line is in [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff), in the log of port49-inventory and of port49d, and in the answer of
+The line is in [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff), in the [log](../../fix/index.md#read-the-log) of port49-inventory and of port49d, and in the answer of
 [`port49 inventory sync`](../../reference/commands.md#port49-inventory-sync) (`no_access` in `--json`). With many devices it counts them and names the first ten.
 
 A few devices are published. Many are refused, as a removal is: such a device counts toward [`max_removed_percent`](../../reference/config/port49-inventory.md#safety-max_removed_percent), on the

@@ -13,16 +13,17 @@ Use this page when one person or one device cannot log in and the rest can. You 
 
 1. Have the person run [`port49 explain --device <device>`](../reference/commands.md#port49-explain). Look for the grant it names, or the reason none
    applies.
-2. Find the attempt in the decision log, by `device.nas`, or by source address for an `unvalidated` record.
-   Look at its [reason](../reference/reason-codes.md).
+2. [Find the attempt in the decision log](#find-the-attempt), by `device.nas`, or by source address for an `unvalidated`
+   record. Look at its [reason](../reference/reason-codes.md).
 
 **Cause and fix:**
 
 | The record says | Cause | Fix |
 |---|---|---|
-| `no_grants_matched` | No grant of theirs selects this device. | Fix the grant or the device's inventory entry. |
+| `no_grants_matched` | No grant of theirs selects this device. | Fix the grant ([change the policy](../operate/policy/change.md)) or the device's inventory entry ([change a device](../operate/devices/change.md)). |
+| `token_not_found`, with `auth.credential_unrecognized: true` | What the person typed is not a port49 token. They typed a directory password or a local account's password. | They log in with [`port49 ssh <device>`](../reference/commands.md#port49-ssh), which supplies the token ([connect to a device](../use/connect.md)). |
 | `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../how-it-works/tokens-receipts-contexts.md)). | The person [mints](../start/words-we-use.md) a new one with [`port49 token`](../reference/commands.md#port49-token). |
-| `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Give the device the current key ([`port49 keys show`](../reference/commands.md#port49-keys-show)). |
+| `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Find the current key with [`port49 keys show`](../reference/commands.md#port49-keys-show), which you run in your policy repository, then [put it on the device](../operate/keys/device-key.md). |
 | `unvalidated`, `diagnosis: unadmitted_source` | The source address is not in the inventory. `unvalidated.source` names it. A device whose address changed looks like this. | Fix the device's address in the inventory. |
 | `unvalidated`, `diagnosis: transport_mismatch` | The device reached the listener for the other transport (TCP or TLS). | Point the device at the right port. |
 | `unvalidated`, `diagnosis: device_quarantined` or `admission_refused` | port49d is refusing this device on purpose. | See the diagnosis in [reason codes](../reference/reason-codes.md). |
@@ -32,6 +33,13 @@ Use this page when one person or one device cannot log in and the rest can. You 
 - Restart port49d or the broker. It does not cure a fault confined to one device.
 - Widen the policy to "see if it works".
 
+
+## Find the attempt in the decision log {#find-the-attempt}
+
+Use the address of the device as port49 saw it, or the person's name. A login is in port49d's log, and a token in the
+broker's.
+
+--8<-- "docs/site/_snippets/read-the-log.md"
 
 ## A session ended early {#my-session-ended-early}
 
@@ -88,8 +96,15 @@ the person is refused `credential_revoked` at every mint while it stands.
 
 **Check:**
 
-1. `ls -l $(command -v port49)`: look for mode `-rwxr-xr-x` and no setgid bit.
-2. `getcap $(command -v port49)`: look for no output.
+Run these on the person's computer:
+
+```sh title="On your workstation"
+ls -l $(command -v port49)
+getcap $(command -v port49)
+```
+
+1. `ls -l`: look for mode `-rwxr-xr-x` and no setgid bit.
+2. `getcap`: look for no output.
 
 **Cause and fix:** `ssh` could not run `port49` as its password helper, because the binary is setgid or has
 file capabilities. Reinstall it with mode `0755`, owned by root: [Install the client](../use/install-client.md).

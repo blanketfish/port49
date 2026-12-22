@@ -60,17 +60,27 @@ var upgradeSteps = []struct {
 	heading *regexp.Regexp
 	needs   []need
 }{
+	{"getting the release (a tag, never a branch)", regexp.MustCompile(`(?i)^(?:check out|download)\b`), []need{
+		{what: "that it is a release, never a branch", anyOf: []string{"never a branch", "Never install a build from a branch"}},
+	}},
+	{"a snapshot", regexp.MustCompile(`(?i)^take a snapshot\b`), []need{
+		{what: "the backups page", link: "/install/backups-and-monitoring/"},
+	}},
+	{"the roles", regexp.MustCompile(`\broles\b.* when the release notes say so$`), []need{
+		{what: "the command that prints the roles", anyOf: []string{"port49d store-roles"}},
+		{what: "that the roles come before the upgrade", anyOf: []string{"a new port49d can refuse to start for a grant the old roles lack"}},
+	}},
 	{"the upgrade itself", regexp.MustCompile(`^(?:Upgrade|Rebuild)\b`), []need{
 		{what: "how the new config is checked", anyOf: []string{"check-config"}},
 		{what: "the command that shows the new version", anyOf: []string{"port49d --version"}},
 		{what: "that port49-inventory is upgraded too, and how to see its version", anyOf: []string{"port49-inventory --version"}},
 	}},
-	{"the roles", regexp.MustCompile(`\broles\b.* when the release notes say so$`), []need{
-		{what: "the command that prints the roles", anyOf: []string{"port49d store-roles"}},
+	{"how to go back", regexp.MustCompile(`(?i)^go back\b`), []need{
+		{what: "that going back is untested", anyOf: []string{"We haven't tested going back"}},
 	}},
 	{"two groups of servers", regexp.MustCompile(`(?i)\bgroups? of servers\b`), []need{
 		{what: "to upgrade one group and check it before the other",
-			anyOf: []string{"check it, then the other", "check it as in step 1, then stop the old one"}},
+			anyOf: []string{"check it, then the other", "check it as in the upgrade step, then stop the old one"}},
 	}},
 }
 

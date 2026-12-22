@@ -176,7 +176,7 @@ nav:
       - Servers:
           - Check that everything is healthy: operate/servers/check-health.md
           - Upgrade:
-              - Which version works with which: operate/servers/upgrade/index.md
+              - Versions: operate/servers/upgrade/index.md
               - systemd: operate/servers/upgrade/systemd.md
               - Containers: operate/servers/upgrade/containers.md
               - Helm: operate/servers/upgrade/helm.md

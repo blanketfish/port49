@@ -24,9 +24,11 @@ find what port49 does by itself, and what you do. If etcd is full, go straight t
 Use this when etcd is full (alarm `NOSPACE`) and port49d has closed its listeners. You will end with etcd
 taking writes again, and port49d opening by itself about a minute later. Do not restart port49d.
 
-Run this on an etcd member, as etcd's root, with `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379` and
+**On systemd,** run this on an etcd member, as etcd's root, with `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379` and
 `ETCDCTL_CACERT`, `ETCDCTL_CERT` and `ETCDCTL_KEY` set to root's identity (the same flags as in
-[backup and restore](../operate/servers/restore.md)). It works on etcd 3.5 and 3.6, for one member or several.
+[backup and restore](../operate/servers/restore.md)). **On containers or Helm,** first open a shell that has root's
+identity: [how](#make-room-containers-helm), then run the same lines in it. The lines work on etcd 3.5 and 3.6, for one
+member or several.
 
 ```sh title="On an etcd server"
 etcdctl alarm list                          # NOSPACE is the one to fix; for CORRUPT, stop and see below
@@ -41,7 +43,7 @@ etcdctl alarm disarm                        # last, and only when the size is do
   alarm again at the next write.
 - **Expect a wait.** A member that defragments answers nothing until it is done. The members go one after the
   other, so with three members the other two keep answering. port49d is already closed, so nothing is lost.
-  On a full 2 GB etcd the defrag alone took 44 seconds. The long `--command-timeout` is there for that: let it
+  On our test machine, with a full 2 GB etcd, the defrag alone took 44 seconds. The long `--command-timeout` is there for that: let it
   finish.
 - **If a member's advertised address is not reachable** from where you run this, run
   `ETCDCTL_ENDPOINTS=https://<that member>:2379 etcdctl --command-timeout=10m defrag` on that member instead
@@ -49,9 +51,65 @@ etcdctl alarm disarm                        # last, and only when the size is do
 - **If DB SIZE is still near the quota,** run the `defrag` line once more, then check again. A compact without
   `--physical` returns before the old data is gone, and a defrag right after it frees nothing.
 - **If DB SIZE stays near the quota after that,** live data fills it and compacting frees nothing. On etcd 3.6
-  the table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` on
-  every member and restart it one at a time, then run `etcdctl alarm disarm`. See also
+  the table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` in etcd's own
+  configuration on every member (the systemd examples set `quota-backend-bytes` in `etcd-N.yaml`; the Compose and Helm examples set `ETCD_QUOTA_BACKEND_BYTES` in etcd's environment) and
+  restart them one at a time, then run `etcdctl alarm disarm`. See also
   [if you run your own etcd](../operate/servers/etcd.md#your-own-etcd).
+
+### Open an etcdctl as root on containers or Helm {#make-room-containers-helm}
+
+Run the lines above inside the shell these open. On containers we tested them on a small etcd, filled to the alarm, without port49d and the broker running. **We haven't tested the Helm steps.** They come from the shipped files.
+
+=== "systemd"
+
+    Nothing to open. On an etcd server, set the four `ETCDCTL_` variables above to root's identity and run the lines.
+
+=== "Containers"
+
+    The stack's etcd containers have no root certificate. The `etcd-init` service does: it mounts root's identity. Open a shell
+    in it, with the settings its script uses:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose run --rm --no-deps \
+      -e ETCDCTL_ENDPOINTS=https://etcd-1:2379,https://etcd-2:2379,https://etcd-3:2379 \
+      -e ETCDCTL_CACERT=/etcd-root/ca.pem -e ETCDCTL_CERT=/etcd-root/root.pem -e ETCDCTL_KEY=/etcd-root/root-key.pem \
+      --entrypoint sh etcd-init
+    ```
+
+=== "Helm"
+
+    This is for the example etcd of the chart (namespace `port49-etcd`, Secret `port49-etcd-root`). The etcd image has no
+    shell, so this pod installs etcdctl from the Alpine mirror and needs egress to it. Your own etcd: use your own way to
+    get root's identity.
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49-etcd apply -f - <<'EOF'
+    apiVersion: v1
+    kind: Pod
+    metadata: {name: etcd-root-shell}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: shell
+          image: alpine:3.22
+          command: [sh, -c, "apk add --no-cache etcd-ctl >/dev/null && sleep 3600"]
+          env:
+            - {name: ETCDCTL_ENDPOINTS, value: "https://etcd-0.etcd.port49-etcd.svc:2379,https://etcd-1.etcd.port49-etcd.svc:2379,https://etcd-2.etcd.port49-etcd.svc:2379"}
+            - {name: ETCDCTL_CACERT, value: /etcd-root/ca.crt}
+            - {name: ETCDCTL_CERT, value: /etcd-root/tls.crt}
+            - {name: ETCDCTL_KEY, value: /etcd-root/tls.key}
+          volumeMounts:
+            - {name: etcd-root, mountPath: /etcd-root, readOnly: true}
+      volumes:
+        - name: etcd-root
+          secret: {secretName: port49-etcd-root, defaultMode: 0400}
+    EOF
+    kubectl -n port49-etcd wait --for=condition=Ready pod/etcd-root-shell --timeout=2m
+    kubectl -n port49-etcd exec -it etcd-root-shell -- sh
+    ```
+
+    When you are done, delete the pod: `kubectl -n port49-etcd delete pod etcd-root-shell`.
 
 ## etcd reports corruption {#etcd-corrupt}
 
@@ -162,13 +220,15 @@ is no, port49d closes every listener, as it does for a store that is down.
 |---|---|---|
 | etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
 | etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
-| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants [`port49d store-roles`](../reference/commands.md#port49d-store-roles) prints. |
-| Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
+| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about a minute. | Run the etcdctl line port49d prints, or give the role the grants [`port49d store-roles`](../reference/commands.md#port49d-store-roles) prints. |
+| Writes hang while reads answer | After 5 questions in a row got no answer: about a minute. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
 What you see:
 
-- port49d says the cause on stderr. [`port49d healthcheck --ready`](../reference/commands.md#port49d-healthcheck) fails with the same sentence, and
-  `port49_store_writable` is 0.
+- port49d says the cause on stderr, which is in [its log](index.md#read-the-log).
+  [`port49d healthcheck --ready`](../reference/commands.md#port49d-healthcheck) fails with the same sentence, and
+  `port49_store_writable` is 0. Run it where port49d runs: on the port49d server, in the Compose folder with
+  `docker compose exec port49d port49d healthcheck --ready`, or with `kubectl -n port49 exec port49-port49d-0 -- port49d healthcheck --ready`.
 - The alert [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages.
 - For a role or for hanging writes, the first line names the time the listeners will close.
 - The broker says it too, once, on its stderr (`port49-broker: store: etcd, the session store, is full ...`),
@@ -178,7 +238,7 @@ What you see:
 What to expect:
 
 - **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds.
-  For a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is
+  For a role that may not write, or for writes that hang, closing takes about a minute. If break-glass is
   still refused after a minute, stop every port49d the device uses.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about a minute after etcd takes writes again. You do not restart it.
@@ -190,7 +250,8 @@ What to expect:
   once, so the request can end in a dropped connection. A command that needs no write is still answered until
   port49d closes.
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
-  NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny.
+  On NX-OS and EOS, commands in open sessions run without port49 being asked, so port49's policy doesn't stop anyone there
+  (measured with a permitted command).
   It is the same when the store is down. Once port49d opens again, a session on IOS XE goes on without a new
   login.
 - **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
@@ -241,7 +302,7 @@ This table comes from port49d's code, not from a test.
     - A full etcd, the 10-second and 56-second timings, and commands answered until port49d closes:
       [L104](../reference/lab-register.md#l104).
     - IOS XR refuses break-glass over SSH while port49d reports a problem: [L93](../reference/lab-register.md#l93).
-    - NX-OS and EOS decide commands locally when port49 is gone: [L41](../reference/lab-register.md#l41).
+    - NX-OS and EOS run commands in open sessions without asking port49, measured with a permitted command: [L41](../reference/lab-register.md#l41).
     - The three-region runs, where a region that could not reach the directory permitted an open session's
       command, are in
       [L74](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L74-regions.md) and

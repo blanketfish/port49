@@ -33,6 +33,33 @@ Run this wherever you have the policy, the inventory and the logs. Pass every po
 the rotation began. A log left out can hide a device that is still on the old version. The command stops at a compressed
 file, so unpack those first.
 
+With NetBox or Nautobot you have no inventory file: make one with
+[`port49 inventory export`](../../install/devices/netbox-nautobot.md#moving-from-a-file). To get each port49d's log as a file,
+keep only its decision records:
+
+=== "systemd"
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -o cat | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+    ```
+
+=== "Containers"
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose logs --no-log-prefix port49d | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+    ```
+
+=== "Helm"
+
+    Do this for every port49d pod (`port49-port49d-0`, `-1`, ...).
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 logs port49-port49d-0 | jq -R -c 'fromjson? | select(has("event"))' > port49d-0.log
+    ```
+
+An earlier log, from before a restart or a pod's replacement, is in your log system, not on the host. Pass it too. Copy
+the files to where you run the report.
+
 Command reference: [`port49 keys status`](../../reference/commands.md#port49-keys-status).
 
 ```sh title="In your policy repository"

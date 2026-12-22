@@ -767,9 +767,7 @@ port49_store_health_failures >= 5
 
 etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts.
 
-`port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: make room, then disarm (https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints.
-
-Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
+There are four causes: etcd is full, etcd reports corruption, port49d's etcd role may not write or may not read what every login reads, or writes hang while reads answer. port49d's log says which one it is. The steps for each are at <https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-takes-no-writes>. port49d opens its listeners again by itself, so a restart does not help.
 
 ```promql title="expr in port49.rules.yaml"
 port49_store_writable == 0

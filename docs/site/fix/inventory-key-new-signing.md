@@ -23,6 +23,8 @@ The service signs with the new key only after a sync that works. So if NetBox or
 
         If `signing-3` exists too, count on in the same way: the old key is the one with the highest number.
 
+        Command reference: [`port49d key inventory`](../reference/commands.md#port49d-key-inventory).
+
         ```sh title="On the inventory sync server"
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
         sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing-2
@@ -66,7 +68,8 @@ The service signs with the new key only after a sync that works. So if NetBox or
         verify_key_files: [/etc/port49/inventory-signing.pub]
         ```
 
-        The second line is the old public key, so that the service can open what it saved. Then restart it:
+        The second line is the old public key, so that the service can open what it saved. Then restart it
+        ([`port49-inventory check-config`](../reference/commands.md#port49-inventory-check-config)):
 
         ```sh title="On the inventory sync server"
         sudo -u port49-inventory port49-inventory check-config
@@ -175,7 +178,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-        If a pod doesn't get ready, the other one goes on with logins. Its log says why.
+        If a pod doesn't get ready, the other one goes on with logins. Its [log](index.md#read-the-log) says why.
 
     5. Put the new key in the place of the old one, and save it as in [First sync, step 4](../install/devices/netbox-nautobot.md#4-start-it). The old public key
        stays in the directory, in case the service's volume [comes back from a backup](inventory-key-put-back.md#service-does-not-start):

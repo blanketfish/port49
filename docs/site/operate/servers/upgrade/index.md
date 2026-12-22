@@ -33,7 +33,7 @@ your binary says `port49d 0.1.0`, read `/0.1/`.
 
 A release has one version. The `port49-server` and `port49` packages, the archives, the container image,
 the Helm chart and app versions, the Python package and the Ansible collection all carry it, and a check
-refuses the release if they differ. A client and a server with the same number are from the same release.
+refuses the release if they differ. A client and a server with the same number are from the same release. We haven't tested a client and a server of different releases, so upgrade the `port49` on your workstations to the version your servers run.
 
 ## Read the version of a binary
 

@@ -20,13 +20,15 @@ Use the first one your platform allows.
 
 1. **Use the console, where you turned the console lines on (IOS XE, IOS XR or EOS).** Break-glass works there
    while port49d runs, and no other device loses anything
-   ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As
+   (the console sections of the [IOS XE](../reference/platforms/cisco-ios-xe.md#the-console),
+   [IOS XR](../reference/platforms/cisco-ios-xr.md#console-lines) and [EOS](../reference/platforms/arista-eos.md#turn-on-the-console-lines) pages). As
    shipped, the lines are off: the IOS XE, IOS XR and NX-OS consoles refuse break-glass while port49d answers,
    and the EOS console can't log in at all. We measured the XR lines on XRd only, not on a hardware router.
 2. **Take the device out of the inventory** on every port49d it uses. This costs only that device. We measured it
    on IOS XE, EOS, NX-OS and IOS XR. We haven't tested it on Junos or SR Linux.
-    - If the inventory comes from NetBox or Nautobot, change it there, or the next sync puts the device back.
-    - Wait for `inventory reloaded` in each port49d's log, then a minute (two over TLS). In the lab we waited a
+    - How: [Remove a device](../operate/devices/change.md#remove-a-device). If the inventory comes from NetBox or
+      Nautobot, change it there, or the next sync puts the device back.
+    - Wait for `inventory reloaded` in each port49d's [log](index.md#read-the-log), then a minute (two over TLS). In the lab we waited a
       minute after restarting port49d with the device removed. We did not test a running port49d that reloads the
       list, and the devices' own waiting times are not measured.
     - A reload that removes more than 10% of the devices is refused, and so is the sync that comes before it.
@@ -37,7 +39,29 @@ Use the first one your platform allows.
     - If `inventory reloaded` has appeared and break-glass is still refused, restart port49d on those servers,
       one at a time. It already has the new list, so the restart changes nothing about it. It takes a few
       seconds, until [the check](index.md#check-port49d) says `serving`. While it restarts, a device that has only
-      that one server uses its local login.
+      that one server uses its local login. Restart it like this:
+
+        === "systemd"
+
+            ```sh title="On the port49d server"
+            sudo systemctl restart port49d
+            ```
+
+        === "Containers"
+
+            ```sh title="On the port49d server, in the Compose folder"
+            docker compose restart port49d
+            ```
+
+        === "Helm"
+
+            ```sh title="Where you run kubectl and helm"
+            kubectl -n port49 rollout restart statefulset/port49-port49d
+            kubectl -n port49 rollout status statefulset/port49-port49d
+            ```
+
+            With another release name, replace `port49-` at the start of each name.
+
     - **If port49d's log says the refused file "is NOT what is serving", do not restart it.** A restart loads that
       inventory without the 10% check, and it can take most of the fleet out of service. Fix or revert the
       inventory file first.
@@ -45,6 +69,15 @@ Use the first one your platform allows.
 3. **Stop every port49d in that device's server list**, then log in with break-glass. Run this on each port49d
    server (systemd, containers), or in every cluster the device uses (Helm). On Junos and SR Linux this is the
    only way we tested.
+
+    !!! warning "What this step costs"
+        This step reaches every device that uses those port49d, not only the one you want. While they are stopped,
+        people with a valid token cannot log in on any of those devices.
+
+        On IOS XE, a command typed in a session that is already open is refused (`% Authorization failed.`) while
+        port49d is down. On EOS and NX-OS, commands in open sessions run without port49 being asked, so port49's
+        policy doesn't stop anyone there until port49d is back. (We tested a permitted command, not a denied one.)
+        Step 2 costs only that device. Don't stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
     === "systemd"
 
@@ -62,19 +95,21 @@ Use the first one your platform allows.
 
     === "Helm"
 
-        `<release>` is your Helm release name and `port49` the namespace of the chart. Do this in every cluster
-        the device's server list uses.
+        The commands use the release `port49` in the namespace `port49`. With another release name, replace `port49-` at
+        the start of each name. Do this in every cluster the device's server list uses.
 
-        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. The
-        commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
-        (the part on a GitOps controller). We haven't tested them here.
+        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. Where you run
+        kubectl and helm, run `argocd app set <app> --sync-policy none` or `flux suspend helmrelease <name> -n <namespace>`.
+        Note the Argo CD sync policy first (`argocd app get <app> -o json`), because you put it back at the end. We haven't
+        tested these commands. The [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
+        say what to do for a parent Application or an ApplicationSet.
 
         Then write down how many replicas run, so that you can put them back, and stop them:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 get statefulset/<release>-port49d -o jsonpath='{.spec.replicas}{"\n"}'
-        kubectl -n port49 scale statefulset/<release>-port49d --replicas=0
-        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=<release>,app.kubernetes.io/component=port49d --timeout=3m
+        kubectl -n port49 get statefulset/port49-port49d -o jsonpath='{.spec.replicas}{"\n"}'
+        kubectl -n port49 scale statefulset/port49-port49d --replicas=0
+        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=port49,app.kubernetes.io/component=port49d --timeout=3m
         ```
 
         port49d still answers for about 15 seconds after the scale and refuses break-glass meanwhile: log in only
@@ -83,8 +118,8 @@ Use the first one your platform allows.
         To start them again, with the number you wrote down in place of `<replicas>`:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 scale statefulset/<release>-port49d --replicas=<replicas>
-        kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m
+        kubectl -n port49 scale statefulset/port49-port49d --replicas=<replicas>
+        kubectl -n port49 rollout status statefulset/port49-port49d --timeout=10m
         ```
 
         If your load balancer gives the device no answer instead of refusing the connection, the device waits:
@@ -93,17 +128,9 @@ Use the first one your platform allows.
 When you are done, put things back:
 
 - Start port49d again: `sudo systemctl start port49d`, `docker compose start port49d`, or the second block of
-  the Helm tab. Then turn the GitOps sync on again, as step 11 of the Velero steps says.
+  the Helm tab. Then turn the GitOps sync on again: `argocd app patch <app> --type merge -p '{"spec":{"syncPolicy":{"automated":<noted JSON>}}}'`
+  with the policy you noted, or `flux resume helmrelease <name> -n <namespace>`.
 - Or put the device back in the inventory, and lower the 10% limit again if you raised it.
-
-!!! warning "What step 3 costs"
-    Step 3 reaches every device that uses those port49d, not only the one you want. While they are stopped,
-    people with a valid token cannot log in on any of those devices.
-
-    On IOS XE, a command typed in a session that is already open is refused (`% Authorization failed.`) while
-    port49d is down. On EOS and NX-OS, commands in open sessions run without port49 being asked, so port49's
-    policy doesn't stop anyone there until port49d is back. (We tested a permitted command, not a denied one.)
-    Step 2 costs only that device. Don't stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
 ## What each platform does
 
@@ -124,10 +151,10 @@ Notes:
 
 - **NX-OS and EOS while port49d's store is failing:** NX-OS lets you log in over SSH and refuses every command.
   EOS lets you in, then throws you out.
-- **Junos** with `authentication-order tacplus password` accepts the local password after port49d says no.
+- **Junos** with `authentication-order tacplus password` accepts the local password after port49d says no. The file as shipped doesn't do that, and must not: with `tacplus` alone, a refusal is final.
 - **With the console lines on,** any local account's password works there. port49 is not asked, so it decides and records nothing,
   though the device's own accounting may still log the session
-  ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)).
+  (see [IOS XE](../reference/platforms/cisco-ios-xe.md#the-console), [IOS XR](../reference/platforms/cisco-ios-xr.md#console-lines) and [EOS](../reference/platforms/arista-eos.md#turn-on-the-console-lines)).
 
 !!! warning "IOS XR accepts any local password during its window"
     While IOS XR answers locally after failures, it accepts the password of any local account, including one
@@ -166,8 +193,8 @@ before the refusal:
 ### Just after port49d came back {#just-came-back}
 
 For a while the device refuses token logins before it asks port49d again. Break-glass works meanwhile.
-IOS XE: about 17 to 39 seconds over TCP, and 57 to 67 seconds over TLS (measured once). IOS XR: about 26 seconds
-in the silent-server test. EOS: a token login got in after about 6 seconds, NX-OS after about 8.
+IOS XE: about 17 to 39 seconds over TCP, and 57 to 67 seconds over TLS (measured once). IOS XR: 24 to 51 seconds
+after a stop ([L88](../reference/lab-register.md#l88)), about 26 seconds after a silent server ([L103](../reference/lab-register.md#l103)). EOS: a token login got in after about 6 seconds, NX-OS after about 8.
 
 ??? info "How we tested this"
     - Helm: in our kind test (a NodePort service with `externalTrafficPolicy: Local`) the device's connection was

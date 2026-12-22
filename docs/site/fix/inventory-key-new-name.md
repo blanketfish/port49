@@ -32,7 +32,9 @@ that the stolen certificate doesn't have, it no longer fits. This works while Ne
         curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_persist_failed'
         ```
 
-    4. In `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, put the new name into [`inventory.service.url`](../reference/config/port49d.md#inventory-service-url). Then, on one host after the other:
+    4. In `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, put the new name into [`inventory.service.url`](../reference/config/port49d.md#inventory-service-url). Then, on one host after the other ([`port49d check-config`](../reference/commands.md#port49d-check-config),
+       [`port49-broker check-config`](../reference/commands.md#port49-broker-check-config), [`port49d healthcheck`](../reference/commands.md#port49d-healthcheck),
+       [`port49-broker healthcheck`](../reference/commands.md#port49-broker-healthcheck)):
 
         ```sh title="On the port49d and broker servers"
         sudo -u port49d port49d check-config

@@ -5,7 +5,7 @@ description: Why a device is not served, and what to do about devices that are l
 
 # Devices port49 leaves out
 
-Use this page when a device you expect isn't served, or the log says devices are left out or share a name. At the end you
+Use this page when a device you expect isn't served, or port49-inventory's [log](index.md#read-the-log) says devices are left out or share a name. At the end you
 know which devices need a fix and which you can ignore.
 
 ## Devices port49 can't serve {#left-out-devices}

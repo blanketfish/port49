@@ -17,7 +17,7 @@ the two checks below.
 | A login was refused `store_unavailable` | [A login was refused store_unavailable](store-unavailable.md) |
 | [`port49 revoke`](../reference/commands.md#port49-revoke), `port49 directory` or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
 | port49-inventory's key or certificate is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
-| A sync from NetBox or Nautobot fails | [When a sync fails](sync-fails.md#when-a-sync-fails) |
+| A sync from NetBox or Nautobot fails, or says devices are held | [When a sync fails](sync-fails.md#when-a-sync-fails) |
 | An alert fired | [An alert fired](alerts.md) |
 | A line in port49's log you do not recognise | [Log lines](log-lines.md) |
 | A process will not start | [systemd](wont-start-systemd.md), [containers](wont-start-containers.md) or [Helm](wont-start-helm.md) |
@@ -25,38 +25,13 @@ the two checks below.
 
 ## Check port49d {#check-port49d}
 
-Run this first. It asks port49d whether it is serving. The metrics port listens on `127.0.0.1` by default on
-systemd and containers, so run it on the port49d server.
+--8<-- "docs/site/_snippets/check-port49d.md"
 
-=== "systemd"
+## Read port49's log {#read-the-log}
 
-    ```sh title="On the port49d server"
-    curl 127.0.0.1:9049/readyz
-    ```
+Most pages here say "the log says". This is where to read it, and how to find one device or one person in it.
 
-=== "Containers"
-
-    Run this on the Docker host. The stack publishes the port on `127.0.0.1` only.
-
-    ```sh title="On the port49d server"
-    curl 127.0.0.1:9049/readyz
-    ```
-
-=== "Helm"
-
-    ```sh title="Where you run kubectl and helm"
-    kubectl get --raw "/api/v1/namespaces/port49/pods/<release>-port49d-0:9049/proxy/readyz"
-    ```
-
-What the answer means:
-
-| You see | What it means |
-|---|---|
-| `serving` | port49d runs and answers devices. |
-| `waiting for the store` | port49d's store is failing. It has closed its TACACS+ listener, and devices use their local login. [etcd is down, full or damaged](etcd.md) |
-| etcd `is full`, `reports corruption`, `refuses port49d's writes` or `does not finish port49d's writes` | etcd answers reads and takes no writes. port49d has closed its listener. [etcd is down, full or damaged](etcd.md) |
-| `starting` or `draining` | port49d is starting, or shutting down. Wait a few seconds. |
-| No answer | port49d is not running, or you asked from the wrong machine. [Nobody can log in](nobody-can-log-in.md) |
+--8<-- "docs/site/_snippets/read-the-log.md"
 
 ## Ask each store
 

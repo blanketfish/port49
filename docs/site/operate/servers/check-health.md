@@ -36,9 +36,11 @@ process.
 === "Helm"
 
     ```sh title="Where you run kubectl and helm"
-    kubectl get --raw "/api/v1/namespaces/port49/pods/<release>-port49d-0:9049/proxy/readyz"
-    kubectl get --raw "/api/v1/namespaces/port49/pods/<release>-broker-0:9050/proxy/readyz"
+    kubectl get --raw "/api/v1/namespaces/port49/pods/port49-port49d-0:9049/proxy/readyz"
+    kubectl get --raw "/api/v1/namespaces/port49/pods/port49-broker-0:9050/proxy/readyz"
     ```
+
+    With another release name, replace `port49-` at the start of each pod name.
 
 The broker's `/readyz` stays `200` through a store outage. Use step 2 to see its stores.
 

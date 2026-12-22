@@ -305,13 +305,45 @@ installs, and `.goreleaser.yaml` lists where each goes. Development work uses `m
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades port49 on systemd, one host at a time. At the end every host runs the new version. A device that lists a second `port49d` uses it while the first restarts.
+This page upgrades port49 on systemd, one host at a time. At the end every host runs the new version. A device that lists a second `port49d` uses it while the first restarts. With one port49d host, **no login is answered on it while it restarts. Have break-glass ready** (the device's local account).
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
 [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
-## 1. Upgrade the package on one host
+## 1. Download the release
+
+Download the `.deb` or `.rpm` of the release in the release notes, `v<version>`, to each host. Never install a build from a
+branch. Keep the old package file: it is how you go back.
+
+## 2. Take a snapshot
+
+Take a snapshot of etcd before the roles or the services change, as in
+[Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Run this on an etcd server:
+
+```sh title="On an etcd server"
+sudo systemctl start port49-etcd-snapshot.service
+```
+
+Copy `/etc/port49` aside on each port49d and broker server too. It holds the device keys and the etcd client keys, so the
+copy goes where only root can read it, with the owners and modes kept:
+
+```sh title="On the port49d and broker servers"
+sudo cp -a /etc/port49 /root/port49-etc-before-<version>
+```
+
+Delete the copy once the new version runs: `sudo rm -r /root/port49-etc-before-<version>`.
+
+## 3. Re-apply the roles when the release notes say so
+
+Do this before the restart in the next step: a new port49d can refuse to start for a grant the old roles lack. Install the
+package first (the first command of the next step restarts nothing), so that you print the roles with the new `port49d`.
+Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
+roles for you. It refuses to start for some missing grants and names `port49d store-roles` in the line, for
+example `the daemon's role cannot read meta/witness`. It does not check every grant, so do not wait for a
+refusal.
+
+## 4. Upgrade the package on one host
 
 On the port49d and broker server you are upgrading:
 
@@ -350,18 +382,29 @@ port49-inventory healthcheck --ready
 The check ends `the offline checks pass`, the version is the new one, and the healthcheck exits 0. Logins go
 on while the service restarts: port49d and the broker keep the devices they have.
 
-## 2. Re-apply the roles when the release notes say so
+## 5. Go back if the new version won't start
 
-Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
-roles for you. It refuses to start for some missing grants and names `port49d store-roles` in the line, for
-example `the daemon's role cannot read meta/witness`. It does not check every grant, so do not wait for a
-refusal.
+Install the old package again, put the copy of `/etc/port49` back, check the old programs against it, then restart. A new
+config or policy can name keys the old port49d refuses, so the copy matters. In the copy's folder name, `<version>` is the
+version you were upgrading to. If the notes say the sealing key changed, follow their way back, not this one. We haven't
+tested going back.
 
-## 3. Replace one group of servers at a time
+The `/.` after the copy's name matters: without it, `cp` puts the copy inside `/etc/port49`, exits 0 and changes nothing.
+Files the new version added stay in place.
+
+```sh title="On the port49d and broker servers"
+sudo apt install ./port49-server_<old-version>_amd64.deb      # or the .rpm
+sudo cp -a /root/port49-etc-before-<version>/. /etc/port49/
+sudo -u port49d port49d check-config
+sudo -u port49-broker port49-broker check-config
+sudo systemctl restart port49d port49-broker
+```
+
+## 6. Replace one group of servers at a time
 
 Two groups that upgrade independently are two hosts, each with its own `listen`, `metrics_listen` and spool
 directory. A second unit beside the first on one host needs its own three. Start the new group beside the
-old, check it as in step 1, then stop the old one. Upgrade one host at a time within a group.
+old, check it as in the upgrade step, then stop the old one. Upgrade one host at a time within a group.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
