@@ -25,8 +25,8 @@ func deadRepoLinkPaths(text string, exist func(string) bool) []string {
 }
 
 func TestTheRepoLinkFinderFindsADeadPath(t *testing.T) {
-	text := "see [a](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-nope.md) and " +
-		"[b](https://github.com/blanketfish/port49/tree/main/deploy)."
+	text := "see [a](https://github.com/blanketfish/" + "port49/blob/main/tests/lab/results/L4-nope.md) and " +
+		"[b](https://github.com/blanketfish/" + "port49/tree/main/deploy)."
 	exist := func(p string) bool { return p == "deploy" }
 	got := deadRepoLinkPaths(text, exist)
 	if len(got) != 1 || got[0] != "tests/lab/results/L4-nope.md" {
