@@ -83,7 +83,7 @@ the grant alone. The error reads:
 grants[1] (subject netops, scope eos_unpatched): scope "eos_unpatched" is on_missing: include and a grant lets
 a login reach a device even when its roles only deny, so a device the inventory cannot describe would get a
 session from this grant; put the grant on a separate scope with the same match and on_missing: exclude, and
-put a mitigation's deny in the include scope's attached_roles (spec §5.5)
+put a mitigation's deny in the include scope's attached_roles
 ```
 
 The fix is two scopes with the same match. The deny goes on the include scope and the grant on the exclude one:
@@ -133,7 +133,7 @@ It defaults to true for a scope that delivers a deny, so the log says when a dev
 
 ```text title="You should see"
 report: deny_scope_unlogged: scope "eos_unpatched" delivers a deny and says security_log: false: an edit of
-os_version or platform that lifts the deny leaves no record (spec §5.5)
+os_version or platform that lifts the deny leaves no record
 ```
 
 The report does not fail the run. Remove the line, or write `true`, unless you want the silence.

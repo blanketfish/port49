@@ -240,7 +240,7 @@ deny no_rule_matched
   command     configure terminal
   rule        no permit matches
   permitted by none
-note: arista_eos does not declare config_commands: whether a command typed in configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command the device may apply it whatever this answer says (spec §9, §12)
+note: arista_eos does not declare config_commands: whether a command typed in configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command the device may apply it whatever this answer says
 ```
 
 It prints one reason from the [reason codes](../reference/reason-codes.md) and, for a denial, names the role that would
