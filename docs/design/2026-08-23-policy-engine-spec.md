@@ -8690,7 +8690,7 @@ review (the owner may override them).*
     - **Grants checked without closing.** After each accepted scheduled probe port49d reads one
       absent key in each of `ip/`, `is/`, `ic/` and `b/`, in a read-only transaction. A refused
       read there fails only some requests: a repeated login with the same token of one kind, or
-      commands on a policy the replica has not loaded (measured: issue #236's design). port49d
+      commands on a policy the replica has not loaded (measured, and kept measured by `TestEachRefusedReadBreaksWhatTheDesignSays` in `internal/port49d/grants_e2e_test.go`). port49d
       says the grant once, again every 10 minutes while it lasts, and counts it in
       `port49_store_grants_missing`; it does not close its listeners and `/readyz` stays 200. The
       start check still refuses such a role.

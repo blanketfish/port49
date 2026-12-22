@@ -2,6 +2,7 @@ package port49d
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -122,8 +123,8 @@ func TestARefusalNoProbeCouldNameIsSaidGenerically(t *testing.T) {
 			x := watchWrites(t, errRole)
 			x.w.refused = n.refused
 			x.tick()
-			if got := x.out.String(); !strings.Contains(got, "etcd refuses port49d's role a key every token login reads or writes "+
-				"in the session store, so token logins fail. If the next 4 probes fail too") ||
+			if got := x.out.String(); !strings.Contains(got, "port49d's role in etcd may not read or write a key that every token login needs, "+
+				"so token logins fail. If the next 4 probes fail too") ||
 				!strings.Contains(got, "Give its role the grants 'port49d store-roles' prints.") {
 				t.Fatalf("the line is %q, want the generic words", got)
 			}
@@ -298,5 +299,68 @@ func TestTheGrantCheckRunsOnlyAfterAnAcceptedScheduledProbe(t *testing.T) {
 	}
 	if e.count() != 0 {
 		t.Fatalf("the check ran %d times while the listeners were closed", e.count())
+	}
+}
+
+// Neither a refused put nor a refused read of the same key says the other.
+func TestTheLineSaysReadingOrWriting(t *testing.T) {
+	g := daemonGrant("/port49/v1/c/", true)
+	if got := roleWordsOf(etcdstore.RefusedOp{Grant: g, Writing: true}).what; !strings.Contains(got, "role writing /port49/v1/c/,") {
+		t.Errorf("a refused put is said as %q", got)
+	}
+	if got := roleWordsOf(etcdstore.RefusedOp{Grant: g}).what; !strings.Contains(got, "role reading /port49/v1/c/,") {
+		t.Errorf("a refused read is said as %q", got)
+	}
+	x := watchWrites(t, errRole)
+	n := &naming{op: etcdstore.RefusedOp{Grant: g, Writing: true}, ok: true}
+	x.w.refused = n.refused
+	x.tick()
+	if got := x.out.String(); !strings.Contains(got, "etcd refuses port49d's role writing /port49/v1/c/, which every token login needs") {
+		t.Fatalf("the first line is %q", got)
+	}
+}
+
+// A user that lost its role is told so: no grant is named, because the role
+// holds them all, and the command to give the role back is.
+func TestAUserWithoutItsRoleIsNotSentToAGrant(t *testing.T) {
+	x := watchWrites(t, errRole)
+	n := &naming{err: fmt.Errorf("%w: permission denied", etcdstore.ErrNoRole)}
+	x.w.refused = n.refused
+	x.tick()
+	got := x.out.String()
+	for _, want := range []string{"etcd refuses port49d even the one key every role may read",
+		"has probably lost its role", "etcdctl user get", "etcdctl user grant-role", etcdstore.RoleDaemon,
+		"If the next 4 probes fail too"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the line %q lacks %q", got, want)
+		}
+	}
+	if strings.Contains(got, "grant-permission") {
+		t.Errorf("the line names a grant: %q", got)
+	}
+	for i := 0; i < 4; i++ {
+		x.tick()
+	}
+	x.mustClose("five refusals", "has probably lost its role")
+}
+
+// The wait to open names the grant too, as the first failed probe does.
+func TestTheWaitToOpenNamesTheGrant(t *testing.T) {
+	st := &writeState{}
+	st.bind(metrics.New(prometheus.NewRegistry()))
+	st.close(causeRole, time.Second)
+	var out syncBuffer
+	w := newWriteWatch(newProbeScript(errRole).probe, time.Second, st, &out)
+	ticks := make(chan time.Time)
+	w.ticker = func(time.Duration) (<-chan time.Time, func()) { return ticks, func() {} }
+	n := &naming{op: etcdstore.RefusedOp{Grant: receiptGrant}, ok: true}
+	w.refused = n.refused
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.accepted(ctx)
+	ticks <- time.Time{}
+	waitWithin(t, &out, "etcd refuses port49d's role reading /port49/v1/r/", 5*time.Second)
+	if got := st.readyLine(); !strings.Contains(got, "readwrite --prefix=true /port49/v1/r/") {
+		t.Fatalf("/readyz says %q", got)
 	}
 }

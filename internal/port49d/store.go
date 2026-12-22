@@ -652,7 +652,11 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// same refusal and closes nothing here.
 	scope := sessionRef(cfg).scope
 	ww := newWriteWatch(func(ctx context.Context) error { return d.ProbeWrites(ctx, scope) }, e.CallTimeout, ws, out)
-	ww.refused = func(ctx context.Context) (etcdstore.RefusedOp, bool, error) { return d.RefusedProbeGrant(ctx, scope) }
+	if cfg.Stores.Session.Etcd.Roles != config.RolesUnenforced {
+		// Under unenforced roles the daemon's grants are not the operator's to
+		// edit: the generic words say it, as the start does.
+		ww.refused = func(ctx context.Context) (etcdstore.RefusedOp, bool, error) { return d.RefusedProbeGrant(ctx, scope) }
+	}
 	ww.grants = newGrantCheck(d.NamedGrants, ws, out)
 	ww.follow(d)
 	closer := gd.(guard.Closer)

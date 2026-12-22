@@ -37,7 +37,7 @@ type writeCause string
 const (
 	causeFull    writeCause = "full"    // over its space quota (alarm NOSPACE)
 	causeCorrupt writeCause = "corrupt" // a member reported corruption (alarm CORRUPT)
-	causeRole    writeCause = "role"    // port49d's role may not write
+	causeRole    writeCause = "role"    // port49d's role may not write a key every login writes, or read one every login reads
 	causeHanging writeCause = "hanging" // the write got no answer in time
 )
 
@@ -67,7 +67,7 @@ func (c writeCause) what(timeout time.Duration) string {
 	case causeCorrupt:
 		return "etcd, the session store, reports corruption: it refuses every write, so no token login works."
 	case causeRole:
-		return "etcd refuses port49d's role a key every token login reads or writes in the session store, so token logins fail."
+		return "port49d's role in etcd may not read or write a key that every token login needs, so token logins fail."
 	}
 	return fmt.Sprintf("etcd, the session store, answers reads and does not finish port49d's writes within %v, "+
 		"so no token login can work.", timeout)
@@ -144,6 +144,17 @@ type writeState struct {
 
 // roleWords is a refusal by the roles said as the key it names.
 type roleWords struct{ what, steps string }
+
+// roleless is said when etcd refuses even the one key every role may read: the
+// role's grants are not what is missing, its user has probably lost the role.
+// port49d does not know the user's name here: it is the CN of its client
+// certificate.
+var roleless = &roleWords{
+	what: "etcd refuses port49d even the one key every role may read, so the etcd user named by the CN of " +
+		"port49d's client certificate has probably lost its role, and token logins fail.",
+	steps: "Check it with 'etcdctl user get <that user>', and give it the role again with " +
+		"'etcdctl user grant-role <that user> " + etcdstore.RoleDaemon + "'.",
+}
 
 // roleWordsOf says a refused op of the probe: the key, whether port49d was
 // reading or writing it, and the command that grants it.
@@ -330,11 +341,15 @@ func (w *writeWatch) name(ctx context.Context) {
 	}
 	cctx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
-	if op, ok, err := w.refused(cctx); ok && err == nil {
+	op, ok, err := w.refused(cctx)
+	switch {
+	case errors.Is(err, etcdstore.ErrNoRole):
+		w.state.name(roleless)
+	case ok && err == nil:
 		w.state.name(roleWordsOf(op))
-		return
+	default:
+		w.state.name(nil)
 	}
-	w.state.name(nil)
 }
 
 // once is one probe within w.timeout.
@@ -376,7 +391,7 @@ func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
 		if err == nil {
 			if scheduled {
 				if fails > 0 {
-					fmt.Fprintln(w.out, "port49d: store: etcd takes port49d's writes again; the listeners stay open")
+					fmt.Fprintln(w.out, "port49d: store: etcd takes port49d's writes and reads again; the listeners stay open")
 				}
 				fails = 0
 				w.state.ok()
