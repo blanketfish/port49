@@ -56,8 +56,8 @@ var commandPlaces = func() map[string][]PlaceUse {
 		"keys show"} {
 		m["port49 "+c] = at(inPolicyRepo)
 	}
-	m["port49 explain"] = []PlaceUse{{inPolicyRepo, "with --policy and --inventory"}, {onWorkstation, "without them, to ask the broker"}}
-	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, "to compare two files"}, {onWorkstation, "with --service"}}
+	m["port49 explain"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "without --policy and --inventory, to ask the broker"}}
+	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "with --service"}}
 
 	for _, c := range []string{"port49d", "port49d check-config", "port49d export-enrollments", "port49d healthcheck",
 		"port49d init-enrollments", "port49d init-issuer", "port49d init-revocations", "port49d key", "port49d keys-diagnose",
@@ -86,23 +86,30 @@ var commandPlaces = func() map[string][]PlaceUse {
 // PlacesOf is where a command runs, or nothing if the table has no entry for it.
 func PlacesOf(name string) []PlaceUse { return commandPlaces[name] }
 
-// runItOn is the line under a command's description.
+// runItOn is the line under a command's description: the usual place first, the exceptions in brackets.
 func runItOn(name string) string {
-	var parts []string
-	for _, u := range commandPlaces[name] {
-		s := u.Place.Phrase
-		if u.When != "" {
-			s += " (" + u.When + ")"
-		}
-		parts = append(parts, s)
-	}
-	switch len(parts) {
-	case 0:
+	us := commandPlaces[name]
+	if len(us) == 0 {
 		return ""
-	case 1:
-		return "Run it on: " + parts[0] + "."
 	}
-	return "Run it on: " + strings.Join(parts[:len(parts)-1], "; ") + "; or " + parts[len(parts)-1] + "."
+	one := func(u PlaceUse) string {
+		if u.When == "" {
+			return u.Place.Phrase
+		}
+		return u.Place.Phrase + ", " + u.When
+	}
+	out := "Run it on: " + us[0].Place.Phrase
+	if len(us) == 1 && us[0].When != "" {
+		out += " (" + us[0].When + ")"
+	}
+	if len(us) > 1 {
+		var rest []string
+		for _, u := range us[1:] {
+			rest = append(rest, one(u))
+		}
+		out += " (" + strings.Join(rest, "; ") + ")"
+	}
+	return out + "."
 }
 
 // checkPlaces is the drift the page build fails on: a command with no place, a place for no command, or
