@@ -4416,7 +4416,8 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 <li><strong>What you see.</strong> port49d says the cause on stderr. <a href="../../reference/commands/#port49d-healthcheck"><code>port49d healthcheck --ready</code></a> fails with the same sentence,
   and <code>port49_store_writable</code> is 0. The alert
   <a href="../../reference/alerts/#port49_store_refuses_writes">port49_store_refuses_writes</a> pages on it.
-  For a role or for hanging writes, the first line names the time the listeners will close.</li>
+  For a role or for hanging writes, the first line names the time the listeners will close.
+  The broker says it too, once, on its stderr (<code>port49-broker: store: etcd, the session store, is full ...</code>), when its first write is refused, and says when etcd takes writes again (not for a role: no line follows when that is fixed). Its <code>/readyz</code> stays 200: every broker shares that etcd.</li>
 <li><strong>Opening again.</strong> port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about a minute after etcd takes writes again (56 seconds in the lab, <a href="../../reference/lab-register/#l104">L104</a>). You do not restart it.</li>
 <li><strong>Disarming is not enough.</strong> <code>etcdctl alarm disarm</code> without <a href="#etcd-make-room">making room</a> leaves etcd over its

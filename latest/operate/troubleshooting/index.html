@@ -4200,8 +4200,8 @@
 </tr>
 <tr>
 <td><code>unavailable</code></td>
-<td>etcd said it cannot serve: no leader, or a member is gone.</td>
-<td>Run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> and check the etcd members. See <a href="../stores/#when-the-session-store-is-the-one-that-is-down">when the session store is down</a>.</td>
+<td>etcd said it cannot serve: no leader, or a member is gone. Or etcd is full: the broker's standard error then says <code>etcd, the session store, is full</code> (or <code>the directory store</code>).</td>
+<td>If it says full, <a href="../stores/#etcd-make-room">make room and disarm</a>. Otherwise run <a href="../../reference/commands/#port49d-store-status"><code>port49d store-status</code></a> and check the etcd members. See <a href="../stores/#when-the-session-store-is-the-one-that-is-down">when the session store is down</a>.</td>
 </tr>
 <tr>
 <td><code>refused</code></td>
