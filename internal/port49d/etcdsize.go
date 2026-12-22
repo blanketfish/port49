@@ -24,10 +24,15 @@ func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, pro
 		if v.Err != nil {
 			continue
 		}
-		if v.Quota <= 0 {
-			// Before etcd 3.6 a member reports its size and no limit. Its limit is most likely the default.
+		if v.Quota < 0 {
+			// A member with quotas switched off reports a negative limit: nothing to warn about.
+			continue
+		}
+		if v.Quota == 0 {
+			// Before etcd 3.6 a member reports its size and no limit. Say only what is seen: its size against
+			// the default it most likely has.
 			if v.DBSize*100 > etcdDefaultQuota*80 {
-				oldFull = append(oldFull, fmt.Sprintf("%s (%s)", v.Endpoint, gibText(v.DBSize)))
+				oldFull = append(oldFull, fmt.Sprintf("%s holds %s", v.Endpoint, gibText(v.DBSize)))
 			}
 			continue
 		}
@@ -49,11 +54,11 @@ func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, pro
 			strings.Join(nearFull, ", "), whyFull)
 	}
 	if len(oldFull) > 0 {
-		fmt.Fprintf(out, "%s: %s: etcd at %s is an etcd before 3.6, which does not report its size limit, and its database "+
-			"is over 80%% of 2 GiB, the limit it most likely has (etcd's default). %s Check --quota-backend-bytes on the "+
-			"member. Set it on every member (the shipped examples use 8 GiB), turn on auto-compaction "+
-			"(auto-compaction-mode and auto-compaction-retention), and compact and defragment now\n", proc, what,
-			strings.Join(oldFull, ", "), whyFull)
+		fmt.Fprintf(out, "%s: %s: etcd at %s, more than 80%% of etcd's 2 GiB default size limit. This etcd version does "+
+			"not report its own limit, so port49 cannot tell whether yours is higher. If you already set "+
+			"--quota-backend-bytes above that, do nothing. If not, %s Set --quota-backend-bytes on every member (the "+
+			"shipped examples use 8 GiB), turn on auto-compaction (auto-compaction-mode and auto-compaction-retention), "+
+			"and compact and defragment now\n", proc, what, strings.Join(oldFull, ", "), strings.ToLower(whyFull[:1])+whyFull[1:])
 	}
 }
 

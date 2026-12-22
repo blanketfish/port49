@@ -252,8 +252,9 @@ An etcd that never cleans up its history fills its quota. port49 cannot see from
   A member that gave no answer is left out. Fix it before etcd is full: a full etcd refuses every write, and then no
   login by token works. Set `quota-backend-bytes`, turn on auto-compaction (`auto-compaction-mode` and
   `auto-compaction-retention`), then compact and defragment. A 2 GiB limit set on purpose gets the line too.
-- etcd before 3.6 does not report its size limit. For such a member port49d assumes the 2 GiB default, and warns only
-  when its database is over 80% of that. It says nothing below that size. Check `--quota-backend-bytes` on the member.
+- etcd before 3.6 does not report its size limit (3.5.21 was checked; 3.6 reports it). For such a member port49d says
+  how big its database is, only when that is more than 80% of etcd's 2 GiB default, and says it cannot see the member's
+  limit. If you already set `--quota-backend-bytes` higher, do nothing. Below that size it says nothing.
 - Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
   80% of the quota, before anything is refused.
 

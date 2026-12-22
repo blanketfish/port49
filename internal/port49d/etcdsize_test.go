@@ -104,14 +104,26 @@ func TestAnOlderEtcdIsJudgedBySizeAgainstTheDefault(t *testing.T) {
 	sayEtcdSize([]etcdstore.EndpointVersion{old("https://e1:2379", 1<<30), old("https://e2:2379", 2*gib-1<<20),
 		old("https://e3:2379", 2*gib-1<<20), {Endpoint: "https://e4:2379", Err: errors.New("deadline")}}, "session store", &out, "port49d")
 	got := out.String()
-	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e2:2379 (2.0 GiB), https://e3:2379 (2.0 GiB)") ||
-		strings.Contains(got, "e1") || strings.Contains(got, "e4") || !strings.Contains(got, "does not report its size limit") ||
-		!strings.Contains(got, "2 GiB") || !strings.Contains(got, "--quota-backend-bytes") ||
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e2:2379 holds 2.0 GiB, https://e3:2379 holds 2.0 GiB") ||
+		strings.Contains(got, "e1") || strings.Contains(got, "e4") || !strings.Contains(got, "does not report its own limit") ||
+		!strings.Contains(got, "2 GiB default size limit") || !strings.Contains(got, "do nothing") ||
+		strings.Contains(got, "of its limit") || !strings.Contains(got, "--quota-backend-bytes") ||
 		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "compact and defragment") {
 		t.Fatalf("%q", got)
 	}
 	out.Reset()
 	sayEtcdSize([]etcdstore.EndpointVersion{old("https://e1:2379", 1<<30), old("https://e2:2379", 0)}, "session store", &out, "port49d")
+	if out.Len() != 0 {
+		t.Fatalf("%q", out.String())
+	}
+}
+
+// A member with quotas switched off reports a negative limit. Only exactly 0 is "not reported"; a negative
+// limit is silent whatever the size.
+func TestANegativeEtcdLimitIsSilent(t *testing.T) {
+	var out bytes.Buffer
+	sayEtcdSize([]etcdstore.EndpointVersion{{Endpoint: "https://e1:2379", Version: "3.6.15", DBSize: 2 * gib, Quota: -1}},
+		"session store", &out, "port49d")
 	if out.Len() != 0 {
 		t.Fatalf("%q", out.String())
 	}
