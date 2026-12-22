@@ -32,9 +32,12 @@ This page holds the measurements behind the [Nokia SR Linux setup page](nokia-sr
 - With port49d on a real etcd paused until it closed its listeners, break-glass logged in and ran a command in 2.3 s ([L87-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L87-nokia_srlinux.md), cell b).
 - With the first server resetting every connection at accept, a token login reached the second server in 2.3 s ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell f).
 
+- With `exit-on-reject true`, break-glass logged in in 70 ms with port49d stopped ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell l). Under the reference over a pty SSH login it took 50 ms ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell b).
+- No single-connection setting exists in the device's schema (`tree flat system aaa server-group`), so a reload has no shared connection to reset ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell g, observed).
+
 ### The source address
 
-- `source-address` must be an address configured on an interface of the network instance. The management address is DHCP-learned and the commit refused it. The lab deleted the dhcp-client and set a static address in one commit ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)).
+- `source-address` must be an address configured on an interface of the network instance. The management address is DHCP-learned and the commit refused it. The lab deleted the dhcp-client and set a static address in one commit, and its harness restores the dhcp-client at the end of the run ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)).
 
 ### TLS
 
@@ -61,9 +64,6 @@ This page holds the measurements behind the [Nokia SR Linux setup page](nokia-sr
 
 !!! warning "Unmeasured: a timeout line, other releases and hardware"
     Every wait on this page was measured with the file as it ships, on SR Linux 26.7.2-519 in a container. What a timeout setting changes, and what other releases and hardware do, is unknown.
-
-!!! warning "Unmeasured: a reload"
-    The reference README reports that SR Linux has no single-connection setting in its schema, so a reload has no shared connection to reset. This page cannot confirm it against a note line; what SR Linux does across a key reload is unknown.
 
 !!! warning "Unmeasured: commands in sessions already open"
     What SR Linux does with a session that is already open when port49 stops is unknown: the lab did not run it.
