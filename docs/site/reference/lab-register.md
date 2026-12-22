@@ -650,6 +650,6 @@ Results notes: [L103-both-silent-arista_eos.md](https://github.com/blanketfish/p
 
 ### [L104](#l104): IOS XE while the session etcd is full {#l104}
 
-**Open.** What an operator on IOS XE sees when the session etcd reaches its quota (alarm `NOSPACE`) under a running port49d, and after the recovery that the stores page gives.
+**Closed**, measured 2026-12-22. What an operator on IOS XE sees when the session etcd reaches its quota (alarm `NOSPACE`) under a running port49d, and after the recovery that the stores page gives.
 
-No results note yet.
+Results notes: [L104-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L104-cisco_iosxe.md)
