@@ -325,8 +325,8 @@ Before the roles or the containers change, take a snapshot of etcd, as in
 doesn't touch, and in the volumes.
 
 ```sh title="On the port49d server, in the Compose folder"
-cp -a config config.before-<version>
-cp -a .env .env.before-<version>        # if you have one
+cp -a config config.before-upgrade
+cp -a .env .env.before-upgrade        # if you have one
 ```
 
 ## 3. Re-apply the roles when the release notes say so
@@ -378,9 +378,26 @@ docker compose exec port49-inventory port49-inventory --version     # after: the
 
 ## 5. Go back if the new version won't start
 
-Check out the old tag, put your copied `config/` folder and `.env` back, then rebuild and `up -d` as in step 4. A new
-config or policy can name keys the old port49d refuses, so the copies matter. If the notes say the sealing key changed, follow
-their way back, not this one. We haven't tested going back.
+Check out the old tag, put your copies of `config/` and `.env` back, then rebuild and recreate. A new config or policy can
+name keys the old port49d refuses, so the copies matter. If the notes say the sealing key changed, follow their way back, not this one. We haven't tested going back.
+
+The `/*` after the copy's name matters: without it, `cp` puts the copy inside `config/`, exits 0 and changes nothing. Files
+the new version added stay in place.
+
+```sh title="On the port49d server, in the Compose folder"
+git checkout v<old-version>
+cp -a config.before-upgrade/* config/
+cp -a .env.before-upgrade .env        # if you made one
+```
+
+Then build and recreate, as in step 4:
+
+```sh title="On the port49d server, in the Compose folder"
+docker compose build
+docker compose run --rm --no-deps port49d check-config
+docker compose run --rm --no-deps port49-broker check-config
+docker compose up -d
+```
 
 ## 6. Two groups of servers
 

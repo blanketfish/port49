@@ -43,7 +43,7 @@ etcdctl alarm disarm                        # last, and only when the size is do
   alarm again at the next write.
 - **Expect a wait.** A member that defragments answers nothing until it is done. The members go one after the
   other, so with three members the other two keep answering. port49d is already closed, so nothing is lost.
-  On a full 2 GB etcd the defrag alone took 44 seconds. The long `--command-timeout` is there for that: let it
+  On our test machine, with a full 2 GB etcd, the defrag alone took 44 seconds. The long `--command-timeout` is there for that: let it
   finish.
 - **If a member's advertised address is not reachable** from where you run this, run
   `ETCDCTL_ENDPOINTS=https://<that member>:2379 etcdctl --command-timeout=10m defrag` on that member instead

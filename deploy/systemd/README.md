@@ -384,12 +384,19 @@ on while the service restarts: port49d and the broker keep the devices they have
 
 ## 5. Go back if the new version won't start
 
-Install the old package again and restart, with the copy of `/etc/port49` you made (copy it back with `sudo cp -a`). A new config or policy can name keys
-the old port49d refuses. If the notes say the sealing key changed, follow their way back, not this one. We haven't tested
-going back.
+Install the old package again, put the copy of `/etc/port49` back, check the old programs against it, then restart. A new
+config or policy can name keys the old port49d refuses, so the copy matters. In the copy's folder name, `<version>` is the
+version you were upgrading to. If the notes say the sealing key changed, follow their way back, not this one. We haven't
+tested going back.
+
+The `/.` after the copy's name matters: without it, `cp` puts the copy inside `/etc/port49`, exits 0 and changes nothing.
+Files the new version added stay in place.
 
 ```sh title="On the port49d and broker servers"
 sudo apt install ./port49-server_<old-version>_amd64.deb      # or the .rpm
+sudo cp -a /root/port49-etc-before-<version>/. /etc/port49/
+sudo -u port49d port49d check-config
+sudo -u port49-broker port49-broker check-config
 sudo systemctl restart port49d port49-broker
 ```
 
