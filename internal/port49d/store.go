@@ -313,6 +313,7 @@ func waitForStore(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 	s, err := awaitStore(ctx, func() (*etcdstore.Store, error) { return attempt(ctx, cfg, ref, m, out, true) }, w, out)
 	if err == nil {
 		sayUnenforced(out, cfg, ref)
+		hookBrokerWrites(ctx, cfg, out, s, ref)
 	}
 	return s, err
 }
@@ -334,6 +335,7 @@ func awaitStore(ctx context.Context, try func() (*etcdstore.Store, error), w sto
 		}
 		var fault *storeFault
 		var wr *writesRefused
+		var br *brokerRefused
 		switch {
 		case errors.As(err, &fault) && !w.again:
 			return nil, err // the operator's to fix; named, exit 1
@@ -354,6 +356,15 @@ func awaitStore(ctx context.Context, try func() (*etcdstore.Store, error), w sto
 			}
 			said.say(out, fmt.Sprintf("%s: %s: %s %s Trying again %s (%s). %s", w.proc, w.what,
 				wr.cause.what(wr.timeout), writesStayClosed, wait, storeScheduleText, wr.cause.steps()))
+		case errors.As(err, &br) && !deadline.IsZero() && !w.clock().Before(deadline):
+			return nil, fmt.Errorf("%s: %s: %s %s is not starting: it waited %s.start_timeout (%v)", w.proc, w.what,
+				br.text, w.proc, w.at, w.startTimeout)
+		case errors.As(err, &br):
+			wait := "until etcd takes writes"
+			if !deadline.IsZero() {
+				wait = fmt.Sprintf("for up to %v", w.startTimeout)
+			}
+			said.say(out, fmt.Sprintf("%s: %s: %s Trying again %s (%s).", w.proc, w.what, br.text, wait, storeScheduleText))
 		case !deadline.IsZero() && !w.clock().Before(deadline):
 			return nil, fmt.Errorf("%s: etcd at %s did not answer within %s.start_timeout (%v); not "+
 				"starting. Check that etcd is running and that this host can reach it", w.what, w.eps, w.at,
@@ -730,6 +741,7 @@ func openDirectoryLater(ctx context.Context, cfg config.Config, m *metrics.Metri
 				err = check(s)
 			}
 			if err == nil {
+				hookBrokerWrites(ctx, cfg, out, s, directoryRef(cfg)) // only the store that is kept: a closed one says nothing
 				dir.set(s)
 				return nil
 			}
@@ -1006,6 +1018,9 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 				sayEtcdSize(vs, ref.what(), out, procOf(cfg))
 			}
 		}
+	}
+	if err != nil && name == "broker" {
+		err = brokerRefusal(err, ref.dir)
 	}
 	if err != nil {
 		s.Close()

@@ -99,6 +99,14 @@ func hits(t *testing.T, out *syncBuffer) float64 {
 // operator (alice), whose client certificate it presents.
 func postRevoke(t *testing.T, api, pkiDir, body string) {
 	t.Helper()
+	if code := postRevokeStatus(t, api, pkiDir, body); code != 200 {
+		t.Fatalf("revoke: status %d", code)
+	}
+}
+
+// postRevokeStatus is postRevoke that returns the status it was given.
+func postRevokeStatus(t *testing.T, api, pkiDir, body string) int {
+	t.Helper()
 	cert, err := tls.LoadX509KeyPair(filepath.Join(pkiDir, testpki.LabClientCert), filepath.Join(pkiDir, testpki.LabClientKey))
 	if err != nil {
 		t.Fatal(err)
@@ -116,9 +124,7 @@ func postRevoke(t *testing.T, api, pkiDir, body string) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("revoke: status %d", resp.StatusCode)
-	}
+	return resp.StatusCode
 }
 
 // Review Focus 3, revoked (plan 7f, M-7): a session revoked with no mark, by

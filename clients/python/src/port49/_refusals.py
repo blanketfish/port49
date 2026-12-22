@@ -9,6 +9,6 @@ SAYS = {
     "composition_refused": "The access the policy gives you can't be combined on this device. Ask whoever manages the port49 policy.",
     "candidate_cap_reached": "You have too many unused tokens for this device. Use one you still have, or wait: they expire within 15 minutes.",
     "session_expired": "Your sign-in is too old for this device. Run `port49 refresh`. If that is refused, run `port49 login`.",
-    "store_unavailable": "port49 could not reach its store in time. Try again in a minute. If it keeps happening, tell whoever runs port49.",
+    "store_unavailable": "port49 can't use its store right now. Try again in a minute. If it keeps happening, tell whoever runs port49.",
     "per_login_mfa_unavailable": "This device asks for a second factor that port49 can't check. Ask whoever runs port49.",
 }
