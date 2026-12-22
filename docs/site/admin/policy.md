@@ -114,10 +114,10 @@ widening is intended. [Policy tests](policy-tests.md) has the keys and a worked 
 
 Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:
 
-Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test), [`port49 explain`](../reference/commands.md#port49-explain).
+Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test), [`port49 explain`](../reference/commands.md#port49-explain). `port49d.yaml` is a copy of the file port49d reads ([why](../install/first-policy.md#3-test-it)).
 
 ```sh title="In your policy repository"
-port49 policy test --policy policy.yaml --inventory inventory.yaml
+port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
 ```
 

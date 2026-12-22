@@ -190,13 +190,15 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/port49" --version
       - name: port49 policy test
-        run: port49 policy test --policy policy.yaml --inventory inventory.yaml
+        run: port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
       - name: port49 policy diff
         run: |
           git fetch --depth=1 origin "$GITHUB_BASE_REF"
           git show FETCH_HEAD:policy.yaml > "$RUNNER_TEMP/old-policy.yaml"
           port49 policy diff --old "$RUNNER_TEMP/old-policy.yaml" --new policy.yaml --inventory inventory.yaml
 ```
+
+Commit a copy of your `port49d.yaml` next to `policy.yaml`: with systemd, `policy test` reports a key fault without it ([why](../install/first-policy.md#3-test-it)).
 
 The install step pins a release and checks it against `SHA256SUMS`. Raise `PORT49_VERSION` when you upgrade.
 [Install the client](../use/install-client.md) has the same steps for a workstation.

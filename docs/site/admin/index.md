@@ -46,8 +46,10 @@ Run these on a workstation that has your policy and inventory files. They work o
     Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
 
     ```sh title="In your policy repository"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
+
+    `port49d.yaml` is a copy of the file port49d reads (`/etc/port49/port49d.yaml` with systemd). Without it, a systemd policy reports a key fault ([why](../install/first-policy.md#3-test-it)).
 
 2. Ask why one subject gets what it gets on one device. Look for the subject, the grants that matched, the roles, the
    level and the session age:

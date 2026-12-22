@@ -88,33 +88,64 @@ The key file is `/etc/port49/keys/example-v1` with systemd, `/run/port49/keys/ta
 ## 3. Test it
 
 Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test) and
-[`port49 explain`](../reference/commands.md#port49-explain).
+[`port49 explain`](../reference/commands.md#port49-explain). `policy test` needs your `port49d.yaml` to know where key files
+may live, so it knows your key path is allowed.
 
-```sh title="In your policy repository"
-port49 policy test --policy policy.yaml --inventory inventory.yaml
-port49 explain --policy policy.yaml --inventory inventory.yaml --subject me --device leaf1 --command "show version"
-```
+=== "systemd"
+
+    Copy `/etc/port49/port49d.yaml` from a port49d server into your policy repository. It is the file whose
+    `key_secret_refs` names `/etc/port49/keys`. Without `--config`, the command checks key paths against the folder
+    `/run/port49/keys` and reports a key fault for yours.
+
+    ```sh title="In your policy repository"
+    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+    ```
+
+=== "Containers"
+
+    ```sh title="In your policy repository"
+    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    ```
+
+=== "Helm"
+
+    ```sh title="In your policy repository"
+    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    ```
 
 You should see this, and exit code 0:
 
 ```text title="You should see"
+platform_set: 1.4.0
 PASS me on leaf1: "show version" -> permit permit_dominates
 PASS me on leaf1: "configure terminal" -> deny no_rule_matched
 2 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-`explain` then prints `permit`, the grant that matched, the role, the level and the session age. Lines that start with
-`keys:` only say the key path is checked in the server's own config, so ignore them here.
+A line that starts with `keys:` is a real problem. One that says port49d "refuses the policy" means a key file path is outside
+the folder port49d allows: use `--config` as above, or move the key file.
 
-If a test fails, the line says what the policy decided and what you wanted:
+If a test fails, the line says what the policy decided and what you wanted, and the exit code is 1:
 
 ```text title="You should see"
+platform_set: 1.4.0
+PASS me on leaf1: "show version" -> permit permit_dominates
 FAIL me on leaf1: "configure terminal" -> deny no_rule_matched, want permit
-2 tests, 1 failed
+2 tests, 1 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-Change either the policy or the test, and run it again. If the line says `device "leaf1" is not in the inventory`, the
-device name in the test isn't in your `inventory.yaml`. Nothing is applied until the tests pass.
+Change the policy or the test, and run it again. If a line says `device "leaf1" is not in the inventory`, the device name in
+the test isn't in your `inventory.yaml`. Nothing is applied until the tests pass.
+
+Then ask what the policy decides for one command:
+
+```sh title="In your policy repository"
+port49 explain --policy policy.yaml --inventory inventory.yaml --subject me --device leaf1 --command "show version"
+```
+
+You should see `permit`, then the grant that matched, the role, the level and the session age. A last line starting with
+`note:` appears for some platforms. It says port49 doesn't know whether the device sends commands typed in configuration mode
+to port49 at all. It is expected here, and it doesn't change the answer for `show version`.
 
 ## 4. Put it in place
 

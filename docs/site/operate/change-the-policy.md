@@ -21,9 +21,12 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
    what to look for.
 
     ```sh title="In your policy repository"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml
     ```
+
+    `port49d.yaml` is a copy of the file your port49d reads (`/etc/port49/port49d.yaml` with systemd). Without it `policy test`
+    checks key paths against the wrong folder.
 
     You should see `policy test` end with a count and `0 failed`, and `policy diff` exit 0.
 

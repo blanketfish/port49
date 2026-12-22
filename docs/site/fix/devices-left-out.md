@@ -76,7 +76,9 @@ What to do:
 4. Run the check on your workstation. You should see `0 quarantined`:
 
     ```sh title="In your policy repository"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
+
+    `port49d.yaml` is a copy of the file port49d reads (`/etc/port49/port49d.yaml` with systemd).
 
     Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
