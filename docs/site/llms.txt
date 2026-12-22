@@ -44,8 +44,8 @@
 
 ## Operate
 
-- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/change-a-device/): Add a device to port49, change its address or platform, or take it out, with the checks that stop a mistake from locking people out.
-- [Move a device to TLS](https://blanketfish.github.io/port49/latest/operate/move-a-device-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept until the new one works.
+- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/change-a-device/): Add a device to port49, give it a new address or name, replace a switch, or take a device out, and see that port49 took the change.
+- [Move a device to TLS](https://blanketfish.github.io/port49/latest/operate/move-a-device-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept on the device until the new one works.
 - [Reset a lost authenticator or hardware key](https://blanketfish.github.io/port49/latest/operate/reset-a-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 - [Someone's directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/protect-important-devices/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
@@ -87,7 +87,8 @@
 - [When a sync fails](https://blanketfish.github.io/port49/latest/admin/inventory-sync-problems/): What port49-inventory does when NetBox or Nautobot is down, rate-limited or hides data from the token, and what to do.
 - [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/admin/inventory-left-out/): Why a device from NetBox or Nautobot is missing from port49, and what to do about devices that share a name or address.
 - [Large removals](https://blanketfish.github.io/port49/latest/admin/inventory-removals/): Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
-- [Held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/): What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
+- [Allow a held change](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/): What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
+- [Changed keys, restores and port49d's check](https://blanketfish.github.io/port49/latest/admin/inventory-changed-keys/): What counts as a change of key, transport or address, what to do after a restore, and what port49d does when it refuses an inventory.
 - [Policy](https://blanketfish.github.io/port49/latest/admin/policy/): Write the policy file that decides who may log in to which devices and what they may run, and check a change before it ships.
 - [Rules and scopes](https://blanketfish.github.io/port49/latest/admin/policy-rules/): How permit and deny rules match, how scopes select devices, and what happens when the inventory cannot describe a device.
 - [Roles and grants](https://blanketfish.github.io/port49/latest/admin/roles-and-grants/): Define roles, grant them to people, groups and workloads, and read why a grant applied.

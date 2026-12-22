@@ -53,7 +53,7 @@ an edit takes effect within two intervals. Write the file under a new name, then
 
 A file that doesn't load, or that a limit refuses, leaves the previous inventory serving. The alert is
 [port49_inventory_file_refused](../reference/alerts.md#port49_inventory_file_refused). The limits are
-[removals](inventory-removals.md) and [changed keys](inventory-held-changes.md#changed-keys).
+[removals](inventory-removals.md) and [changed keys](inventory-changed-keys.md#changed-keys).
 
 ??? info "When port49 hides part of a device's name"
     A word such as `key`, `psk` or `bearer` inside a name often comes before a secret, so port49 prints what follows it

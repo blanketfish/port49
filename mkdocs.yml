@@ -163,7 +163,8 @@ nav:
           - When a sync fails: admin/inventory-sync-problems.md
           - Devices port49 leaves out: admin/inventory-left-out.md
           - Large removals: admin/inventory-removals.md
-          - Held changes: admin/inventory-held-changes.md
+          - Allow a held change: admin/inventory-held-changes.md
+          - Changed keys, restores and port49d's check: admin/inventory-changed-keys.md
       - Policy:
           - admin/policy.md
           - Rules and scopes: admin/policy-rules.md
