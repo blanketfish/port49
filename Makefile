@@ -91,7 +91,7 @@ test-others:
 	go test $$(go list -f '{{if and (ne .ImportPath "$(PORT49D_PKG)") (ne .ImportPath "$(STORE_PKG)")}}{{.ImportPath}}{{end}}' ./...) -count=1 -timeout 30m
 
 $(PORT49D_PARTS:%=test-port49d-%): test-port49d-%:
-	@$(MAKE) --no-print-directory test-shard SHARD=$*/$(words $(PORT49D_PARTS))
+	@$(MAKE) --no-print-directory test-shard SHARD_PKG=./internal/port49d SHARD=$*/$(words $(PORT49D_PARTS))
 
 $(STORE_PARTS:%=test-store-%): test-store-%:
 	@$(MAKE) --no-print-directory test-shard SHARD_PKG=./internal/store/etcd SHARD=$*/$(words $(STORE_PARTS))
@@ -171,7 +171,9 @@ LAB_UNIT_PARTS = 1 2 3 4 5 6 7 8
 
 L62_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/l62/*_unit_test.go | sed 's/^func //' | paste -sd'|' -)
 
+# Built once first: eight compiles at the same time need about 15 GB.
 lab-unit:
+	go test -tags lab ./tests/lab/ -run '^$$' -count=1
 	$(MAKE) $(PARALLEL) lab-unit-l62 $(LAB_UNIT_PARTS:%=lab-unit-%)
 
 $(LAB_UNIT_PARTS:%=lab-unit-%): lab-unit-%:
