@@ -19,11 +19,11 @@ func get(t *testing.T, h http.Handler) (string, error) {
 	srv := httptest.NewUnstartedServer(Wrap(h, log.New(&out, "", 0)))
 	srv.Config.ErrorLog = log.New(&out, "net/http: ", 0)
 	srv.Start()
-	defer srv.Close()
 	resp, err := http.Get(srv.URL)
 	if err == nil {
 		resp.Body.Close()
 	}
+	srv.Close() // waits for the connection, so that nothing writes to out any more
 	return out.String(), err
 }
 
