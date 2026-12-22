@@ -54,21 +54,9 @@ The [`platforms` entry](../../reference/config/policy.md#platforms) in the polic
     enter candidate
     ```
 
-2. Set `source-address` to an address configured on an interface of the network instance. The device's management address is learned by DHCP, and the commit refuses it. One commit deletes the dhcp-client and sets a static address, with its prefix length. Our lab used `mgmt0`:
+2. Check `source-address`. It must be an address configured on an interface of the network instance, and the commit refuses one that DHCP gave the device. If yours came from DHCP, first configure it as a static address, with its prefix length and its route, from the console. A wrong change on the management interface can cut your session.
 
-    ```text title="On the device"
-    delete interface mgmt0 subinterface 0 ipv4 dhcp-client
-    interface mgmt0 {
-        subinterface 0 {
-            ipv4 {
-                address <SOURCE_ADDRESS> {
-                }
-            }
-        }
-    }
-    ```
-
-3. Load the file in the same candidate, then create the break-glass account's password. No file holds one.
+3. Load the file in the candidate, then create the break-glass account's password. No file holds one.
 
     ```text title="On the device"
     system {
