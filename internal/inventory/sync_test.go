@@ -1674,3 +1674,14 @@ func TestASyncThatTakesManyDevicesLastGrantIsRefused(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+// A dry run says what a sync would say, so an operator sees it before the change is published.
+func TestADryRunNamesTheDevicesNobodyCouldLogInTo(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	rig.src.inv = inSite(20, 1, "lab")
+	res := rig.s.Preview(t.Context())
+	if !res.DryRun || !slices.Equal(res.NoAccess, []string{"leaf-01"}) || rig.s.Current().Doc.Sequence != 1 {
+		t.Fatalf("%+v", res)
+	}
+}
