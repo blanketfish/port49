@@ -6,7 +6,7 @@ description: Register port49 with an OIDC provider, turn on certificate issuance
 # OIDC sign-in
 
 People sign in at an OIDC provider such as Keycloak, Entra ID or Okta. The broker checks the sign-in and issues a
-short-lived certificate. [Identities](../../concepts/identities.md) explains how that certificate becomes a login.
+short-lived certificate. [Identities](../../how-it-works/identities.md) explains how that certificate becomes a login.
 
 ## Set it up
 
@@ -15,7 +15,7 @@ short-lived certificate. [Identities](../../concepts/identities.md) explains how
    provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the broker. The start line
    says how each issuer is fetched.
 
-2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
    turn on issuance. Add these to the `identity:` block the shipped config already has. Keep its x509 entry under
    `humans:` and its `per_login_mfa:` lines, which hold the CA that signs client certificates and the roots admin
    calls need:

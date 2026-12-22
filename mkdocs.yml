@@ -92,12 +92,16 @@ validation:
 
 nav:
   - Home: index.md
-  - Concepts:
+  - Start here:
       - concepts/index.md
-      - Tokens, receipts and contexts: concepts/tokens-receipts-contexts.md
-      - Identities: concepts/identities.md
-      - Revocation: concepts/revocation.md
-      - Trust domains: concepts/trust-domains.md
+      - Try it on one machine: start/try-it.md
+      - Words we use: start/words-we-use.md
+  - How it works:
+      - how-it-works/index.md
+      - Identities: how-it-works/identities.md
+      - Tokens, receipts and contexts: how-it-works/tokens-receipts-contexts.md
+      - Trust domains: how-it-works/trust-domains.md
+      - Revocation: how-it-works/revocation.md
   - Install:
       - operate/deploy/index.md
       - systemd:
@@ -105,7 +109,6 @@ nav:
           - Upgrade: operate/systemd/upgrade.md
           - Troubleshoot: operate/systemd/troubleshoot.md
       - Containers:
-          - Try it: operate/containers/trial.md
           - Install: operate/containers/install.md
           - Upgrade: operate/containers/upgrade.md
           - Troubleshoot: operate/containers/troubleshoot.md
@@ -165,7 +168,9 @@ nav:
           - Other platforms: admin/devices/other-platforms.md
   - Automation:
       - Python library: automation/python.md
+      - "Python host keys: every case": automation/python-host-keys.md
       - Ansible collection: automation/ansible.md
+      - "Ansible host keys: every case": automation/ansible-host-keys.md
       - AI agents quick start: agents/quick-start.md
       - AI agents setup runbook: agents/setup-runbook.md
   - Reference:

@@ -8,7 +8,7 @@ platforms:
 
 # Cisco IOS XE
 
-IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and [break-glass](../../concepts/index.md#glossary) (the device's local login) fails too, and that lasts until port49d closes its listeners or is stopped. The console is no way around it as the file ships: see [The console](#the-console) ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md); over TLS it was final too, [L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md), cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.
+IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and [break-glass](../../start/words-we-use.md) (the device's local login) fails too, and that lasts until port49d closes its listeners or is stopped. The console is no way around it as the file ships: see [The console](#the-console) ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md); over TLS it was final too, [L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md), cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.
 
 ## Reference configuration
 

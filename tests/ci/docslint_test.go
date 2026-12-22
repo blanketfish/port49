@@ -515,7 +515,8 @@ func configExamples(text string) []configExample {
 	for i, line := range strings.Split(text, "\n") {
 		switch {
 		case cur == nil:
-			if m := exampleFence.FindStringSubmatch(line); m != nil {
+			// A .yml title names a file that is not port49 configuration, such as an Ansible play.
+			if m := exampleFence.FindStringSubmatch(line); m != nil && !strings.HasSuffix(m[2], ".yml") {
 				cur, indent, body = &configExample{File: path.Base(m[2]), Line: i + 1}, m[1], nil
 			}
 		case strings.TrimSpace(line) == "```":
