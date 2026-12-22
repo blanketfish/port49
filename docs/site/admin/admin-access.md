@@ -68,11 +68,14 @@ needs to check the key itself.
     === "Helm"
 
         The image holds the file and the chart names it. To use your own copy, put it in a ConfigMap as
-        `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the
-        image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
-        `helm upgrade` restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
-        `kubectl -n <namespace> rollout restart statefulset/<release>-broker`. A broker that starts with a file it
-        cannot use answers every admin call with a 503: see [Troubleshoot Helm](../operate/helm/troubleshoot.md).
+        `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the image's file,
+        so include Yubico's certificates in it.
+
+        Naming the ConfigMap changes the broker's config, so `helm upgrade` restarts the brokers. After you edit only the
+        ConfigMap's contents, restart them yourself with `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
+
+        A broker that starts with a file it can't use answers every admin call with a 503: see
+        [Troubleshoot Helm](../operate/helm/troubleshoot.md).
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 

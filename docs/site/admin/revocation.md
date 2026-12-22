@@ -114,10 +114,11 @@ login with a token minted after the lift joins them. On a principal that is not 
 
 !!! warning "A mark from your CA is not yours to lift"
     A mark whose origin is `crl <name>` or `ocsp <responder>` was written because the CA revoked the certificate. The
-    person is told to request a new one, and no lift is offered. `--lift --cert` is no fix: the next connection checks
-    the CA again and is refused. With the list stale, it is answered `certificate_status_unavailable`, or admitted under
-    `on_unavailable: allow`. Lift such a mark only after the CA has unrevoked the certificate. A `certificateHold` entry
-    is never marked.
+    person is told to request a new one, and no lift is offered.
+
+    `--lift --cert` is no fix: the next connection checks the CA again and is refused. With the list stale, it is answered
+    `certificate_status_unavailable`, or admitted under `on_unavailable: allow`. Lift such a mark only after the CA has
+    unrevoked the certificate. A `certificateHold` entry is never marked.
 
 ## Where marks are kept
 

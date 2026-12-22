@@ -12,7 +12,7 @@ order. Each row links the page that does it.
 |---|---|---|
 | 1 | How people sign in | [OIDC](sign-in/oidc.md), [client certificates](sign-in/x509.md) or [directory password](sign-in/directory-password.md) |
 | 2 | Where groups come from | [The directory](directory.md), if a policy names a `group:` |
-| 3 | Which devices exist and their attributes | [Inventory](inventory.md) |
+| 3 | Which devices exist and their attributes | [Inventory](inventory.md): [NetBox or Nautobot](inventory-netbox.md), or [a file](inventory-file.md) |
 | 4 | Who may do what | [Policy](policy.md), [roles and grants](roles-and-grants.md) |
 | 5 | What each platform needs | [Devices](devices/index.md) |
 | 6 | Who may run admin commands | [Admin access](admin-access.md), [revoking access](revocation.md) |
