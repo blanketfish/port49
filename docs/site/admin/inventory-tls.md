@@ -41,7 +41,7 @@ a time. At the end each device you chose uses TLS and the rest keep their shared
 ## Move one device {#move-one-device}
 
 Logins to the device can fail during the move, so keep a local account and the console at hand. On IOS XR the console
-[refuses that account too](devices/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers. We haven't
+[refuses that account too](devices/cisco-ios-xr-details.md#break-glass-while-port49d-answers) while port49d answers. We haven't
 tested what a device does when one of its two servers declines it, or whether it tries the other.
 
 1. Give the device its certificate and start the TLS listener. Then add the TLS server on the device beside the old one, as
