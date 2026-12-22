@@ -238,11 +238,12 @@ func makeRoomBlock(t *testing.T) []string {
 		t.Fatal("stores.md has no section with the anchor etcd-make-room")
 	}
 	rest := page[i:]
-	open := strings.Index(rest, "```sh\n")
-	if open < 0 {
+	// the block may carry a title, as "```sh title=..."
+	loc := regexp.MustCompile("```sh(?: title=\"[^\"]*\")?\n").FindStringIndex(rest)
+	if loc == nil {
 		t.Fatal("the section etcd-make-room has no sh block")
 	}
-	rest = rest[open+len("```sh\n"):]
+	rest = rest[loc[1]:]
 	body, _, ok := strings.Cut(rest, "```")
 	if !ok {
 		t.Fatal("the sh block of etcd-make-room is not closed")

@@ -7,13 +7,13 @@ description: Let people sign in with a directory password and an authenticator c
 
 For a site with no identity provider and no PKI. A person signs in with their directory password and a time-based
 code from an authenticator app, and the broker issues the same short-lived certificate as the other backends
-([Identities](../../concepts/identities.md)).
+([Identities](../../how-it-works/identities.md)).
 
 ## Set it up
 
 1. Turn on `broker.directory` ([The directory](../directory.md)).
 
-2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
    turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
    enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
 

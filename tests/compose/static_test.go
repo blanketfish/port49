@@ -413,7 +413,7 @@ var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
 func hostFiles(text string) []string {
 	var out []string
-	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
+	for _, block := range regexp.MustCompile("(?s)```sh(?: title=\"[^\"]*\")?\n(.*?)```").FindAllStringSubmatch(text, -1) {
 		// what runs in setup's container writes there
 		// a placeholder such as <device> is not a redirect
 		body := unplaceholder(block[1])
