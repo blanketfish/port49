@@ -77,7 +77,7 @@ Optional certificates: one for the [TLS listener](../tls.md) (port 300), and one
 
 ## How people sign in
 
-Decide this before step 4, because the broker's config differs. You pick one in the Install step after this one:
+Decide this now, because steps 7 and 8 of the install guide depend on it. You set it up in the Install step after the guide:
 
 | If people sign in with | You need |
 |---|---|
@@ -105,5 +105,11 @@ Have these ready for the step after the install:
 Open the guide for your method:
 
 1. [Install with systemd](../systemd/install.md), [with containers](../containers/install.md) or [with Helm](../helm/install.md).
-2. Then, in this order: Choose how people sign in ([OIDC](../../admin/sign-in/oidc.md), [certificates](../../admin/sign-in/x509.md) or [directory password](../../admin/sign-in/directory-password.md)), [Tell port49 about your devices](../first-sync.md),
-   [Set up admin access](../../admin/admin-access.md), [Turn on backups and monitoring](../../install/backups-and-monitoring.md).
+2. Choose how people sign in: [OIDC](../../admin/sign-in/oidc.md), [client certificates](../../admin/sign-in/x509.md) or [directory password](../../admin/sign-in/directory-password.md).
+3. [Tell port49 about your devices](../first-sync.md) from NetBox or Nautobot, or from a file.
+4. [Write your first policy](../../admin/policy.md).
+5. [Set up a device](../../admin/devices/index.md).
+6. [Set up admin access](../../admin/admin-access.md).
+7. [Turn on backups and monitoring](../../install/backups-and-monitoring.md).
+
+Optional: [TACACS+ over TLS](../tls.md) and [several regions](../../install/several-regions.md).

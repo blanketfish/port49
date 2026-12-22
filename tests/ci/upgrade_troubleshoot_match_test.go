@@ -216,6 +216,7 @@ var sharedTroubleHeadings = []string{
 	"## etcd can't be reached at boot",
 	"## The broker refuses its issuing CA",
 	"## The broker can't write its state directory",
+	"## store-roles refuses and prints no commands",
 }
 
 func TestTheTroubleshootingPagesNameTheSameTroubles(t *testing.T) {

@@ -124,6 +124,15 @@ never replaced.
       key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
     ```
 
+3. Read the key that you type into each device. Every device in the group gets the same one:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    cat local/keys/tacacs_v1
+    ```
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+
 To check, list the files:
 
 ```sh title="On the port49d server, in the Compose folder"
@@ -171,7 +180,7 @@ etcd decides who may read and write what with roles. port49 needs two: one for t
 cannot lift a revocation. The Compose stack applies them for you.
 
 `etcd-init` applies [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles)' output once, as etcd's root, and turns on etcd authentication. `setup` makes that output from your
-two configs. Both run in step 6, and a later `up` changes nothing. There is nothing to run now.
+two configs. Both run in step 6, and a later `up` changes nothing. There is nothing to run now. If `setup` stops with an error about roles, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/#store-roles-refuses-and-prints-no-commands).
 
 ## 6. Start port49
 
@@ -280,8 +289,10 @@ port49d and the broker run. Do these in order:
 
 1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
 2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot, or from a file.
-3. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
-4. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+3. [Write your first policy](https://blanketfish.github.io/port49/latest/admin/policy/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
 <!-- --8<-- [end:install] -->
@@ -502,6 +513,14 @@ A volume you made by hand is owned by root. A `:ro` mount says `read-only file s
 ```sh title="On the broker server, in the Compose folder"
 docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'
 ```
+
+## store-roles refuses and prints no commands
+
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+
+1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
+2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
 
 ## setup stops and names a key file
 

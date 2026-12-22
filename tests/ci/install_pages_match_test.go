@@ -26,10 +26,12 @@ var installSteps = []string{
 	"Create the enrollment store",
 }
 
-// whatNextLinks are the first four items under "What next", in order, each known by the page it links to.
+// whatNextLinks are the first six items under "What next", in order, each known by the page it links to.
 var whatNextLinks = []struct{ what, target string }{
 	{"how people sign in", "/admin/sign-in/oidc/"},
 	{"your devices from NetBox or Nautobot", "/operate/first-sync/"},
+	{"your first policy", "/admin/policy/"},
+	{"setting up a device", "/admin/devices/"},
 	{"admin access", "/admin/admin-access/"},
 	{"backups and monitoring", "/install/backups-and-monitoring/"},
 }

@@ -133,6 +133,15 @@ job:
       --from-file=ca.crt="$HOME/port49-secrets/client-ca.crt"
     ```
 
+To type the device key into a device, read it with the command below. Each device in the group gets the same one.
+
+```sh title="Where you run kubectl and helm"
+cat ~/port49-secrets/core_v1
+```
+
+!!! warning "The key shows on your screen"
+    Do this where nobody can see the screen, and clear the terminal afterwards.
+
 Then save `~/port49-secrets` with your other secrets, and delete it here.
 
 To sync the device keys from Vault instead, use `examples/external-secret.yaml`: one Secret key per version
@@ -184,7 +193,7 @@ authentication.
 1. Make local copies of both configs, from the `port49d.yaml` and `port49-broker.yaml` keys of the chart's two config ConfigMaps in
    `helm template` output. Point the broker's etcd `cert_file` and `key_file` at `port49-etcd-broker`'s own `tls.crt` and `tls.key`,
    because [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name.
-2. Make the roles script and put it in a ConfigMap:
+2. Make the roles script and put it in a ConfigMap. If `store-roles` prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/#store-roles-refuses-and-prints-no-commands):
 
     ```sh title="Where you run kubectl and helm"
     port49d store-roles --config port49d.yaml --broker-config port49-broker.yaml > roles.sh
@@ -327,8 +336,10 @@ port49d and the broker run. Do these in order:
 
 1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/) (add `-f deploy/helm/port49/examples/values-issuance.yaml`, keeping the `x509` entry if people also sign in with certificates), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
 2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot (`inventoryService`), or from a file.
-3. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
-4. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+3. [Write your first policy](https://blanketfish.github.io/port49/latest/admin/policy/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/) from Vault or another store. Chart settings are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options) in the chart README.
@@ -611,6 +622,14 @@ broker.state_dir /var/lib/port49-broker/state cannot be written by this process 
 ```
 
 For `no space left on device`, the volume is full. Grow `broker.state.size` if the storage class allows expansion, or free space. For `read-only file system`, the volume or its mount is read-only: use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with `Init:Error` (below).
+
+## store-roles refuses and prints no commands
+
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+
+1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
+2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
 
 ## No pod is ever created
 

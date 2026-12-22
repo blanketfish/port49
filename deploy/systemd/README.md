@@ -45,7 +45,7 @@ id port49d && id port49-broker && id port49-inventory
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 needs its
-own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd` (download it from etcd's releases). Do steps 1 to 5 on each etcd server.
+own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd` (download it from etcd's releases). Do all of this on each etcd server.
 
 !!! info "etcd's disk"
     etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
@@ -126,10 +126,17 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
     sudo port49d key device example-v1
     ```
 
-    The command creates `/etc/port49/keys/example-v1` and prints its path, never the key. Read the key from that file when you
-    configure each device in the group. To rotate, make a new file with a new name, such as `example-v2`, and add a policy line for
+    The command creates `/etc/port49/keys/example-v1` and prints its path, never the key. To rotate, make a new file with a new name, such as `example-v2`, and add a policy line for
     it. Never overwrite a file that is in use. The command refuses a name that exists.
-4. Put the certificates and keys from the table in place, with the owners and modes shown.
+4. Read the key that you type into each device. Every device in the group gets the same one:
+
+    ```sh title="On the port49d server"
+    sudo cat /etc/port49/keys/example-v1
+    ```
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+5. Put the certificates and keys from the table in place, with the owners and modes shown.
 
 To check, run this on the port49d server:
 
@@ -187,7 +194,7 @@ run them as etcd's root.
     sh roles.sh
     ```
 
-It refuses, and prints no commands, in three cases: the two components share a certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
+If it prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/#store-roles-refuses-and-prints-no-commands).
 
 To check, run `etcdctl role list` with the same variables:
 
@@ -286,8 +293,10 @@ port49d and the broker run. Do these in order:
 
 1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
 2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot, or from a file.
-3. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
-4. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+3. [Write your first policy](https://blanketfish.github.io/port49/latest/admin/policy/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
 
@@ -507,6 +516,14 @@ Someone changed the directory's owner, or `state_dir` points outside `StateDirec
 2. A `read-only file system` line means the unit's sandbox (`ProtectSystem`) makes that path read-only. Keep `state_dir` inside `StateDirectory=`.
 
 `sudo -u port49-broker port49-broker check-config` shows an ownership fault. A sandbox fault shows only under the unit.
+
+## store-roles refuses and prints no commands
+
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+
+1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
+2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
 
 ## More
 
