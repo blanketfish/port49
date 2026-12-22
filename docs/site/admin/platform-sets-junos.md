@@ -65,8 +65,10 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
     Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
 
     ```sh title="In your policy repository"
-    port49 policy test --policy copy.yaml --inventory inventory.yaml
+    port49 policy test --policy copy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
+
+    `port49d.yaml` is a copy of the file port49d reads (`/etc/port49/port49d.yaml` with systemd).
 
     If it reports a reply over 255 bytes, [shorten that role first](platform-sets-junos-reply-size.md). On Junos hardware,
     that person may be locked out. When the diff passes and no reply is too long, have the copy reviewed.

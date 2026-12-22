@@ -43,6 +43,7 @@
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/helm/upgrade/): Upgrade a Helm release of port49 without dropping device logins.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/): What to do when a Helm release of port49 will not start or an admin command is refused.
 - [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/): Back up and restore a Helm release of port49 with Velero.
+- [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
 - [Optional: devices from NetBox or Nautobot](https://blanketfish.github.io/port49/latest/operate/first-sync/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
 - [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/): Schedule the etcd and enrollment backups, scrape port49's metrics and load its alert rules, step by step for systemd, containers and Helm.
 - [Optional: several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
@@ -52,8 +53,9 @@
 
 ## Operate
 
-- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/change-a-device/): Add a device to port49, change its address or platform, or take it out, with the checks that stop a mistake from locking people out.
-- [Move a device to TLS](https://blanketfish.github.io/port49/latest/operate/move-a-device-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept until the new one works.
+- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/change-a-device/): Add a device to port49, give it a new address or name, replace a switch, or take a device out, and see that port49 took the change.
+- [Change the policy or the inventory file](https://blanketfish.github.io/port49/latest/operate/change-the-policy/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
+- [Move a device to TLS](https://blanketfish.github.io/port49/latest/operate/move-a-device-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept on the device until the new one works.
 - [Reset a lost authenticator or hardware key](https://blanketfish.github.io/port49/latest/operate/reset-a-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 - [Someone's directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/protect-important-devices/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
@@ -109,11 +111,14 @@
 - [Devices in a file](https://blanketfish.github.io/port49/latest/admin/inventory-file/): List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
 - [The inventory service](https://blanketfish.github.io/port49/latest/admin/inventory-service/): What port49-inventory does, how to start a sync, who may start one, and how to move from a file to the service.
 - [Large removals](https://blanketfish.github.io/port49/latest/admin/inventory-removals/): Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
-- [Held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/): What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
+- [Allow a held change](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/): What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
+- [Changed keys, restores and port49d's check](https://blanketfish.github.io/port49/latest/admin/inventory-changed-keys/): What counts as a change of key, transport or address, what to do after a restore, and what port49d does when it refuses an inventory.
 - [Policy](https://blanketfish.github.io/port49/latest/admin/policy/): Write the policy file that decides who may log in to which devices and what they may run, and check a change before it ships.
 - [Rules and scopes](https://blanketfish.github.io/port49/latest/admin/policy-rules/): How permit and deny rules match, how scopes select devices, and what happens when the inventory cannot describe a device.
 - [Roles and grants](https://blanketfish.github.io/port49/latest/admin/roles-and-grants/): Define roles, grant them to people, groups and workloads, and read why a grant applied.
 - [Tests](https://blanketfish.github.io/port49/latest/admin/policy-tests/): Write command and session tests that pin what a policy permits and denies, and see how a test clears a policy diff finding.
+- [Explain a decision and replay a log](https://blanketfish.github.io/port49/latest/admin/policy-explain/): Ask port49 what it would decide for one subject, device and command, and re-run the decisions in a log against the policy.
+- [A second factor at each device login](https://blanketfish.github.io/port49/latest/admin/policy-per-login-mfa/): Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
 - [Reviewing a change](https://blanketfish.github.io/port49/latest/admin/policy-review/): Check what a policy change grants or removes with policy test, policy diff, replay and explain, and run the checks in CI.
 - [Platform sets](https://blanketfish.github.io/port49/latest/admin/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
 - [Moving Junos devices](https://blanketfish.github.io/port49/latest/admin/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.

@@ -77,7 +77,7 @@ The exit codes are in [Client commands](../reference/client-commands.md).
 ## `per_login_mfa_required` devices stay human
 
 A device can require a proof at each login: a touch on a hardware key, or a fresh sign-in at the identity
-provider ([Roles and grants](../admin/roles-and-grants.md#per_login_mfa)). Keep those devices for people.
+provider ([Roles and grants](../admin/policy-per-login-mfa.md#per_login_mfa)). Keep those devices for people.
 
 - **A machine is exempt from the requirement by default.** A `per_login_mfa` level applies to a workload
   only when it says `applies_to_machines: true`. So a requirement alone does **not** keep an agent off the

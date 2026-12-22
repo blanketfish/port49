@@ -14,61 +14,58 @@ Every key is in the [policy reference](../reference/config/policy.md).
 
 ## A policy that works
 
-This policy lets the `netops` group read every leaf and spine in two data centers, and nothing else:
+The policy on [Write your first policy](../install/first-policy.md) lets the `netops` group read every leaf and spine in two
+data centers, and nothing else. Here is what each of its blocks does.
+
+### What each block does {#the-pieces}
+
+A decision is made in four steps, and each has a block in the file.
+
+**1. Who: [`subjects`](../reference/config/policy.md#subjects-name).** `netops` is everyone in that directory
+[`group`](../reference/config/policy.md#subjects-group). A subject can also be a group of workloads
+([`machine_group`](../reference/config/policy.md#subjects-machine_group)) or a list of literal identities
+([`identity`](../reference/config/policy.md#subjects-identity)).
+[`token_ttl`](../reference/config/policy.md#subjects-token_ttl) is how long the token it gets stays good.
 
 ```yaml title="policy.yaml"
-platform_set: 1.4.0
+subjects:
+  - name: netops
+    group: "cn=netops,ou=groups,dc=example,dc=com"
+    token_ttl: 300s
+```
 
-keys:
-  core:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/core-v1"}
+**2. Where: [`scopes`](../reference/config/policy.md#scopes-name).** `dc_fabric` picks devices by their
+[inventory](inventory.md) attributes ([`match`](../reference/config/policy.md#scopes-match)): site `dc1` or `dc2`, and role
+`leaf` or `spine`. [`on_missing: exclude`](../reference/config/policy.md#scopes-on_missing) means a device with no `site`
+isn't in the scope.
 
-key_groups:
-  - {match: {cidr: 10.0.0.0/8}, key_ref: core}
-
+```yaml title="policy.yaml"
 scopes:
   - name: dc_fabric
     match: {site: [dc1, dc2], role: [leaf, spine]}
     on_missing: exclude
+```
 
+**3. What: [`roles`](../reference/config/policy.md#roles-name).** `read_only` [permits](../reference/config/policy.md#roles-permit)
+any `show` command and `terminal length`, at the `readonly` [privilege](../reference/config/policy.md#roles-privilege) level,
+for up to 8 hours a session ([`max_session_age`](../reference/config/policy.md#roles-max_session_age)). Anything not
+permitted is denied.
+
+```yaml title="policy.yaml"
 roles:
   - name: read_only
     privilege: readonly
     permit: ["show **", "terminal length *"]
     max_session_age: 8h
-
-subjects:
-  - name: netops
-    group: "cn=netops,ou=groups,dc=example,dc=com"
-    token_ttl: 300s
-
-grants:
-  - {subject: netops, scope: dc_fabric, roles: [read_only]}
-
-tests:
-  - {subject: netops, device: leaf1, command: "show version", expect: permit}
-  - {subject: netops, device: leaf1, command: "configure terminal", expect: deny}
 ```
 
-### What each block does {#the-pieces}
+**4. Who, where and what together: [`grants`](../reference/config/policy.md#grants-subject).** This one ties `netops` to
+`dc_fabric` with the role `read_only`.
 
-A decision is made in four steps, and each has a block in the file:
-
-1. **Who:** [`subjects`](../reference/config/policy.md#subjects-name). `netops` is everyone in that directory
-   [`group`](../reference/config/policy.md#subjects-group). A subject can also be a group of workloads
-   ([`machine_group`](../reference/config/policy.md#subjects-machine_group)) or a list of literal identities
-   ([`identity`](../reference/config/policy.md#subjects-identity)).
-   [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) is how long the token it gets stays good.
-2. **Where:** [`scopes`](../reference/config/policy.md#scopes-name). `dc_fabric` picks devices by their
-   [inventory](inventory.md) attributes ([`match`](../reference/config/policy.md#scopes-match)): site `dc1` or `dc2`, and
-   role `leaf` or `spine`. [`on_missing: exclude`](../reference/config/policy.md#scopes-on_missing) means a device with no
-   `site` isn't in the scope.
-3. **What:** [`roles`](../reference/config/policy.md#roles-name). `read_only` [permits](../reference/config/policy.md#roles-permit)
-   any `show` command and `terminal length`, at the `readonly` [privilege](../reference/config/policy.md#roles-privilege)
-   level, for up to 8 hours a session ([`max_session_age`](../reference/config/policy.md#roles-max_session_age)). Anything
-   not permitted is denied.
-4. **Who, where, what together:** [`grants`](../reference/config/policy.md#grants-subject). This one ties `netops` to
-   `dc_fabric` with the role `read_only`.
+```yaml title="policy.yaml"
+grants:
+  - {subject: netops, scope: dc_fabric, roles: [read_only]}
+```
 
 Four more blocks do other jobs:
 
@@ -117,10 +114,10 @@ widening is intended. [Policy tests](policy-tests.md) has the keys and a worked 
 
 Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:
 
-Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test), [`port49 explain`](../reference/commands.md#port49-explain).
+Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test), [`port49 explain`](../reference/commands.md#port49-explain). `port49d.yaml` is a copy of the file port49d reads ([why](../install/first-policy.md#3-test-it)).
 
 ```sh title="In your policy repository"
-port49 policy test --policy policy.yaml --inventory inventory.yaml
+port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
 ```
 

@@ -25,7 +25,7 @@ If the service is down, no device is refused. The fleet keeps authenticating on 
 [alerts](../reference/alerts.md#inventory) tell you the service is failing, a bundle is refused or its snapshot is stale.
 port49d and the broker save the last inventory they applied in
 [`state_dir`](../reference/config/port49d.md#inventory-service-state_dir), so a restart needs no service. A file `sequence_went_back` there means that the service
-[was restored or lost its state](inventory-held-changes.md#changed-keys). port49d removes it.
+[was restored or lost its state](inventory-changed-keys.md#changed-keys). port49d removes it.
 
 [First sync](../operate/first-sync.md) has the setup steps: the token, the certificate, the signing key and the configs.
 
@@ -89,7 +89,7 @@ check which automation accounts are there.
 
 After the restart, port49d and port49-broker go on with the devices of your old file until the service answers. They
 compare its first inventory with them, under the limits on [removed devices](inventory-removals.md) and
-[changed keys and addresses](inventory-held-changes.md#changed-keys).
+[changed keys and addresses](inventory-changed-keys.md#changed-keys).
 
 Over a limit they keep the old devices and raise `port49_inventory_bundle_refused`. The log names the devices and says how
 to allow the change. On a first installation there is nothing to compare, and the service's inventory applies at once.

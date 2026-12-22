@@ -122,20 +122,20 @@ never an edit.
     === "systemd"
 
         `sudo systemctl reload port49d port49-broker` on each host. Both also read the policy on their watch interval.
-        [Upgrade with systemd](../operate/systemd/upgrade.md#4-change-the-policy-or-the-inventory) says how to see that it
+        [Change the policy or the inventory file](../operate/change-the-policy.md) says how to see that it
         is in force.
 
     === "Containers"
 
         `docker compose up -d` copies `config/policy.yaml` into both `-etc` volumes. port49d reads it at
         [`policy.watch_interval`](../reference/config/port49d.md#policy-watch_interval) (5 s here), so `port49_key_secret_files_changed` stays 0.
-        [Upgrade with containers](../operate/containers/upgrade.md#4-change-the-policy-or-the-inventory) says how to see
+        [Change the policy or the inventory file](../operate/change-the-policy.md) says how to see
         that it is in force.
 
     === "Helm"
 
         `helm upgrade` with `--set-file policy=policy.yaml`. No pod restarts, and it takes
-        [up to about 2 minutes](../operate/helm/upgrade.md#5-change-the-policy-or-the-inventory).
+        [up to about 2 minutes](../operate/change-the-policy.md).
 
 4. Put the new key on each device. [`port49 keys show --policy FILE --inventory FILE DEVICE`](../reference/commands.md#port49-keys-show) says which key set a device is
    admitted under, by which rule, and which version to provision. It never prints the secret.

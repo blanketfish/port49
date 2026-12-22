@@ -25,7 +25,7 @@ var mergedPolicies = map[string]bool{"examples/oxidized/policy.yaml": true}
 
 // wantPolicies are policies the search must find, so that one that finds nothing does not pass.
 var wantPolicies = []string{"deploy/compose/config/policy.yaml", "deploy/systemd/config/policy.yaml",
-	"docs/site/admin/policy.md", "docs/site/agents/quick-start.md"}
+	"docs/site/install/first-policy.md", "docs/site/agents/quick-start.md"}
 
 var fencedYAML = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml[^\n]*\n(.*?)^[ \t]*```")
 

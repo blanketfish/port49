@@ -27,6 +27,37 @@ one. So port49-inventory needs the new CA before any of these certificates chang
    port49-inventory need no restart here.
 3. **Take the old CA out** of all these files, and restart etcd's members, port49-inventory, port49d and the broker again.
 
+## How to restart each part
+
+=== "systemd"
+
+    ```sh title="On the port49d and broker servers"
+    sudo systemctl restart port49-inventory port49d port49-broker
+    ```
+
+    Run it on one host at a time. Restart an etcd member with your own tooling, one member at a time.
+
+=== "Containers"
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose up -d
+    docker compose restart port49-inventory port49d port49-broker
+    ```
+
+    Put the CA files in `local/etcd/ca.pem` first. `up -d` copies them in.
+
+=== "Helm"
+
+    Put both CAs in `ca.crt` of the Secret `port49-etcd-ca`, then restart the pods one after the other:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 rollout restart statefulset/port49-port49d
+    kubectl -n port49 rollout restart statefulset/port49-broker
+    kubectl -n port49 rollout restart statefulset/port49-inventory
+    ```
+
+    Wait for `kubectl -n port49 rollout status` of each to say the rollout is complete before the next.
+
 ## Don't forget etcd's `root` user
 
 Replace the certificate of etcd's `root` user in step 2. The [daily snapshots](../install/backups-and-monitoring.md#what-to-back-up) use it, and after
