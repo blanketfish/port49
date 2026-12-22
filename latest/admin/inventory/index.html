@@ -2208,6 +2208,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#region" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The region and site group (NetBox)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tenant" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4185,6 +4196,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#region" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The region and site group (NetBox)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tenant" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4642,6 +4664,16 @@ again by itself. If the output says that a source was not read because another o
 <td>none</td>
 <td><code>dcim.locationtype</code>, and <code>dcim.location</code> for every location</td>
 </tr>
+<tr>
+<td><code>site.region.</code> in <code>map</code></td>
+<td><code>dcim.region</code>, for every region</td>
+<td>none (use <code>location_type.</code>)</td>
+</tr>
+<tr>
+<td><code>site.group.</code> in <code>map</code></td>
+<td><code>dcim.sitegroup</code>, for every site group</td>
+<td>none (use <code>location_type.</code>)</td>
+</tr>
 </tbody>
 </table>
 <p>If one is missing, NetBox and Nautobot mostly answer with an empty value and no error. port49 compares the number
@@ -4762,10 +4794,10 @@ for each source. Every key is in the <a href="../../reference/config/port49-inve
 <h4 id="custom-fields">Do I need a custom field?<a class="headerlink" href="#custom-fields" title="Permanent link">&para;</a></h4>
 <p>Only in two cases:</p>
 <ul>
-<li>Your policy matches on something port49 can't read from a built-in field, such as <code>pci</code>, a rack, or NetBox's region.</li>
+<li>Your policy matches on something port49 can't read from a built-in field, such as <code>pci</code> or a rack.</li>
 <li>You move devices from a shared key to TLS one by one.</li>
 </ul>
-<p>The name, address, platform, site, role and tenant, and on Nautobot the site above a room, need none. The same
+<p>The name, address, platform, site, role and tenant, on NetBox the region and site group, and on Nautobot the site above a room, need none. The same
 holds for virtual machines:</p>
 <table>
 <thead>
@@ -4808,8 +4840,8 @@ holds for virtual machines:</p>
 </tr>
 <tr>
 <td>NetBox's region or site group</td>
-<td>port49 can't read them yet</td>
-<td><strong>Yes</strong>, a copy of the value</td>
+<td>The outermost one or the whole path, with <code>site.region.top</code>, <code>site.region.path</code>, <code>site.group.top</code> or <code>site.group.path</code> in <code>map</code> (<a href="#region">how</a>). Nautobot has none: use <code>location_type.&lt;type&gt;</code> or a custom field.</td>
+<td>No</td>
 </tr>
 <tr>
 <td>Anything else a policy scope matches, such as <code>pci</code></td>
@@ -4930,6 +4962,67 @@ a device would get another shared key, and its logins would fail.</p>
 </ol>
 <p>If you change <code>site</code> directly anyway and more than 3 devices would get another key, port49-inventory
 <a href="#held-changes">holds those devices</a>.</p>
+<h5 id="region">The region and site group (NetBox)<a class="headerlink" href="#region" title="Permanent link">&para;</a></h5>
+<p>A device is in a region and a site group through its site, and both are trees. Name the value you want in <code>map</code>, beside
+<code>platform</code>, and restart port49-inventory:</p>
+<div class="highlight"><pre><span></span><code><span class="w">    </span><span class="nt">map</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.slug</span>
+<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site.slug</span>
+<span class="w">      </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site.region.top</span>
+<span class="w">      </span><span class="nt">area</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site.region.path</span>
+</code></pre></div>
+<p>Example, for a site in the region <code>amsterdam</code>, inside <code>netherlands</code>, inside <code>emea</code>:</p>
+<table>
+<thead>
+<tr>
+<th>In <code>map</code></th>
+<th>The device gets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>site.region.top</code></td>
+<td><code>emea</code></td>
+</tr>
+<tr>
+<td><code>site.region.path</code></td>
+<td><code>emea/netherlands/amsterdam</code></td>
+</tr>
+<tr>
+<td>a site directly in <code>emea</code>, either one</td>
+<td><code>emea</code></td>
+</tr>
+<tr>
+<td>a site in no region, either one</td>
+<td>not set</td>
+</tr>
+</tbody>
+</table>
+<p><code>site.group.top</code> and <code>site.group.path</code> do the same for the site group. A virtual machine is read the same way, through its
+site. One with no site has no region.</p>
+<ul>
+<li><strong><code>site.region.slug</code> is refused.</strong> NetBox lets two regions have one slug under different parents, so a scope for it could
+  give access to both. Use <code>top</code>, or <code>path</code>.</li>
+<li>A device with no value is counted in the log, and the scope's <code>on_missing:</code> decides about it
+  (<a href="../policy-rules/#on_missing">Policy</a>).</li>
+<li>The token needs <code>dcim.region</code>, or <code>dcim.sitegroup</code>, <strong>for every one</strong>. If it can't see a region above a device's site, the
+  sync fails and names the permission. Nothing is published with an empty value, the last good inventory stays in use, and a
+  device removed from NetBox stays in port49 until you fix it. Add the permission.</li>
+<li>A region renamed in NetBox, a site that moves to another region, and a region that moves under another parent change no
+  device, so no device webhook fires: the next scheduled sync picks them up. For an immediate sync, add <code>dcim.site</code>,
+  <code>dcim.region</code> and <code>dcim.sitegroup</code> to the webhook's object types.</li>
+<li><code>site.region.path</code> must fit in 255 bytes. NetBox allows 100 characters in a slug, so three long levels can go over. Then
+  the sync fails and names the devices, since leaving the value unset would switch off a deny scope on it. Map
+  <code>site.region.top</code> instead, or shorten the slugs. The sync fails the same way for a slug that is empty or holds anything
+  but letters, digits, <code>-</code> and <code>_</code>, since a <code>/</code> in one would give two regions one path.</li>
+<li>Changing a value on a running system changes every device's value. Don't change <code>region</code> from <code>top</code> to <code>path</code> in place:
+  add the new one under another name first, as <a href="#site-above-a-room">for <code>site</code></a>.</li>
+<li>To go back to an older port49-inventory, take these <code>map</code> entries out first: it refuses to start with a path it doesn't
+  read.</li>
+<li><strong>Nautobot has no regions or site groups</strong> beyond its tree of locations. <code>location_type.Region</code> is the nearest location
+  of that type, the innermost one, not the outermost. For a site group, use a location type if the tree has a level for it,
+  or a custom field.</li>
+</ul>
 <h5 id="tenant">The tenant<a class="headerlink" href="#tenant" title="Permanent link">&para;</a></h5>
 <p>Add the tenant to the source's <code>map</code>, beside its <code>url</code> in <code>port49-inventory.yaml</code>, and restart port49-inventory. A <code>map</code>
 replaces the built-in one, so name the others too:</p>
