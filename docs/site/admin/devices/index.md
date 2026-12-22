@@ -32,6 +32,21 @@ The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-
 times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. On Junos and SR Linux the console was not measured. port49 doesn't recommend it. Each device page says what its
 console does, or that it was not measured.
 
+### Where to keep the password {#break-glass-password}
+
+Keep it in a password manager or a vault that records who read it. A shared account doesn't say who logged in, so
+that record is how you find out.
+
+- **It must open when the network is down.** Check that you can reach the vault without the devices you would be
+  fixing, and sign in to it without the identity provider that port49 uses. If you can't, keep a sealed copy offline.
+- **Use a different password on each device,** or at least at each site. One that leaks then opens little.
+- **Store the enable secret with it** on the platforms that need one. Break-glass without it may be stuck at a low
+  privilege level.
+- **Change it after an emergency,** and when someone who knew it leaves.
+- **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake
+  until an emergency. In a maintenance window, stop every port49d the device uses, log in with break-glass, and start
+  them again.
+
 ### When port49d's machine gives no answer {#no-answer}
 
 A power cut, a dead link or a firewall that drops packets gives the device no answer at all, where a stopped port49d
