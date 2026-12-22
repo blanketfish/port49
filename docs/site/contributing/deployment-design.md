@@ -82,7 +82,8 @@ Each deployment has a smoke test that CI runs.
 splits the cells into three groups, each on its own cluster and at the same time: `make kind-smoke
 KIND_GROUP=core`, `policy` or `inventory`. The groups are listed in `tests/kind/groups.go`. A test fails
 when a cell is in no group or in two, and when the workflow's jobs are not the groups. A new cell goes into
-one group there.
+one group there. The check named `kind-smoke`, the one a pull request must pass, is a summary job. It is
+green only when all three groups succeeded, so a failed, cancelled or skipped group turns it red.
 
 The kind smoke checks the volume root against a real kubelet. Its two-generation cell uses a volume type
 the kubelet applies `fsGroup` to (a `local` volume or csi-hostpath, never kind's default hostPath
