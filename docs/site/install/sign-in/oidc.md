@@ -24,7 +24,7 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
       computer. Name a fixed one: 18749 is the one we tested, on Keycloak. Set the same number as
       [`oidc_redirect_port`](../../reference/config/client.md#oidc_redirect_port) in
       [your client config](../your-client.md). With a provider that accepts any port on `127.0.0.1` you could leave the port unset, but we haven't tested one.
-    - The back-channel logout URL `https://<broker>:<port>/v1/logout`, with backchannel logout session required on.
+    - The back-channel logout URL `https://<broker>:<port>/v1/logout`, with backchannel logout session required on. With two brokers, `<broker>` is the one name that both brokers' certificates carry.
 
     The broker must reach the provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the
     broker. The start line says how each issuer is fetched.

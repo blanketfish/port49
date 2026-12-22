@@ -111,10 +111,13 @@ where it comes from:
 | `/etc/port49/etcd/ca.pem` | `root:root` 0644 | etcd's CA, so `port49d` and the broker trust etcd | your CA |
 | `/etc/port49/etcd/port49d.pem` and `port49d-key.pem` | the key 0400, its process's own | `port49d`'s login to etcd | etcd's CA, common name `port49d` |
 | `/etc/port49/etcd/port49-broker.pem` and `port49-broker-key.pem` | the key 0400, its process's own | the broker's login to etcd | etcd's CA, common name `port49-broker` |
-| `/etc/port49/broker/broker.pem` and `broker-key.pem` | the key `port49-broker:port49-broker` 0400 | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
+| `/etc/port49/broker/broker.pem` and `broker-key.pem` | the key `port49-broker:port49-broker` 0400 | the broker's TLS certificate, which people's computers check | a CA your people's computers trust. Never etcd's CA. |
 | `/etc/port49/broker/client-ca.pem` | `root:root` 0644 | the CA that issued your people's certificates. Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
 
 The two encryption files hold one value and sit outside `/etc/port49/keys`, which a policy may name files from.
+
+With two brokers, give both one name: DNS with both addresses, or a TCP load balancer. Put that name in both brokers' certificates, in `broker:` of
+every person's [client config](https://blanketfish.github.io/port49/latest/install/your-client/), and in the provider's logout URL. Any broker serves any person, because the sessions are in etcd.
 
 1. Make the sealing key once, on one `port49d` and broker server ([`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing)):
 
@@ -132,7 +135,7 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
 
     ```sh title="On the port49d server"
     sudo cat /etc/port49/secrets/encryption.key | ssh host 'umask 077; cat > encryption.key'   # on the first host
-    ssh host 'sudo port49d key sealing --import encryption.key && shred -u encryption.key'
+    ssh -t host 'sudo port49d key sealing --import encryption.key && shred -u encryption.key'
     ```
 3. Make the TACACS+ key. A group of devices can share one: the policy's `key_groups` say which devices use which. Run
    [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device). `example-v1` is the name the example policy's `secret_ref` uses:
@@ -160,7 +163,19 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
     ```sh title="On the port49d server"
     sudo cat /etc/port49/keys/example-v1
     ```
-5. Put the certificates and keys from the table in place, with the owners and modes shown.
+5. Put the certificates and keys from the table in place, with the owners and modes shown. You made them on your CA machine ([Before you start](https://blanketfish.github.io/port49/latest/install/#the-certificates)), so copy them to each server first
+   over a private channel, to a folder only you can read. Then run this on each server from that folder. A server that runs only the broker needs only the broker's lines:
+
+    ```sh title="On the port49d and broker servers"
+    sudo install -m 0644 etcd-ca.pem /etc/port49/etcd/ca.pem
+    sudo install -m 0644 port49d.pem /etc/port49/etcd/port49d.pem
+    sudo install -o port49d -g port49d -m 0400 port49d-key.pem /etc/port49/etcd/port49d-key.pem
+    sudo install -m 0644 port49-broker.pem /etc/port49/etcd/port49-broker.pem
+    sudo install -o port49-broker -g port49-broker -m 0400 port49-broker-key.pem /etc/port49/etcd/port49-broker-key.pem
+    sudo install -m 0644 broker.pem /etc/port49/broker/broker.pem
+    sudo install -o port49-broker -g port49-broker -m 0400 broker-key.pem /etc/port49/broker/broker-key.pem
+    sudo install -m 0644 client-ca.pem /etc/port49/broker/client-ca.pem      # only if people sign in with a certificate
+    ```
 
 To check, run this on the port49d server:
 
@@ -324,7 +339,7 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
 
     ```sh title="On the port49d and broker servers"
     port49d healthcheck --ready && port49-broker healthcheck --ready
-    journalctl -u port49d -b | grep 'at or above the floor'
+    sudo journalctl -u port49d -b | grep 'at or above the floor'
     ```
 
 **You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and says each is at or above the floor.

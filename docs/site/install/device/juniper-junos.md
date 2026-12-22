@@ -74,24 +74,30 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
 
     Then paste the file, and press Ctrl-D on an empty line to end the paste.
 
-4. Print the login classes port49 needs. Then paste them the same way: `load set terminal`, the lines, and Ctrl-D.
+4. Print the login classes port49 needs. Give the command your policy and an inventory file that lists this device: without them, every class gets the
+   default 12-hour idle time, longer than a policy with `max_session_age: 8h` allows. `inventory.yaml` is the file from
+   [step 1 of Write your first policy](../first-policy.md), with this device in it. Then paste the classes the same way: `load set terminal`, the lines, and Ctrl-D.
 
     === "systemd"
 
-        ```sh title="On the port49d server"
-        port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        Run it in your policy repository, where `policy.yaml`, `inventory.yaml` and the copy of `port49d.yaml` are:
+
+        ```sh title="In your policy repository"
+        port49 platform export --classes --config port49d.yaml --policy policy.yaml --inventory inventory.yaml juniper_junos
         ```
 
     === "Containers"
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec port49d port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        docker compose exec -T port49d port49 platform export --classes --config /etc/port49/port49d.yaml \
+          --policy /etc/port49/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
     === "Helm"
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml juniper_junos
+        kubectl -n port49 exec -i port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml \
+          --policy /etc/port49/config/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
 5. Read the candidate. `show | compare` lists what the commit would change. Nothing has changed on the device yet.
