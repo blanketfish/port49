@@ -25,7 +25,7 @@ func TestTheDefaultEtcdLimitIsOneWarningForTheCluster(t *testing.T) {
 		"session store", &out, "port49d")
 	got := out.String()
 	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e1:2379, https://e2:2379") ||
-		strings.Contains(got, "e3") || !strings.Contains(got, "2 GiB default") ||
+		strings.Contains(got, "e3") || !strings.Contains(got, "2 GiB size limit, etcd's default") ||
 		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "no login by token works") ||
 		!strings.Contains(got, "quota-backend-bytes") || !strings.Contains(got, "auto-compaction") ||
 		!strings.Contains(got, "compact and defragment") || !strings.HasPrefix(got, "port49d: session store: ") {
@@ -57,7 +57,7 @@ func TestAnEtcdOverEightyPercentFullIsOneWarning(t *testing.T) {
 func TestEtcdSizeSaysNothingForAMemberThatGaveNoLimit(t *testing.T) {
 	var out bytes.Buffer
 	sayEtcdSize([]etcdstore.EndpointVersion{{Endpoint: "https://e1:2379", Err: errors.New("deadline")},
-		{Endpoint: "https://e2:2379", Version: "3.5.9", DBSize: 5 * gib}}, "session store", &out, "port49d")
+		{Endpoint: "https://e2:2379", Version: "3.5.9", DBSize: 1 * gib}}, "session store", &out, "port49d")
 	if out.Len() != 0 {
 		t.Fatalf("%q", out.String())
 	}
@@ -86,10 +86,33 @@ func TestAStartOnEtcdWarnsOfItsDefaultSizeLimit(t *testing.T) {
 	}()
 	waitForCount(t, out, "port49d: listening on ", 1)
 	got := out.String()
-	if n := strings.Count(got, "has its size limit at etcd's 2 GiB default"); n != 1 {
+	if n := strings.Count(got, "has a 2 GiB size limit, etcd's default"); n != 1 {
 		t.Fatalf("said %d times:\n%s", n, got)
 	}
 	if !strings.Contains(got, "refuses every write") || strings.Contains(got, "80%") {
 		t.Fatalf("%s", got)
+	}
+}
+
+// An etcd before 3.6 reports its size and no limit. Over 80% of the 2 GiB it most likely has, one line says so;
+// below that, or when nothing is known about the size, it says nothing.
+func TestAnOlderEtcdIsJudgedBySizeAgainstTheDefault(t *testing.T) {
+	old := func(ep string, size int64) etcdstore.EndpointVersion {
+		return etcdstore.EndpointVersion{Endpoint: ep, Version: "3.5.9", DBSize: size}
+	}
+	var out bytes.Buffer
+	sayEtcdSize([]etcdstore.EndpointVersion{old("https://e1:2379", 1<<30), old("https://e2:2379", 2*gib-1<<20),
+		old("https://e3:2379", 2*gib-1<<20), {Endpoint: "https://e4:2379", Err: errors.New("deadline")}}, "session store", &out, "port49d")
+	got := out.String()
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e2:2379 (2.0 GiB), https://e3:2379 (2.0 GiB)") ||
+		strings.Contains(got, "e1") || strings.Contains(got, "e4") || !strings.Contains(got, "does not report its size limit") ||
+		!strings.Contains(got, "2 GiB") || !strings.Contains(got, "--quota-backend-bytes") ||
+		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "compact and defragment") {
+		t.Fatalf("%q", got)
+	}
+	out.Reset()
+	sayEtcdSize([]etcdstore.EndpointVersion{old("https://e1:2379", 1<<30), old("https://e2:2379", 0)}, "session store", &out, "port49d")
+	if out.Len() != 0 {
+		t.Fatalf("%q", out.String())
 	}
 }

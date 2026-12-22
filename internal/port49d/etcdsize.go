@@ -19,9 +19,16 @@ const whyFull = "At the limit etcd refuses every write, and then no login by tok
 // the members. A member that did not answer, or an older one that reports no limit, is left out, so the line
 // never guesses: it only says what a member reported. Nothing here waits, and nothing here stops a start.
 func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, proc string) {
-	var onDefault, nearFull []string
+	var onDefault, nearFull, oldFull []string
 	for _, v := range vs {
-		if v.Err != nil || v.Quota <= 0 {
+		if v.Err != nil {
+			continue
+		}
+		if v.Quota <= 0 {
+			// Before etcd 3.6 a member reports its size and no limit. Its limit is most likely the default.
+			if v.DBSize*100 > etcdDefaultQuota*80 {
+				oldFull = append(oldFull, fmt.Sprintf("%s (%s)", v.Endpoint, gibText(v.DBSize)))
+			}
 			continue
 		}
 		if v.Quota == etcdDefaultQuota {
@@ -32,13 +39,23 @@ func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, pro
 		}
 	}
 	if len(onDefault) > 0 {
-		fmt.Fprintf(out, "%s: %s: etcd at %s has its size limit at etcd's 2 GiB default. %s Set quota-backend-bytes "+
-			"on every member (the shipped examples use 8 GiB), turn on auto-compaction, and compact and defragment "+
-			"before the database nears the limit\n", proc, what, strings.Join(onDefault, ", "), whyFull)
+		fmt.Fprintf(out, "%s: %s: etcd at %s has a 2 GiB size limit, etcd's default. %s Set quota-backend-bytes "+
+			"on every member (the shipped examples use 8 GiB), turn on auto-compaction (auto-compaction-mode and "+
+			"auto-compaction-retention), and compact and defragment\n", proc, what, strings.Join(onDefault, ", "), whyFull)
 	}
 	if len(nearFull) > 0 {
-		fmt.Fprintf(out, "%s: %s: etcd at %s uses more than 80%% of its size limit. %s Turn on auto-compaction, "+
-			"compact and defragment now, and raise quota-backend-bytes if the data is that big\n", proc, what,
+		fmt.Fprintf(out, "%s: %s: etcd at %s uses more than 80%% of its size limit. %s Turn on auto-compaction "+
+			"(auto-compaction-mode and auto-compaction-retention), compact and defragment now, and raise quota-backend-bytes if the data is that big\n", proc, what,
 			strings.Join(nearFull, ", "), whyFull)
 	}
+	if len(oldFull) > 0 {
+		fmt.Fprintf(out, "%s: %s: etcd at %s is an etcd before 3.6, which does not report its size limit, and its database "+
+			"is over 80%% of 2 GiB, the limit it most likely has (etcd's default). %s Check --quota-backend-bytes on the "+
+			"member. Set it on every member (the shipped examples use 8 GiB), turn on auto-compaction "+
+			"(auto-compaction-mode and auto-compaction-retention), and compact and defragment now\n", proc, what,
+			strings.Join(oldFull, ", "), whyFull)
+	}
 }
+
+// gibText is n bytes in GiB to one decimal.
+func gibText(n int64) string { return fmt.Sprintf("%.1f GiB", float64(n)/float64(int64(1)<<30)) }

@@ -247,10 +247,13 @@ An etcd that never cleans up its history fills its quota. port49 cannot see from
 - Turn on auto-compaction. The shipped examples use `auto-compaction-mode: periodic` with
   `auto-compaction-retention: "10m"`.
 - Set the quota. The shipped examples use `quota-backend-bytes: 8589934592` (8 GiB). etcd's default is 2 GiB.
-- port49d checks at each start. It says so on stderr when a member's limit is still etcd's 2 GiB default, or when a
-  member's database uses more than 80% of its limit. It names the members, and the start goes on. A member that gave no
-  answer is left out. Fix it before etcd is full: a full etcd refuses every write, and then no login by token works.
-  Set `quota-backend-bytes`, turn on auto-compaction, then compact and defragment.
+- port49d and the broker check at each start. They say so on stderr when a member has a 2 GiB size limit, etcd's
+  default, or when a member's database uses more than 80% of its limit. They name the members, and the start goes on.
+  A member that gave no answer is left out. Fix it before etcd is full: a full etcd refuses every write, and then no
+  login by token works. Set `quota-backend-bytes`, turn on auto-compaction (`auto-compaction-mode` and
+  `auto-compaction-retention`), then compact and defragment. A 2 GiB limit set on purpose gets the line too.
+- etcd before 3.6 does not report its size limit. For such a member port49d assumes the 2 GiB default, and warns only
+  when its database is over 80% of that. It says nothing below that size. Check `--quota-backend-bytes` on the member.
 - Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
   80% of the quota, before anything is refused.
 
