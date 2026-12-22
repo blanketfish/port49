@@ -96,7 +96,7 @@ The token is the one secret port49 writes to standard output. It works once and 
 Policy sets how long it lasts. Each subject's [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) (`30s` to `900s`, in the
 [policy reference](../reference/config/policy.md#subjects-token_ttl)) is how long it stays usable before its
 one login. `--ttl` can only ask for less. How long the session on the device then lasts is the role's
-[`max_session_age`](../admin/roles-and-grants.md#max_session_age).
+[`max_session_age`](../operate/policy/roles-and-grants.md#max_session_age).
 
 If a device's policy requires a second factor, [`port49 token`](../reference/commands.md#port49-token) asks for it before the mint. That is a touch
 on your security key or a sign-in at the identity provider, and the command says which. If the broker's

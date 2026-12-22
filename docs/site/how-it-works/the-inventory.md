@@ -5,7 +5,7 @@ description: Why port49d names a device by its source address, why write access 
 
 # How port49 uses the inventory
 
-This page explains why the inventory matters for access. It has no steps. For steps, see [Inventory](../admin/inventory.md).
+This page explains why the inventory matters for access. It has no steps. For steps, see [Inventory](../install/devices/index.md).
 
 ## A device is named by where it connects from
 
@@ -16,7 +16,7 @@ controls access, as the policy does.
 On an RFC 8907 device whose key comes from a shared CIDR or attribute key group, the source address is all port49d has. A
 shared key plus inventory write access then lets anyone who can add or move an address use any in-range device's grants from
 other hardware. That is why a name pin or TLS is the answer for crown-jewel devices
-([Who may write the inventory](../admin/inventory.md#who-may-write-the-inventory)).
+([Who may write the inventory](../install/devices/index.md#who-may-write-the-inventory)).
 
 ## Quarantine {#quarantine}
 

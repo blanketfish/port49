@@ -253,7 +253,7 @@ func TestTheComposeBrokerSealingKeyHasTheNameKeySealingWrites(t *testing.T) {
 		strings.Contains(s, "/vol/broker-etc/secrets/encryption.key") {
 		t.Error("setup.sh does not place the broker's key as broker-encryption.key alone")
 	}
-	r := read("../../docs/site/admin/key-rotation-encryption.md")
+	r := read("../../docs/site/operate/keys/encryption-key.md")
 	for _, want := range []string{"key sealing --id e2", "--broker-dir"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("the key rotation page does not show %q", want)
@@ -469,7 +469,7 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 	}
 
 	var tabs string // the container tabs of First sync and of the page about its keys
-	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/fix/inventory-key-new-signing.md")+read("../../docs/site/fix/inventory-key-new-name.md")+read("../../docs/site/fix/inventory-key-put-back.md"), `=== "`)[1:] {
+	for _, tab := range strings.Split(read("../../docs/site/install/devices/netbox-nautobot.md")+read("../../docs/site/fix/inventory-key-new-signing.md")+read("../../docs/site/fix/inventory-key-new-name.md")+read("../../docs/site/fix/inventory-key-put-back.md"), `=== "`)[1:] {
 		if strings.HasPrefix(tab, "Containers") {
 			tabs += tab
 		}

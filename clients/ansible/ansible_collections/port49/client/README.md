@@ -180,7 +180,7 @@ ssh-keygen -R 10.0.0.11
 ```
 
 The other cases, and what was measured, are on
-[Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automation/ansible-host-keys/).
+[Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automate/ansible-host-keys/).
 
 ## Tests
 

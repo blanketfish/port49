@@ -6,13 +6,13 @@ supply.
 <!-- --8<-- [start:install] -->
 This page installs port49 on Kubernetes with the Helm chart. At the end `port49d` (the TACACS+ server) and `port49-broker` (the
 program that signs people in) run as two StatefulSets on your own etcd, and every pod is `Ready`. Have your
-[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
+[certificates ready](https://blanketfish.github.io/port49/latest/install/#the-certificates) first.
 
-Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the cluster, the
+Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/install/). It lists the cluster, the
 certificates and the choices you need. You need a cluster, `kubectl` and `helm`.
 
-The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/operate/systemd/install/)
-and [containers](https://blanketfish.github.io/port49/latest/operate/containers/install/) guides. Run every command on the machine where you run
+The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/install/systemd/)
+and [containers](https://blanketfish.github.io/port49/latest/install/containers/) guides. Run every command on the machine where you run
 `kubectl` and `helm`, from the root of the repository, unless a step says otherwise. The examples use the namespace `port49` for the
 release and `port49-etcd` for etcd.
 
@@ -168,7 +168,7 @@ Helm values and two files.
 
 1. Write `policy.yaml`. Without a policy `port49d` refuses to start. The example policy is a starting point. You write your own in a later Install step.
 2. List your devices in `inventory.yaml`. If your devices are in NetBox or Nautobot, leave it out and do
-   [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
+   [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
 3. Name your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know). Put this in a values file and add it to the install with `-f`. Set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames):
 
@@ -182,7 +182,7 @@ Helm values and two files.
 
 !!! warning "Before the first certificate sign-in"
     If your CA has no OCSP responder, set `crls:` under `config.broker.broker.certificate_status` first.
-    See [Client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/).
+    See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
 ## 5. Give port49 its etcd roles
 
@@ -193,7 +193,7 @@ authentication.
 1. Make local copies of both configs, from the `port49d.yaml` and `port49-broker.yaml` keys of the chart's two config ConfigMaps in
    `helm template` output. Point the broker's etcd `cert_file` and `key_file` at `port49-etcd-broker`'s own `tls.crt` and `tls.key`,
    because [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name.
-2. Make the roles script and put it in a ConfigMap. If `store-roles` prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/#store-roles-refuses-and-prints-no-commands):
+2. Make the roles script and put it in a ConfigMap. If `store-roles` prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands):
 
     ```sh title="Where you run kubectl and helm"
     port49d store-roles --config port49d.yaml --broker-config port49-broker.yaml > roles.sh
@@ -224,7 +224,7 @@ Installing the chart starts both StatefulSets. Four values are required:
 2. `keys.existingSecret`: mounted whole at `/run/port49/keys`, in `port49d`'s pod only, mode 0440 under `fsGroup`.
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
 4. `policy` and `inventory`, with `--set-file`. If your devices are in NetBox or Nautobot, leave `inventory` out and add the two flags
-   from [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead.
+   from [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) instead.
 
 Install:
 
@@ -252,7 +252,7 @@ kubectl -n port49 logs <release>-port49d-0 | grep 'at or above the floor'
 **You should see:** every pod `Ready`, `/readyz` printing `serving`, and a log line that names every etcd member and the floor
 (3.4.24, 3.5.8 or 3.6). The broker's log also says its issuing CA is missing. That is right until step 7.
 
-If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/).
+If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/).
 
 !!! warning "Expose port 49 so devices keep their address"
     `port49d` admits a device by the address it sees. `service.type` defaults to LoadBalancer with `externalTrafficPolicy: Local`.
@@ -334,14 +334,14 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/) (add `-f deploy/helm/port49/examples/values-issuance.yaml`, keeping the `x509` entry if people also sign in with certificates), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot (`inventoryService`), or from a file.
+1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) (add `-f deploy/helm/port49/examples/values-issuance.yaml`, keeping the `x509` entry if people also sign in with certificates), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot (`inventoryService`), or from a file.
 3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/) from Vault or another store. Chart settings are under
+Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/) from Vault or another store. Chart settings are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options) in the chart README.
 <!-- --8<-- [end:install] -->
 
@@ -356,9 +356,9 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate
   listen on every pod address: admit only your Prometheus and the kubelet with a NetworkPolicy. The chart
   renders none.
 - **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
-  in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/)
+  in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/)
   has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
-  [held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/).
+  [held changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/).
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -367,9 +367,9 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate
 
 ## Key versions
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
-Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/).
+Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/).
 
 Mounts, the secret-file rule and the secret agents that were measured: [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 
@@ -403,13 +403,13 @@ comm -23 \
 
 [L89](https://blanketfish.github.io/port49/latest/reference/lab-register/#l89) runs these two commands verbatim, from this file, in CI after its backup (lab-kind run 41870212174): each printed nothing on a good backup, and with a claim no pod mounts the second printed exactly that claim.
 
-Break-glass revoke with no broker reachable: [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/).
+Break-glass revoke with no broker reachable: [Revoking access](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
 <!-- --8<-- [start:upgrade] -->
 This page upgrades a Helm install of port49. At the end every pod runs the new version. A device that lists a second `port49d` uses it while the first restarts.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/) first. They say whether
+[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
 the release changes the roles, the values or the sealing key.
 
 ## 1. Upgrade the release
@@ -448,7 +448,7 @@ Logins go on while it restarts: port49d and the brokers keep the devices they ha
 ## 2. Re-run the roles Job when the release notes say so
 
 Make `roles.sh` again with `port49d store-roles`, replace the `port49-etcd-roles` ConfigMap, and run the
-etcd roles Job as in [step 5 of the install](https://blanketfish.github.io/port49/latest/operate/helm/install/#5-give-port49-its-etcd-roles). port49d does not apply roles for you. It refuses to start for some missing
+etcd roles Job as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles). port49d does not apply roles for you. It refuses to start for some missing
 grants and names `port49d store-roles` in the line, but it does not check every grant.
 
 ## 3. Keep a login from dropping during a rollout
@@ -506,9 +506,9 @@ config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
 The Secret `port49-device-keys` is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every
-version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/)), or take the policy line that names it out.
+version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
 
-A pod that stays in `ContainerCreating` for minutes is missing a Secret or ConfigMap it names. That is a kubelet event in `kubectl describe pod`, never a port49 line. Make the Secret from [step 3 of the install](https://blanketfish.github.io/port49/latest/operate/helm/install/#3-make-the-secrets).
+A pod that stays in `ContainerCreating` for minutes is missing a Secret or ConfigMap it names. That is a kubelet event in `kubectl describe pod`, never a port49 line. Make the Secret from [step 3 of the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 
 ## A key file is missing after a restart
 
@@ -571,7 +571,7 @@ This broker missed a CA rotation. `copy-issuer.sh` can't fix it: it never overwr
 3. Read the three files off the source broker's claim, mounted `readOnly: true`. `kubectl exec ... -- tar c -C /s/state issuing-ca.pem issuing-ca.key issuing-ca-previous.pem` streams them. Write them into `state/` on the crash-looping broker's claim, with owner 65532:65532 and mode 0600.
 4. Delete the debug pods and let the broker start. Compare the `issuing as ... (sha256:<fingerprint>)` line on every broker. The fingerprints must be identical.
 
-Do not run `init-issuer` on this broker: it would make a different CA. Do not run `forget-issuer`: every certificate the old CA issued would stop working. The [key rotation page](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/) has the other refusals.
+Do not run `init-issuer` on this broker: it would make a different CA. Do not run `forget-issuer`: every certificate the old CA issued would stop working. The [key rotation page](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the other refusals.
 
 ## The broker can't write its state directory
 
@@ -634,8 +634,8 @@ curl 127.0.0.1:9049/readyz
 
 ## More
 
-- [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/)
-- [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/)
+- [Install overview](https://blanketfish.github.io/port49/latest/install/)
+- [Admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
 - [Deployment design](https://blanketfish.github.io/port49/latest/contributing/deployment-design/): the
   volume root, the init containers and the smoke tests
 

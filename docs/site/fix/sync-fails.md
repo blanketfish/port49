@@ -44,7 +44,7 @@ second list, with requests of their own.
 If the source is gone for good, take it out of `port49-inventory.yaml`. That removes its devices from port49, so it needs a
 [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) of 100 in
 port49-inventory, and enough in each port49d's own limit. Set both back afterwards
-([large removals](../admin/inventory-removals.md)).
+([large removals](../operate/devices/remove-many.md)).
 
 ## Sync without a failing source {#sync-without-a-failing-source}
 
@@ -76,7 +76,7 @@ serve these devices, so this sync changed nothing. A device removed from NetBox 
 In NetBox, give the token's user view permission on dcim.platform.
 ```
 
-1. Add the permission it names ([the list](../admin/inventory-netbox.md#token-permissions)).
+1. Add the permission it names ([the list](../install/devices/what-is-read.md#token-permissions)).
 2. If you can't change the token now and the devices are new, keep them out with the source's `filter`, for example by
    status. The next sync then goes on, and removals work again. This doesn't help with `role` and `site` on NetBox: it
    refuses the whole list, whatever the filter says.

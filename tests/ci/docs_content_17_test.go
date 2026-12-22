@@ -11,12 +11,12 @@ func init() {
 		"revocations_file",
 		"init-enrollments",
 		"export-enrollments",
-		"key-rotation-encryption-waits.md",
+		"encryption-key-waits.md",
 		"directory holding [`broker.revocations_file`]",
 		"the key current at export time",
 	)
-	// The restore steps moved to operate/restore.md, and why a restored token is refused to how-it-works/restore.md.
-	mustSay["operate/restore.md"] = append(mustSay["operate/restore.md"],
+	// The restore steps moved to operate/servers/restore.md, and why a restored token is refused to how-it-works/restore.md.
+	mustSay["operate/servers/restore.md"] = append(mustSay["operate/servers/restore.md"],
 		"port49 directory import",
 		"restore-unspent",
 		"export-enrollments",
@@ -36,7 +36,7 @@ func init() {
 		"port49_redemption_restored_refused_total",
 		"L35-restore-arista_eos.md",
 	)
-	mustSay["operate/helm/velero.md"] = append(mustSay["operate/helm/velero.md"],
+	mustSay["install/velero.md"] = append(mustSay["install/velero.md"],
 		"--8<-- \"deploy/helm/port49/examples/velero/README.md", "L89-kind.md",
 	)
 	// The lines and metrics a restore leaves moved to the log-lines page with their entry.

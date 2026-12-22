@@ -7,7 +7,7 @@ description: "Why port49 behaves the way it does: how it knows who is logging in
 
 These pages explain why port49 behaves the way it does. Each one answers one question, and none has steps.
 To do something, use the Install, Operate or Fix a problem pages. If you are new, read
-[How a login works](../concepts/index.md) first.
+[How a login works](../start/how-a-login-works.md) first.
 
 ## Logins and identity
 

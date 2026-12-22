@@ -151,7 +151,7 @@ neither itself.
 
 Every refusal names the setting that caused it, and nothing is filed past it. The codes, the cases they
 cover and how a reconnect checks the key are on
-[Python host keys: every case](https://blanketfish.github.io/port49/latest/automation/python-host-keys/).
+[Python host keys: every case](https://blanketfish.github.io/port49/latest/automate/python-host-keys/).
 
 ## What is retried, and why
 

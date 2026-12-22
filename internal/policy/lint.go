@@ -906,7 +906,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
 	"hardware, and which total it counts isn't known, so before you deploy read " + replySizePage
 
-const replySizePage = "https://blanketfish.github.io/port49/latest/admin/platform-sets-junos-reply-size/#junos-reply-size"
+const replySizePage = "https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/#junos-reply-size"
 
 // replySize says how long the session reply of res, sub's on d, is on the
 // wire: the body, which is 6 bytes, 1 for each attribute and the attributes,

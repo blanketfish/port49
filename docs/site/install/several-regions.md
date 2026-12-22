@@ -7,7 +7,7 @@ description: Run port49 in more than one region, with one directory etcd stretch
 
 This page sets up port49 for more than one region. At the end each region runs its own `port49d` and `port49-broker`, all regions share
 one directory, and each region has its own session etcd. Do it after the install for one region works, and before people use it. You
-need a working [install](../operate/deploy/index.md) in one region, and an etcd member in each region.
+need a working [install](index.md) in one region, and an etcd member in each region.
 
 port49 keeps its state in two stores. The directory store holds what every region must agree on: revocations, second factors and
 the link from each person to their directory entry. The session store holds the rest: tokens, receipts and open sessions. A region
@@ -87,7 +87,7 @@ another region's `port49d` finds none and answers `FAIL` (`token_not_found`). Mo
 Every region holds the same `encryption:` keys. A process that lacks the current key id behaves in one of two ways. With a directory
 store of its own (a split), it exits 1, naming the store and the id. With one shared store, the start goes on and the alert
 [port49_crypt_store_key_unknown](../reference/alerts.md#port49_crypt_store_key_unknown) fires. The rotation steps are on
-[Key rotation](../admin/key-rotation-encryption.md).
+[Key rotation](../operate/keys/encryption-key.md).
 
 To check, run `port49d store-status` in each region.
 

@@ -2,7 +2,7 @@ package ci
 
 // Task 12: the Concepts pages. Each string is a fact the page owes its reader.
 func init() {
-	mustSay["concepts/index.md"] = []string{
+	mustSay["start/how-a-login-works.md"] = []string{
 		"port49 gives people and workloads their own identity on network devices that only speak TACACS+.",
 		"Two things follow from how a login works.",
 	}

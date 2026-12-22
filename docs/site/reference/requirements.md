@@ -6,8 +6,8 @@ description: What every port49 deployment needs from the network, etcd, disks an
 # Requirements
 
 This page lists what every deployment needs before you install: the right source address, etcd, a fast disk, a kept
-volume and clocks. Check each against your hosts first. The install pages for [systemd](../operate/systemd/install.md),
-[containers](../operate/containers/install.md) and [Helm](../operate/helm/install.md) each have a step
+volume and clocks. Check each against your hosts first. The install pages for [systemd](../install/systemd.md),
+[containers](../install/containers.md) and [Helm](../install/helm.md) each have a step
 that meets them.
 
 ## Device source address
@@ -17,10 +17,10 @@ device's source address. A NAT or a proxy in front of port 49 breaks admission, 
 keeps its own fixed address there and the inventory lists it.
 
 - On a host, this is the default.
-- In a container, a published port can change the address. See [Install with containers](../operate/containers/install.md).
+- In a container, a published port can change the address. See [Install with containers](../install/containers.md).
 - In Kubernetes, a `LoadBalancer` Service needs `externalTrafficPolicy: Local`, which is the chart's
   default. `Cluster` makes port49d see a pod-network or node address. The measurements are on
-  [Install with Helm](../operate/helm/install.md).
+  [Install with Helm](../install/helm.md).
 
 ## etcd
 

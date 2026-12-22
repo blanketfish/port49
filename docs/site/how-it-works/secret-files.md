@@ -6,7 +6,7 @@ description: How a policy names a secret, which files port49 accepts, and why it
 # How port49 reads secret files
 
 This page explains which secret files port49 accepts and why. It has no steps. To put the files in place, follow your
-[install guide](../operate/deploy/index.md). To keep them in a secrets manager, see [Keep secrets in a secrets manager](../install/secret-managers.md).
+[install guide](../install/index.md). To keep them in a secrets manager, see [Keep secrets in a secrets manager](../install/secret-managers.md).
 When port49d refuses a file now, the message names the file and the fix, and your method's troubleshoot page has it.
 
 port49 holds three kinds of secret: the key that seals its stored records, the keys it uses for etcd and TLS, and the device keys
@@ -16,7 +16,7 @@ that you type into each device.
 2. Prefer a `file:` secret. An `env:` secret shows in `docker inspect`.
 3. A mount, a package or a secret agent puts the file on disk.
 
-Rotation is on [Key rotation](../admin/key-rotation.md).
+Rotation is on [Key rotation](../operate/keys/index.md).
 
 ## How a policy names a secret
 
@@ -89,4 +89,4 @@ systemd keeps device keys in `/etc/port49/keys` (`file_dir` is set there in the 
 
 Never rewrite a file in place. `port49_key_secret_files_changed` counts that
 ([alert](../reference/alerts.md#port49_key_secret_files_changed)). Put the new bytes in a new file, as
-[Key rotation](../admin/key-rotation-device-keys.md#add-a-version-with-a-new-file) says.
+[Key rotation](../operate/keys/device-key.md#add-a-version-with-a-new-file) says.

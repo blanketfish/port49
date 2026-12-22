@@ -646,7 +646,7 @@ func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 	}
 	// The device page gives the same lines, and sends nobody to the console while port49 works.
 	// The lines are on the details page, with the rest of what the lab measured about the console's own lists.
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe-details.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "reference", "platforms", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -656,7 +656,7 @@ func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 	if !ok || !slices.Equal(strings.Split(text, "\n"), iosxeConsoleListsOff) {
 		t.Errorf("the page's lines that turn the console lists off are\n%s", text)
 	}
-	task, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	task, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "install", "device", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -686,8 +686,8 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 		}
 	}
 	for where, device := range map[string]string{
-		"docs/site/admin/devices/cisco-ios-xe.md": "the router",
-		"docs/site/admin/devices/arista-eos.md":   "the switch",
+		"docs/site/install/device/cisco-ios-xe.md": "the router",
+		"docs/site/install/device/arista-eos.md":   "the switch",
 	} {
 		b, err := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(where)))
 		if err != nil {
@@ -696,7 +696,7 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 		text := pasteSections(string(b))
 		text = flat(text)
 		pasteSteps(t, where, text, device)
-		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory-removals.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
+		for _, want := range []string{"NetBox or Nautobot, change it there", "remove-many.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
 			"over plain TCP only", "type `enable`, then `configure`", "type `configure terminal`"} {
 			if page := strings.TrimSuffix(filepath.Base(where), ".md"); page == "arista-eos" && strings.Contains(want, "terminal") || page == "cisco-ios-xe" && strings.Contains(want, "enable") {
 				continue // the other platform's
@@ -784,7 +784,7 @@ var iosxeTakeOff = []string{
 
 func TestThePageTakesPort49OffARouterAsTheLabDid(t *testing.T) {
 	want := iosxeTakeOff
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "install", "device", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -816,7 +816,7 @@ func TestTheEOSBackOutUndoesTheFileFromTheEnd(t *testing.T) {
 			want = append([]string{"no " + c}, want...)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "arista-eos.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "install", "device", "arista-eos.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

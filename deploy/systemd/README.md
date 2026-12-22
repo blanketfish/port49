@@ -6,9 +6,9 @@ package installs them.
 <!-- --8<-- [start:install] -->
 This page installs port49 on Linux hosts from the `.deb` or `.rpm` package. At the end `port49d` (the TACACS+ server) and
 `port49-broker` (the program that signs people in) run on your own etcd, and both report healthy. Have your
-[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
+[certificates ready](https://blanketfish.github.io/port49/latest/install/#the-certificates) first.
 
-Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the servers, the
+Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/install/). It lists the servers, the
 certificates and the choices you need. The package installs three units. None is enabled or started until you do it.
 
 | Unit | Runs as | Does |
@@ -17,8 +17,8 @@ certificates and the choices you need. The package installs three units. None is
 | `port49-broker.service` | `port49-broker` | the login broker on 8443, the issuing CA, the directory |
 | `port49-inventory.service` | `port49-inventory` | optional: reads your devices from NetBox or Nautobot |
 
-The steps are the same, in the same order, as in the [containers](https://blanketfish.github.io/port49/latest/operate/containers/install/)
-and [Helm](https://blanketfish.github.io/port49/latest/operate/helm/install/) guides.
+The steps are the same, in the same order, as in the [containers](https://blanketfish.github.io/port49/latest/install/containers/)
+and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides.
 
 ## 1. Get the software
 
@@ -157,7 +157,7 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
    `examples/stores/single-site/` and `multi-region/`.
 3. List your devices in `/etc/port49/inventory.yaml`, each by the address `port49d` sees. A NAT or load balancer that rewrites the
    device's address breaks that ([Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#device-source-address)).
-   If your devices are in NetBox or Nautobot, skip this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
+   If your devices are in NetBox or Nautobot, skip this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
 4. In `port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
@@ -169,7 +169,7 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 !!! warning "Before the first certificate sign-in"
     If your client CA has no OCSP responder (AD CS and step-ca often have none), set `certificate_status` to `crls:` first.
     The shipped setting refuses every certificate whose CA names no responder. Never set `disabled: true` outside a trial.
-    See [Client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/).
+    See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
 To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
 
@@ -194,7 +194,7 @@ run them as etcd's root.
     sh roles.sh
     ```
 
-If it prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/#store-roles-refuses-and-prints-no-commands).
+If it prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
 
 To check, run `etcdctl role list` with the same variables:
 
@@ -232,7 +232,7 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
 **You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
 The broker's log also says its issuing CA is missing. That is right until step 7.
 
-If a unit does not start, see [Fix: port49 won't start on systemd](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/).
+If a unit does not start, see [Fix: port49 won't start on systemd](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/).
 
 ## 7. Make the issuing CA
 
@@ -291,14 +291,14 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot, or from a file.
+1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
 3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/operate/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
+Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/install/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 
 A distribution with no `.deb` or `.rpm` can unpack the release `.tar.gz`. It holds the same files the package
 installs, and `.goreleaser.yaml` lists where each goes. Development work uses `make build`, not this page.
@@ -308,7 +308,7 @@ installs, and `.goreleaser.yaml` lists where each goes. Development work uses `m
 This page upgrades port49 on systemd, one host at a time. At the end every host runs the new version. A device that lists a second `port49d` uses it while the first restarts.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/) first. They say whether
+[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
 ## 1. Upgrade the package on one host
@@ -352,7 +352,7 @@ on while the service restarts: port49d and the broker keep the devices they have
 
 ## 2. Re-apply the roles when the release notes say so
 
-Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/operate/systemd/install/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
+Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
 roles for you. It refuses to start for some missing grants and names `port49d store-roles` in the line, for
 example `the daemon's role cannot read meta/witness`. It does not check every grant, so do not wait for a
 refusal.
@@ -401,7 +401,7 @@ config: keys.k version 1 secret_ref file:...: ...
 
 `lstat` means the file is missing. `open` means port49d can't read it. The `keys.` line names a key file for devices.
 
-1. Restore the file from backup, with the owner and mode in the [step 3 table](https://blanketfish.github.io/port49/latest/operate/systemd/install/#3-make-the-secrets).
+1. Restore the file from backup, with the owner and mode in the [step 3 table](https://blanketfish.github.io/port49/latest/install/systemd/#3-make-the-secrets).
 2. For `encryption.key`, a copy from another port49 host on the same store works too. Every host needs the same key.
 3. Make a new sealing key only for a new installation: a new key can't read what port49 has already stored.
 
@@ -473,7 +473,7 @@ Two brokers wrote the record at once. Start it again.
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
 ```
 
-This broker missed a CA rotation. Copy the three files from the broker the line names into `/var/lib/port49-broker/`, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/) has the steps.
+This broker missed a CA rotation. Copy the three files from the broker the line names into `/var/lib/port49-broker/`, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the steps.
 
 ## The broker can't write its state directory
 
@@ -498,13 +498,13 @@ Someone changed the directory's owner, or `state_dir` points outside `StateDirec
 
 ## More
 
-- [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/)
+- [Install overview](https://blanketfish.github.io/port49/latest/install/)
 <!-- --8<-- [end:troubleshoot] -->
 
 ## More
 
-- [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/)
-- [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/)
+- [Install overview](https://blanketfish.github.io/port49/latest/install/)
+- [Admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
 - [Deployment design](https://blanketfish.github.io/port49/latest/contributing/deployment-design/): why the
   units are hardened the way they are, and the smoke test
 

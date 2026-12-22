@@ -77,7 +77,7 @@ var upgradeSteps = []struct {
 // upgradeNeeds are what every upgrade section says somewhere, whatever the step.
 var upgradeNeeds = []need{
 	{what: "the release notes", link: "/port49/releases"},
-	{what: "Versions and upgrades", link: "/operate/versions/"},
+	{what: "Versions and upgrades", link: "/operate/servers/upgrade/"},
 	{what: "what the upgrade does to logins in flight", anyOf: []string{"sessions in flight", "Keep a login from dropping"}},
 }
 

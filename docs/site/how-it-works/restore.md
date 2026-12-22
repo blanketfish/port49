@@ -6,7 +6,7 @@ description: What happens to revocations and tokens when etcd goes back to a sna
 # What a restore does
 
 This page explains what happens when etcd is restored from a snapshot, and why port49 refuses some tokens
-afterwards. It has no steps. To restore, follow [Restore from a backup](../operate/restore.md).
+afterwards. It has no steps. To restore, follow [Restore from a backup](../operate/servers/restore.md).
 
 A restore puts the store back to the moment of its snapshot. Two things follow, and the steps below undo them:
 

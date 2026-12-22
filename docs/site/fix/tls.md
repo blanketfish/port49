@@ -5,7 +5,7 @@ description: What port49d says when a device's TLS connection fails, what it mea
 
 # TLS problems
 
-Use this page when a device that uses TACACS+ over TLS ([RFC 9887](../operate/tls.md)) cannot log in. Find what
+Use this page when a device that uses TACACS+ over TLS ([RFC 9887](../install/tls.md)) cannot log in. Find what
 port49d says, and what to do about it. Each row is one case.
 
 | You see | What it means | What to do |

@@ -49,7 +49,7 @@ func TestTheDevicePagesHaveTheSameSectionsInTheSameOrder(t *testing.T) {
 		if len(p.Suffixes) == 0 {
 			continue // other-platforms is a page about no platform
 		}
-		page := filepath.Join(docsRoot, "admin", "devices", p.Slug+".md")
+		page := filepath.Join(docsRoot, "install", "device", p.Slug+".md")
 		got := h2sOutsideFences(readFile(t, page))
 		if strings.Join(got, "|") != strings.Join(devicePageSections, "|") {
 			t.Errorf("%s: the sections are\n  %s\nevery platform page has these, in this order, so a reader who moves "+
@@ -65,14 +65,14 @@ func TestTheDeviceTaskPagesLinkNoLabNotes(t *testing.T) {
 		if len(p.Suffixes) == 0 {
 			continue
 		}
-		page := filepath.Join(docsRoot, "admin", "devices", p.Slug+".md")
+		page := filepath.Join(docsRoot, "install", "device", p.Slug+".md")
 		text := readFile(t, page)
 		if strings.Contains(text, "tests/lab/results") || strings.Contains(text, "reference/lab-register.md") {
 			t.Errorf("%s links a lab note or a register entry. The task page says what to do. Move the evidence to "+
-				"%s-details.md, which has the lab notes and the evidence table.", page, p.Slug)
+				"reference/platforms/%s.md, which has the lab notes and the evidence table.", page, p.Slug)
 		}
-		if !strings.Contains(text, p.Slug+"-details.md") {
-			t.Errorf("%s does not link its details page %s-details.md", page, p.Slug)
+		if !strings.Contains(text, "reference/platforms/"+p.Slug+".md") {
+			t.Errorf("%s does not link its details page reference/platforms/%s.md", page, p.Slug)
 		}
 	}
 }

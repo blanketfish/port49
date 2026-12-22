@@ -34,7 +34,7 @@ copy it last read. A forget made in another region has not arrived here yet.
 1. Restore the link to the directory store. [`port49d store-status`](../reference/commands.md#port49d-store-status) shows which store is down, and
    [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable) fires.
 2. Nothing else. When the link comes back, the forget reaches the region by itself
-   ([stores](../operate/recreated-directory-entry.md)).
+   ([stores](../operate/people/recreated-directory-entry.md)).
 
 **Don't:**
 
@@ -68,7 +68,7 @@ broker answered 503 so the provider may retry, and the provider's event log show
 does not retry, the line ends with the commands to run, in one of two forms.
 
 **Do this:** both forms run through your agent and need the `revoke_others` and `lift_revocations` rights
-([Revoking access](../admin/revocation.md)).
+([Revoking access](../operate/people/revoke.md)).
 
 | Form | How you tell | Steps |
 |---|---|---|
@@ -90,7 +90,7 @@ names the floor revision.
 - Tokens minted before the restore are refused `token_spent` once, and users mint again.
 - Revocations and lifts made after the snapshot are lost.
 
-**Do this:** follow [backup and restore](../operate/restore.md), from the revocations step. Users run
+**Do this:** follow [backup and restore](../operate/servers/restore.md), from the revocations step. Users run
 [`port49 token`](../reference/commands.md#port49-token) again.
 
 **Don't:**
@@ -174,7 +174,7 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
-([Key rotation](../admin/key-rotation-encryption.md#the-encryption-key)).
+([Key rotation](../operate/keys/encryption-key.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
     From the code (we haven't tested it), sessions already open are denied `context_stale` once

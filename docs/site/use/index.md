@@ -31,4 +31,4 @@ port49 ssh core-sw01
 
 [Log in](login.md) covers each method, [Connect to a device](connect.md) covers `port49 ssh` and
 `port49 token`, and [Hardware keys](hardware-keys.md) covers a YubiKey. How it all fits together is in
-[Concepts](../concepts/index.md).
+[Concepts](../start/how-a-login-works.md).

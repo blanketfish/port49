@@ -10,12 +10,12 @@ with Compose and a checkout of the port49 repository. At the end, `port49 login`
 in.
 
 The trial's certificates protect nothing real. Don't use it for production. To install port49 for real,
-start at [Install](../operate/deploy/index.md).
+start at [Install](../install/index.md).
 
 --8<-- "deploy/compose/README.md:trial"
 
 ## What next
 
-- [How a login works](../concepts/index.md) follows one login from start to finish.
+- [How a login works](how-a-login-works.md) follows one login from start to finish.
 - [Words we use](words-we-use.md) explains the terms.
-- [Install](../operate/deploy/index.md) sets port49 up for real.
+- [Install](../install/index.md) sets port49 up for real.

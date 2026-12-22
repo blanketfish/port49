@@ -125,7 +125,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
         docker compose kill -s HUP port49d port49-broker
         ```
 
-    6. Save the new key as in [First sync, step 4](../operate/first-sync.md#4-start-it).
+    6. Save the new key as in [First sync, step 4](../install/devices/netbox-nautobot.md#4-start-it).
 
     Both `setup.sh` commands print which keys port49d and the broker accept before and after the SIGHUP, and the two log them as well. If the
     new key leaks too, do step 5 if you haven't, and start again at step 2.
@@ -133,7 +133,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
 === "Helm"
 
     Put your saved `~/port49-inventory` back first. If you have none, put the token and NetBox's CA there again, as in
-    [First sync](../operate/first-sync.md#2-put-the-files-in-place).
+    [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place).
 
     1. Make the key, and save the old public key:
 
@@ -177,7 +177,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
 
         If a pod doesn't get ready, the other one goes on with logins. Its log says why.
 
-    5. Put the new key in the place of the old one, and save it as in [First sync, step 4](../operate/first-sync.md#4-start-it). The old public key
+    5. Put the new key in the place of the old one, and save it as in [First sync, step 4](../install/devices/netbox-nautobot.md#4-start-it). The old public key
        stays in the directory, in case the service's volume [comes back from a backup](inventory-key-put-back.md#service-does-not-start):
 
         ```sh title="Where you run kubectl and helm"

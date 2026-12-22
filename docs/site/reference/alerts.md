@@ -131,10 +131,10 @@ current one before `retire_after`. For a missing CA, read the `issuance:` lines 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
   you run only one, into `broker.state_dir`, and restart the broker.
 - **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
-  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#rotate-issuer)).
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuer)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
-  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#the-issuing-ca)).
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#the-issuing-ca)).
 
 **Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer`
 while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
@@ -182,7 +182,7 @@ listener declines it.
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
 `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login
-at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/restore/).
+at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 
 **Don't:** expect a restart to clear the unjudged page: it clears when a read of `meta/witness` answers.
 Don't skip re-issuing the revocations a restore lost.
@@ -206,14 +206,14 @@ etcd is down, and restarting it does not help. Do not restart port49d while `por
 start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
-`port49 directory import` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/restore/#restore-the-enrollment-store)). When the
+`port49 directory import` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/servers/restore/#restore-the-enrollment-store)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
 `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is
 `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
 If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped
-answering ([The directory](https://blanketfish.github.io/port49/latest/admin/directory/#a-server-that-stops-answering)).
+answering ([The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an
 empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a
@@ -260,7 +260,7 @@ ticket on each new device, add a rule of your own:
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
 `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
-devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/#held-changes)).
+devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
@@ -273,7 +273,7 @@ other device then can't log in as them.
 
 For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's
 user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer
-([The token's permissions](https://blanketfish.github.io/port49/latest/admin/inventory-netbox/#token-permissions)).
+([The token's permissions](https://blanketfish.github.io/port49/latest/install/devices/what-is-read/#token-permissions)).
 
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
 the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
@@ -1312,7 +1312,7 @@ An inventory change may have given someone more access to a device that port49 a
 increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"}[1h]) > 0 or (port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|admission_changed|address_added|address_reused|scope_joined|scope_left"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
-**Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 
@@ -1324,7 +1324,7 @@ An inventory change moved an IP address from one device to another. If the two s
 increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)
 ```
 
-**Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not.
+**Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_devices_hidden {#port49_inventory_devices_hidden}
 

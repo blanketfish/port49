@@ -19,7 +19,7 @@ import (
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
-// tlsMount is where the docs' Containers tab of "Turn the listener on" (docs/site/operate/tls.md) mounts
+// tlsMount is where the docs' Containers tab of "Turn the listener on" (docs/site/install/tls.md) mounts
 // the TLS files in port49d's container.
 const tlsMount = "/run/port49/tls"
 

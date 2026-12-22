@@ -31,7 +31,7 @@ Use the first one your platform allows.
       list, and the devices' own waiting times are not measured.
     - A reload that removes more than 10% of the devices is refused, and so is the sync that comes before it.
       With ten devices one removal passes. With nine or fewer every removal is refused. Then raise the limits for
-      this change, in the order that [the removals page](../admin/inventory-removals.md#a-deliberate-large-removal)
+      this change, in the order that [the removals page](../operate/devices/remove-many.md#a-deliberate-large-removal)
       gives: the inventory service's `safety.max_removed_percent` first (if the devices come from NetBox or
       Nautobot), then port49d's `inventory.max_removed_percent`. Lower them again afterwards.
     - If `inventory reloaded` has appeared and break-glass is still refused, restart port49d on those servers,

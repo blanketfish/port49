@@ -46,7 +46,7 @@ was last written under. What happens when a process lacks the current id depends
 A process already running when the session store's key changes to one it lacks keeps running, and the same alert fires.
 
 The rotation steps, in every region and in order, are on
-[Key rotation](../admin/key-rotation-encryption.md#the-encryption-key).
+[Key rotation](../operate/keys/encryption-key.md#the-encryption-key).
 
 ## Logouts from your identity provider {#back-channel-logouts}
 

@@ -13,7 +13,7 @@ import (
 )
 
 // The strict build checks the links between pages, and not a full address to the published site, such as
-// https://blanketfish.github.io/port49/latest/operate/tls/#revocation. The READMEs under deploy/, the Go code, the
+// https://blanketfish.github.io/port49/latest/install/tls/#revocation. The READMEs under deploy/, the Go code, the
 // alert rules and the device files give those, so a page or a heading that moves leaves them dead without a word.
 // This test reads the built site and checks every such address in the repository: the page must exist, and so must
 // the anchor.

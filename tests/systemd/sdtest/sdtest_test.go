@@ -362,7 +362,7 @@ func TestTheHarnessNeverGrantsTheHostsDevices(t *testing.T) {
 	if !strings.Contains(smoke, "sdtest.RunArgs(container, network, image)") || strings.Contains(smoke, `"run", "-d"`) {
 		t.Error("the smoke does not start its container through sdtest.RunArgs alone")
 	}
-	if !strings.Contains(smoke, `breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "docs", "site", "admin", "revocation.md"))))`) ||
+	if !strings.Contains(smoke, `breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "docs", "site", "operate", "people", "revoke.md"))))`) ||
 		!strings.Contains(smoke, "line := breakGlass\n") || !strings.Contains(smoke, "\t\tb.sh(line)\n") || strings.Contains(smoke, "runuser") {
 		t.Error("the smoke does not run the page's break-glass line as written")
 	}
@@ -472,7 +472,7 @@ func TestParseSecurityReadsTheUnitRows(t *testing.T) {
 
 // The smoke runs the README's break-glass line as written, so the README must hold exactly one.
 func TestTheRevokingPageHoldsOneBreakGlassLine(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(kindtest.Root(), "docs", "site", "admin", "revocation.md"))
+	b, err := os.ReadFile(filepath.Join(kindtest.Root(), "docs", "site", "operate", "people", "revoke.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

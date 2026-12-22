@@ -32,7 +32,7 @@ Find your install method, then the line the command printed. The table has the c
     | `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file the config names is missing or unreadable | the shipped config names the image's file, so check you did not change the path; if you use your own, put it at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` and run `docker compose up -d` and `docker compose restart port49-broker` |
     | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
     | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-    | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the broker is not: [Break-glass](../admin/revocation.md#break-glass) |
+    | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the broker is not: [Break-glass](../operate/people/revoke.md#break-glass) |
 
     A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
     words every refusal prints are in the [start page](index.md).
@@ -46,18 +46,18 @@ Find your install method, then the line the command printed. The table has the c
     | `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable | the "Admin call 503" row above |
     | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
     | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-    | `503 store_unavailable` | The store is down | `scripts/revoke-offline.sh` once the store is back but the brokers are not: [Break-glass](../admin/revocation.md#break-glass) |
+    | `503 store_unavailable` | The store is down | `scripts/revoke-offline.sh` once the store is back but the brokers are not: [Break-glass](../operate/people/revoke.md#break-glass) |
 
     A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual.
 
 !!! note "Two more causes"
     - Until a subject has an admin right in the policy's `api:` list, every admin call is refused. Add the
-      right first: [Admin access](../admin/admin-access.md).
+      right first: [Admin access](../install/admin-access.md).
     - A broker with no attestation roots, or whose roots file it cannot use, refuses every admin call. See
-      [The attestation roots](../admin/admin-access.md).
+      [The attestation roots](../install/admin-access.md).
 
 If every broker is down, no broker can take the call. Use the break-glass revoke in
-[Revoking access](../admin/revocation.md#break-glass).
+[Revoking access](../operate/people/revoke.md#break-glass).
 
 **Don't:** retry a refused touch in a loop.
 [port49_admin_touch_refused](../reference/alerts.md#port49_admin_touch_refused) pages on a run of them.

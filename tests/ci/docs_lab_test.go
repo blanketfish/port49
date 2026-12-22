@@ -317,7 +317,7 @@ func TestEveryDevicePageDeclaresItsPlatforms(t *testing.T) {
 			continue // other-platforms has no details page
 		}
 		// The details page carries the platforms, the claims that cite notes, and the evidence table.
-		page := "admin/devices/" + p.Slug + "-details.md"
+		page := "reference/platforms/" + p.Slug + ".md"
 		fm := frontMatter(t, page)
 		if fm == nil {
 			continue

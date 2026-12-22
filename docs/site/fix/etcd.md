@@ -26,7 +26,7 @@ taking writes again, and port49d opening by itself about a minute later. Do not 
 
 Run this on an etcd member, as etcd's root, with `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379` and
 `ETCDCTL_CACERT`, `ETCDCTL_CERT` and `ETCDCTL_KEY` set to root's identity (the same flags as in
-[backup and restore](../operate/restore.md)). It works on etcd 3.5 and 3.6, for one member or several.
+[backup and restore](../operate/servers/restore.md)). It works on etcd 3.5 and 3.6, for one member or several.
 
 ```sh title="On an etcd server"
 etcdctl alarm list                          # NOSPACE is the one to fix; for CORRUPT, stop and see below
@@ -51,7 +51,7 @@ etcdctl alarm disarm                        # last, and only when the size is do
 - **If DB SIZE stays near the quota after that,** live data fills it and compacting frees nothing. On etcd 3.6
   the table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` on
   every member and restart it one at a time, then run `etcdctl alarm disarm`. See also
-  [if you run your own etcd](../operate/etcd.md#your-own-etcd).
+  [if you run your own etcd](../operate/servers/etcd.md#your-own-etcd).
 
 ## etcd reports corruption {#etcd-corrupt}
 
@@ -62,7 +62,7 @@ port49 has no tested repair for this. Follow etcd's own guide for a corrupt memb
 etcd takes writes again.
 
 If the repair restores etcd from a snapshot, the rules for a restored session store apply: see
-[backup and restore](../operate/restore.md) and
+[backup and restore](../operate/servers/restore.md) and
 [the session store was restored from a snapshot](log-lines.md#the-session-store-was-restored-from-a-snapshot).
 
 ## A region loses the directory {#a-cut-region-at-3am}
@@ -129,7 +129,7 @@ broker's `/readyz` never shows a store outage.
     IOS XE and IOS XR consoles are no way in as their files ship: wait, or stop port49d. IOS XR also refuses
     break-glass over SSH until port49d stops listening. See
     [A device refuses its local login](break-glass.md),
-    [The IOS XE console](../admin/devices/cisco-ios-xe-details.md#the-console) and
+    [The IOS XE console](../reference/platforms/cisco-ios-xe.md#the-console) and
     [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
 
 ??? info "When port49d stops asking the store"

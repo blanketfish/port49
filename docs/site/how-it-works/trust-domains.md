@@ -6,7 +6,7 @@ description: What a trust domain is and what port49 trusts inside and outside on
 # Trust domains
 
 This page explains how port49 keeps a workload from ever acting as a person, and what to set so that holds.
-It has no steps. To set up workloads, see [Workloads](../admin/workloads.md).
+It has no steps. To set up workloads, see [Workloads](../install/workloads/index.md).
 
 A leaked service-account credential must never give someone a person's access. So port49 decides whether a
 login is a person or a workload by which verifier accepted it. It never goes by a name, a token claim or a
@@ -86,11 +86,11 @@ per-login MFA proof.
 
 !!! tip "Test it in CI"
     Principal names show the domain. `user:alice@example.com` is a person. `app:ci-deploy` and
-    `spiffe://example.com/backup` are workloads. So a [policy](../admin/policy.md) test can check, with no
+    `spiffe://example.com/backup` are workloads. So a [policy](../operate/policy/index.md) test can check, with no
     credential, that a grant for people never matches a workload.
 
 !!! warning "Inventory write access is a privilege"
-    Grants reach devices through [inventory](../admin/inventory.md) attributes such as `site` and `role`.
+    Grants reach devices through [inventory](../install/devices/index.md) attributes such as `site` and `role`.
     Editing the inventory can move a device under a grant. Give write access only to the people you would
     let change policy.
 

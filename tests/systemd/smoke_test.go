@@ -494,7 +494,7 @@ func TestSystemdSmoke(t *testing.T) {
 	// broker stopped, as the page on revoking access writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
 	// As root the same command refuses and revokes nothing: the owner check comes before the write.
 	shapetest.AdminNeedsTouch(t, brokerDir, "127.0.0.1:8443", bob)
-	breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "docs", "site", "admin", "revocation.md"))))
+	breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "docs", "site", "operate", "people", "revoke.md"))))
 	for _, lift := range []bool{false, true} {
 		line := breakGlass
 		if lift {

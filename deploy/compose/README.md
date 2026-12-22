@@ -51,13 +51,13 @@ Five environment variables set the inputs, each with a default: `PORT49_COMPOSE_
 <!-- --8<-- [start:install] -->
 This page installs port49 with Docker Compose on one Docker host. At the end `port49d` (the TACACS+ server), `port49-broker`
 (the program that signs people in) and a three-member etcd run, and the two port49 programs report healthy. Have your
-[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
+[certificates ready](https://blanketfish.github.io/port49/latest/install/#the-certificates) first.
 
-Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the server, the
+Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/install/). It lists the server, the
 certificates and the choices you need. A one-machine trial with throwaway certificates is a different page: [Try it](https://blanketfish.github.io/port49/latest/start/try-it/).
 
-The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/operate/systemd/install/)
-and [Helm](https://blanketfish.github.io/port49/latest/operate/helm/install/) guides. Run every command on the Docker host, in
+The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/install/systemd/)
+and [Helm](https://blanketfish.github.io/port49/latest/install/helm/) guides. Run every command on the Docker host, in
 `deploy/compose/`, unless a step says otherwise.
 
 !!! warning "Docker API access is root-equivalent"
@@ -162,14 +162,14 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 
 1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step.
 2. List your devices in `config/inventory.yaml`, each by the address `port49d` sees. If your devices are in NetBox or Nautobot, skip
-   this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
+   this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
 3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
     ```yaml title="config/port49d.yaml"
     decision_log: {local_usernames: [breakglass]}
     ```
-4. In `config/port49-broker.yaml`, replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/).
+4. In `config/port49-broker.yaml`, replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 5. Leave the rest of the sign-in part as shipped. You choose how people sign in in the next Install step.
 
 To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
@@ -180,7 +180,7 @@ etcd decides who may read and write what with roles. port49 needs two: one for t
 cannot lift a revocation. The Compose stack applies them for you.
 
 `etcd-init` applies [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles)' output once, as etcd's root, and turns on etcd authentication. `setup` makes that output from your
-two configs. Both run in step 6, and a later `up` changes nothing. There is nothing to run now. If `setup` stops with an error about roles, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/#store-roles-refuses-and-prints-no-commands).
+two configs. Both run in step 6, and a later `up` changes nothing. There is nothing to run now. If `setup` stops with an error about roles, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/#store-roles-refuses-and-prints-no-commands).
 
 ## 6. Start port49
 
@@ -225,7 +225,7 @@ missing. That is right until step 7.
     both `healthcheck` blocks first. See
     [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
 
-If a container does not start, see [Fix: port49 won't start with containers](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/).
+If a container does not start, see [Fix: port49 won't start with containers](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/).
 
 ## 7. Make the issuing CA
 
@@ -287,14 +287,14 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot, or from a file.
+1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
 3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
+Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
@@ -302,7 +302,7 @@ This page upgrades a Compose install of port49. At the end the containers run th
 `port49d` uses it while the first restarts.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/) first. They say whether
+[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
 ## 1. Rebuild and recreate
@@ -395,7 +395,7 @@ config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...
 
 port49d can't open the file it names.
 
-1. Write the file as the volume table in [step 3 of the install](https://blanketfish.github.io/port49/latest/operate/containers/install/#3-make-the-secrets) says.
+1. Write the file as the volume table in [step 3 of the install](https://blanketfish.github.io/port49/latest/install/containers/#3-make-the-secrets) says.
 2. Run `docker compose up -d`. `setup` installs a key that is absent, and refuses one that differs. It never rewrites one.
 
 ## A key file is missing after a restart
@@ -470,7 +470,7 @@ Two brokers wrote the record at once. Start it again.
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
 ```
 
-This broker missed a CA rotation. Copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/) has the steps.
+This broker missed a CA rotation. Copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the steps.
 
 ## The broker can't write its state directory
 
@@ -504,9 +504,9 @@ Read it with `docker compose logs setup`. The file in `local/` differs from the 
 
 The broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards. `docker compose config` shows no named volume on the broker.
 
-Run one service and one named volume per broker, and restore from backup ([Restore from a backup](https://blanketfish.github.io/port49/latest/operate/restore/)).
+Run one service and one named volume per broker, and restore from backup ([Restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/)).
 
 ## More
 
-- [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/)
+- [Install overview](https://blanketfish.github.io/port49/latest/install/)
 <!-- --8<-- [end:troubleshoot] -->

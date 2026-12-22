@@ -11,7 +11,7 @@ import (
 
 // The cell's commands are the page's, so a page that loses one fails here, without a cluster.
 func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
-	page, err := os.ReadFile(filepath.Join(kindtest.Root(), "docs", "site", "admin", "key-rotation-encryption.md"))
+	page, err := os.ReadFile(filepath.Join(kindtest.Root(), "docs", "site", "operate", "keys", "encryption-key.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

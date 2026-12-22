@@ -20,8 +20,8 @@ the two checks below.
 | A sync from NetBox or Nautobot fails | [When a sync fails](sync-fails.md#when-a-sync-fails) |
 | An alert fired | [An alert fired](alerts.md) |
 | A line in port49's log you do not recognise | [Log lines](log-lines.md) |
-| A process will not start | [systemd](../operate/systemd/troubleshoot.md), [containers](../operate/containers/troubleshoot.md) or [Helm](../operate/helm/troubleshoot.md) |
-| What each device does when a part of port49 is down | [Failure matrix](../operate/troubleshooting/failure-matrix.md) |
+| A process will not start | [systemd](wont-start-systemd.md), [containers](wont-start-containers.md) or [Helm](wont-start-helm.md) |
+| What each device does when a part of port49 is down | [Failure matrix](../reference/failure-matrix.md) |
 
 ## Check port49d {#check-port49d}
 
@@ -61,7 +61,7 @@ What the answer means:
 ## Ask each store
 
 [`port49d store-status`](../reference/commands.md#port49d-store-status) prints each store's state and exits 3
-when one does not answer. [How to run it per deployment](../operate/check-health.md#store-status).
+when one does not answer. [How to run it per deployment](../operate/servers/check-health.md#store-status).
 
 ```sh title="On the port49d server"
 port49d store-status

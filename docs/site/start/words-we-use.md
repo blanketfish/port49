@@ -6,7 +6,7 @@ description: "The terms the port49 docs use, each in one line: principal, token,
 # Words we use
 
 This page defines each word the docs use for something port49-specific. Every page links a term here the
-first time it uses it. To see the words in action, read [How a login works](../concepts/index.md).
+first time it uses it. To see the words in action, read [How a login works](how-a-login-works.md).
 
 <span id="terms"></span>
 
@@ -15,7 +15,7 @@ first time it uses it. To see the words in action, read [How a login works](../c
 | Term | What it means |
 |---|---|
 | agent | The background process [`port49 login`](../reference/commands.md#port49-login) starts on the person's host. It holds the session and asks the broker for tokens. |
-| break-glass | The device's local account, used when port49 cannot answer. [When it works, and why not always](../admin/devices/index.md#break-glass). |
+| break-glass | The device's local account, used when port49 cannot answer. [When it works, and why not always](../install/device/index.md#break-glass). |
 | broker | port49's HTTPS service. It checks who the person is, applies policy and mints tokens. |
 | context (login context) | port49d's record of one open device session, which later commands are checked against. It is stored per device and username. |
 | device (NAS) | A network device. port49d names it by looking up the connection's source address in the inventory. |

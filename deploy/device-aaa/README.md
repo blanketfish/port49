@@ -42,9 +42,9 @@ details page lists what we measured, with the release and the lab note for each 
 
 | Platform | Setup page | What we measured |
 |---|---|---|
-| Arista EOS | [Set up Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/) | [How Arista EOS behaves](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos-details/) |
-| Cisco IOS XE | [Set up Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/) | [How Cisco IOS XE behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe-details/) |
-| Cisco NX-OS | [Set up Cisco NX-OS](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os/) | [How Cisco NX-OS behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os-details/) |
-| Juniper Junos | [Set up Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/) | [How Juniper Junos behaves](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos-details/) |
-| Cisco IOS XR | [Set up Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/) | [How Cisco IOS XR behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr-details/) |
-| Nokia SR Linux | [Set up Nokia SR Linux](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux/) | [How Nokia SR Linux behaves](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux-details/) |
+| Arista EOS | [Set up Arista EOS](https://blanketfish.github.io/port49/latest/install/device/arista-eos/) | [How Arista EOS behaves](https://blanketfish.github.io/port49/latest/reference/platforms/arista-eos/) |
+| Cisco IOS XE | [Set up Cisco IOS XE](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xe/) | [How Cisco IOS XE behaves](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xe/) |
+| Cisco NX-OS | [Set up Cisco NX-OS](https://blanketfish.github.io/port49/latest/install/device/cisco-nx-os/) | [How Cisco NX-OS behaves](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-nx-os/) |
+| Juniper Junos | [Set up Juniper Junos](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/) | [How Juniper Junos behaves](https://blanketfish.github.io/port49/latest/reference/platforms/juniper-junos/) |
+| Cisco IOS XR | [Set up Cisco IOS XR](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xr/) | [How Cisco IOS XR behaves](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xr/) |
+| Nokia SR Linux | [Set up Nokia SR Linux](https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/) | [How Nokia SR Linux behaves](https://blanketfish.github.io/port49/latest/reference/platforms/nokia-sr-linux/) |

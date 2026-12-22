@@ -7,9 +7,9 @@ description: Replace the starting policy with one that lets you read one device 
 
 This page replaces the starting policy your install put in place with a small one of your own. At the end port49 lets you
 read one device and nothing else, your tests pass, and every port49d and broker runs the file. You need a running port49
-([Install the servers](../operate/deploy/index.md)), a way to sign in, and your devices in the
-[inventory](../admin/inventory.md). The device itself is set up in the next step, so you can't log in to it here.
-[Policy](../admin/policy.md) explains every block.
+([Install the servers](index.md)), a way to sign in, and your devices in the
+[inventory](devices/index.md). The device itself is set up in the next step, so you can't log in to it here.
+[Policy](../operate/policy/index.md) explains every block.
 
 ## 1. Get your inventory as a file
 
@@ -19,7 +19,7 @@ The test commands read your devices from a file.
 
     Save what port49-inventory publishes. You need the service's address, its CA, a client certificate whose name is listed
     under `readers` or `syncers` in `port49-inventory.yaml`, and the public signing key `signing.pub`. First sync
-    ([Devices from NetBox or Nautobot](../operate/first-sync.md)) made them. Command reference:
+    ([Devices from NetBox or Nautobot](devices/netbox-nautobot.md)) made them. Command reference:
     [`port49 inventory export`](../reference/commands.md#port49-inventory-export).
 
     ```sh title="On your workstation"
@@ -32,7 +32,7 @@ The test commands read your devices from a file.
 
 === "A file"
 
-    Use the `inventory.yaml` you wrote ([Devices in a file](../admin/inventory-file.md)). It is the file `inventory_file`
+    Use the `inventory.yaml` you wrote ([Devices in a file](devices/file.md)). It is the file `inventory_file`
     names in `port49d.yaml`.
 
 Pick one device in it. The rest of this page calls it `leaf1`. Use its name instead.
@@ -83,7 +83,7 @@ The keys that matter:
 - [`tests`](../reference/config/policy.md#tests-subject): the two checks that run on every change
 
 The key file is `/etc/port49/keys/example-v1` with systemd, `/run/port49/keys/tacacs_v1` with containers and
-`/run/port49/keys/core_v1` with Helm. A group of people instead of one name is in [Policy](../admin/policy.md#the-pieces).
+`/run/port49/keys/core_v1` with Helm. A group of people instead of one name is in [Policy](../operate/policy/index.md#the-pieces).
 
 ## 3. Test it
 
@@ -151,7 +151,7 @@ to port49 at all. It is expected here, and it doesn't change the answer for `sho
 ## 4. Put it in place
 
 Put the file where port49d and the broker read it, for your install method, and check it:
-[Change the policy or the inventory file](../operate/change-the-policy.md). Its last step takes the hash of your file and
+[Change the policy or the inventory file](../operate/policy/change.md). Its last step takes the hash of your file and
 looks for it in every process's log. You should see each of them say `reloaded` or `in force again` with that hash.
 
 ## 5. See it work through the broker
@@ -170,10 +170,10 @@ You should see `permit`, for the grant `first_devices [read_only]`. Then ask abo
 port49 explain --device leaf1 --command "configure terminal"
 ```
 
-You should see `deny`. The login to the device itself comes at the end of [Set up a device](../admin/devices/index.md), in
+You should see `deny`. The login to the device itself comes at the end of [Set up a device](device/index.md), in
 its check that it works.
 
 ## Next
 
-- [Set up a device](../admin/devices/index.md).
-- [Set up admin access](../admin/admin-access.md).
+- [Set up a device](device/index.md).
+- [Set up admin access](admin-access.md).

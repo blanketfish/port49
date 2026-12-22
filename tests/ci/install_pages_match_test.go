@@ -28,20 +28,20 @@ var installSteps = []string{
 
 // whatNextLinks are the first six items under "What next", in order, each known by the page it links to.
 var whatNextLinks = []struct{ what, target string }{
-	{"how people sign in", "/admin/sign-in/oidc/"},
-	{"your devices from NetBox or Nautobot", "/operate/first-sync/"},
+	{"how people sign in", "/install/sign-in/oidc/"},
+	{"your devices from NetBox or Nautobot", "/install/devices/netbox-nautobot/"},
 	{"your first policy", "/install/first-policy/"},
-	{"setting up a device", "/admin/devices/"},
-	{"admin access", "/admin/admin-access/"},
+	{"setting up a device", "/install/device/"},
+	{"admin access", "/install/admin-access/"},
 	{"backups and monitoring", "/install/backups-and-monitoring/"},
 }
 
 // optionalLinks are what the "Optional:" line of "What next" links to.
-var optionalLinks = []string{"/operate/tls/", "/install/several-regions/"}
+var optionalLinks = []string{"/install/tls/", "/install/several-regions/"}
 
 const (
 	whatNextHeading = "## What next"
-	firstSyncTarget = "/operate/first-sync/"
+	firstSyncTarget = "/install/devices/netbox-nautobot/"
 	deviceStep      = "## 4. Write the config"
 )
 

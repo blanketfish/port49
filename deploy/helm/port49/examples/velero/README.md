@@ -57,7 +57,7 @@ backup.
 
     Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the lifts. No broker or port49d may
     reach the restored store before step 9, so steps 2 and 8 finish first. Step 2 is step 3 of
-    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/restore/).
+    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 
 Do not count on port49d or the broker noticing the restore. The backup also restores port49d's
 `<accounting.spool_path>.restore.json` and the brokers' `witness.json`. port49d can tell the restore only if its

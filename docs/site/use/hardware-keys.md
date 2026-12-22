@@ -141,7 +141,7 @@ again ([the session](../how-it-works/tokens-receipts-contexts.md#the-session)).
     The PIN is the only thing between whoever holds the key and `port49 login` as that person. As soon as a
     key is lent, lost or taken, [revoke](../start/words-we-use.md) the certificate or the
     [principal](../start/words-we-use.md). Don't wait for the certificate to expire. See
-    [Administer: revocation](../admin/revocation.md).
+    [Administer: revocation](../operate/people/revoke.md).
 
 !!! warning "Unmeasured"
     - We haven't run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) and `setup` against a real YubiKey, so we don't know how they

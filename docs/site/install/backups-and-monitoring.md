@@ -7,10 +7,10 @@ description: Schedule the etcd and enrollment backups, scrape port49's metrics a
 
 This page makes sure you can recover from a lost host and hear about a problem before your devices do. At the end, backups run
 on a schedule and each has produced a first file, Prometheus scrapes port49, and the alert rules are loaded. Do it after
-[Set up admin access](../admin/admin-access.md), and before people depend on port49.
+[Set up admin access](admin-access.md), and before people depend on port49.
 
 Without backups, a lost host loses the revocations, the enrolled second factors and the issuing CA. Without monitoring, no alert tells you that
-etcd's disk is slow or that port49d has stopped. Step 3 lists what each backup holds, and [Restore from a backup](../operate/restore.md) says how to restore.
+etcd's disk is slow or that port49d has stopped. Step 3 lists what each backup holds, and [Restore from a backup](../operate/servers/restore.md) says how to restore.
 
 === "systemd"
 
@@ -160,7 +160,7 @@ and each region's session etcd. The paths differ by method, and the rest is the 
 | [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir) of **every** broker | `/var/lib/port49-broker` | the `broker-state` volume | one PVC per broker replica, `state/` inside it |
 | port49d's accounting spool and `<accounting.spool_path>.restore.json` | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
 | port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir) (optional) | `/var/lib/port49-inventory` | the `inventory-state` volume | the claim `data-<release>-inventory-0` |
-| port49-inventory's signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar`, from [First sync](../operate/first-sync.md#4-start-it) | `signing.key` in the Secret `port49-inventory` |
+| port49-inventory's signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar`, from [First sync](devices/netbox-nautobot.md#4-start-it) | `signing.key` in the Secret `port49-inventory` |
 | Memory store only: the directory holding [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) | the directory of `broker.revocations_file` | same | same |
 | The enrollment store of a `directory_password` verifier | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run [`port49-broker export-enrollments --out FILE`](../reference/commands.md#port49-broker-export-enrollments) from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
 
@@ -183,7 +183,7 @@ and each region's session etcd. The paths differ by method, and the rest is the 
     - **port49-inventory's `state_dir`:** optional. It has the last inventory and the record of changes that
       port49-inventory compares the next sync with. Without it, the service reads all devices again:
       [If port49-inventory doesn't start](../fix/inventory-key-put-back.md#service-does-not-start). After a restore, start the
-      service only when it can read NetBox or Nautobot: [Held changes](../admin/inventory-held-changes.md#held-changes) says why.
+      service only when it can read NetBox or Nautobot: [Held changes](../operate/devices/held-changes.md#held-changes) says why.
     - **The signing key:** port49-inventory signs each device list with it, and port49d and the broker take only
       lists signed with it. Without a copy, a lost key means [a new one](../fix/inventory-key-new-signing.md#new-signing-key). Keep
       it in another place than the key of the service's certificate, because whoever has both can give port49d
@@ -203,13 +203,13 @@ and your secrets manager. Three cautions:
   can write.
 - **Keep every key that sealed a backup's records.** An etcd snapshot, a Velero backup and an enrollments export stay
   sealed under the `encryption:` key current when they were written. Keep every old key file, offline, as long as any backup holding its
-  records is kept. [Key rotation](../admin/key-rotation-encryption-waits.md#backups-and-exports-need-every-key-that-sealed-their-records)
+  records is kept. [Key rotation](../operate/keys/encryption-key-waits.md#backups-and-exports-need-every-key-that-sealed-their-records)
   has the rule. An enrollments export seals only its envelope under the key current at export time.
 - **Back up `broker.state_dir` with the broker's host, not from a different moment.** After a restore, the broker whose `state_dir`
   survived puts back the revocations the store lost, so the steps start it first.
 
-On Helm, [Back up with Velero](../operate/helm/velero.md) covers the volumes. [Restore from a backup](../operate/restore.md) says how to put them back. To restore the enrollment store from an export, see
-[Restore the enrollment store](../operate/restore.md#restore-the-enrollment-store).
+On Helm, [Back up with Velero](velero.md) covers the volumes. [Restore from a backup](../operate/servers/restore.md) says how to put them back. To restore the enrollment store from an export, see
+[Restore the enrollment store](../operate/servers/restore.md#restore-the-enrollment-store).
 
 ## 4. Let Prometheus scrape port49
 
@@ -285,8 +285,8 @@ To check, open your Prometheus.
 
 ## What next
 
-You are done with the install. Optional: [TACACS+ over TLS](../operate/tls.md) and [several regions](several-regions.md). To check that everything is
-healthy from now on, see [Check that everything is healthy](../operate/check-health.md).
+You are done with the install. Optional: [TACACS+ over TLS](tls.md) and [several regions](several-regions.md). To check that everything is
+healthy from now on, see [Check that everything is healthy](../operate/servers/check-health.md).
 
 Three things to know when you read what port49 sends:
 

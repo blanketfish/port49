@@ -6,7 +6,7 @@ description: How port49 ends access that was already granted, and how quickly it
 # Revocation
 
 This page explains what happens when you [revoke](../start/words-we-use.md) someone's access, and what a revoke
-can't reach. It has no steps. To run a revoke, see [Administer: revoking access](../admin/revocation.md).
+can't reach. It has no steps. To run a revoke, see [Administer: revoking access](../operate/people/revoke.md).
 
 Short tokens let expiry do most of the work. Revoke for a stolen laptop, an offboarding or a certificate
 that must stop now.
@@ -109,7 +109,7 @@ A workload certificate renews under the same SPIFFE ID, so a mark on one certifi
 renewal. Revoke the workload's principal ([`port49 revoke --principal spiffe://…`](../reference/commands.md#port49-revoke)). Also revoke the
 certificate at its CA, so it can't renew.
 
-Who may revoke is policy. See [Policy](../admin/policy.md).
+Who may revoke is policy. See [Policy](../operate/policy/index.md).
 
 ??? info "How we tested this"
     The Junos behavior was measured on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 with an interval of

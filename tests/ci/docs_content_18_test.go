@@ -25,7 +25,7 @@ func init() {
 		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed",
 		"the session store was restored from a snapshot",
 	)
-	mustSay["operate/helm/troubleshoot.md"] = append(mustSay["operate/helm/troubleshoot.md"], "debug pod")
+	mustSay["fix/wont-start-helm.md"] = append(mustSay["fix/wont-start-helm.md"], "debug pod")
 	mustSay["reference/health-checks.md"] = append(mustSay["reference/health-checks.md"],
 		"`retries` from 3 to 6",
 	)
@@ -35,7 +35,7 @@ func init() {
 	)
 	mustSay["reference/decision-log.md"] = append(mustSay["reference/decision-log.md"], "task_id")
 	mustSay["how-it-works/connection-limit.md"] = append(mustSay["how-it-works/connection-limit.md"], "global_cap")
-	mustSay["operate/troubleshooting/failure-matrix.md"] = append(mustSay["operate/troubleshooting/failure-matrix.md"],
+	mustSay["reference/failure-matrix.md"] = append(mustSay["reference/failure-matrix.md"],
 		`--8<-- "deploy/failure-matrix.md:3"`,
 	)
 }
