@@ -413,7 +413,7 @@ var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
 func hostFiles(text string) []string {
 	var out []string
-	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
+	for _, block := range regexp.MustCompile("(?s)```sh[^\n]*\n(.*?)```").FindAllStringSubmatch(text, -1) {
 		// what runs in setup's container writes there
 		// a placeholder such as <device> is not a redirect
 		body := unplaceholder(block[1])
@@ -468,12 +468,12 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 	}
 
 	var tabs string // the container tabs of First sync and of the page about its keys
-	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/operate/inventory-keys.md"), `=== "`)[1:] {
+	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/fix/inventory-key.md"), `=== "`)[1:] {
 		if strings.HasPrefix(tab, "Containers") {
 			tabs += tab
 		}
 	}
-	for page, text := range map[string]string{"first-sync.md and inventory-keys.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
+	for page, text := range map[string]string{"first-sync.md and inventory-key.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
 		files := hostFiles(text)
 		if len(files) < 2 {
 			t.Errorf("%s: found only %q; the check no longer reads its commands", page, files)

@@ -14,7 +14,7 @@ const keyRotationPage = "../../docs/site/admin/key-rotation.md"
 // The saved copy of the new device key, as the page's command names it, relative to deploy/compose.
 const savedDeviceKey = "local/tacacs_v2.tar"
 
-var tabShellBlock = regexp.MustCompile("(?s)```sh\n(.*?)```")
+var tabShellBlock = regexp.MustCompile("(?s)```sh[^\n]*\n(.*?)```")
 
 // newDeviceKeyCommands are the shell commands of the Containers tab under "Make the new key" on the key
 // rotation page, in the page's order and as written there: the one that makes the key in the volume, then

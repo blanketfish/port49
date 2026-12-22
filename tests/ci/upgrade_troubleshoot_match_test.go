@@ -223,7 +223,7 @@ var sharedTroubles = []trouble{
 // troubleshootNeeds are what every troubleshooting section says besides its rows.
 var troubleshootNeeds = []need{
 	{what: "that an outage of the identity provider alone changes nothing", anyOf: []string{"A provider outage alone changes nothing"}},
-	{what: "where the words of every refusal are", link: "/operate/troubleshooting/"},
+	{what: "where the words of every refusal are", link: "/fix/"},
 }
 
 // firstCells are the first cells of the table rows in body, without the header and the rule under it.

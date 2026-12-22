@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	shellBlock = regexp.MustCompile("(?s)```sh\n(.*?)```")
+	shellBlock = regexp.MustCompile("(?s)```sh[^\n]*\n(.*?)```")
 	// a tab's header line, with its indent and its name
 	tabHeader = regexp.MustCompile(`^( *)=== "([^"]+)"`)
 	// what a command on another host, or in a container of compose's setup, writes isn't in this repository
@@ -25,7 +25,7 @@ var (
 	secretName  = regexp.MustCompile(`(?i)key|secret|pass|token|signing|credential|\.pem|\.p12|\.keytab|\.tar`)
 	notInTheGit = regexp.MustCompile(`^"?(?:/|~/|\$HOME/|-$)`)
 	// pages whose commands for containers run in deploy/compose, where git ignores local/
-	composePage = regexp.MustCompile(`deploy/compose/README\.md$|operate/(?:containers/\w+|first-sync|inventory-keys)\.md$|admin/key-rotation\.md$`)
+	composePage = regexp.MustCompile(`deploy/compose/README\.md$|(?:operate/(?:containers/\w+|first-sync)|fix/inventory-key)\.md$|admin/key-rotation\.md$`)
 )
 
 // composeTab is the name of the tab whose commands run in deploy/compose.

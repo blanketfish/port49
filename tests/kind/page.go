@@ -16,7 +16,7 @@ var pageRelease = []struct {
 	{regexp.MustCompile(`(configmap t-\S+ )port49-`), "${1}t-"},
 }
 
-var pageBlock = regexp.MustCompile("(?s)( *)```sh\n(.*?)```")
+var pageBlock = regexp.MustCompile("(?s)( *)```sh[^\n]*\n(.*?)```")
 
 // pageBlocks is the blocks of shell commands in text, for the smoke's release.
 func pageBlocks(text string) []string {

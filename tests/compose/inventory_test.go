@@ -338,7 +338,7 @@ type pageCommands struct {
 func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
 	var raw []byte
-	for _, name := range []string{"first-sync.md", "inventory-keys.md"} {
+	for _, name := range []string{"first-sync.md", "inventory-key.md"} {
 		b, err := os.ReadFile(filepath.Join("../../docs/site/operate", name))
 		if err != nil {
 			t.Fatal(err)
@@ -349,7 +349,7 @@ func newPageCommands(t *testing.T, s stack) pageCommands {
 	if err := os.Symlink(s.local, filepath.Join(p.dir, "local")); err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
+	for _, m := range regexp.MustCompile("(?s)```sh[^\n]*\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
 		p.blocks = append(p.blocks, m[1])
 	}
 	return p

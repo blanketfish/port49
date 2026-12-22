@@ -18,10 +18,10 @@ import (
 // Task 18: monitoring and troubleshooting. Each string is a fact the page owes the person reading it
 // during an outage.
 func init() {
-	mustSay["operate/troubleshooting/index.md"] = append(mustSay["operate/troubleshooting/index.md"],
-		"store_unavailable", "../../reference/alerts.md#port49_target_absent",
+	mustSay["fix/nobody-can-log-in.md"] = append(mustSay["fix/nobody-can-log-in.md"],
+		"store_unavailable", "../reference/alerts.md#port49_target_absent",
 	)
-	mustSay["operate/troubleshooting/log-lines.md"] = append(mustSay["operate/troubleshooting/log-lines.md"],
+	mustSay["fix/log-lines.md"] = append(mustSay["fix/log-lines.md"],
 		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed",
 		"the session store was restored from a snapshot",
 	)
@@ -39,9 +39,9 @@ func init() {
 }
 
 const (
-	indexPage    = "operate/troubleshooting/index.md"
-	logLinesPage = "operate/troubleshooting/log-lines.md"
-	alertsPage   = "operate/troubleshooting/alerts.md"
+	indexPage    = "fix/nobody-can-log-in.md"
+	logLinesPage = "fix/log-lines.md"
+	alertsPage   = "fix/alerts.md"
 )
 
 // goStringLiterals is every string literal in non-test Go under internal/ and cmd/, and every run of
@@ -217,7 +217,7 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 		if a.Severity == "page" {
 			pages++
 		}
-		if want := "../../reference/alerts.md#" + a.Name + ")"; !strings.Contains(string(b), want) {
+		if want := "../reference/alerts.md#" + a.Name + ")"; !strings.Contains(string(b), want) {
 			t.Errorf("%s does not link alert %s (%s)", alertsPage+" or "+logLinesPage, a.Name, want)
 		}
 	}

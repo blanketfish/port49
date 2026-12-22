@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// stopTabBlocks is the commands of the Helm tab of step 3 on the break-glass page of the troubleshooting guide, with the
+// stopTabBlocks is the commands of the Helm tab of step 3 on the break-glass page in Fix a problem, with the
 // release the page calls <release> named release: the block that writes the replicas down, stops the pods and waits, then the
 // block that starts them again (its <replicas> is the number the first one printed). The tab ends at the first line
 // indented less than its content.
@@ -23,7 +23,7 @@ func stopTabBlocks(page, release string) []string {
 		tab = append(tab, l)
 	}
 	var blocks []string
-	for _, m := range regexp.MustCompile("(?s)\n        ```sh\n(.*?)\n        ```").FindAllStringSubmatch("\n"+strings.Join(tab, ""), -1) {
+	for _, m := range regexp.MustCompile("(?s)\n        ```sh[^\n]*\n(.*?)\n        ```").FindAllStringSubmatch("\n"+strings.Join(tab, ""), -1) {
 		b := strings.ReplaceAll("\n"+m[1], "\n        ", "\n")[1:]
 		blocks = append(blocks, strings.ReplaceAll(b, "<release>", release))
 	}
