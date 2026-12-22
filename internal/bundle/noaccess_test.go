@@ -235,3 +235,20 @@ func TestEveryAttributeAGrantScopeReadsIsInTheMemoKey(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// A scope that only attaches a role selects every device and gives nobody access: it must not hide a device that lost its
+// last grant. AccessScopes counts it, GrantScopes does not.
+func TestAScopeThatOnlyAttachesRolesIsNoGrant(t *testing.T) {
+	raw := strings.Replace(siteGrants, "roles: [", "  - {name: everyone, match: {}, attached_roles: {humans: [r]}}\nroles: [", 1)
+	old := siteBundle(t, raw, site("mx1", "10.0.0.1", "dc1"), site("mx2", "10.0.0.2", "dc1"))
+	new := siteBundle(t, raw, site("mx1", "10.0.0.1", "lab"), site("mx2", "10.0.0.2", "dc1"))
+	if !old.AccessScopes(time.Now())["everyone"] {
+		t.Fatal("the fixture is wrong: AccessScopes does not count the attach-only scope, so this proves nothing")
+	}
+	if got := NoAccess(old, new, time.Now()); !slices.Equal(got, []string{"mx1"}) {
+		t.Fatalf("NoAccess: %v", got)
+	}
+	if rep := Diff(old, new, time.Now()); !slices.Equal(rep.NoAccess, []string{"mx1"}) {
+		t.Fatalf("the report: %v", rep.NoAccess)
+	}
+}
