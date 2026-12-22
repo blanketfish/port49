@@ -103,7 +103,7 @@ where it comes from:
 | `/etc/port49/etcd/port49d.pem` and `port49d-key.pem` | the key 0400, its process's own | `port49d`'s login to etcd | etcd's CA, common name `port49d` |
 | `/etc/port49/etcd/port49-broker.pem` and `port49-broker-key.pem` | the key 0400, its process's own | the broker's login to etcd | etcd's CA, common name `port49-broker` |
 | `/etc/port49/broker/broker.pem` and `broker-key.pem` | the key `port49-broker:port49-broker` 0400 | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
-| `/etc/port49/broker/client-ca.pem` | `root:root` 0644 | the CA that issued your people's certificates. Only for certificate sign-in. | your client CA |
+| `/etc/port49/broker/client-ca.pem` | `root:root` 0644 | the CA that issued your people's certificates. Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
 
 The two encryption files hold one value and sit outside `/etc/port49/keys`, which a policy may name files from.
 
@@ -164,7 +164,49 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
     ```yaml title="/etc/port49/port49d.yaml"
     decision_log: {local_usernames: [breakglass]}
     ```
-5. Leave the sign-in part of `port49-broker.yaml` as shipped for now. It trusts your client CA. You choose how people sign in in the next Install step.
+5. Choose how people sign in, as the next part says.
+
+### How people sign in
+
+Pick the way your people sign in, and set it up in `/etc/port49/port49-broker.yaml` now: a broker with the wrong choice
+won't start, and step 7 needs it. Each choice below says which lines to keep, delete or add. The provider's own side is on
+the page for that choice.
+
+- **Client certificates only.** Keep the file as shipped. Its `x509` line trusts the CA in `client-ca.pem` from step 3.
+  See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+- **OIDC only.** Replace the `humans:` list with the one below, and add `issuance: {}`. Then delete the `x509` line, and delete the
+  `certificate_status` line, which only certificates use. You don't need `client-ca.pem`. Keep the `per_login_mfa:` lines. Use your provider's issuer, client and domains
+  ([`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer),
+  [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id),
+  [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim),
+  [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains)).
+  The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+
+    ```yaml title="/etc/port49/port49-broker.yaml"
+    broker:
+      identity:
+        humans:
+          - type: oidc
+            issuer: https://idp.example.com/realms/corp
+            client_id: port49
+            principal_claim: preferred_username
+            principal_domains: ["example.com"]
+        issuance: {}
+    ```
+- **Directory password only.** Replace `humans:` with the list below, add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime), delete the
+  `certificate_status` line, and add the `broker.directory` block from [The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/). The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`. No `client-ca.pem` either.
+  See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+
+    ```yaml title="/etc/port49/port49-broker.yaml"
+    broker:
+      identity:
+        humans:
+          - type: directory_password
+            second_factor: totp
+            principal_domains: ["example.com"]
+        issuance: {}
+    ```
+- **More than one.** Keep one entry for each way under `humans:`. While the `x509` entry stays, so do `client-ca.pem` and `certificate_status`.
 
 !!! warning "Before the first certificate sign-in"
     If your client CA has no OCSP responder (AD CS and step-ca often have none), set `certificate_status` to `crls:` first.
@@ -230,15 +272,14 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     ```
 
 **You should see:** both healthchecks exit 0, and a `port49d` line that names every etcd member and the floor (3.4.24, 3.5.8 or 3.6).
-The broker's log also says its issuing CA is missing. That is right until step 7.
+If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.
 
 If a unit does not start, see [Fix: port49 won't start on systemd](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/).
 
 ## 7. Make the issuing CA
 
 The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
-in. Do this only when the broker issues certificates: OIDC and directory password sign-in do, and certificate sign-in may.
-Skip it otherwise.
+in. Do this if you added `issuance: {}` in step 4, as OIDC and directory password need. With client certificates only, skip it.
 
 1. On one broker server, make the CA ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)):
 
@@ -291,12 +332,13 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
-3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
+3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
+4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
+5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
+7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/install/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 

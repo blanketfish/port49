@@ -11,30 +11,22 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
 
 ## Set it up
 
-1. In the provider, register a public client for port49 and set its back-channel logout URL to
-   `https://<broker>:<port>/v1/logout`, with backchannel logout session required on. The broker must reach the
-   provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the broker. The start line
-   says how each issuer is fetched.
+1. In the provider, register a public client for port49: no client secret, the authorization code flow with PKCE (the
+   provider's "standard flow"). Give it two addresses:
 
-2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
-   turn on issuance. Add these to the `identity:` block the shipped config already has. Keep its x509 entry under
-   `humans:` and its `per_login_mfa:` lines, which hold the CA that signs client certificates and the roots admin
-   calls need:
+    - The redirect address `http://127.0.0.1:18749/callback`. The `port49` client sends the sign-in back to a port on its own
+      computer. Name a fixed one: 18749 is the one we tested, on Keycloak. Set the same number as
+      [`oidc_redirect_port`](../../reference/config/client.md#oidc_redirect_port) in
+      [your client config](../your-client.md). A provider that accepts any port on `127.0.0.1` also works, but we haven't tested one.
+    - The back-channel logout URL `https://<broker>:<port>/v1/logout`, with backchannel logout session required on.
 
-    ```yaml title="port49-broker.yaml"
-    broker:
-      identity:
-        humans:
-          - type: oidc
-            issuer: https://idp.example.com/realms/corp
-            client_id: port49
-            principal_claim: preferred_username
-            principal_domains: ["example.com"]
-        issuance:
-          certificate_lifetime: 12h
-    ```
+    The broker must reach the provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the
+    broker. The start line says how each issuer is fetched.
 
-    The keys that matter:
+2. Check the broker config. You set it in step 4 of the install guide for your install method
+   ([systemd](../systemd.md#how-people-sign-in), [containers](../containers.md#how-people-sign-in) or
+   [Helm](../helm.md#how-people-sign-in)): an `oidc` entry under `humans:` and `issuance: {}`, with no `x509` entry when
+   nobody uses certificates. Its values must match the provider:
 
     - [`issuer`](../../reference/config/port49d.md#broker-identity-humans-issuer): the provider's issuer URL
     - [`client_id`](../../reference/config/port49d.md#broker-identity-humans-client_id): the public client you registered
@@ -42,15 +34,17 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
     - [`principal_domains`](../../reference/config/port49d.md#broker-identity-humans-principal_domains): the domains whose people may sign in
     - [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime): how long the issued certificate lasts
 
-    `issuance: {}` turns it on with the defaults. [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime) is 12h by default and may be 1h to 24h. The
-    config refuses an `oidc` human verifier with no `issuance`, unless an x509 verifier with `per_login_mfa.idp_mfa`
-    sits beside it. An OIDC-only broker is valid.
+    `issuance: {}` takes the defaults. [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime) is 12h by default and may be 1h to 24h: write
+    `issuance: {certificate_lifetime: 12h}` to set it. To keep client certificates beside OIDC, keep the `x509` entry.
+    The config refuses an `oidc` human verifier with no `issuance`, unless an x509 verifier with `per_login_mfa.idp_mfa`
+    sits beside it.
 
-3. Make the issuing CA once, on one broker: [`port49-broker init-issuer`](../../reference/commands.md#port49-broker-init-issuer). Your deployment's install page has the step, and
+3. Make the issuing CA once, on one broker: [`port49-broker init-issuer`](../../reference/commands.md#port49-broker-init-issuer). Step 7 of your install guide has the command, and
    [key rotation](../../operate/keys/issuing-ca.md#the-issuing-ca) covers copying it to other brokers. If the CA was lost,
    restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
 
-4. Restart the broker, then sign in from a test account. On a workstation, run:
+4. Restart the broker, then sign in from a test account. You need `port49` installed and configured with this broker
+   ([Set up your own client](../your-client.md)). On your workstation, run:
 
     Command reference: [`port49 login`](../../reference/commands.md#port49-login).
 

@@ -837,9 +837,8 @@ func checkIssuanceExample(t *testing.T, r renderer) {
 	if end := strings.Index(section[3:], "\n## "); end >= 0 {
 		section = section[:end+3]
 	}
-	ex, cp := strings.Index(section, "examples/values-issuance.yaml"), strings.Index(section, "copy-issuer.sh")
-	if ex < 0 || cp < 0 || ex > cp {
-		t.Error("the README's issuing CA section must name examples/values-issuance.yaml before it names copy-issuer.sh")
+	if !strings.Contains(section, "`issuance: {}` in step 4") {
+		t.Error("the README's issuing CA section must say that step 4 adds `issuance: {}`, which init-issuer needs")
 	}
 }
 
@@ -967,6 +966,7 @@ var checks = []struct {
 	{"TestEveryEtcdMemberIsListed", checkEtcdMembers},
 	{"TestTheMultiRegionExampleRenders", checkMultiRegion},
 	{"TestTheIssuanceExampleTurnsOnIssuance", checkIssuanceExample},
+	{"TestEachSignInChoiceOfTheGuideLoads", checkSignInChoices},
 	{"TestPort49dKeepsServingWhileTheRouteIsWithdrawn", checkPreStop},
 	{"TestAnycastIsOptInAndAsMeasured", checkAnycast},
 	{"TestEncryptionRotationNeedsThePreviousKey", checkEncryptionRotation},

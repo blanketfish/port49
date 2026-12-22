@@ -123,8 +123,16 @@ job:
       --from-file=tls.crt="$HOME/port49-secrets/broker-etcd.crt" \
       --from-file=tls.key="$HOME/port49-secrets/broker-etcd.key"
     ```
-6. `port49-broker-tls` holds the broker's TLS certificate, which people's computers check, and `ca.crt`, the CA that issued your
-   people's certificates (only for certificate sign-in).
+6. `port49-broker-tls` holds the broker's TLS certificate, which people's computers check. Step 4 says how to choose how people sign in.
+   Without certificate sign-in (OIDC or a directory password only), make it from the two files:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 create secret generic port49-broker-tls \
+      --from-file=tls.crt="$HOME/port49-secrets/broker.crt" \
+      --from-file=tls.key="$HOME/port49-secrets/broker.key"
+    ```
+
+    With certificate sign-in, it also holds `ca.crt`, the CA that issued your people's certificates:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-broker-tls \
@@ -177,8 +185,54 @@ Helm values and two files.
       port49d:
         decision_log: {local_usernames: [breakglass]}
     ```
-4. Leave the sign-in part as the chart ships it for now. The chart trusts `ca.crt` from `broker.tls.existingSecret` for client
-   certificates and asks each certificate's own OCSP responder. You choose how people sign in in the next Install step.
+4. Choose how people sign in, as the next part says.
+
+### How people sign in
+
+Pick the way your people sign in, and put it in the values file `values.yaml` now: a broker with the wrong choice won't start,
+and step 7 needs it. Each choice below says which values to add and which Secret entries to leave out. The provider's own
+side is on the page for that choice.
+
+- **Client certificates only.** Add nothing. The chart trusts `ca.crt` from the Secret `port49-broker-tls` (step 3). See
+  [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+- **OIDC only.** Add the values below to `values.yaml`. They replace the chart's `humans:` list, which drops its `x509` entry,
+  so leave `ca.crt` out of the Secret `port49-broker-tls` in step 3. `issuance: {}` turns on certificate issuance. Use your provider's issuer, client and domains
+  ([`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer),
+  [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id),
+  [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim),
+  [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains)).
+  The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+
+    ```yaml title="values.yaml"
+    config:
+      broker:
+        broker:
+          identity:
+            humans:
+              - type: oidc
+                issuer: https://idp.example.com/realms/corp
+                client_id: port49
+                principal_claim: preferred_username
+                principal_domains: ["example.com"]
+            issuance: {}
+    ```
+- **Directory password only.** Add the values below to `values.yaml`, leave `ca.crt` out of the Secret, add the
+  `broker.directory` block from [The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/) under `config.broker.broker`, and set
+  [`broker.directory.keytabSecret`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/values.yaml) if it binds with a keytab. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
+  See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+
+    ```yaml title="values.yaml"
+    config:
+      broker:
+        broker:
+          identity:
+            humans:
+              - type: directory_password
+                second_factor: totp
+                principal_domains: ["example.com"]
+            issuance: {}
+    ```
+- **More than one.** List one entry for each way under `humans:`. Keep `- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}` for certificates, and keep `ca.crt` in the Secret.
 
 !!! warning "Before the first certificate sign-in"
     If your CA has no OCSP responder, set `crls:` under `config.broker.broker.certificate_status` first.
@@ -237,7 +291,7 @@ helm install port49 deploy/helm/port49 -n port49 \
   --set etcd.broker.existingSecret=port49-etcd-broker \
   --set broker.tls.existingSecret=port49-broker-tls \
   --set 'etcd.endpoints={https://etcd-0:2379,https://etcd-1:2379,https://etcd-2:2379}' \
-  --set-file policy=policy.yaml --set-file inventory=inventory.yaml
+  -f values.yaml --set-file policy=policy.yaml --set-file inventory=inventory.yaml
 ```
 
 With the example etcd, the endpoints are `https://etcd-0.etcd.port49-etcd.svc:2379`, `etcd-1` and `etcd-2` the same way. A schema refusal names the value at fault before anything is created. To check, list the pods and ask `port49d` if it is ready:
@@ -250,7 +304,7 @@ kubectl -n port49 logs <release>-port49d-0 | grep 'at or above the floor'
 ```
 
 **You should see:** every pod `Ready`, `/readyz` printing `serving`, and a log line that names every etcd member and the floor
-(3.4.24, 3.5.8 or 3.6). The broker's log also says its issuing CA is missing. That is right until step 7.
+(3.4.24, 3.5.8 or 3.6). If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.
 
 If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/).
 
@@ -279,9 +333,8 @@ If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfi
 ## 7. Make the issuing CA
 
 The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
-in. Do this only when the broker issues certificates: OIDC and directory password sign-in do, and certificate sign-in may.
-Skip it otherwise. It needs `-f deploy/helm/port49/examples/values-issuance.yaml` in the install first, so that
-`broker.identity.issuance` is set: `init-issuer` refuses a broker without it.
+in. Do this if you added `issuance: {}` in step 4, as OIDC and directory password need: `init-issuer` refuses a broker without it. With
+client certificates only, skip it.
 
 Every broker must hold the same CA, or it refuses to start against the store's record of it. Each broker keeps its CA on its own
 volume, so a script makes it once and copies it.
@@ -334,12 +387,13 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) (add `-f deploy/helm/port49/examples/values-issuance.yaml`, keeping the `x509` entry if people also sign in with certificates), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
-2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot (`inventoryService`), or from a file.
-3. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
-4. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
-5. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
+3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot (`inventoryService`), or from a file.
+4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
+5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
+6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
+7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/) from Vault or another store. Chart settings are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options) in the chart README.
