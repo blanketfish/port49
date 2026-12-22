@@ -485,7 +485,7 @@ If your devices come from NetBox or Nautobot, the inventory file is not used: ch
 | You see | Look at | Cause and action |
 |---|---|---|
 | `port49-inventory healthcheck --ready` does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-| port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start). Logins go on. |
+| port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/fix/inventory-key/#service-does-not-start). Logins go on. |
 | A backup timer's last run failed (`systemctl list-timers 'port49-*'`, `systemctl status port49-etcd-snapshot.service`) | `journalctl -u port49-etcd-snapshot.service` or `-u port49-enrollments-export.service` | The log has the command's own error: usually etcd's root certificate in the drop-in, or a full `/var/backups`. Fix it and run the service once by hand with `systemctl start`. |
 
 ## When an admin command is refused
@@ -500,7 +500,7 @@ If your devices come from NetBox or Nautobot, the inventory file is not used: ch
 | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the brokers are not |
 
 A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
-words every refusal prints are in the [3am index](https://blanketfish.github.io/port49/latest/operate/troubleshooting/).
+words every refusal prints are in the [3am index](https://blanketfish.github.io/port49/latest/fix/).
 <!-- --8<-- [end:troubleshoot] -->
 
 ## More

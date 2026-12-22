@@ -36,7 +36,7 @@ Follow the page for the deployment the human chose: [systemd](../operate/systemd
 
 **Check:** on the server, `curl <host>:9049/readyz` prints `serving`
 ([Health checks](../reference/health-checks.md)), and the
-[troubleshooting index](../operate/troubleshooting/index.md) has nothing for any line the server printed.
+[troubleshooting index](../fix/index.md) has nothing for any line the server printed.
 Secrets in this step are a human's: see [Stop and ask a human](#stop-and-ask-a-human).
 
 ### 2. Install the clients

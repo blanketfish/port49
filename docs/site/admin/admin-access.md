@@ -110,7 +110,7 @@ need them.
 
 ## When an admin call is refused
 
-The words each refusal prints, and the fix, are in the [3am index](../operate/troubleshooting/index.md). The ones that
+The words each refusal prints, and the fix, are in the [3am index](../fix/index.md). The ones that
 depend on the deployment, such as an attestation that does not chain or a store that is down, are on the troubleshoot
 page for [systemd](../operate/systemd/troubleshoot.md), [containers](../operate/containers/troubleshoot.md) or
 [Helm](../operate/helm/troubleshoot.md). With every broker down, use the [break-glass revoke](revocation.md#break-glass).

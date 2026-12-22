@@ -377,7 +377,7 @@ The order cannot change:
     [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start, naming
-the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
+the store and the id. See also [Stores](../how-it-works/stores.md#one-set-of-encryption-keys-everywhere).
 
 ??? info "A process without the session store's key"
     If port49d or `port49-broker` starts without the key the session store was last written with, the start goes on. If
@@ -454,12 +454,12 @@ re-sealed by the broker's scheduled directory pass (every `refresh_interval`); t
     Its budget is half `refresh_interval`, so a large fleet can take several intervals to finish its first pass. While
     step 2 rolls out, regions on different `current` keys move pins back and forth: finish step 2 promptly. The lines
     the pass prints are in the
-    [3am index](../operate/troubleshooting/index.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
+    [3am index](../fix/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
 
 ??? info "A pin that opens under neither key"
     A key was retired while it still sealed pins: `port49_directory_pins_unopenable` counts them, and bind, mint and
     refresh fail for that principal. The fix is in the
-    [3am index](../operate/troubleshooting/index.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
+    [3am index](../fix/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
 
 ### Rotating again
 
@@ -526,7 +526,7 @@ The inventory service signs each bundle with `signing_key_file`. port49d verifie
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-[Make a new signing key](../operate/inventory-keys.md#new-signing-key) has the steps for systemd, containers and Helm. For a planned change, take the way for a key that is only
+[Make a new signing key](../fix/inventory-key.md#new-signing-key) has the steps for systemd, containers and Helm. For a planned change, take the way for a key that is only
 lost: port49d and the broker accept both until the service has signed with the new one. If you use a [mirror](../reference/config/port49-inventory.md#mirror_dir), `port49_inventory_mirror_behind` on the service must be 0 too before
 you take the old key out.
 

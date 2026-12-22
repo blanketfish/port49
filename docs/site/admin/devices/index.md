@@ -46,7 +46,7 @@ that record is how you find out.
   until an emergency. On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass,
   and put it back. On IOS XR, SR Linux and Junos, stop every port49d the device uses; until they run
   again nobody can log in with port49 on any device they serve: do it in a maintenance window. The steps are in
-  [troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
+  [troubleshooting](../../fix/break-glass.md#no-token-way-in).
 
 ### When port49d's machine gives no answer {#no-answer}
 

@@ -25,9 +25,9 @@ With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always s
        [When port49d's machine gives no answer](index.md#no-answer).
 
     On etcd, port49d also stops listening by itself,
-    [about 5 seconds](../../operate/stores.md#when-the-session-store-is-the-one-that-is-down) after the store stops answering, and break-glass then
+    [about 5 seconds](../../fix/etcd.md#when-the-session-store-is-the-one-that-is-down) after the store stops answering, and break-glass then
     logs in over SSH ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell d). If it is still refused after 15 seconds, stop port49d:
-    [in some cases it goes on answering](../../operate/stores.md#port49d-stays-open).
+    [in some cases it goes on answering](../../fix/etcd.md#port49d-stays-open).
 
     If you want break-glass on the console at all times, the files carry [console lines](#console-lines), turned off
     ([L100-cisco_xrd-console-lines.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd-console-lines.md)).
@@ -98,7 +98,7 @@ What you may see, and why:
 2. If there is no such user, take the router out of the inventory on every port49d it uses. Wait for `inventory reloaded` in each port49d's log, then wait a minute, and log in as break-glass. The lab restarted port49d with the changed inventory instead of reloading it ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B1).
 3. Or stop every port49d the router uses. Break-glass logs in then ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell b).
 
-Once you are in: remove `aaa authorization commands default group port49 local` and `commit`, as the lab did 1 minute 54 seconds after the inventory change ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B1). Then fix the file, paste it again, and put the router back in the inventory. [To get in with break-glass](../../operate/troubleshooting/index.md#no-token-way-in) has the cases of a synced inventory and a small fleet.
+Once you are in: remove `aaa authorization commands default group port49 local` and `commit`, as the lab did 1 minute 54 seconds after the inventory change ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B1). Then fix the file, paste it again, and put the router back in the inventory. [To get in with break-glass](../../fix/break-glass.md#no-token-way-in) has the cases of a synced inventory and a small fleet.
 
 ### Break-glass while port49d answers {#break-glass-while-port49d-answers}
 
@@ -149,7 +149,7 @@ and read back with every line ([L100-cisco_xrd.md](https://github.com/blanketfis
 
 - After earlier failures XR answers locally and asks port49 nothing for a while: the user port49 denies was tried once before an attempt reached port49, and logged in at +12 s without port49 seeing it. In that window a local account can log in without port49, so keep local accounts to break-glass only ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell a).
 - When XR asks port49, a user port49 does not know is refused, local account or not. With port49d answering, a user who also had a local account tried to log in: the login was refused in 2 s, and port49's log shows a deny with `token_not_found`. This was the second try; the first is the one in the bullet above. `token_not_found` is port49's answer to a password that is none of its credentials, so the cell shows nothing about a valid credential that policy refuses ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), [L88-cisco_xrd-named-vrf.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-named-vrf.md), [L88-cisco_xrd-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md), cell a).
-- With port49d stopped, break-glass logs in in 120 ms; with port49d's listeners closed in 5.6 s ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cells b and d). [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do when break-glass does not work.
+- With port49d stopped, break-glass logs in in 120 ms; with port49d's listeners closed in 5.6 s ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cells b and d). [Troubleshooting](../../fix/break-glass.md) has what to do when break-glass does not work.
 - During a store hang the first break-glass login landed at once (500 ms) ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell c). That cell ran inside the device's dead window and did not exercise an ERROR reply, so it shows nothing about one.
 - With the first server resetting at accept, a token login reached the second server only after 36 s of local answers: the named-VRF run took 31 s ([L88-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md), cell f; [L88-cisco_xrd-named-vrf.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-named-vrf.md), cell f).
 - XR sends command authorization: one command port49 permitted ran and one it denied was refused, over TLS ([L88-cisco_xrd-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd-tls.md), cell e; [L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell a).

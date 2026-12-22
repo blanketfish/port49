@@ -71,7 +71,7 @@ A directory outage never makes `/readyz` fail. What keeps working depends on how
 2. Past `grace`, a [mint](../concepts/index.md#glossary) (a new token) or refresh is refused `directory_unavailable`.
 3. Past `session.staleness_ceiling` (4h by default), a command is denied `context_stale`.
 
-[Troubleshooting](../operate/troubleshooting/index.md) shows what a stale copy looks like.
+[Troubleshooting](../fix/index.md) shows what a stale copy looks like.
 
 ### A server that stops answering {#a-server-that-stops-answering}
 

@@ -424,7 +424,7 @@ To see every problem at once, run `docker compose run --rm --no-deps port49d che
 | You see | Look at | Cause and action |
 |---|---|---|
 | `port49-inventory` is not `healthy` in `docker compose ps` | `docker compose logs port49-inventory` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-| port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start). Logins go on. |
+| port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/fix/inventory-key/#service-does-not-start). Logins go on. |
 
 The stack ships no backup job, so there is none to fail here: check the ones you set up in the install.
 
@@ -440,5 +440,5 @@ The stack ships no backup job, so there is none to fail here: check the ones you
 | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the broker is not: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) |
 
 A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
-words every refusal prints are in the [3am index](https://blanketfish.github.io/port49/latest/operate/troubleshooting/).
+words every refusal prints are in the [3am index](https://blanketfish.github.io/port49/latest/fix/).
 <!-- --8<-- [end:troubleshoot] -->

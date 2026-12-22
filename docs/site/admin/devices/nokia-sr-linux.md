@@ -54,7 +54,7 @@ server-group port49 {
 - A command port49's policy denies on other platforms ran and printed output; port49 received no command authorization ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell e).
 - The operator level maps to priv-lvl 1, so an operator is read-only here: only levels 1 and 15 were measured ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)).
 
-- At 3am break-glass logs in whether port49d is stopped (50 ms), has closed its listeners (2.4 s) or is hung (2.9 s) ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)); the one case it is refused is while port49 is up and denies it, as above. [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the rest.
+- At 3am break-glass logs in whether port49d is stopped (50 ms), has closed its listeners (2.4 s) or is hung (2.9 s) ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)); the one case it is refused is while port49 is up and denies it, as above. [Troubleshooting](../../fix/break-glass.md) has the rest.
 
 ## Traps
 

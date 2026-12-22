@@ -130,7 +130,7 @@ A standing mark is kept in the [directory store](../concepts/index.md#glossary) 
 
 When the file could not be written, the report says `NOT saved to broker.revocations_file`, `port49 revoke` exits 3 and
 `port49_revocations_file_failed` is 1. Revoke again once the disk is fixed
-([Revocations file failed](../operate/troubleshooting/index.md#revocations-file-failed)).
+([Revocations file failed](../fix/log-lines.md#revocations-file-failed)).
 
 ## Break-glass
 
