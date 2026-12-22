@@ -29,8 +29,8 @@ devices:
 
 ## Turn the listener on
 
-Run both listeners while you migrate, or only one: [`listen: none`](../reference/config/port49d.md#listen) serves TLS alone. port49d refuses a file with neither
-listener, and the two may not use one address.
+Run both listeners while you migrate. Adding the `tls_listener:` block below leaves port 49 as it is, so devices on `transport: tcp` keep working.
+When no device uses `transport: tcp` any more, you can [serve TLS alone](#tls-only). The two listeners may not use one address.
 
 First do the part for your install. Then add the `tls_listener:` block below, and look for the check at the end of this section.
 
@@ -64,14 +64,13 @@ First do the part for your install. Then add the `tls_listener:` block below, an
     `tls.key` and `ca.crt` (the devices' CA). The chart adds port 300 (`tlsListener.port`).
 
 ```yaml title="/etc/port49/port49d.yaml"
-listen: none
 tls_listener:
   listen: ":300"
   cert_file: /etc/port49/tls/server.pem
   key_file: /etc/port49/tls/server-key.pem
   client_ca_file: /etc/port49/tls/device-ca.pem
   intermediates_file: /etc/port49/tls/device-intermediates.pem
-  state_dir: /var/lib/port49
+  state_dir: /var/spool/port49d/tls
   certificate_status:
     crls:
       - name: device_ca
@@ -79,17 +78,36 @@ tls_listener:
         issuer_file: /etc/port49/tls/device-ca.pem
 ```
 
+With containers, the file is `config/port49d.yaml` and the three paths under `/etc/port49/tls/` are the ones under `/run/port49/tls/`. Leave out
+`intermediates_file` if you have no intermediate CA: port49d refuses a file with no certificate in it. Helm writes this block for you, with
+`certificate_status` set to [OCSP](../reference/config/port49d.md#tls_listener-certificate_status-disabled), from the values above.
+
 What the files are:
 
 - [`cert_file`](../reference/config/port49d.md#tls_listener-cert_file) holds the server chain, leaf first. Its key must be owned by port49's user or root, with no group or other bit.
 - [`client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file) holds the anchors a device certificate chains to.
 - [`intermediates_file`](../reference/config/port49d.md#tls_listener-intermediates_file) holds the issuing CAs, so a device that sends only its leaf still verifies.
 - [`certificate_status`](../reference/config/port49d.md#tls_listener-certificate_status-disabled) is required: CRLs, OCSP, or `disabled: true`. You always write the choice down.
+- [`state_dir`](../reference/config/port49d.md#tls_listener-state_dir) is where port49d keeps the CRLs it verified. It makes the folder `tls_listener` inside it, so it needs a parent that port49d can write. `/var/spool/port49d` is the one it owns with systemd, and the spool volume of the container.
 
 The other keys are in the [reference](../reference/config/port49d.md#tls_listener).
 
-To check, read `port49_tls_server_certificate_lifetime_left_ratio` on port49d's metrics port. It is above 0
+Changes to this block need a restart of port49d: `sudo systemctl restart port49d` with systemd, `docker compose up -d` with containers. To check, read `port49_tls_server_certificate_lifetime_left_ratio` on port49d's metrics port. It is above 0
 while the server certificate is in date.
+
+## Serve TLS alone {#tls-only}
+
+!!! warning "Devices that use `transport: tcp` lose port 49"
+    With `listen: none`, port49d closes port 49. A device that still uses the shared key finds nothing there, and falls back to break-glass at once.
+    Do this only when every device has `transport: tls`, and you have tested a login on each.
+
+Add one line at the top level of `/etc/port49/port49d.yaml`, beside `tls_listener:` ([`listen`](../reference/config/port49d.md#listen)). It needs a restart, one port49d at a time:
+
+```yaml title="/etc/port49/port49d.yaml"
+listen: none
+```
+
+port49d refuses a file with neither listener. The Helm chart always keeps port 49 open.
 
 ## How a device is identified
 
