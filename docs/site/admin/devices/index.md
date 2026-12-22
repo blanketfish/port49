@@ -40,12 +40,13 @@ that record is how you find out.
 - **It must open when the network is down.** Check that you can reach the vault without the devices you would be
   fixing, and sign in to it without the identity provider that port49 uses. If you can't, keep a sealed copy offline.
 - **Use a different password on each device,** or at least at each site. One that leaks then opens little.
-- **Store the enable secret with it** on the platforms that need one. Break-glass without it may be stuck at a low
-  privilege level.
+- **Store the enable secret with it** where the device page has you set one.
 - **Change it after an emergency,** and when someone who knew it leaves.
 - **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake
-  until an emergency. In a maintenance window, stop every port49d the device uses, log in with break-glass, and start
-  them again.
+  until an emergency. On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass,
+  and put it back. On IOS XR, SR Linux and Junos, stop every port49d the device uses; until they run
+  again nobody can log in with port49 on any device they serve: do it in a maintenance window. The steps are in
+  [troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
 
 ### When port49d's machine gives no answer {#no-answer}
 
