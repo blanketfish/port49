@@ -43,6 +43,9 @@ The TLS file needs trust files and a client key on the device, and a port. Alway
 
 If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names) on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.
 
+!!! warning "A reply over 255 bytes may lock people out"
+    On hardware, a longer reply locked users out. port49 does not cap the total reply: `port49 policy test` only warns when one is over 255 bytes. Fix every such warning, and test long policies on your own hardware before you rely on them. [A Junos reply over 255 bytes](../../operate/policy/junos-reply-size.md) explains it.
+
 ## Paste it, step by step
 
 1. Log in with the admin account you use today, and enter configuration mode.
@@ -150,7 +153,7 @@ We haven't tested taking port49 off a Junos device, and we haven't tested whethe
 - The Junos console.
 - Pasting on a device that already uses port49.
 - The certificate enrolment through the PKI store, and whether SRX speaks TLS.
-- Replies over 255 bytes on hardware: an operator saw a lockout on hardware, port49 keeps replies inside that budget, and you should test any long policy on your hardware first.
+- A reply over 255 bytes on hardware: see the warning before [Paste it](#paste-it-step-by-step).
 - A readonly user can write a file with `| save`. Keep that in mind when you grant readonly.
 - Hardware and other releases. We tested vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual.
 
