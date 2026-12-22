@@ -7,7 +7,7 @@ description: Set up a Cisco IOS XE router so people log in through port49, and w
 
 ## Before you start
 
-This page sets up a Cisco IOS XE router so people log in through port49, and port49 decides what each may run. It takes about ten minutes, plus a short wait for the inventory to load. It is step 6 of the install and ends when the router works.
+This page sets up a Cisco IOS XE router so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is step 6 of the install and ends when the router works.
 
 You need:
 
@@ -62,7 +62,7 @@ The TLS file needs a device certificate on the router. Do these steps before the
     crypto pki import <CERT_ID> certificate
     ```
 
-Then paste the rest of the file in step 4 below, from `aaa new-model` on.
+Then paste the rest of the file in step 3 of the next section, from `aaa new-model` on.
 
 ## Paste it, step by step
 
@@ -143,7 +143,7 @@ You are locked out when a refused line shows `port49: this session was not authe
 
 **Yes.**
 
-1. Log in over SSH, as in step 5 above, and type `configure terminal`. If the prompt ends in `>`, type `enable` first. It asks for the router's own secret.
+1. Log in over SSH, as in step 5 above, and type `configure terminal`. If the prompt ends in `>`, type `enable` first. Until the line `aaa authentication enable default group port49` is in, it asks for the router's own secret. After that line, it asks port49 alone, and the router never falls back to its own secret.
 2. Paste the whole file again. For the TLS file, start at `aaa new-model`. The router can stay in the inventory, and port49d can keep running. This works once the default exec list is in.
 
 **No.** Use break-glass, which means taking the router out of port49's hands:
@@ -207,7 +207,7 @@ The `CONSOLE` lines are for a router with the console's own lists on. After the 
 ## What we haven't tested
 
 - Pasting the TLS file in two parts, and pasting on a router that already had a finished file.
-- Saving after stopping port49d so that it can't reach its store.
+- Pasting the file while port49d can't reach its store, then saving in that same session before you start port49d again.
 - A hardware console, and the console over TLS.
 - Taking port49 off: saving, a reload, or the TLS file. The list leaves the TLS trustpoints.
 - Other releases and hardware. We tested a Catalyst 8000V on 17.13.01a and 17.18.02.

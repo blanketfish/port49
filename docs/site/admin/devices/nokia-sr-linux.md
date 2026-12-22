@@ -7,7 +7,7 @@ description: Set up a Nokia SR Linux device so people log in through port49, and
 
 ## Before you start
 
-This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It takes about ten minutes. It is step 6 of the install and ends when the device works.
+This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It is step 6 of the install and ends when the device works.
 
 !!! warning "SR Linux sends no command authorization to port49"
     port49's command policy does not apply on SR Linux. A command the policy would deny still runs, and the roles on the device decide what a user may run. Accounting start and stop records still reach port49.

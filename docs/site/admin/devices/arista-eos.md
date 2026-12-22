@@ -7,7 +7,7 @@ description: Set up an Arista EOS switch so people log in through port49, and wh
 
 ## Before you start
 
-This page sets up an Arista EOS switch so people log in through port49, and port49 decides what each may run. It takes about ten minutes, plus a short wait for the inventory to load. It is step 6 of the install and ends when the switch works.
+This page sets up an Arista EOS switch so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is step 6 of the install and ends when the switch works.
 
 You need:
 
@@ -135,7 +135,7 @@ You are locked out when a refused line shows `port49: this session was not authe
 
 **Yes.**
 
-1. Log in over SSH, as in step 5 above, and type `configure`. If the prompt ends in `>`, type `enable` before `configure`: it asks for the switch's own enable password.
+1. Log in over SSH, as in step 5 above, and type `configure`. If the prompt ends in `>`, type `enable` before `configure`. Until the line `aaa authentication enable default group port49` is in, it asks for the switch's own enable password. After that line, it asks port49 alone.
 2. Paste the whole file again. The switch can stay in the inventory.
 
 **No.** Use break-glass, which means taking the switch out of port49's hands:

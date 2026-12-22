@@ -7,7 +7,7 @@ description: Set up a Cisco NX-OS switch so people log in through port49, and wh
 
 ## Before you start
 
-This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It takes about ten minutes. It is step 6 of the install and ends when the switch works.
+This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It is step 6 of the install and ends when the switch works.
 
 You need:
 

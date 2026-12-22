@@ -7,7 +7,7 @@ description: Set up a Juniper Junos device so people log in through port49, and 
 
 ## Before you start
 
-This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It takes about ten minutes. It is step 6 of the install and ends when the device works.
+This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It is step 6 of the install and ends when the device works.
 
 You need:
 
@@ -69,7 +69,8 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
 4. Read the candidate, then commit.
 
     ```text title="On the device"
-    show | compare
+    show configuration system tacplus-server | display set
+    show configuration system accounting | display set
     commit
     ```
 
@@ -106,11 +107,11 @@ An open shell keeps its access until logout. Junos asks port49 again only if `au
 
 **Can you log in with a port49 account that may configure this device?**
 
-**Yes.** Log in, load the file again, read it with `show | compare`, and commit.
+**Yes.** Log in, load the file again, read it with the two `show configuration` commands in step 4 above, and commit.
 
 **No.** Stop every port49d the device uses, so that break-glass can log in. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. [The steps are in troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
 
-Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with `show | compare`.
+Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with those two commands.
 
 ## Turn it off again
 

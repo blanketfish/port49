@@ -7,7 +7,7 @@ description: Set up a Cisco IOS XR router so people log in through port49, and w
 
 ## Before you start
 
-This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It takes about fifteen minutes. It is step 6 of the install and ends when the router works.
+This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It is step 6 of the install and ends when the router works.
 
 You need:
 
@@ -88,39 +88,43 @@ On a router that doesn't use port49 yet:
 
     The other way is to stop every port49d the router uses. That takes port49 away from every device they serve, so use it only if you can't change the inventory.
 
-2. Log in with the admin account you use today, and create the break-glass account. XR takes the group and the secret in the account's own mode, and refuses the one-line form.
+2. Log in over SSH with the admin account you use today, and enter configuration mode.
 
     ```text title="On the device"
     configure
-    username <BREAKGLASS_USER>
-    group root-lr
-    group cisco-support
-    secret <a password only you know>
-    exit
-    commit
     ```
 
-3. Log in over SSH with break-glass.
+3. Create the break-glass account. XR takes the group and the secret inside the account, one line each. It refuses the account on one line. `<HASH>` is a type 10 hash of a password only you know.
+
+    ```text title="On the device"
+    username <BREAKGLASS_USER>
+    group root-lr
+    secret 10 <HASH>
+    exit
+    commit
+    end
+    ```
+
+4. Log in over SSH with break-glass, and enter configuration mode.
 
     ```sh title="On your workstation"
     ssh <BREAKGLASS_USER>@<ROUTER>
     ```
 
-4. Enter configuration mode, and paste the whole file. Read the paste for `% Invalid input` before you go on.
-
     ```text title="On the device"
     configure
     ```
 
-5. Type `commit`. Nothing changes before it. A session that closed before it left none of the file's lines.
-6. Read the configuration back, and check that every line of the file is there.
+5. Paste the whole file. Read the paste for `% Invalid input` before you go on.
+6. Type `commit`. Nothing changes before it. A session that closed before it left none of the file's lines.
+7. Read the configuration back, and check that every line of the file is there, including the `tacacs source-interface` line and the `vrf` lines under the group.
 
     ```text title="On the device"
-    show running-config | include port49
+    show running-config
     ```
 
-7. Put the router into the inventory on every port49d it uses, or start port49d again if you stopped it.
-8. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands.md#port49-ssh)). XR has no save step: the `commit` put the file in.
+8. Put the router into the inventory on every port49d it uses, or start port49d again if you stopped it.
+9. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands.md#port49-ssh)). XR has no save step: the `commit` put the file in.
 
     ```sh title="On your workstation"
     port49 login
