@@ -1,9 +1,9 @@
 ---
-title: Devices in a file
+title: Devices from a file
 description: List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
 ---
 
-# Devices in a file
+# Devices from a file
 
 This page shows how to list your devices in one YAML file. At the end port49d serves those devices and re-reads the file
 when you change it. If your devices live in NetBox or Nautobot, use [that route](what-is-read.md) instead.

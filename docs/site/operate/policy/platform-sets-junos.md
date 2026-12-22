@@ -1,13 +1,13 @@
 ---
-title: Moving Junos devices to a newer platform set
+title: Move Junos devices to a newer set
 description: Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
 ---
 
-# Moving Junos devices to a newer platform set {#junos-from-1-0-0}
+# Move Junos devices to a newer set {#junos-from-1-0-0}
 
 This page moves Junos devices that port49 already handles from platform set `1.0.0` (or no set) to the newest. It takes an
 afternoon for a small fleet. At the end your `permit` and `deny` rules reach the devices, and nobody lost access. For
-everyone else, see [Platform sets](platform-sets.md).
+everyone else, see [Move to a newer platform set](platform-sets.md).
 
 !!! warning "The order matters"
     **First the login classes on every device, then the policy.** The other way round, a person who could only read may be

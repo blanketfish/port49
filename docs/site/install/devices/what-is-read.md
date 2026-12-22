@@ -1,9 +1,9 @@
 ---
-title: Devices from NetBox or Nautobot
+title: Choose what is read
 description: Connect port49 to NetBox or Nautobot so it reads your devices, with the token permissions it needs.
 ---
 
-# Devices from NetBox or Nautobot
+# Choose what is read
 
 This page is for after your first sync. The setup steps (token, certificates, config, start) are in
 [First sync from NetBox or Nautobot](netbox-nautobot.md), and a first successful sync needs nothing else. Come back
@@ -117,5 +117,5 @@ port49 can't notice these, so check them yourself:
 
 - [Settings that need a custom field](custom-fields.md)
 - [Virtual machines](virtual-machines.md)
-- [Moving synced devices to TLS](../../operate/devices/move-synced-to-tls.md)
+- [Move devices from NetBox or Nautobot to TLS](../../operate/devices/move-synced-to-tls.md)
 - [When a sync fails](../../fix/sync-fails.md)

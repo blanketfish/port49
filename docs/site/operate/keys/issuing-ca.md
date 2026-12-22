@@ -1,9 +1,9 @@
 ---
-title: Rotating the issuing CA
+title: Rotate the issuing CA
 description: Keep every broker on the same certificate authority, and replace it with an overlap so issued certificates stay valid.
 ---
 
-# Rotating the issuing CA {#the-issuing-ca}
+# Rotate the issuing CA {#the-issuing-ca}
 
 This page applies only when the broker issues certificates (`broker.identity.issuance` is set). At the end every broker issues
 from the new CA, and certificates already issued kept working throughout.

@@ -14,9 +14,9 @@ or `tls.key`). Logins go on with the devices that port49d and the broker have, s
 | The signing key is lost, and you have no copy | [Make a new signing key](inventory-key-new-signing.md#new-signing-key) |
 | The signing key leaked | [Make a new signing key](inventory-key-new-signing.md#new-signing-key) |
 | The certificate's key is lost | Issue a new certificate, and put it in place as in [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). The service reads it without a restart. |
-| The certificate's key leaked | [Give the service a new name](inventory-key-new-name.md#new-name) |
+| The certificate's key leaked | [Give the inventory service a new name](inventory-key-new-name.md#new-name) |
 | Both leaked, with systemd or containers | [Make a new signing key](inventory-key-new-signing.md#new-signing-key) first. Then [give the service a new name](inventory-key-new-name.md#new-name). |
-| Both leaked, with Helm | [Give the service a new name](inventory-key-new-name.md#new-name) first. Then [make a new signing key](inventory-key-new-signing.md#new-signing-key). |
+| Both leaked, with Helm | [Give the inventory service a new name](inventory-key-new-name.md#new-name) first. Then [make a new signing key](inventory-key-new-signing.md#new-signing-key). |
 | The token leaked too | Delete it in NetBox or Nautobot, and put a new one in its place, as in [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). |
 | port49-inventory doesn't start | [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start) |
 

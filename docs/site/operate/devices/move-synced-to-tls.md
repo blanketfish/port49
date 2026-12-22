@@ -1,9 +1,9 @@
 ---
-title: Moving synced devices to TLS
+title: Move devices from NetBox or Nautobot to TLS
 description: Move devices that come from NetBox or Nautobot from a shared key to TLS, one device at a time.
 ---
 
-# Moving synced devices to TLS {#synced-transport}
+# Move devices from NetBox or Nautobot to TLS {#synced-transport}
 
 Synced devices use a shared key unless you say otherwise. This page moves a fleet to [TLS](../../install/tls.md) one device at
 a time. At the end each device you chose uses TLS and the rest keep their shared key. A fleet that is all on TLS needs only

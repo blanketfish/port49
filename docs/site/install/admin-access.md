@@ -1,9 +1,9 @@
 ---
-title: Admin access
+title: Set up admin access
 description: Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
 ---
 
-# Admin access
+# Set up admin access
 
 This page sets up who may run the admin commands, [`port49 revoke`](../reference/commands.md#port49-revoke) and
 `port49 directory ...`. Each admin needs a security key. At the end your admins can end

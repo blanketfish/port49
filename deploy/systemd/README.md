@@ -516,7 +516,7 @@ Two brokers wrote the record at once. Start it again.
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
 ```
 
-This broker missed a CA rotation. Copy the three files from the broker the line names into `/var/lib/port49-broker/`, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the steps.
+This broker missed a CA rotation. Copy the three files from the broker the line names into `/var/lib/port49-broker/`, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the steps.
 
 ## The broker can't write its state directory
 
@@ -547,7 +547,7 @@ Someone changed the directory's owner, or `state_dir` points outside `StateDirec
 ## More
 
 - [Install overview](https://blanketfish.github.io/port49/latest/install/)
-- [Admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
+- [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
 - [Deployment design](https://blanketfish.github.io/port49/latest/contributing/deployment-design/): why the
   units are hardened the way they are, and the smoke test
 

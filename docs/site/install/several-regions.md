@@ -87,7 +87,7 @@ another region's `port49d` finds none and answers `FAIL` (`token_not_found`). Mo
 Every region holds the same `encryption:` keys. A process that lacks the current key id behaves in one of two ways. With a directory
 store of its own (a split), it exits 1, naming the store and the id. With one shared store, the start goes on and the alert
 [port49_crypt_store_key_unknown](../reference/alerts.md#port49_crypt_store_key_unknown) fires. The rotation steps are on
-[Key rotation](../operate/keys/encryption-key.md).
+[Rotate the encryption key](../operate/keys/encryption-key.md).
 
 To check, run `port49d store-status` in each region.
 

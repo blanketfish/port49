@@ -1,9 +1,9 @@
 ---
-title: Policy tests
+title: Test the policy
 description: Write command and session tests that pin what a policy permits and denies, and see how a test clears a policy diff finding.
 ---
 
-# Policy tests
+# Test the policy
 
 Tests are the policy's own statement of what it should decide. They do two jobs:
 

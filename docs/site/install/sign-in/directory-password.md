@@ -11,7 +11,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
 ## Set it up
 
-1. Turn on `broker.directory` ([The directory](directory.md)).
+1. Turn on `broker.directory` ([Connect the directory](directory.md)).
 
 2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
    turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
@@ -139,4 +139,4 @@ If the store is missing or unreadable:
 
 The operator commands are [`port49 directory forget`](../../reference/commands.md#port49-directory-forget), `unlock` and `reset-second-factor`. Run them on your workstation,
 through your agent. Each needs its `api:` right and a press of your security key
-([Admin access](../admin-access.md)).
+([Set up admin access](../admin-access.md)).

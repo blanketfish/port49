@@ -104,7 +104,7 @@ nav:
           - Helm: install/helm.md
       - 3. Choose how people sign in:
           - OIDC: install/sign-in/oidc.md
-          - Client certificates: install/sign-in/client-certificates.md
+          - Client certificate: install/sign-in/client-certificates.md
           - Directory password: install/sign-in/directory-password.md
           - Connect the directory: install/sign-in/directory.md
       - 4. Tell port49 about your devices:
@@ -154,7 +154,7 @@ nav:
           - Rules and scopes: operate/policy/rules.md
           - Roles and grants: operate/policy/roles-and-grants.md
           - Test the policy: operate/policy/tests.md
-          - Review a change: operate/policy/review.md
+          - Review a policy change: operate/policy/review.md
           - See why port49 decided something: operate/policy/explain.md
           - An edit that changes many keys: operate/policy/key-changes.md
           - Move to a newer platform set: operate/policy/platform-sets.md
@@ -166,13 +166,13 @@ nav:
           - Someone's directory entry was re-created: operate/people/recreated-directory-entry.md
       - Keys and certificates:
           - Which key do I rotate?: operate/keys/index.md
-          - A device key: operate/keys/device-key.md
+          - Rotate a device key: operate/keys/device-key.md
           - Retire the old device key: operate/keys/device-key-retire.md
-          - The encryption key: operate/keys/encryption-key.md
+          - Rotate the encryption key: operate/keys/encryption-key.md
           - Before you remove the old encryption key: operate/keys/encryption-key-waits.md
-          - The issuing CA: operate/keys/issuing-ca.md
-          - The inventory signing key: operate/keys/inventory-signing-key.md
-          - etcd's CA: operate/keys/etcd-ca.md
+          - Rotate the issuing CA: operate/keys/issuing-ca.md
+          - Rotate the inventory signing key: operate/keys/inventory-signing-key.md
+          - "Replace etcd's CA": operate/keys/etcd-ca.md
       - Servers:
           - Check that everything is healthy: operate/servers/check-health.md
           - Upgrade:

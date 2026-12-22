@@ -1,9 +1,9 @@
 ---
-title: Client commands
+title: Client exit codes and JSON
 description: The JSON output and exit codes of the port49 client commands.
 ---
 
-# Client commands
+# Client exit codes and JSON
 
 A script should check a command's exit code, not its text. The words are for a person and may change.
 

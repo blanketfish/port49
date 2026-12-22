@@ -1,9 +1,9 @@
 ---
-title: Key rotation
+title: "Which key do I rotate?"
 description: Which of port49's keys rotate, and which page to follow for each, so nobody is locked out.
 ---
 
-# Key rotation
+# Which key do I rotate?
 
 Four keys rotate, each on its own schedule and each safe in only one order. Pick the one you are rotating. Each page
 gives numbered steps and says what you should see.

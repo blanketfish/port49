@@ -1,9 +1,9 @@
 ---
-title: A login was refused with store_unavailable
+title: A login was refused store_unavailable
 description: Read the store_outcome of a refused login to find out why port49 could not reach its store.
 ---
 
-# A login was refused with store_unavailable {#a-login-was-refused-with-store_unavailable}
+# A login was refused store_unavailable {#a-login-was-refused-with-store_unavailable}
 
 Use this page when a person says [`port49 token`](../reference/commands.md#port49-token) or [`port49 ssh`](../reference/commands.md#port49-ssh) refused a device with "port49 could not reach
 its store in time", or when the decision log has a `mint` line with `verdict: deny` and

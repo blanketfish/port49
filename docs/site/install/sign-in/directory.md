@@ -1,9 +1,9 @@
 ---
-title: The directory
+title: Connect the directory
 description: Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
 ---
 
-# The directory
+# Connect the directory
 
 This page connects port49 to a directory (LDAP or Active Directory). At the end the broker can find the people behind your
 `group:` subjects and the [`username_attribute`](../../reference/config/port49d.md#broker-directory-username_attribute) a device login uses. The directory is also where

@@ -32,7 +32,7 @@ The test commands read your devices from a file.
 
 === "A file"
 
-    Use the `inventory.yaml` you wrote ([Devices in a file](devices/file.md)). It is the file `inventory_file`
+    Use the `inventory.yaml` you wrote ([Devices from a file](devices/file.md)). It is the file `inventory_file`
     names in `port49d.yaml`.
 
 Pick one device in it. The rest of this page calls it `leaf1`. Use its name instead.

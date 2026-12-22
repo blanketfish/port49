@@ -3,7 +3,7 @@ title: Give the inventory service a new name
 description: Shut out a stolen certificate of port49-inventory by giving the service a new name.
 ---
 
-# Give the service a new name {#new-name}
+# Give the inventory service a new name {#new-name}
 
 Use this when the key of the service's certificate leaked. You will end with a name the stolen certificate does not have.
 

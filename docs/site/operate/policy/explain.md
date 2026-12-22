@@ -1,9 +1,9 @@
 ---
-title: Explain a decision and replay a log
+title: See why port49 decided something
 description: Ask port49 what it would decide for one subject, device and command, and re-run the decisions in a log against the policy.
 ---
 
-# Explain a decision and replay a log
+# See why port49 decided something
 
 Use this page to find out why port49 decided something, or to check that a new build still decides as an old one did. At the
 end you have read one decision's reason, or one log's agree-and-diverge count. Both run on your workstation, with the policy

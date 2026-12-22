@@ -67,7 +67,7 @@ A remote command can exit 1, and so can `port49 ssh`. To tell them apart, look a
 3. If ssh exits 255 after the device was sent the token, `port49 ssh:` adds a line saying so. The next step
    it names is [`port49 explain --device <device>`](../reference/commands.md#port49-explain).
 
-The codes are in [Client commands](../reference/client-commands.md#exit-codes).
+The codes are in [Client exit codes and JSON](../reference/client-commands.md#exit-codes).
 
 ### When port49 refuses a device
 
@@ -104,7 +104,7 @@ store is not ready, the command retries for up to 30 seconds and then fails with
 
 With `--json`, standard output is one JSON object whether the mint worked or not. A script should check
 the exit code, not the text. The keys, the error codes and the exit codes are in
-[Client commands](../reference/client-commands.md). The reason codes are in
+[Client exit codes and JSON](../reference/client-commands.md). The reason codes are in
 [Reason codes](../reference/reason-codes.md).
 
 ### Many devices at once

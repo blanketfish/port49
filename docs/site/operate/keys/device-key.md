@@ -1,9 +1,9 @@
 ---
-title: Rotating device keys
+title: Rotate a device key
 description: Add a new shared key for your devices, switch to it, and retire the old one, without locking any device out.
 ---
 
-# Rotating device keys {#device-keys}
+# Rotate a device key {#device-keys}
 
 This page rotates the secret that port49d shares with your RFC 8907 devices. At the end every device uses the new key and
 the old one is gone. It is a policy edit with no restart, and no open connection is closed. A device on

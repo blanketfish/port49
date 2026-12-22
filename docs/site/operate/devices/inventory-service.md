@@ -7,7 +7,7 @@ description: What port49-inventory does, how to start a sync, who may start one,
 
 `port49-inventory` reads your sources (NetBox, Nautobot or files), checks the result against the policy, and publishes a
 bundle signed with an Ed25519 key. This page says how to start a sync and who may. To connect it to NetBox or Nautobot,
-see [Devices from NetBox or Nautobot](../../install/devices/what-is-read.md).
+see [Choose what is read](../../install/devices/what-is-read.md).
 
 port49d polls the service ([`inventory.service.poll_interval`](../../reference/config/port49d.md#inventory-service-poll_interval), 30 seconds by default). It verifies every bundle against
 [`inventory.service.verify_key_files`](../../reference/config/port49d.md#inventory-service-verify_key_files) and applies one only when it is newer than the one in force.

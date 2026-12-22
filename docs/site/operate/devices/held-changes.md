@@ -1,9 +1,9 @@
 ---
-title: Held changes
+title: Allow a held change
 description: What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
 ---
 
-# Held changes {#held-changes}
+# Allow a held change {#held-changes}
 
 A device that gets another shared key, moves between TCP and TLS, or gets another address can't log in until you change the
 device too. One edit in NetBox or Nautobot can do that to many devices at once.
@@ -157,4 +157,4 @@ fail. port49d [refuses that policy](../policy/key-changes.md#changed-keys) if th
 ## More
 
 What counts as a change, what to do after a restore, and what port49d does when it refuses an inventory:
-[Changed keys, restores and port49d's own check](changed-keys.md).
+[Keys that change with the inventory](changed-keys.md).

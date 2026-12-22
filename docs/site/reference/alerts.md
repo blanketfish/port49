@@ -158,7 +158,7 @@ For a lost enrollment store, restore the file or run `port49 directory import` f
 
 When the broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
-If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped answering ([The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/#a-server-that-stops-answering)).
+If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped answering ([Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a routine fix.
 
@@ -195,7 +195,7 @@ Nothing tells you about any other new device that someone added without permissi
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the devices.
 
-If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
+If not, undo it. Do this before other held changes ([Allow a held change](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address, `change.from` the device that held it and `change.to` the device that holds it now.
 

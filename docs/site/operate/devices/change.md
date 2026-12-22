@@ -74,7 +74,7 @@ You edit the source, then port49 syncs it, then port49d reads the result. Look f
 2. Add it where your list lives. Each device needs a name without spaces, a platform and a primary IP.
     - **NetBox or Nautobot:** add the device, with the tag that
       [selects devices for port49](../../install/devices/what-is-read.md#filter-devices) if you use one.
-    - **A file:** add an entry as in [Devices in a file](../../install/devices/file.md).
+    - **A file:** add an entry as in [Devices from a file](../../install/devices/file.md).
 3. Check that port49 took it, as above.
 4. Log in with [`port49 ssh`](../../reference/commands.md#port49-ssh). You should get a session.
 

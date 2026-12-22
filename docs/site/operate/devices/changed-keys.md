@@ -1,9 +1,9 @@
 ---
-title: Changed keys, restores and port49d's own check
+title: Keys that change with the inventory
 description: What counts as a change of key, transport or address, what to do after a restore, and what port49d does when it refuses an inventory.
 ---
 
-# Changed keys, restores and port49d's own check
+# Keys that change with the inventory
 
 This page is the detail behind [Allow a held change](held-changes.md). Read it when a change is refused by port49d,
 after a restore, or to find out what counts as a change.
@@ -12,7 +12,7 @@ after a restore, or to find out what counts as a change.
 
 - A new version of the same key, and a key set that accepts every key of the old one under the same `secret_ref`. So you can
   move a site without failed logins: list the old key under `accept` in the new key set first
-  ([Key rotation](../keys/device-key.md)).
+  ([Rotate a device key](../keys/device-key.md)).
 - An edit of `key_groups:` in the policy. This limit doesn't count it, but [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) and port49d
   [refuse it](../policy/key-changes.md#changed-keys).
 

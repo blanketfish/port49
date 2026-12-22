@@ -1,9 +1,9 @@
 ---
-title: TLS
+title: TACACS+ over TLS
 description: Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 ---
 
-# TLS
+# TACACS+ over TLS
 
 This page turns on TACACS+ over TLS (RFC 9887). At the end, devices that support it prove who they are with a certificate,
 and there is no shared key to rotate. It takes about 30 minutes, plus the time to issue each device a certificate. You need a

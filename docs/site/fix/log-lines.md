@@ -68,7 +68,7 @@ broker answered 503 so the provider may retry, and the provider's event log show
 does not retry, the line ends with the commands to run, in one of two forms.
 
 **Do this:** both forms run through your agent and need the `revoke_others` and `lift_revocations` rights
-([Revoking access](../operate/people/revoke.md)).
+([Revoke access and give it back](../operate/people/revoke.md)).
 
 | Form | How you tell | Steps |
 |---|---|---|
@@ -174,7 +174,7 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
-([Key rotation](../operate/keys/encryption-key.md#the-encryption-key)).
+([Rotate the encryption key](../operate/keys/encryption-key.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
     From the code (we haven't tested it), sessions already open are denied `context_stale` once

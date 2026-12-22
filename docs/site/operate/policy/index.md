@@ -71,11 +71,11 @@ Four more blocks do other jobs:
 
 - [`keys:`](../../reference/config/policy.md#keys-name-current-version) and
   [`key_groups:`](../../reference/config/policy.md#key_groups-key_ref) say which shared secret admits which device
-  ([Key rotation](../keys/index.md) covers them).
+  ([Which key do I rotate?](../keys/index.md) covers them).
 - [`tests:`](../../reference/config/policy.md#tests-subject) says what the policy should decide, so a later edit can't change it
-  unnoticed ([Policy tests](tests.md)).
+  unnoticed ([Test the policy](tests.md)).
 - [`platform_set:`](../../reference/config/policy.md#platform_set) pins the version of the platform knowledge
-  ([Platform sets](platform-sets.md)).
+  ([Move to a newer platform set](platform-sets.md)).
 
 An unknown key, or a second document in the file, is refused, and the error names the key or the line.
 
@@ -87,7 +87,7 @@ An unknown key, or a second document in the file, is refused, and the error name
 | [Roles and grants](roles-and-grants.md) | roles, subjects, `api:` rights, grants, [`per_login_mfa`](../../reference/config/policy.md#roles-per_login_mfa-accept) |
 | [Tests](tests.md) | command and session tests, and how a test clears a diff finding |
 | [Reviewing a change](review.md) | `policy test`, `policy diff`, replay, explain, CI |
-| [Platform sets](platform-sets.md) | pinning a platform set and moving the pin |
+| [Move to a newer platform set](platform-sets.md) | pinning a platform set and moving the pin |
 | [An edit that gives many devices another key](key-changes.md) | why port49d refused a policy, and what to do |
 
 ## Writing a rule
@@ -108,7 +108,7 @@ A rule matches the whole command. `show bgp summary` does not match `show bgp su
 ## Writing tests
 
 The `tests:` block states what the policy should decide. [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) reads passing tests as evidence that a
-widening is intended. [Policy tests](tests.md) has the keys and a worked example.
+widening is intended. [Test the policy](tests.md) has the keys and a worked example.
 
 ## Checking a change
 

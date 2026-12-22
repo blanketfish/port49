@@ -44,7 +44,7 @@ platforms:
       admin: ["priv-lvl=15"]
 ```
 
-The [`platforms` entry](../../reference/config/policy.md#platforms) in the policy reference lists every key. [Platform sets](../../operate/policy/platform-sets.md) says how platform sets work.
+The [`platforms` entry](../../reference/config/policy.md#platforms) in the policy reference lists every key. [Move to a newer platform set](../../operate/policy/platform-sets.md) says how platform sets work.
 
 ## Paste it, step by step
 

@@ -16,7 +16,7 @@ that you type into each device.
 2. Prefer a `file:` secret. An `env:` secret shows in `docker inspect`.
 3. A mount, a package or a secret agent puts the file on disk.
 
-Rotation is on [Key rotation](../operate/keys/index.md).
+Rotation is on [Which key do I rotate?](../operate/keys/index.md).
 
 ## How a policy names a secret
 
@@ -89,4 +89,4 @@ systemd keeps device keys in `/etc/port49/keys` (`file_dir` is set there in the 
 
 Never rewrite a file in place. `port49_key_secret_files_changed` counts that
 ([alert](../reference/alerts.md#port49_key_secret_files_changed)). Put the new bytes in a new file, as
-[Key rotation](../operate/keys/device-key.md#add-a-version-with-a-new-file) says.
+[Rotate a device key](../operate/keys/device-key.md#add-a-version-with-a-new-file) says.

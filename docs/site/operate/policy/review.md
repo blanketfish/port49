@@ -1,9 +1,9 @@
 ---
-title: Reviewing a policy change
+title: Review a policy change
 description: Check what a policy change grants or removes with policy test, policy diff, replay and explain, and run the checks in CI.
 ---
 
-# Reviewing a policy change
+# Review a policy change
 
 This page shows how to check what a policy change grants or removes before it ships. At the end you can run the checks by
 hand and in CI. Four commands read the policy: [`port49 policy test`](../../reference/commands.md#port49-policy-test), [`port49 policy diff`](../../reference/commands.md#port49-policy-diff), [`port49 policy replay`](../../reference/commands.md#port49-policy-replay) and
@@ -75,7 +75,7 @@ A lowering, such as a narrower permit or a dropped right, prints and passes. The
 | `KEYS` | more than 3 devices get another shared key | [an `acknowledge:` entry](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | a device newly quarantined, a mint or admission newly refused, a composition not comparable | fix the cause; no test clears these |
 
-[Policy tests](tests.md#clearing-a-diff-finding) has the details, such as which test counts for a `PRINCIPAL`
+[Test the policy](tests.md#clearing-a-diff-finding) has the details, such as which test counts for a `PRINCIPAL`
 change that gains API rights.
 
 ### acknowledge:
@@ -205,4 +205,4 @@ The install step pins a release and checks it against `SHA256SUMS`. Raise `PORT4
 
 ## Ask why port49 decided something
 
-[`port49 explain`](../../reference/commands.md#port49-explain) and [`port49 policy replay`](../../reference/commands.md#port49-policy-replay) answer "why was this decided" for one case or for a log: see [Explain a decision and replay a log](explain.md).
+[`port49 explain`](../../reference/commands.md#port49-explain) and [`port49 policy replay`](../../reference/commands.md#port49-policy-replay) answer "why was this decided" for one case or for a log: see [See why port49 decided something](explain.md).

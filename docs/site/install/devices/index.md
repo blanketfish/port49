@@ -18,8 +18,8 @@ port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
 
 | Your situation | Use | Start here |
 |---|---|---|
-| NetBox or Nautobot holds your devices | The inventory service, which reads them | [Devices from NetBox or Nautobot](what-is-read.md) |
-| A lab, a small fleet, or CI | One YAML file | [Devices in a file](file.md) |
+| NetBox or Nautobot holds your devices | The inventory service, which reads them | [Choose what is read](what-is-read.md) |
+| A lab, a small fleet, or CI | One YAML file | [Devices from a file](file.md) |
 
 Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inventory.service` with no `inventory_file`. Naming both is refused at start. The
 [inventory service](../../operate/devices/inventory-service.md) page says what the service does and how to start a sync.
@@ -28,16 +28,16 @@ Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inv
 
 | I want to | Page |
 |---|---|
-| Read my devices from NetBox or Nautobot | [Devices from NetBox or Nautobot](what-is-read.md) |
+| Read my devices from NetBox or Nautobot | [Choose what is read](what-is-read.md) |
 | Know which settings need a custom field | [Settings that need a custom field](custom-fields.md) |
 | Use the site above a room, or a NetBox region | [Site, region and room](site-region-room.md) |
 | Log in to virtual firewalls and routers | [Virtual machines](virtual-machines.md) |
-| Move devices from a shared key to TLS | [Moving synced devices to TLS](../../operate/devices/move-synced-to-tls.md) |
-| Put devices in a file | [Devices in a file](file.md) |
+| Move devices from a shared key to TLS | [Move devices from NetBox or Nautobot to TLS](../../operate/devices/move-synced-to-tls.md) |
+| Put devices in a file | [Devices from a file](file.md) |
 | Start a sync, or see what the service does | [The inventory service](../../operate/devices/inventory-service.md) |
 | Fix a sync that fails or a device that is missing | [When a sync fails](../../fix/sync-fails.md), [Devices port49 leaves out](../../fix/devices-left-out.md) |
-| Remove many devices at once | [Large removals](../../operate/devices/remove-many.md) |
-| Let through a changed key, transport or address | [Held changes](../../operate/devices/held-changes.md) |
+| Remove many devices at once | [Remove many devices](../../operate/devices/remove-many.md) |
+| Let through a changed key, transport or address | [Allow a held change](../../operate/devices/held-changes.md) |
 
 ## Who may write the inventory
 

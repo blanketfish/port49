@@ -1,5 +1,5 @@
 ---
-title: Replace etcd's CA
+title: "Replace etcd's CA"
 description: Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
 ---
 

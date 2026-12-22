@@ -1,9 +1,9 @@
 ---
-title: Rotating the encryption key
+title: Rotate the encryption key
 description: Replace the key that seals port49's stored records, in three steps, without making any record unreadable.
 ---
 
-# Rotating the encryption key {#the-encryption-key}
+# Rotate the encryption key {#the-encryption-key}
 
 This page replaces the `encryption:` key. At the end every record is sealed under the new key and the old key is gone. It
 takes three configuration changes, each followed by a restart, in every region.

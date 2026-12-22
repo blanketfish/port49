@@ -367,9 +367,9 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install
 
 ## Key versions
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
-Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/).
+Rotating the `encryption:` key: [Which key do I rotate?](https://blanketfish.github.io/port49/latest/operate/keys/).
 
 Mounts, the secret-file rule and the secret agents that were measured: [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 
@@ -403,7 +403,7 @@ comm -23 \
 
 [L89](https://blanketfish.github.io/port49/latest/reference/lab-register/#l89) runs these two commands verbatim, from this file, in CI after its backup (lab-kind run 41870212174): each printed nothing on a good backup, and with a claim no pod mounts the second printed exactly that claim.
 
-Break-glass revoke with no broker reachable: [Revoking access](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
+Break-glass revoke with no broker reachable: [Revoke access and give it back](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
 <!-- --8<-- [start:upgrade] -->
 This page upgrades a Helm install of port49. At the end every pod runs the new version. A device that lists a second `port49d` uses it while the first restarts.
@@ -542,7 +542,7 @@ config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
 The Secret `port49-device-keys` is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every
-version the policy names ([Key rotation](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
+version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
 
 A pod that stays in `ContainerCreating` for minutes is missing a Secret or ConfigMap it names. That is a kubelet event in `kubectl describe pod`, never a port49 line. Make the Secret from [step 3 of the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 
@@ -671,7 +671,7 @@ curl 127.0.0.1:9049/readyz
 ## More
 
 - [Install overview](https://blanketfish.github.io/port49/latest/install/)
-- [Admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
+- [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
 - [Deployment design](https://blanketfish.github.io/port49/latest/contributing/deployment-design/): the
   volume root, the init containers and the smoke tests
 

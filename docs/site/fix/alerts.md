@@ -1,9 +1,9 @@
 ---
-title: Alerts
+title: An alert fired
 description: What to do first for each family of port49 alerts, and which family an alert belongs to.
 ---
 
-# Alerts
+# An alert fired
 
 An alert fired. This page finds its family, and each family has a short do and don't. Every alert's
 `runbook_url` opens its own section of the [alerts reference](../reference/alerts.md).

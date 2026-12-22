@@ -1,9 +1,9 @@
 ---
-title: AI agents setup runbook
+title: Let an AI agent set port49 up
 description: The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 ---
 
-# AI agents setup runbook
+# Let an AI agent set port49 up
 
 This page is for an AI agent that sets port49 up for a human operator. It gives the order to work in, the
 points where the agent must stop and ask, and what it must never do. It holds no install commands. Each step
@@ -34,7 +34,7 @@ Follow the install steps in this order. Each row says what the agent does and wh
 | 4. Tell port49 about your devices | [Devices from NetBox or Nautobot](../install/devices/netbox-nautobot.md) or [devices in a file](../install/devices/file.md) | Writes the inventory file, or drafts the sync settings | Access to NetBox or Nautobot, and its token |
 | 5. Write your first policy | [Write your first policy](../install/first-policy.md) | Writes the agent's read-only policy, as in the [worked example](ai-agents.md#the-worked-example-one-read-only-agent) | Merging it |
 | 6. Set up a device | [Devices](../install/device/index.md) | Drafts the lines, with `<KEY>` as the key | Applying anything to a device |
-| 7. Set up admin access | [Admin access](../install/admin-access.md) | Reads it | Security keys and who becomes an admin |
+| 7. Set up admin access | [Set up admin access](../install/admin-access.md) | Reads it | Security keys and who becomes an admin |
 | 8. Turn on backups and monitoring | [Backups and monitoring](../install/backups-and-monitoring.md) | Drafts the settings | Where backups go and who gets alerts |
 
 Two extra steps belong to the agent's own access:

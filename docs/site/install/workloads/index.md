@@ -148,7 +148,7 @@ reverse.
     directory administrator can open this window, the same person who could add the user to any group. If it happens,
     revoke the person, then fix the entry ([Revocation](../../operate/people/revoke.md)).
 
-The directory itself is configured under `broker.directory`; see [The directory](../sign-in/directory.md).
+The directory itself is configured under `broker.directory`; see [Connect the directory](../sign-in/directory.md).
 
 ## Kubernetes service accounts
 

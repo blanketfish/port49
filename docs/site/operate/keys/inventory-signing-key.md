@@ -1,9 +1,9 @@
 ---
-title: Rotating the inventory signing key
+title: Rotate the inventory signing key
 description: Change the key the inventory service signs bundles with, while port49d accepts both until the switch is done.
 ---
 
-# Rotating the inventory signing key {#the-inventory-services-signing-key}
+# Rotate the inventory signing key {#the-inventory-services-signing-key}
 
 This page applies only if you run the inventory service. At the end the service signs with a new key and port49d accepts
 only that one.

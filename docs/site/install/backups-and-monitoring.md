@@ -183,7 +183,7 @@ and each region's session etcd. The paths differ by method, and the rest is the 
     - **port49-inventory's `state_dir`:** optional. It has the last inventory and the record of changes that
       port49-inventory compares the next sync with. Without it, the service reads all devices again:
       [If port49-inventory doesn't start](../fix/inventory-key-put-back.md#service-does-not-start). After a restore, start the
-      service only when it can read NetBox or Nautobot: [Held changes](../operate/devices/held-changes.md#held-changes) says why.
+      service only when it can read NetBox or Nautobot: [Allow a held change](../operate/devices/held-changes.md#held-changes) says why.
     - **The signing key:** port49-inventory signs each device list with it, and port49d and the broker take only
       lists signed with it. Without a copy, a lost key means [a new one](../fix/inventory-key-new-signing.md#new-signing-key). Keep
       it in another place than the key of the service's certificate, because whoever has both can give port49d
@@ -203,7 +203,7 @@ and your secrets manager. Three cautions:
   can write.
 - **Keep every key that sealed a backup's records.** An etcd snapshot, a Velero backup and an enrollments export stay
   sealed under the `encryption:` key current when they were written. Keep every old key file, offline, as long as any backup holding its
-  records is kept. [Key rotation](../operate/keys/encryption-key-waits.md#backups-and-exports-need-every-key-that-sealed-their-records)
+  records is kept. [Before you remove the old encryption key](../operate/keys/encryption-key-waits.md#backups-and-exports-need-every-key-that-sealed-their-records)
   has the rule. An enrollments export seals only its envelope under the key current at export time.
 - **Back up `broker.state_dir` with the broker's host, not from a different moment.** After a restore, the broker whose `state_dir`
   survived puts back the revocations the store lost, so the steps start it first.

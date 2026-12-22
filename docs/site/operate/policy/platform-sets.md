@@ -1,9 +1,9 @@
 ---
-title: Platform sets
+title: Move to a newer platform set
 description: Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
 ---
 
-# Platform sets
+# Move to a newer platform set
 
 A platform set is a numbered version of what port49 knows about each platform: what its reply looks like, which commands it
 sends and how its privilege is written. Your policy pins one with `platform_set:`. This page shows how to move to a newer

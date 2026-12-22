@@ -1,9 +1,9 @@
 ---
-title: Revoking access
+title: Revoke access and give it back
 description: Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 ---
 
-# Revoking access
+# Revoke access and give it back
 
 To [revoke](../../start/words-we-use.md) is to end access already granted: a person everywhere, one certificate, or one device login. To lift is to undo a revoke.
 [Revocation](../../how-it-works/revocation.md) explains what happens and what it cannot do. Below are the commands and how to
@@ -14,7 +14,7 @@ read the answer. Checking your CA's revocation lists is on [Client certificate s
 Run all of these on your workstation, through your agent, after [`port49 login`](../../reference/commands.md#port49-login).
 
 - Revoking needs the `revoke_others` right, and lifting needs `lift_revocations`.
-- Every write but `--mine` needs a press of your security key ([Admin access](../../install/admin-access.md)).
+- Every write but `--mine` needs a press of your security key ([Set up admin access](../../install/admin-access.md)).
 
 ## Revoking
 
@@ -56,7 +56,7 @@ or `ocsp <responder>` for a CA's revocation.
   names each, with `revocation.by` of `self`, `key` or a logout.
 - A revocation does not expire, and the agent reconnects with the same key on its own, so only a lift undoes it.
 
-Exit codes, and how to read exit 1 and 3: [Client commands](../../reference/client-commands.md#port49-revoke).
+Exit codes, and how to read exit 1 and 3: [Client exit codes and JSON](../../reference/client-commands.md#port49-revoke).
 
 ### Name a certificate by file
 

@@ -69,7 +69,7 @@ A subject is exactly one of three things:
 
 | Form | Who it names | Needs |
 |---|---|---|
-| `group:` | a directory group of people, by name or DN | `broker.directory` ([The directory](../../install/sign-in/directory.md)) |
+| `group:` | a directory group of people, by name or DN | `broker.directory` ([Connect the directory](../../install/sign-in/directory.md)) |
 | `machine_group:` | a group of workloads, by name or DN | a workload verifier whose `directory` maps the workload to an entry |
 | `identity:` | literal principals: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>`, or `app:<client_id>` | nothing |
 
@@ -144,7 +144,7 @@ The [policy reference](../../reference/config/policy.md) lists every right. In s
 
 Everything but `explain_others` and the list needs a press of the person's security key, bound to that one call, so an
 exposed certificate or agent session alone authorizes nothing admin-level. A broker with no attestation roots refuses
-every admin call ([Admin access](../../install/admin-access.md)).
+every admin call ([Set up admin access](../../install/admin-access.md)).
 
 CI treats an `api:` list as a grant of authority over other people's sessions. [`port49 policy test`](../../reference/commands.md#port49-policy-test) prints a
 `report: api_rights` line per subject, and [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) fails on a subject that gains a right until a session

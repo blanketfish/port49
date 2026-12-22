@@ -5,7 +5,7 @@ description: See which devices still use the old shared key, and retire it on it
 
 # Retire the old device key {#phase-out-the-old-version}
 
-This page follows [Rotating device keys](device-key.md). At the end no device still uses the old version and it
+This page follows [Rotate a device key](device-key.md). At the end no device still uses the old version and it
 is out of the policy.
 
 ## What happens at the deadline

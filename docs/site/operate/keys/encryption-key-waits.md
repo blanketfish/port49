@@ -5,7 +5,7 @@ description: What to wait for before step 3 of an encryption key rotation, so no
 
 # Before you remove the old encryption key {#before-step-3}
 
-This page belongs to step 3 of [Rotating the encryption key](encryption-key.md). Don't remove `previous` until every
+This page belongs to step 3 of [Rotate the encryption key](encryption-key.md). Don't remove `previous` until every
 record sealed under the old key is gone or re-sealed. At the end you know it is safe to run step 3.
 
 Second factors and pins are re-sealed by the broker's scheduled directory pass, every `refresh_interval`. Tokens, receipts and

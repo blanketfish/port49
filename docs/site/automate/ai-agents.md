@@ -62,7 +62,7 @@ from the tooling it already runs:
 | The Python library | a `Denied` whose message is `port49: <device>: <sentence> (<reason>)` | `.reason` and `.code`; match on those, not on the message |
 | The Ansible lookup | the failed task's error, `port49: <device>: <sentence> (<reason>)` | the message, by ansible-core version (below) |
 
-The exit codes are in [Client commands](../reference/client-commands.md).
+The exit codes are in [Client exit codes and JSON](../reference/client-commands.md).
 
 - **A line starting `port49 ssh:` means the agent ran a person's path** (rule 1): stop, and tell a human.
 - **On ansible-core 2.16 to 2.18 the code is in the warning.** Those versions censor the message of a failed

@@ -1,9 +1,9 @@
 ---
-title: Large removals
+title: Remove many devices
 description: Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
 ---
 
-# Large removals
+# Remove many devices
 
 port49 refuses an inventory that takes more than 10% of your devices out of service. This page explains the limit, how to
 remove many devices on purpose, and how to check a change before it ships.
