@@ -138,7 +138,8 @@ func TestTheMirrorsCopyIsBoundedAgainstThePersistedCopyAtStart(t *testing.T) {
 }
 
 // At a start from a copy that the bound refuses, the line that says the copy is not taken gives the advice in the
-// words of the process that says it: port49-broker has its own file, and a start reads a raised bound only by a restart.
+// words of the process that says it: port49-broker has its own file. The start goes on from the persisted copy and opens,
+// so a SIGHUP is read afterwards, as it is on the reload that follows for the same document.
 func TestAStartThatRefusesACopyForTheBoundGivesTheBrokersOwnAdvice(t *testing.T) {
 	for _, role := range []config.Role{config.RoleDaemon, config.RoleBroker} {
 		rig := newServiceRig(t, sitePolicy)
@@ -158,9 +159,9 @@ func TestAStartThatRefusesACopyForTheBoundGivesTheBrokersOwnAdvice(t *testing.T)
 			t.Fatalf("%s: %v, %s: %s", procOf(cfg), err, got.from, out)
 		}
 		if role == config.RoleBroker {
-			if strings.Contains(out, "port49d.yaml") || strings.Contains(out, "send SIGHUP, which") ||
-				!strings.Contains(out, "raise inventory.max_removed_percent in port49-broker.yaml and restart port49-broker") {
-				t.Errorf("the broker is told about port49d's file or a SIGHUP it does not read yet: %s", out)
+			if strings.Contains(out, "port49d.yaml") || strings.Contains(out, "restart port49-broker") ||
+				!strings.Contains(out, "raise inventory.max_removed_percent in port49-broker.yaml and send SIGHUP") {
+				t.Errorf("the broker is told about port49d's file, or to restart where a SIGHUP does: %s", out)
 			}
 		} else if !strings.Contains(out, "raise inventory.max_removed_percent in port49d.yaml and send SIGHUP") {
 			t.Errorf("port49d's advice changed: %s", out)
