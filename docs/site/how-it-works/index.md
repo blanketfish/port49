@@ -21,3 +21,9 @@ the Install, Operate or Fix a problem pages instead. If you are new, read
 
 - [How port49 uses the inventory](the-inventory.md): why a device is named by where it connects from, why editing the
   inventory is a privilege, and what quarantine means.
+
+## Stores and restores
+
+- [What the stores do](stores.md): what the directory store and the session store hold, and what each does when it fails.
+- [What a restore does](restore.md): what happens to revocations and tokens when etcd goes back to a snapshot, and why a
+  restored token is refused.

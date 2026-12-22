@@ -468,7 +468,7 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 	}
 
 	var tabs string // the container tabs of First sync and of the page about its keys
-	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/fix/inventory-key.md"), `=== "`)[1:] {
+	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/fix/inventory-key-new-signing.md")+read("../../docs/site/fix/inventory-key-new-name.md")+read("../../docs/site/fix/inventory-key-put-back.md"), `=== "`)[1:] {
 		if strings.HasPrefix(tab, "Containers") {
 			tabs += tab
 		}

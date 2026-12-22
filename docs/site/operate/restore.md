@@ -121,3 +121,21 @@ A Velero restore that includes `port49-etcd` is a store restore. It cannot use `
 [the 5-minute window](../how-it-works/restore.md#the-revision-bump-and-the-5-minute-band) applies and step 3's delete is required. The
 procedure, the bucket warning and the evidence are on [Back up with Velero](helm/velero.md).
 
+## Restore the enrollment store {#restore-the-enrollment-store}
+
+Only for directory password sign-in. Restore the enrollment store from an export made by
+[`port49-broker export-enrollments`](../reference/commands.md#port49-broker-export-enrollments), as an admin with a key press:
+
+```sh title="On your workstation"
+port49 directory import < enrollments-<date>.json
+```
+
+The import refuses when the store holds a second factor enrolled or reset after the export was taken,
+because it would undo it. `--replace` replaces the store anyway: those changes are lost, and an
+authenticator that was reset since the export works again. An export sealed under a key the broker
+does not hold is refused, and the message tells you to set that key as `encryption.previous`.
+
+!!! warning "Unmeasured"
+    The Helm export has been run only against a freshly initialised store, which holds the creation mark
+    and no enrolled person. We haven't tested an export that holds enrolled people. The systemd timer
+    has not been run on a real host: run it once by hand before you rely on it.

@@ -150,6 +150,9 @@ nav:
       - When a sync fails: fix/sync-fails.md
       - Devices port49 leaves out: fix/devices-left-out.md
       - A lost or leaked inventory key: fix/inventory-key.md
+      - Put the inventory signing key back: fix/inventory-key-put-back.md
+      - Make a new signing key: fix/inventory-key-new-signing.md
+      - Give the inventory service a new name: fix/inventory-key-new-name.md
       - TLS problems: fix/tls.md
       - An alert fired: fix/alerts.md
       - Log lines: fix/log-lines.md

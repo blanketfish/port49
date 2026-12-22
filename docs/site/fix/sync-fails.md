@@ -120,7 +120,7 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
     | You see | Look at | Cause and action |
     |---|---|---|
     | `port49-inventory healthcheck --ready` does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-    | port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](inventory-key.md#service-does-not-start). Logins go on. |
+    | port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
     | A backup timer's last run failed (`systemctl list-timers 'port49-*'`, `systemctl status port49-etcd-snapshot.service`) | `journalctl -u port49-etcd-snapshot.service` or `-u port49-enrollments-export.service` | The log has the command's own error: usually etcd's root certificate in the drop-in, or a full `/var/backups`. Fix it and run the service once by hand with `systemctl start`. |
 
 === "Containers"
@@ -128,7 +128,7 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
     | You see | Look at | Cause and action |
     |---|---|---|
     | `port49-inventory` is not `healthy` in `docker compose ps` | `docker compose logs port49-inventory` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-    | port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](inventory-key.md#service-does-not-start). Logins go on. |
+    | port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
 
     The stack ships no backup job, so there is none to fail here: check the ones you set up in the install.
 
@@ -137,5 +137,5 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
     | You see | Look at | Cause and action |
     |---|---|---|
     | `<release>-inventory-0` is not Ready | `kubectl logs <release>-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
-    | port49-inventory says it can't open its saved inventory | `kubectl logs <release>-inventory-0` | Follow [If port49-inventory doesn't start](inventory-key.md#service-does-not-start). Logins go on. |
+    | port49-inventory says it can't open its saved inventory | `kubectl logs <release>-inventory-0` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
     | A backup Job failed | `kubectl logs job/<name> -c stale-check` | A `.new` file is left from a run that did not finish, and the log names it. Neither backup image has a shell: remove it from a throwaway alpine pod that mounts the backups PVC (`kubectl run`, `rm /backup/<name>.new`), and the next run proceeds. |

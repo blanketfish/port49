@@ -56,7 +56,7 @@
 - [Replace etcd's CA](https://blanketfish.github.io/port49/latest/operate/replace-etcds-ca/): Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
 - [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, how to set them up for one site or several regions, and and where each is kept.
 - [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/): Where port49's secrets live, who may read them, and how they are mounted on each deployment.
-- [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/): What to back up, and how to turn the backup jobs on.
+- [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/): Everything port49 needs a copy of, where each is kept, and why.
 - [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/): The metrics, alerts and logs that show whether port49 is healthy.
 - [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
 - [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and the stores are healthy.
@@ -75,6 +75,9 @@
 - [When a sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when a NetBox, Nautobot or file source fails to sync, and what happens to logins meanwhile.
 - [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/fix/devices-left-out/): Why a device is not served, and what to do about devices that are left out, share a name, or are quarantined.
 - [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/fix/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
+- [Put the inventory signing key back](https://blanketfish.github.io/port49/latest/fix/inventory-key-put-back/): Restore port49-inventory's signing key from a copy, or start the service when it can't open its saved inventory.
+- [Make a new signing key](https://blanketfish.github.io/port49/latest/fix/inventory-key-new-signing/): Replace port49-inventory's signing key when it leaked or is lost with no copy.
+- [Give the inventory service a new name](https://blanketfish.github.io/port49/latest/fix/inventory-key-new-name/): Shut out a stolen certificate of port49-inventory by giving the service a new name.
 - [TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/): What port49d says when a device's TLS connection fails, what it means, and what to do.
 - [An alert fired](https://blanketfish.github.io/port49/latest/fix/alerts/): What to do first for each family of port49 alerts, and which family an alert belongs to.
 - [Log lines](https://blanketfish.github.io/port49/latest/fix/log-lines/): What the lines port49 writes to its log mean, and what to do about each.

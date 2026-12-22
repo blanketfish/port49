@@ -338,7 +338,7 @@ type pageCommands struct {
 func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
 	var raw []byte
-	for _, name := range []string{"operate/first-sync.md", "fix/inventory-key.md"} {
+	for _, name := range []string{"operate/first-sync.md", "fix/inventory-key-new-signing.md", "fix/inventory-key-new-name.md", "fix/inventory-key-put-back.md"} {
 		b, err := os.ReadFile(filepath.Join("../../docs/site", name))
 		if err != nil {
 			t.Fatal(err)

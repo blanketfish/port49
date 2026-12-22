@@ -1,14 +1,13 @@
 ---
-title: Backup and restore
-description: What to back up, and how to turn the backup jobs on.
+title: What to back up
+description: Everything port49 needs a copy of, where each is kept, and why.
 ---
 
-# Backup and restore
+# What to back up {#what-to-back-up}
 
-This page says what to back up and how to turn the backup jobs on. To restore, go to
+This page lists what to keep a copy of, so that you can restore port49. To turn the backup jobs on, see
+[Turn on backups and monitoring](../install/backups-and-monitoring.md). To restore, see
 [Restore from a backup](restore.md).
-
-## What to back up {#what-to-back-up}
 
 All three deployments ([systemd](systemd/install.md), [containers](containers/install.md),
 [Helm](helm/install.md)) keep the same things. Only the paths differ. Each etcd cluster has its own snapshot:
@@ -40,10 +39,10 @@ Why each is on the list:
   or to check the first inventory after a move to the inventory service.
 - **port49-inventory's `state_dir`:** optional. It has the last inventory and the record of changes that
   port49-inventory compares the next sync with. Without it, the service reads all devices again:
-  [If port49-inventory doesn't start](../fix/inventory-key.md#service-does-not-start). After a restore, start the
+  [If port49-inventory doesn't start](../fix/inventory-key-put-back.md#service-does-not-start). After a restore, start the
   service only when it can read NetBox or Nautobot: [Held changes](../admin/inventory-held-changes.md#held-changes) says why.
 - **The signing key:** port49-inventory signs each device list with it, and port49d and the broker take only
-  lists signed with it. Without a copy, a lost key means [a new one](../fix/inventory-key.md#new-signing-key). Keep
+  lists signed with it. Without a copy, a lost key means [a new one](../fix/inventory-key-new-signing.md#new-signing-key). Keep
   it in another place than the key of the service's certificate, because whoever has both can give port49d
   other devices. The certificate's key needs no backup: you can issue a new certificate.
 - **The memory store's directory:** the broker runs inside port49d and keeps its state beside the revocations
@@ -67,54 +66,3 @@ and your secrets manager. Three cautions:
   the key current at export time.
 - **Back up `broker.state_dir` with the broker's host, not from a different moment.** The broker whose
   `state_dir` survived the restore puts back the revocations the store lost, so the steps start it first.
-
-### The backup jobs
-
-=== "systemd"
-
-    `examples/port49-etcd-snapshot.{service,timer}` take an hourly snapshot into `/var/backups/port49` (0700
-    root, `UMask=0077`) on an etcd host, since it needs etcd's root certificate. It needs
-    `examples/tmpfiles-etcd.conf` for the directory, and keeps two weeks.
-    `examples/port49-enrollments-export.{service,timer}` export the directory's sealed enrollment store
-    daily from a broker host into a dated file in `/var/backups/port49-broker` (0700, the broker's). Run each
-    once by hand before you rely on its timer.
-
-=== "Containers"
-
-    The stack ships no backup job. Snapshot each `etcd-N-data` volume with etcd's own tooling, and schedule
-    `port49-broker export-enrollments --out FILE` if you use directory password sign-in. A snapshot is
-    sensitive, so keep it readable by root only and off the Docker host.
-    [Install with containers](containers/install.md) has this as a step.
-
-=== "Helm"
-
-    Two CronJobs follow one pattern. `examples/backup-cronjob.yaml` is the etcd snapshot, which needs etcd's
-    root certificate and is yours to adapt. The chart's own is off by default:
-    `--set backup.enrollments.enabled=true --set backup.enrollments.claimName=<your PVC>`. The chart
-    refuses to render it unless `config.broker.broker.identity.humans` has a `directory_password` verifier.
-    A failed run leaves `<name>.new`: remove it and the next run goes. The snapshot is sensitive, so give its
-    PVC a restrictive access mode. Run each once by hand before you rely on its schedule:
-    [Install with Helm](helm/install.md) has the commands. For a Velero backup of the volumes, see
-    [Restoring with Velero](restore.md#restoring-with-velero).
-
-### The enrollments export
-
-`port49-broker export-enrollments --out FILE` writes the sealed enrollment store to a new file (mode 0600,
-never replacing one) and keeps 14 days. The store it reads is made once by [`port49-broker init-enrollments`](../reference/commands.md#port49-broker-init-enrollments),
-in each install guide.
-
-To restore from an export, as an admin with a key press:
-
-```sh title="On your workstation"
-port49 directory import < enrollments-<date>.json
-```
-
-The import refuses when the store holds a second factor enrolled or reset after the export was taken,
-because it would undo it. `--replace` replaces the store anyway: those changes are lost, and an
-authenticator that was reset since the export works again. An export sealed under a key the broker
-does not hold is refused, and the message tells you to set that key as `encryption.previous`.
-
-!!! warning "Unmeasured"
-    The Helm export has been run only against a freshly initialised store, which holds the creation mark
-    and no enrolled person. We haven't tested an export that holds enrolled people. The systemd timer
-    has not been run on a real host: run it once by hand before you rely on it.
