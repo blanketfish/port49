@@ -114,6 +114,11 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
     ```sh title="On the port49d server"
     sudo port49d key sealing
     ```
+
+    !!! warning "Keep a copy of `encryption.key` offline, before you go on"
+        Everything port49 stores in etcd is sealed with this key, and every etcd snapshot too. If you lose it on all your port49d and broker
+        servers, no snapshot can be read, and nobody can make the key again. Put a copy with your other secrets, in a secrets manager or on
+        offline storage. Never keep it beside the snapshots: whoever has both can read them.
 2. On every other `port49d` and broker server, copy one of the two files over a private channel and import it. A second
    `key sealing` would make a different key, and the hosts could not open each other's records. The command writes both files
    on every host, and a broker-only host uses only `broker-encryption.key`:
