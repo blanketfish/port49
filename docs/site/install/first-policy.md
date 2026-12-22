@@ -88,8 +88,8 @@ The key file is `/etc/port49/keys/example-v1` with systemd, `/run/port49/keys/ta
 ## 3. Test it
 
 Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test) and
-[`port49 explain`](../reference/commands.md#port49-explain). `policy test` needs your `port49d.yaml` to know where key files
-may live, so it knows your key path is allowed.
+[`port49 explain`](../reference/commands.md#port49-explain). `policy test` also checks that your key file is in a folder port49d
+allows. systemd uses another folder than the default, so there the command needs your `port49d.yaml`.
 
 === "systemd"
 
@@ -113,7 +113,8 @@ may live, so it knows your key path is allowed.
     port49 policy test --policy policy.yaml --inventory inventory.yaml
     ```
 
-You should see this, and exit code 0:
+You should see this, and exit code 0. With containers and Helm there is one more line, `keys: checked against the default
+key_secret_refs ...`. It only says which folder was checked.
 
 ```text title="You should see"
 platform_set: 1.4.0
@@ -122,8 +123,8 @@ PASS me on leaf1: "configure terminal" -> deny no_rule_matched
 2 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-A line that starts with `keys:` is a real problem. One that says port49d "refuses the policy" means a key file path is outside
-the folder port49d allows: use `--config` as above, or move the key file.
+Any other line that starts with `keys:` is a real problem, and the exit code is 1. If it says port49d "refuses the policy", a key
+file path is outside the folder port49d allows: use `--config` as above, or correct the path.
 
 If a test fails, the line says what the policy decided and what you wanted, and the exit code is 1:
 

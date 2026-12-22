@@ -187,7 +187,9 @@ devices:
 ### 2. Check the policy before it is merged
 
 Run [`port49 policy test`](../reference/commands.md#port49-policy-test) in your policy repository, where the policy and inventory files are kept. It is offline and needs no broker.
-To check, look for the final line `7 tests, 0 failed`.
+To check, look for the final line `7 tests, 0 failed`. If port49d was installed with systemd, add
+`--config port49d.yaml`, a copy of the server's `/etc/port49/port49d.yaml`. Without it the command reports a key fault for
+keys in `/etc/port49/keys`.
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml

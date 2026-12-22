@@ -32,7 +32,7 @@ Follow the install steps in this order. Each row says what the agent does and wh
 | 2. Install the servers | [systemd](../operate/systemd/install.md), [containers](../operate/containers/install.md) or [Helm](../operate/helm/install.md) | Runs the steps for the method the human chose | Any secret, certificate or private key |
 | 3. Choose how people sign in | [OIDC](../admin/sign-in/oidc.md), [certificates](../admin/sign-in/x509.md), [directory password](../admin/sign-in/directory-password.md), [the directory](../admin/directory.md) | Drafts the broker settings | Which sign-in to use, and the identity provider's credentials |
 | 4. Tell port49 about your devices | [Devices from NetBox or Nautobot](../operate/first-sync.md) or [devices in a file](../admin/inventory-file.md) | Writes the inventory file, or drafts the sync settings | Access to NetBox or Nautobot, and its token |
-| 5. Write your first policy | [Policy](../admin/policy.md) | Writes the agent's read-only policy, as in the [worked example](quick-start.md#the-worked-example-one-read-only-agent) | Merging it |
+| 5. Write your first policy | [Write your first policy](../install/first-policy.md) | Writes the agent's read-only policy, as in the [worked example](quick-start.md#the-worked-example-one-read-only-agent) | Merging it |
 | 6. Set up a device | [Devices](../admin/devices/index.md) | Drafts the lines, with `<KEY>` as the key | Applying anything to a device |
 | 7. Set up admin access | [Admin access](../admin/admin-access.md) | Reads it | Security keys and who becomes an admin |
 | 8. Turn on backups and monitoring | [Backups and monitoring](../install/backups-and-monitoring.md) | Drafts the settings | Where backups go and who gets alerts |
@@ -70,6 +70,7 @@ Run each check after its step. Report any failure.
   [principal](../start/words-we-use.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
 - **Step 5.** [`port49 policy test`](../reference/commands.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
+  (with systemd also `--config <a copy of port49d.yaml>`)
   exits 0, prints `PASS` for the agent on a permitted device, prints `deny no_grants_matched` on a device that
   stays human, and prints no `report:` line the human has not read.
 - **After the merge.** [`port49 policy diff`](../reference/commands.md#port49-policy-diff)
