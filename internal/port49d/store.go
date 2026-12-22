@@ -997,7 +997,11 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 		// ruling 9); the offline paths do not, so an emergency revoke against
 		// an old cluster still runs.
 		if err == nil && floor {
-			err = checkFloor(endpointVersions(s, ctx, e.Endpoints, e.CallTimeout), ref.what(), out, procOf(cfg))
+			vs := endpointVersions(s, ctx, e.Endpoints, e.CallTimeout)
+			err = checkFloor(vs, ref.what(), out, procOf(cfg))
+			if err == nil {
+				sayEtcdSize(vs, ref.what(), out, procOf(cfg))
+			}
 		}
 	}
 	if err != nil {
