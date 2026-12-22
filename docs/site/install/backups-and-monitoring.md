@@ -67,6 +67,11 @@ a plaintext index of principals, devices and sessions, so keep it readable by ro
         ```sh title="On an etcd server"
         systemctl enable --now port49-etcd-snapshot.timer
         ```
+    5. Copy the snapshots off the etcd server, as root, on a schedule of your own. A snapshot that stays on the host is lost with it. For example, from cron on the etcd server:
+
+        ```sh title="On an etcd server"
+        rsync -a /var/backups/port49/ backup-host:/srv/backups/port49-etcd/
+        ```
 
     Each run replaces that day's file, so you keep one file per day for 14 days.
 
@@ -263,7 +268,8 @@ namespace matcher to the two absent rules.
 
 ## 5. Load the alert rules
 
-`deploy/alerts/port49.rules.yaml` holds the rules. Load it with `rule_files:`, or take the Helm chart's copy
+`deploy/alerts/port49.rules.yaml` in the repository holds the rules. The packages don't contain it, so download it at your release's tag,
+`https://raw.githubusercontent.com/blanketfish/port49/v<version>/deploy/alerts/port49.rules.yaml`. Load it with `rule_files:`, or take the Helm chart's copy
 (`prometheusRule.enabled: true`). Route on the `severity` label: `page` means port49 is refusing devices or losing records now, and `ticket`
 means it costs nothing yet. Every alert's `runbook_url` opens its section of the [alerts reference](../reference/alerts.md).
 

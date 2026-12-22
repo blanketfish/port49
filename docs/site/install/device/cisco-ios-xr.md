@@ -78,6 +78,9 @@ The TLS file needs a device certificate, and a port.
 !!! warning "A wrong line doesn't stop the commit"
     XR can accept a `commit` with a refused line missing, and show nothing about it. Read the paste for `% Invalid input` before you `commit`. After the `commit`, the pasting session can do nothing more, and break-glass is refused. Don't use `commit confirmed`: the file was gone after the timer in all four runs.
 
+!!! warning "Keep only break-glass accounts local"
+    While XR answers locally after failures, it accepts the password of any local account, including one port49 denies. Create no local account except break-glass. After port49 logins work ([Check that it works](#check-that-it-works)), delete the other local accounts, such as the admin account you log in with in step 2 below.
+
 On a router that doesn't use port49 yet:
 
 1. If the router is already in the inventory, take it out on every port49d it uses, and wait for the change. Each port49d's log says `inventory reloaded`. Then wait a minute. The router must be out of the inventory, so that break-glass can paste the file.
