@@ -115,7 +115,7 @@ These steps were tested over plain TCP only. On a switch that uses port49 alread
 
     The level is the one your policy gives you. With [your first policy](../first-policy.md) you are an admin, so it is 15.
 
-2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` With containers, run `docker compose logs port49d | grep '"event":"redeem"'` in the Compose folder. With Helm, run `kubectl -n port49 logs port49-port49d-0 | grep '"event":"redeem"'`.
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'

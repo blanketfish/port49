@@ -92,7 +92,9 @@ What the files are:
 
 The other keys are in the [reference](../reference/config/port49d.md#tls_listener).
 
-Changes to this block need a restart of port49d: `sudo systemctl restart port49d` with systemd, `docker compose up -d` with containers. To check, read `port49_tls_server_certificate_lifetime_left_ratio` on port49d's metrics port. It is above 0
+Changes to this block need a restart of port49d, one server at a time. With systemd, run `sudo -u port49d port49d check-config`, then `sudo systemctl restart port49d`. With containers, run
+`docker compose run --rm setup`, then `docker compose run --rm --no-deps port49d check-config`, then `docker compose restart port49d`: a later `up -d` leaves running containers as they are. With Helm,
+`helm upgrade` restarts the port49d pods by itself, one after the other. To check, read `port49_tls_server_certificate_lifetime_left_ratio` on port49d's metrics port. It is above 0
 while the server certificate is in date.
 
 ## Serve TLS alone {#tls-only}

@@ -53,6 +53,9 @@ port49 login
 You should see `port49: logged in to <broker>; the session ends at <time>`. This checks the broker, its CA and your sign-in. It needs no
 policy and no device. If it fails, [Log in](../use/login.md) lists what each message means.
 
+There is no sign-out command. To end the session now, stop the agent: `kill <pid>`, with the `agent pid` that `port49 login` printed. The agent's socket and
+log follow `XDG_RUNTIME_DIR`, not your home folder.
+
 ## 5. What to give other people
 
 Everyone who will use port49 needs the same three things. Hand them over once:

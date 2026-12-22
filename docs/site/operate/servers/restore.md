@@ -110,13 +110,15 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
         reads `/etc/etcd/etcd-1.yaml` and ignores any other flag, so the settings go in that file. `etcdutl` comes in the same download as `etcd` and
         `etcdctl` ([step 2 of the install](../../install/systemd.md#2-set-up-etcd)).
 
-        1. Stop the member. Stop all three before you restore any:
+        Do each round on all three etcd servers before you start the next one. A restored member next to an old one would not form a cluster.
+
+        1. **Stop.** Stop the member on each server:
 
             ```sh title="On an etcd server"
             sudo systemctl stop etcd@etcd-1
             ```
-        2. Restore the snapshot into a new folder. Run it as root, because the snapshot is root's and mode 0600, then give the folder to `etcd`.
-           Take `--initial-cluster` and the two other `initial-` values from `/etc/etcd/etcd-1.yaml`, with this member's own `--name` and peer URL:
+        2. **Restore.** Run this as root, because the snapshot is root's and mode 0600, then give the folder to `etcd`.
+           Take `--initial-cluster` and the other `initial-` values from `/etc/etcd/etcd-1.yaml`, with this member's own `--name` and peer URL:
 
             ```sh title="On an etcd server"
             sudo etcdutl snapshot restore /var/backups/port49/etcd-<date>.db \
@@ -128,7 +130,9 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
               --bump-revision 1000000000 --mark-compacted
             sudo chown -R etcd:etcd /var/lib/etcd/etcd-1.restored
             ```
-        3. In `/etc/etcd/etcd-1.yaml`, write down the values of `data-dir`, `listen-client-urls` and `advertise-client-urls`, then set them to the
+
+            You should see `restored snapshot` in the output.
+        3. **Edit the file.** In `/etc/etcd/etcd-1.yaml`, write down the values of `data-dir`, `listen-client-urls` and `advertise-client-urls`, then set them to the
            new folder and to loopback only, which keeps every port49d and broker away from the restored store. Leave the TLS settings and the
            peer URLs as they are, so the members find each other:
 
@@ -137,11 +141,14 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
             listen-client-urls: https://127.0.0.1:2379
             advertise-client-urls: https://127.0.0.1:2379
             ```
-        4. Start the member, and then do steps 1 to 4 on the other two:
+        4. **Start all three,** one right after the other. `systemctl start` returns at once, but a member that runs alone isn't healthy: it waits for a second one:
 
             ```sh title="On an etcd server"
             sudo systemctl start etcd@etcd-1
+            ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl endpoint health
             ```
+
+            You should see `is healthy` on each server within a minute. If one says it is unhealthy, look at `sudo journalctl -u etcd@etcd-1 -b` before you go on.
 
         The member's certificate must carry `IP:127.0.0.1`, or `etcdctl` in step 3 refuses it. The example in [Before you start](../../install/index.md#the-certificates) adds it. If
         yours doesn't, issue the member certificates again with it, replace them on each server, and restart the members one at a time before you need a restore.
@@ -220,12 +227,17 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
         ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl del /port49/v1/meta/judged_bundle
         ```
 
-        **Check:** each command printed a number (`0` if the key was already gone), and none an error. Also check that the revision is above 1,000,000,000: `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl endpoint status -w table`. Only then
-        put the three values you wrote down in step 2 back into each member's file and restart the members, one at a time:
+        **Check:** each command printed a number (`0` if the key was already gone), and none an error. Also check that the revision is above 1,000,000,000: `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl endpoint status -w table`.
+
+        Only then put the client URLs back, one member at a time. In `/etc/etcd/etcd-1.yaml`, set `listen-client-urls` and `advertise-client-urls` to the
+        values you wrote down (keep the new `data-dir`), then restart that member, and check it before you go on to the next:
 
         ```sh title="On an etcd server"
         sudo systemctl restart etcd@etcd-1
+        etcdctl endpoint health
         ```
+
+        Use the `ETCDCTL_*` variables of the install step 2 for this check. You should see `is healthy` for the member's usual URL. After the third, `etcdctl endpoint health --cluster` lists all three.
 
     === "Containers"
 

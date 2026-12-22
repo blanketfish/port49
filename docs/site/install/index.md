@@ -70,11 +70,11 @@ You need these before step 3. Someone must issue them, so ask now. A trial with 
 | Certificate | Who issues it | Names it must carry | Used for |
 |---|---|---|---|
 | etcd's CA | your own CA (a new one for port49 is fine) | none | trust between etcd, `port49d`, the broker and `port49-inventory` |
-| Each etcd member's certificate, 3 of them | etcd's CA, for both server and client use | the member's host name, as written in the config | etcd's own traffic |
+| Each etcd member's certificate, 3 of them | etcd's CA, for both server and client use | the member's host name, as written in the config (with containers `etcd-1`, `etcd-2`, `etcd-3`), as a `DNS:` entry | etcd's own traffic |
 | `port49d`'s etcd client certificate | etcd's CA, client use only | common name `port49d` | `port49d` signs in to etcd |
 | The broker's etcd client certificate | etcd's CA, client use only | common name `port49-broker` | the broker signs in to etcd. It must not share a name with `port49d`'s. |
 | etcd's `root` client certificate | etcd's CA, client use only | common name `root` | you, to apply roles and take backups |
-| The broker's TLS certificate | a CA your people's computers trust, or one you hand them | the name people type to reach the broker | people's `port49` checks the broker |
+| The broker's TLS certificate | a CA your people's computers trust, or one you hand them | the name people type to reach the broker. A name needs a `DNS:` entry, an address needs an `IP:` entry: a certificate with only `DNS:` is refused for an address | people's `port49` checks the broker |
 | Your people's client CA | you already have it, if people sign in with certificates | none | the broker checks each person's certificate. Skip it for OIDC or directory password. |
 
 Optional certificates: one for the [TLS listener](tls.md) (port 300), and one for
