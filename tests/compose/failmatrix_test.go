@@ -442,9 +442,12 @@ func TestFailureMatrix(t *testing.T) {
 		t := m.s.t
 		// token.candidate_cap (8 by default) bounds the unspent tokens one device
 		// and user may hold, so the 30 logins run in rounds under it: each round
-		// mints its tokens while every member answers (the mint is not hedged),
-		// pauses etcd-2, logs them in, then mints and redeems more with the
-		// member still dark. No token is left standing between rounds.
+		// mints its tokens with every member running (the mint is not hedged),
+		// pauses a follower, logs them in, then mints and redeems more with the
+		// member still dark. No token is left standing between rounds. From the
+		// second round on, the member was resumed a moment ago and a mint can
+		// still be refused store_unavailable, so these mints are patient: the
+		// round is about what follows the pause.
 		const rounds, perRound = 6, 5
 		t.Cleanup(m.clearTokens) // after a failure, no unspent token caps the next subtest
 		// A raft leader paused is not a dark member the client can route around:
@@ -468,7 +471,7 @@ func TestFailureMatrix(t *testing.T) {
 			m.clearTokens() // a failed login of the last round must not leave tokens at the cap
 			toks := make([]string, perRound)
 			for i := range toks {
-				toks[i] = m.mint()
+				toks[i] = m.mintPatient()
 			}
 			m.s.run("pause", dark)
 			for i, tok := range toks {
@@ -542,7 +545,7 @@ func TestFailureMatrix(t *testing.T) {
 			m.clearTokens()
 			toks := make([]string, perRound)
 			for i := range toks {
-				toks[i] = m.mint()
+				toks[i] = m.mintPatient()
 			}
 			leader := m.leader()
 			paused := time.Now()
