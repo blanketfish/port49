@@ -97,17 +97,11 @@ Use the first one your platform allows.
         The commands use the release `port49` in the namespace `port49`. With another release name, replace `port49-` at
         the start of each name. Do this in every cluster the device's server list uses.
 
-        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. Note the
-        Argo CD sync policy first (`argocd app get <app> -o json`), because you put it back at the end. We haven't
+        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. Where you run
+        kubectl and helm, run `argocd app set <app> --sync-policy none` or `flux suspend helmrelease <name> -n <namespace>`.
+        Note the Argo CD sync policy first (`argocd app get <app> -o json`), because you put it back at the end. We haven't
         tested these commands. The [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
         say what to do for a parent Application or an ApplicationSet.
-
-        ```sh title="Where you run kubectl and helm"
-        argocd app set <app> --sync-policy none
-        flux suspend helmrelease <name> -n <namespace>
-        ```
-
-        Use the line of the tool you have.
 
         Then write down how many replicas run, so that you can put them back, and stop them:
 
