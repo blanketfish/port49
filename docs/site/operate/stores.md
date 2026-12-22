@@ -256,11 +256,11 @@ etcdctl alarm disarm                        # last, and only when the size is do
   where you run this, run `ETCDCTL_ENDPOINTS=https://<that member>:2379 etcdctl --command-timeout=10m defrag` on that member instead of using `--cluster`.
 - **It can take a minute or so.** On a full 2 GB etcd the defrag alone took 44 seconds. The long
   `--command-timeout` is there for that: let it finish.
-- **If DB SIZE is still near the quota but IN USE is small,** the old data was not freed yet (a compact
-  without `--physical` returns before it is gone). Run the `defrag` line again, then the disarm.
-- **If DB SIZE stays over the quota,** live data fills it and compacting frees nothing (on etcd 3.6, IN USE
-  close to DB SIZE says the same). Raise `quota-backend-bytes`
-  on every member and restart it one at a time, then run `etcdctl alarm disarm`. See also
+- **If DB SIZE is still near the quota,** run the `defrag` line once more, then check again. A compact without
+  `--physical` returns before the old data is gone, and a defrag right after it frees nothing.
+- **If DB SIZE stays near the quota after that,** live data fills it and compacting frees nothing. On etcd 3.6 the
+  table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` on every
+  member and restart it one at a time, then run `etcdctl alarm disarm`. See also
   [if you run your own etcd](#your-own-etcd).
 - **After the disarm** port49d opens by itself, about 50 seconds later. Do not restart it.
 
