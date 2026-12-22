@@ -143,29 +143,33 @@ again ([the session](../concepts/tokens-receipts-contexts.md#the-session)).
     [principal](../concepts/index.md#glossary). Don't wait for the certificate to expire. See
     [Administer: revocation](../admin/revocation.md).
 
-??? info "Unmeasured: what we haven't tested"
-    - `port49 hwkey status` and `setup` have not been run against a real YubiKey. We don't know how they
-      behave there, or whether `libykcs11` lists a slot's key when the slot holds no certificate
-      ([L91](../reference/lab-register.md#l91), open). Read `ykman piv info` before and after.
-    - The touch timeout, the low-tries warnings and the wrong-PIN behavior were measured on one YubiKey 5C
-      Nano FIPS, firmware 5.4.3, with libykcs11 2.7.2
-      ([the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md)). On
-      that key an untouched request ended after 14.4 seconds, and a touch right after the timeout signed
-      with no PIN. Other tokens, firmware and libykcs11 versions are unknown
+!!! warning "Unmeasured"
+    - We haven't run `port49 hwkey status` and `setup` against a real YubiKey, so we don't know how they
+      behave there. We also don't know whether `libykcs11` lists a slot's key when the slot holds no
+      certificate ([L91](../reference/lab-register.md#l91), open). Read `ykman piv info` before and after.
+    - We measured the touch timeout, the low-tries warnings and the wrong-PIN behavior on one YubiKey 5C
+      Nano FIPS only. Other tokens, firmware and libykcs11 versions are unknown
       ([L60](../reference/lab-register.md#l60), open).
-    - Also unknown under L60:
+    - Also unknown ([L60](../reference/lab-register.md#l60)):
         - whether a `port49 login` to the running agent puts it back on the key after a wrong PIN typed in
           another process
         - whether `port49 token` still mints on the held connection after that
         - what other processes using the token do to the agent
         - whether parallel forks sharing one agent, such as Ansible workers, are asked for one touch or
           several when a device requires `hardware_key_touch`
-    - The agent [batches queued requests](connect.md#many-devices-at-once). A mint whose caller gave up
-      after its batch was sent still happens, and its token goes unused, so the person can revoke it. Run
-      `port49 ssh <device>` once for such a device before a play.
-    - On macOS, `port49` accepts a PKCS#11 module the `admin` group can write, because Homebrew's prefix is
-      group-writable by `admin`. A CI run showed Homebrew's `libykcs11.dylib` is refused without that rule.
-      The hardware claims were measured on Linux. No register entry covers a YubiKey on a Mac, so whether
-      a Homebrew Mac signs in end to end is unknown.
     - How the macOS Secure Enclave key store behaves on a Mac is unknown
       ([L63](../reference/lab-register.md#l63), open). It is experimental and opt-in.
+    - We haven't tested a YubiKey on a Mac. `port49` accepts a PKCS#11 module the `admin` group can write,
+      because Homebrew's prefix is group-writable by `admin`. Without that rule a CI run refused
+      Homebrew's `libykcs11.dylib`. We don't know whether a Homebrew Mac signs in end to end.
+
+The agent [batches queued requests](connect.md#many-devices-at-once). A mint whose caller gave up after its
+batch was sent still happens, and its token goes unused, so the person can revoke it. Before a play that
+touches a device needing `hardware_key_touch`, run `port49 ssh <device>` once.
+
+??? info "How we tested this"
+    The touch timeout, the low-tries warnings and the wrong-PIN behavior were measured on one YubiKey 5C
+    Nano FIPS, firmware 5.4.3, with libykcs11 2.7.2
+    ([the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md)). An
+    untouched request ended after 14.4 seconds, and a touch right after the timeout signed with no PIN.
+    The hardware claims were measured on Linux.

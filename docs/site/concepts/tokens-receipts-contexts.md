@@ -73,15 +73,16 @@ A receipt works as a window that a reused token keeps open:
     used works on that device over any transport until the window closes. Keep both settings short. They
     are in the [port49d configuration reference](../reference/config/port49d.md).
 
-Client libraries differ in how often they authenticate, so one task can use several logins. We haven't
-tested every library or platform. Don't size `receipt_idle_ttl` on a count you haven't measured for your own
-client. ([L15](../reference/lab-register.md#l15) is open.)
+Client libraries differ in how often they authenticate, so one task can use several logins.
 
-??? info "How we tested this"
-    On Arista EOS, pyeapi authenticated once per task: 10 `authorize_session` records for ten tasks
-    ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-arista_eos.md)).
-    On Cisco NX-OS, NAPALM's `nxos` driver made 23 for ten tasks, all in one context
-    ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-cisco_nxos.md)).
+!!! warning "Unmeasured"
+    We haven't tested every library or platform ([L15](../reference/lab-register.md#l15), open). Don't
+    size `receipt_idle_ttl` on a count you haven't measured for your own client. What we did measure:
+
+    - Arista EOS, pyeapi: one authentication per task, 10 `authorize_session` records for ten tasks
+      ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-arista_eos.md)).
+    - Cisco NX-OS, NAPALM's `nxos` driver: 23 for ten tasks, all in one context
+      ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-cisco_nxos.md)).
 
 ## The login context
 
