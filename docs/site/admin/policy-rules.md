@@ -50,7 +50,7 @@ report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no de
 1. Compare the value with the list at the end of the line. It names up to ten, the nearest spellings first.
 2. If the value is misspelled, correct it in the policy.
 3. If it is right, look at the devices in your source of truth. The site may have no devices yet, or the last
-   sync [left out](inventory.md#left-out-devices) or held back a device that has the value. The line goes away when the
+   sync [left out](inventory-left-out.md#left-out-devices) or held back a device that has the value. The line goes away when the
    inventory has the device.
 
 The report does not fail the run. [`port49d check-config`](../reference/commands.md#port49d-check-config) and [`port49-broker check-config`](../reference/commands.md#port49-broker-check-config) print the same line as a

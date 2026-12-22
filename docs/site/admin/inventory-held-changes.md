@@ -100,7 +100,7 @@ Don't delete them from the policy until the change is allowed or undone. If one 
 device any longer. It publishes the new record, and the log names the device.
 
 If another group matches the old values, for example by address range, the devices get that group's key, and their logins
-fail. port49d [refuses that policy](policy.md#changed-keys) if there are more than 3.
+fail. port49d [refuses that policy](policy-key-changes.md#changed-keys) if there are more than 3.
 
 ## What isn't counted
 
@@ -108,7 +108,7 @@ fail. port49d [refuses that policy](policy.md#changed-keys) if there are more th
   move a site without failed logins: list the old key under `accept` in the new key set first
   ([Key rotation](key-rotation-device-keys.md)).
 - An edit of `key_groups:` in the policy. This limit doesn't count it, but [`port49 policy diff`](../reference/commands.md#port49-policy-diff) and port49d
-  [refuse it](policy.md#changed-keys).
+  [refuse it](policy-key-changes.md#changed-keys).
 
 An address counts when a device had IPv4 addresses and keeps none of them, or the same for IPv6. So if someone added wrong
 IPv6 addresses to devices with IPv4, taking them away again is held too, and needs the ID. Two cases don't count, so check

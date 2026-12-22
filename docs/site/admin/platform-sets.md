@@ -135,8 +135,3 @@ device's configuration.
 
     This holds on the two images measured. What these replies do on a Junos release or hardware family the lab didn't run
     is unknown. Test a policy on the device before you rely on it there.
-
-## Moved sections
-
-- <a id="junos-from-1-0-0"></a><a id="move-junos"></a><a id="junos-classes-first"></a><a id="junos-go-back"></a>Moving Junos devices that are in use: [Moving Junos devices](platform-sets-junos.md)
-- <a id="junos-reply-size"></a>A reply over 255 bytes: [A Junos reply over 255 bytes](platform-sets-junos-reply-size.md)

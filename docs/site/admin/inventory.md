@@ -102,31 +102,3 @@ published with `admission: quarantined` and the reason, and the rest of the flee
 Quarantine means port49 can't compute a correct policy for the device. It doesn't mean the device is suspect. The way out
 is the change the cause names: a policy edit, an adapter or platform-set change, or a corrected attribute in the source.
 Don't weaken a ceiling to make the check pass.
-
-## Moved sections
-
-These headings used to be on this page. Links to them still work.
-
-<a id="two-ways-to-supply-it"></a>
-<a id="the-inventory-file"></a>
-<a id="the-inventory-service"></a>
-
-- <a id="who-may-sync"></a>Who may start a sync: [The inventory service](inventory-service.md#who-may-sync)
-- <a id="when-a-sync-fails"></a>When a source fails: [When a sync fails](inventory-sync-problems.md#when-a-sync-fails)
-- <a id="token-permissions"></a>The token's permissions: [Devices from NetBox or Nautobot](inventory-netbox.md#token-permissions)
-- <a id="left-out-devices"></a>Devices port49 can't serve: [Devices port49 leaves out](inventory-left-out.md#left-out-devices)
-- <a id="filter-devices"></a>Keeping PDUs out: [Devices from NetBox or Nautobot](inventory-netbox.md#filter-devices)
-- <a id="duplicates"></a>Two devices with one name or address: [Devices port49 leaves out](inventory-left-out.md#duplicates)
-- <a id="custom-fields"></a>Do I need a custom field: [Settings that need a custom field](inventory-fields.md#custom-fields)
-- <a id="own-field"></a>A field of your own: [Settings that need a custom field](inventory-fields.md#own-field)
-- <a id="tenant"></a>The tenant: [Settings that need a custom field](inventory-fields.md#tenant)
-- <a id="site-above-a-room"></a>The site above a room: [Site, region and room](inventory-site-region.md#site-above-a-room)
-- <a id="region"></a>The region and site group: [Site, region and room](inventory-site-region.md#region)
-- <a id="virtual-machines"></a>Virtual machines: [Virtual machines](inventory-virtual-machines.md#virtual-machines)
-- <a id="synced-transport"></a>TLS for synced devices: [Moving synced devices to TLS](inventory-tls.md#synced-transport)
-- <a id="move-one-device"></a>Move one device: [Moving synced devices to TLS](inventory-tls.md#move-one-device)
-- <a id="transport-field-values"></a>What port49 does with the field: [Moving synced devices to TLS](inventory-tls.md#transport-field-values)
-- <a id="the-removal-bound-max_removed_percent"></a><a id="nobody-can-log-in"></a><a id="a-deliberate-large-removal"></a>The removal limit and large removals: [Large removals](inventory-removals.md)
-- <a id="held-changes"></a>Held changes: [Held changes](inventory-held-changes.md#held-changes)
-- <a id="changed-keys"></a>Changed keys and addresses in port49d: [Held changes](inventory-held-changes.md#changed-keys)
-- <a id="missing-after-lost-state"></a>Devices missing after lost state: [Held changes](inventory-held-changes.md#missing-after-lost-state)

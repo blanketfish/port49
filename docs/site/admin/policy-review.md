@@ -122,7 +122,7 @@ The keys that matter:
 - An entry that stays in the file does no harm. Delete it only once every port49d has the edit.
 - Up to 3 devices pass without an entry. If your `port49d.yaml` sets [`inventory.max_connection_changes`](../reference/config/port49d.md#inventory-max_connection_changes), give the file with `--config`.
 
-You often don't need an entry: [list the old key under `accept`](key-rotation.md#device-keys) of the new key set first. The devices can
+You often don't need an entry: [list the old key under `accept`](key-rotation-device-keys.md#device-keys) of the new key set first. The devices can
 then log in with either key while you change them.
 
 Before you add the first entry, update port49d, port49-broker, port49-inventory and the `port49` in your CI. An older version refuses a policy with

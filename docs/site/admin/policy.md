@@ -137,8 +137,3 @@ what the check covers.
 [`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml`](../reference/commands.md#port49-policy-diff) compares two versions of the
 policy for every subject on every device. It exits 1 on a widening that no test or `acknowledge:` entry accounts for.
 [Reviewing a change](policy-review.md#port49-policy-diff) lists what it catches and how CI runs it.
-
-## An edit that gives many devices another key {#changed-keys}
-
-port49d refuses a policy that gives more than 3 devices another shared key, because their logins would fail until you change
-the devices. [What to do](policy-key-changes.md).

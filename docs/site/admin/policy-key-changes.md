@@ -3,7 +3,7 @@ title: A policy edit that gives many devices another key
 description: What port49d does when a policy edit would give more than three devices another shared key, and how to allow it or undo it.
 ---
 
-# A policy edit that gives many devices another key
+# A policy edit that gives many devices another key {#changed-keys}
 
 Use this page when port49d refuses a policy because it would give more than 3 devices another shared key. Their logins would
 fail until you change the devices. At the end you have either undone the edit or allowed it on purpose.
