@@ -40,8 +40,9 @@ type wantRecord struct {
 }
 
 // lengthKept is the spec's rule: an authentication packet's record leaves the
-// length out (it gives a password's length), except not_tacacs.
-func (w wantRecord) lengthKept() bool { return w.typ != wire.TypeAuthen || w.diag == "not_tacacs" }
+// length out (it gives a password's length), unless it is too large to be
+// TACACS+ and so cannot be a password's.
+func (w wantRecord) lengthKept() bool { return w.typ != wire.TypeAuthen || w.length > wire.MaxBodyLen }
 
 var (
 	longHex       = regexp.MustCompile(`[0-9a-fA-F]{32,}`)
@@ -289,20 +290,78 @@ func TestRecordOfATLSMalformedLengthKeepsTheLength(t *testing.T) {
 		length: 0x7fffffff, transport: "tls"}, trailing)
 }
 
-// The length is left out of an authentication packet's record, except for
-// not_tacacs, and kept on every other packet type.
+// The length is left out of an authentication packet's record unless it is
+// above wire.MaxBodyLen, whatever the diagnosis, and kept on every other type.
 func TestHeaderLengthIsLeftOutOfAuthenticationRecords(t *testing.T) {
 	diags := []keyring.Diagnosis{keyring.DiagNoKnownKey, keyring.DiagMatchesRetired, keyring.DiagUnencrypted,
 		keyring.DiagMalformedAfterValidation, keyring.DiagObfuscatedOverTLS, keyring.DiagUnadmittedSource,
 		keyring.DiagDeviceQuarantined, keyring.DiagAdmissionRefused, keyring.DiagAdmissionWithdrawn,
 		keyring.DiagTransportMismatch, keyring.DiagTLSRefused, keyring.DiagNotTACACS}
 	for _, typ := range []wire.Type{wire.TypeAuthen, wire.TypeAuthor, wire.TypeAcct} {
-		for _, d := range diags {
-			got := headerLength(wire.Header{Type: typ, Length: 17}, d)
-			keep := typ != wire.TypeAuthen || d == keyring.DiagNotTACACS
-			if keep != (got != nil) || (got != nil && *got != 17) {
-				t.Errorf("type %d, %s: length %v, kept %v", typ, d, got, keep)
+		for _, n := range []uint32{0, 26, wire.MaxBodyLen, wire.MaxBodyLen + 1, 0x7fffffff} {
+			for _, d := range diags {
+				got := headerLength(wire.Header{Type: typ, Length: n})
+				keep := typ != wire.TypeAuthen || n > wire.MaxBodyLen
+				if keep != (got != nil) || (got != nil && *got != n) {
+					t.Errorf("type %d, length %d, %s: got %v, kept %v", typ, n, d, got, keep)
+				}
 			}
 		}
+	}
+}
+
+// A real login packet that fails the header checks for another reason (an
+// even seq_no, a bad major version) is not_tacacs too, and its length is a
+// password's length plus a fixed part: it stays out. An oversized one, which
+// no password can explain, keeps it.
+func TestRecordOfANotTACACSLoginHidesItsLength(t *testing.T) {
+	body := loginBody(marker)
+	cases := map[string]struct {
+		h    wire.Header
+		body []byte
+	}{
+		"even_seq_no":    {wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 2, SessionID: 0xabcd1234, Length: uint32(len(body))}, body},
+		"bad_version":    {wire.Header{MajorVersion: 0xd, Type: wire.TypeAuthen, SeqNo: 1, SessionID: 0xabcd1234, Length: uint32(len(body))}, body},
+		"at_the_limit":   {wire.Header{MajorVersion: 0xd, Type: wire.TypeAuthen, SeqNo: 1, SessionID: 0xabcd1234, Length: wire.MaxBodyLen}, body},
+		"past_the_limit": {wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 1, SessionID: 0xabcd1234, Length: wire.MaxBodyLen + 1}, body},
+	}
+	for name, c := range cases {
+		c := c
+		t.Run("plain_"+name, func(t *testing.T) {
+			log := &syncBuffer{}
+			addr, _, _ := startServer(t, log)
+			conn, err := net.Dial("tcp", addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			if _, err := conn.Write(append(c.h.Encode(), c.body...)); err != nil {
+				t.Fatal(err)
+			}
+			if !waitFor(t, func() bool { return log.contains(`"diagnosis":"not_tacacs"`) }) {
+				t.Fatalf("log: %s", log.String())
+			}
+			requireHeaderOnly(t, log, wantRecord{diag: "not_tacacs", typ: wire.TypeAuthen, seq: c.h.SeqNo, sid: c.h.SessionID,
+				length: c.h.Length, keyRef: "prod_key"}, c.body)
+		})
+		t.Run("tls_"+name, func(t *testing.T) {
+			log := &syncBuffer{}
+			f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) { d.Limits = slowBackoff() })
+			cert := f.deviceCert(t, nil, testpki.Leaf{})
+			cl, err := f.dialTLS(t, &cert, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := c.h
+			h.Flags = wire.FlagUnencrypted
+			if _, err := cl.conn.Write(append(h.Encode(), c.body...)); err != nil {
+				t.Fatal(err)
+			}
+			if !waitFor(t, func() bool { return log.contains(`"diagnosis":"not_tacacs"`) }) {
+				t.Fatalf("log: %s", log.String())
+			}
+			requireHeaderOnly(t, log, wantRecord{diag: "not_tacacs", typ: wire.TypeAuthen, seq: h.SeqNo, sid: h.SessionID,
+				length: h.Length, transport: "tls"}, c.body)
+		})
 	}
 }

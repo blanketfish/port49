@@ -161,7 +161,7 @@ A report event is not a decision, so it has no verdict.
 | `unvalidated.type` | integer | The packet type in the header. |
 | `unvalidated.seq_no` | integer | The sequence number in the header. |
 | `unvalidated.session_id` | integer | The session id in the header. |
-| `unvalidated.length` | integer | The body length in the header. Left out on a packet of type 1 (authentication), because the length of a login packet gives away the length of the password. Also left out where port49d read no header, such as a connection refused at accept. Left in on `not_tacacs`, where a length no TACACS+ packet has is the cause, and on authorization and accounting packets. |
+| `unvalidated.length` | integer | The body length in the header. On a packet of type 1 (authentication) it appears only when it is too large to be TACACS+ (above 4096), because the length of a login packet gives away the length of the password. It is always there on authorization and accounting packets. A record with `type: 0` and no `length` means port49d read no header, such as a connection refused at accept. |
 | `unvalidated.transport` | string | `tls` on a record from the TLS listener. |
 | `unvalidated.tls_outcome` | string | On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below. |
 | `unvalidated.detail` | string | More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body. |

@@ -84,11 +84,11 @@ type conn struct {
 
 // headerLength is the header's length for a record, or nil to leave the
 // field out. A login packet's body is a fixed size plus what the person typed,
-// so its length gives the length of a password: it is left out of every
-// authentication packet's record, except not_tacacs, where a length no TACACS+
-// packet has is the reason for the refusal (spec §10).
-func headerLength(h wire.Header, diag keyring.Diagnosis) *uint32 {
-	if h.Type == wire.TypeAuthen && diag != keyring.DiagNotTACACS {
+// so its length gives the length of a password: on an authentication packet it
+// is kept only above wire.MaxBodyLen, which no password explains, whatever the
+// diagnosis (spec §10).
+func headerLength(h wire.Header) *uint32 {
+	if h.Type == wire.TypeAuthen && h.Length <= wire.MaxBodyLen {
 		return nil
 	}
 	n := h.Length
@@ -104,7 +104,7 @@ func headerLength(h wire.Header, diag keyring.Diagnosis) *uint32 {
 func (s *conn) unvalidated(h wire.Header, diag keyring.Diagnosis, version int) {
 	rec := decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Unvalidated: &decision.Unvalidated{
 		Source: s.src.String(), Diagnosis: string(diag), KeyRef: s.dev.KeyRef, Version: version,
-		Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h, diag),
+		Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 		Transport: s.transportName()}}
 	if s.d.TLS != nil {
 		rec.Device = s.deviceBlock()
@@ -120,7 +120,7 @@ func (s *conn) quarantine(h wire.Header) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Reason: decision.DeviceQuarantined,
 		Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagDeviceQuarantined),
-			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h, keyring.DiagDeviceQuarantined),
+			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 			Transport: s.transportName()}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagDeviceQuarantined)).Inc()
 }
@@ -135,7 +135,7 @@ func (s *conn) refusedAdmission(h wire.Header) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated,
 		Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagAdmissionRefused),
-			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h, keyring.DiagAdmissionRefused),
+			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 			Transport: s.transportName()}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagAdmissionRefused)).Inc()
 }
@@ -197,7 +197,7 @@ func (s *conn) admissionWithdrawn(h wire.Header, diag keyring.Diagnosis) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Reason: decision.DeviceUnknown,
 		Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(diag), KeyRef: s.dev.KeyRef,
-			Version: s.version, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h, diag),
+			Version: s.version, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 			Transport: s.transportName()}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(diag)).Inc()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("admission_closed").Inc()

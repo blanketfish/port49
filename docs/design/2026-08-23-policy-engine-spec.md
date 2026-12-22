@@ -5766,12 +5766,13 @@ Two properties fall out of counting attempts per source:
   that a device still uses after its retirement is that case, and every login there would leave
   one. Nothing reads the hash: the source, the session id and the sequence number
   already tell one packet from another.
-- **The record leaves out `length` for an authentication packet, except `not_tacacs`.** The body of a
-  login packet is a fixed number of bytes plus what the person typed, so its length gives a
-  password's length. The field is absent, not 0, so nobody reads "0 bytes". `not_tacacs` keeps it,
-  because a length no TACACS+ packet has is the reason for that refusal. Authorization and
+- **On an authentication packet, the record has `length` only when it is too large to be TACACS+.** The
+  body of a login packet is a fixed number of bytes plus what the person typed, so its length gives a
+  password's length. Whatever the diagnosis, `length` is left out unless it is above `MaxBodyLen`
+  (4096), which no password explains. That includes a `not_tacacs` login packet with an even `seq_no`
+  or a bad major version. The field is absent, not 0, so nobody reads "0 bytes". Authorization and
   accounting packets hold no password and keep it. A record for a connection refused before any header
-  was read has no `length` either.
+  was read has `type` 0 and no `length`.
 
 **A key miss is closed at once, with a reset, and so is a source inside its backoff.** A connection
 whose packet no accepted version validates — a first packet, or one past its version's
