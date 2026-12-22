@@ -232,12 +232,12 @@ func TestALegFailingAloneLeavesTheWatchRunning(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the failed leg was not opened again")
 	}
-	if f := src.from[[2]int{0, 2}]; f != 11 {
-		t.Fatalf("the leg reopened from %d, want 11 (after the delivered 10)", f)
+	if f := src.from[[2]int{0, 2}]; f != 10 {
+		t.Fatalf("the leg reopened from %d, want 10 (the last delivered)", f)
 	}
-	src.send(0, 2, evs(11))
-	if revs, ok, _ := next(out, time.Second); !ok || revs[0] != 11 {
-		t.Fatalf("the reopened leg's change: %v %v", revs, ok)
+	src.send(0, 2, evs(10, 11)) // 10 again, which is dropped, and the next
+	if revs, ok, _ := next(out, time.Second); !ok || len(revs) != 1 || revs[0] != 11 {
+		t.Fatalf("the reopened leg's change: %v %v, want 11 alone", revs, ok)
 	}
 	// Both down at once: the watch ends.
 	r := clientv3.WatchResponse{Canceled: true}
@@ -390,8 +390,12 @@ func TestLegsOnOneMemberAreMovedApartWhenAnotherIsReady(t *testing.T) {
 	src.mu.Lock()
 	from := src.from[[2]int{1, 2}]
 	src.mu.Unlock()
-	if from != 11 {
-		t.Fatalf("the moved leg opened from %d, want 11 (after the delivered 10)", from)
+	if from != 10 {
+		t.Fatalf("the moved leg opened from %d, want 10 (the last delivered: etcd shows no progress past its own revision)", from)
+	}
+	src.send(1, 2, evs(10)) // etcd brings the revision it opened at again
+	if revs, ok, _ := next(out, 300*time.Millisecond); ok {
+		t.Fatalf("revision 10 was delivered twice: %v", revs)
 	}
 	src.send(1, 2, evs(11))
 	if revs, ok, _ := next(out, time.Second); !ok || revs[0] != 11 {
