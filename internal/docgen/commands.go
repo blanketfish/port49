@@ -785,9 +785,10 @@ func CommandsPage(cs []Command) string {
 	fmt.Fprintf(&b, "---\ntitle: Command reference\n"+
 		"description: Every command of port49, port49d, port49-broker and port49-inventory, with its flags and exit codes.\n---\n\n"+
 		"%s\n\n# Command reference\n\n"+
-		"Every command of the four programs, written from their code. A command or flag that is not here does not exist.\n"+
+		"Every command of the four programs, written from their code. A command or flag that is not here does not exist.\n\n"+
 		"A script should read a command's exit code, not its text. The exit codes and JSON output of the client\n"+
-		"commands are in [Client commands](client-commands.md).\n", Header)
+		"commands are in [Client commands](client-commands.md).\n\n"+
+		"The two scripts that come with the Helm chart are in the [Helm chart reference](helm-chart.md#scripts).\n", Header)
 	for _, bn := range binaries() {
 		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n| Command | What it does |\n|---|---|\n", bn.Name, bn.Intro)
 		for _, c := range cs {
@@ -824,12 +825,25 @@ func CommandsPage(cs []Command) string {
 				fmt.Fprintf(&b, "\nExample:\n\n```sh title=\"%s\"\n%s\n```\n", PlacesOf(c.Name)[0].Place.Title, c.Example)
 			}
 			if c.Exit != "" {
-				fmt.Fprintf(&b, "\nExit codes: %s\n", c.Exit)
+				fmt.Fprintf(&b, "\nExit codes:\n\n%s", exitList(c.Exit))
 			}
 			if a := clientCommandsAnchors[c.Name]; a != "" {
 				fmt.Fprintf(&b, "\nMore on its exit codes and output: [Client commands](client-commands.md#%s).\n", a)
 			}
 		}
+	}
+	return b.String()
+}
+
+// exitSplit is where one exit code's meaning ends and the next code begins: a semicolon and a number.
+var exitSplit = regexp.MustCompile(`; (\d+ )`)
+
+// exitList is the exit codes of a command, one on each line.
+func exitList(exit string) string {
+	var b strings.Builder
+	for _, item := range strings.Split(exitSplit.ReplaceAllString(exit, ";\n$1"), ";\n") {
+		code, meaning, _ := strings.Cut(item, " ")
+		fmt.Fprintf(&b, "- `%s`: %s\n", code, meaning)
 	}
 	return b.String()
 }

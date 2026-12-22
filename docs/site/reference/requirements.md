@@ -87,7 +87,9 @@ must differ by far less than that.
       seconds behind mints tokens that are dead on arrival, and every login with one fails
       `token_not_found`, the same as a typo. Nothing else points at the clock.
     - **A broker ahead.** Each token lasts longer by the skew, until its lease reclaims it: at most
-      `lease_grace` (5 minutes) plus two minutes past `token_ttl`. port49d logs `clock: a token was
+      `lease_grace` (5 minutes) plus two minutes past `token_ttl`.
+
+      port49d logs `clock: a token was
       minted ... ahead of this host's clock`, counts it in `port49_token_minted_ahead_total` and raises
       the `port49_token_clock_skew` ticket. Skew never admits a token minted for another device or one
       already spent. It widens an unspent token's window only up to that bound.

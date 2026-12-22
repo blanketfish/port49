@@ -7,16 +7,11 @@ description: "Every key of the client's config.yaml, which gives port49 login it
 
 # Client configuration reference
 
-`config.yaml` is the operator's own file, `~/.port49/config.yaml` (or the file `PORT49_CONFIG` names, or
-`--config`), laid over the system-wide `/etc/port49/config.yaml` that the install may ship. Every key is
-optional, and `port49 login` takes each key its flags leave out from here. A key in your file replaces the
-same key in the system file.
+`config.yaml` is the operator's own file, `~/.port49/config.yaml` (or the file `PORT49_CONFIG` names, or `--config`), laid over the system-wide `/etc/port49/config.yaml` that the install may ship. Every key is optional, and `port49 login` takes each key its flags leave out from here. A key in your file replaces the same key in the system file.
 
-Whoever can write these files chooses which broker you trust, so a file, or a directory holding one, that
-anyone else can write is refused and never read. An unknown key or a second YAML document is refused.
+Whoever can write these files chooses which broker you trust, so a file, or a directory holding one, that anyone else can write is refused and never read. An unknown key or a second YAML document is refused.
 
-A relative path is resolved from the file's own directory, and `~/` is your home directory (`~user` is not
-expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclave:`) is used as written.
+A relative path is resolved from the file's own directory, and `~/` is your home directory (`~user` is not expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclave:`) is used as written.
 
 ## Top-level keys
 
@@ -35,4 +30,4 @@ expanded). A key reference (a value starting `pkcs11:`, `tpm:` or `secure-enclav
 | <a id="touch_key"></a>`touch_key` | string | A second key on the hardware token that holds your login key (`key`, or `issued_key` with `oidc` or `directory`), as a `pkcs11:` key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch. |
 | <a id="issued_key_store"></a>`issued_key_store` | string | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |
 | <a id="issued_key"></a>`issued_key` | string | The key on your hardware token that the broker issues a certificate for, as a `pkcs11:` key reference. Required with `issued_key_store: pkcs11`. With `auto` it is used only if `touch_key` is set too. The other stores ignore it. port49 does not make the key. |
-| <a id="module-path"></a>`module-path` | part of a key reference | Part of a `pkcs11:` key reference, written after a `?`, as in `pkcs11:token=NAME;id=%10?module-path=/usr/lib/libykcs11.so`: the absolute path of the PKCS#11 module (the library file) that talks to your security key. A reference without it is refused. port49 also refuses a module that another user could replace: the file, any link to it and each folder above it must belong to you or root and not be writable by others (on macOS, the `admin` group may write). `port49 hwkey setup` finds the module and writes the reference for you. |
+| <a id="module-path"></a>`module-path` | part of a key reference | Part of a `pkcs11:` key reference, written after a `?`, as in `pkcs11:token=NAME;id=%10?module-path=/usr/lib/libykcs11.so`: the absolute path of the PKCS#11 module (the library file) that talks to your security key.<br><br>A reference without it is refused. port49 also refuses a module that another user could replace: the file, any link to it and each folder above it must belong to you or root and not be writable by others (on macOS, the `admin` group may write). `port49 hwkey setup` finds the module and writes the reference for you. |

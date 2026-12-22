@@ -86,8 +86,10 @@ func TestAlertsPageCarriesTheReadmesGuidance(t *testing.T) {
 	text := string(readme)
 	pre := text[strings.Index(text, "## The rules")+len("## The rules") : strings.Index(text, "\n| Statement")]
 	notes := text[strings.Index(text, "## Notes"):]
+	// A long paragraph is cut after a sentence on the page, so compare the words and not the line breaks.
+	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	for _, want := range []string{pre, notes} {
-		if want = strings.TrimSpace(want); !strings.Contains(page, want) {
+		if want = flat(want); !strings.Contains(flat(page), want) {
 			t.Errorf("the page lacks the README text %.60q...", want)
 		}
 	}

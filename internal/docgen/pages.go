@@ -119,7 +119,7 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n", jsonString(s.Title),
-		jsonString(oneLine(desc[descDescription])), Header, s.Title, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, s.Title, proseBlocks(strings.TrimSpace(desc[descIntro])))
 
 	var order []string
 	groups := map[string][]Key{}
@@ -267,6 +267,12 @@ func Pages(root string) (map[string]string, error) {
 	if out[LinksPath], err = LinksJSON(cs); err != nil {
 		return nil, err
 	}
+	// A paragraph over sixty words is cut after a sentence on every page of the reference but the lab register.
+	for path, text := range out {
+		if strings.HasPrefix(path, "docs/site/reference/") && path != LabRegisterPage {
+			out[path] = proseBlocks(text)
+		}
+	}
 	return out, nil
 }
 
@@ -278,4 +284,4 @@ func jsonString(s string) string {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // cell is s as one table cell: one line, with the pipe escaped.
-func cell(s string) string { return strings.ReplaceAll(oneLine(s), "|", `\|`) }
+func cell(s string) string { return cellText(s) }

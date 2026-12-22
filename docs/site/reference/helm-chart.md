@@ -9,7 +9,9 @@ description: "Every value of the port49 Helm chart, with its default and what it
 
 This page lists everything you can set when you install port49 with Helm: the two scripts that come with the chart, and every value with its default and what it does. Use it to look up one value. The steps to install are in [Install with Helm](../operate/helm/install.md).
 
-Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it. Every Secret is one you create and name here: no secret is a value in this file, and none is in a container's environment.
+Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it.
+
+Every Secret is one you create and name here: no secret is a value in this file, and none is in a container's environment.
 
 ## Scripts
 
@@ -32,9 +34,13 @@ copy-issuer.sh NAMESPACE RELEASE --from ORDINAL [--to ORDINAL]...
 | `--from ORDINAL` | The broker whose CA is the one to keep, by its number: `0` is `<release>-broker-0`. If no broker has a CA yet, the script makes it here with `port49-broker init-issuer`. |
 | `--to ORDINAL` | A broker that gets the CA. Repeat it for more than one. Without it, every other broker gets it. |
 
-Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping. Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.
+Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping.
 
-It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256). It copies a file only where the name is free. Never run `port49-broker init-issuer` again by hand, and not `port49-broker forget-issuer`.
+Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.
+
+It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256).
+
+It copies a file only where the name is free. Never run `port49-broker init-issuer` again by hand, and not `port49-broker forget-issuer`.
 
 Example:
 
@@ -58,7 +64,11 @@ revoke-offline.sh NAMESPACE RELEASE -- REVOKE_FLAGS
 | `RELEASE` | The Helm release name. |
 | `REVOKE_FLAGS` | Everything after `--` goes to [`port49-broker revoke`](commands.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty. |
 
-It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config, and scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself. Use it only when no admin can reach the API: otherwise run [`port49 revoke`](commands.md#port49-revoke).
+It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.
+
+It scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself.
+
+Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands.md#port49-revoke).
 
 Example:
 

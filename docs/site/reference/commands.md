@@ -8,8 +8,10 @@ description: Every command of port49, port49d, port49-broker and port49-inventor
 # Command reference
 
 Every command of the four programs, written from their code. A command or flag that is not here does not exist.
-A script should read a command's exit code, not its text. The exit codes and JSON output of the client
-commands are in [Client commands](client-commands.md).
+
+A script should read a command's exit code, not its text. The exit codes and JSON output of the client commands are in [Client commands](client-commands.md).
+
+The two scripts that come with the Helm chart are in the [Helm chart reference](helm-chart.md#scripts).
 
 ## port49
 
@@ -110,7 +112,11 @@ Example:
 port49 login --oidc
 ```
 
-Exit codes: 0 signed in, or the running agent's session was refreshed; 1 not signed in; 2 the flags or the config file are wrong.
+Exit codes:
+
+- `0`: signed in, or the running agent's session was refreshed
+- `1`: not signed in
+- `2`: the flags or the config file are wrong.
 
 More on its exit codes and output: [Client commands](client-commands.md#exit-codes).
 
@@ -138,7 +144,11 @@ Example:
 port49 token --ttl 2m leaf1
 ```
 
-Exit codes: 0 the token was printed; 1 there is no token; 2 the flags are wrong.
+Exit codes:
+
+- `0`: the token was printed
+- `1`: there is no token
+- `2`: the flags are wrong.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-token-json).
 
@@ -209,7 +219,12 @@ Example:
 port49 ssh leaf1 -- show version
 ```
 
-Exit codes: ssh's own status; 255 the connection failed; 1 port49 stopped before it ran ssh; 2 the flags or the device name are wrong.
+Exit codes:
+
+- `ssh's`: own status
+- `255`: the connection failed
+- `1`: port49 stopped before it ran ssh
+- `2`: the flags or the device name are wrong.
 
 More on its exit codes and output: [Client commands](client-commands.md#exit-codes).
 
@@ -253,7 +268,13 @@ port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pe
   --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2
 ```
 
-Exit codes: 0 every device has a token; 1 some have one and some don't; 2 the flags or a file they name are wrong; 75 the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be; 77 no device has a token, and running it again won't help.
+Exit codes:
+
+- `0`: every device has a token
+- `1`: some have one and some don't
+- `2`: the flags or a file they name are wrong
+- `75`: the broker did not answer in time, or the output could not be written, so try again; tokens it already got are still written if they can be
+- `77`: no device has a token, and running it again won't help.
 
 ### port49 workload identity {#port49-workload-identity}
 
@@ -315,7 +336,11 @@ port49 explain --policy policy.yaml --inventory inventory.yaml \
   --principal user:alice@example.com --device leaf1 --command "show version"
 ```
 
-Exit codes: 0 there is an answer, whether it is permit or deny; 1 there is none; 2 the flags are wrong.
+Exit codes:
+
+- `0`: there is an answer, whether it is permit or deny
+- `1`: there is none
+- `2`: the flags are wrong.
 
 ### port49 policy test {#port49-policy-test}
 
@@ -341,7 +366,11 @@ Example:
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-Exit codes: 0 no problem; 1 a problem, or the policy does not load; 2 the flags are wrong.
+Exit codes:
+
+- `0`: no problem
+- `1`: a problem, or the policy does not load
+- `2`: the flags are wrong.
 
 ### port49 policy replay {#port49-policy-replay}
 
@@ -369,7 +398,11 @@ Example:
 port49 policy replay decisions.jsonl
 ```
 
-Exit codes: 0 every record agrees; 1 one does not, or the log can't be read; 2 the flags are wrong.
+Exit codes:
+
+- `0`: every record agrees
+- `1`: one does not, or the log can't be read
+- `2`: the flags are wrong.
 
 ### port49 policy diff {#port49-policy-diff}
 
@@ -398,7 +431,11 @@ Example:
 port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
 ```
 
-Exit codes: 0 nothing needs a test or a fix; 1 something does, or a file does not load; 2 the flags are wrong.
+Exit codes:
+
+- `0`: nothing needs a test or a fix
+- `1`: something does, or a file does not load
+- `2`: the flags are wrong.
 
 ### port49 inventory diff {#port49-inventory-diff}
 
@@ -468,7 +505,12 @@ port49 inventory sync --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.
+Exit codes:
+
+- `0`: the service published a new inventory, or found nothing changed
+- `1`: it did neither, or did not answer, or a dry run shows changes it would hold back
+- `2`: the flags are wrong
+- `3`: as 0, but without an answer from every source.
 
 ### port49 inventory export {#port49-inventory-export}
 
@@ -676,7 +718,11 @@ port49 devices check-config --policy policy.yaml --inventory inventory.yaml \
   --device leaf1 leaf1.conf
 ```
 
-Exit codes: 0 no problem found; 1 a problem, or a file can't be read; 2 the flags are wrong, or port49 has no checks for the platform.
+Exit codes:
+
+- `0`: no problem found
+- `1`: a problem, or a file can't be read
+- `2`: the flags are wrong, or port49 has no checks for the platform.
 
 ### port49 devices capabilities {#port49-devices-capabilities}
 
@@ -703,7 +749,11 @@ port49 devices capabilities --policy policy.yaml --inventory inventory.yaml \
   --since 168h decisions.jsonl
 ```
 
-Exit codes: 0 no contradiction; 1 a contradiction or a possible one, or a file can't be read; 2 the flags are wrong.
+Exit codes:
+
+- `0`: no contradiction
+- `1`: a contradiction or a possible one, or a file can't be read
+- `2`: the flags are wrong.
 
 ### port49 keys status {#port49-keys-status}
 
@@ -779,7 +829,11 @@ Example:
 port49 hwkey setup
 ```
 
-Exit codes: 0 ready, and your config file names the keys; 1 something is left for you to do; 2 an error.
+Exit codes:
+
+- `0`: ready, and your config file names the keys
+- `1`: something is left for you to do
+- `2`: an error.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
 
@@ -808,7 +862,11 @@ Example:
 port49 hwkey status
 ```
 
-Exit codes: 0 ready; 1 something is left for you to do; 2 an error.
+Exit codes:
+
+- `0`: ready
+- `1`: something is left for you to do
+- `2`: an error.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-hwkey).
 
@@ -858,7 +916,12 @@ port49 revoke --principal user:alice@example.com
 port49 revoke --lift --principal user:alice@example.com
 ```
 
-Exit codes: 0 done; 1 refused, or it is not known whether it ran; 2 the flags are wrong; 3 the revocation holds but a step failed, so run it again.
+Exit codes:
+
+- `0`: done
+- `1`: refused, or it is not known whether it ran
+- `2`: the flags are wrong
+- `3`: the revocation holds but a step failed, so run it again.
 
 More on its exit codes and output: [Client commands](client-commands.md#port49-revoke).
 
@@ -1013,7 +1076,11 @@ Example:
 sudo -u port49d port49d check-config
 ```
 
-Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a start would work, though there may be warnings
+- `1`: a start would fail, or you ran this as root without --as-root
+- `2`: the flags are wrong.
 
 ### port49d export-enrollments {#port49d-export-enrollments}
 
@@ -1038,7 +1105,11 @@ Example:
 sudo -u port49d port49d export-enrollments > enrollments.sealed
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong, or the output is a terminal.
 
 ### port49d healthcheck {#port49d-healthcheck}
 
@@ -1061,7 +1132,10 @@ Example:
 port49d healthcheck --ready
 ```
 
-Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+Exit codes:
+
+- `0`: the check passed
+- `1`: it failed, or the flags are wrong.
 
 ### port49d init-enrollments {#port49d-init-enrollments}
 
@@ -1085,7 +1159,11 @@ Example:
 sudo -u port49d port49d init-enrollments
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49d init-issuer {#port49d-init-issuer}
 
@@ -1111,7 +1189,11 @@ Example:
 sudo -u port49d port49d init-issuer
 ```
 
-Exit codes: 0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done, or it was there already
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49d init-revocations {#port49d-init-revocations}
 
@@ -1137,7 +1219,11 @@ Example:
 sudo -u port49d port49d init-revocations
 ```
 
-Exit codes: 0 the file was created, or was there already; 1 it was not; 2 the flags are wrong.
+Exit codes:
+
+- `0`: the file was created, or was there already
+- `1`: it was not
+- `2`: the flags are wrong.
 
 ### port49d key {#port49d-key}
 
@@ -1181,7 +1267,11 @@ Example:
 sudo port49d key sealing
 ```
 
-Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
 
 ### port49d key device {#port49d-key-device}
 
@@ -1209,7 +1299,11 @@ Example:
 sudo port49d key device leafs-v1
 ```
 
-Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
 
 ### port49d key inventory {#port49d-key-inventory}
 
@@ -1235,7 +1329,11 @@ Example:
 sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
 ```
 
-Exit codes: 0 done; 1 nothing was made, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
 
 ### port49d keys-diagnose {#port49d-keys-diagnose}
 
@@ -1261,7 +1359,11 @@ Example:
 sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
 ```
 
-Exit codes: 0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a key matches
+- `1`: none does, or the capture has no packet from the device
+- `2`: the flags are wrong.
 
 ### port49d revoke {#port49d-revoke}
 
@@ -1294,7 +1396,11 @@ Example:
 sudo -u port49d port49d revoke --offline --principal user:alice@example.com
 ```
 
-Exit codes: 0 done; 1 refused, or only partly done; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, or only partly done
+- `2`: the flags are wrong.
 
 ### port49d rotate-issuer {#port49d-rotate-issuer}
 
@@ -1324,7 +1430,11 @@ Example:
 sudo -u port49d port49d rotate-issuer
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49d store-roles {#port49d-store-roles}
 
@@ -1371,7 +1481,12 @@ Example:
 port49d store-status
 ```
 
-Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.
+Exit codes:
+
+- `0`: every store answers
+- `3`: a store does not answer, or is not open yet
+- `1`: port49d did not answer, or is busy with another store-status
+- `2`: the flags are wrong.
 
 ## port49-broker
 
@@ -1438,7 +1553,11 @@ Example:
 sudo -u port49-broker port49-broker check-config
 ```
 
-Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a start would work, though there may be warnings
+- `1`: a start would fail, or you ran this as root without --as-root
+- `2`: the flags are wrong.
 
 ### port49-broker export-enrollments {#port49-broker-export-enrollments}
 
@@ -1463,7 +1582,11 @@ Example:
 sudo -u port49-broker port49-broker export-enrollments > enrollments.sealed
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong, or the output is a terminal.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong, or the output is a terminal.
 
 ### port49-broker forget-issuer {#port49-broker-forget-issuer}
 
@@ -1490,7 +1613,11 @@ Example:
 sudo -u port49-broker port49-broker forget-issuer --current sha256:FINGERPRINT
 ```
 
-Exit codes: 0 done, or there was no record; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done, or there was no record
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker healthcheck {#port49-broker-healthcheck}
 
@@ -1513,7 +1640,10 @@ Example:
 port49-broker healthcheck --ready
 ```
 
-Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+Exit codes:
+
+- `0`: the check passed
+- `1`: it failed, or the flags are wrong.
 
 ### port49-broker init-enrollments {#port49-broker-init-enrollments}
 
@@ -1537,7 +1667,11 @@ Example:
 sudo -u port49-broker port49-broker init-enrollments
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker init-issuer {#port49-broker-init-issuer}
 
@@ -1563,7 +1697,11 @@ Example:
 sudo -u port49-broker port49-broker init-issuer
 ```
 
-Exit codes: 0 done, or it was there already; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done, or it was there already
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker revoke {#port49-broker-revoke}
 
@@ -1598,7 +1736,11 @@ Example:
 sudo -u port49-broker port49-broker revoke --offline --principal user:alice@example.com
 ```
 
-Exit codes: 0 done; 1 refused, or only partly done; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, or only partly done
+- `2`: the flags are wrong.
 
 ### port49-broker rotate-issuer {#port49-broker-rotate-issuer}
 
@@ -1628,7 +1770,11 @@ Example:
 sudo -u port49-broker port49-broker rotate-issuer
 ```
 
-Exit codes: 0 done; 1 refused, and it says why; 2 the flags are wrong.
+Exit codes:
+
+- `0`: done
+- `1`: refused, and it says why
+- `2`: the flags are wrong.
 
 ### port49-broker store-status {#port49-broker-store-status}
 
@@ -1652,7 +1798,12 @@ Example:
 port49-broker store-status
 ```
 
-Exit codes: 0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.
+Exit codes:
+
+- `0`: every store answers
+- `3`: a store does not answer, or is not open yet
+- `1`: the broker did not answer, or is busy with another store-status
+- `2`: the flags are wrong.
 
 ## port49-inventory
 
@@ -1715,7 +1866,11 @@ Example:
 sudo -u port49-inventory port49-inventory check-config
 ```
 
-Exit codes: 0 a start would work, though there may be warnings; 1 a start would fail, or you ran this as root without --as-root; 2 the flags are wrong.
+Exit codes:
+
+- `0`: a start would work, though there may be warnings
+- `1`: a start would fail, or you ran this as root without --as-root
+- `2`: the flags are wrong.
 
 ### port49-inventory healthcheck {#port49-inventory-healthcheck}
 
@@ -1738,7 +1893,10 @@ Example:
 port49-inventory healthcheck --ready
 ```
 
-Exit codes: 0 the check passed; 1 it failed, or the flags are wrong.
+Exit codes:
+
+- `0`: the check passed
+- `1`: it failed, or the flags are wrong.
 
 ### port49-inventory sync {#port49-inventory-sync}
 
@@ -1771,4 +1929,9 @@ Example:
 port49-inventory sync --dry-run
 ```
 
-Exit codes: 0 the service published a new inventory, or found nothing changed; 1 it did neither, or did not answer, or a dry run shows changes it would hold back; 2 the flags are wrong; 3 as 0, but without an answer from every source.
+Exit codes:
+
+- `0`: the service published a new inventory, or found nothing changed
+- `1`: it did neither, or did not answer, or a dry run shows changes it would hold back
+- `2`: the flags are wrong
+- `3`: as 0, but without an answer from every source.

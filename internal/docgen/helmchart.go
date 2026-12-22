@@ -120,8 +120,10 @@ var chartScripts = []chartScript{
 			{"--to ORDINAL", "A broker that gets the CA. Repeat it for more than one. Without it, every other broker gets it."},
 		},
 		Notes: []string{
-			"Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping. Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.",
-			"It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256). It copies a file only where the name is free. Never run `port49-broker init-issuer` again by hand, and not `port49-broker forget-issuer`.",
+			"Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping.",
+			"Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.",
+			"It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256).",
+			"It copies a file only where the name is free. Never run `port49-broker init-issuer` again by hand, and not `port49-broker forget-issuer`.",
 		},
 		Example: "deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0"},
 	{Name: "revoke-offline.sh",
@@ -133,7 +135,9 @@ var chartScripts = []chartScript{
 			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty."},
 		},
 		Notes: []string{
-			"It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config, and scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself. Use it only when no admin can reach the API: otherwise run [`port49 revoke`](commands.md#port49-revoke).",
+			"It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.",
+			"It scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself.",
+			"Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands.md#port49-revoke).",
 		},
 		Example: "deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com"},
 }
@@ -187,7 +191,7 @@ func HelmChartPage(valuesYAML, schemaJSON []byte, desc map[string]string) (strin
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Helm chart reference\ndescription: %s\n---\n\n%s\n\n# Helm chart reference\n\n%s\n",
-		jsonString(oneLine(desc[descDescription])), Header, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
 
 	b.WriteString("\n## Scripts\n\nTwo scripts come with the chart, in `deploy/helm/port49/scripts/` of the port49 repository.\n")
 	for _, s := range chartScripts {
