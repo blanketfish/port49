@@ -5,6 +5,9 @@ description: Which health check to use for port49d and the broker in each deploy
 
 # Health checks
 
+This page says which health check to point a supervisor or load balancer at. Pick the right one, or an etcd
+outage can put port49d in a restart loop.
+
 Use `/healthz` for anything that restarts a container. Use `/readyz` only to route traffic or to
 display status. A supervisor that restarts on `/readyz` restarts port49d in a loop whenever etcd is down.
 
@@ -24,7 +27,7 @@ Without the subcommand, `curl <host>:9049/readyz` asks port49d and `curl <host>:
 broker. A 200 with the line `serving` means the process is up. Anything else is a 503 with a line that
 says why: `starting`, `waiting for the store` or `draining`. When etcd answers reads and takes no writes,
 the line says which of four causes it is and what to do
-([Stores](../operate/stores.md#etcd-takes-no-writes)).
+([When etcd takes no writes](../operate/store-outages.md#etcd-takes-no-writes)).
 
 port49-inventory listens on 9051. Its `/readyz` is 200 once it has an inventory to serve and 503 before that, with no line.
 

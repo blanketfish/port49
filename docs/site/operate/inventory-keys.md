@@ -6,7 +6,7 @@ description: What to do if port49-inventory's signing key or certificate is lost
 # A lost or leaked inventory key
 
 port49-inventory has two private keys: the **signing key** (`signing.key`), and the **certificate's key** (`server-key.pem`, `port49-inventory-key.pem`
-or `tls.key`). Logins go on with the devices that port49d and the broker have, so you have time to do the steps in order.
+or `tls.key`). Logins go on with the devices that port49d and the broker have, so you have time to do the steps in order. Find your case in the table, and follow its link.
 
 | What happened | Do this |
 |---|---|
