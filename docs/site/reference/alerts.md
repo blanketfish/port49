@@ -790,13 +790,25 @@ port49_store_health_failures >= 5
 
 **Severity:** page. **For:** 30s.
 
-etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write: give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
+etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
 
 ```promql
 port49_store_writable == 0
 ```
 
 **Why this threshold:** port49d asks every 10 seconds, so one question that got no answer in time reads 0 for 10 seconds, and 30s skips that with a scrape interval of 15 seconds or less. A full etcd closes the listeners at the first refused question, so do not wait longer. The page stays until the listeners open again.
+
+### port49_store_grants_missing {#port49_store_grants_missing}
+
+**Severity:** ticket. **For:** 5m.
+
+port49d's etcd role is refused a read that only some logins and commands need. port49d keeps its listeners open. A login repeated with the same token gets ERROR, which fails every login after the first of a job on a certificate, and commands fail in sessions whose policy port49d has not loaded yet. port49d will not start again until this is fixed. port49d's stderr names the etcdctl command; `port49d store-roles` prints every grant.
+
+```promql
+port49_store_grants_missing > 0
+```
+
+**Why this threshold:** A ticket, not a page: logins still work and port49d keeps its listeners open. Five minutes lets someone finish editing the role. Fix it before port49d next restarts, because it will not start with a grant missing. If your automation logs in with certificate-based tokens, treat it as urgent: each such job fails every login after its first.
 
 ### port49_store_health_check_failing {#port49_store_health_check_failing}
 

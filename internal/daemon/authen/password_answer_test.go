@@ -343,7 +343,7 @@ func TestWhatADeviceHearsForAPasswordOnEtcd(t *testing.T) {
 	// while no token login can be completed either. That lasts until port49d's
 	// write probe has seen it, about 10 s: the probe is refused for space, and
 	// port49d then closes its listeners (spec §13, decision 35; issue #227).
-	if err := st.ProbeWrites(ctx); !errors.Is(err, etcd.ErrNoSpace) {
+	if err := st.ProbeWrites(ctx, etcd.ScopeShared); !errors.Is(err, etcd.ErrNoSpace) {
 		t.Fatalf("the write probe on a full etcd: %v, want ErrNoSpace", err)
 	}
 	t.Run("out of space", func(t *testing.T) { answers(t, st, time.Minute, wire.AuthenStatusFail) })
@@ -356,7 +356,7 @@ func TestWhatADeviceHearsForAPasswordOnEtcd(t *testing.T) {
 		Action: pb.AlarmRequest_ACTIVATE, MemberID: members.Members[0].ID, Alarm: pb.AlarmType_CORRUPT}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.ProbeWrites(ctx); !errors.Is(err, etcd.ErrCorrupt) {
+	if err := st.ProbeWrites(ctx, etcd.ScopeShared); !errors.Is(err, etcd.ErrCorrupt) {
 		t.Fatalf("the write probe under the CORRUPT alarm: %v, want ErrCorrupt", err)
 	}
 	t.Run("corrupt", func(t *testing.T) { answers(t, st, time.Minute, wire.AuthenStatusFail) })
@@ -403,7 +403,7 @@ func TestAPasswordUnderARoleThatMayNotWriteIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := open("reader")
-	if err := st.ProbeWrites(context.Background()); !errors.Is(err, etcd.ErrRefused) {
+	if err := st.ProbeWrites(context.Background(), etcd.ScopeShared); !errors.Is(err, etcd.ErrRefused) {
 		t.Fatalf("the write probe under a role that may not write: %v, want ErrRefused", err)
 	}
 	for kind := range kinds {

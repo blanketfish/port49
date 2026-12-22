@@ -159,7 +159,7 @@ func TestAStartUnderARoleThatMayNotWriteIsRefused(t *testing.T) {
 			}
 			want := "etcdctl role grant-permission port49_daemon readwrite --prefix=true /port49/v1/c/ "
 			if roles == config.RolesUnenforced {
-				want = "its role may not write there, so token logins fail. Give its role the grants 'port49d store-roles' prints."
+				want = "role in etcd may not read or write a key that every token login needs, so token logins fail. Give its role the grants 'port49d store-roles' prints."
 			}
 			if !strings.Contains(err.Error(), want) {
 				t.Fatalf("the start ended with %q, without %q", err, want)

@@ -87,7 +87,7 @@ func TestAnAcceptedWriteProbeWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 20; i++ {
-		if err := d.ProbeWrites(ctx); err != nil {
+		if err := d.ProbeWrites(ctx, ScopeShared); err != nil {
 			t.Fatalf("probe %d on a healthy store: %v", i, err)
 		}
 	}
@@ -107,24 +107,24 @@ func TestTheWriteProbeSeesAFullEtcd(t *testing.T) {
 	const prefix = "/port49/"
 	srv := provisionedSmall(t, prefix)
 	d, ctx := openAs(t, srv, "port49-daemon", prefix), context.Background()
-	if err := d.ProbeWrites(ctx); err != nil {
+	if err := d.ProbeWrites(ctx, ScopeShared); err != nil {
 		t.Fatalf("before etcd is full: %v", err)
 	}
 	fillToQuota(t, srv)
 	if err := d.PingToken(ctx); err != nil {
 		t.Fatalf("a full etcd did not answer a read: %v", err)
 	}
-	err := d.ProbeWrites(ctx)
+	err := d.ProbeWrites(ctx, ScopeShared)
 	if !errors.Is(err, ErrNoSpace) || !errors.Is(err, store.ErrUnavailable) {
 		t.Fatalf("the probe on a full etcd: %v, want ErrNoSpace with store.ErrUnavailable", err)
 	}
 	disarm(t, srv)
-	if err := d.ProbeWrites(ctx); !errors.Is(err, ErrNoSpace) {
+	if err := d.ProbeWrites(ctx, ScopeShared); !errors.Is(err, ErrNoSpace) {
 		t.Fatalf("the probe after a disarm that made no room: %v, want ErrNoSpace", err)
 	}
 	makeRoom(t, srv)
 	disarm(t, srv)
-	if err := d.ProbeWrites(ctx); err != nil {
+	if err := d.ProbeWrites(ctx, ScopeShared); err != nil {
 		t.Fatalf("the probe after room was made and the alarm disarmed: %v", err)
 	}
 }
@@ -144,7 +144,7 @@ func TestTheWriteProbeSeesCorruption(t *testing.T) {
 		Action: pb.AlarmRequest_ACTIVATE, MemberID: st.Header.MemberId, Alarm: pb.AlarmType_CORRUPT}); err != nil {
 		t.Fatalf("raising the CORRUPT alarm: %v", err)
 	}
-	err = d.ProbeWrites(ctx)
+	err = d.ProbeWrites(ctx, ScopeShared)
 	if !errors.Is(err, ErrCorrupt) || !errors.Is(err, store.ErrUnavailable) || errors.Is(err, ErrNoSpace) {
 		t.Fatalf("the probe under the CORRUPT alarm: %v, want ErrCorrupt with store.ErrUnavailable", err)
 	}
@@ -164,7 +164,7 @@ func TestTheWriteProbeSeesOneFamilyWithoutWrite(t *testing.T) {
 		n++
 		revoke(t, srv, g)
 		regrant(t, srv, g, false)
-		err := d.ProbeWrites(ctx)
+		err := d.ProbeWrites(ctx, ScopeShared)
 		revoke(t, srv, g)
 		regrant(t, srv, g, true)
 		if !errors.Is(err, ErrRefused) {
@@ -174,7 +174,7 @@ func TestTheWriteProbeSeesOneFamilyWithoutWrite(t *testing.T) {
 	if n != 9 {
 		t.Fatalf("the daemon's role writes %d families, and the spec says the probe covers nine", n)
 	}
-	if err := d.ProbeWrites(ctx); err != nil {
+	if err := d.ProbeWrites(ctx, ScopeShared); err != nil {
 		t.Fatalf("after every grant was restored: %v", err)
 	}
 }
@@ -208,7 +208,7 @@ func TestARefusedWriteOfALoginIsTold(t *testing.T) {
 		ExpiresAt: t0.Add(time.Minute), IndexPrincipal: "user:alice", IndexTTL: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.ProbeWrites(ctx); err != nil {
+	if err := d.ProbeWrites(ctx, ScopeShared); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.tok.Put(ctx, d.k.family(famToken)+"big", strings.Repeat("z", 3<<20)); !errors.Is(unavailable(err), ErrTooLarge) {
@@ -221,7 +221,7 @@ func TestARefusedWriteOfALoginIsTold(t *testing.T) {
 	if _, err := d.Candidates(ctx, k); err != nil {
 		t.Fatalf("reading the token on a full etcd: %v", err)
 	}
-	if err := d.ProbeWrites(ctx); !errors.Is(err, ErrNoSpace) {
+	if err := d.ProbeWrites(ctx, ScopeShared); !errors.Is(err, ErrNoSpace) {
 		t.Fatalf("the probe: %v", err)
 	}
 	if got := c.take(); len(got) != 0 {
@@ -308,7 +308,7 @@ func TestTheWriteProbeIsSentAgainWhenItsFirstCopyHangs(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	start := time.Now()
-	if err := d.ProbeWrites(ctx); err != nil {
+	if err := d.ProbeWrites(ctx, ScopeShared); err != nil {
 		t.Fatalf("the probe whose first copy hangs: %v after %v and %d copies, want a second copy's answer", err,
 			time.Since(start).Round(time.Millisecond), f.sends)
 	}

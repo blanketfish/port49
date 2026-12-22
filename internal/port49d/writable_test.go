@@ -61,8 +61,10 @@ type watched struct {
 	s     *probeScript
 	ticks chan time.Time
 	gone  chan error
-	out   *syncBuffer
-	stop  context.CancelFunc
+	// handled says that the watch has handled an answer in full: counted, named and said.
+	handled chan struct{}
+	out     *syncBuffer
+	stop    context.CancelFunc
 }
 
 func watchWrites(t *testing.T, steps ...error) *watched {
@@ -77,7 +79,9 @@ func watchWrites(t *testing.T, steps ...error) *watched {
 	w.now = func() time.Time { return time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC) }
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	x := &watched{t: t, w: w, s: s, ticks: ticks, gone: make(chan error, 1), out: out, stop: cancel}
+	x := &watched{t: t, w: w, s: s, ticks: ticks, gone: make(chan error, 1), out: out, stop: cancel,
+		handled: make(chan struct{}, 1000)}
+	w.handled = func() { x.handled <- struct{}{} }
 	go w.watch(ctx, func(e error) { x.gone <- e })
 	return x
 }
@@ -106,6 +110,11 @@ func (x *watched) answered() {
 	case <-x.s.done:
 	case <-time.After(5 * time.Second):
 		x.t.Fatal("no probe was made")
+	}
+	select {
+	case <-x.handled:
+	case <-time.After(5 * time.Second):
+		x.t.Fatal("the watch did not finish with the probe's answer")
 	}
 }
 
@@ -207,7 +216,7 @@ func TestARoleWithoutWriteClosesAtTheFifthScheduledProbe(t *testing.T) {
 	}
 	// The first failure says what is coming and when: four more probes, 10 s apart.
 	said := x.out.String()
-	for _, want := range []string{"refuses port49d's writes", "If the next 4 probes fail too, port49d will close its listeners at 2026-12-19T03:00:40Z",
+	for _, want := range []string{"port49d's role in etcd may not read or write a key that every token login needs", "If the next 4 probes fail too, port49d will close its listeners at 2026-12-19T03:00:40Z",
 		"open sessions end then", "port49d store-roles"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("the first refused probe said %q, without %q", said, want)
@@ -221,7 +230,7 @@ func TestARoleWithoutWriteClosesAtTheFifthScheduledProbe(t *testing.T) {
 	}
 	x.mustStayOpen("four scheduled probes")
 	x.tick()
-	x.mustClose("the fifth refused scheduled probe", "refuses port49d's writes")
+	x.mustClose("the fifth refused scheduled probe", "port49d's role in etcd may not read or write a key that every token login needs")
 	if line := x.w.state.readyLine(); !strings.Contains(line, "closed its listeners") {
 		t.Fatalf("/readyz after the close: %q", line)
 	}
@@ -236,7 +245,7 @@ func TestHangingWritesCloseAfterFiveScheduledProbesInARow(t *testing.T) {
 		x.tick()
 	}
 	x.mustStayOpen("four failures, an accepted probe and four failures")
-	if !strings.Contains(x.out.String(), "takes port49d's writes again") {
+	if !strings.Contains(x.out.String(), "takes port49d's writes and reads again") {
 		t.Errorf("the accepted probe was not said: %q", x.out.String())
 	}
 	x.tick()
@@ -398,7 +407,7 @@ func TestARefusalCountsWhileTheHealthChecksFail(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		x.tick()
 	}
-	x.mustClose("five refused probes", "refuses port49d's writes")
+	x.mustClose("five refused probes", "port49d's role in etcd may not read or write")
 }
 
 // While the listeners wait to open, /readyz follows the cause: closed for a

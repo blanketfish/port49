@@ -650,7 +650,10 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		"opens again after %d accepted ones\n", writeProbeEvery, writeCloseAfter, writeOpenAfter)
 	// The session store's handle alone: a full directory store returns the
 	// same refusal and closes nothing here.
-	ww := newWriteWatch(d.ProbeWrites, e.CallTimeout, ws, out)
+	scope := sessionRef(cfg).scope
+	ww := newWriteWatch(func(ctx context.Context) error { return d.ProbeWrites(ctx, scope) }, e.CallTimeout, ws, out)
+	nameRefusedGrants(ww, d, scope, cfg.Stores.Session.Etcd.Roles)
+	ww.grants = newGrantCheck(d.NamedGrants, ws, out)
 	ww.follow(d)
 	closer := gd.(guard.Closer)
 	daemon := crypt.Wrap(gd, keys, m.CryptOpenFailures, crypt.WithLedger(ledger), say)
@@ -972,7 +975,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	var roleRefusal error
 	if err == nil && floor && name == "daemon" && !ref.dir {
 		wctx, cancel := context.WithTimeout(ctx, 4*e.CallTimeout)
-		perr := s.ProbeWrites(wctx)
+		perr := s.ProbeWrites(wctx, ref.scope)
 		cancel()
 		switch cause := writeCauseOf(perr); {
 		case perr == nil:
@@ -1335,4 +1338,14 @@ func pruneLoop(ctx context.Context, ledger *crypt.Ledger, every time.Duration) {
 			ledger.Prune(time.Now())
 		}
 	}
+}
+
+// nameRefusedGrants has ww name the grant a probe was refused. Under
+// unenforced roles the daemon's grants are not the operator's to edit, so
+// nothing is named and the generic words say it, as the start does.
+func nameRefusedGrants(ww *writeWatch, d *etcdstore.Store, scope etcdstore.Scope, roles string) {
+	if roles == config.RolesUnenforced {
+		return
+	}
+	ww.refused = func(ctx context.Context) (etcdstore.RefusedOp, bool, error) { return d.RefusedProbeGrant(ctx, scope) }
 }

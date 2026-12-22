@@ -194,14 +194,14 @@ on the broker's `/readyz`, because the broker's `/readyz` never shows a store ou
 
 The checks above only read. etcd can answer every read and still take no write. A token login then fails at its
 write, and a typed password that is no token, break-glass included, is refused with `FAIL`. So port49d also asks
-the session store to write, every 10 seconds, and at once after etcd refused a login's write. The question writes
+the session store to write, and to read what every token login reads, every 10 seconds, and at once after etcd refused a login's write. The question writes
 nothing. When the answer is no, port49d closes every listener, as it does for a store that is down.
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
 | etcd is full (alarm `NOSPACE`) | At the next question: within about 10 seconds. | Compact and defragment etcd, then run `etcdctl alarm disarm`. |
 | etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
-| port49d's etcd role may not write | After 5 questions in a row were refused: about 50 seconds. | Give the role the grants `port49d store-roles` prints. |
+| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
 - **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. For
@@ -258,6 +258,24 @@ An etcd that never cleans up its history fills its quota. port49 cannot see from
   not, raise it, then compact and defragment. Below that size port49d says nothing.
 - Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
   80% of the quota, before anything is refused.
+
+### When port49d's role lacks a read some logins need {#grants-missing}
+
+port49d also reads one key in each of `ip/`, `is/`, `ic/` and `b/` every 10 seconds. If its
+role may not read one, port49d keeps its listeners open, because most logins still work. It
+says which grant is missing and the etcdctl command that adds it, and
+`port49_store_grants_missing` counts the missing ones. The alert
+[port49_store_grants_missing](../reference/alerts.md#port49_store_grants_missing) opens a ticket
+after 5 minutes.
+
+| Missing read | What fails |
+|---|---|
+| `ic/` | A login repeated with the same certificate-based token gets `ERROR`. A job that reuses its token fails every login after its first. |
+| `is/` | The same, for tokens from a sign-in. |
+| `ip/` | The same, for tokens with neither. |
+| `b/` | Commands fail in sessions whose policy this port49d has not loaded yet. |
+
+Fix it before port49d restarts: it does not start while its role lacks a grant.
 
 ### When port49d stays open although a store has trouble {#port49d-stays-open}
 

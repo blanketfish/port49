@@ -269,16 +269,27 @@ func (s *Store) missingGrant(g Grant, do func() error) func() error {
 		if !errors.Is(err, ErrRefused) {
 			return err
 		}
-		perm, flag := "read", ""
-		if g.Write {
-			perm = "readwrite"
-		}
-		if g.RangeEnd != "" {
-			flag = "--prefix=true "
-		}
-		return &grantError{raw: err, msg: fmt.Sprintf("%v; %v: %s on %s: etcdctl role grant-permission %s %s %s%s "+
-			"('port49d store-roles' output grants it)", err, ErrMissingGrant, perm, g.Key, g.Role, perm, flag, g.Key)}
+		return &grantError{raw: err, msg: fmt.Sprintf("%v; %v: %s on %s: %s ('port49d store-roles' output grants it)",
+			err, ErrMissingGrant, grantPerm(g), g.Key, GrantLine(g))}
 	}
+}
+
+// grantPerm is the permission g is printed with: readwrite where it writes.
+func grantPerm(g Grant) string {
+	if g.Write {
+		return "readwrite"
+	}
+	return "read"
+}
+
+// GrantLine is the etcdctl command that adds g to its role, as the start's
+// refusal and port49d's probes print it.
+func GrantLine(g Grant) string {
+	flag := ""
+	if g.RangeEnd != "" {
+		flag = "--prefix=true "
+	}
+	return fmt.Sprintf("etcdctl role grant-permission %s %s %s%s", g.Role, grantPerm(g), flag, g.Key)
 }
 
 // grantError is a refusal named as a missing grant; raw is etcd's refusal.
