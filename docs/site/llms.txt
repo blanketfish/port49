@@ -74,7 +74,7 @@
 - [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
 - [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 - [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/): Rotating the devices' shared secrets and port49's encryption setting without locking anyone out.
-- [Devices](https://blanketfish.github.io/port49/latest/admin/devices/): What every device needs to talk to port49, how to read a device page, and the page for each qualified platform.
+- [Devices](https://blanketfish.github.io/port49/latest/admin/devices/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
 - [Set up Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when something goes wrong.
 - [How Arista EOS behaves](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos-details/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
 - [Set up Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/): Set up a Cisco IOS XE router so people log in through port49, and what to do when something goes wrong.

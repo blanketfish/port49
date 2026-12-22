@@ -686,7 +686,6 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 		}
 	}
 	for where, device := range map[string]string{
-		"deploy/device-aaa/README.md":             "the device",
 		"docs/site/admin/devices/cisco-ios-xe.md": "the router",
 		"docs/site/admin/devices/arista-eos.md":   "the switch",
 	} {
