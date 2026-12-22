@@ -2,51 +2,123 @@
 
 > port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+ password, with no changes to the devices.
 
-## Start here
+## Read this first
 
-- [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The steps an operator, or an agent acting for one, follows to set port49 up end to end, with the check after each step and the points where a human decides.
-- [AI agents quick start](https://blanketfish.github.io/port49/latest/agents/quick-start/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
+- [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/automate/ai-agents-setup/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
+- [AI agents quick start](https://blanketfish.github.io/port49/latest/automate/ai-agents/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
 
 ## Home
 
 - [Home](https://blanketfish.github.io/port49/latest/): port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+ password, with no changes to the devices.
 
-## Concepts
+## Start here
 
-- [Concepts](https://blanketfish.github.io/port49/latest/concepts/): What port49 is, the terms it uses and how one login to a device works.
-- [Tokens, receipts and contexts](https://blanketfish.github.io/port49/latest/concepts/tokens-receipts-contexts/): What a token, a receipt and a context are, and how a device login uses each.
-- [Identities](https://blanketfish.github.io/port49/latest/concepts/identities/): How port49 knows who is logging in, for people and for workloads.
-- [Revocation](https://blanketfish.github.io/port49/latest/concepts/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
-- [Trust domains](https://blanketfish.github.io/port49/latest/concepts/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.
+- [How a login works](https://blanketfish.github.io/port49/latest/start/how-a-login-works/): What port49 is, its parts, and what happens when someone logs in to a device.
+- [Try it on one machine](https://blanketfish.github.io/port49/latest/start/try-it/): Run the whole of port49 on one host with Docker Compose, using a throwaway certificate authority, and sign in to it.
+- [Words we use](https://blanketfish.github.io/port49/latest/start/words-we-use/): The terms the port49 docs use, each in one line: principal, token, broker, break-glass and the rest.
 
 ## Install
 
-- [Install](https://blanketfish.github.io/port49/latest/operate/deploy/): The three ways to deploy port49, the parts of a deployment and what to check before the first command.
-- [Install](https://blanketfish.github.io/port49/latest/operate/systemd/install/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
-- [Upgrade](https://blanketfish.github.io/port49/latest/operate/systemd/upgrade/): Upgrade a systemd deployment of port49 one server group at a time.
-- [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/): What to do when a systemd deployment of port49 will not start or an admin command is refused.
-- [Try it](https://blanketfish.github.io/port49/latest/operate/containers/trial/): Run a single-host trial of port49 with Docker Compose.
-- [Install](https://blanketfish.github.io/port49/latest/operate/containers/install/): Install port49 with Docker Compose, step by step, with a check after each step.
-- [Upgrade](https://blanketfish.github.io/port49/latest/operate/containers/upgrade/): Upgrade a Docker Compose deployment of port49.
-- [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/): What to do when a Docker Compose deployment of port49 will not start or an admin command is refused.
-- [Install](https://blanketfish.github.io/port49/latest/operate/helm/install/): Install port49 on Kubernetes with the Helm chart, step by step, with a check after each step.
-- [Upgrade](https://blanketfish.github.io/port49/latest/operate/helm/upgrade/): Upgrade a Helm release of port49 without dropping device logins.
-- [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/): What to do when a Helm release of port49 will not start or an admin command is refused.
-- [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/): Back up and restore a Helm release of port49 with Velero.
-- [Optional: devices from NetBox or Nautobot](https://blanketfish.github.io/port49/latest/operate/first-sync/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
-- [Optional: TACACS+ over TLS (RFC 9887)](https://blanketfish.github.io/port49/latest/operate/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
+- [1. Before you start](https://blanketfish.github.io/port49/latest/install/): What to have ready before you install port49 on systemd, containers or Helm, so that no step stops you halfway.
+- [systemd](https://blanketfish.github.io/port49/latest/install/systemd/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
+- [Containers](https://blanketfish.github.io/port49/latest/install/containers/): Install port49 with Docker Compose, step by step, with a check after each step.
+- [Helm](https://blanketfish.github.io/port49/latest/install/helm/): Install port49 on Kubernetes with the Helm chart, step by step, with a check after each step.
+- [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/): Register port49 with an OIDC provider, turn on certificate issuance and back-channel logout, and recover when a logout did not land.
+- [Client certificate](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/): Trust a CA for client certificates and set how port49 checks certificate status with OCSP or CRLs.
+- [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/): Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
+- [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/): Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
+- [4. Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/): Install the port49 client on your own computer, tell it where the broker is, and sign in once, before you set up devices and policy.
+- [Inventory](https://blanketfish.github.io/port49/latest/install/devices/): Telling port49 which devices exist, from NetBox, Nautobot or a file, and who may change that list.
+- [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
+- [Choose what is read](https://blanketfish.github.io/port49/latest/install/devices/what-is-read/): Connect port49 to NetBox or Nautobot so it reads your devices, with the token permissions it needs.
+- [Settings that need a custom field](https://blanketfish.github.io/port49/latest/install/devices/custom-fields/): Which port49 settings come from NetBox or Nautobot as they are, and which need a custom field you add yourself.
+- [Site, region and room](https://blanketfish.github.io/port49/latest/install/devices/site-region-room/): Read the site above a room on Nautobot, or the region and site group on NetBox, instead of the default location.
+- [Virtual machines](https://blanketfish.github.io/port49/latest/install/devices/virtual-machines/): Let port49 read virtual firewalls and routers that NetBox or Nautobot keeps as virtual machines.
+- [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
+- [6. Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
+- [Devices](https://blanketfish.github.io/port49/latest/install/device/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
+- [Arista EOS](https://blanketfish.github.io/port49/latest/install/device/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
+- [Cisco IOS XE](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xe/): Set up a Cisco IOS XE router so people log in through port49, and what to do when you are locked out partway.
+- [Cisco NX-OS](https://blanketfish.github.io/port49/latest/install/device/cisco-nx-os/): Set up a Cisco NX-OS switch so people log in through port49, and what to do when you are locked out partway.
+- [Cisco IOS XR](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xr/): Set up a Cisco IOS XR router so people log in through port49, and what to do when you are locked out partway.
+- [Juniper Junos](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/): Set up a Juniper Junos device so people log in through port49, and what to do when you are locked out partway.
+- [Nokia SR Linux](https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/): Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
+- [Other platforms](https://blanketfish.github.io/port49/latest/install/device/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
+- [8. Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
+- [9. Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/): Schedule the etcd and enrollment backups, scrape port49's metrics and load its alert rules, step by step for systemd, containers and Helm.
+- [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
+- [Several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
+- [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
+- [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put the sealing key in a systemd credential, a Compose secret, or a Vault or External Secrets file, and which of these port49 accepts.
+- [Back up with Velero](https://blanketfish.github.io/port49/latest/install/velero/): Back up and restore a Helm release of port49 with Velero.
+- [A trial without etcd](https://blanketfish.github.io/port49/latest/install/memory-store/): Start port49d with the memory store for a trial, and keep its revocations file safe.
+- [Workloads](https://blanketfish.github.io/port49/latest/install/workloads/): Giving a cron job or a pod its own identity at the device, with a workload certificate or a Kubernetes token, and grouping workloads in a directory.
+- [Oxidized and step-ca](https://blanketfish.github.io/port49/latest/install/workloads/oxidized/): Give Oxidized a port49 identity with a certificate from step-ca.
+- [Kubernetes service accounts](https://blanketfish.github.io/port49/latest/install/workloads/kubernetes/): Give a Kubernetes workload a port49 identity from its service account.
 
 ## Operate
 
-- [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/operate/inventory-keys/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
-- [Stores](https://blanketfish.github.io/port49/latest/operate/stores/): The directory and session stores port49 keeps state in, the single-site and multi-region recipes, and what each looks like when a store is down.
-- [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/): Where port49's secrets live, who may read them, and how they are mounted on each deployment.
-- [Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/): What to back up, how to restore it, and what a restore does to live sessions.
-- [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/): The metrics, alerts and logs that show whether port49 is healthy.
-- [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
-- [Troubleshooting](https://blanketfish.github.io/port49/latest/operate/troubleshooting/): Where to start when port49 or a device login is not working.
+- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/devices/change/): Add a device to port49, give it a new address or name, replace a switch, or take a device out, and see that port49 took the change.
+- [Allow a held change](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
+- [Keys that change with the inventory](https://blanketfish.github.io/port49/latest/operate/devices/changed-keys/): What counts as a change of key, transport or address, what to do after a restore, and what port49d does when it refuses an inventory.
+- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
+- [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
+- [Move a device to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept on the device until the new one works.
+- [Move devices from NetBox or Nautobot to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-synced-to-tls/): Move devices that come from NetBox or Nautobot from a shared key to TLS, one device at a time.
+- [The inventory service](https://blanketfish.github.io/port49/latest/operate/devices/inventory-service/): What port49-inventory does, how to start a sync, who may start one, and how to move from a file to the service.
+- [Policy](https://blanketfish.github.io/port49/latest/operate/policy/): Write the policy file that decides who may log in to which devices and what they may run, and check a change before it ships.
+- [Change the policy or the inventory file](https://blanketfish.github.io/port49/latest/operate/policy/change/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
+- [Rules and scopes](https://blanketfish.github.io/port49/latest/operate/policy/rules/): How permit and deny rules match, how scopes select devices, and what happens when the inventory cannot describe a device.
+- [Roles and grants](https://blanketfish.github.io/port49/latest/operate/policy/roles-and-grants/): Define roles, grant them to people, groups and workloads, and read why a grant applied.
+- [Test the policy](https://blanketfish.github.io/port49/latest/operate/policy/tests/): Write command and session tests that pin what a policy permits and denies, and see how a test clears a policy diff finding.
+- [Review a policy change](https://blanketfish.github.io/port49/latest/operate/policy/review/): Check what a policy change grants or removes with policy test, policy diff, replay and explain, and run the checks in CI.
+- [See why port49 decided something](https://blanketfish.github.io/port49/latest/operate/policy/explain/): Ask port49 what it would decide for one subject, device and command, and re-run the decisions in a log against the policy.
+- [An edit that changes many keys](https://blanketfish.github.io/port49/latest/operate/policy/key-changes/): What port49d does when a policy edit would give more than three devices another shared key, and how to allow it or undo it.
+- [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
+- [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
+- [A Junos reply over 255 bytes](https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/): Why a long login reply can lock a user out of Junos hardware, how to check it, and how to shorten a role.
+- [Revoke access and give it back](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
+- [Reset a lost authenticator or hardware key](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
+- [Someone's directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
+- [Which key do I rotate?](https://blanketfish.github.io/port49/latest/operate/keys/): Which of port49's keys rotate, and which page to follow for each, so nobody is locked out.
+- [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new shared key for your devices, switch to it, and retire the old one, without locking any device out.
+- [Retire the old device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key-retire/): See which devices still use the old shared key, and retire it on its deadline without locking a device out.
+- [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): Replace the key that seals port49's stored records, in three steps, without making any record unreadable.
+- [Before you remove the old encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key-waits/): What to wait for before step 3 of an encryption key rotation, so no sealed record becomes unreadable.
+- [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/): Keep every broker on the same certificate authority, and replace it with an overlap so issued certificates stay valid.
+- [Rotate the inventory signing key](https://blanketfish.github.io/port49/latest/operate/keys/inventory-signing-key/): Change the key the inventory service signs bundles with, while port49d accepts both until the switch is done.
+- [Replace etcd's CA](https://blanketfish.github.io/port49/latest/operate/keys/etcd-ca/): Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
+- [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/servers/check-health/): Three quick checks that show whether port49d, the broker and the stores are healthy.
+- [Versions](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
+- [systemd](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/systemd/): Upgrade a systemd deployment of port49 one server group at a time.
+- [Containers](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/containers/): Upgrade a Docker Compose deployment of port49.
+- [Helm](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/helm/): Upgrade a Helm release of port49 without dropping device logins.
+- [Restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/): The steps to restore etcd from a snapshot without letting a revoked person back in.
+- [Look after etcd](https://blanketfish.github.io/port49/latest/operate/servers/etcd/): Turn on auto-compaction, set the quota and watch the size, so that etcd does not fill up.
 
-## Sign in
+## Fix a problem
+
+- [Fix a problem](https://blanketfish.github.io/port49/latest/fix/): Find what you see, and go to the page that says what is wrong and what to do.
+- [Nobody can log in](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/): Find which part of port49 is down when every login fails or devices ask for a local password.
+- [One person or one device cannot log in](https://blanketfish.github.io/port49/latest/fix/one-login-fails/): Read the decision log to find why one person or one device is refused, and what to do.
+- [Get in with break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/): How to log in to a device with its local account when port49 refuses it, and what each platform does.
+- [systemd](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/): What to do when a systemd deployment of port49 will not start or an admin command is refused.
+- [Containers](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/): What to do when a Docker Compose deployment of port49 will not start or an admin command is refused.
+- [Helm](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/): What to do when a Helm release of port49 will not start or an admin command is refused.
+- [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/fix/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
+- [A login was refused store_unavailable](https://blanketfish.github.io/port49/latest/fix/store-unavailable/): Read the store_outcome of a refused login to find out why port49 could not reach its store.
+- [An admin command is refused](https://blanketfish.github.io/port49/latest/fix/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
+- [A sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when a NetBox, Nautobot or file source fails to sync, and what happens to logins meanwhile.
+- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/fix/devices-left-out/): Why a device is not served, and what to do about devices that are left out, share a name, or are quarantined.
+- [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/fix/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
+- [Put the signing key back](https://blanketfish.github.io/port49/latest/fix/inventory-key-put-back/): Restore port49-inventory's signing key from a copy, or start the service when it can't open its saved inventory.
+- [Make a new signing key](https://blanketfish.github.io/port49/latest/fix/inventory-key-new-signing/): Replace port49-inventory's signing key when it leaked or is lost with no copy.
+- [Give the inventory service a new name](https://blanketfish.github.io/port49/latest/fix/inventory-key-new-name/): Shut out a stolen certificate of port49-inventory by giving the service a new name.
+- [TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/): What port49d says when a device's TLS connection fails, what it means, and what to do.
+- [An alert fired](https://blanketfish.github.io/port49/latest/fix/alerts/): What to do first for each family of port49 alerts, and which family an alert belongs to.
+- [Log lines](https://blanketfish.github.io/port49/latest/fix/log-lines/): What the lines port49 writes to its log mean, and what to do about each.
+
+## Sign in and connect
 
 - [Sign in](https://blanketfish.github.io/port49/latest/use/): How a person installs the port49 client, signs in and connects to a device.
 - [Install the client](https://blanketfish.github.io/port49/latest/use/install-client/): Install the port49 command-line client on the machine where you sign in, and set up a YubiKey module if you use one.
@@ -54,41 +126,27 @@
 - [Connect to a device](https://blanketfish.github.io/port49/latest/use/connect/): Reach a network device with port49 ssh, or get a token from port49 token for your own tool.
 - [Hardware keys](https://blanketfish.github.io/port49/latest/use/hardware-keys/): Keep the session key on a YubiKey, check it with port49 hwkey, and meet a device's touch requirement.
 
-## Administer
+## Automate
 
-- [Administer](https://blanketfish.github.io/port49/latest/admin/): The order to set up sign-in, the directory, the inventory and policy, with a link to each page.
-- [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/): Register port49 with an OIDC provider, turn on certificate issuance and back-channel logout, and recover when a logout did not land.
-- [Client certificates (x509)](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/): Trust a CA for client certificates and set how port49 checks certificate status with OCSP or CRLs.
-- [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/): Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
-- [The directory (LDAP)](https://blanketfish.github.io/port49/latest/admin/directory/): Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
-- [Workloads](https://blanketfish.github.io/port49/latest/admin/workloads/): Giving a cron job or a pod its own identity at the device, with a workload certificate or a Kubernetes token, and grouping workloads in a directory.
-- [Oxidized and step-ca](https://blanketfish.github.io/port49/latest/admin/workloads-oxidized/): Give Oxidized a port49 identity with a certificate from step-ca.
-- [Kubernetes service accounts](https://blanketfish.github.io/port49/latest/admin/workloads-kubernetes/): Give a Kubernetes workload a port49 identity from its service account.
-- [Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/): Telling port49 which devices exist, from a file or from an inventory connector, and the bounds that stop a bad source from taking the fleet off the air.
-- [Policy](https://blanketfish.github.io/port49/latest/admin/policy/): Write the policy file that decides who may log in to which devices and what they may run, and check a change before it ships.
-- [Rules and scopes](https://blanketfish.github.io/port49/latest/admin/policy-rules/): How permit and deny rules match, how scopes select devices, and what happens when the inventory cannot describe a device.
-- [Roles and grants](https://blanketfish.github.io/port49/latest/admin/roles-and-grants/): Define roles, grant them to people, groups and workloads, and read why a grant applied.
-- [Tests](https://blanketfish.github.io/port49/latest/admin/policy-tests/): Write command and session tests that pin what a policy permits and denies, and see how a test clears a policy diff finding.
-- [Reviewing a change](https://blanketfish.github.io/port49/latest/admin/policy-review/): Check what a policy change grants or removes with policy test, policy diff, replay and explain, and run the checks in CI.
-- [Platform sets](https://blanketfish.github.io/port49/latest/admin/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
-- [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
-- [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
-- [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/): Rotating the devices' shared secrets and port49's encryption setting without locking anyone out.
-- [Devices](https://blanketfish.github.io/port49/latest/admin/devices/): What every device needs to talk to port49, how to read a device page, and the page for each qualified platform.
-- [Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/): Configuring Arista EOS to authenticate and authorize logins through port49, and what the lab measured on vEOS and cEOS.
-- [Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/): Configuring Cisco IOS XE to authenticate and authorize logins through port49, and what the lab measured on it.
-- [Cisco NX-OS](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os/): Configuring Cisco NX-OS to authenticate and authorize logins through port49, and what the lab measured on Nexus 9300v.
-- [Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/): Configuring Cisco IOS XR to authenticate and authorize logins through port49, and what the lab measured on XRd.
-- [Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/): Configuring Juniper Junos to authenticate and authorize logins through port49, and what the lab did and did not measure on it.
-- [Nokia SR Linux](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux/): Configuring Nokia SR Linux to authenticate logins through port49, and what it does not send.
-- [Other platforms](https://blanketfish.github.io/port49/latest/admin/devices/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
+- [Python library](https://blanketfish.github.io/port49/latest/automate/python/): Get a port49 token from Python code, Nornir or Netmiko.
+- [Python host keys: every case](https://blanketfish.github.io/port49/latest/automate/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
+- [Ansible collection](https://blanketfish.github.io/port49/latest/automate/ansible/): Run Ansible against network devices with port49 tokens from the port49.client lookup.
+- [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automate/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
+- [AI agents](https://blanketfish.github.io/port49/latest/automate/ai-agents/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
+- [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/automate/ai-agents-setup/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 
-## Automation
+## How it works
 
-- [Python library](https://blanketfish.github.io/port49/latest/automation/python/): Get a port49 token from Python code, Nornir or Netmiko.
-- [Ansible collection](https://blanketfish.github.io/port49/latest/automation/ansible/): Run Ansible against network devices with port49 tokens from the port49.client lookup.
-- [AI agents quick start](https://blanketfish.github.io/port49/latest/agents/quick-start/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
-- [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The steps an operator, or an agent acting for one, follows to set port49 up end to end, with the check after each step and the points where a human decides.
+- [How it works](https://blanketfish.github.io/port49/latest/how-it-works/): Why port49 behaves the way it does: how it knows who is logging in, what it stores, what a restore does and what ending access can and cannot do.
+- [Identities](https://blanketfish.github.io/port49/latest/how-it-works/identities/): How port49 knows who is logging in, for people and for workloads.
+- [Tokens, receipts and contexts](https://blanketfish.github.io/port49/latest/how-it-works/tokens-receipts-contexts/): What a token, a receipt and a context are, and how a device login uses each.
+- [Trust domains](https://blanketfish.github.io/port49/latest/how-it-works/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.
+- [Revocation](https://blanketfish.github.io/port49/latest/how-it-works/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
+- [How port49 uses the inventory](https://blanketfish.github.io/port49/latest/how-it-works/the-inventory/): Why port49d names a device by its source address, why write access to the inventory is a privilege, and what quarantine means.
+- [What the stores do](https://blanketfish.github.io/port49/latest/how-it-works/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
+- [What a restore does](https://blanketfish.github.io/port49/latest/how-it-works/restore/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [How port49 reads secret files](https://blanketfish.github.io/port49/latest/how-it-works/secret-files/): How a policy names a secret, which files port49 accepts, and why it refuses the others.
+- [What happens at the connection limit](https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/): How port49d sheds connections when its pool of slots is full, and which alerts say so.
 
 ## Reference
 
@@ -100,8 +158,15 @@
 - [Inventory file](https://blanketfish.github.io/port49/latest/reference/config/inventory/): Every key of a device inventory file, the file that tells port49d which devices exist and which key admits each.
 - [port49-inventory](https://blanketfish.github.io/port49/latest/reference/config/port49-inventory/): Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle.
 - [Client configuration](https://blanketfish.github.io/port49/latest/reference/config/client/): Every key of the client's config.yaml, which gives port49 login its broker, its certificate or its identity provider.
+- [Helm chart](https://blanketfish.github.io/port49/latest/reference/helm-chart/): Every value of the port49 Helm chart, with its default and what it does, and the two scripts that come with the chart.
+- [Arista EOS](https://blanketfish.github.io/port49/latest/reference/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
+- [Cisco IOS XE](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xe/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
+- [Cisco NX-OS](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-nx-os/): Every measured fact about Cisco NX-OS and port49, with the release it was measured on and a link to the lab note.
+- [Cisco IOS XR](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xr/): Every measured fact about Cisco IOS XR and port49, with the release it was measured on and a link to the lab note.
+- [Juniper Junos](https://blanketfish.github.io/port49/latest/reference/platforms/juniper-junos/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
+- [Nokia SR Linux](https://blanketfish.github.io/port49/latest/reference/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
-- [Failure matrix](https://blanketfish.github.io/port49/latest/operate/troubleshooting/failure-matrix/): What a device login does when each part of port49 is down.
+- [Failure matrix](https://blanketfish.github.io/port49/latest/reference/failure-matrix/): What a device login does when each part of port49 is down.
 - [Reason codes](https://blanketfish.github.io/port49/latest/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.
 - [Decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): The fields of the decision log, one line per decision, and how to query it.
 - [Metrics](https://blanketfish.github.io/port49/latest/reference/metrics/): Every metric port49 exports, with its type, labels and meaning.
