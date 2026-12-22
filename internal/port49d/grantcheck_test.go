@@ -330,7 +330,7 @@ func TestAUserWithoutItsRoleIsNotSentToAGrant(t *testing.T) {
 	for _, want := range []string{"etcd refuses port49d even the one key every role may read, so token logins fail. " +
 		"port49d's etcd user, its role or that role's grants are missing. If the next 4 probes fail too",
 		"Run 'port49d store-roles' and apply every command it prints, as etcd's root. " +
-			"A command that says something already exists did no harm."} {
+			"Some will say 'already exists': that is expected, go on with the next."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the line %q lacks %q", got, want)
 		}

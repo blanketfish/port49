@@ -153,7 +153,7 @@ var roleless = &roleWords{
 	what: "etcd refuses port49d even the one key every role may read, so token logins fail. " +
 		"port49d's etcd user, its role or that role's grants are missing.",
 	steps: "Run 'port49d store-roles' and apply every command it prints, as etcd's root. " +
-		"A command that says something already exists did no harm.",
+		"Some will say 'already exists': that is expected, go on with the next.",
 }
 
 // roleWordsOf says a refused op of the probe: the key, whether port49d was
