@@ -354,15 +354,48 @@ func TestTheMakeRoomBlockFreesAQuotaFilledByHistory(t *testing.T) {
 	}
 }
 
-// E4. When live data fills the quota, the block on the page frees nothing:
-// etcd refuses writes again, so the page has to say what else to do.
+// dbSize is what the page tells the operator to look at after the block: DB SIZE.
+func dbSize(t *testing.T, srv *etcdtest.Server) int64 {
+	t.Helper()
+	st, err := srv.Client(t, "root").Status(context.Background(), srv.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.DbSize
+}
+
+// fullAgain writes records of 4 KiB until etcd refuses one for space, for up
+// to 10 seconds. It counts no records: etcd learns its own size only at a
+// commit, about every 100 ms, and takes writes until then.
+func fullAgain(t *testing.T, srv *etcdtest.Server) bool {
+	t.Helper()
+	root, val := srv.Client(t, "root"), strings.Repeat("x", 4096)
+	for i := 0; i < 200; i++ {
+		if _, err := root.Put(context.Background(), fmt.Sprintf("/fill/more/%d", i%10), val); err != nil {
+			if !strings.Contains(err.Error(), "database space exceeded") {
+				t.Fatalf("one more record: %v", err)
+			}
+			return true
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return false
+}
+
+// E4. When live data fills the quota, the block on the page makes no room to
+// speak of: DB SIZE stays near the quota and etcd is soon full again
+// (defragmenting may win a page or two), so the page has to say what else to do.
 func TestCompactingDoesNotHelpWhenLiveDataFillsTheQuota(t *testing.T) {
+	const quota = 2 << 20 // smallEtcd's
 	_, srv := smallEtcd(t)
 	fillEtcd(t, srv) // 4 KiB under each of many keys: all of it live
 	said := runMakeRoom(t, srv, makeRoomBlock(t))
 	t.Logf("the block said: %v", said)
-	if !putRefused(t, srv) {
-		t.Fatalf("a small write was taken after compacting a quota filled with live data: %v", said)
+	if n := dbSize(t, srv); n < quota*9/10 {
+		t.Fatalf("DB SIZE is %d of %d after compacting a quota filled with live data: %v", n, quota, said)
+	}
+	if !fullAgain(t, srv) {
+		t.Fatalf("etcd went on taking records after compacting a quota filled with live data: %v", said)
 	}
 	// The page's last resort: delete the data (the lab's fill is not port49's),
 	// as raising the quota needs a restart that an embedded member cannot do.
@@ -371,6 +404,9 @@ func TestCompactingDoesNotHelpWhenLiveDataFillsTheQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	runMakeRoom(t, srv, makeRoomBlock(t))
+	if n := dbSize(t, srv); n > quota/4 {
+		t.Fatalf("DB SIZE is still %d of %d after the live data was deleted and the block ran", n, quota)
+	}
 	if putRefused(t, srv) {
 		t.Fatal("etcd still refuses writes after the live data was deleted and the block ran")
 	}
