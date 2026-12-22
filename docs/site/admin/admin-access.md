@@ -6,7 +6,7 @@ description: Set up who may run port49 revoke and port49 directory commands, how
 # Admin access
 
 This page sets up who may run the admin commands, [`port49 revoke`](../reference/commands.md#port49-revoke) and
-`port49 directory ...`. It takes about fifteen minutes, and each admin needs a security key. At the end your admins can end
+`port49 directory ...`. Each admin needs a security key. At the end your admins can end
 someone's access from their own workstation. Do it before you need it: until it is done, only the offline break-glass revoke
 works.
 

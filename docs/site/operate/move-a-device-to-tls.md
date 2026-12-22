@@ -6,7 +6,7 @@ description: Move one device from the shared key on the TACACS+ port to TLS, wit
 # Move a device to TLS
 
 This page moves one device from a shared key (RFC 8907, TCP port 49) to TACACS+ over TLS (RFC 9887). At the end the device
-logs in through port49's TLS listener and its shared-key server is gone. Plan for about half an hour on the first device.
+logs in through port49's TLS listener and its shared-key server is gone.
 [TLS](tls.md) explains how the listener works and how a device is identified.
 
 You need port49d with the [TLS listener on](tls.md#turn-the-listener-on), a CA that issues the device a client certificate,

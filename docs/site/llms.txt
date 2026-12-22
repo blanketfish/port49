@@ -39,7 +39,7 @@
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/helm/upgrade/): Upgrade a Helm release of port49 without dropping device logins.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/): What to do when a Helm release of port49 will not start or an admin command is refused.
 - [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/): Back up and restore a Helm release of port49 with Velero.
-- [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Put a small policy in place, test it, and see it decide, so that one group can read your devices and nothing else.
+- [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
 - [Optional: devices from NetBox or Nautobot](https://blanketfish.github.io/port49/latest/operate/first-sync/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
 - [Optional: TACACS+ over TLS (RFC 9887)](https://blanketfish.github.io/port49/latest/operate/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 

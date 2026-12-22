@@ -31,8 +31,10 @@ You edit the source, then port49 syncs it, then port49d reads the result. Look f
 
 ## Add a device
 
-1. Set the device up first: [its platform page](../admin/devices/index.md). It must use port49 for logins before you add it
-   here, or nobody can log in.
+1. Set the device up on its [platform page](../admin/devices/index.md). The page says when to add it to the
+   inventory. The reason is there: once port49 serves a device, it refuses the break-glass account's commands,
+   also in the session you pasted the configuration in. A device that has no port49 in its configuration uses its local
+   accounts, whatever the inventory says.
 2. Add it where your list lives. Each device needs a name without spaces, a platform and a primary IP.
     - **NetBox or Nautobot:** add the device, with the tag that
       [selects devices for port49](../admin/inventory-netbox.md#filter-devices) if you use one.
@@ -61,7 +63,11 @@ than 3 devices an hour until you allow it ([held changes](../admin/inventory-hel
 
         Command reference: [`port49-inventory sync`](../reference/commands.md#port49-inventory-sync). A held change shows with an
         ID. Anything that shows as a removal or a device that nobody can log in to needs a look first. The check
-        happens against NetBox as it is now, so you must edit before you run it.
+        reads NetBox as it is now, so edit first. But the service also syncs by itself every `interval`, so a half-done edit
+        can be published before you run it. What protects you: port49 holds more than 3 changes of key, transport or address
+        an hour ([held changes](../admin/inventory-held-changes.md)) and refuses a removal of more than a tenth of the fleet.
+        What doesn't: one device's new address, name or platform goes live at the next sync, with no hold. Make each edit
+        complete in one save, and run `--dry-run` before a change you can't undo.
 
     - **A file:** compare the old file with the new one.
 
@@ -85,13 +91,18 @@ than 3 devices an hour until you allow it ([held changes](../admin/inventory-hel
 
 ### You replace a switch
 
-The new switch has a new name at the old address, or the old name at a new address.
+The new switch has a new name at the old address, or the old name at a new address. Do it in this order:
 
-1. Give the new device the key it needs ([Rotate a device key](../admin/key-rotation-device-keys.md) if it has its own).
-2. Add the new device, and remove or rename the old one in the same edit.
-3. Expect two alerts: a new name at an old address pages as `port49_inventory_address_moved` and opens a ticket
-   ([`port49_inventory_privilege_changes`](../reference/alerts.md#port49_inventory_privilege_changes)). port49 can't tell a
-   replacement from the old switch renamed to give other people access, so someone reads the change.
+1. Set the new switch up on its [platform page](../admin/devices/index.md), with its own key if you use
+   [one key per device](protect-important-devices.md).
+2. In one edit, add the new device and remove or rename the old one.
+    - **NetBox or Nautobot:** make the edit, then run `sudo port49-inventory sync`.
+    - **A file:** edit it. port49d reads it by itself.
+3. Check that port49 took it, as above. You should see `published bundle N` and then `inventory reloaded`.
+4. Log in to the new switch with [`port49 ssh`](../reference/commands.md#port49-ssh). You should get a session.
+5. Expect an alert. A new name at an old address raises the ticket alert
+   [`port49_inventory_privilege_changes`](../reference/alerts.md#port49_inventory_privilege_changes). port49 can't tell a
+   replacement from an old switch renamed to give other people access, so someone reads the change.
 
 ### A device gets a new name
 
@@ -103,8 +114,13 @@ The new switch has a new name at the old address, or the old name at a new addre
 
 ## Remove a device
 
-1. Take the device out of the list. In NetBox or Nautobot, remove the device or the tag that selects it.
-2. Check that port49 took it. The device stops getting an answer.
-3. If you remove more than a tenth of the fleet at once, port49 refuses the change until you
+1. Take the device out of the list. In NetBox or Nautobot, remove the device or the tag that selects it. In a file, delete
+   its entry.
+2. Check that port49 took it, as above. You should see `inventory reloaded`, and the device's next login attempt closed
+   without a reply (`device_unknown`).
+3. People who are logged in to the device keep their session on the device. port49 no longer answers it, so what they can do
+   next depends on the device: it falls to its local method. [Break-glass](../admin/devices/index.md#break-glass) says what
+   that is.
+4. If you remove more than a tenth of the fleet at once, port49 refuses the change until you
    [raise the limit on purpose](../admin/inventory-removals.md#a-deliberate-large-removal).
-4. Take the TACACS+ server out of the device's own configuration last.
+5. Take the TACACS+ server out of the device's own configuration last.
