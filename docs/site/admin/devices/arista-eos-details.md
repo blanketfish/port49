@@ -59,7 +59,7 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 
 ### Taking port49 off
 
-- The lines on the setup page were measured once, on vEOS-lab 4.31.2F over plain TCP, with port49d running and the switch out of the inventory ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md), cell A2b).
+- The note calls the back-out lines an observation, a proposal for the reference configuration, and not part of its result. On vEOS-lab 4.31.2F over plain TCP, with port49d running and the switch out of the inventory, all 10 lines were accepted. The configuration read back showed no `aaa` line and no `tacacs-server` line, and break-glass reached configuration mode over SSH and on the console ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md), cell A2b).
 
 !!! warning "Unmeasured: parts of taking port49 off"
     Saving, a reload and the TLS file were not measured.
