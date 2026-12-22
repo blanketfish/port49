@@ -38,20 +38,17 @@ needs to check the key itself.
         installed from the tarball, copy the file there first with
         `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`;
         it must be owned by root and not writable by anyone else. To use your own
-        copy, change the line under `broker.identity`:
+        copy, change the line under `broker.identity`. Leave `humans:` as it is, whichever way people sign in:
 
-        ```yaml title="port49-broker.yaml"
+        ```yaml title="/etc/port49/port49-broker.yaml"
         broker:
           identity:
-            humans:
-              - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
             per_login_mfa:
               hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}
         ```
 
-        The keys that matter:
+        The key that matters:
 
-        - [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-humans-trust_anchor_file): the CA that signs people's client certificates
         - [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file): the roots that vouch for people's hardware keys
 
         After you change that line, run `sudo systemctl restart port49-broker`: a reload reads only the path the
@@ -104,9 +101,14 @@ needs to check the key itself.
 
     The rights are listed under [`api:` rights](../operate/policy/roles-and-grants.md#api-rights).
 
+    If an admin is already a subject, such as `me` from [your first policy](first-policy.md), add `api: [revoke_others, lift_revocations]` to that subject
+    instead of a second one. A second subject with the same `identity` is refused: `identity "user:alice@example.com" is listed by both subject "me" and subject "oncall_a"`.
+
 3. Apply the policy, so the broker reads it.
 
     === "systemd"
+
+        Test the file and copy it to every port49d and broker host first, as in [Change the policy](../operate/policy/change.md). Then, on each host:
 
         ```sh title="On the port49d and broker servers"
         sudo systemctl reload port49d port49-broker

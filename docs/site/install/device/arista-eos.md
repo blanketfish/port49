@@ -81,7 +81,7 @@ On a switch that doesn't use port49 yet:
     ```
 
 3. Type `enable`, then `configure`, and paste the whole file, in its order and without a pause. When it has finished, look for refused lines.
-4. If the switch isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS, in case the switch still answers by itself.
+4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)). Then wait 1 minute over TCP, or 2 minutes over TLS, in case the switch still answers by itself.
 5. Log in over SSH as a port49 user, and save from there ([`port49 ssh`](../../reference/commands.md#port49-ssh)). Do this before you close the pasting session. Once port49 serves the switch, it refuses break-glass's commands, also in that session.
 
     ```sh title="On your workstation"
@@ -115,7 +115,7 @@ These steps were tested over plain TCP only. On a switch that uses port49 alread
 
     The level is the one your policy gives you. With [your first policy](../first-policy.md) you are an admin, so it is 15.
 
-2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` With containers, run `docker compose logs port49d | grep '"event":"redeem"'` in the Compose folder. With Helm, run `kubectl -n port49 logs port49-port49d-0 | grep '"event":"redeem"'`.
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'

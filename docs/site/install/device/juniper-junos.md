@@ -13,8 +13,12 @@ You need:
 
 - SSH access to the device.
 - One running port49d server, or two. Leave the device out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
-- Junos 26.2R1 or later on a routing and switching platform for TLS.
+- Junos 26.2R1 or later on a routing and switching platform, if you want TLS (but read the warning below first).
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
+
+!!! warning "Junos over TLS: we have no tested way to put the device's certificate on it"
+    Use TACACS+ on port 49 (`juniper_junos.set`). The TLS file needs the CA files and the device's own certificate and key on the device. Our lab put them there through a root shell
+    that you shouldn't use on a production device. We haven't tested the documented way, which goes through Junos's PKI store.
 
 !!! warning "While port49 answers, the device refuses break-glass"
     [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 answers with an error, the error is final: break-glass waits until port49d closes its listener, about 6 seconds. [Get in with break-glass](../../fix/break-glass.md) has what to do.
@@ -39,7 +43,7 @@ The login classes and the remote template user are not in the files. Step 4 belo
 
 ### If you use TLS, do this first
 
-The TLS file needs trust files and a client key on the device, and a port. Always set the port in the file to port49d's TLS port: without it the device dials 49.
+The TLS file needs trust files and a client key on the device, and we have no tested way to install them (see the warning at the top). If you try the PKI store anyway, the file's own comments say what to create first. Always set the port in the file to port49d's TLS port: without it the device dials 49.
 
 If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names) on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.
 
@@ -70,24 +74,30 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
 
     Then paste the file, and press Ctrl-D on an empty line to end the paste.
 
-4. Print the login classes port49 needs. Then paste them the same way: `load set terminal`, the lines, and Ctrl-D.
+4. Print the login classes port49 needs. Give the command your policy and an inventory file that lists this device: without them, every class gets the
+   default 12-hour idle time, longer than a policy with `max_session_age: 8h` allows. `inventory.yaml` is the file from
+   [step 1 of Write your first policy](../first-policy.md), with this device in it. Then paste the classes the same way: `load set terminal`, the lines, and Ctrl-D.
 
     === "systemd"
 
-        ```sh title="On the port49d server"
-        port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        Run it in your policy repository, where `policy.yaml`, `inventory.yaml` and the copy of `port49d.yaml` are:
+
+        ```sh title="In your policy repository"
+        port49 platform export --classes --config port49d.yaml --policy policy.yaml --inventory inventory.yaml juniper_junos
         ```
 
     === "Containers"
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec port49d port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        docker compose exec -T port49d port49 platform export --classes --config /etc/port49/port49d.yaml \
+          --policy /etc/port49/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
     === "Helm"
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml juniper_junos
+        kubectl -n port49 exec -i port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml \
+          --policy /etc/port49/config/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
 5. Read the candidate. `show | compare` lists what the commit would change. Nothing has changed on the device yet.
@@ -104,7 +114,7 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
     commit
     ```
 
-7. Add the device to the inventory on every port49d it uses.
+7. [Add the device to the inventory](index.md#add-to-the-inventory) on every port49d it uses.
 
 These steps were tested by loading the whole file and taking it back with `rollback 0`. Nothing changes before a `commit`, which is why the commit comes last.
 

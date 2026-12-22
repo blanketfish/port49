@@ -24,7 +24,7 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
       computer. Name a fixed one: 18749 is the one we tested, on Keycloak. Set the same number as
       [`oidc_redirect_port`](../../reference/config/client.md#oidc_redirect_port) in
       [your client config](../your-client.md). With a provider that accepts any port on `127.0.0.1` you could leave the port unset, but we haven't tested one.
-    - The back-channel logout URL `https://<broker>:<port>/v1/logout`, with backchannel logout session required on.
+    - The back-channel logout URL `https://<broker>:<port>/v1/logout`, with backchannel logout session required on. With two brokers, `<broker>` is the one name that both brokers' certificates carry. The provider posts to this address over the network, so it must be reachable from the provider (with containers, publish the broker on the host's address).
 
     The broker must reach the provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the
     broker. The start line says how each issuer is fetched.
@@ -62,8 +62,15 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
 
 ## What a provider may name
 
-[`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim) is required: `preferred_username`, `email` or `upn`. With `email` the provider must say
-`email_verified: true`, and the value must be printable ASCII with an `@`. It is lower-cased into `user:<value>`.
+[`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim) is required: `email`, `preferred_username` or `upn`. Whichever you choose, its value must read
+`name@domain`, in printable ASCII, and the domain must be in [`principal_domains`](../../reference/config/port49d.md#broker-identity-humans-principal_domains). It is lower-cased into
+`user:<value>`, which is what a policy's `identity` lists, such as `user:alice@example.com`.
+
+!!! warning "Keycloak's `preferred_username` is a bare name"
+    In Keycloak it is the login name, such as `alice`, with no `@`, so every sign-in is refused. Use `email`, as the examples do. With `email`
+    the provider must say `email_verified: true`: in Keycloak, set **Email verified** on each user. Or turn on **Email as username** in the realm, and
+    `preferred_username` becomes the address (we haven't tested that setting).
+
 `principal_domains` is required and bounds who the provider may name. A machine client's `sub` is read from the provider:
 in Keycloak the client's "Service account roles" user id, in Entra ID the service principal's object id.
 

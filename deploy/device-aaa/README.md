@@ -32,6 +32,11 @@ account by hand (with a password only you know: no file here holds one), and pas
 
 Pin the source address: port49 identifies a device by its source address, so it must not
 change with the route.
+
+**No management VRF?** We haven't tested a device without one. Each `<MGMT_VRF>` sits in a line that names a VRF or routing instance
+(`vrf`, `ip vrf forwarding`, `use-vrf`, `routing-instance`, `network-instance`). By each vendor's syntax a line without that word
+uses the global table or the default instance, so you would delete the word or the line. That is what the syntax means, not
+something we ran.
 <!-- --8<-- [end:reference] -->
 
 ## The steps

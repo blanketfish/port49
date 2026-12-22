@@ -46,9 +46,11 @@ A device that is in the inventory is answered by port49d as soon as it asks. A d
 configuration, and port49d then refuses break-glass in the middle of the paste. So a device stays out of the inventory until the step of its
 [device page](../device/index.md) that adds it.
 
-- **A file:** don't list the device yet. For the first policy's tests, write the two devices into a test copy of the file.
-- **NetBox or Nautobot:** tag only the devices port49 should serve, and name the tag in
-  [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags) ([how](what-is-read.md#filter-devices)). Give the tag to a device at its page's adding step. A device without the tag stays out.
+- **A file:** leave `devices:` empty. The shipped file is empty. For the first policy's tests, write the two devices into a test copy of the file.
+- **NetBox or Nautobot:** make a tag, and name it in
+  [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags) ([how](what-is-read.md#filter-devices)). Give the tag to a device at its page's
+  [adding step](../device/index.md#add-to-the-inventory). A device without the tag stays out. On a new install, port49d and the broker keep reading
+  `inventory_file` until your first device has its tag ([First sync](netbox-nautobot.md#point-at-service)).
 
 ## Who may write the inventory
 

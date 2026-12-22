@@ -70,18 +70,20 @@ You need these before step 3. Someone must issue them, so ask now. A trial with 
 | Certificate | Who issues it | Names it must carry | Used for |
 |---|---|---|---|
 | etcd's CA | your own CA (a new one for port49 is fine) | none | trust between etcd, `port49d`, the broker and `port49-inventory` |
-| Each etcd member's certificate, 3 of them | etcd's CA, for both server and client use | the member's host name, as written in the config | etcd's own traffic |
+| Each etcd member's certificate, 3 of them | etcd's CA, for both server and client use | the member's host name, as written in the config (with containers `etcd-1`, `etcd-2`, `etcd-3`), as a `DNS:` entry | etcd's own traffic |
 | `port49d`'s etcd client certificate | etcd's CA, client use only | common name `port49d` | `port49d` signs in to etcd |
 | The broker's etcd client certificate | etcd's CA, client use only | common name `port49-broker` | the broker signs in to etcd. It must not share a name with `port49d`'s. |
 | etcd's `root` client certificate | etcd's CA, client use only | common name `root` | you, to apply roles and take backups |
-| The broker's TLS certificate | a CA your people's computers trust, or one you hand them | the name people type to reach the broker | people's `port49` checks the broker |
+| The broker's TLS certificate | a CA your people's computers trust, or one you hand them | the name people type to reach the broker. A name needs a `DNS:` entry, an address needs an `IP:` entry: a certificate with only `DNS:` is refused for an address | people's `port49` checks the broker |
 | Your people's client CA | you already have it, if people sign in with certificates | none | the broker checks each person's certificate. Skip it for OIDC or directory password. |
 
 Optional certificates: one for the [TLS listener](tls.md) (port 300), and one for
 [`port49-inventory`](devices/netbox-nautobot.md#2-put-the-files-in-place), issued by etcd's CA for server use only.
 
 ??? example "Make the etcd certificates with openssl"
-    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`; with Helm's example etcd the members are `etcd-0`, `etcd-1` and `etcd-2`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`. For the broker's TLS certificate, use the member's extension file with `extendedKeyUsage=serverAuth` and the name people type.
+    This example makes etcd's CA, one member's certificate and `port49d`'s login certificate. Run it on your CA's machine, in `~/port49-pki`, a directory only you can read, outside any repository. It prints no key. Repeat the member step for each member (`etcd-2`, `etcd-3`; with Helm's example etcd the members are `etcd-0`, `etcd-1` and `etcd-2`) with its own name. Make the broker's and etcd's `root` login the same way as `port49d`'s, with the common name `port49-broker` and `root`.
+
+    The broker's TLS certificate doesn't come from etcd's CA. People's computers and your identity provider would have to trust that CA to reach the broker. Have your usual server CA issue it, for the name people type to reach the broker. With two brokers, one name goes in both certificates ([step 3 of the install guide](systemd.md#3-make-the-secrets)). If you have no such CA, make a second one, only for the broker's certificate, and give people its certificate.
 
     ```sh title="On your CA"
     umask 077
@@ -89,8 +91,8 @@ Optional certificates: one for the [TLS listener](tls.md) (port 300), and one fo
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
       -subj "/CN=port49 etcd CA" -keyout ~/port49-pki/etcd-ca-key.pem -out ~/port49-pki/etcd-ca.pem
 
-    # a member: server and client use, with its name
-    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectAltName=DNS:etcd-1.example.com\n' > ~/port49-pki/member.ext
+    # a member: server and client use, with its name. 127.0.0.1 is for a restore, which serves the store on loopback only
+    printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectAltName=DNS:etcd-1.example.com,IP:127.0.0.1\n' > ~/port49-pki/member.ext
     openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
       -subj "/CN=etcd-1.example.com" -keyout ~/port49-pki/etcd-1-key.pem -out ~/port49-pki/etcd-1.csr
     openssl x509 -req -in ~/port49-pki/etcd-1.csr -CA ~/port49-pki/etcd-ca.pem -CAkey ~/port49-pki/etcd-ca-key.pem -CAcreateserial \

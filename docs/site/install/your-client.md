@@ -30,15 +30,16 @@ Create `~/.port49/config.yaml`. Give it the broker's address and CA, and your si
 broker: https://broker.example.com:8443
 broker_ca: ~/.port49/broker-ca.pem
 method: oidc
+oidc_redirect_port: 18749
 ```
 
 The keys:
 
-- [`broker`](../reference/config/client.md#broker): the broker's address, with the port (8443 unless you changed it)
+- [`broker`](../reference/config/client.md#broker): the broker's address, with the port (8443 unless you changed it). With two brokers, it is the one name both brokers' certificates carry ([step 3 of your install guide](systemd.md#3-make-the-secrets))
 - [`broker_ca`](../reference/config/client.md#broker_ca): the CA file from step 2
 - [`method`](../reference/config/client.md#method): `oidc`, `directory` for a directory password, or `x509` for a client certificate. Without it, the client uses `x509`.
 
-With OIDC, also set [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) to the port you registered at the provider ([OIDC](sign-in/oidc.md)). With a client certificate, also set
+With OIDC, [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) is the port you registered at the provider ([OIDC](sign-in/oidc.md)). With a client certificate, drop that line and set
 [`cert`](../reference/config/client.md#cert) and [`key`](../reference/config/client.md#key) to your own certificate and key.
 
 ## 4. Log in once
@@ -51,6 +52,9 @@ port49 login
 
 You should see `port49: logged in to <broker>; the session ends at <time>`. This checks the broker, its CA and your sign-in. It needs no
 policy and no device. If it fails, [Log in](../use/login.md) lists what each message means.
+
+There is no sign-out command. To end the session now, stop the agent: `kill <pid>`, with the `agent pid` that `port49 login` printed. The agent's socket and
+log follow `XDG_RUNTIME_DIR`, not your home folder.
 
 ## 5. What to give other people
 

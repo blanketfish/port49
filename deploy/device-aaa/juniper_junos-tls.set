@@ -10,7 +10,8 @@
 #
 # Classes come from port49 platform export --classes (see juniper_junos.set).
 #
-# The device certificate and trust: NOT SHOWN. In the L73 and L88 h runs the lab placed the
+# NO TESTED WAY TO INSTALL THE DEVICE'S CERTIFICATE: use juniper_junos.set (TCP) unless you can
+# test it yourself. The device certificate and trust: NOT SHOWN. In the L73 and L88 h runs the lab placed the
 # trust material (the CA files under /var/db/aaa_certs/tacplus_tls/port49) and the client
 # key and certificate through a lab-only root shell (L88 h then took this file unchanged and a, b, d, e, f
 # passed), and the L73 note does not record which
