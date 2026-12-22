@@ -33,70 +33,18 @@ Pin the source address: port49 identifies a device by its source address, so it 
 change with the route.
 <!-- --8<-- [end:reference] -->
 
-## Paste the file
+## The steps
 
 The steps for each platform are on its setup page in the documentation. Each page has the same
 sections in the same order: before you start, load the configuration, the paste step by step,
-check that it works, locked out partway, turn it off again, and what we haven't tested.
+check that it works, locked out partway, turn it off again, and what we haven't tested. The
+details page lists what we measured, with the release and the lab note for each fact.
 
 | Platform | Setup page | What we measured |
 |---|---|---|
-| Arista EOS | `docs/site/admin/devices/arista-eos.md` | `docs/site/admin/devices/arista-eos-details.md` |
-| Cisco IOS XE | `docs/site/admin/devices/cisco-ios-xe.md` | `docs/site/admin/devices/cisco-ios-xe-details.md` |
-| Cisco NX-OS | `docs/site/admin/devices/cisco-nx-os.md` | `docs/site/admin/devices/cisco-nx-os-details.md` |
-| Juniper Junos | `docs/site/admin/devices/juniper-junos.md` | `docs/site/admin/devices/juniper-junos-details.md` |
-| Cisco IOS XR | `docs/site/admin/devices/cisco-ios-xr.md` | `docs/site/admin/devices/cisco-ios-xr-details.md` |
-| Nokia SR Linux | `docs/site/admin/devices/nokia-sr-linux.md` | `docs/site/admin/devices/nokia-sr-linux-details.md` |
-
-### Locked out partway
-
-If the inventory is synced from NetBox or Nautobot, take the device out of it there, or the next
-sync puts the device back. In a fleet of fewer than ten devices, the 10% limit refuses the removal,
-so [raise the limit for this change](../../docs/site/admin/inventory.md#a-deliberate-large-removal).
-Stopping every port49d the device uses is a second way in, and it takes port49 away from every
-other device those servers serve. Each setup page says when it is the right one.
-
-To take port49 off an IOS XE router, follow
-[Turn it off again](../../docs/site/admin/devices/cisco-ios-xe.md#turn-it-off-again).
-
-## What is measured
-
-Every measured fact about a platform is on its details page, sorted by topic, with the release and
-the lab note. A fact that rests on an open register entry is unmeasured: treat it as unknown, not as
-a promise. The sections below keep their old names so that links to them still lead somewhere.
-
-### Junos
-
-[How Juniper Junos behaves](../../docs/site/admin/devices/juniper-junos-details.md). Keep
-`authentication-order tacplus` alone: with `password` listed, a port49 deny falls through to the
-local password.
-
-### Cisco IOS XE
-
-[How Cisco IOS XE behaves](../../docs/site/admin/devices/cisco-ios-xe-details.md). Set an enable
-secret before you paste, and paste without a pause.
-
-### Cisco NX-OS
-
-[How Cisco NX-OS behaves](../../docs/site/admin/devices/cisco-nx-os-details.md). Paste the file in
-its order: the accounting line comes before `aaa authorization config-commands`. The file has no
-`deadtime` line; the details page says what you gain and lose if you add one.
-
-### Arista EOS
-
-[How Arista EOS behaves](../../docs/site/admin/devices/arista-eos-details.md). Set the switch's own
-enable password before you paste. A switch on the earlier enable list, `group port49 local`, with
-no enable password set is open: set one now.
-
-### Cisco IOS XR
-
-[How Cisco IOS XR behaves](../../docs/site/admin/devices/cisco-ios-xr-details.md). Add the
-`policy-platforms.yaml` block to your policy file, and read the paste for `% Invalid input` before
-you `commit`.
-
-### Nokia SR Linux
-
-[How Nokia SR Linux behaves](../../docs/site/admin/devices/nokia-sr-linux-details.md). SR Linux
-sends no command authorization to port49, so port49's command policy does not apply on it: the
-roles on the device decide what a user may run. A `tls-profile` was seen to send plain TACACS+ to
-the TLS port on 26.7.2, so keep SR Linux on port 49 with the shared key.
+| Arista EOS | [Set up Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/) | [How Arista EOS behaves](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos-details/) |
+| Cisco IOS XE | [Set up Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/) | [How Cisco IOS XE behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe-details/) |
+| Cisco NX-OS | [Set up Cisco NX-OS](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os/) | [How Cisco NX-OS behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os-details/) |
+| Juniper Junos | [Set up Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/) | [How Juniper Junos behaves](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos-details/) |
+| Cisco IOS XR | [Set up Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/) | [How Cisco IOS XR behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr-details/) |
+| Nokia SR Linux | [Set up Nokia SR Linux](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux/) | [How Nokia SR Linux behaves](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux-details/) |
