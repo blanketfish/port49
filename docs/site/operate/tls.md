@@ -190,7 +190,7 @@ What the [L73](../reference/lab-register.md#l73) runs saw:
 
 !!! warning "A store outage can lock out the local account"
     On IOS XE and XRd over TLS, a store outage that makes port49 answer `ERROR` also locks out the device's
-    local [break-glass](../concepts/index.md#glossary) account. The console is no way in on IOS XE as its file ships
+    local [break-glass](../start/words-we-use.md) account. The console is no way in on IOS XE as its file ships
     ([The console](../admin/devices/cisco-ios-xe.md#the-console)), and on IOS XR the
     [console is refused too](../admin/devices/cisco-ios-xr.md#break-glass-while-port49d-answers): wait, or stop port49d.
 
