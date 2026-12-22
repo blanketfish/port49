@@ -49,6 +49,9 @@ Five environment variables set the inputs, each with a default: `PORT49_COMPOSE_
 <!-- --8<-- [end:trial] -->
 
 <!-- --8<-- [start:install] -->
+This page installs port49 with Docker Compose from the repository. At the end you have `port49d`, the broker and a
+three-member etcd running, and one person logging in to one device. You need a Docker host and a copy of the repository.
+
 The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
 ready.
 
@@ -184,12 +187,12 @@ start line names all three etcd members at or above the floor (3.4.24, 3.5.8 or 
     both `healthcheck` blocks first. See
     [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
 
-A published port may change the device's source address. Measured in
-[L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39): it is kept for an off-host
-device, and masqueraded to the compose gateway for a device on another Docker network on the same host.
+A published port may change the device's source address. For a device on another host, port49d sees the
+device's own address. For a device on another Docker network on the same host, port49d sees the compose
+gateway's address, which is not the address in your inventory. We haven't tested a connection that docker-proxy itself relays.
 
-!!! warning "Unmeasured"
-    A connection that docker-proxy itself relays has not been measured.
+??? info "How we tested this"
+    See [L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39) in the lab register.
 
 ## 5. Make the issuing CA
 

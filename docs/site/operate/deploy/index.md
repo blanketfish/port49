@@ -5,8 +5,11 @@ description: The three ways to deploy port49, the parts of a deployment and what
 
 # Install
 
-Each deployment runs the same two processes, `port49d` and `port49-broker`, on the same etcd. Choose the
-one your team already operates.
+This page helps you pick an install method and check what to have ready. After the guide for your method you have `port49d`
+and the broker running, and one person logging in to one device.
+
+Each deployment runs the same two processes, `port49d` and `port49-broker`, on the same etcd. Choose the one your team
+already operates.
 
 | Deployment | You get | Guide |
 |---|---|---|
@@ -24,6 +27,24 @@ one your team already operates.
 | etcd | three members, port49's own |
 | `port49-inventory` | optional: [reads your devices from NetBox or Nautobot](../first-sync.md) |
 | Device | unmodified |
+
+## The steps, in every method
+
+The three guides do the same things. Their numbers differ a little, because each method starts the services at a different point.
+
+| What you do | systemd | Containers | Helm |
+|---|---|---|---|
+| Get the software | 1 | 1 | 4 (the chart) |
+| Set up etcd | 2 | in the stack | 2 |
+| Make the secrets | 3 | 2 | 1 |
+| Write the config | 4 | 3 | 4 |
+| Apply port49's etcd roles | 5 | 4 (done at start) | 3 |
+| Start | 8 | 4 | 4 |
+| Make the issuing CA, if the broker issues certificates | 6 | 5 | 5 |
+| Create the enrollment store, for directory password sign-in | 7 | 6 | 6 |
+| Set up admin access | 9 | 7 | 7 |
+| Set up the backups | 10 | 8 | 9 |
+| First device and first login | 11 | 9 | 10 |
 
 ## Before you start
 

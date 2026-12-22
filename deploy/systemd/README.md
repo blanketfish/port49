@@ -4,6 +4,9 @@ port49 runs as two systemd units, `port49d` and `port49-broker`, on your own etc
 package installs them.
 
 <!-- --8<-- [start:install] -->
+This page installs port49 on Linux hosts from the `.deb` or `.rpm` package. At the end you have `port49d` and the broker
+running on your own etcd, and one person logging in to one device. You need root on the hosts and three hosts for etcd.
+
 The package installs three units. None is enabled or started until you do it.
 
 | Unit | Runs as | Does |

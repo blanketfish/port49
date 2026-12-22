@@ -4,6 +4,9 @@ The chart runs `port49d` and `port49-broker` as two StatefulSets, a PVC per repl
 supply.
 
 <!-- --8<-- [start:install] -->
+This page installs port49 on Kubernetes with the Helm chart. At the end you have `port49d` and the broker running on your
+own etcd, and one person logging in to one device. You need a cluster, `kubectl` and `helm`, and an etcd you can reach.
+
 The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
 ready.
 
@@ -117,7 +120,7 @@ Four values are required:
 1. `etcd.endpoints`: every member, at least three. The schema refuses fewer, a repeated or non-https
    member, and an empty Secret name. A client given one URL has no failover.
 2. `keys.existingSecret`: mounted whole at `/run/port49/keys`, in port49d's pod only, mode 0440 under
-   `fsGroup` (measured on kind: [L82](https://blanketfish.github.io/port49/latest/reference/lab-register/#l82)).
+   `fsGroup`.
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
 4. `policy` and `inventory`, with `--set-file`. Without a policy port49d refuses to start. If your devices are in NetBox or
    Nautobot, leave `inventory` out and add the two flags from
@@ -256,26 +259,32 @@ the script. Each admin needs a security key, so do this before you need it.
 ## 8. Expose port 49
 
 port49d admits a device by the address it sees, so the device's source address must reach it unrewritten.
-`service.type` defaults to LoadBalancer with `externalTrafficPolicy: Local`. Measured on kind
-([L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39), kube-proxy in iptables
-mode, a device outside every node, a NodePort Service):
+`service.type` defaults to LoadBalancer with `externalTrafficPolicy: Local`. Keep `Local`. With `Cluster`, port49d sees a
+pod-network address or a node's address, and every login fails.
 
-| Setting, and where the device dials | Result |
-|---|---|
-| `Cluster`, a node running the pod | fails: the source port49d sees is a pod-network address |
-| `Cluster`, a node not running the pod | fails: the source is that node's own address |
-| `Local`, a node running the pod | works: port49d sees the device's own address |
-| `Local`, a node not running the pod | times out, and port49d logs nothing |
+Under `Local`, give devices the LoadBalancer address, not a node's address. A pod that moves leaves its old node
+answering nothing. MetalLB in BGP mode advertises the address only from nodes with a ready pod.
 
-Keep `Local`. Under `Local`, give devices the LoadBalancer address, not a node's address: a pod that moves
-leaves its old node answering nothing. MetalLB in BGP mode advertises the address only from nodes with a
-ready pod ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) measured that). For
-an anycast address, set `service.anycast.enabled: true` and `service.anycast.address`. The chart then
+For an anycast address, set `service.anycast.enabled: true` and `service.anycast.address`. The chart then
 requires `service.type: LoadBalancer`, `externalTrafficPolicy: Local` and `port49d.preStopSeconds` of at
 least 15, and refuses anything else.
 
-!!! warning "Unmeasured"
-    A cloud load balancer has not been measured.
+We haven't tested a cloud load balancer.
+
+??? info "How we tested this"
+    On kind, with kube-proxy in iptables mode, a device outside every node and a NodePort Service
+    ([L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39)):
+
+    | Setting, and where the device dials | Result |
+    |---|---|
+    | `Cluster`, a node running the pod | fails: the source port49d sees is a pod-network address |
+    | `Cluster`, a node not running the pod | fails: the source is that node's own address |
+    | `Local`, a node running the pod | works: port49d sees the device's own address |
+    | `Local`, a node not running the pod | times out, and port49d logs nothing |
+
+    That MetalLB advertises the address only from nodes with a ready pod was measured in
+    [L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85). The mounted key files' mode under
+    `fsGroup` was measured on kind in [L82](https://blanketfish.github.io/port49/latest/reference/lab-register/#l82).
 
 To check, run a TACACS+ login from a device. `port49d` logs the device's own address, and the decision log
 holds a `redeem` record with `verdict: permit`.
@@ -444,11 +453,13 @@ grants and names `port49d store-roles` in the line, but it does not check every 
 
 A terminating port49d pod keeps serving for `port49d.preStopSeconds` (default 15) before it closes its
 listeners, so the route to it is withdrawn first. Without the wait, a login that a router or load balancer
-still sent to the pod was refused: with MetalLB over BGP the route left the router 6.6 s after the listener
-closed ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) c, measured on kind),
-and a rolling restart without the wait lost one login of 42 past its retry ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) d). With the 15 s wait it lost
-none (55 of 55). The image has no shell, so the wait is the kubelet's own `sleep` action, which needs
+still sent to the pod is refused. The image has no shell, so the wait is the kubelet's own `sleep` action, which needs
 Kubernetes 1.30 or later. On an older cluster set `port49d.preStopSeconds: 0`.
+
+??? info "How we tested this"
+    With MetalLB over BGP the route left the router 6.6 s after the listener closed
+    ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) c, on kind). A rolling restart
+    without the wait lost one login of 42 past its retry ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) d). With the 15 s wait it lost none (55 of 55).
 
 `port49d.terminationGracePeriodSeconds` (default 60) must be at least the sleep plus 30, port49d's longest
 drain. The chart refuses a smaller value.
