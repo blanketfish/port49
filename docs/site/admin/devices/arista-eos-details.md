@@ -21,7 +21,7 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 ### When port49d is stopped or closes its listeners
 
 - With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS. With port49d's listeners closed, in 150 ms and 2.5 s ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md); [L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cells b and d).
-- While port49d has closed its listeners, commands in sessions that were already open ran under local authorization, so a command port49 would deny is then decided locally ([L41-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md), cell 3).
+- While port49d has closed its listeners, a command in a session that was already open ran without port49 being asked. That was measured with a permitted command. Whether the switch refuses anything itself then, we haven't tested: a command port49 would deny was never tried ([L41-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md), cell 3).
 - With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md); [L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cell f).
 - Under the reference during a store hang, the break-glass login landed at once (1.1 s) ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md), cell c).
 - Session survives a key retire or reload, and a served device's FAIL is final ([L29-reload-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-arista_eos.md), 4.31). On cEOS 4.36.3M the commands after the reload were refused, the next token login was refused for 6 s, and break-glass logged in ([L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cell g).
@@ -70,7 +70,8 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 
 - With no port set, EOS dials 300 and sends a leaf only ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell a).
 - With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell j, case j2).
-- When port49d answers an ERROR over TLS, does the device fall to its local login? Yes ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell i).
+- Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: EOS (cEOS) fell to its local login ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell i).
+- Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on EOS (cEOS) ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell i).
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 

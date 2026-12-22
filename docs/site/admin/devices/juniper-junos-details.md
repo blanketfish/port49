@@ -65,7 +65,8 @@ This page holds the measurements behind the [Juniper Junos setup page](juniper-j
 
 - With no port set, Junos dials 49 and sends a leaf and an intermediate ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md), cell a).
 - With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md), cell j, case j2).
-- When port49d answers an ERROR over TLS, does the device fall to its local login? Yes, with `password` after `tacplus` in the authentication order ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md), cell i).
+- Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: Junos (vJunos-router) fell to its local login ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md), cell i). The lab's authentication order for that run was `tacplus password`, so the local password came after port49d. With `tacplus` alone, as the Junos file ships, an ERROR is final.
+- Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on Junos (vJunos-router) ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md), cell i).
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 
