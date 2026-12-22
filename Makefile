@@ -72,11 +72,29 @@ HW_PACKAGES = ./internal/hwkey/... ./internal/clientkey/... ./internal/agent/...
 test-hw: check-static
 	CGO_ENABLED=0 PORT49_TEST_HW_REQUIRED=1 go test -tags hwkey,hwkey_dlopen $(HW_PACKAGES) -count=1 -timeout 20m
 
-# internal/port49d took about 943 s under the full parallel suite (12a), against
-# a 20-minute limit, so the limit is set here rather than left to turn a slow
-# machine into a timeout panic.
+# internal/port49d and internal/store/etcd mostly wait (for a timeout, a lease, an
+# election), one test after the other: 23 and 8 minutes with the processor idle. So
+# they run in parts side by side, each its own go test, beside every other package.
+# testshard cuts them, as in CI, and its -check fails if a test is dropped or repeated.
+# -k: a failure in one part does not hide another's.
+# Each part prints when it is done; the make that macOS ships cannot, and mixes them.
+PARALLEL = --no-print-directory -k -j $(if $(filter output-sync,$(.FEATURES)),--output-sync=target)
+PORT49D_PARTS = 1 2 3 4 5 6 7 8
+STORE_PARTS = 1 2 3 4
 test: lab-unit test-python
-	go test ./... -count=1 -timeout 30m
+	go run ./tests/ci/cmd/testshard -pkg ./internal/port49d -check -n $(words $(PORT49D_PARTS))
+	go run ./tests/ci/cmd/testshard -pkg ./internal/store/etcd -check -n $(words $(STORE_PARTS))
+	$(MAKE) $(PARALLEL) test-others \
+	  $(PORT49D_PARTS:%=test-port49d-%) $(STORE_PARTS:%=test-store-%)
+
+test-others:
+	go test $$(go list -f '{{if and (ne .ImportPath "$(PORT49D_PKG)") (ne .ImportPath "$(STORE_PKG)")}}{{.ImportPath}}{{end}}' ./...) -count=1 -timeout 30m
+
+$(PORT49D_PARTS:%=test-port49d-%): test-port49d-%:
+	@$(MAKE) --no-print-directory test-shard SHARD=$*/$(words $(PORT49D_PARTS))
+
+$(STORE_PARTS:%=test-store-%): test-store-%:
+	@$(MAKE) --no-print-directory test-shard SHARD_PKG=./internal/store/etcd SHARD=$*/$(words $(STORE_PARTS))
 
 # CI runs the suite in three kinds of job (.github/workflows/test.yml):
 #   test-rest   everything but internal/port49d, plus the ACL and busybox tests
@@ -88,6 +106,9 @@ test: lab-unit test-python
 #   test-root   the tests that skip unless run as root, which must pass, not skip.
 # A skip in a must-pass test fails: tests/ci/cmd/mustpass reads go test -json.
 PORT49D_PKG = github.com/blanketfish/port49/internal/port49d
+STORE_PKG = github.com/blanketfish/port49/internal/store/etcd
+# The package test-shard cuts; CI's shards are all internal/port49d's.
+SHARD_PKG = ./internal/port49d
 # The ACL tests, as a comma list like ROOT_TESTS: three need setfacl, the Xattr ones only an ACL-capable filesystem.
 ACL_TEST = TestAnACLGrantingWriteIsRefused,TestAnACLGrantingAnotherUserReadIsRefused,TestTheSystemdCredentialShapeIsAccepted,TestAnACLXattrGrantingAnotherUserReadIsRefused,TestTheSystemdCredentialShapeXattrIsAccepted,TestAnACLXattrGrantingAnotherUserWriteOnTheDirIsRefused,TestTheSystemdDirectoryShapeXattrIsAccepted
 # The tests that must pass, not skip, as a comma list: it is mustpass's -tests as it stands,
@@ -110,8 +131,8 @@ race-rest:
 
 test-shard:
 	@test -n "$(SHARD)" || { echo "usage: make test-shard SHARD=i/n"; exit 2; }
-	@re=$$(go run ./tests/ci/cmd/testshard -pkg ./internal/port49d -shard $(SHARD)) || exit 1; \
-	  go test $(RACE) ./internal/port49d/ -count=1 -timeout 30m -run "$$re"
+	@re=$$(go run ./tests/ci/cmd/testshard -pkg $(SHARD_PKG) -shard $(SHARD)) || exit 1; \
+	  go test $(RACE) $(SHARD_PKG) -count=1 -timeout 30m -run "$$re"
 
 race-shard:
 	$(MAKE) test-shard RACE=-race SHARD=$(SHARD)
@@ -143,13 +164,23 @@ test-race:
 # device's output into a verdict, and the committed notes they must still
 # read the same — live behind the `lab` tag with the harness they serve, so
 # `go test ./...` never builds them. This runs each Test in a *_unit_test.go
-# file, by anchored name, and nothing that brings a device up.
-LAB_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/*_unit_test.go | sed 's/^func //' | paste -sd'|' -)
+# file, by anchored name, and nothing that brings a device up. Most of them wait for a
+# fake router's console: 18 minutes one after the other, so they run in parts side by
+# side. Part i holds every test whose line number leaves i-1 over, so none is left out.
+LAB_UNIT_PARTS = 1 2 3 4 5 6 7 8
 
 L62_UNIT_TESTS = $(shell grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/l62/*_unit_test.go | sed 's/^func //' | paste -sd'|' -)
 
 lab-unit:
-	go test -tags lab ./tests/lab/ -run '^($(LAB_UNIT_TESTS))$$' -count=1 -timeout 20m
+	$(MAKE) $(PARALLEL) lab-unit-l62 $(LAB_UNIT_PARTS:%=lab-unit-%)
+
+$(LAB_UNIT_PARTS:%=lab-unit-%): lab-unit-%:
+	@re=$$(grep -ho '^func Test[A-Za-z0-9_]*' tests/lab/*_unit_test.go | sed 's/^func //' | \
+	  awk 'NR % $(words $(LAB_UNIT_PARTS)) == $* - 1' | paste -sd'|' -); \
+	  test -n "$$re" || { echo "lab-unit-$*: no tests"; exit 1; }; \
+	  go test -tags lab ./tests/lab/ -run "^($$re)\$$" -count=1 -timeout 20m
+
+lab-unit-l62:
 	go test -tags lab ./tests/lab/l62/ -run '^($(L62_UNIT_TESTS))$$' -count=1
 
 # The L62 session's stand-up (runbooks/L62-ser8.md, P0): the lab Keycloak and
