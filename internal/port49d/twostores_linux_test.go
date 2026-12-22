@@ -35,7 +35,13 @@ import (
 // holding scope's families (plan 11a, R23), and a proxy to it.
 func rolesMemberScoped(t *testing.T, scope etcd.Scope) (*etcdtest.Server, *etcdtest.Proxy) {
 	t.Helper()
-	srv := etcdtest.Start(t, etcdtest.Options{TLS: true})
+	return rolesMemberScopedOpts(t, scope, etcdtest.Options{TLS: true})
+}
+
+// rolesMemberScopedOpts is rolesMemberScoped on a member started with o.
+func rolesMemberScopedOpts(t *testing.T, scope etcd.Scope, o etcdtest.Options) (*etcdtest.Server, *etcdtest.Proxy) {
+	t.Helper()
+	srv := etcdtest.Start(t, o)
 	var grants []etcdtest.Grant
 	for _, g := range etcd.RolesFor("/port49/", scope) {
 		grants = append(grants, etcdtest.Grant{Role: g.Role, Key: g.Key, RangeEnd: g.RangeEnd, Write: g.Write})
