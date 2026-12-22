@@ -396,8 +396,8 @@ port49d and the broker have.
         ```
 
 3. The service doesn't know the old devices any more, so port49d and the broker compare its first inventory with theirs. If they refuse it because
-   devices are missing, [don't raise the limit](../admin/inventory.md#missing-after-lost-state). If it's because of changed keys or addresses, see
-   [changed keys and addresses](../admin/inventory.md#changed-keys).
+   devices are missing, [don't raise the limit](../admin/inventory-held-changes.md#missing-after-lost-state). If it's because of changed keys or addresses, see
+   [changed keys and addresses](../admin/inventory-held-changes.md#changed-keys).
 
 **With containers, if the volumes `port49d-etc`, `broker-etc` and `inventory-etc` are lost** and you have no backup of the key, start afresh. port49d
 then serves no logins until the first sync works:

@@ -140,10 +140,12 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 }
 
 // KeyAnchor is the id of a key's row on its reference page: the dotted path with its dots as hyphens and
-// the list-item marker left out ("broker.identity.humans.[].type" is "broker-identity-humans-type"). The
+// the list-item marker left out ("broker.identity.humans.[].type" is "broker-identity-humans-type") and a map key
+// written "name" ("keys.<name>.current.version" is "keys-name-current-version", so Markdown can link it). The
 // id is the same on every build, so a link to it keeps working.
 func KeyAnchor(path string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(path, ".[]", ""), ".", "-")
+	path = strings.ReplaceAll(strings.ReplaceAll(path, ".[]", ""), ".<name>", ".name")
+	return strings.ReplaceAll(path, ".", "-")
 }
 
 // BrokerSection is the part of port49d's page about port49-broker.yaml, which has port49d.yaml's schema

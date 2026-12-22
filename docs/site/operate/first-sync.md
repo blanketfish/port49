@@ -60,7 +60,7 @@ Step 1 is in the web pages of NetBox or Nautobot. Step 7 is on any computer with
 In NetBox's or Nautobot's web pages:
 
 1. Make a user for port49 with **view** permission on
-   [these objects](../admin/inventory.md#token-permissions), and nothing else.
+   [these objects](../admin/inventory-netbox.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
 
@@ -253,7 +253,7 @@ sites and the same address in two VRFs.
 
 With such a pair, the sync publishes nothing, and the log names the devices with their IDs. A long list is cut there, and
 `port49-inventory sync --show-left-out` lists every one. Give each device its own name and address, or
-[keep the ones nobody logs in to out](../admin/inventory.md#duplicates). Two devices with the same name and no address, such as power
+[keep the ones nobody logs in to out](../admin/inventory-left-out.md#duplicates). Two devices with the same name and no address, such as power
 strips, are only left out.
 
 ## 4. Start it
@@ -410,7 +410,7 @@ Skip this on a new install.
 
     - **`key_ref` on a device.** Add a key group with the device's name to the policy: `{match: {name: edge-sw1}, key_ref: example}`.
     - **`key_groups` in the file.** Move them to the policy.
-    - **`transport: tls`.** [Set the field in NetBox](../admin/inventory.md#synced-transport) first, or the device goes back to its shared key
+    - **`transport: tls`.** [Set the field in NetBox](../admin/inventory-tls.md#synced-transport) first, or the device goes back to its shared key
       and its logins fail.
 
     With systemd, roll each change of the policy out to every port49d host and to the service's host, and run `sudo systemctl reload port49d`.
@@ -586,4 +586,4 @@ old file.
 
 ## What next
 
-The devices now come from your source. Next, [write your first policy](../admin/policy.md) if you have not, and [set up admin access](../admin/admin-access.md). To let a held change through, or when an inventory key is lost, see [Held changes](../admin/inventory.md#held-changes) and [A lost or leaked inventory key](inventory-keys.md).
+The devices now come from your source. Next, [write your first policy](../admin/policy.md) if you have not, and [set up admin access](../admin/admin-access.md). To let a held change through, or when an inventory key is lost, see [Held changes](../admin/inventory-held-changes.md) and [A lost or leaked inventory key](inventory-keys.md).

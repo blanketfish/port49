@@ -54,7 +54,7 @@ This page installs port49 with Docker Compose on one Docker host. At the end `po
 if your [certificates are ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates).
 
 Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the server, the
-certificates and the choices you need. A one-machine trial with throwaway certificates is a different page: [Try it](https://blanketfish.github.io/port49/latest/operate/containers/trial/).
+certificates and the choices you need. A one-machine trial with throwaway certificates is a different page: [Try it](https://blanketfish.github.io/port49/latest/start/try-it/).
 
 The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/operate/systemd/install/)
 and [Helm](https://blanketfish.github.io/port49/latest/operate/helm/install/) guides. Run every command on the Docker host, in
@@ -500,7 +500,7 @@ Two brokers wrote the record at once. Start it again.
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
 ```
 
-This broker missed a CA rotation. Copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca) has the steps.
+This broker missed a CA rotation. Copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/) has the steps.
 
 ## The broker can't write its state directory
 

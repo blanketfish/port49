@@ -5,9 +5,10 @@ description: Connect port49 to an LDAP directory for groups, certificate mapping
 
 # The directory
 
-A directory (LDAP or Active Directory) supplies the people behind `group:` subjects and the `username_attribute` a
-device login uses. It is also where [directory password sign-in](sign-in/directory-password.md) checks passwords. It is
-off until you configure `broker.directory`. Every key is in the [port49d reference](../reference/config/port49d.md).
+This page connects port49 to a directory (LDAP or Active Directory). At the end the broker can find the people behind your
+`group:` subjects and the [`username_attribute`](../reference/config/port49d.md#broker-directory-username_attribute) a device login uses. The directory is also where
+[directory password sign-in](sign-in/directory-password.md) checks passwords. It is off until you configure
+`broker.directory`. Every key is in the [port49d reference](../reference/config/port49d.md).
 
 A [principal](../start/words-we-use.md) is the name port49 gives a person after checking their credential.
 
@@ -16,7 +17,7 @@ A [principal](../start/words-we-use.md) is the name port49 gives a person after 
 1. Describe the directory in the broker config. `deploy/compose/config/port49-broker.yaml`
    has a commented `broker.directory:` block to start from. A minimal Active Directory block with a Kerberos bind looks like this:
 
-    ```yaml
+    ```yaml title="port49-broker.yaml"
     broker:
       directory:
         servers:
@@ -31,6 +32,17 @@ A [principal](../start/words-we-use.md) is the name port49 gives a person after 
         nested_groups: in_chain
     ```
 
+    The keys that matter:
+
+    - [`servers.uri`](../reference/config/port49d.md#broker-directory-servers-uri): the directory server to ask
+    - [`servers.site`](../reference/config/port49d.md#broker-directory-servers-site): which site the server is in; the broker prefers its own
+    - [`servers.priority`](../reference/config/port49d.md#broker-directory-servers-priority): which server first, within a site
+    - [`ca_file`](../reference/config/port49d.md#broker-directory-ca_file): the CA that signs the directory's certificate
+    - [`bind.mechanism`](../reference/config/port49d.md#broker-directory-bind-mechanism): how the broker proves itself to the directory
+    - [`bind.keytab_file`](../reference/config/port49d.md#broker-directory-bind-keytab_file): the Kerberos key for the bind
+    - [`base_dn`](../reference/config/port49d.md#broker-directory-base_dn): where in the directory to search
+    - [`nested_groups`](../reference/config/port49d.md#broker-directory-nested_groups): how groups inside groups count
+
     The broker prefers servers in its own site, then the highest `priority`, then file order. A plain `ldap://` server
     needs `start_tls: true`.
 
@@ -41,7 +53,7 @@ A [principal](../start/words-we-use.md) is the name port49 gives a person after 
         Put the keytab at `/etc/port49/directory/svc-port49.keytab` (0600, owned by `port49-broker`) with the `krb5.conf`
         beside it. Set the site with `sudo systemctl edit port49-broker`:
 
-        ```ini
+        ```ini title="/etc/systemd/system/port49-broker.service.d/override.conf"
         [Service]
         Environment=PORT49_SITE=hq
         ```
@@ -69,14 +81,14 @@ A directory outage never makes `/readyz` fail. What keeps working depends on how
 
 1. For `grace` (4h by default), a session on a stored membership goes on.
 2. Past `grace`, a [mint](../start/words-we-use.md) (a new token) or refresh is refused `directory_unavailable`.
-3. Past `session.staleness_ceiling` (4h by default), a command is denied `context_stale`.
+3. Past [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4h by default), a command is denied `context_stale`.
 
 [Troubleshooting](../operate/troubleshooting/index.md) shows what a stale copy looks like.
 
 ### A server that stops answering {#a-server-that-stops-answering}
 
 A firewall that dropped its state can leave a directory server open but silent. Each query then waits
-`broker.directory.query_timeout`, and the broker dials a new connection. You see a brief burst of slow mints, with
+[`broker.directory.query_timeout`](../reference/config/port49d.md#broker-directory-query_timeout), and the broker dials a new connection. You see a brief burst of slow mints, with
 `port49_directory_server_up` still 1, counted by `port49_directory_queries_total{outcome="fault"}`.
 
 If a server keeps timing out, port49 stops sending it queries until a probe, every `circuit_breaker.probe_interval` (1m), finds it answering. That happens after
@@ -98,29 +110,31 @@ If a server keeps timing out, port49 stops sending it queries until a probe, eve
 | Samba AD | `simple` or `gssapi` | SASL EXTERNAL is refused (LDAP result 1), which port49 counts as a server fault: it stops sending queries to every server and `port49_directory_server_up` drops to 0. `gssapi` needs `ldap server require strong auth = allow_sasl_over_tls`. `in_chain` works |
 | Windows AD | `external` over `ldap://` with `start_tls: true` | `ldaps://` gets result 7. Result 49 means the certificate is unmapped or that DC's KDC is down. `gssapi` is refused under `LdapEnforceChannelBinding = 2` |
 
-The Windows row is measured on Windows Server 2025 only
-([L44](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L44-windows_ad.md)). Older Windows Server
-releases are unmeasured. OpenLDAP and Samba are in
-[L42](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L42-openldap.md) and
-[L43](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L43-samba_ad.md).
+We tested the Windows row on Windows Server 2025 only. We haven't tested older Windows Server releases.
+
+??? info "How we tested this"
+    Windows AD: [L44](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L44-windows_ad.md). OpenLDAP:
+    [L42](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L42-openldap.md). Samba:
+    [L43](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L43-samba_ad.md).
 
 ## Who a person is
 
-`principal_attribute` and `username_attribute` must be writable only by directory administrators, and need a
+[`principal_attribute`](../reference/config/port49d.md#broker-directory-principal_attribute) and [`username_attribute`](../reference/config/port49d.md#broker-directory-username_attribute) must be writable only by directory administrators, and need a
 case-insensitive matching rule. Whoever can write them chooses who a person is.
 
-port49 ties a principal to the directory entry it first saw, by the entry's immutable id (`entryUUID` or `objectGUID`),
-so a rename is followed. Two entries claiming one principal are refused `identity_ambiguous`, and a username that two
-entries claim is refused `username_collision`. When a person's entry is rebuilt with a new id, run
-`port49 directory forget <principal>` on your workstation, through your agent. It releases the tie, and needs the
-`forget_principals` right and a touch.
+port49 ties a principal to the directory entry it first saw, by the entry's immutable id (`entryUUID` or `objectGUID`), so a
+rename is followed. Two entries claiming one principal are refused `identity_ambiguous`. A username that two entries claim is
+refused `username_collision`.
 
-`nested_groups` is `in_chain` (Active Directory's chain matching), `recursive` or `direct`. `prewarm` looks up group
-members ahead of a person's first login. `broker.refresh_interval` (5m by default) re-verifies every live principal.
+When a person's entry is rebuilt with a new id, run [`port49 directory forget <principal>`](../reference/commands.md#port49-directory-forget) on your workstation, through your
+agent. It releases the tie, and needs the `forget_principals` right and a touch.
+
+[`nested_groups`](../reference/config/port49d.md#broker-directory-nested_groups) is `in_chain` (Active Directory's chain matching), `recursive` or `direct`. `prewarm` looks up group
+members ahead of a person's first login. [`broker.refresh_interval`](../reference/config/port49d.md#broker-refresh_interval) (5m by default) re-verifies every live principal.
 
 ## Certificate mapping
 
-`certificate_mapping` says how a client certificate finds its directory entry:
+[`certificate_mapping`](../reference/config/port49d.md#broker-directory-certificate_mapping-kind) says how a client certificate finds its directory entry:
 
 1. The certificate must match exactly one entry. No match is refused `identity_unmapped`, and more than one is refused
    `identity_ambiguous`. port49 never picks one.
@@ -135,7 +149,7 @@ members ahead of a person's first login. `broker.refresh_interval` (5m by defaul
 The directory finds a person's entry from the certificate through `altSecurityIdentities`, so each entry holds the string
 for its certificate. port49 computes the same string Windows does:
 
-```text
+```text title="altSecurityIdentities value"
 X509:<I>DC=com,DC=corp,CN="corp, ""east"" CA"<SR>11AC0000000012
 ```
 
@@ -146,9 +160,9 @@ first, and `<SR>` is the serial's bytes reversed in upper-case hex.
     A value is quoted as Windows' CertNameToStr quotes it: if it is empty, contains any of `,+="<>#;` or a newline, or
     has leading or trailing white space, with an inner `"` doubled. A backslash and a slash are not quoted.
 
-    A comma, a plus, an inner quote and a leading space were measured. An empty value, trailing white space, `=`, `<`,
-    `>`, `#`, `;`, a newline and white space other than a plain space are unmeasured, so a certificate whose issuer
-    holds one is a case to test.
+    We tested a comma, a plus, an inner quote and a leading space. We haven't tested an empty value, trailing white space,
+    `=`, `<`, `>`, `#`, `;`, a newline and white space other than a plain space. If a certificate's issuer holds one,
+    test it first.
 
 A multi-valued relative distinguished name in the issuer has no one string, so port49 does not guess one. The mapping is
 empty and the certificate is refused `identity_unmapped`.

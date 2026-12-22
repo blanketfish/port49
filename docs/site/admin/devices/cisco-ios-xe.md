@@ -149,7 +149,7 @@ You are locked out when a refused line shows `port49: this session was not authe
 **No.** Use break-glass, which means taking the router out of port49's hands:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the router back. port49 users can't log in until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory-removals.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
 3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`.
 4. Put the router back in the inventory, and lower the limit again. Then go on with step 4 of the paste.
 

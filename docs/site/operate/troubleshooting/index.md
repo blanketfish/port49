@@ -242,7 +242,7 @@ If that takes too long, use the first of these that your platform allows. They a
    other platforms it is not measured, so try it. If the inventory is synced from NetBox or Nautobot, change it
    there, or the next sync puts the device back. Wait for `inventory reloaded` in each port49d's log, then log in
    with break-glass after 1 minute over TCP or 2 minutes over TLS. In a fleet of fewer than ten devices the 10%
-   limit refuses the removal: [raise it for this change](../../admin/inventory.md#a-deliberate-large-removal).
+   limit refuses the removal: [raise it for this change](../../admin/inventory-removals.md#a-deliberate-large-removal).
    port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, and log in with break-glass. If every port49d host in the list is down and
    gives no answer at all, break-glass works too, but [each login and command waits](../../admin/devices/index.md#no-answer): on IOS XE give a login two minutes. On each port49d host (systemd, Containers), or in every cluster the device uses (Helm):
@@ -595,7 +595,7 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
-([Key rotation](../../admin/key-rotation.md#the-encryption-key)).
+([Key rotation](../../admin/key-rotation-encryption.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
     From the code (not measured), sessions already open are denied `context_stale` once

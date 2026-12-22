@@ -1090,7 +1090,7 @@ Records made with one key can't be read with another. Keep a safe copy, and don'
 | `--broker-user` | `USER` | The user the broker runs as, who will own broker-encryption.key. A number works as in --daemon-user. Default: port49-broker. |
 | `--daemon-user` | `USER` | The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d. |
 | `--dir` | `DIR` | The directory to write the files to. It must exist. Default: /etc/port49/secrets. |
-| `--id` | `ID` | A name for the key, when you change to a new one: the files are then encryption-ID.key and broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes the files: https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-encryption-key says how to change keys without losing records. |
+| `--id` | `ID` | A name for the key, when you change to a new one: the files are then encryption-ID.key and broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes the files: https://blanketfish.github.io/port49/latest/admin/key-rotation-encryption/#the-encryption-key says how to change keys without losing records. |
 | `--import` | `FILE` | Use the key in this file, copied from another host, instead of making a new one. Delete the copy afterward. |
 
 Example:

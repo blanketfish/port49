@@ -20,7 +20,7 @@ devices:
 
 !!! note "Devices from NetBox or Nautobot"
     To move one device at a time, use a custom field. To move all devices of a source at once, set `transport: tls` on
-    the source ([how](../admin/inventory.md#synced-transport)).
+    the source ([how](../admin/inventory-tls.md#synced-transport)).
 
 | Listener | Config key | Default | Device record |
 |---|---|---|---|
@@ -149,7 +149,7 @@ When a certificate's status cannot be established (a CRL source down past the li
 3. On the device, add the TLS server with its port set explicitly: the platforms differ with none set
    (table below).
 4. Change the device's inventory `transport` to `tls`. The device is then declined on 49 and served on 300. If the
-   device comes from NetBox or Nautobot, write `tls` in its [transport field](../admin/inventory.md#synced-transport).
+   device comes from NetBox or Nautobot, write `tls` in its [transport field](../admin/inventory-tls.md#synced-transport).
 5. Remove the shared-key server from the device.
 
 !!! note "The name in NetBox or Nautobot must match the certificate"
@@ -161,7 +161,7 @@ When a certificate's status cannot be established (a CRL source down past the li
 Keep the window in which a device lists both a TLS server and a plain one short (RFC 9887 section 6.1).
 A sync that flips a device from `tls` to `tcp` is recorded `transport_changed`
 ([alert](../reference/alerts.md#port49_inventory_transport_changed)). port49 does not block it for up to 3 devices in an hour.
-port49-inventory [holds](../admin/inventory.md#held-changes) a larger change until someone allows it.
+port49-inventory [holds](../admin/inventory-held-changes.md#held-changes) a larger change until someone allows it.
 
 What each platform does, when you migrate:
 

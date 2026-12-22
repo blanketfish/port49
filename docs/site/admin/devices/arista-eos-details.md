@@ -16,7 +16,7 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 
 - A deny port49 answers is never tried locally ([L4-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)).
 - An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL `store_unavailable`, and does not go on to local, so the person is thrown out ([L4-error-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md)). [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) says what to do.
-- Break-glass gets full control over SSH only while port49d is stopped ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)), or the switch is [out of the inventory](arista-eos.md#locked-out-partway) ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md)).
+- Break-glass gets full control over SSH only while port49d is stopped ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)), or the switch is [out of the inventory](arista-eos.md#locked-out-partway) ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md), cell B1). In that cell the lab stopped port49d and started it again with the switch taken out of the inventory. It did not wait for a running port49d to reload the inventory.
 
 ### When port49d is stopped or closes its listeners
 

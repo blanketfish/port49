@@ -65,7 +65,7 @@ Measured on XRd 26.1.1 over plain TCP, as break-glass over SSH, on a router with
 What the lab did, in the order the setup page gives ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md)):
 
 - A port49 user who may configure the router logged in and repaired it (cells B-bad and F).
-- With the router out of the inventory on every port49d, after `inventory reloaded` and a minute's wait, break-glass logged in. The lab restarted port49d with the changed inventory instead of reloading it (cell B1).
+- With the router out of the inventory, break-glass logged in after a minute's wait. In cell B1 the lab stopped port49d and started it again with the changed inventory. A running port49d that reloads the inventory (`inventory reloaded` in its log) was not what was measured.
 - With every port49d stopped, break-glass logged in ([L93-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L93-cisco_xrd.md), cell b).
 - Once in, removing `aaa authorization commands default group port49 local` and committing worked, 1 minute 54 seconds after the inventory change ([L100-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_xrd.md), cell B1).
 
