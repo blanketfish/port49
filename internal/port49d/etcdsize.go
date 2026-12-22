@@ -16,8 +16,9 @@ const whyFull = "At the limit etcd refuses every write, and then no login by tok
 
 // sayEtcdSize says, from the answers a start already has, when etcd's size limit is its 2 GiB default or its
 // database uses more than 80% of its limit (spec §12, "Warnings at a start"). One line for each cause, naming
-// the members. A member that did not answer, or an older one that reports no limit, is left out, so the line
-// never guesses: it only says what a member reported. Nothing here waits, and nothing here stops a start.
+// the members. A member that did not answer, or reports a negative limit (quotas off), is left out. One that reports
+// a size and no limit (before etcd 3.6) is judged by its size against the 2 GiB default and said as what it holds,
+// so the line never states a limit it cannot see. Nothing here waits, and nothing here stops a start.
 func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, proc string) {
 	var onDefault, nearFull, oldFull []string
 	for _, v := range vs {
@@ -55,10 +56,10 @@ func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, pro
 	}
 	if len(oldFull) > 0 {
 		fmt.Fprintf(out, "%s: %s: etcd at %s, more than 80%% of etcd's 2 GiB default size limit. This etcd version does "+
-			"not report its own limit, so port49 cannot tell whether yours is higher. If you already set "+
-			"--quota-backend-bytes above that, do nothing. If not, %s Set --quota-backend-bytes on every member (the "+
+			"not report its own limit, so port49 cannot tell whether yours is higher. Check --quota-backend-bytes on "+
+			"the member: if it is already higher, there is nothing to do. If not, %s Set it on every member (the "+
 			"shipped examples use 8 GiB), turn on auto-compaction (auto-compaction-mode and auto-compaction-retention), "+
-			"and compact and defragment now\n", proc, what, strings.Join(oldFull, ", "), strings.ToLower(whyFull[:1])+whyFull[1:])
+			"then compact and defragment\n", proc, what, strings.Join(oldFull, ", "), strings.ToLower(whyFull[:1])+whyFull[1:])
 	}
 }
 

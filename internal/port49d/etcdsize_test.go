@@ -106,7 +106,7 @@ func TestAnOlderEtcdIsJudgedBySizeAgainstTheDefault(t *testing.T) {
 	got := out.String()
 	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e2:2379 holds 2.0 GiB, https://e3:2379 holds 2.0 GiB") ||
 		strings.Contains(got, "e1") || strings.Contains(got, "e4") || !strings.Contains(got, "does not report its own limit") ||
-		!strings.Contains(got, "2 GiB default size limit") || !strings.Contains(got, "do nothing") ||
+		!strings.Contains(got, "2 GiB default size limit") || !strings.Contains(got, "nothing to do") || strings.Contains(got, " now") || strings.Index(got, "Check --quota") > strings.Index(got, "Set it on every member") ||
 		strings.Contains(got, "of its limit") || !strings.Contains(got, "--quota-backend-bytes") ||
 		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "compact and defragment") {
 		t.Fatalf("%q", got)
@@ -126,5 +126,28 @@ func TestANegativeEtcdLimitIsSilent(t *testing.T) {
 		"session store", &out, "port49d")
 	if out.Len() != 0 {
 		t.Fatalf("%q", out.String())
+	}
+}
+
+// The 80% is pinned from both sides for the ordinary check and the old-etcd one: 79% and exactly 80% say
+// nothing, 81% says it.
+func TestTheEightyPercentLineIsPinned(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		quota int64
+	}{{"reported", 5 * gib}, {"not reported", 0}} {
+		base := 5 * gib
+		if c.quota == 0 {
+			base = 2 * gib
+		}
+		for pct, want := range map[int64]bool{79: false, 80: false, 81: true} {
+			var out bytes.Buffer
+			sayEtcdSize([]etcdstore.EndpointVersion{{Endpoint: "https://e1:2379", Version: "3.6.15",
+				DBSize: base / 100 * pct, Quota: c.quota}}, "session store", &out, "port49d")
+			// 8 GiB reported is not the default, so only the size line can be said.
+			if (out.Len() > 0) != want {
+				t.Errorf("%s at %d%%: said %q, want said %v", c.name, pct, out.String(), want)
+			}
+		}
 	}
 }
