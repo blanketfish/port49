@@ -5,7 +5,8 @@ description: What a token, a receipt and a context are, and how a device login u
 
 # Tokens, receipts and contexts
 
-This page explains what port49 stores for one device login, and for how long. A login touches three
+This page explains what port49 stores for one device login, and for how long. It has no steps. For the
+settings, see the [port49d reference](../reference/config/port49d.md). A login touches three
 records. The broker writes the [token](../start/words-we-use.md) when it [mints](../start/words-we-use.md) it. port49d
 writes the [receipt](../start/words-we-use.md) and the [context](../start/words-we-use.md) when the device presents the
 token.

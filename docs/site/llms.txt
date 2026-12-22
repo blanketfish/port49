@@ -19,7 +19,7 @@
 
 ## How it works
 
-- [How it works](https://blanketfish.github.io/port49/latest/how-it-works/): Why port49 behaves the way it does: how it knows who is logging in, what it stores for a login, and what ending access can and cannot do.
+- [How it works](https://blanketfish.github.io/port49/latest/how-it-works/): Why port49 behaves the way it does: how it knows who is logging in, what it stores, what a restore does and what ending access can and cannot do.
 - [Identities](https://blanketfish.github.io/port49/latest/how-it-works/identities/): How port49 knows who is logging in, for people and for workloads.
 - [Tokens, receipts and contexts](https://blanketfish.github.io/port49/latest/how-it-works/tokens-receipts-contexts/): What a token, a receipt and a context are, and how a device login uses each.
 - [Trust domains](https://blanketfish.github.io/port49/latest/how-it-works/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.

@@ -6,8 +6,10 @@ description: How port49 ends access that was already granted, and how quickly it
 # Revocation
 
 This page explains what happens when you [revoke](../start/words-we-use.md) someone's access, and what a revoke
-can't reach. Short tokens let expiry do most of the work. Revoke for a stolen laptop, an offboarding or a
-certificate that must stop now. To run one, see [Administer: revoking access](../admin/revocation.md).
+can't reach. It has no steps. To run a revoke, see [Administer: revoking access](../admin/revocation.md).
+
+Short tokens let expiry do most of the work. Revoke for a stolen laptop, an offboarding or a certificate
+that must stop now.
 
 [`port49 revoke`](../reference/commands.md#port49-revoke) goes through the broker's API, so it needs no access to the store. It takes one target:
 

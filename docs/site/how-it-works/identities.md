@@ -6,7 +6,10 @@ description: How port49 knows who is logging in, for people and for workloads.
 # Identities
 
 This page explains how port49 finds out who is logging in, and which sign-in method suits your
-organization. port49 has no user accounts or passwords of its own. It checks a credential you already
+organization. It has no steps. To set a method up, see [Sign-in with OIDC](../admin/sign-in/oidc.md),
+[client certificates](../admin/sign-in/x509.md) or [a directory password](../admin/sign-in/directory-password.md).
+
+port49 has no user accounts or passwords of its own. It checks a credential you already
 have, then takes the person's groups from your directory.
 
 ## Which one to use

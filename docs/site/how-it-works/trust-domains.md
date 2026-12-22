@@ -6,6 +6,8 @@ description: What a trust domain is and what port49 trusts inside and outside on
 # Trust domains
 
 This page explains how port49 keeps a workload from ever acting as a person, and what to set so that holds.
+It has no steps. To set up workloads, see [Workloads](../admin/workloads.md).
+
 A leaked service-account credential must never give someone a person's access. So port49 decides whether a
 login is a person or a workload by which verifier accepted it. It never goes by a name, a token claim or a
 group.
