@@ -1,6 +1,7 @@
 package helm
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -78,6 +79,47 @@ func checkSignInChoices(t *testing.T, r renderer) {
 		}
 		if b.Broker != nil && b.Broker.Identity != nil && b.Broker.Identity.X509AnchorFile != "" {
 			t.Errorf("%s: the broker still trusts %s, a file the guide tells the reader not to make", name, b.Broker.Identity.X509AnchorFile)
+		}
+	}
+}
+
+// Step 5 of the Helm guide makes local copies of both configs with sed, so that `port49d store-roles` finds the
+// etcd files on the reader's computer. No path inside the pod may be left, or the command stops with "no such
+// file". A path the chart adds later fails this test, and the guide gets another replacement.
+func checkRolesStepRewritesEveryEtcdPath(t *testing.T, r renderer) {
+	readme := read(t, "deploy/helm/port49/README.md")
+	i := strings.Index(readme, "## 5. Give port49 its etcd roles")
+	j := strings.Index(readme, "## 6. Start port49")
+	if i < 0 || j < i {
+		t.Fatal("the Helm guide has no step 5 before step 6")
+	}
+	step := readme[i:j]
+	docs := render(t, r, "")
+	for file, want := range map[string]struct{ cm, key string }{
+		"port49d":       {"t-port49d", "port49d.yaml"},
+		"port49-broker": {"t-broker", "port49-broker.yaml"},
+	} {
+		// the yq line of this file, and the sed replacements that follow it
+		start := strings.Index(step, `.data."`+want.key+`"`)
+		if start < 0 {
+			t.Fatalf("step 5 does not pick %s out of its ConfigMap", want.key)
+		}
+		block := step[start:]
+		if end := strings.Index(block, "> "+want.key); end >= 0 {
+			block = block[:end]
+		}
+		subs := regexp.MustCompile(`s#([^#]+)#([^#]+)#`).FindAllStringSubmatch(block, -1)
+		if len(subs) == 0 {
+			t.Fatalf("%s: step 5 has no sed replacements", file)
+		}
+		text := str(at(one(t, docs, "ConfigMap", want.cm), "data", want.key))
+		for _, m := range subs {
+			text = strings.ReplaceAll(text, m[1], strings.ReplaceAll(m[2], "$HOME", "/home/x"))
+		}
+		for _, l := range strings.Split(text, "\n") {
+			if strings.Contains(l, "/etc/port49/etcd") {
+				t.Errorf("%s: after step 5's replacements this line still names a path inside the pod: %s", file, strings.TrimSpace(l))
+			}
 		}
 	}
 }

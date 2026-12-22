@@ -9,7 +9,7 @@ program that signs people in) run as two StatefulSets on your own etcd, and ever
 [certificates ready](https://blanketfish.github.io/port49/latest/install/#the-certificates) first.
 
 Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/install/). It lists the cluster, the
-certificates and the choices you need. You need a cluster, `kubectl` and `helm`.
+certificates and the choices you need. You need a cluster, `kubectl`, `helm` 3.14 or later and `yq` version 4 (step 5 uses it).
 
 The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/install/systemd/)
 and [containers](https://blanketfish.github.io/port49/latest/install/containers/) guides. Run every command on the machine where you run
@@ -260,17 +260,19 @@ etcd decides who may read and write what with roles. port49 needs two: one for t
 cannot lift a revocation. This step makes the commands that create them, and a Job runs them as etcd's root and turns on etcd
 authentication.
 
-1. Make local copies of both configs, from what the chart would render. Give `helm template` the same `-f`, `--set` and `--set-file` flags as the install in step 6.
-   `yq` (version 4) picks each file out of its ConfigMap. We haven't run these commands:
+1. Make local copies of both configs, from what the chart would render. The rendered files name paths inside the pod, which `port49d store-roles` can't open here, so the commands point them at your copies in `~/port49-secrets`. Give `helm template` the same `-f`, `--set` and `--set-file` flags as the install in step 6. `yq` (version 4) picks each file out of its ConfigMap. The two certificates must differ, because [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name:
 
     ```sh title="Where you run kubectl and helm"
     helm template port49 deploy/helm/port49 -n port49 --show-only templates/configmaps.yaml <the flags of step 6> > rendered.yaml
-    yq 'select(.metadata.name == "port49-port49d") | .data."port49d.yaml"' rendered.yaml > port49d.yaml
-    yq 'select(.metadata.name == "port49-broker") | .data."port49-broker.yaml"' rendered.yaml > port49-broker.yaml
+    yq 'select(.metadata.name == "port49-port49d") | .data."port49d.yaml"' rendered.yaml \
+      | sed -e "s#/etc/port49/etcd-ca/ca.crt#$HOME/port49-secrets/etcd-ca.crt#" \
+            -e "s#/etc/port49/etcd/tls.crt#$HOME/port49-secrets/port49d.crt#" \
+            -e "s#/etc/port49/etcd/tls.key#$HOME/port49-secrets/port49d.key#" > port49d.yaml
+    yq 'select(.metadata.name == "port49-broker") | .data."port49-broker.yaml"' rendered.yaml \
+      | sed -e "s#/etc/port49/etcd-ca/ca.crt#$HOME/port49-secrets/etcd-ca.crt#" \
+            -e "s#/etc/port49/etcd/tls.crt#$HOME/port49-secrets/broker-etcd.crt#" \
+            -e "s#/etc/port49/etcd/tls.key#$HOME/port49-secrets/broker-etcd.key#" > port49-broker.yaml
     ```
-
-    Then point each config's etcd `cert_file` and `key_file` at its own login's files in `~/port49-secrets`: `port49d.crt` and `port49d.key` for `port49d`, `broker-etcd.crt` and `broker-etcd.key` for the broker.
-    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name, and the rendered files name one path for both.
 2. Make the roles script and put it in a ConfigMap. If `store-roles` prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands):
 
     ```sh title="Where you run kubectl and helm"
