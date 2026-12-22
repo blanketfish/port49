@@ -36,11 +36,13 @@ The IOS XR, IOS XE and EOS files carry lines, commented out, that let break-glas
 
 Keep it in a password manager or a vault that records who read it. A shared account doesn't say who logged in, so that record is how you find out.
 
-- **It must open when the network is down.** Check that you can reach the vault without the devices you would be fixing, and sign in to it without the identity provider that port49 uses. If you can't, keep a sealed copy offline.
+- **It must open when the network is down.** Check that you can reach the vault without the devices you would be fixing. Check that you can sign in to it without the identity provider that port49 uses. If you can't, keep a sealed copy offline.
 - **Use a different password on each device,** or at least at each site. One that leaks then opens little.
 - **Store the enable secret with it** where the device page has you set one.
 - **Change it after an emergency,** and when someone who knew it leaves.
-- **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass, and put it back. On IOS XR, SR Linux and Junos, stop every port49d the device uses. Until they run again nobody can log in with port49 on any device they serve, so do it in a maintenance window. The steps are in [troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
+- **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. The steps are in [troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
+    - On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass, and put it back.
+    - On IOS XR, SR Linux and Junos, stop every port49d the device uses. Nobody can log in with port49 on any device they serve until they run again, so do it in a maintenance window.
 
 ### When port49d's machine gives no answer {#no-answer}
 
@@ -79,7 +81,9 @@ We haven't tested SR Linux, the TLS files, or the console this way, except on XR
     - On IOS XE the login time varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds.
     - With one silent and one healthy server, EOS and IOS XE stopped asking the silent server once they had found it dead. For how long is not measured. NX-OS asks it again for every login and every command.
     - On IOS XR, the first command after the file was committed waited 10 seconds once ([L103-paste-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-paste-cisco_xrd.md)).
-    - **When a port49d comes back:** the lab stopped the healthy port49d while the first server was silent, started it again, and tried a login every 5 seconds. The times above were the same in both runs on IOS XE and IOS XR. On IOS XE the first login was refused in both runs and the second one worked. On IOS XR the five logins before that were refused without port49d being asked. On Junos the first login worked, but the lab does not show that Junos had found port49d dead before. A login may itself keep the device from asking again, which the lab did not exclude.
+    - **When a port49d comes back:** the lab stopped the healthy port49d while the first server was silent, started it again, and tried a login every 5 seconds. The times above were the same in both runs on IOS XE and IOS XR.
+    - On IOS XE the first login was refused in both runs and the second one worked. On IOS XR the five logins before that were refused without port49d being asked.
+    - On Junos the first login worked, but the lab does not show that Junos had found port49d dead before. A login may itself keep the device from asking again, which the lab did not exclude.
     - The very first login after an outage begins is not measured: the servers had been silent for a minute or more.
 
     Both silent: [IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md) (and [run 2](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md), [run 3](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md)), [NX-OS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md), [EOS](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md), [Junos](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-juniper_vsrx.md), [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd.md) (and [run 2](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_xrd-run2.md)).
@@ -101,7 +105,9 @@ Each setup page has the same sections in the same order:
 
 If something doesn't exist or isn't tested on a platform, the section says so in one sentence.
 
-The details page lists every measured fact, sorted by topic, with the release it was measured on and a link to the lab note. A fact is measured when a linked results note shows it. A fact is unmeasured when it appears only in a yellow "Unmeasured" box. A box that says a device is "reported" to do something means a person saw it and the lab did not measure it. Treat that as an expectation, not a limit.
+The details page lists every measured fact, sorted by topic, with the release it was measured on and a link to the lab note. A fact is measured when a linked results note shows it. A fact is unmeasured when it appears only in a yellow "Unmeasured" box.
+
+A box that says a device is "reported" to do something means a person saw it and the lab did not measure it. Treat that as an expectation, not a limit.
 
 A result for one release is not a result for another release or hardware family the page does not name. A platform not listed was not tested.
 

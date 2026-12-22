@@ -5,7 +5,7 @@ description: What to expect from a TACACS+ client port49 has not been qualified 
 
 # Other platforms
 
-A device whose platform port49 has no adapter for is still admitted: it is in your inventory, so its source address is known. port49 serves it with the platform set's **generic adapter**, which permits the login and sends no attribute, so the device gets no privilege level. Some devices then refuse the login: SR Linux did ([lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md)). The rest of this page says what port49 does. What your device makes of it is not known until you test it.
+port49 still serves a device it has no adapter for, as long as the device is in your inventory, so its source address is known. It uses the platform set's **generic adapter**. The generic adapter permits the login and sends no attribute, so the device gets no privilege level. Some devices then refuse the login: SR Linux did. This page says what port49 does. What your device makes of it is not known until you test it.
 
 ## What the generic adapter does
 
@@ -40,12 +40,12 @@ Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](.
 
     The name is the one port49 has for the device: from NetBox the platform's slug, from Nautobot its network driver (after any `platform_aliases`).
 
-    The run names each device it skips in one line on stderr, says on its last line, when it reaches its end, how many it skipped (other lines may name more), and exits 1.
+    The run names each device it skips in one line on stderr. When it ends, its last line says how many it skipped (other lines may name more). It then exits 1.
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
 4. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
 
 !!! warning "Unmeasured: an unqualified device"
-    What port49 does for a device that is not on the qualified list is unknown until someone runs it. In particular, whether its TACACS+ client honors single-connect, falls to its local method when port49 answers ERROR, or sends command authorization at all is not something the generic adapter can tell you. Keep a console path.
+    What port49 does for a device that is not on the qualified list is unknown until someone runs it. The generic adapter can't tell you three things. Does the device's TACACS+ client honor single-connect? Does it fall to its local method when port49 answers ERROR? Does it send command authorization at all? Keep a console path.
 
 ## Lab evidence
 
