@@ -108,8 +108,7 @@ type Report struct {
 	Changes                 []Change
 	// NoAccess is the devices, sorted, that nobody can log in to any more: kept, and no scope that a grant uses selects
 	// them now though one selected their record before, both read under the new policy. A device removed, newly
-	// refused or left with no address is counted under that reason, not here. Empty when the new baseline was read
-	// from a file, which has no scopes.
+	// refused or left with no address is counted under that reason, not here.
 	NoAccess []string
 }
 

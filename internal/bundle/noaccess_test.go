@@ -252,3 +252,25 @@ func TestAScopeThatOnlyAttachesRolesIsNoGrant(t *testing.T) {
 		t.Fatalf("the report: %v", rep.NoAccess)
 	}
 }
+
+// Two different devices never share a memo key, whatever their values hold: a value that looks like another attribute
+// is still one value.
+func TestTwoDifferentRecordsNeverShareAMemoKey(t *testing.T) {
+	raw := strings.Replace(siteGrants, "{name: dc1, match: {site: dc1}, on_missing: exclude}",
+		"{name: dc1, match: {site: dc1, role: edge}, on_missing: exclude}", 1)
+	// mx1 is in site dc1 with role edge. mx2 has no site, and a role whose value holds ", site: dc1".
+	old := siteBundle(t, raw, dev("mx1", "10.0.0.1", map[string]string{"site": "dc1", "role": "edge"}),
+		dev("mx2", "10.0.0.2", map[string]string{"role": "edge, site: dc1"}))
+	new := siteBundle(t, raw, dev("mx1", "10.0.0.1", map[string]string{"site": "lab"}),
+		dev("mx2", "10.0.0.2", map[string]string{"site": "lab"}))
+	for range 20 { // map order decides which record is read first
+		if got := NoAccess(old, new, time.Now()); !slices.Equal(got, []string{"mx1"}) {
+			t.Fatalf("%v", got)
+		}
+	}
+	if a, b := memoKey(admission.Device{Platform: "p", Attributes: map[string]string{"role": "edge, site: dc1"}}, false,
+		[]string{"role", "site"}), memoKey(admission.Device{Platform: "p",
+		Attributes: map[string]string{"site": "dc1", "role": "edge"}}, false, []string{"role", "site"}); a == b {
+		t.Fatalf("one key for two records: %q", a)
+	}
+}
