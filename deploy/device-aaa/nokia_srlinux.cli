@@ -10,7 +10,7 @@
 #
 # exit-on-reject true makes a port49 deny final. Without it a deny falls through to
 # local (L76 cell d). Break-glass still logs in on an authentication ERROR and once port49d
-# is dark (L87 a, b: tests/lab/results/L87-nokia_srlinux.md; README.md, "SR Linux").
+# is dark (L87 a, b: tests/lab/results/L87-nokia_srlinux.md; the SR Linux details page).
 system {
     aaa {
         authentication {

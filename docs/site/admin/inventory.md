@@ -35,7 +35,7 @@ Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inv
 | Move devices from a shared key to TLS | [Moving synced devices to TLS](inventory-tls.md) |
 | Put devices in a file | [Devices in a file](inventory-file.md) |
 | Start a sync, or see what the service does | [The inventory service](inventory-service.md) |
-| Fix a sync that fails or a device that is missing | [When a sync fails](inventory-sync-problems.md), [Devices port49 leaves out](inventory-left-out.md) |
+| Fix a sync that fails or a device that is missing | [When a sync fails](../fix/sync-fails.md), [Devices port49 leaves out](../fix/devices-left-out.md) |
 | Remove many devices at once | [Large removals](inventory-removals.md) |
 | Let through a changed key, transport or address | [Held changes](inventory-held-changes.md) |
 

@@ -102,6 +102,8 @@ nav:
       - Tokens, receipts and contexts: how-it-works/tokens-receipts-contexts.md
       - Trust domains: how-it-works/trust-domains.md
       - Revocation: how-it-works/revocation.md
+      - What the stores do: how-it-works/stores.md
+      - What a restore does: how-it-works/restore.md
       - How port49 uses the inventory: how-it-works/the-inventory.md
   - Install:
       - operate/deploy/index.md
@@ -120,6 +122,8 @@ nav:
           - Back up with Velero: operate/helm/velero.md
       - Write your first policy: install/first-policy.md
       - "Optional: devices from NetBox or Nautobot": operate/first-sync.md
+      - Turn on backups and monitoring: install/backups-and-monitoring.md
+      - "Optional: several regions": install/several-regions.md
       - "Optional: TACACS+ over TLS (RFC 9887)": operate/tls.md
   - Operate:
       - Add, change or remove a device: operate/change-a-device.md
@@ -129,13 +133,31 @@ nav:
       - Someone's directory entry was re-created: operate/recreated-directory-entry.md
       - Protect your most important devices: operate/protect-important-devices.md
       - Replace etcd's CA: operate/replace-etcds-ca.md
-      - A lost or leaked inventory key: operate/inventory-keys.md
       - Stores: operate/stores.md
       - Secrets: operate/secrets.md
       - Backup and restore: operate/backup-and-restore.md
       - Monitoring: operate/monitoring.md
       - Versions and upgrades: operate/versions.md
-      - Troubleshooting: operate/troubleshooting/index.md
+      - Check that everything is healthy: operate/check-health.md
+      - Restore from a backup: operate/restore.md
+      - Look after etcd: operate/etcd.md
+  - Fix a problem:
+      - fix/index.md
+      - Nobody can log in: fix/nobody-can-log-in.md
+      - One person or one device cannot log in: fix/one-login-fails.md
+      - Get in with break-glass: fix/break-glass.md
+      - etcd is down, full or damaged: fix/etcd.md
+      - A login was refused store_unavailable: fix/store-unavailable.md
+      - An admin command is refused: fix/admin-command-refused.md
+      - When a sync fails: fix/sync-fails.md
+      - Devices port49 leaves out: fix/devices-left-out.md
+      - A lost or leaked inventory key: fix/inventory-key.md
+      - Put the inventory signing key back: fix/inventory-key-put-back.md
+      - Make a new signing key: fix/inventory-key-new-signing.md
+      - Give the inventory service a new name: fix/inventory-key-new-name.md
+      - TLS problems: fix/tls.md
+      - An alert fired: fix/alerts.md
+      - Log lines: fix/log-lines.md
   - Sign in:
       - use/index.md
       - Install the client: use/install-client.md
@@ -162,8 +184,6 @@ nav:
           - Moving synced devices to TLS: admin/inventory-tls.md
           - Devices in a file: admin/inventory-file.md
           - The inventory service: admin/inventory-service.md
-          - When a sync fails: admin/inventory-sync-problems.md
-          - Devices port49 leaves out: admin/inventory-left-out.md
           - Large removals: admin/inventory-removals.md
           - Allow a held change: admin/inventory-held-changes.md
           - Changed keys, restores and port49d's check: admin/inventory-changed-keys.md
@@ -192,12 +212,24 @@ nav:
           - The inventory signing key: admin/key-rotation-signing.md
       - Devices:
           - admin/devices/index.md
-          - Arista EOS: admin/devices/arista-eos.md
-          - Cisco IOS XE: admin/devices/cisco-ios-xe.md
-          - Cisco NX-OS: admin/devices/cisco-nx-os.md
-          - Cisco IOS XR: admin/devices/cisco-ios-xr.md
-          - Juniper Junos: admin/devices/juniper-junos.md
-          - Nokia SR Linux: admin/devices/nokia-sr-linux.md
+          - Arista EOS:
+              - Set up Arista EOS: admin/devices/arista-eos.md
+              - How Arista EOS behaves: admin/devices/arista-eos-details.md
+          - Cisco IOS XE:
+              - Set up Cisco IOS XE: admin/devices/cisco-ios-xe.md
+              - How Cisco IOS XE behaves: admin/devices/cisco-ios-xe-details.md
+          - Cisco NX-OS:
+              - Set up Cisco NX-OS: admin/devices/cisco-nx-os.md
+              - How Cisco NX-OS behaves: admin/devices/cisco-nx-os-details.md
+          - Cisco IOS XR:
+              - Set up Cisco IOS XR: admin/devices/cisco-ios-xr.md
+              - How Cisco IOS XR behaves: admin/devices/cisco-ios-xr-details.md
+          - Juniper Junos:
+              - Set up Juniper Junos: admin/devices/juniper-junos.md
+              - How Juniper Junos behaves: admin/devices/juniper-junos-details.md
+          - Nokia SR Linux:
+              - Set up Nokia SR Linux: admin/devices/nokia-sr-linux.md
+              - How Nokia SR Linux behaves: admin/devices/nokia-sr-linux-details.md
           - Other platforms: admin/devices/other-platforms.md
   - Automation:
       - Python library: automation/python.md

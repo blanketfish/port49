@@ -17,6 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/edkey"
 )
 
@@ -252,7 +253,7 @@ func TestTheComposeBrokerSealingKeyHasTheNameKeySealingWrites(t *testing.T) {
 		strings.Contains(s, "/vol/broker-etc/secrets/encryption.key") {
 		t.Error("setup.sh does not place the broker's key as broker-encryption.key alone")
 	}
-	r := read("../../docs/site/admin/key-rotation.md")
+	r := read("../../docs/site/admin/key-rotation-encryption.md")
 	for _, want := range []string{"key sealing --id e2", "--broker-dir"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("the key rotation page does not show %q", want)
@@ -413,10 +414,10 @@ var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
 func hostFiles(text string) []string {
 	var out []string
-	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(text, -1) {
+	for _, b := range docblocks.Lang(text, "sh") {
 		// what runs in setup's container writes there
 		// a placeholder such as <device> is not a redirect
-		body := unplaceholder(block[1])
+		body := unplaceholder(b.Body)
 		for _, line := range strings.Split(regexp.MustCompile(`setup -c '[^']*'`).ReplaceAllString(body, ""), "\n") {
 			for _, m := range hostFile.FindAllStringSubmatch(line, -1) {
 				if m[1] != "/dev/null" && m[1] != "-" {
@@ -468,12 +469,12 @@ func TestNothingTheStackWritesReachesGitOrTheImage(t *testing.T) {
 	}
 
 	var tabs string // the container tabs of First sync and of the page about its keys
-	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/operate/inventory-keys.md"), `=== "`)[1:] {
+	for _, tab := range strings.Split(read("../../docs/site/operate/first-sync.md")+read("../../docs/site/fix/inventory-key-new-signing.md")+read("../../docs/site/fix/inventory-key-new-name.md")+read("../../docs/site/fix/inventory-key-put-back.md"), `=== "`)[1:] {
 		if strings.HasPrefix(tab, "Containers") {
 			tabs += tab
 		}
 	}
-	for page, text := range map[string]string{"first-sync.md and inventory-keys.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
+	for page, text := range map[string]string{"first-sync.md and inventory-key.md": tabs, "deploy/compose/README.md": read("../../deploy/compose/README.md")} {
 		files := hostFiles(text)
 		if len(files) < 2 {
 			t.Errorf("%s: found only %q; the check no longer reads its commands", page, files)

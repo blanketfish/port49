@@ -1,114 +1,166 @@
 ---
 title: Arista EOS
-description: Configuring Arista EOS to authenticate and authorize logins through port49, and what the lab measured on vEOS and cEOS.
-platforms:
-  - arista_eos
-  - arista_ceos
+description: Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
 ---
 
 # Arista EOS
 
-EOS sends its leaf certificate alone over RFC 9887, so set `intermediates_file` under `tls_listener` in `port49d.yaml` to give port49 the intermediate it needs to verify that leaf. EOS also dials 300, the RFC's port, when none is set, and refuses a server certificate that does not name the address it was configured with ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cells a, d and e). Measured on vEOS-lab 4.31.2F (TCP) and cEOS-lab 4.36.3M (TCP and RFC 9887).
+## Before you start
 
-## Reference configuration
+This page sets up an Arista EOS switch so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is step 6 of the install and ends when the switch works.
 
-Load [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) (TACACS+ on port 49) or [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) (RFC 9887, EOS 4.36.1F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. [Paste it in these steps](#paste-the-file), which need a [break-glass](../../start/words-we-use.md) account (the device's local login). The lines that matter, quoted from the files:
+You need:
 
-```text
-ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>
-tacacs-server host <PORT49_1> vrf <MGMT_VRF> key 0 <KEY>
-aaa group server tacacs+ port49
-   server <PORT49_1> vrf <MGMT_VRF>
-   server <PORT49_2> vrf <MGMT_VRF>
-aaa authentication login default group port49 local
-aaa authorization exec default group port49 local
-aaa authentication enable default group port49
-aaa authorization commands all default group port49 local
-```
+- SSH access to the switch.
+- Two running port49d servers, with the switch in [the inventory](../inventory.md).
+- EOS 4.36.1F or later for TLS. Plain TCP works on older releases.
+- The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
-Over TLS the host lines carry the profile and the port:
+!!! warning "While port49 answers, the switch refuses break-glass"
+    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../fix/break-glass.md) has what to do when port49 is down.
 
-```text
-tacacs-server tls ssl-profile port49-tacacs
-tacacs-server host <PORT49_1> tls vrf <MGMT_VRF> single-connection port <TLS_PORT>
-```
+!!! warning "A switch on the earlier enable list is open"
+    The earlier reference file had `aaa authentication enable default group port49 local`. With no enable password set, anyone at the console can get full control. Set an enable password now, then change the list to the reference's. [The details](arista-eos-details.md#still-on-the-earlier-enable-list).
 
-## Paste the file
+## Load the configuration
+
+Load one file from `deploy/device-aaa/`:
+
+- [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) uses TACACS+ on port 49.
+- [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) uses TLS.
+
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is.
+
+What the file does, in the order it does it:
+
+- **Who may log in:** the switch asks port49 for every login and exec session. It uses its own accounts only when no port49d answers.
+- **What they may run:** every command is asked of port49 first.
+- **What happens without port49:** the enable password is asked of port49 alone, with no local fallback.
+- **What port49 hears:** the switch sends port49 a record of every login and command.
+
+Keep the file's order. Its last line turns on command authorization, and from then on port49 refuses break-glass's commands.
+
+The file also carries two console lines, commented out. Leave them off: [why, and how to turn them on](arista-eos-details.md#turn-on-the-console-lines).
+
+### If you use TLS, do this first
+
+The TLS file needs a device certificate on the switch, and two settings.
+
+1. Make the key and a signing request on the switch.
+
+    ```text title="On the device"
+    security pki key generate rsa 2048 <CERT_ID>.key
+    security pki certificate generate signing-request key <CERT_ID>.key parameters common-name <SERVER_NAME>
+    ```
+
+2. Have your CA sign the request. Copy the signed certificate, the intermediate and the root into `certificate:` on the switch, under the names in the file's ssl profile.
+3. Always set the `port` in the file to port49d's TLS port: without it EOS dials 300. Configure the host by the address its certificate names, because EOS refuses a certificate that doesn't name it.
+4. EOS sends only its own certificate. Set [`tls_listener.intermediates_file`](../../reference/config/port49d.md#tls_listener-intermediates_file) in `port49d.yaml`, so port49d can verify it.
+
+## Paste it, step by step
 
 On a switch that doesn't use port49 yet:
 
-1. By hand, create the break-glass account and set the switch's own enable password. Keep both credentials together. `show running-config | include ^enable password` must print a line. For `arista_eos-tls.cfg`, install the device certificate now too, with the steps at the top of the file.
-2. Log in over SSH with break-glass. Type `enable`, then `configure`. Keep that session open.
-3. Paste the whole file, in its order and without a pause. When it has finished, look for refused lines. A refused line shows `port49: this session was not authenticated by port49`: see [Locked out partway](#locked-out-partway). Or it shows `% Invalid input`: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
+1. Log in with the admin account you use today. Create the break-glass account and the enable password, and keep both together.
+
+    ```text title="On the device"
+    enable
+    configure
+    username <BREAKGLASS_USER> privilege 15 role network-admin secret <a password only you know>
+    enable password <a password only you know>
+    end
+    show running-config | include ^enable password
+    ```
+
+    The last command must print a line.
+
+2. Log in over SSH with break-glass. Keep that session open.
+
+    ```sh title="On your workstation"
+    ssh <BREAKGLASS_USER>@<SWITCH>
+    ```
+
+3. Type `enable`, then `configure`, and paste the whole file, in its order and without a pause. When it has finished, look for refused lines.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses. Then wait 1 minute over TCP, or 2 minutes over TLS, in case the switch still answers by itself.
-5. Log in over SSH as a port49 user, and save from there with `write memory`. Once port49 serves the switch, it refuses break-glass's commands, also in the session you pasted in.
-6. Leave the file's two console lines off. port49 doesn't recommend turning them on. [Turn on the console lines](#turn-on-the-console-lines) says what they change and what they cost.
+5. Log in over SSH as a port49 user, and save from there ([`port49 ssh`](../../reference/commands.md#port49-ssh)). Do this before you close the pasting session. Once port49 serves the switch, it refuses break-glass's commands, also in that session.
 
-On a switch that uses port49 already, paste with a port49 login that may configure it. With a port49 login, a whole paste was measured only after a paste that had broken off, not on a switch that already had a finished file. If you have no such login, follow [Locked out partway](#locked-out-partway).
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <SWITCH>
+    ```
 
-### Locked out partway
+    ```text title="On the device"
+    write memory
+    ```
 
-If you have a port49 login that may configure the switch, use it first: log in over SSH, type `configure`, and paste the whole file again. The switch can stay in the inventory. If the prompt ends in `>`, type `enable` before `configure`: it asks for the switch's own enable password. This was measured once, after a paste that broke off at the enable line ([L98-stops-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md)).
+A refused line shows one of two messages:
 
-Without such a login:
+- `port49: this session was not authenticated by port49`: you are locked out partway. Go to [Locked out partway](#locked-out-partway).
+- `% Invalid input`: if break-glass still works in this session, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
 
-1. Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory-removals.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
+These steps were tested over plain TCP only. On a switch that uses port49 already, paste with a port49 login that may configure it.
+
+## Check that it works
+
+1. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)), and ask the switch for your privilege level.
+
+    ```sh title="On your workstation"
+    port49 login
+    port49 ssh <SWITCH> -- show privilege
+    ```
+
+    ```text title="You should see"
+    Current privilege level is 15
+    ```
+
+    The level is the one your policy gives you. Level 15 is an admin.
+
+2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b | grep '"event":"redeem"'
+    ```
+
+3. Check that the switch refuses break-glass while port49d answers. That is correct.
+
+    ```sh title="On your workstation"
+    ssh <BREAKGLASS_USER>@<SWITCH>
+    ```
+
+## Locked out partway
+
+You are locked out when a refused line shows `port49: this session was not authenticated by port49`, or when your session can run nothing more. Break-glass can't paste the file while port49d answers, over SSH or on the console.
+
+**Can you log in with a port49 account that may configure this switch?**
+
+**Yes.**
+
+1. Log in over SSH, as in step 5 above, and type `configure`. If the prompt ends in `>`, type `enable` before `configure`. Until the line `aaa authentication enable default group port49` is in, it asks for the switch's own enable password. After that line, it asks port49 alone.
+2. Paste the whole file again. The switch can stay in the inventory.
+
+**No.** Use break-glass, which means taking the switch out of port49's hands:
+
+1. Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the switch back. port49 users can't log in until you put it back.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory-removals.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
 3. Log in over SSH with break-glass. Type `enable`, then `configure`, and paste the whole file again.
-4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
+4. Put the switch back in the inventory, and lower the limit again. Then go on with step 4 of the paste.
 
-In two cases only, stop port49d on every server the switch uses, in place of steps 1 and 2. Start it again in place of
-putting the device back:
+### If you can't leave port49d running
 
-- port49d can't reach its store. port49 works for no device then anyway. After the paste, type `end` and save with `write memory` in that session before you start port49d again: while port49d can't reach its store, port49 users can't log in to do it. That wasn't measured.
-- The switch is the only device in the inventory. port49d refuses an empty inventory, and no other device loses anything.
+Stopping port49d takes port49 away from every device it serves. In two cases only, stop port49d on every server the switch uses, in place of steps 1 and 2:
 
-What break-glass can do meanwhile, measured with the paste stopped after the login list, the exec list, the enable line, and just before the last line ([L98-stops-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md)):
+- port49d can't reach its store. port49 works for no device then anyway. After the paste, type `end` and save with `write memory` in that session before you start port49d again.
+- The switch is the only device in the inventory. port49d refuses an empty inventory.
 
-- **port49d runs:** it is refused over SSH and on the console. A port49 user can still log in over SSH.
-- **port49d is stopped:** it gets in over SSH with full control. After the login list alone it starts at level 1, and `enable` with the switch's own password raises it.
-- **port49d can't reach its store:** once the exec list is in, SSH gives it no prompt, and the console gives it level 1.
+## Turn it off again
 
-The steps and the order were measured on vEOS-lab 4.31.2F over plain TCP only ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md)). The lab had one port49d and restarted it to load each change of the inventory.
-
-## What the lab measured
-
-- A deny port49 answers is never tried locally ([L4-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)).
-- An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL `store_unavailable`, and does not go on to local, so the person is thrown out ([L4-error-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md)). [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) says what to do.
-- The reference's enable list is `aaa authentication enable default group port49`, with no local method. With one, a port49 user who knew the switch's enable password reached privileged mode when port49d started answering with errors at the password prompt ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). The line comes after the login and exec lists: ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing ([L98-stops-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md)). If your switch still has the list with `local`, [set an enable password now](#still-on-the-earlier-enable-list).
-- The reference carries two console lines, commented out. With them off, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and `enable` is refused. With port49d running, it can't log in on the console at all ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)). [Turn them on in this order](#turn-on-the-console-lines).
-- If no port49d in the list gives any answer (a power cut, a dead link), break-glass still logs in, after about 26 seconds, and each command waits about 10 ([L103-both-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md)). With one silent and one healthy, users notice little and break-glass is refused ([L103-first-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md)): [When port49d's machine gives no answer](index.md#no-answer).
-- Break-glass gets full control over SSH only while port49d is stopped ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)), or the switch is [out of the inventory](#locked-out-partway) ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md)).
-- With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS; with port49d's listeners closed, in 150 ms and 2.5 s ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md); [L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cells b and d).
-- While port49d has closed its listeners, commands in sessions that were already open ran under local authorization, so a command port49 would deny is then decided locally ([L41-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md), cell 3).
-- With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md); [L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cell f).
-- Over RFC 9887 on cEOS 4.36.3M: break-glass in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login through the second server in 2.9 s ([L88-arista_ceos-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md)).
-- Over RFC 9887 EOS sends no server name and offers a session ticket, which port49 accepted 11 of 11 times ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cells c and g).
-- Break-glass with single-connection on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md)).
-- With `single-connection` set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command; commands answered in 0.25 s with three failing logins under way ([L94-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md)).
-- EOS's CLI offers a `timeout` for each TACACS+ server ([L71-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md)). The file sets none.
-
-## Turn on the console lines
-
-port49 [doesn't recommend this](index.md#break-glass): break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. With both lines on and port49d running, break-glass logged in on the console, typed `enable` with the password and went to configuration mode, and the lab's list of port49's records for it is empty ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md), cell k-bg-up). The note does not say whether that list would show accounting records. What port49's log gets for commands typed after that on the console was not measured.
-
-The file carries two console lines, commented out. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type `enable` and get full control without being asked for a password.
-
-1. Check that the enable password is set: `show running-config | include ^enable password` must print a line. `show running-config sanitized` shows it too, without its value.
-2. Log in over SSH, not on the console, and keep that session open. Type `enable` if the prompt ends in `>`, then `configure`. Paste the two lines: `aaa authentication login console local` first, then `aaa authentication enable console local`. Use a port49 login that may configure the switch, or break-glass after steps 1 and 2 of [Locked out partway](#locked-out-partway). If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and `enable` is refused.
-3. On the console, log in as break-glass and type `enable`. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once from the SSH session, the enable line first: `no aaa authentication enable console local`, then `no aaa authentication login console local`.
-
-Break-glass then logs in on the console, types `enable` and the password, and gets full control with port49d running, stopped, or unable to reach its store.
-
-This was measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)). cEOS has no serial console.
-
-## Take port49 off the switch
+!!! warning "Set an enable password and keep a session open"
+    Check that the switch's own enable password is set. If the two console lines are on, take them off first, the enable line first. Keep your session open until break-glass has logged in again over SSH and on the console.
 
 1. Take the switch out of the inventory and wait, as in steps 1 and 2 of [Locked out partway](#locked-out-partway).
-2. Check that the switch's own enable password is set. If the two console lines are on, take them off, the enable line first.
-3. Log in over SSH with break-glass, type `enable`, then `configure`, and enter these lines in this order, with your own values:
+2. Log in over SSH with break-glass, type `enable`, then `configure`, and enter these lines in this order, with your own values:
 
-    ```text
+    ```text title="On the device"
     no aaa authorization commands all default group port49 local
     no aaa accounting commands all default start-stop group port49
     no aaa accounting exec default start-stop group port49
@@ -121,38 +173,15 @@ This was measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP ([
     no ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>
     ```
 
-4. Keep that session open until break-glass has logged in again over SSH and on the console, and `enable` works in both.
-5. Save with `write memory`, and check that `show startup-config | include tacacs|port49` prints nothing.
+3. Check that break-glass logs in again over SSH and on the console, and reaches configuration mode in both.
+4. Save with `write memory`. `show startup-config | include tacacs|port49` should print nothing.
 
-This was measured once, on vEOS-lab 4.31.2F over plain TCP, with port49d running and the switch out of the inventory. Saving, a reload and the TLS file were not measured.
+## What we haven't tested
 
-## Still on the earlier enable list?
+- Pasting on a switch that already had a finished file.
+- Saving after stopping port49d so that it can't reach its store.
+- Taking port49 off: saving, a reload, or the TLS file.
+- The source-interface clause, and a `timeout` or dead-time line.
+- Other releases and hardware. We tested vEOS-lab 4.31.2F over plain TCP and cEOS-lab 4.36.3M over both.
 
-The earlier reference file had `aaa authentication enable default group port49 local`. With no enable password set, that switch is open. Set an enable password now, then change the list to the reference's. After that change, break-glass can't reach full control on the console until you [turn on the console lines](#turn-on-the-console-lines).
-
-- With port49d stopped, anyone who can log in on the console can type `enable` and get full control without being asked for a password. If port49d can't reach its store, the console asks for a password and accepts an empty one.
-- If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control.
-
-`port49 devices check-config` reports the `local` on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)).
-
-## Traps
-
-- Set `intermediates_file` for EOS: it sends its leaf alone, and without the intermediate the chain does not verify ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell e).
-- Set the TLS port explicitly. With none set EOS dials 300, so the `port` you set must match port49d's RFC 9887 listener ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell a).
-- Configure the host by the address its certificate names: EOS refuses a server certificate that does not name the configured address, with a `bad_certificate` alert ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell d).
-- Keep a path that does not need port49 for an ERROR: the local account is thrown out by the exec authorization ([L4-error-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md)).
-
-## Unmeasured
-
-!!! warning "Unmeasured: the source-interface clause"
-    The EOS reference adds `ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>`; the lab's own startup config set none. The reference README reports that the clause loaded as shipped, in the default VRF, on vEOS and cEOS, which this page cannot confirm against a note line. Check that port49 sees the source address you pinned.
-
-!!! warning "Unmeasured: a timeout or dead-time line"
-    The file sets no `timeout`. EOS offers one per server, and every wait on this page was measured with the default. What another value changes was not measured, and neither was a dead-time setting.
-
-!!! warning "Unmeasured: other EOS releases and hardware"
-    The lab ran vEOS-lab 4.31.2F over TCP and cEOS-lab 4.36.3M over TCP and RFC 9887. What other releases and hardware do is unknown.
-
-## Lab evidence
-
---8<-- "docs/site/_snippets/evidence/arista-eos.md"
+[How Arista EOS behaves, and how we tested it](arista-eos-details.md) has every measurement behind this page.

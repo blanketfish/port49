@@ -1,6 +1,6 @@
 ---
 title: Devices port49 leaves out
-description: Why a device from NetBox or Nautobot is missing from port49, and what to do about devices that share a name or address.
+description: Why a device is not served, and what to do about devices that are left out, share a name, or are quarantined.
 ---
 
 # Devices port49 leaves out
@@ -19,7 +19,7 @@ source netbox: 500 devices have no address, so port49 can't serve them: pdu-001,
 ```
 
 1. To see every device, run [`port49-inventory sync --show-left-out`](../reference/commands.md#port49-inventory-sync) on the service's host.
-2. Ignore the ones nobody logs in to, such as PDUs. To keep them out for good, [tag the devices you serve](inventory-netbox.md#filter-devices).
+2. Ignore the ones nobody logs in to, such as PDUs. To keep them out for good, [tag the devices you serve](../admin/inventory-netbox.md#filter-devices).
 3. Fix the rest: give each a primary IP, a platform, or a name port49 can print.
 
 When a device that port49 served loses its address or is left out, the log names it and the ticket alert
@@ -49,7 +49,7 @@ A longer list is cut. [`port49-inventory sync --show-left-out`](../reference/com
     - For a device on TLS, look at its certificate first. It must have
       [the device's name or address](../operate/tls.md#how-a-device-is-identified). If it has only the one you change,
       port49d refuses the device until it has a new certificate.
-- **Nobody logs in to one of them.** Keep it out with [`filter.tags`](inventory-netbox.md#filter-devices). First tag every
+- **Nobody logs in to one of them.** Keep it out with [`filter.tags`](../admin/inventory-netbox.md#filter-devices). First tag every
   device that port49 should serve.
 - **It is one device in two sources.** Take it out of one.
 
@@ -61,7 +61,7 @@ As soon as one gets an address, the sync stops until each has its own name.
 What you see: logins to one device get no answer, and the device uses its local login. A mint for it is refused with
 `device_quarantined`. port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M
 before; ...`), the log names each device and its cause at start and at every reload that loads, and `port49_devices_quarantined`
-is the count in force. `port49 policy test` ends with `... 0 quarantined, 0 projection refusals`.
+is the count in force. [`port49 policy test`](../reference/commands.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
 
 Why: the policy and the inventory don't fit for this device. For example its platform has no privilege level the policy
 asks for, or a role's reply is above the grant's ceiling, or `enable: auto` is set on a platform whose enable exchange

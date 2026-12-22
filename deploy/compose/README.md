@@ -8,9 +8,9 @@ The trial runs the whole stack on one host with a PKI that protects nothing real
 
 ## 1. Start it
 
-From the repository root:
+On the port49d server (the Docker host), from the repository root:
 
-```sh
+```sh title="On the port49d server"
 go run ./tests/compose/cmd/compose-pki        # writes deploy/compose/local/ (valid 24h, git-ignored)
 docker compose -f deploy/compose/compose.yaml up -d --build
 ```
@@ -20,9 +20,9 @@ Bring the whole stack up the first time, or run `docker compose build` first: on
 `127.0.0.1:49`, the broker on `127.0.0.1:8443`, and the metrics on `127.0.0.1:9049` (port49d) and
 `127.0.0.1:9050` (the broker).
 
-To check, run:
+To check, run this on the Docker host:
 
-```sh
+```sh title="On the port49d server"
 docker compose -f deploy/compose/compose.yaml ps
 curl 127.0.0.1:9049/readyz
 ```
@@ -33,9 +33,9 @@ grace period.
 
 ## 2. Log in
 
-Mint a token with the trial's client certificate (`alice@example.com`):
+Mint a token with the trial's client certificate (`alice@example.com`), on your workstation, with [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login):
 
-```sh
+```sh title="On your workstation"
 port49 login --broker https://127.0.0.1:8443 \
   --cert deploy/compose/local/broker/client.pem --key deploy/compose/local/broker/client-key.pem \
   --broker-ca deploy/compose/local/broker/broker-ca.pem
@@ -49,183 +49,233 @@ Five environment variables set the inputs, each with a default: `PORT49_COMPOSE_
 <!-- --8<-- [end:trial] -->
 
 <!-- --8<-- [start:install] -->
-The [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/) lists what to have
-ready.
+This page installs port49 with Docker Compose on one Docker host. At the end `port49d` (the TACACS+ server), `port49-broker`
+(the program that signs people in) and a three-member etcd run, and the two port49 programs report healthy. Have your
+[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
 
-Run the commands from `deploy/compose/`. `setup` runs as root at every `up` and copies each component's
-files into a volume of its own, so no volume holds both etcd identities:
+Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the server, the
+certificates and the choices you need. A one-machine trial with throwaway certificates is a different page: [Try it](https://blanketfish.github.io/port49/latest/start/try-it/).
 
-| Volume | Holds | Mounted in |
-|---|---|---|
-| `port49d-etc` | `port49d.yaml`, policy, inventory, etcd CA, port49d's etcd certificate and key, `secrets/encryption.key` | port49d, read-only |
-| `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/run/port49/keys` |
-| `broker-etc` | `port49-broker.yaml`, policy, inventory, etcd CA, the broker's etcd and TLS files, `secrets/broker-encryption.key` | port49-broker, read-only |
-| `etcd-pki` | the CA and the three members' certificates and keys | etcd-1..3, read-only |
-| `etcd-root` | etcd's root certificate and key, and `store-roles`' output | etcd-init only |
-| `etcd-N-data` | each member's data | that member |
-| `broker-state` | `broker.state_dir` | port49-broker |
-| `port49d-spool` | the accounting spool | port49d |
-
-With `port49-inventory` there are three more: `inventory-etc` (its config, certificate, token and signing key), `inventory-state` and
-`broker-inventory` (the broker's copy of the devices). port49d keeps its copy in `port49d-spool`.
-
-No secret is in any container's environment, so `docker inspect` shows none. Each secret is a file.
+The steps are the same, in the same order, as in the [systemd](https://blanketfish.github.io/port49/latest/operate/systemd/install/)
+and [Helm](https://blanketfish.github.io/port49/latest/operate/helm/install/) guides. Run every command on the Docker host, in
+`deploy/compose/`, unless a step says otherwise.
 
 !!! warning "Docker API access is root-equivalent"
     `docker run` with a volume reads every file in it. Guard the Docker socket as you would the host.
 
-## 1. Build the images
+## 1. Get the software
 
-```sh
-docker compose build
+You build the images from the source you check out, so there is no downloaded file to verify.
+
+1. Get a copy of the repository and open `deploy/compose/`.
+2. Build the images:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose build
+    ```
+
+To check, list the images:
+
+```sh title="On the port49d server, in the Compose folder"
+docker image ls --filter 'reference=port49*:dev'
 ```
 
-To check, run `docker image ls --filter 'reference=port49*:dev'`. It lists `port49-setup:dev` and
-`port49:dev`. You build the images from the source you checked out, so there is no downloaded file to
-verify here.
+**You should see:** `port49-setup:dev` and `port49:dev`.
 
-## 2. Bring your own PKI and secrets
+## 2. Set up etcd
 
-Put them under `PORT49_COMPOSE_LOCAL`, in the layout `compose-pki` writes: `etcd/`, `broker/`,
-`keys/tacacs_v1` and `secrets/encryption.key` with `secrets/broker-encryption.key`.
-
-1. The two sealing keys hold the same 32 bytes. Make them once, with the setup image. The command writes both
-   files under those names.
-2. The key for TACACS+ encrypts the traffic between a device and port49d, and a group of devices can share one.
-   You type it into each device. Make it the same way. The name is yours: `tacacs_v1` is only what the
-   example policy's `secret_ref` points at. Use a new name for each version and never overwrite one that is in
-   use.
-
-Run these commands from `deploy/compose/`. git ignores `local/` there, and nowhere else:
-
-```sh
-docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
-  key sealing --dir /s --daemon-user 0 --broker-user 0
-
-docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
-  key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
-```
-
-To check, run `ls -l local/keys local/secrets`. The listing shows the key for TACACS+ and both sealing keys.
-
-## 3. Edit the config
-
-Edit `config/policy.yaml` and `config/inventory.yaml`. List each device by the address port49d sees. The
-example sets `certificate_status.disabled`, which a deployment must not. Then pick the sign-in backend.
-
-If your devices are in NetBox or Nautobot, port49 can take them from there, now or later:
-[First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) has the steps.
-
-=== "OIDC"
-
-    In `config/port49-broker.yaml`, remove the `#` from the `oidc` entry and from `issuance:` in the
-    `broker.identity` block, and fill them in. The broker must reach the provider's discovery and JWKS URLs; behind a proxy, set
-    `HTTPS_PROXY` in the service's `environment:`. The rest is on
-    [OIDC sign-in](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/).
-
-=== "Client certificate (x509)"
-
-    Replace the example's `certificate_status` with `ocsp:` or `crls:`. If your CA has no OCSP responder,
-    use `crls:` before the first sign-in. See
-    [Client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/).
-
-=== "Directory password"
-
-    Uncomment the `broker.directory:` block in `config/port49-broker.yaml` and add a `directory_password`
-    verifier. Put the keytab and `krb5.conf`, if the bind uses Kerberos, in the broker's configuration
-    volume (`broker-etc`, under `/etc/port49/`), the keytab mode 0600 and owned by uid 65532. Set
-    `PORT49_SITE` in the broker service's `environment:`. See
-    [Directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/) and
-    [The directory](https://blanketfish.github.io/port49/latest/admin/directory/).
-
-In `config/port49d.yaml`, name your devices' break-glass account, so that its logins are readable in the
-[decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
-
-```yaml
-decision_log: {local_usernames: [breakglass]}
-```
+etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. The Compose stack runs
+its own three-member etcd with client-certificate login, so there is nothing to install here. You supply its certificates in step 3.
 
 !!! info "etcd's disk"
-    etcd needs sustained WAL fsync p99 under 10 ms. See
+    etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
+    datacenter NVMe or a cloud SSD volume. A slow disk makes logins fail in bursts. See
     [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk).
 
-## 4. Start
+## 3. Make the secrets
 
-Check both configs first. `setup` copies them into the volumes, and the check reads no secret and does not
-wait for etcd:
+Every secret is a file. No secret is in any container's environment, so `docker inspect` shows none. You put the files under
+`PORT49_COMPOSE_LOCAL` (`local/` in `deploy/compose/` unless you set it). Here is each file, what it is for, and where it comes from:
 
-```sh
-docker compose run --rm setup
-docker compose run --rm --no-deps port49d check-config
-docker compose run --rm --no-deps port49-broker check-config
+| File under `local/` | What it is for | Where it comes from |
+|---|---|---|
+| `etcd/ca.pem` | etcd's CA, so everything trusts etcd | your CA |
+| `etcd/etcd-1.pem`, `etcd-1-key.pem`, and the same for `etcd-2` and `etcd-3` | each etcd member's certificate and key | etcd's CA |
+| `etcd/port49d.pem` and `port49d-key.pem` | `port49d`'s login to etcd | etcd's CA, common name `port49d` |
+| `etcd/port49-broker.pem` and `port49-broker-key.pem` | the broker's login to etcd | etcd's CA, common name `port49-broker` |
+| `etcd/root.pem` and `root-key.pem` | etcd's root login, used once to apply roles | etcd's CA, common name `root` |
+| `broker/broker.pem` and `broker-key.pem` | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
+| `broker/broker-ca.pem` | the CA that issued your people's certificates. Only for certificate sign-in. | your client CA |
+| `keys/tacacs_v1` | the TACACS+ key: the shared secret that encrypts traffic between a device and `port49d`. You type it into each device. | `port49d key device`, below |
+| `secrets/encryption.key` and `secrets/broker-encryption.key` | the sealing key: 32 bytes that encrypt what port49 stores in etcd. Both files hold the same bytes. | `port49d key sealing`, below |
+
+`setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. A key is placed once and
+never replaced.
+
+1. Put the certificates and keys of the first six rows in place.
+2. Run these with the setup image. [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the two sealing keys, and [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the device key.
+   `tacacs_v1` is the name the example policy's `secret_ref` points at. A group of devices can share one. Give each version a new name and never overwrite one in use:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
+      key sealing --dir /s --daemon-user 0 --broker-user 0
+
+    docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
+      key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
+    ```
+
+3. Read the key that you type into each device. Every device in the group gets the same one:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    cat local/keys/tacacs_v1
+    ```
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+
+To check, list the files:
+
+```sh title="On the port49d server, in the Compose folder"
+ls -l local/keys local/secrets
 ```
 
-The last line of each says `0 refusals`. Then start:
+**You should see:** the TACACS+ key and both sealing keys.
 
-```sh
-docker compose up -d
-```
+??? info "Where each file ends up"
+    | Volume | Holds | Mounted in |
+    |---|---|---|
+    | `port49d-etc` | `port49d.yaml`, policy, inventory, etcd CA, port49d's etcd certificate and key, `secrets/encryption.key` | port49d, read-only |
+    | `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/run/port49/keys` |
+    | `broker-etc` | `port49-broker.yaml`, policy, inventory, etcd CA, the broker's etcd and TLS files, `secrets/broker-encryption.key` | port49-broker, read-only |
+    | `etcd-pki` | the CA and the three members' certificates and keys | etcd-1..3, read-only |
+    | `etcd-root` | etcd's root certificate and key, and `store-roles`' output | etcd-init only |
+    | `etcd-N-data` | each member's data | that member |
+    | `broker-state` | `broker.state_dir` | port49-broker |
+    | `port49d-spool` | the accounting spool | port49d |
 
-`etcd-init` applies `port49d store-roles`' output once and enables auth. A later `up` changes nothing.
-To check, run:
+    With `port49-inventory` there are three more: `inventory-etc` (its config, certificate, token and signing key), `inventory-state` and
+    `broker-inventory` (the broker's copy of the devices). port49d keeps its copy in `port49d-spool`.
 
-```sh
-docker compose ps
-curl 127.0.0.1:9049/readyz
-curl 127.0.0.1:9050/readyz
-```
+## 4. Write the config
 
-`port49d` and `port49-broker` show `healthy`, and both `/readyz` calls answer `200` `serving`. The port49d
-start line names all three etcd members at or above the floor (3.4.24, 3.5.8 or 3.6): see
-`docker compose logs port49d`.
+The config files tell `port49d` and the broker where etcd is, which devices exist and what people may do.
+
+1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step.
+2. List your devices in `config/inventory.yaml`, each by the address `port49d` sees. If your devices are in NetBox or Nautobot, skip
+   this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
+3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
+   [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
+
+    ```yaml title="config/port49d.yaml"
+    decision_log: {local_usernames: [breakglass]}
+    ```
+4. In `config/port49-broker.yaml`, replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/).
+5. Leave the rest of the sign-in part as shipped. You choose how people sign in in the next Install step.
+
+To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
+
+## 5. Give port49 its etcd roles
+
+etcd decides who may read and write what with roles. port49 needs two: one for the broker, and a narrower one for `port49d` that
+cannot lift a revocation. The Compose stack applies them for you.
+
+`etcd-init` applies [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles)' output once, as etcd's root, and turns on etcd authentication. `setup` makes that output from your
+two configs. Both run in step 6, and a later `up` changes nothing. There is nothing to run now. If `setup` stops with an error about roles, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/#store-roles-refuses-and-prints-no-commands).
+
+## 6. Start port49
+
+Starting runs `setup`, brings up etcd, applies the roles and starts `port49d` and the broker. Check the configs first, so a mistake
+shows up before a restart loop.
+
+1. Copy the files into the volumes and check both configs. The check reads no secret and does not wait for etcd. What it checks is in the
+   [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose run --rm setup
+    docker compose run --rm --no-deps port49d check-config
+    docker compose run --rm --no-deps port49-broker check-config
+    ```
+
+    **You should see:** `0 refusals` on the last line of each.
+2. Start everything:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose up -d
+    ```
+3. Check that it is ready:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose ps
+    curl 127.0.0.1:9049/readyz
+    curl 127.0.0.1:9050/readyz
+    docker compose logs port49d | grep 'at or above the floor'
+    ```
+
+**You should see:** `port49d` and `port49-broker` `healthy`, both `/readyz` calls answering `200` `serving`, and a `port49d` line that names all
+three etcd members and the floor (3.4.24, 3.5.8 or 3.6). `running` alone says only that the process started. The broker's log also says its issuing CA is
+missing. That is right until step 7.
+
+!!! warning "A published port may change the device's source address"
+    For a device on another host, `port49d` sees the device's own address. For a device on another Docker network on the same
+    host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
+    haven't tested a connection that docker-proxy itself relays.
 
 !!! warning "The shipped healthcheck probes with `--ready`"
     That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
     both `healthcheck` blocks first. See
     [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
 
-A published port may change the device's source address. Measured in
-[L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39): it is kept for an off-host
-device, and masqueraded to the compose gateway for a device on another Docker network on the same host.
+If a container does not start, see [Fix: port49 won't start with containers](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/).
 
-!!! warning "Unmeasured"
-    A connection that docker-proxy itself relays has not been measured.
+## 7. Make the issuing CA
 
-## 5. Make the issuing CA
+The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
+in. Do this only when the broker issues certificates: OIDC and directory password sign-in do, and certificate sign-in may.
+Skip it otherwise.
 
-Only when the broker issues certificates (OIDC and directory password do; x509 may). On one broker:
+1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer):
 
-```sh
-docker compose exec port49-broker port49-broker init-issuer
-docker compose restart port49-broker
+    ```sh title="On the broker server, in the Compose folder"
+    docker compose exec port49-broker port49-broker init-issuer
+    ```
+2. Restart the broker, so that it loads the CA:
+
+    ```sh title="On the broker server, in the Compose folder"
+    docker compose restart port49-broker
+    ```
+3. A second broker on the same etcd must hold the same CA, or it refuses to start. Copy both files into its volume, then restart it:
+
+    ```sh title="On the broker server, in the Compose folder"
+    docker run --rm -v port49_broker-state:/a -v port49_broker2-state:/b alpine:3.22 sh -c \
+      'install -o 65532 -g 65532 -m 0600 /a/issuing-ca.key /b/ && install -o 65532 -g 65532 -m 0644 /a/issuing-ca.pem /b/'
+    ```
+
+!!! warning "Don't make a second CA"
+    If the CA was lost later on, don't run `init-issuer` again. Restore `issuing-ca.pem` and `issuing-ca.key` from
+    another broker or a backup: certificates from the old CA don't work with a new one. Don't run
+    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
+    under it stops working.
+
+To check, read the broker's log:
+
+```sh title="On the broker server, in the Compose folder"
+docker compose logs port49-broker
 ```
 
-If the CA was lost later on, don't run this again. Restore `issuing-ca.pem` and `issuing-ca.key` from
-another broker or a backup: certificates from the old CA don't work with a new one. Don't run
-`port49-broker forget-issuer` either: it removes the store's record of the CA, and every certificate issued
-under it stops working.
+**You should see:** an `issuing as ... (sha256:...)` line, with the same fingerprint on every broker.
 
-The broker loads the CA at start, so it needs the restart. A second broker must hold the same CA, or it
-refuses to start. Copy both files into its volume, then restart it:
+## 8. Create the enrollment store
 
-```sh
-docker run --rm -v port49_broker-state:/a -v port49_broker2-state:/b alpine:3.22 sh -c \
-  'install -o 65532 -g 65532 -m 0600 /a/issuing-ca.key /b/ && install -o 65532 -g 65532 -m 0644 /a/issuing-ca.pem /b/'
-```
+The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
+directory password sign-in. Skip it otherwise.
 
-To check, run `docker compose logs port49-broker`. The `issuing as ... (sha256:...)` line has the same
-fingerprint on every broker.
+1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
 
-## 6. Create the enrollment store
+    ```sh title="On the broker server, in the Compose folder"
+    docker compose run --rm port49-broker init-enrollments
+    ```
 
-Only for directory password sign-in. Run it once, by hand:
-
-```sh
-docker compose run --rm port49-broker init-enrollments
-```
-
-Success prints `created the enrollment store; password sign-in is on`. A broker that is already running
-finds the store within 30 seconds, and until then its sign-ins answer `enrollment_store_lost`.
+**You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
 
 !!! warning "Run this once, by hand. Never in the service's `command:` or `entrypoint:`."
     1. It refuses when a store already exists, so every start after the first would fail.
@@ -233,82 +283,33 @@ finds the store within 30 seconds, and until then its sign-ins answer `enrollmen
        enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
        and you restore with `port49 directory import`.
 
-## 7. Set up admin access
+## What next
 
-Until you do, every admin command (`port49 revoke`, `port49 directory ...`) is refused. Only the offline revoke
-still works, with the broker stopped: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) has the commands. Each
-admin needs a security key, so do this before you need it.
+port49d and the broker run. Do these in order:
 
-1. The broker's side is already done. The image carries Yubico's certificates at
-   `/usr/share/port49/yubico-piv-attestation-roots.pem`, and the shipped `config/port49-broker.yaml` names that
-   file under `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`. They are how the broker
-   checks that an admin's key is a genuine YubiKey.
-2. Grant the `revoke_others` and `lift_revocations` rights to your admins in `config/policy.yaml`.
-3. Run `docker compose up -d` and `docker compose restart port49-broker`, so the broker reads the changed
-   files.
-4. On an admin's workstation, log in with the security key and run the harmless check below. It asks for a
-   touch. Look for the answer `no such revocation is in force`:
+1. Choose how people sign in: [OIDC](https://blanketfish.github.io/port49/latest/admin/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/admin/sign-in/x509/) or [directory password](https://blanketfish.github.io/port49/latest/admin/sign-in/directory-password/).
+2. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) from NetBox or Nautobot, or from a file.
+3. [Write your first policy](https://blanketfish.github.io/port49/latest/admin/policy/).
+4. [Set up a device](https://blanketfish.github.io/port49/latest/admin/devices/).
+5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-    ```sh
-    port49 login
-    port49 revoke --lift --principal user:nobody@example.com
-    ```
-
-[Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/) has the policy lines, and how to
-add other makers' certificates.
-
-## 8. Set up the backups
-
-The stack ships no backup job, so this step is yours to build. Without it, a lost host loses the
-revocations, the enrolled second factors and the issuing CA.
-
-1. Snapshot etcd on a schedule, with `etcdctl snapshot save` as etcd's root, and keep the files off this host.
-2. If you use directory password sign-in, schedule `port49-broker export-enrollments --out FILE` too.
-3. Keep a copy of the `broker-state` volume and of `local/`, which holds your secrets.
-
-[Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/) says what each of these is for and how to
-restore.
-
-## 9. First device and first login
-
-Add the device to `config/inventory.yaml` and run `docker compose up -d`. If your devices are in NetBox or
-Nautobot, do [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/) instead. Then log
-in as a person ([Log in](https://blanketfish.github.io/port49/latest/use/login/)). To check, run:
-
-```sh
-port49 ssh <device> -- show version
-```
-
-The command prints the device's output, and the decision log holds a `redeem` record with
-`verdict: permit`.
-
-## Optional steps
-
-- Devices from NetBox or Nautobot: [First sync](https://blanketfish.github.io/port49/latest/operate/first-sync/).
-- TACACS+ over TLS on port 300: [TLS](https://blanketfish.github.io/port49/latest/operate/tls/).
-- Alerts and scraping: [Monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/).
-- Several regions: [Stores](https://blanketfish.github.io/port49/latest/operate/stores/#several-regions).
-- Where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
-
-Admin operations are on [Admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
+Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
 <!-- --8<-- [end:install] -->
 
-Compose's own `secrets:` is not used for TACACS+ keys: [Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/).
-
-Break-glass revoke with the broker unreachable: [Revoking access](https://blanketfish.github.io/port49/latest/admin/revocation/).
-
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-device-keys/#device-keys).
-
-Rotating the `encryption:` key: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-encryption/#the-encryption-key).
-
 <!-- --8<-- [start:upgrade] -->
+This page upgrades a Compose install of port49. At the end the containers run the new version. A device that lists a second
+`port49d` uses it while the first restarts.
+
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
 [Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/versions/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
 ## 1. Rebuild and recreate
 
-```sh
+On the Docker host, in the Compose folder:
+
+```sh title="On the port49d server, in the Compose folder"
 git pull
 docker compose build
 docker compose run --rm --no-deps port49d check-config
@@ -322,9 +323,9 @@ An `up -d` after the image was rebuilt recreates port49d and the broker, so a po
 change arrives by a restart, not a reload. Rebuild and `up -d` as one change, then make policy edits
 with a plain `up -d`.
 
-To check, run:
+To check, run this on the Docker host, in the Compose folder:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose ps
 docker compose exec port49d port49d --version
 curl 127.0.0.1:9049/readyz
@@ -336,9 +337,9 @@ The recreate closes the sessions in flight, and no login is answered on this hos
 `healthy` again. Devices that list a second port49d use it meanwhile.
 
 With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
-before the `up` and after it:
+before the `up` and after it, on the Docker host, in the Compose folder:
 
-```sh
+```sh title="On the inventory sync server, in the Compose folder"
 docker compose run --rm --no-deps port49-inventory check-config      # before: ends "the offline checks pass"
 docker compose exec port49-inventory port49-inventory --version     # after: the new version
 ```
@@ -361,7 +362,7 @@ the other.
 Do this as a change of its own, not together with an upgrade. Edit `config/policy.yaml` or
 `config/inventory.yaml` on the host, then run:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 docker compose up -d
 ```
 
@@ -369,7 +370,7 @@ docker compose up -d
 again by themselves within seconds, with no restart. A file edited inside a volume is reverted at the next `up`. To see
 whether the policy is in force, look for its hash in the log:
 
-```sh
+```sh title="On the port49d server, in the Compose folder"
 sha256sum config/policy.yaml
 for svc in port49d port49-broker; do
   docker compose logs "$svc" | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
@@ -388,57 +389,154 @@ With `port49-inventory`, the inventory file is not used: change the device in Ne
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-## port49d or the broker will not start
+Use this page when `port49d` or `port49-broker` won't start. Start with the first section: it finds the cause in one run. Every command here
+runs on the Docker host, in the Compose folder.
 
-To see why it failed, read its log: `docker compose logs port49d`, or `docker compose logs port49-broker`
-for the broker. The error names the file, setting or key that's wrong.
+## Find the cause
 
-`restart: unless-stopped` has no limit. A start that fails is tried again, with a restart delay that
-grows to a minute, until you fix the cause or `docker compose stop` it. So `docker compose ps` shows a
-restarting container, and the log repeats the line. A port49d whose etcd is down at boot comes back on its
-own when etcd does.
+1. Read the container's log. The last error names the file, setting or key that is wrong:
 
-To see every problem at once, run `docker compose run --rm --no-deps port49d check-config` (and the same with
-`port49-broker`). It lists every refusal, needs no etcd, and does not touch the running containers.
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose logs port49d
+    docker compose logs port49-broker
+    ```
+2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running containers:
 
-## When it will not start
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose run --rm --no-deps port49d check-config
+    docker compose run --rm --no-deps port49-broker check-config
+    ```
+3. Fix the cause. You don't need to restart the container: `restart: unless-stopped` has no limit, so a failed start is tried
+   again, with a delay that grows to a minute, until you fix the cause or run `docker compose stop`. So `docker compose ps`
+   shows a restarting container, and the log repeats the line.
 
-| Refusal | The line | Where | Fix |
-|---|---|---|---|
-| A secret file missing or unreadable | `config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied` (or the file it names); a key file: `config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...` | `docker compose logs port49d` | write the file as the volume table says (`setup` installs a key that is absent, and refuses one that differs; it never rewrites one) |
-| port49d refuses a key file because a directory above it is writable by a group or others | `...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...` | same | fix the mode the line names in the volume (`docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>`) |
-| A key readable by a group the container is not in | `...is group-readable by gid N, which this process is not in (gid M); ...` | same | the container's group is 65532: `chgrp 65532` the file in the volume (`chmod 0600` only if the container's user owns the file: on a `root:65532` file it makes the key unreadable) |
-| A secret file's POSIX ACL names someone else | `...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; it could read the secret too - remove it with setfacl -x u:N on the file (setfacl -b clears every extended entry)` | same | the file is in a volume, and the images have no `setfacl`: run the `setfacl` the line prints as root on the host, on the file under the volume's directory (`docker volume inspect -f '{{.Mountpoint}}' <volume>` prints it), or `setfacl -b` it. port49d reads the ACL, not the mode's group bits (which are the ACL mask) |
-| The issuing CA differs from the store's | `issuance: this broker's issuing CA (...) is not the one the store records (...)` | `docker compose logs port49-broker` | copy `issuing-ca.pem` and `.key` from a broker that holds it |
-| Two brokers wrote the issuer record at once | `issuance: the store's issuing CA record kept changing under this start; start again` | `docker compose logs port49-broker` | start it again |
-| A broker missed a CA rotation | `issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start` | `docker compose logs port49-broker` | copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this: [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#the-issuing-ca) |
-| etcd below the floor | `etcd at <url> is version <v>, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...` | `docker compose logs port49d` | upgrade the member |
-| etcd unreachable at boot | a store refusal after `start_timeout` (30 s unless you set it), then the container restarts | `docker compose logs port49d` | nothing: it retries; start etcd |
-| A key file is missing after a restart | `lstat ...: no such file` | `docker compose logs port49d` | put the file back under `local/keys/` and run `docker compose up -d` (`setup` installs a key that is absent), or take the policy line that names it out |
-| `setup` stops the stack naming a key file | `keys are never replaced in place` | `docker compose logs setup` | the file in `local/` differs from the one in the volume: restore the original, or add a new version file |
-| port49-broker will not start: a volume you made by hand is owned by root | `broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 65532): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown 65532:65532 /var/lib/port49-broker and chmod 0700 /var/lib/port49-broker`. A `:ro` mount says `read-only file system` instead: mount it read-write | `docker compose logs port49-broker` | `docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'` |
-| The revocations or the issuing CA are gone after an upgrade | the broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards | `docker compose config` shows no named volume on the broker | run one service and one named volume per broker, and restore from backup ([Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)) |
+A `port49d` whose etcd is down at boot comes back on its own when etcd does.
 
-## port49-inventory fails
+Find your line below. Each case gives the message, what it means and what to do.
 
-| You see | Look at | Cause and action |
-|---|---|---|
-| `port49-inventory` is not `healthy` in `docker compose ps` | `docker compose logs port49-inventory` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-| port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](https://blanketfish.github.io/port49/latest/operate/inventory-keys/#service-does-not-start). Logins go on. |
+## A secret file is missing or unreadable
 
-The stack ships no backup job, so there is none to fail here: check the ones you set up in the install.
+In `docker compose logs port49d`, one of:
 
-## When an admin command is refused
+```text title="What the log says"
+config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied
+config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...
+```
 
-| You see | Cause | Fix |
-|---|---|---|
-| `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-| `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | the key may be a maker the image's Yubico file does not cover. Copy that file to `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`, add the missing certificate, set `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`, then `docker compose up -d` and `docker compose restart port49-broker` |
-| `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file the config names is missing or unreadable | the shipped config names the image's file, so check you did not change the path; if you use your own, put it at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` and run `docker compose up -d` and `docker compose restart port49-broker` |
-| `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
-| `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-| `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the broker is not: [Break-glass](https://blanketfish.github.io/port49/latest/admin/revocation/#break-glass) |
+port49d can't open the file it names.
 
-A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
-words every refusal prints are in the [3am index](https://blanketfish.github.io/port49/latest/operate/troubleshooting/).
+1. Write the file as the volume table in [step 3 of the install](https://blanketfish.github.io/port49/latest/operate/containers/install/#3-make-the-secrets) says.
+2. Run `docker compose up -d`. `setup` installs a key that is absent, and refuses one that differs. It never rewrites one.
+
+## A key file is missing after a restart
+
+```text title="What the log says"
+lstat ...: no such file
+```
+
+Put the file back under `local/keys/` and run `docker compose up -d` (`setup` installs a key that is absent), or take the policy line that names it out.
+
+## A directory above a key file can be written by others
+
+```text title="What the log says"
+...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
+```
+
+port49d refuses a key file when someone else could swap it. Fix the mode the line names in the volume:
+
+```sh title="On the port49d server, in the Compose folder"
+docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
+```
+
+## A key file is readable by a group the service isn't in
+
+```text title="What the log says"
+...is group-readable by gid N, which this process is not in (gid M); ...
+```
+
+The container's group is 65532. Run `chgrp 65532` on the file in the volume. Run `chmod 0600` only if the container's user owns the file: on a `root:65532` file it makes the key unreadable.
+
+## A secret file has an access-list entry for someone else
+
+```text title="What the log says"
+...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; it could read the secret too - remove it with setfacl -x u:N on the file (setfacl -b clears every extended entry)
+```
+
+The file is in a volume, and the images have no `setfacl`. Run the `setfacl` the line prints as root on the host, on the file under the volume's directory (`docker volume inspect -f '{{.Mountpoint}}' <volume>` prints it), or run `setfacl -b` on it. port49d reads the ACL, not the mode's group bits (they are the ACL mask).
+
+## etcd is too old
+
+```text title="What the log says"
+etcd at <url> is version <v>, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...
+```
+
+Upgrade the etcd member that the line names.
+
+## etcd can't be reached at boot
+
+```text title="What the log says"
+a store refusal after start_timeout (30 s unless you set it), then the container restarts
+```
+
+Nothing to fix in port49. It tries again. Start etcd.
+
+## The broker refuses its issuing CA
+
+All three lines are in `docker compose logs port49-broker`.
+
+```text title="What the log says"
+issuance: this broker's issuing CA (...) is not the one the store records (...)
+```
+
+This broker holds a different CA than the store records. Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that holds the right one.
+
+```text title="What the log says"
+issuance: the store's issuing CA record kept changing under this start; start again
+```
+
+Two brokers wrote the record at once. Start it again.
+
+```text title="What the log says"
+issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
+```
+
+This broker missed a CA rotation. Copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/) has the steps.
+
+## The broker can't write its state directory
+
+```text title="What the log says"
+broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 65532): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown 65532:65532 /var/lib/port49-broker and chmod 0700 /var/lib/port49-broker
+```
+
+A volume you made by hand is owned by root. A `:ro` mount says `read-only file system` instead: mount it read-write. Fix the owner:
+
+```sh title="On the broker server, in the Compose folder"
+docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'
+```
+
+## store-roles refuses and prints no commands
+
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+
+1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
+2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
+
+## setup stops and names a key file
+
+```text title="What the log says"
+keys are never replaced in place
+```
+
+Read it with `docker compose logs setup`. The file in `local/` differs from the one in the volume. Restore the original, or add a new version file.
+
+## The revocations or the issuing CA are gone after an upgrade
+
+The broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards. `docker compose config` shows no named volume on the broker.
+
+Run one service and one named volume per broker, and restore from backup ([Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)).
+
+## More
+
+- [Install overview](https://blanketfish.github.io/port49/latest/operate/deploy/)
 <!-- --8<-- [end:troubleshoot] -->

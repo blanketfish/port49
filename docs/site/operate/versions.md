@@ -37,10 +37,16 @@ refuses the release if they differ. A client and a server with the same number a
 
 ## Read the version of a binary
 
-```sh
+```sh title="On your workstation"
 port49 --version
+```
+
+```sh title="On the port49d and broker servers"
 port49d --version
 port49-broker --version
+```
+
+```sh title="On the inventory sync server"
 port49-inventory --version
 ```
 

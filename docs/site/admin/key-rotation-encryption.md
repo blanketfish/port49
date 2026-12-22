@@ -169,7 +169,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     [backups made before the rotation need it](key-rotation-encryption-waits.md#backups-and-exports-need-every-key-that-sealed-their-records).
 
 A process whose keys lack the id the [directory store](../start/words-we-use.md) currently holds refuses to start,
-naming the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
+naming the store and the id. See also [Stores](../how-it-works/stores.md#one-set-of-encryption-keys-everywhere).
 
 ## If a process lacks the session store's key
 

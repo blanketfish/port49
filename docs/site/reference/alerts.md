@@ -36,7 +36,7 @@ No alert names a device, because port49's metrics don't. To find out which devic
 the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`,
 `feed`, `pool` and `component`.
 
-Each alert below carries a `runbook_url` annotation that points at its section here. The metrics each rule reads are in the [metrics reference](metrics.md). An alert that has just fired: start at the [3am index](../operate/troubleshooting/index.md#an-alert-fired), which lists the alerts of severity `page`, and read the do and don't for the family under Notes.
+Each alert below carries a `runbook_url` annotation that points at its section here. The metrics each rule reads are in the [metrics reference](metrics.md). An alert that has just fired: start at [An alert fired](../fix/alerts.md), which lists the alerts of severity `page`, and read the do and don't for the family under Notes.
 
 ## Thresholds and defaults
 
@@ -112,7 +112,7 @@ name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/oper
 
 #### Connections
 
-**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/operate/troubleshooting/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with
+**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/fix/log-lines/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with
 `unvalidated.diagnosis: unadmitted_source` in the [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): each
 carries the address in `unvalidated.source`. Either that address belongs to a device the inventory does not
 list, or a listed device now connects from another address: it has no `source-interface` and an uplink failed
@@ -158,7 +158,7 @@ took effect".
 
 #### Stores
 
-**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am).
+**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-cut-region-at-3am).
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
@@ -172,7 +172,7 @@ key at an old store: give a new key a new id.
 #### TLS (RFC 9887)
 
 **Do this:** read the handshake alert's `outcome` and find its row in
-[TLS: What you see at 3am](https://blanketfish.github.io/port49/latest/operate/tls/#what-you-see-at-3am). Replace the listener's certificate only for the two
+[TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/). Replace the listener's certificate only for the two
 server-certificate alerts.
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other
@@ -286,7 +286,7 @@ deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that incl
 
 **Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
-defragment (steps: https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room) before it reaches its quota. For a slow disk, see
+defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see
 [monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#disks).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under
@@ -790,7 +790,7 @@ port49_store_health_failures >= 5
 
 **Severity:** page. **For:** 30s.
 
-etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: make room, then disarm (https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room). etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
+etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: make room, then disarm (https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
 
 ```promql
 port49_store_writable == 0
@@ -1366,7 +1366,7 @@ etcd_server_has_leader == 0
 
 **Severity:** ticket. **For:** 10m.
 
-An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there.
+An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there.
 
 ```promql
 etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8

@@ -5,47 +5,47 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 
 # First sync from NetBox or Nautobot
 
-`port49-inventory` reads your devices from NetBox or Nautobot and gives them to port49d and the broker. You need it once, on
-one host. Install port49 first, with [systemd](systemd/install.md), [containers](containers/install.md) or [Helm](helm/install.md).
+This page makes port49 take its devices from NetBox or Nautobot. At the end, a device you add there can log in through
+port49 within ten minutes, and nobody handles a key or a certificate for it. It takes about 20 minutes. You need a
+working port49 ([systemd](systemd/install.md), [containers](containers/install.md) or [Helm](helm/install.md)) and
+an admin account in NetBox or Nautobot.
 
-This page says NetBox. Each step is the same for Nautobot, unless it says otherwise. port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
+The steps are the same for NetBox 4.x and for Nautobot 2.x and 3.x. Where they differ, the step says so.
 
-If port49-inventory or NetBox is down, logins go on with the last devices.
+If port49-inventory or your source is down, logins go on with the last devices.
 
-## How it works {#how-it-works}
+## What you will set up {#how-it-works}
 
 ```text
 NetBox or Nautobot ──API──> port49-inventory ──signed device list──> port49d and the broker
 ```
 
-1. port49-inventory asks NetBox's API for your devices, with a read-only token, over HTTPS like any other API client. NetBox needs
+1. port49-inventory asks the API of NetBox or Nautobot for your devices, with a read-only token, over HTTPS. The source needs
    no plugin and signs nothing.
 2. port49-inventory turns the answer into port49's device list and signs it with its signing key.
-3. port49d and the broker fetch the list from port49-inventory over HTTPS. They take it only if the signature matches the public half
+3. port49d and the broker fetch the list over HTTPS. They take it only if the signature matches the public half
    of the key, which they have.
 
-You set this up once. After that, a device you add in NetBox reaches port49 at the next sync, and nobody handles a key or a
-certificate.
+For example: someone adds `leaf-07`. At the next sync, port49-inventory signs a new list with `leaf-07` in it, and port49d
+knows `leaf-07`. A list that someone else made, with their laptop as a device, fails the signature check, and port49d keeps the
+devices it has.
 
-Three checks keep a wrong device list out. The first two ask "is this the right server?", the third "is this list unchanged, and
-from us?":
+??? info "The three checks, and which CA each uses"
+    Three checks keep a wrong device list out. The first two ask "is this the right server?", the third "is this list
+    unchanged, and from us?":
 
-| Check | Who checks whom | With what |
-|---|---|---|
-| 1. Server | port49-inventory checks NetBox, before it sends the token | NetBox's CA: the CA that issued NetBox's certificate |
-| 2. Server | port49d and the broker check port49-inventory | etcd's CA, which you have already. You need no new CA, and not the broker's issuing CA, which is for people. |
-| 3. The list's signature | port49d and the broker check the list itself | the public half of the signing key |
+    | Check | Who checks whom | With what |
+    |---|---|---|
+    | 1. Server | port49-inventory checks your source, before it sends the token | the CA that issued the source's certificate |
+    | 2. Server | port49d and the broker check port49-inventory | etcd's CA, which you have already. Not the broker's issuing CA, which is for people. |
+    | 3. The list's signature | port49d and the broker check the list itself | the public half of the signing key |
 
-The third still holds where the first two can't help: if someone gets the key of port49-inventory's certificate, or a list comes
-another way.
-
-For example: someone adds `leaf-07` in NetBox. At the next sync, port49-inventory signs a new list with `leaf-07` in it, and port49d
-knows `leaf-07`. A list that someone else made, with a laptop of theirs as a device, fails the signature check, and port49d keeps the devices
-it has.
+    The third still holds where the first two can't help: if someone gets the key of port49-inventory's certificate, or a
+    list comes another way.
 
 ## Where you run the commands {#where}
 
-Each step below says where it runs. In short:
+Each step says where it runs. In short:
 
 | Install | Where |
 |---|---|
@@ -53,7 +53,7 @@ Each step below says where it runs. In short:
 | Containers | Everything on the Docker host of port49, in `deploy/compose/`. |
 | Helm | Everything on your own computer, with `kubectl` and `helm` for the cluster, in a copy of the port49 repository. `~` there means your home directory on that computer. |
 
-Step 1 is in NetBox's or Nautobot's web pages. Step 7 is on any computer with the `port49` client.
+Step 1 is in the web pages of NetBox or Nautobot. Step 7 is on any computer with the `port49` client.
 
 ## 1. Make a token
 
@@ -66,25 +66,33 @@ In NetBox's or Nautobot's web pages:
 
 ## 2. Put the files in place
 
-**The certificate.** Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will use in the
-URL. With a client certificate from that CA, somebody could log in to etcd. port49d and the broker then trust the service without a
-setting, and they show it the certificates they already have.
+You handle two certificates and two CA files here, and people mix them up. This table says which is which:
 
-**NetBox's CA.** port49-inventory checks NetBox's HTTPS certificate with it, before it sends the token. This is not etcd's CA, but the
-one that issued NetBox's certificate:
+| File | What it is | Who uses it |
+|---|---|---|
+| The service's certificate and key | port49-inventory's own certificate. You issue it from etcd's CA. | port49d and the broker check it when they fetch the list. |
+| etcd's CA | The CA you already have for port49d. Nothing new to make. | port49d and the broker, to check the service's certificate. |
+| `source-ca.pem` | The CA that issued the certificate of NetBox or Nautobot. It is **not** etcd's CA. | port49-inventory, to check your source before it sends the token. |
 
-- If your company's CA issued it, take that CA's root certificate.
+**The service's certificate.** Issue it from etcd's CA, as a server certificate only, with the name that port49d and the broker will
+use in the URL. Don't issue a client certificate from that CA for it: with one, somebody could log in to etcd. port49d and the broker
+trust the service without a setting.
+
+**`source-ca.pem`.** Fill it like this:
+
+- If your company's CA issued the certificate of your source, take that CA's root certificate.
 - If a public CA issued it, take your host's own bundle, such as `/etc/ssl/certs/ca-certificates.crt` on Debian and Ubuntu, or
-  `/etc/pki/tls/certs/ca-bundle.crt` on RHEL. With systemd, you can point `ca_file` at that file instead of copying it.
+  `/etc/pki/tls/certs/ca-bundle.crt` on RHEL. With systemd, you can point [`ca_file`](../reference/config/port49-inventory.md#sync-ca_file) at that file instead of copying it.
 
-If NetBox sends only its own certificate, without the intermediate CA, put the intermediate in the file too. To test the file before
-you start, run this on the host of port49-inventory, with your NetBox's name:
+If your source sends only its own certificate, without the intermediate CA, put the intermediate in the file too. To test the file
+before you start, run this on the host of port49-inventory, with your source's name:
 
-```sh
+```sh title="On the inventory sync server"
 openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example.com -CAfile source-ca.pem </dev/null 2>/dev/null | grep 'Verify return code'
 ```
 
-`Verify return code: 0 (ok)` means port49-inventory takes it too, if the name is in the certificate's alternative names. port49-inventory ignores a name that is only in the common name (CN).
+Look for `Verify return code: 0 (ok)`. port49-inventory then takes the certificate too, if the name is in its alternative names. It
+ignores a name that is only in the common name (CN).
 
 === "systemd"
 
@@ -103,15 +111,15 @@ openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example
 
     **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Make it once:
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Make it once, with [`port49d key inventory`](../reference/commands.md#port49d-key-inventory):
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
     sudo install -m 0644 /etc/port49-inventory/signing/signing.pub /etc/port49/inventory-signing.pub
     ```
@@ -135,7 +143,7 @@ openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example
 
     **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
-    ```sh
+    ```sh title="On the inventory sync server, in the Compose folder"
     mkdir -p local/inventory
     install -m 0600 /dev/stdin local/inventory/source-token
     ```
@@ -154,7 +162,7 @@ openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example
     They are for a release `port49` in the namespace `port49`. Keep the files outside the repository, so
     that no secret gets into a commit:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing ~/port49-inventory-tls
     ```
 
@@ -168,21 +176,21 @@ openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example
 
     **The token.** Put the token from NetBox or Nautobot in its file, without showing it in the shell's history:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     install -m 0600 /dev/stdin ~/port49-inventory/source-token
     ```
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49-inventory signs each device list with it, and port49d and the brokers take only lists signed with it. Make it once:
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the brokers take only lists signed with it. Make it once, with [`port49d key inventory`](../reference/commands.md#port49d-key-inventory):
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     port49d key inventory --dir ~/port49-inventory/signing
     ```
 
     **The Secrets.** Only the service's pod mounts them:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-inventory \
       --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
       --from-file=source-token="$HOME/port49-inventory/source-token" \
@@ -205,45 +213,47 @@ openssl s_client -connect netbox.example.com:443 -verify_hostname netbox.example
 
     On the host that runs port49-inventory:
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo install -m 0644 /usr/share/doc/port49-server/examples/config/port49-inventory.yaml /etc/port49-inventory/
     ```
 
-    Change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the files above:
+    Change [`url`](../reference/config/port49-inventory.md#sync-url) to your NetBox. For Nautobot, set [`type: nautobot`](../reference/config/port49-inventory.md#sync-type) too. The rest fits the files above. Every key is in the [port49-inventory configuration](../reference/config/port49-inventory.md):
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
     --8<-- "deploy/systemd/config/port49-inventory.yaml"
     ```
 
 === "Containers"
 
-    In `config/port49-inventory.yaml`, change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the files above:
+    In `config/port49-inventory.yaml`, change [`url`](../reference/config/port49-inventory.md#sync-url) to your NetBox. For Nautobot, set [`type: nautobot`](../reference/config/port49-inventory.md#sync-type) too. The rest fits the files above:
 
-    ```yaml
+    ```yaml title="config/port49-inventory.yaml"
     --8<-- "deploy/compose/config/port49-inventory.yaml"
     ```
 
 === "Helm"
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     cp deploy/helm/port49/examples/values-inventory.yaml ~/port49-inventory/values.yaml
     ```
 
-    In that copy, change `url` to your NetBox. For Nautobot, set `type: nautobot` too. The rest fits the Secrets above:
+    In that copy, change [`url`](../reference/config/port49-inventory.md#sync-url) to your NetBox. For Nautobot, set [`type: nautobot`](../reference/config/port49-inventory.md#sync-type) too. The rest fits the Secrets above:
 
-    ```yaml
+    ```yaml title="values.yaml"
     --8<-- "deploy/helm/port49/examples/values-inventory.yaml"
     ```
 
-    Settings that aren't about a source, such as `interval` and `safety`, go under `config.inventory` in the same file.
+    Settings that aren't about a source, such as [`interval`](../reference/config/port49-inventory.md#interval) and [`safety`](../reference/config/port49-inventory.md#safety-max_removed_percent), go under `config.inventory` in the same file.
 
 Your policy's `key_groups` must match the devices, by address, site, role or name. port49d has no shared key for a device that none of them
 matches, so its logins fail.
 
-**Each name and each address may be there only once.** port49 tells devices apart by them, but NetBox allows the same name in two sites and
-the same address in two VRFs. With such a pair, the sync publishes nothing, and the log names the devices with their IDs. A
-long list is cut there, and `port49-inventory sync --show-left-out` lists every one. Give each device its own name and address, or
-[keep the ones nobody logs in to out](../admin/inventory-left-out.md#duplicates). Two devices with the same name and no address, such as power
+Each device needs its own name and its own address. port49 tells devices apart by them, but NetBox allows the same name in two
+sites and the same address in two VRFs.
+
+With such a pair, the sync publishes nothing, and the log names the devices with their IDs. A long list is cut there, and
+`port49-inventory sync --show-left-out` lists every one. Give each device its own name and address, or
+[keep the ones nobody logs in to out](../fix/devices-left-out.md#duplicates). Two devices with the same name and no address, such as power
 strips, are only left out.
 
 ## 4. Start it
@@ -252,16 +262,18 @@ strips, are only left out.
 
     On the host that runs port49-inventory:
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo -u port49-inventory port49-inventory check-config
     sudo systemctl enable --now port49-inventory
     until port49-inventory healthcheck --ready; do sleep 5; done
     sudo journalctl -u port49-inventory -b | grep 'published bundle'
     ```
 
-    `check-config` ends with `the offline checks pass`. The `until` line waits for the first sync, usually less than a minute, and longer for
-    thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says
-    what failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
+    [`check-config`](../reference/commands.md#port49-inventory-check-config) ends with `the offline checks pass`. The `until` line waits for the first sync ([`healthcheck`](../reference/commands.md#port49-inventory-healthcheck)). That takes under a minute, and
+    longer for thousands of devices.
+
+    If it goes on for more than 5 minutes, stop it with Ctrl-C and read `sudo journalctl -u port49-inventory -b`. The log says what
+    failed, and the service tries again after 5 minutes. To try at once, run `sudo port49-inventory sync`.
 
     To change a setting of the service later, edit `/etc/port49-inventory/port49-inventory.yaml`, run the `check-config` line again, and then
     `sudo systemctl restart port49-inventory`.
@@ -270,7 +282,7 @@ strips, are only left out.
 
     Put this line into the file `.env` beside `compose.yaml`:
 
-    ```sh
+    ```sh title=".env"
     COMPOSE_FILE=compose.yaml:compose.inventory.yaml
     ```
 
@@ -279,7 +291,7 @@ strips, are only left out.
     If port49 runs already, start the service alone. port49d and the broker keep their devices, and a changed
     `config/policy.yaml` reaches them too:
 
-    ```sh
+    ```sh title="On the inventory sync server, in the Compose folder"
     docker compose build
     docker compose run --rm setup /usr/local/bin/setup.sh inventory
     docker compose run --rm --no-deps port49-inventory check-config
@@ -288,7 +300,7 @@ strips, are only left out.
 
     On a new install, start everything. port49d and the broker wait for the first sync:
 
-    ```sh
+    ```sh title="On the inventory sync server, in the Compose folder"
     docker compose build
     docker compose run --rm setup
     docker compose run --rm --no-deps port49-inventory check-config
@@ -297,23 +309,25 @@ strips, are only left out.
 
     Then, in both cases:
 
-    ```sh
+    ```sh title="On the inventory sync server, in the Compose folder"
     until docker compose exec port49-inventory port49-inventory healthcheck --ready; do sleep 5; done
     docker compose logs port49-inventory | grep 'published bundle'
     ```
 
-    `check-config` ends with `the offline checks pass`. The `until` line waits for the first sync, usually less than a minute, and longer for
-    thousands of devices. If it goes on for more than 5 minutes, stop it with Ctrl-C and read `docker compose logs port49-inventory`. The log says
-    what failed, and the service tries again after 5 minutes. To try at once, run
+    `check-config` ends with `the offline checks pass`. The `until` line waits for the first sync. That takes under a minute, and
+    longer for thousands of devices.
+
+    If it goes on for more than 5 minutes, stop it with Ctrl-C and read `docker compose logs port49-inventory`. The log says what
+    failed, and the service tries again after 5 minutes. To try at once, run
     `docker compose exec port49-inventory port49-inventory sync`.
 
     Save the signing key with your other secrets:
 
-    ```sh
+    ```sh title="On the inventory sync server, in the Compose folder"
     (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > local/port49-signing.tar)
     ```
 
-    Without it, a lost key means [a new one](inventory-keys.md#new-signing-key). Then move the file off this host, to where you keep your
+    Without it, a lost key means [a new one](../fix/inventory-key-new-signing.md#new-signing-key). Then move the file off this host, to where you keep your
     other secrets. Beside `local/etcd/port49-inventory-key.pem`, whoever reads `local/` has both keys and can give port49d other devices.
 
     To change a setting of the service later, edit `config/port49-inventory.yaml`, run the `check-config` line again, and then
@@ -323,7 +337,7 @@ strips, are only left out.
 
     If port49 runs already, start the service alone. port49d and the brokers keep their devices, and their pods don't restart:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml \
       --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing/signing.pub" \
       --set inventoryService.startOnly=true
@@ -332,14 +346,14 @@ strips, are only left out.
     On a new install, add two flags to `helm install` in the [install guide](helm/install.md), and leave
     `--set-file inventory=inventory.yaml` out. port49d and the brokers wait for the first sync:
 
-    ```text
+    ```text title="Where you run kubectl and helm"
     -f ~/port49-inventory/values.yaml
     --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing/signing.pub"
     ```
 
     Then, in both cases:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 rollout status statefulset/port49-inventory --timeout=5m
     kubectl -n port49 logs port49-inventory-0 | grep 'published bundle'
     ```
@@ -349,34 +363,34 @@ strips, are only left out.
     `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`.
 
     Save `~/port49-inventory` with your other secrets, then delete it here when you are done with this page. Without the signing key in it, a lost Secret means
-    [a new key](inventory-keys.md#new-signing-key).
+    [a new key](../fix/inventory-key-new-signing.md#new-signing-key).
 
     To change a setting of the service later, edit `values.yaml` and run
     `helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml`. The service restarts by itself.
 
 The log line says how many devices came:
 
-```text
+```text title="You should see"
 port49-inventory: sync (startup): published bundle 1 (sha256:...): first bundle: +412 device(s); 0 quarantined
 ```
 
-Compare the number with the one in NetBox. To see devices that were left out, and why, run:
+Compare the number with the one in NetBox. To see devices that were left out, and why, run [`port49-inventory sync --show-left-out`](../reference/commands.md#port49-inventory-sync):
 
 === "systemd"
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo port49-inventory sync --show-left-out
     ```
 
 === "Containers"
 
-    ```sh
+    ```sh title="On the inventory sync server, in the Compose folder"
     docker compose exec port49-inventory port49-inventory sync --show-left-out
     ```
 
 === "Helm"
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --show-left-out
     ```
 
@@ -403,13 +417,13 @@ Skip this on a new install.
     With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
     for the comparison. With Helm, [upgrade with the changed policy](helm/upgrade.md#5-change-the-policy-or-the-inventory), and wait until it is in force.
 
-2. Compare the two lists.
+2. Compare the two lists, with [`port49 inventory export`](../reference/commands.md#port49-inventory-export) and [`port49 inventory diff`](../reference/commands.md#port49-inventory-diff).
 
     === "systemd"
 
         On a port49d host:
 
-        ```sh
+        ```sh title="On the port49d server"
         sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
           --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
@@ -419,7 +433,7 @@ Skip this on a new install.
 
     === "Containers"
 
-        ```sh
+        ```sh title="On the port49d server, in the Compose folder"
         docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
           --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
@@ -429,7 +443,7 @@ Skip this on a new install.
 
     === "Helm"
 
-        ```sh
+        ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8443 \
           --ca /etc/port49/etcd-ca/ca.crt --cert /etc/port49/etcd/tls.crt --key /etc/port49/etcd/tls.key \
           --verify-key /dev/stdin < ~/port49-inventory/signing/signing.pub > ~/port49-inventory/netbox.yaml
@@ -452,9 +466,9 @@ to do.
 === "systemd"
 
     On each host of port49d and the broker, in `/etc/port49/port49d.yaml` and `/etc/port49/port49-broker.yaml`, remove the
-    `inventory_file` line and add:
+    [`inventory_file`](../reference/config/port49d.md#inventory_file) line and add [`inventory.service`](../reference/config/port49d.md#inventory-service-url):
 
-    ```yaml
+    ```yaml title="/etc/port49/port49d.yaml"
     inventory:
       service:
         url: https://port49-inventory.example.com:8445
@@ -466,7 +480,7 @@ to do.
 
     Then, on one host after the other:
 
-    ```sh
+    ```sh title="On the port49d and broker servers"
     sudo -u port49d port49d check-config
     sudo -u port49-broker port49-broker check-config
     sudo systemctl restart port49d port49-broker
@@ -482,7 +496,7 @@ to do.
 
 === "Containers"
 
-    ```sh
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose up -d
     ```
 
@@ -492,7 +506,7 @@ to do.
 
     To check, run:
 
-    ```sh
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose ps
     curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
     ```
@@ -504,7 +518,7 @@ to do.
 
     On a new install, skip the first command: port49d and the brokers use the service already.
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set inventoryService.startOnly=false
     kubectl -n port49 rollout status statefulset/port49-port49d
     kubectl -n port49 rollout status statefulset/port49-broker
@@ -515,7 +529,7 @@ to do.
 
     To check, run:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     for pod in port49-port49d-0:9049 port49-port49d-1:9049 port49-broker-0:9050 port49-broker-1:9050; do
       kubectl get --raw "/api/v1/namespaces/port49/pods/$pod/proxy/metrics" | grep '^port49_inventory_bundle_sequence'
     done
@@ -528,54 +542,13 @@ to do.
 
 On any computer with the `port49` client, as a user who may log in to that device:
 
-```sh
+```sh title="On your workstation"
 port49 ssh leaf-01 -- show version
 ```
 
 Use a device that is only in NetBox, if you have one.
 
 Then add `port49-inventory` to [Prometheus](monitoring.md#scraping). Without it, no alert tells you that a sync fails.
-
-## Later: allow a held change {#allow-a-held-change}
-
-If more than 3 devices get another address, shared key or transport within an hour, port49 holds them back, because a mistake in NetBox could lock
-you out of all of them. They go on working as before. The alert
-[port49_inventory_changes_held](../reference/alerts.md#port49_inventory_changes_held) tells you. To look at them and let them through:
-
-=== "systemd"
-
-    On the host that runs port49-inventory:
-
-    ```sh
-    sudo port49-inventory sync --dry-run
-    sudo port49-inventory sync --allow-changes ID
-    ```
-
-    Whoever is root on this host can allow held changes.
-
-=== "Containers"
-
-    ```sh
-    docker compose exec port49-inventory port49-inventory sync --dry-run
-    docker compose exec port49-inventory port49-inventory sync --allow-changes ID
-    ```
-
-    Whoever may use Docker on this host can allow held changes.
-
-=== "Helm"
-
-    ```sh
-    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
-    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --allow-changes ID
-    ```
-
-    Whoever may run `kubectl exec` in this pod can allow held changes. The log shows the same user, 65532, for all of them, and the audit log of
-    Kubernetes has the person.
-
-The first command prints the devices and the ID. [Held changes](../admin/inventory-held-changes.md#held-changes) has the details.
-
-You need no certificate on this host. To do it from another computer, see
-[Who may read and who may sync](../admin/inventory-service.md#who-may-sync).
 
 ## Going back to a file {#going-back}
 
@@ -586,7 +559,7 @@ old file.
 
     1. On each host of port49d and the broker, put the file in place:
 
-        ```sh
+        ```sh title="On the port49d and broker servers"
         sudo install -m 0644 netbox.yaml /etc/port49/inventory.yaml
         ```
 
@@ -603,7 +576,7 @@ old file.
 
 === "Helm"
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set-file inventory=inventory.yaml --set-json 'inventoryService.sync=[]'
     ```
@@ -611,27 +584,15 @@ old file.
     `inventory.yaml` is your old file, or an export from step 5. port49d and the brokers restart with it, one pod after the other, and the service's pod goes.
     Its Secrets and its volume claim `data-port49-inventory-0` stay.
 
-## If a key is lost or leaks
+## What next
 
-[A lost or leaked inventory key](inventory-keys.md) has the steps, also for a port49-inventory that doesn't start.
+The devices now come from your source. Next:
 
-## Replacing etcd's CA {#replacing-etcds-ca}
-
-port49-inventory checks port49d's and the broker's certificates with etcd's CA, and they check its certificate with the same one. So
-port49-inventory needs the new CA before any of these certificates changes.
-
-!!! warning "Finish before the old CA expires"
-    port49d and the broker don't start while `ca.pem` has an expired CA in it, even beside a valid one.
-
-Restart only one host, or one etcd member, at a time:
-
-1. **Trust both CAs.** Put both certificates, the old and the new one, into `trusted-ca-file` of each etcd member and into
-   `/etc/port49/etcd/ca.pem` on every port49 host (with containers, `local/etcd/ca.pem`, then
-   `docker compose up -d`; with Helm, `ca.crt` in the Secret `port49-etcd-ca`). Restart etcd's members, then port49-inventory, port49d and the broker.
-2. **Replace the certificates** of etcd's members, port49d, the broker and port49-inventory with ones from the new CA. Restart port49d and the broker:
-   they read their certificate only at the start, and would lose etcd in step 3. etcd and port49-inventory need no restart here.
-
-    Replace the certificate of etcd's `root` user too. The [daily snapshots](backup-and-restore.md) use it, and after step 3 they would
-    fail without a word in port49's logs. If they run on a host that isn't an etcd member, the file in its `ETCDCTL_CACERT` needs both CAs in
-    step 1 and loses the old one in step 3.
-3. **Take the old CA out** of all these files, and restart etcd's members, port49-inventory, port49d and the broker again.
+1. [Write your first policy](../admin/policy.md), if you have not.
+2. [Set up admin access](../admin/admin-access.md).
+3. [Check which device fields the sync reads](../admin/inventory-fields.md).
+4. [Choose which NetBox devices the sync reads](../admin/inventory-netbox.md#filter-devices).
+5. [See which devices the sync leaves out, and why](../fix/devices-left-out.md).
+6. [Fix a sync that fails or shows nothing](../fix/sync-fails.md).
+7. [Let a held change through](../admin/inventory-held-changes.md).
+8. [Replace a lost or leaked inventory key](../fix/inventory-key.md).

@@ -21,7 +21,7 @@ repository key protects the volumes and nothing else. Protect the bucket like th
    backup made first is encrypted with a key everyone knows. Generate the key and create the Secret from
    a file, never from a value on the command line:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     mkdir -p -m 0700 ~/port49-secrets
     (umask 077; head -c 32 /dev/urandom | base64 > ~/port49-secrets/repository-password)
     kubectl create namespace velero
@@ -57,7 +57,7 @@ backup.
 
     Step 2 deletes those tokens, step 8 re-issues the revocations and step 10 the lifts. No broker or port49d may
     reach the restored store before step 9, so steps 2 and 8 finish first. Step 2 is step 3 of
-    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/#restoring-etcd-from-a-snapshot).
+    [Restoring etcd from a snapshot](https://blanketfish.github.io/port49/latest/operate/restore/).
 
 Do not count on port49d or the broker noticing the restore. The backup also restores port49d's
 `<accounting.spool_path>.restore.json` and the brokers' `witness.json`. port49d can tell the restore only if its
@@ -108,28 +108,28 @@ sync policy: add `.spec.syncPolicy` to its `spec.ignoreApplicationDifferences`
 (`- jqPathExpressions: [.spec.syncPolicy]`), and remove that again after step 11 (first,
 check your Argo CD version supports `ignoreApplicationDifferences`). Then:
 
-```sh
+```sh title="Where you run kubectl and helm"
 argocd app set <app> --sync-policy none
 ```
 
 Under Flux, suspend every HelmRelease and every Kustomization that applies `port49` or `port49-etcd`
 (the etcd example is plain manifests, reconciled by a Kustomization):
 
-```sh
+```sh title="Where you run kubectl and helm"
 flux suspend helmrelease <name> -n <namespace>
 flux suspend kustomization <name> -n <namespace>
 ```
 
 Then:
 
-```sh
+```sh title="Where you run kubectl and helm"
 kubectl delete namespace port49 port49-etcd
 ```
 
 1. etcd alone. No port49d or broker exists yet, so nothing reaches the store.
 
     <!-- l89:etcdrestore:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     velero restore create --from-backup <backup> --include-namespaces port49-etcd --wait
     kubectl -n port49-etcd wait --for=condition=Ready pod -l app.kubernetes.io/name=etcd --timeout=5m
     ```
@@ -140,7 +140,7 @@ kubectl delete namespace port49 port49-etcd
    not `/port49/`.
 
     <!-- l89:deletejob:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl apply -f restore-unspent.yaml
     state=
     for i in $(seq 120); do
@@ -173,7 +173,7 @@ kubectl delete namespace port49 port49-etcd
    [L89](https://blanketfish.github.io/port49/latest/reference/lab-register/#l89) (d) runs this command with its etcd up.
 
     <!-- l89:restore:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     velero restore create <restore> --from-backup <backup> --include-namespaces port49 \
       --exclude-resources horizontalpodautoscalers.autoscaling --wait
     ```
@@ -183,7 +183,7 @@ kubectl delete namespace port49 port49-etcd
    line per pod volume restore:
 
     <!-- l89:volumes:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n velero get restore <restore> -o jsonpath='{.status.phase}{"\n"}'
     kubectl -n velero get podvolumerestores -l velero.io/restore-name=<restore> -o custom-columns=PHASE:.status.phase,POD:.spec.pod.name,VOLUME:.spec.volume
     ```
@@ -200,7 +200,7 @@ kubectl delete namespace port49 port49-etcd
 6. Scale both StatefulSets to 0, and wait until no port49 pod is left.
 
     <!-- l89:scalezero:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 scale statefulset/<release>-broker statefulset/<release>-port49d --replicas=0
     kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49 --timeout=3m
     ```
@@ -212,7 +212,7 @@ kubectl delete namespace port49 port49-etcd
    of Restoring etcd from a snapshot). The script leaves the brokers at the 0 it finds. Run it from the repository root.
 
     <!-- l89:revoke:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     deploy/helm/port49/scripts/revoke-offline.sh port49 <release> -- --principal user:bob@example.com
     ```
     <!-- l89:revoke:end -->
@@ -221,7 +221,7 @@ kubectl delete namespace port49 port49-etcd
    showed every broker's volume restored, so any of them does); then port49d.
 
     <!-- l89:scaleup:begin -->
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 scale statefulset/<release>-broker --replicas=<brokers>
     kubectl -n port49 rollout status statefulset/<release>-broker --timeout=10m
     kubectl -n port49 scale statefulset/<release>-port49d --replicas=<port49d>
@@ -245,13 +245,13 @@ kubectl delete namespace port49 port49-etcd
     resuming it does both (unmeasured, as above). Under Argo CD, put back the `automated` object you
     noted, exactly, children first, then any parent and the Application that syncs an ApplicationSet:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     argocd app patch <app> --type merge -p '{"spec":{"syncPolicy":{"automated":<noted JSON>}}}'
     ```
 
     Under Flux, resume each one you suspended:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     flux resume helmrelease <name> -n <namespace>
     flux resume kustomization <name> -n <namespace>
     ```
@@ -259,7 +259,7 @@ kubectl delete namespace port49 port49-etcd
     Without one, upgrade the release to the chart version it runs, which re-creates the
     HorizontalPodAutoscaler and changes nothing else:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade <release> <chart> --version <version> -n port49 --reuse-values
     ```
 
@@ -274,7 +274,7 @@ command above with a new `<restore>`. Measured on kind in [L89](https://blanketf
 restore: after these commands the restore was gone and no restore was `New` or `InProgress`.
 
 <!-- l89:recover:begin -->
-```sh
+```sh title="Where you run kubectl and helm"
 kubectl -n velero rollout restart deployment/velero
 kubectl -n velero rollout status deployment/velero --timeout=5m
 velero restore delete <restore> --confirm

@@ -201,7 +201,7 @@ name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/oper
 
 #### Connections
 
-**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/operate/troubleshooting/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with
+**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/fix/log-lines/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with
 `unvalidated.diagnosis: unadmitted_source` in the [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): each
 carries the address in `unvalidated.source`. Either that address belongs to a device the inventory does not
 list, or a listed device now connects from another address: it has no `source-interface` and an uplink failed
@@ -247,7 +247,7 @@ took effect".
 
 #### Stores
 
-**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am).
+**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-cut-region-at-3am).
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
@@ -261,7 +261,7 @@ key at an old store: give a new key a new id.
 #### TLS (RFC 9887)
 
 **Do this:** read the handshake alert's `outcome` and find its row in
-[TLS: What you see at 3am](https://blanketfish.github.io/port49/latest/operate/tls/#what-you-see-at-3am). Replace the listener's certificate only for the two
+[TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/). Replace the listener's certificate only for the two
 server-certificate alerts.
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other
@@ -375,7 +375,7 @@ deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that incl
 
 **Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
-defragment (steps: https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room) before it reaches its quota. For a slow disk, see
+defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see
 [monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#disks).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under

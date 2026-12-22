@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/edkey"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
@@ -338,8 +339,8 @@ type pageCommands struct {
 func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
 	var raw []byte
-	for _, name := range []string{"first-sync.md", "inventory-keys.md"} {
-		b, err := os.ReadFile(filepath.Join("../../docs/site/operate", name))
+	for _, name := range []string{"operate/first-sync.md", "fix/inventory-key-new-signing.md", "fix/inventory-key-new-name.md", "fix/inventory-key-put-back.md"} {
+		b, err := os.ReadFile(filepath.Join("../../docs/site", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,8 +350,11 @@ func newPageCommands(t *testing.T, s stack) pageCommands {
 	if err := os.Symlink(s.local, filepath.Join(p.dir, "local")); err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
-		p.blocks = append(p.blocks, m[1])
+	for _, b := range docblocks.Lang(string(raw), "sh") {
+		p.blocks = append(p.blocks, b.Body)
+	}
+	if len(p.blocks) == 0 {
+		t.Fatal("the first-sync and inventory-key pages have no shell block: the check no longer reads its commands")
 	}
 	return p
 }

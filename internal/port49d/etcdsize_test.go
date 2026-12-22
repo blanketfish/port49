@@ -28,7 +28,7 @@ func TestTheDefaultEtcdLimitIsOneWarningForTheCluster(t *testing.T) {
 		strings.Contains(got, "e3") || !strings.Contains(got, "2 GiB size limit, etcd's default") ||
 		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "no login by token works") ||
 		!strings.Contains(got, "quota-backend-bytes") || !strings.Contains(got, "auto-compaction") ||
-		!strings.Contains(got, "compact and defragment") || !strings.Contains(got, storesPage+"#etcd-make-room") || !strings.HasPrefix(got, "port49d: session store: ") {
+		!strings.Contains(got, "compact and defragment") || !strings.Contains(got, etcdPage+"#etcd-make-room") || !strings.HasPrefix(got, "port49d: session store: ") {
 		t.Fatalf("%q", got)
 	}
 }
@@ -41,7 +41,7 @@ func TestAnEtcdOverEightyPercentFullIsOneWarning(t *testing.T) {
 		"session store", &out, "port49d")
 	got := out.String()
 	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "https://e1:2379 (87%), https://e2:2379 (87%)") ||
-		strings.Contains(got, "e3") || strings.Contains(got, "default") || !strings.Contains(got, "compact and defragment") || !strings.Contains(got, storesPage+"#etcd-make-room") {
+		strings.Contains(got, "e3") || strings.Contains(got, "default") || !strings.Contains(got, "compact and defragment") || !strings.Contains(got, etcdPage+"#etcd-make-room") {
 		t.Fatalf("%q", got)
 	}
 	// Exactly 80% is not over it.
@@ -108,7 +108,7 @@ func TestAnOlderEtcdIsJudgedBySizeAgainstTheDefault(t *testing.T) {
 		strings.Contains(got, "e1") || strings.Contains(got, "e4") || !strings.Contains(got, "does not report its own limit") ||
 		!strings.Contains(got, "2 GiB default size limit") || !strings.Contains(got, "if the database is under 80% of that limit, there is nothing to do") || strings.Contains(got, " now") || strings.Index(got, "Check --quota") > strings.Index(got, "Set it on every member") ||
 		strings.Contains(got, "of its limit") || !strings.Contains(got, "--quota-backend-bytes") ||
-		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "compact and defragment") || !strings.Contains(got, storesPage+"#etcd-make-room") {
+		!strings.Contains(got, "refuses every write") || !strings.Contains(got, "compact and defragment") || !strings.Contains(got, etcdPage+"#etcd-make-room") {
 		t.Fatalf("%q", got)
 	}
 	out.Reset()

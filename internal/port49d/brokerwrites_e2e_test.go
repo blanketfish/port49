@@ -13,7 +13,7 @@ import (
 
 const (
 	brokerFullLine = "port49-broker: store: etcd, the session store, is full: it answers reads and refuses writes, " +
-		"so nobody can get a token. Make room, then disarm: " + storesPage + "#etcd-make-room. port49-broker needs no restart."
+		"so nobody can get a token. Make room, then disarm: " + etcdPage + "#etcd-make-room. port49-broker needs no restart."
 	brokerAgainLine = "port49-broker: store: etcd, the session store, takes the broker's writes again."
 )
 
@@ -77,7 +77,7 @@ func TestTheBrokerSaysEtcdIsFullWhenItStartsOnAFullEtcd(t *testing.T) {
 	_, stop := startBrokerNoWait(t, f.broker, &out, 1)
 	defer stop()
 	waitWithin(t, &out, "port49-broker: store: etcd, the session store, is full: it answers reads and refuses writes, "+
-		"so nobody can get a token. Make room, then disarm: "+storesPage+"#etcd-make-room. Trying again for up to", 20*time.Second)
+		"so nobody can get a token. Make room, then disarm: "+etcdPage+"#etcd-make-room. Trying again for up to", 20*time.Second)
 	if strings.Contains(out.String(), "not answering") {
 		t.Fatalf("a full etcd was said as not answering:\n%s", out.String())
 	}
@@ -95,7 +95,7 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 		want string
 	}{
 		{etcd.ErrCorrupt, "port49-broker: store: etcd, the session store, reports corruption: it refuses every write, " +
-			"so nobody can get a token. Compacting does not help: see " + storesPage + "#etcd-corrupt\n"},
+			"so nobody can get a token. Compacting does not help: see " + etcdPage + "#etcd-corrupt\n"},
 		{etcd.ErrRefused, "port49-broker: store: etcd, the session store, refuses port49-broker's identity or its role, " +
 			"so nobody can get a token. Give its role the grants 'port49d store-roles' prints. " +
 			"port49-broker needs no restart. No line follows when it is fixed.\n"},

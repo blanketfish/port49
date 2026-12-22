@@ -42,7 +42,7 @@ You edit the source, then port49 syncs it, then port49d reads the result. Look f
 3. Check that port49 took it, as above.
 4. Log in with [`port49 ssh`](../reference/commands.md#port49-ssh). You should get a session.
 
-If the device doesn't appear, see [Devices port49 leaves out](../admin/inventory-left-out.md).
+If the device doesn't appear, see [Devices port49 leaves out](../fix/devices-left-out.md).
 
 ## Change a device
 

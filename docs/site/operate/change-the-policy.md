@@ -111,7 +111,7 @@ metric `port49_inventory_file_refused` is 1 while port49 refuses one. Fix the fi
 | `policy`, `inventory` | No restart. port49d and the brokers read the file again. |
 | `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
 | `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
-| `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](inventory-keys.md). |
+| `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](../fix/inventory-key.md). |
 | A device key in its Secret | No restart. Follow [Key rotation](../admin/key-rotation-device-keys.md). |
 | `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
 | `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
