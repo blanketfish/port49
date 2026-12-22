@@ -30,10 +30,10 @@ keys:
 
 The keys that matter:
 
-- [`current.version`](../reference/config/policy.md#keys): the version new packets are checked with first
-- [`current.secret_ref`](../reference/config/policy.md#keys): where the key file is
-- [`accept`](../reference/config/policy.md#keys): older versions that still admit a device
-- [`retire_after`](../reference/config/policy.md#keys): the last day an accepted version works
+- [`current.version`](../reference/config/policy.md#keys-name-current-version): the version new packets are checked with first
+- [`current.secret_ref`](../reference/config/policy.md#keys-name-current-secret_ref): where the key file is
+- [`accept`](../reference/config/policy.md#keys-name-accept-version): older versions that still admit a device
+- [`retire_after`](../reference/config/policy.md#keys-name-accept-retire_after): the last day an accepted version works
 
 !!! warning "File first, policy line second"
     Put the key file in place first, then add the policy line that names it. To remove a key, take the policy line out

@@ -169,7 +169,7 @@ Run [`port49 policy test`](../reference/commands.md#port49-policy-test) on every
 branch it merges into. Both exit 1 on a failure and 2 on a usage error, so a nonzero exit fails the job. Neither reads a
 secret or asks a broker, so the job needs no credentials. This is a GitHub Actions job, saved as `.github/workflows/policy.yml` in your policy repository. Any CI that runs a shell works:
 
-```yaml
+```yaml title=".github/workflows/policy.yml"
 name: policy
 on: pull_request
 jobs:

@@ -72,7 +72,7 @@ A decision is made in four steps, and each has a block in the file:
 
 Four more blocks do other jobs:
 
-- [`keys:`](../reference/config/policy.md#keys) and
+- [`keys:`](../reference/config/policy.md#keys-name-current-version) and
   [`key_groups:`](../reference/config/policy.md#key_groups-key_ref) say which shared secret admits which device
   ([Key rotation](key-rotation.md) covers them).
 - [`tests:`](../reference/config/policy.md#tests-subject) says what the policy should decide, so a later edit can't change it
