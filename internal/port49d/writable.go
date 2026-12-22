@@ -152,9 +152,9 @@ type roleWords struct{ what, steps string }
 var roleless = &roleWords{
 	what: "etcd refuses port49d even the one key every role may read, so the etcd user named by the CN of " +
 		"port49d's client certificate has probably lost its role, and token logins fail.",
-	steps: "Check it with 'etcdctl user get <that user>', and give it the role again with " +
-		"'etcdctl user grant-role <that user> " + etcdstore.RoleDaemon + "'. " +
-		"If that role is gone too, apply the commands 'port49d store-roles' prints.",
+	steps: "Run 'port49d store-roles': it prints each etcd user with the 'etcdctl user grant-role' line that " +
+		"gives it its role, " + etcdstore.RoleDaemon + " for port49d. Apply that line for port49d's user. " +
+		"If the role is gone too, apply everything it prints.",
 }
 
 // roleWordsOf says a refused op of the probe: the key, whether port49d was

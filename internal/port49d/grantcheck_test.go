@@ -329,7 +329,8 @@ func TestAUserWithoutItsRoleIsNotSentToAGrant(t *testing.T) {
 	x.tick()
 	got := x.out.String()
 	for _, want := range []string{"etcd refuses port49d even the one key every role may read",
-		"has probably lost its role", "etcdctl user get", "etcdctl user grant-role", etcdstore.RoleDaemon,
+		"has probably lost its role", "port49d store-roles", "etcdctl user grant-role", etcdstore.RoleDaemon,
+		"If the role is gone too, apply everything it prints.",
 		"If the next 4 probes fail too"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the line %q lacks %q", got, want)
