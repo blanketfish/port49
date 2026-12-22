@@ -56,8 +56,8 @@ func sayEtcdSize(vs []etcdstore.EndpointVersion, what string, out io.Writer, pro
 	}
 	if len(oldFull) > 0 {
 		fmt.Fprintf(out, "%s: %s: etcd at %s, more than 80%% of etcd's 2 GiB default size limit. This etcd version does "+
-			"not report its own limit, so port49 cannot tell whether yours is higher. Check --quota-backend-bytes on "+
-			"the member: if it is already higher, there is nothing to do. If not, %s Set it on every member (the "+
+			"not report its own limit, so port49 cannot tell how full it is. Check --quota-backend-bytes on "+
+			"the member: if the database is under 80%% of that limit, there is nothing to do. If not, %s Set it on every member (the "+
 			"shipped examples use 8 GiB), turn on auto-compaction (auto-compaction-mode and auto-compaction-retention), "+
 			"then compact and defragment\n", proc, what, strings.Join(oldFull, ", "), strings.ToLower(whyFull[:1])+whyFull[1:])
 	}

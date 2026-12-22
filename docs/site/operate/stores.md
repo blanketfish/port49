@@ -254,8 +254,8 @@ An etcd that never cleans up its history fills its quota. port49 cannot see from
   `auto-compaction-retention`), then compact and defragment. A 2 GiB limit set on purpose gets the line too.
 - etcd before 3.6 does not report its size limit (3.5.21 was checked; 3.6 reports it). For such a member port49d says
   how big its database is, only when that is more than 80% of etcd's 2 GiB default, and says it cannot see the member's
-  limit. Check `--quota-backend-bytes` on the member first: if it is already higher, there is nothing to do. If not,
-  set it. Below that size port49d says nothing.
+  limit. Check `--quota-backend-bytes` on the member first: if the database is under 80% of it, there is nothing to do. If
+  not, raise it, then compact and defragment. Below that size port49d says nothing.
 - Load the shipped alert [etcd_db_nearly_full](../reference/alerts.md#etcd_db_nearly_full). It opens a ticket at
   80% of the quota, before anything is refused.
 
