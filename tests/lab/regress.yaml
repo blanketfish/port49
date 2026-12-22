@@ -891,6 +891,16 @@ entries:
     env: {PORT49_LAB_REMEASURE: L103}
     timeout_minutes: 60
     notes: [tests/lab/results/L103-paste-cisco_xrd.md]
+  # L104: the session etcd at its quota. Needs PORT49_LAB_ETCD_BIN (etcd 3.6.15), passwordless sudo, and no ETCDCTL_* in the environment.
+  - id: L104-iosxe
+    measured_minutes: 3.9
+    target: lab-l104
+    run: '^TestL104$'
+    platforms: iosxe
+    rows: [L104]
+    env: {PORT49_LAB_REMEASURE: L104}
+    timeout_minutes: 90
+    notes: [tests/lab/results/L104-cisco_iosxe.md]
 
 excluded:
   - rows: [L62]
