@@ -34,7 +34,7 @@ copy it last read. A forget made in another region has not arrived here yet.
 1. Restore the link to the directory store. [`port49d store-status`](../reference/commands.md#port49d-store-status) shows which store is down, and
    [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable) fires.
 2. Nothing else. When the link comes back, the forget reaches the region by itself
-   ([stores](../operate/stores.md#forgetting-a-directory-membership)).
+   ([stores](../operate/recreated-directory-entry.md)).
 
 **Don't:**
 
@@ -147,7 +147,7 @@ the clocks wrong for everything else.
 tries its next server. While it lasts, port49d says once a minute
 `still shedding: <N> connections reset at Accept in the last minute; <N> of <N> slots in use`.
 
-**Do this:** raise [`limits.max_connections`](../reference/config/port49d.md#limits-max_connections) or add replicas ([monitoring](../operate/monitoring.md#shedding)). The
+**Do this:** raise [`limits.max_connections`](../reference/config/port49d.md#limits-max_connections) or add replicas ([monitoring](../how-it-works/connection-limit.md)). The
 alerts are under [Connections](../reference/alerts.md#connections).
 
 **Don't:** treat it as an outage. Devices are sent to their next server on purpose.
@@ -168,7 +168,7 @@ Sign-in, mint and refresh fail for that principal.
 |---|---|
 | An unknown key (`ErrUnknownKey`) | A key was retired while it still encrypted the pin. Put the retired key back as `previous` and restart. This deletes nothing, and the next pass re-encrypts the pin. |
 | The record does not match its seal | It was changed outside port49, and no key helps. Run [`port49 directory forget <principal>`](../reference/commands.md#port49-directory-forget). |
-| The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../operate/stores.md)). |
+| The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../how-it-works/stores.md)). |
 
 Any admin with `forget_principals` whose own pin opens can run `forget`. There is no offline forget on
 `port49-broker`.
@@ -220,7 +220,7 @@ it.
 
 **It means:** port49 refuses to read a key or secret file when the file, or any directory above it, can be
 written by a group or by other users, because they could replace the file
-([the secret-file rule](../operate/secrets.md#the-secret-file-rule)). The line names the path.
+([the secret-file rule](../how-it-works/secret-files.md#the-secret-file-rule)). The line names the path.
 
 **Do this:**
 

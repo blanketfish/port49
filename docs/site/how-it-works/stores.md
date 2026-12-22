@@ -6,7 +6,7 @@ description: What the directory store and the session store hold, why there are 
 # What the stores do
 
 This page explains what port49 keeps in its two stores, and what happens when one fails. It has no steps. To set
-the stores up, see [Stores](../operate/stores.md). When a store is down now, go to
+the stores up, see [Several regions](../install/several-regions.md) or [Run a trial without etcd](../install/memory-store.md). When a store is down now, go to
 [etcd is down, full or damaged](../fix/etcd.md).
 
 ## The two roles

@@ -37,7 +37,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
     Never print, log or `cat` a token, a key file, a password, an ID token, or a dump of the environment.
     Keep `no_log: true` on every Ansible task that holds one. The agent passes the key file's path to the
     tooling and never opens it. It never reads a file under the secrets directories
-    ([Secrets](../operate/secrets.md)).
+    ([Secrets](../how-it-works/secret-files.md)).
 
 4. **A refusal arrives as a reason code.** The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.

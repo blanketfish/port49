@@ -16,7 +16,7 @@ gives numbered steps and says what you should see.
 | The key the inventory service signs bundles with | Only if you run the service | [The inventory signing key](key-rotation-signing.md) |
 
 A device on TLS (RFC 9887) has no shared key to rotate. Its credential is its certificate ([TLS](../operate/tls.md)).
-Where the secrets live and which files port49 will read is on [Secrets](../operate/secrets.md).
+Where the secrets live and which files port49 will read is on [Secrets](../how-it-works/secret-files.md).
 
 !!! warning "The order matters"
     Every page has a step that can lock people out or make stored records unreadable if you do it early. Each marks it in

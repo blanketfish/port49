@@ -135,7 +135,7 @@ If the store is missing or unreadable:
    Otherwise restore the store from backup with [`port49 directory import`](../../reference/commands.md#port49-directory-import). With no backup, run
    [`port49 directory reset-second-factor --all`](../../reference/commands.md#port49-directory-reset-second-factor) and let everyone enroll again.
 3. [`port49-broker export-enrollments`](../../reference/commands.md#port49-broker-export-enrollments) writes a copy for the backup
-   ([Backup and restore](../../operate/backup-and-restore.md)).
+   ([Backup and restore](../../install/backups-and-monitoring.md#what-to-back-up)).
 
 The operator commands are [`port49 directory forget`](../../reference/commands.md#port49-directory-forget), `unlock` and `reset-second-factor`. Run them on your workstation,
 through your agent. Each needs its `api:` right and a press of your security key

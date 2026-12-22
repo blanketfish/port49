@@ -2,7 +2,7 @@ package ci
 
 // Task 17: backup and restore. Each string is a fact the page owes the person reading it mid-restore.
 func init() {
-	mustSay["operate/backup-and-restore.md"] = append(mustSay["operate/backup-and-restore.md"],
+	mustSay["install/backups-and-monitoring.md"] = append(mustSay["install/backups-and-monitoring.md"],
 		"restore.json",
 		"marks.json",
 		"witness.json",
@@ -11,7 +11,6 @@ func init() {
 		"revocations_file",
 		"init-enrollments",
 		"export-enrollments",
-		"port49 directory import",
 		"key-rotation-encryption-waits.md",
 		"directory holding [`broker.revocations_file`]",
 		"the key current at export time",
@@ -19,6 +18,7 @@ func init() {
 	)
 	// The restore steps moved to operate/restore.md, and why a restored token is refused to how-it-works/restore.md.
 	mustSay["operate/restore.md"] = append(mustSay["operate/restore.md"],
+		"port49 directory import",
 		"restore-unspent",
 		"--bump-revision",
 		"every unspent token is purged",

@@ -294,7 +294,7 @@ port49d and the broker run. Do these in order:
 5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
+Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
@@ -534,7 +534,7 @@ Read it with `docker compose logs setup`. The file in `local/` differs from the 
 
 The broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards. `docker compose config` shows no named volume on the broker.
 
-Run one service and one named volume per broker, and restore from backup ([Backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)).
+Run one service and one named volume per broker, and restore from backup ([Restore from a backup](https://blanketfish.github.io/port49/latest/operate/restore/)).
 
 ## More
 

@@ -548,7 +548,7 @@ port49 ssh leaf-01 -- show version
 
 Use a device that is only in NetBox, if you have one.
 
-Then add `port49-inventory` to [Prometheus](monitoring.md#scraping). Without it, no alert tells you that a sync fails.
+Then add `port49-inventory` to [Prometheus](../install/backups-and-monitoring.md#4-let-prometheus-scrape-port49). Without it, no alert tells you that a sync fails.
 
 ## Going back to a file {#going-back}
 

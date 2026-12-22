@@ -101,7 +101,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
 7.  **Run [`port49 directory forget`](../reference/commands.md#port49-directory-forget) again** for every principal you forgot since the snapshot: a restore
     brings the old link to its directory entry back
-    ([Stores](stores.md#forgetting-a-directory-membership)).
+    ([Someone's directory entry was re-created](recreated-directory-entry.md)).
 
 8.  If a replay fails `token_not_found` with the log line
     `etcd: superseded record "<prefix>v1/meta/superseded_all" does not decode`, delete that one key as
@@ -114,6 +114,21 @@ live again until its idle TTL: revoke it again.
 
 The lines and metrics a restore leaves, and what to do about each, are in
 [Log lines](../fix/log-lines.md#the-session-store-was-restored-from-a-snapshot).
+
+## Restore the enrollment store {#restore-the-enrollment-store}
+
+Use this when people's second factors are lost and you have an export from [`port49-broker export-enrollments`](../reference/commands.md#port49-broker-export-enrollments).
+
+1. Import it, as an admin with a key press, on your workstation:
+
+    ```sh title="On your workstation"
+    port49 directory import < enrollments-<date>.json
+    ```
+
+    [`port49 directory import`](../reference/commands.md#port49-directory-import) refuses when the store holds a second factor enrolled or reset after the export was taken, because it would undo it.
+2. To import anyway, add `--replace`. Those changes are lost, and an authenticator that was reset since the export works again.
+
+An export sealed under a key the broker does not hold is refused, and the message tells you to set that key as `encryption.previous`.
 
 ## Restoring with Velero
 

@@ -2,10 +2,12 @@ package ci
 
 // Task 16: the secrets and key-rotation pages. Each string is a fact the page owes its reader.
 func init() {
-	mustSay["operate/secrets.md"] = append(mustSay["operate/secrets.md"],
+	mustSay["install/secret-managers.md"] = append(mustSay["install/secret-managers.md"],
 		"subPath", "agent-run-as-same-user", "defaultMode", "fsGroup",
-		"ssl-cert", "key_secret_refs", "env_prefix", "file_dir", "secret_ref",
-		"L82-kind.md", "L83-kind.md", "port49_key_secret_files_changed",
+		"L82-kind.md", "L83-kind.md",
+	)
+	mustSay["how-it-works/secret-files.md"] = append(mustSay["how-it-works/secret-files.md"],
+		"ssl-cert", "key_secret_refs", "env_prefix", "file_dir", "secret_ref", "port49_key_secret_files_changed",
 	)
 	// The key-rotation page was split by what the reader rotates; each fact moved with its section.
 	mustSay["admin/key-rotation-device-keys.md"] = append(mustSay["admin/key-rotation-device-keys.md"],

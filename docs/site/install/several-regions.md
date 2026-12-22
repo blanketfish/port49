@@ -13,6 +13,11 @@ port49 keeps its state in two stores. The directory store holds what every regio
 the link from each person to their directory entry. The session store holds the rest: tokens, receipts and open sessions. A region
 that loses the directory keeps serving ([what happens](../fix/etcd.md#a-cut-region-at-3am)).
 
+With one site, leave `stores.session` out: the session store is then the directory store, and its records live under one prefix. A
+`stores.session` you do name must reach a different cluster, or the same one with the same keys in both blocks. Two blocks that reach one
+cluster and prefix under different names are refused at start. The disk and clock the etcd members need are in
+[Requirements](../reference/requirements.md).
+
 ## 1. Set up the two etcd clusters
 
 1. Stretch one directory etcd across the regions, with one member in each. It is the cluster from your install.
