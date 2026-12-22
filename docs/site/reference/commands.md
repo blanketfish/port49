@@ -1283,7 +1283,7 @@ Run it on: the port49d server (the machine where you run kubectl and helm, for a
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 ```
 
-NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs names in port49d.yaml (by default /run/port49/keys).
+NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs.file_dir names in port49d.yaml, or /run/port49/keys if it names none. This command writes to --dir, by default /etc/port49/keys, which the shipped systemd config names.
 
 It never replaces a file, and needs root to give the file to its owner.
 

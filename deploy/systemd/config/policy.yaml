@@ -1,6 +1,6 @@
 # A starting policy: replace the subjects, and the network in key_groups.
 # Device keys are files in /etc/port49/keys, one per version, never rewritten in place;
-# add a version by adding a file and a line (README, "Adding a key version").
+# add a version by adding a file and a line (https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
 # The version of port49's settings for each platform. Without it a policy gets the oldest, 1.0.0, which
 # sends a Junos device none of the rules below.
