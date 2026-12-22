@@ -249,6 +249,7 @@ nav:
           - Inventory file: reference/config/inventory.md
           - port49-inventory: reference/config/port49-inventory.md
           - Client configuration: reference/config/client.md
+      - Helm chart: reference/helm-chart.md
       - Health checks: reference/health-checks.md
       - Failure matrix: operate/troubleshooting/failure-matrix.md
       - Reason codes: reference/reason-codes.md

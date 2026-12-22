@@ -167,6 +167,7 @@
 - [Inventory file](https://blanketfish.github.io/port49/latest/reference/config/inventory/): Every key of a device inventory file, the file that tells port49d which devices exist and which key admits each.
 - [port49-inventory](https://blanketfish.github.io/port49/latest/reference/config/port49-inventory/): Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle.
 - [Client configuration](https://blanketfish.github.io/port49/latest/reference/config/client/): Every key of the client's config.yaml, which gives port49 login its broker, its certificate or its identity provider.
+- [Helm chart](https://blanketfish.github.io/port49/latest/reference/helm-chart/): Every value of the port49 Helm chart, with its default and what it does, and the two scripts that come with the chart.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/operate/troubleshooting/failure-matrix/): What a device login does when each part of port49 is down.
 - [Reason codes](https://blanketfish.github.io/port49/latest/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.

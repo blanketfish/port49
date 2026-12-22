@@ -1,0 +1,85 @@
+# What each value of the Helm chart does, keyed by its path in deploy/helm/port49/values.yaml. `make docs`
+# writes docs/site/reference/helm-chart.md from this file and values.yaml, and the drift test fails when a
+# value has no entry here or an entry has no value. "Required" comes from values.schema.json, not from here.
+_description: "Every value of the port49 Helm chart, with its default and what it does, and the two scripts that come with the chart."
+_intro: |
+  This page lists everything you can set when you install port49 with Helm: the two scripts that come with the chart, and every value with its default and what it does. Use it to look up one value. The steps to install are in [Install with Helm](../operate/helm/install.md).
+
+  Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it. Every Secret is one you create and name here: no secret is a value in this file, and none is in a container's environment.
+
+image.repository: "The container image that port49d, the broker and the inventory service run."
+image.tag: "The tag of that image. Empty uses the chart's `appVersion`."
+image.pullPolicy: "When Kubernetes pulls the image: `Always`, `IfNotPresent` or `Never`. The chart refuses any other word."
+initImage: "The image of the short-lived init containers that make each data folder private (mode 0700) before port49 starts. They run as root, so the namespace needs the Pod Security level `baseline`. The enrollment backup job uses it too. The default names its image by digest, shown here as `<digest>`."
+
+port49d.replicas: "How many port49d pods run. Ignored while `autoscaling.enabled` is `true`: the autoscaler decides."
+port49d.resources: "CPU and memory requests and limits of the port49d container, written as in any Kubernetes pod. Empty sets none."
+port49d.preStopSeconds: "How long a stopping pod keeps serving before port49d closes its listeners, so that the route to the pod is withdrawn first. `0` turns it off. It needs Kubernetes 1.30 or later: on an older cluster set `0`. `service.anycast` needs at least `15`."
+port49d.terminationGracePeriodSeconds: "How long Kubernetes waits for a stopping port49d pod before it kills it. It must be at least `preStopSeconds` plus 30, because port49d's own drain takes up to 25 seconds. The chart refuses a smaller number."
+port49d.spool.size: "The size of the volume that holds port49d's accounting spool, the records waiting to be sent. Each pod has its own. Scaling down keeps the volume, so unsent records are there when you scale up."
+port49d.spool.storageClassName: "The storage class of that volume. Empty uses the cluster's default."
+
+broker.replicas: "How many broker pods run."
+broker.resources: "CPU and memory requests and limits of the broker container, written as in any Kubernetes pod. Empty sets none."
+broker.state.size: "The size of the volume that holds each broker's `broker.state_dir`: its revocation marks, its restore witness and, when the broker issues certificates, the issuing CA. Each pod has its own, never shared."
+broker.state.storageClassName: "The storage class of that volume. Empty uses the cluster's default."
+broker.tls.existingSecret: "The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`) and the CA that signed your people's client certificates (`ca.crt`)."
+broker.site: "The directory site this release's brokers run in, passed to each as `PORT49_SITE`. The same for every replica. Only directory sign-in uses it: directory servers in the same site are preferred ([`broker.directory.site`](config/port49d.md#broker-directory-site))."
+broker.attestationRootsConfigMap: "The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. To trust other keys too, put Yubico's certificates and yours in that file. It replaces the image's file."
+broker.directory.keytabSecret: "The name of a Secret with the directory bind keytab and `krb5.conf`, mounted in the broker at `/etc/port49/directory`. Only for directory sign-in."
+
+keys.existingSecret: "The name of the Secret that holds your device keys: one entry for each key version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/run/port49/keys`. A version you add to the Secret reaches port49d without a restart."
+
+encryption.id: "The name of the current encryption key, written to `encryption.current.id`. Give every new key a new name."
+encryption.key: "The file in `encryption.existingSecret` that holds the current key's 32 bytes."
+encryption.existingSecret: "The name of the Secret with the encryption keys. Both pods mount it, and both need the same 32 bytes."
+encryption.previous.id: "The name of the old key, only while you rotate. It needs `previous.key` and must differ from `encryption.id`."
+encryption.previous.key: "The file in the same Secret that holds the old key. It must be another file than `encryption.key`. Empty it again when the rotation is done."
+
+etcd.endpoints: "The URL of every member of port49's own etcd, never the control plane's: at least three, each starting with `https://`. List each member and not a Service or a virtual address, because port49d prints every member's version at start and refuses one below the minimum."
+etcd.caSecret: "The name of the Secret with `ca.crt`, the CA that issued the etcd certificates. Both pods mount it."
+etcd.port49d.existingSecret: "The name of the Secret with port49d's etcd client certificate and key (`tls.crt`, `tls.key`). Only port49d's pod mounts it."
+etcd.broker.existingSecret: "The name of the Secret with the broker's etcd client certificate and key (`tls.crt`, `tls.key`). Only the broker's pod mounts it."
+
+tlsListener.enabled: "Turns on the TACACS+ over TLS listener for devices that use it. It needs `tlsListener.existingSecret`."
+tlsListener.existingSecret: "The name of the Secret with `tls.crt`, `tls.key` and `ca.crt` (the CA of your devices' certificates). Needed when the listener is on. Only port49d's pod mounts it."
+tlsListener.port: "The port of the TLS listener, `1` to `65535`."
+
+service.type: "The kind of Service that gives devices an address for port 49: `LoadBalancer`, `NodePort` or `ClusterIP`."
+service.externalTrafficPolicy: "`Local` or `Cluster`, for a `LoadBalancer` or `NodePort` Service. `Local` keeps the device's source address when the device dials a node that runs a pod. `Cluster` does not, and port49 admits a device by its source address, so keep `Local`."
+service.annotations: "Annotations added to the port49d Service, for your load balancer."
+service.anycast.enabled: "Advertise one address from MetalLB in BGP mode. It adds MetalLB's address annotation to the Service and nothing else: MetalLB, its address pool and the BGP peers are yours. It needs `service.type` `LoadBalancer`, `service.externalTrafficPolicy` `Local` and `port49d.preStopSeconds` of at least `15`, and the chart refuses to render without them."
+service.anycast.address: "The address MetalLB advertises. Needed when `service.anycast.enabled` is `true`."
+brokerService.type: "The kind of Service for the broker's API on port 8443."
+brokerService.annotations: "Annotations added to the broker Service."
+
+autoscaling.enabled: "Adds a HorizontalPodAutoscaler for port49d that scales on connections per pod (the metric `port49_connections`), never on CPU. It needs a custom-metrics adapter that serves that metric. We render and test it, but haven't run it against a real adapter."
+autoscaling.minReplicas: "The fewest port49d pods the autoscaler keeps."
+autoscaling.maxReplicas: "The most port49d pods the autoscaler starts."
+autoscaling.averageConnections: "The average number of connections per pod the autoscaler aims for. The default came from our load test, in which one pod peaked at 62 connections."
+
+prometheusRule.enabled: "Installs the alert rules as a Prometheus Operator PrometheusRule, and a PodMonitor for each workload's metrics port. The PodMonitors set the job names the rules use: `port49d`, `port49-broker` and, with the inventory service, `port49-inventory`. It needs the operator's custom resource definitions. The rules are on the [Alerts](alerts.md) page."
+prometheusRule.labels: "Labels added to the PrometheusRule and the PodMonitors, so that your Prometheus selects them."
+issuerDiscovery.enabled: "Lets the broker read this cluster's service-account signing keys without a credential, by binding the cluster role `system:service-account-issuer-discovery` to `system:unauthenticated`. Anyone who can reach the cluster's API server can then read the issuer discovery document and its keys. They are public keys. Turn it on in one release per cluster."
+
+backup.enrollments.enabled: "Adds a CronJob that exports people's second factors every day, encrypted, to a file `enrollments-<date>.json` on your volume, and deletes exports older than 14 days. The chart refuses it unless `config.broker.broker.identity.humans` has a `directory_password` verifier, because there is nothing to export without one."
+backup.enrollments.claimName: "The name of an existing PersistentVolumeClaim that receives the exports. The chart doesn't create it."
+backup.enrollments.schedule: "When the export runs, as a cron schedule. The default is every day at 02:23."
+
+policy: "The text of the policy file. Pass it with `--set-file policy=policy.yaml`. Changing it doesn't restart the pods: port49d and the broker read it again by themselves, and port49d keeps the one in force if it refuses the new one."
+inventory: "The text of the inventory file, passed the same way. It isn't used while the inventory service is on, though you can leave it in for the way back."
+
+inventoryService.sync: "The sources the inventory service reads, as under [`sync`](config/port49-inventory.md#sync-name) in port49-inventory.yaml. A list with entries turns the service on, and then `inventoryService.existingSecret`, `.tls.existingSecret` and `.signingPublicKey` are needed. The files of `existingSecret` are in `/etc/port49/inventory`."
+inventoryService.startOnly: "`true` starts the service alone. port49d and the brokers stay on `inventory`, so that you can compare the two before you switch."
+inventoryService.existingSecret: "The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands.md#port49d-key-inventory)."
+inventoryService.tls.existingSecret: "The name of the Secret with `tls.crt` and `tls.key` for the name `<release>-inventory.<namespace>.svc`, issued by the CA in `etcd.caSecret`."
+inventoryService.signingPublicKey: "The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key."
+inventoryService.backupSigningPublicKey: "The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it."
+inventoryService.url: "Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8443`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`."
+inventoryService.resources: "CPU and memory requests and limits of the inventory service container. Empty sets none."
+inventoryService.state.size: "The size of the volume that holds the service's saved inventory and its record of changes."
+inventoryService.state.storageClassName: "The storage class of that volume. Empty uses the cluster's default."
+
+config.port49d: "Settings merged into the port49d.yaml the chart writes. Maps merge and your values win. A list you give replaces the chart's list. Write the keys as in the [port49d reference](config/port49d.md)."
+config.broker: "Settings merged into the port49-broker.yaml the chart writes, the same way. For example, a `broker.identity` of your own replaces the chart's sign-in list."
+config.inventory: "Settings merged into the port49-inventory.yaml the chart writes, the same way. Used with `inventoryService.sync`."
