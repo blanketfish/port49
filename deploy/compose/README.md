@@ -50,8 +50,8 @@ Five environment variables set the inputs, each with a default: `PORT49_COMPOSE_
 
 <!-- --8<-- [start:install] -->
 This page installs port49 with Docker Compose on one Docker host. At the end `port49d` (the TACACS+ server), `port49-broker`
-(the program that signs people in) and a three-member etcd run, and the two port49 programs report healthy. About one afternoon,
-if your [certificates are ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates).
+(the program that signs people in) and a three-member etcd run, and the two port49 programs report healthy. Have your
+[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
 
 Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the server, the
 certificates and the choices you need. A one-machine trial with throwaway certificates is a different page: [Try it](https://blanketfish.github.io/port49/latest/operate/containers/trial/).
