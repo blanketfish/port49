@@ -128,6 +128,9 @@ func Commands(root string) ([]Command, error) {
 		}
 		out = append(out, cs...)
 	}
+	if err := checkPlaces(out); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -802,7 +805,7 @@ func CommandsPage(cs []Command) string {
 			} else {
 				fmt.Fprintf(&b, "\n### %s {#%s}\n\n", c.Name, c.Anchor())
 			}
-			fmt.Fprintf(&b, "%s\n\n```text\n%s\n```\n", c.Purpose, c.Usage)
+			fmt.Fprintf(&b, "%s\n\n%s\n\n```text title=\"Usage\"\n%s\n```\n", c.Purpose, runItOn(c.Name), c.Usage)
 			if c.Notes != "" {
 				fmt.Fprintf(&b, "\n%s\n", c.Notes)
 			}
@@ -818,7 +821,7 @@ func CommandsPage(cs []Command) string {
 				}
 			}
 			if c.Example != "" {
-				fmt.Fprintf(&b, "\nExample:\n\n```sh\n%s\n```\n", c.Example)
+				fmt.Fprintf(&b, "\nExample:\n\n```sh title=\"%s\"\n%s\n```\n", PlacesOf(c.Name)[0].Place.Title, c.Example)
 			}
 			if c.Exit != "" {
 				fmt.Fprintf(&b, "\nExit codes: %s\n", c.Exit)
