@@ -97,7 +97,7 @@ func (r *l104Real) Run(setup []string, line string) l104Line {
 	defer cancel()
 	script := strings.Join(append(append([]string{"set -e"}, setup...), line), "\n")
 	cmd := exec.CommandContext(ctx, "sh", "-c", script)
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(l104WithoutEtcdctlEnv(os.Environ()),
 		"PATH="+os.Getenv("PORT49_LAB_ETCD_BIN")+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"ETCDCTL_ENDPOINTS=https://"+r.re.client, "ETCDCTL_CACERT="+r.re.ca, "ETCDCTL_CERT="+r.re.rootC, "ETCDCTL_KEY="+r.re.rootK)
 	t0 := time.Now()
@@ -109,7 +109,8 @@ func (r *l104Real) Run(setup []string, line string) l104Line {
 		l.Exit = -1
 	}
 	// Only what these commands print: alarm names, sizes and member lines. Never a key or a value.
-	l.Output = oneLineMax(strings.TrimSpace(string(out)), 300)
+	trimmed := strings.Split(strings.TrimSpace(string(out)), "\n")
+	l.Output = oneLineMax(trimmed[len(trimmed)-1], 300) // a table's last line is its row
 	l.DBTo, l.InTo, _ = r.DBSize()
 	r.e.logf("L104 block line %q: exit %d in %s: %s", line, l.Exit, l.Took.Round(time.Millisecond), l.Output)
 	return l
@@ -237,10 +238,7 @@ func (s *l104Shell) Run(cmd string) l104Result {
 // mints is the on-call's, as in the split tests.
 func l104Setup(e *l88Env) *l104Real {
 	t := e.t
-	bin := os.Getenv("PORT49_LAB_ETCD_BIN")
-	if bin == "" {
-		t.Fatal("INVALID: PORT49_LAB_ETCD_BIN names the directory of the etcd and etcdctl binaries (3.6.15)")
-	}
+	bin := os.Getenv("PORT49_LAB_ETCD_BIN") // checked at the top of TestL104
 	logs := filepath.Join(root, "tests", "lab", "logs", "l104")
 	if err := os.MkdirAll(logs, 0o755); err != nil {
 		t.Fatal(err)

@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,6 +17,9 @@ import (
 func TestL104(t *testing.T) {
 	if os.Getenv("PORT49_L88_TLS") != "" || os.Getenv("PORT49_L88_XR_VRF") != "" || os.Getenv("PORT49_L88_CELLS") != "" {
 		t.Fatal("INVALID: L104 is plain TCP in the default VRF, whole (unset PORT49_L88_TLS, PORT49_L88_XR_VRF and PORT49_L88_CELLS)")
+	}
+	if err := l104CheckEnv(os.Getenv("PORT49_LAB_ETCD_BIN"), os.Environ()); err != nil {
+		t.Fatalf("INVALID: %v", err)
 	}
 	var chosen []platform
 	for _, p := range l88Start(t, "TestL104 pid "+strconv.Itoa(os.Getpid())) {
@@ -45,6 +49,8 @@ func TestL104(t *testing.T) {
 					"\"database space exceeded\"")
 				e.n.fact("the recovery commands are the block of docs/site/operate/stores.md (#etcd-make-room), run with sh and etcdctl's ETCDCTL_* " +
 					"variables naming the member as its root: `" + strings.Join(block, "`; `") + "`")
+				e.n.fact("a time in a cell is seen by a poll of port49d's stderr every 0.1 s (0.25 s in cell W's wait): to about 0.1 s, and a " +
+					"request that starts near the close line may be put on the wrong side of it by one poll")
 				x := &l104Run{rig: rig, block: block, mask: e.n.mask}
 				out := x.run()
 				for _, c := range out.Cells {
@@ -60,10 +66,19 @@ func TestL104(t *testing.T) {
 	})
 }
 
+// l104Version is the member's own version, from endpoint status: the server, not the etcdctl client.
 func l104Version(r *l104Real) string {
-	out, err := r.re.ctl("version")
+	out, err := r.re.ctl("endpoint", "status", "-w", "json")
 	if err != nil {
 		return "(version unknown: " + oneLine(err.Error()) + ")"
 	}
-	return oneLine(out)
+	var st []struct {
+		Status struct {
+			Version string `json:"version"`
+		} `json:"Status"`
+	}
+	if err := json.Unmarshal([]byte(out), &st); err != nil || len(st) != 1 || st[0].Status.Version == "" {
+		return "(version unknown)"
+	}
+	return st[0].Status.Version
 }

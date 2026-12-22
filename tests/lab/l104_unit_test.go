@@ -629,3 +629,32 @@ func TestL104TheSweepRemovesOnlyItsOwnTempData(t *testing.T) {
 		t.Error("the data dir of a live process that is not ours was removed")
 	}
 }
+
+// Finding 5: the machine is checked before anything boots, and the message says what to do.
+func TestL104TheEnvironmentIsCheckedFirst(t *testing.T) {
+	bin := t.TempDir()
+	for _, n := range []string{"etcd", "etcdctl"} {
+		if err := os.WriteFile(filepath.Join(bin, n), []byte("x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l104CheckEnv(bin, []string{"PATH=/bin"}); err != nil {
+		t.Errorf("a good machine: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		bin     string
+		environ []string
+		want    string
+	}{
+		"no directory":     {"", nil, "PORT49_LAB_ETCD_BIN is not set"},
+		"no etcdctl":       {t.TempDir(), nil, "holds no etcd"},
+		"a stray variable": {bin, []string{"PATH=/bin", "ETCDCTL_ENDPOINTS=x", "ETCDCTL_INSECURE_SKIP_TLS_VERIFY=true"}, "ETCDCTL_ENDPOINTS, ETCDCTL_INSECURE_SKIP_TLS_VERIFY set"},
+	} {
+		if err := l104CheckEnv(tc.bin, tc.environ); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v, want %q", name, err, tc.want)
+		}
+	}
+	if got := l104WithoutEtcdctlEnv([]string{"A=1", "ETCDCTL_CERT=x", "B=2"}); !slices.Equal(got, []string{"A=1", "B=2"}) {
+		t.Errorf("without etcdctl env: %v", got)
+	}
+}

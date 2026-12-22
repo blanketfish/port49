@@ -104,3 +104,39 @@ func l104WritePidfile(path string, pid int, dir string) error {
 	}
 	return os.WriteFile(path, bytes.NewBufferString(fmt.Sprintf("%d\n%s\n", pid, dir)).Bytes(), 0o600)
 }
+
+// l104WithoutEtcdctlEnv is environ without ETCDCTL_* variables: etcdctl reads them, and one that shadows a flag makes it exit
+// fatally, while one that the measured lines do not set would change what they do.
+func l104WithoutEtcdctlEnv(environ []string) []string {
+	var out []string
+	for _, kv := range environ {
+		if !strings.HasPrefix(kv, "ETCDCTL_") {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// l104CheckEnv is what TestL104 needs of the machine, checked before anything boots: the directory of etcd and etcdctl, and no
+// ETCDCTL_* variable in the runner's environment. The message says what to do.
+func l104CheckEnv(bin string, environ []string) error {
+	if bin == "" {
+		return fmt.Errorf("PORT49_LAB_ETCD_BIN is not set: run `make lab-l104 PORT49_LAB_ETCD_BIN=<directory of etcd and etcdctl 3.6.15>`")
+	}
+	for _, name := range []string{"etcd", "etcdctl"} {
+		if fi, err := os.Stat(filepath.Join(bin, name)); err != nil || fi.IsDir() {
+			return fmt.Errorf("PORT49_LAB_ETCD_BIN=%s holds no %s: point it at the directory of the etcd 3.6.15 release", bin, name)
+		}
+	}
+	var set []string
+	for _, kv := range environ {
+		if strings.HasPrefix(kv, "ETCDCTL_") {
+			set = append(set, strings.SplitN(kv, "=", 2)[0])
+		}
+	}
+	if len(set) > 0 {
+		return fmt.Errorf("%s set in the environment: etcdctl would read them and shadow the lab's own flags; unset them and run again",
+			strings.Join(set, ", "))
+	}
+	return nil
+}

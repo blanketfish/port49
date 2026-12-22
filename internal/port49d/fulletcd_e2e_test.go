@@ -110,17 +110,18 @@ func appendTo(t *testing.T, path, lines string) {
 func TestAnOpenSessionWorksOnAFullEtcdUntilTheClose(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
+		cfg    string        // the daemon's config lines: a short idle ttl only where the touch is the point
 		wait   time.Duration // for the session's idle touch to be due: half of context_idle_ttl
 		closes bool          // the request makes a write, so etcd's refusal closes port49d
 		send   func(dev tacacsClient) ([]byte, error)
 	}{
-		{"a command that needs no write", 0, false, func(dev tacacsClient) ([]byte, error) {
+		{"a command that needs no write", "", 0, false, func(dev tacacsClient) ([]byte, error) {
 			return tryExchange(dev, wire.TypeAuthor, commandRequest("alice", "show"))
 		}},
-		{"a command whose idle touch is refused", 3500 * time.Millisecond, true, func(dev tacacsClient) ([]byte, error) {
+		{"a command whose idle touch is refused", "context_idle_ttl: 6s", 3500 * time.Millisecond, true, func(dev tacacsClient) ([]byte, error) {
 			return tryExchange(dev, wire.TypeAuthor, commandRequest("alice", "show"))
 		}},
-		{"an accounting START", 0, true, func(dev tacacsClient) ([]byte, error) {
+		{"an accounting START", "", 0, true, func(dev tacacsClient) ([]byte, error) {
 			return tryExchange(dev, wire.TypeAcct, wire.AcctRequest{Flags: wire.AcctFlagStart,
 				AuthenMethod: wire.AuthenMethodTACACSPlus, AuthenType: wire.AuthenTypeASCII,
 				Service: wire.AuthenServiceLogin, User: []byte("alice"), Port: []byte("vty1"),
@@ -129,7 +130,7 @@ func TestAnOpenSessionWorksOnAFullEtcdUntilTheClose(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, log syncBuffer
-			f, dev, api := fullFleet(t, time.Hour, "context_idle_ttl: 6s", &out, &log)
+			f, dev, api := fullFleet(t, time.Hour, tc.cfg, &out, &log)
 			loginSession(t, dev, mintOn(t, api, f.pki, "leaf1"), &log)
 			fillEtcd(t, f.srv)
 			time.Sleep(tc.wait)
@@ -147,6 +148,7 @@ func TestAnOpenSessionWorksOnAFullEtcdUntilTheClose(t *testing.T) {
 				}
 			}
 			if !tc.closes {
+				time.Sleep(time.Second) // a close that a write started comes a few ms after the reply
 				if strings.Contains(out.String(), "closing every listener") {
 					t.Fatalf("a command that writes nothing closed port49d:\n%s", out.String())
 				}
@@ -211,7 +213,7 @@ func TestTwoDaemonsOnOneFullEtcdBothClose(t *testing.T) {
 	}
 	at := time.Now()
 	fillEtcd(t, f.srv)
-	waitCountWithin(t, &out, "closing every listener", 2, every+time.Second)
+	waitCountWithin(t, &out, "closing every listener", 2, 2*every+time.Second) // a probe lost to a slow moment is tried again one interval later
 	t.Logf("both closed %v after the fill", time.Since(at))
 	if listens(devA.addr) || listens(b) {
 		t.Fatalf("a daemon listens on a full etcd:\n%s", out.String())

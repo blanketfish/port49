@@ -818,9 +818,11 @@ func (e *realEtcd) stop() {
 func (e *realEtcd) ctl(args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, filepath.Join(e.bin, "etcdctl"),
+	cmd := exec.CommandContext(ctx, filepath.Join(e.bin, "etcdctl"),
 		append([]string{"--endpoints", "https://" + e.client, "--cacert", e.ca, "--cert", e.rootC, "--key", e.rootK,
-			"--dial-timeout", "3s", "--command-timeout", "5s"}, args...)...).CombinedOutput()
+			"--dial-timeout", "3s", "--command-timeout", "5s"}, args...)...)
+	cmd.Env = l104WithoutEtcdctlEnv(os.Environ()) // a stray ETCDCTL_ENDPOINTS makes etcdctl exit fatally beside the flag
+	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
