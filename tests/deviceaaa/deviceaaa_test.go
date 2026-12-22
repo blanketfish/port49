@@ -821,7 +821,7 @@ func TestTheEOSBackOutUndoesTheFileFromTheEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, text, _ := strings.Cut(string(b), "## Take port49 off the switch\n")
+	_, text, _ := strings.Cut(string(b), "## Turning it off again {#take-port49-off-the-switch}\n")
 	_, text, _ = strings.Cut(text, "```text\n")
 	text, _, _ = strings.Cut(text, "```")
 	var got []string

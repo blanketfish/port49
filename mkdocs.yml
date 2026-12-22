@@ -154,7 +154,9 @@ nav:
       - Key rotation: admin/key-rotation.md
       - Devices:
           - admin/devices/index.md
-          - Arista EOS: admin/devices/arista-eos.md
+          - Arista EOS:
+              - Set up Arista EOS: admin/devices/arista-eos.md
+              - How Arista EOS behaves: admin/devices/arista-eos-details.md
           - Cisco IOS XE:
               - Set up Cisco IOS XE: admin/devices/cisco-ios-xe.md
               - How Cisco IOS XE behaves: admin/devices/cisco-ios-xe-details.md
