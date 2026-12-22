@@ -159,7 +159,7 @@ func TestAnArgumentAllowIsAWarning(t *testing.T) {
 	if len(got) != 2 || got[0] != `subject "s" on juniper_junos: allow "show interfaces fxp0 **" (role "r") is not sent: `+
 		`"fxp0" is not a keyword the lab measured after "show interfaces", so an allow of it never matches on the `+
 		"device; the device refuses what port49 permits there. Permit the whole command with `**` after its "+
-		"keywords, or drop the rule (spec §13 decision 27)" ||
+		"keywords, or drop the rule" ||
 		!strings.Contains(got[1], `would also run "show interfaces <argument> terse"`) || ProjectionRefusals(p.Lint(noon)) != 0 {
 		t.Fatalf("%q", got)
 	}
@@ -189,7 +189,7 @@ func TestAnArgumentAllowWarningSaysWhenAndWhere(t *testing.T) {
 	}
 	if len(got) != 1 || !strings.HasPrefix(got[0], `subject "s" on juniper_junos, until 2099-01-01T00:00:00.000Z, `+
 		`when grant few [r] expires: allow "show interfaces fxp0 **" (role "r") is not sent: `) ||
-		!strings.HasSuffix(got[0], "(spec §13 decision 27); on 1 device: srx-fw-04") {
+		!strings.HasSuffix(got[0], "or drop the rule; on 1 device: srx-fw-04") {
 		t.Fatalf("%q", got)
 	}
 }

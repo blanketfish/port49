@@ -47,7 +47,7 @@ func (c Config) notWorkload(e *ldap.Entry) error {
 	for _, v := range e.GetAttributeValues(c.Workload.Attribute) {
 		if strings.HasPrefix(v, spiffe.Scheme) {
 			return fmt.Errorf("%w: entry %s: the entry is a workload's (%s): it holds a SPIFFE ID there, and one "+
-				"entry is one trust domain, so it is never a person's principal (spec §13 decision 41 ruling 4)",
+				"entry is one trust domain, so it is never a person's principal",
 				ErrUnmapped, printsafe.Line(e.DN, 200), c.Workload.Attribute)
 		}
 	}
@@ -141,7 +141,7 @@ func (c Config) usernameOf(e *ldap.Entry) (string, error) {
 		return "", fmt.Errorf("%w: entry %s's %s is not a canonical username (printable ASCII, no "+
 			"DOMAIN\\ prefix, no @suffix; %d bytes)", ErrUnmapped, printsafe.Line(e.DN, 200), c.UsernameAttribute, len(u))
 	case token.ReservedUsername(u):
-		return "", fmt.Errorf("%w: entry %s's %s %q is reserved: the device's own account (spec §2)",
+		return "", fmt.Errorf("%w: entry %s's %s %q is reserved: the device's own account",
 			ErrUnmapped, printsafe.Line(e.DN, 200), c.UsernameAttribute, u)
 	}
 	return u, nil

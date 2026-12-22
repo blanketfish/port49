@@ -138,15 +138,14 @@ func templates(d Dialect, ages ClassAges) ([]template, error) {
 	for _, level := range sortedKeys(d.LocalUserNames) {
 		name := d.LocalUserNames[level]
 		if !p49Template.MatchString(name) || !ReservedUsername(name) {
-			return nil, fmt.Errorf("local_user_names.%s is not a p49- template, so no reference is written for it "+
-				"(spec §8)", level)
+			return nil, fmt.Errorf("local_user_names.%s is not a p49- template, so no reference is written for it", level)
 		}
 		t := template{user: name, class: name, bits: d.CeilingBits[level]}
 		if other, ok := byClass[strings.ToLower(name)]; ok {
 			if other.class != name || other.user == remoteUser ||
 				!slices.Equal(d.ExpandBits(other.bits), d.ExpandBits(t.bits)) {
 				return nil, fmt.Errorf("local_user_names.%s: its class is another template's, so no reference is "+
-					"written for it: one class carries one set of bits (spec §8)", level)
+					"written for it: one class carries one set of bits", level)
 			}
 			continue
 		}

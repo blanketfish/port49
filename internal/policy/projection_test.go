@@ -473,7 +473,7 @@ func TestExplainStatesDecision21sLimitOnAProjectedJunos(t *testing.T) {
 		e, err := p.Explain("s", "", "srx-fw-04", line, noon)
 		got := strings.Join(e.Caveats, "\n")
 		for _, want := range []string{"a session ceiling, a revocation, a username change and the session-ceiling warning",
-			"authorization-time-interval", "L36-juniper_", "L40-juniper_", "close it on the device", "idle-timeout", "§13 decision 21"} {
+			"authorization-time-interval", "L36-juniper_", "L40-juniper_", "close it on the device", "idle-timeout"} {
 			if err != nil || !strings.Contains(got, want) {
 				t.Errorf("%q: want %q in\n%s (%v)", line, want, got, err)
 			}
@@ -1142,7 +1142,7 @@ func TestSet130PredictsTheConfigurationRuns(t *testing.T) {
 	}
 	msg := strings.Join(kinds[FindingProjection], "\n")
 	if !strings.Contains(msg, "capability shape, bits view view-configuration") ||
-		!strings.Contains(msg, "(deny_reach_bits; decision 48): monitor **") ||
+		!strings.Contains(msg, "(deny_reach_bits): monitor **") ||
 		strings.Contains(msg, "probe commands") {
 		t.Errorf("projection finding: %q", msg)
 	}

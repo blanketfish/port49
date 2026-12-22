@@ -59,8 +59,7 @@ func CheckAttribute(a string) error {
 	case placeholder.MatchString(a[:i]):
 		// A substitution in the name would let a username rewrite which
 		// attribute is sent, and whether it is mandatory.
-		return errors.New("an attribute's name carries a placeholder; a placeholder may appear only in the value " +
-			"(spec §6)")
+		return errors.New("an attribute's name carries a placeholder; a placeholder may appear only in the value")
 	}
 	for _, p := range placeholder.FindAllString(a, -1) {
 		known := false

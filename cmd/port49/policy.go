@@ -243,7 +243,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			line += fmt.Sprintf("; port49d admits none of the %d device(s), and its start and every reload refuse "+
 				"this bundle", len(p.Devices()))
 		}
-		fmt.Fprintln(stdout, line+"; add a key_groups block to the policy file (spec §10)")
+		fmt.Fprintln(stdout, line+"; add a key_groups block to the policy file")
 	}
 	for _, r := range refusals {
 		admissionFails++
@@ -401,8 +401,7 @@ func keyReports(p *policy.Policy, allow secretref.Allowance, now time.Time) []st
 	if !p.KeysDeclared() {
 		// Not only with key_groups: devices pinned in the inventory, or all on
 		// TLS, are refused by port49d too, so CI must not go green on it.
-		return []string{"keys: the policy declares no keys: block, so port49d and port49-broker refuse it " +
-			"(decision 53 ruling 3); add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS"}
+		return []string{"keys: the policy declares no keys: block, so port49d and port49-broker refuse it; add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS"}
 	}
 	sets := p.KeySets()
 	var out []string
@@ -410,7 +409,8 @@ func keyReports(p *policy.Policy, allow secretref.Allowance, now time.Time) []st
 		for _, v := range sets[ref].All() {
 			if r, err := secretref.Parse(v.SecretRef); err == nil && !allow.Allows(r) {
 				out = append(out, fmt.Sprintf("keys: key %s version %d secret_ref %s is outside key_secret_refs "+
-					"(%s), so port49d refuses the policy (decision 53 ruling 12)", ref, v.Version, r.ForRefusal(), allow))
+					"(%s), so port49d refuses the policy. Move the key file to an allowed folder, or pass --config "+
+					"with your port49d.yaml if that allows this one", ref, v.Version, r.ForRefusal(), allow))
 			}
 		}
 	}
@@ -462,7 +462,7 @@ func rekeyed(before, after *policy.Policy) []string {
 		for _, v := range now[ref].All() {
 			if w, ok := was[v.Version]; ok && w != v.SecretRef {
 				out = append(out, fmt.Sprintf("%s version %d names secret_ref %s, and the old policy %s: a version's "+
-					"secret never changes, so add a version (decision 53 ruling 3)", ref, v.Version,
+					"secret never changes, so add a version", ref, v.Version,
 					refForRefusal(v.SecretRef), refForRefusal(w)))
 			}
 		}
@@ -541,8 +541,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	newlyRefused := bundle.NewlyRefused(before, after)
 	if len(newlyRefused) > 0 && len(before.KeyGroups()) > 0 && len(after.KeyGroups()) == 0 {
 		fmt.Fprintln(stdout, "REFUSED: admission: the key_groups block was removed, and the inventory declares "+
-			"none, so port49d admits only devices pinned to a key_ref on their records; restore the block "+
-			"(spec §10)")
+			"none, so port49d admits only devices pinned to a key_ref on their records; restore the block")
 	}
 	const shownRefused = 20 // a fleet's worth of lines buries the cause
 	for i, r := range newlyRefused {
@@ -592,7 +591,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, a := range d.StaleAcknowledgments {
 		fmt.Fprintf(stdout, "report: acknowledge_stale: %s (%s): no change in this diff is the one it names, so "+
-			"it acknowledges nothing; delete it (spec §12)\n", ackName(out.values, a), a.Reason)
+			"it acknowledges nothing; delete it\n", ackName(out.values, a), a.Reason)
 	}
 	for _, a := range d.Adapters {
 		change := fmt.Sprintf("%s %s -> %s", adapterKey(a), a.OldShown, a.NewShown)
@@ -605,8 +604,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "adapter (no device in the inventory has this platform): %s\n", change)
 		default:
 			fmt.Fprintf(stdout, "ADAPTER: %s: the key changes what port49 decides or what this gate reads, so the "+
-				"diff cannot vouch for it; add {platform: %s, field: %s, sha256: %s, reason: \"...\"} under acknowledge: "+
-				"(spec §12)\n", change, a.Platform, a.Field, a.Sha256)
+				"diff cannot vouch for it; add {platform: %s, field: %s, sha256: %s, reason: \"...\"} under acknowledge:\n", change, a.Platform, a.Field, a.Sha256)
 		}
 	}
 	for _, p := range d.Principals {
@@ -708,7 +706,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		case sc.Lengthened && sc.DependsOnDefault:
 			tail = " (may lengthen: depends on session.max_session_age_default)"
 		case sc.Lengthened:
-			tail = " (lengthened: live sessions keep the shorter ceiling until they refresh, decision 33)"
+			tail = " (lengthened: live sessions keep the shorter ceiling until they refresh)"
 		}
 		fmt.Fprintf(stdout, "session ceiling: %s on %d devices: %s -> %s%s%s\n", sc.Subject, len(sc.Devices), sc.Old, sc.New,
 			from(sc.At), tail)
@@ -720,7 +718,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, m.Line(from(m.At)))
 	}
 	for _, pc := range d.Projections {
-		fmt.Fprintf(stdout, "projection: %s on %s%s: %s -> %s (spec §8; the reply gate above judges it)%s\n",
+		fmt.Fprintf(stdout, "projection: %s on %s%s: %s -> %s%s\n",
 			pc.Subject, strings.Join(pc.Devices, ", "), from(pc.At), projectionText(pc.OldShape, pc.OldBits,
 				pc.OldTemplate), projectionText(pc.NewShape, pc.NewBits, pc.NewTemplate),
 			policy.ShortfallText(pc.Narrower, pc.Unreached))
@@ -780,12 +778,12 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		}
 		if r.Deny.Rule != "" {
 			fmt.Fprintf(stdout, "%s: %s: permit %s (%s) meets deny %s (%s), which the change %s; "+
-				"the commands they share are not enumerated (spec §12)%s\n", label, on, out.quote(r.Rule.Rule),
+				"the commands they share are not enumerated%s\n", label, on, out.quote(r.Rule.Rule),
 				r.Rule.Role, out.quote(r.Deny.Rule), r.Deny.Role, verb, tail)
 			continue
 		}
 		fmt.Fprintf(stdout, "%s: %s: %s %s (%s) %s; the commands it matches are not "+
-			"enumerated (spec §12)%s\n", label, on, r.Rule.Verdict, out.quote(r.Rule.Rule), r.Rule.Role, verb, tail)
+			"enumerated%s\n", label, on, r.Rule.Verdict, out.quote(r.Rule.Rule), r.Rule.Role, verb, tail)
 	}
 	// A fail-closed reply fails the diff whether or not the change brought
 	// it: CI refuses a policy that ships one (spec §8; §13 decision 26).

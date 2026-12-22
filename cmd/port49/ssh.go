@@ -904,8 +904,7 @@ func sshCmd(args []string, stdout, stderr io.Writer) int {
 		command = command[1:]
 	}
 	if !sshName(device) {
-		fmt.Fprintf(stderr, "%s: %q: port49 ssh takes devices named with letters, digits, '.', '_' and '-' only "+
-			"(decision 42 ruling 8); use `port49 token` and your own ssh for it\n", cmd, device)
+		fmt.Fprintf(stderr, "%s: %q: port49 ssh takes devices named with letters, digits, '.', '_' and '-' only; use `port49 token` and your own ssh for it\n", cmd, device)
 		return 2
 	}
 	path, err := exec.LookPath(*bin)

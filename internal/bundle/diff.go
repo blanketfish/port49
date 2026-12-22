@@ -397,7 +397,7 @@ func Check(old, new *policy.Policy, maxRemovedPercent int, now time.Time) error 
 func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time) error {
 	if len(new.Devices()) == 0 {
 		return errors.New("the new inventory names no device; an empty inventory admits nothing, so it is never " +
-			"loaded (spec §10)")
+			"loaded")
 	}
 	hint := len(old.Inventory().KeyGroups) > 0
 	if err := admitsNone("inventory", new, hint); err != nil {
@@ -682,7 +682,7 @@ func admitsNone(what string, p *policy.Policy, hint bool) error {
 		check += " (if key_groups was deleted from the inventory file, add it to the policy file first)"
 	}
 	return fmt.Errorf("the new %s admits none of the %d device(s) in the inventory; a reload that refuses the "+
-		"whole fleet is never loaded, whatever inventory.max_removed_percent says (spec §10); %s, or, "+StopFleet,
+		"whole fleet is never loaded, whatever inventory.max_removed_percent says; %s, or, "+StopFleet,
 		what, n, check)
 }
 

@@ -118,7 +118,7 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 	}
 	if s.users[etcdstore.RoleDaemon] == s.users[etcdstore.RoleBroker] {
 		return fmt.Errorf("%s.etcd.daemon and %s.etcd.broker are both CN %q: each component needs its own "+
-			"certificate (decision 35)", s.what, s.what, s.users[etcdstore.RoleDaemon])
+			"certificate", s.what, s.what, s.users[etcdstore.RoleDaemon])
 	}
 	// The output is run by etcd's root in a shell: a name that holds
 	// anything a shell reads is refused, never quoted into it (pre-flight
@@ -147,11 +147,11 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 // users, and the auth lines.
 func (s rolesSection) print(w io.Writer) {
 	if s.name == "" {
-		fmt.Fprintf(w, "# port49 roles for keyspace %s (plan 7e). Run as etcd's root user, once.\n", s.d.Prefix)
+		fmt.Fprintf(w, "# port49 roles for keyspace %s. Run as etcd's root user, once.\n", s.d.Prefix)
 		// What the daemon's role is worth, no more than spec §12 says.
 		fmt.Fprintln(w, "# port49_daemon cannot write a revocation mark, so it cannot lift a revocation by")
 		fmt.Fprintln(w, "# principal or certificate. The daemon's credential cannot write a mark, meta/, the")
-		fmt.Fprintln(w, "# ledger record or the superseded record; port49d holds it alone (plan 7e). Under")
+		fmt.Fprintln(w, "# ledger record or the superseded record; port49d holds it alone. Under")
 		fmt.Fprintln(w, "# stores.directory.etcd.roles: unenforced the daemon's is as wide as the broker's.")
 	} else {
 		fmt.Fprintf(w, "# port49 roles for the %s store (%s): keyspace %s. Run these as THAT cluster's root user,\n"+

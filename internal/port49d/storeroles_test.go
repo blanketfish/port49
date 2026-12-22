@@ -99,7 +99,7 @@ func TestStoreRolesPrintsTheCommands(t *testing.T) {
 		"etcdctl user grant-role port49-daemon port49_daemon",
 		"etcdctl user grant-role port49-broker port49_broker",
 		// The residual, no wider than the spec's (§12; decision 35).
-		"port49d holds it alone (plan 7e)",
+		"port49d holds it alone",
 		"stores.directory.etcd.roles: unenforced",
 		"if a role already exists, check it with etcdctl role get first",
 	} {

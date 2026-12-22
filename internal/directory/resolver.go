@@ -330,7 +330,7 @@ func (r *Resolver) verify(ctx context.Context, q lookup) (Answer, error) {
 	case errors.Is(err, ErrAmbiguous):
 		r.count("ambiguous")
 		r.sayOnce("ambiguous:"+q.say, time.Hour, "directory: identity_ambiguous: %s; refusing it: two entries "+
-			"matching one identity is an impersonation path (design §7)", printsafe.Line(err.Error(), 400))
+			"matching one identity is an impersonation path", printsafe.Line(err.Error(), 400))
 		r.refuse(ctx, q, refuse, id)
 		return Answer{}, err
 	case errors.Is(err, ErrUsernameTaken):
@@ -399,7 +399,7 @@ func (r *Resolver) pinned(ctx context.Context, id Identity, attr string) error {
 	// re-created reads exactly like another person's, and only the operator
 	// can tell them apart.
 	return fmt.Errorf("%w: %s is pinned to entry %s and is now claimed by %s (%s); a %s value moved "+
-		"between entries never carries a principal with it (Ruling 3); if this is the same person's entry "+
+		"between entries never carries a principal with it; if this is the same person's entry "+
 		"re-created (a rehire, a restore), confirm that and run `port49 directory forget %s` "+
 		"(it asks for a press of your security key)", ErrUnmapped, printsafe.Line(id.Principal, spiffe.MaxLen), printsafe.Line(m.EntryID, 120),
 		printsafe.Line(id.DN, 200), printsafe.Line(id.EntryID, 120), attr, printsafe.Line(id.Principal, spiffe.MaxLen))

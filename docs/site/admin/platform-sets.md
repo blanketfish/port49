@@ -100,7 +100,7 @@ platform_set 1.1.0 -> 1.3.0
     null -> ["view-configuration"]
     affects 1 devices, 0 subjects
     gated: add {platform: juniper_junos, field: deny_reach_bits, sha256: <sha256>, reason: "..."} under acknowledge:
-  port49 policy diff fails on the move until every gated entry above is under acknowledge: (spec §12); it also shows the replies the move changes
+  port49 policy diff fails on the move until every gated entry above is under acknowledge: in the policy file. It also shows the replies the move changes
 ```
 
 The `<sha256>` placeholders stand for the 64-character digests the tool prints.

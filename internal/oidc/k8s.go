@@ -58,7 +58,7 @@ func (v *Verifier) serviceAccount(all map[string]json.RawMessage, sub string) (s
 	for _, name := range MachineSessionClaims {
 		if _, ok := all[name]; ok {
 			return "", nil, refuseK8s(ErrInvalid, "invalid", "it carries %s, a person's session or delegated grant: a "+
-				"cluster's service account token carries none (decision 49 ruling 6)", name)
+				"cluster's service account token carries none", name)
 		}
 	}
 	id, err := k8sid.Parse(sub)
@@ -67,13 +67,12 @@ func (v *Verifier) serviceAccount(all map[string]json.RawMessage, sub string) (s
 			"(%s)", printsafe.Line(err.Error(), 120))
 	}
 	if !v.ListsNamespace(id.Namespace) {
-		return "", nil, refuseK8s(ErrUnmapped, "unmapped", "its namespace %s is not one %s lists in namespaces "+
-			"(decision 49 ruling 8)", id.Namespace, v.Who())
+		return "", nil, refuseK8s(ErrUnmapped, "unmapped", "its namespace %s is not one %s lists in namespaces", id.Namespace, v.Who())
 	}
 	raw, ok := all["kubernetes.io"]
 	if !ok || !exactNamesOnly(all, "kubernetes.io") {
 		return "", nil, refuseK8s(ErrInvalid, "invalid", "it carries no kubernetes.io claim: it is not a projected "+
-			"service account token (decision 49 ruling 7)")
+			"service account token")
 	}
 	b, err := exactObject(raw)
 	if err != nil || !exactNamesOnly(b, "namespace", "serviceaccount", "pod", "node", "secret") {
@@ -91,12 +90,12 @@ func (v *Verifier) serviceAccount(all map[string]json.RawMessage, sub string) (s
 	}
 	if _, ok := b["secret"]; ok {
 		return "", nil, refuseK8s(ErrInvalid, "invalid", "it is bound to a Secret, not a pod: a projected token "+
-			"is bound to its pod (decision 49 ruling 7)")
+			"is bound to its pod")
 	}
 	pod, ok := object(b["pod"])
 	if !ok || !printableID(pod.Name) || !printableID(pod.UID) {
 		return "", nil, refuseK8s(ErrInvalid, "invalid", "it is not bound to a pod: request it through a projected "+
-			"serviceAccountToken volume, not `kubectl create token` (decision 49 ruling 7)")
+			"serviceAccountToken volume, not `kubectl create token`")
 	}
 	out := &K8sBinding{Cluster: v.Cluster, ServiceAccountUID: sa.UID, Pod: pod.Name, PodUID: pod.UID}
 	if node, ok := object(b["node"]); ok && printableID(node.Name) {

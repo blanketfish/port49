@@ -334,7 +334,7 @@ func noLegacy(path string) error {
 	// The legacy file is never read (ruling 24), so the clause is fixed: a
 	// certificate login moved under a system file that says method: oidc
 	// would sign in instead, its cert and key unused.
-	return fmt.Errorf("%s is where plan 9a kept port49's config file; port49 reads %s now: "+
+	return fmt.Errorf("%s is an old location for port49's config file; port49 reads %s now: "+
 		"mkdir -m 700 -p %s && mv %s %s (if it holds a certificate login, add `method: x509`)",
 		old, path, filepath.Dir(path), old, path)
 }

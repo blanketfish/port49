@@ -432,7 +432,7 @@ func (b *Broker) tokens(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if len(req.Devices) == 0 || len(req.Devices) > b.BatchMax {
 		writeError(w, http.StatusBadRequest, "bad_request", fmt.Sprintf(
-			"name between 1 and %d devices per request, or a scope; page a larger sweep (design §17)", b.BatchMax))
+			"name between 1 and %d devices per request, or a scope; page a larger sweep", b.BatchMax))
 		return
 	}
 	seen := make(map[string]bool, len(req.Devices))
@@ -750,9 +750,9 @@ func (e *MintsHeld) Error() string { return e.Reason }
 func sweepRequestError(req api.MintRequest, hasDevices bool) string {
 	switch {
 	case req.Scope == "":
-		return "after continues a sweep: name its scope (design §17)"
+		return "after continues a sweep: name its scope"
 	case hasDevices:
-		return "name devices or a scope, not both (design §17)"
+		return "name devices or a scope, not both"
 	case !deviceName(req.Scope):
 		return fmt.Sprintf("a scope is 1 to %d printable ASCII characters", maxDeviceName)
 	case req.After != "" && !printable(req.After, maxDeviceName):
@@ -1010,7 +1010,7 @@ func (b *Broker) legacyOf(r *http.Request) string {
 		return ""
 	}
 	if machine, _ := b.machineChain(r.TLS); machine {
-		return "" // a workload answers to no person's mark (decision 40 ruling 3)
+		return "" // a workload answers to no person's mark
 	}
 	return legacyPrincipal(r.TLS.VerifiedChains[0][0])
 }
@@ -1859,7 +1859,7 @@ func (b *Broker) refuseRight(w http.ResponseWriter, rec decision.Record, right, 
 	rec.Verdict, rec.Reason, rec.Auth = decision.VerdictDeny, decision.APIRightMissing, nil
 	b.emit(rec)
 	writeError(w, http.StatusForbidden, string(decision.APIRightMissing), fmt.Sprintf(
-		"%s needs the api: %s right, which your subject does not declare (spec §2)", what, right))
+		"%s needs the api: %s right, which your subject does not declare", what, right))
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -1870,7 +1870,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func writeConflict(w http.ResponseWriter) {
 	writeError(w, http.StatusConflict, "idempotency_conflict",
-		"this Idempotency-Key was used with a different body; the first request's result stands (design §17)")
+		"this Idempotency-Key was used with a different body; the first request's result stands")
 }
 
 // writeInProgress answers a request whose key another request under the
@@ -1880,8 +1880,7 @@ func (b *Broker) writeInProgress(w http.ResponseWriter) {
 	b.Metrics.BrokerIdempotency.WithLabelValues("in_progress").Inc()
 	w.Header().Set("Retry-After", "1")
 	writeError(w, http.StatusConflict, "idempotency_in_progress", "a request under this Idempotency-Key "+
-		"is still being minted; retry it under the same key, and it is answered from that request's result "+
-		"(design §17)")
+		"is still being minted; retry it under the same key, and it is answered from that request's result")
 }
 
 func writeError(w http.ResponseWriter, code int, errCode, detail string) {

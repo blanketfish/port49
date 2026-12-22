@@ -12,7 +12,7 @@ description:
     For a C(network_cli) device the lookup checks the address's key against the name's before it mints,
     and refuses a changed or revoked key; see the collection README. It cannot see a key that changes later
     in a run, so see the README before setting C(host_key_auto_add), and never set it with
-    C(ansible_network_cli_ssh_type=libssh), which accepted a changed key and presented the token (L66 (c)).
+    C(ansible_network_cli_ssh_type=libssh), which accepted a changed key and presented the token.
 options:
   _terms:
     description: Device names as port49's inventory knows them.

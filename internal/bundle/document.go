@@ -207,7 +207,7 @@ func inventoryOf(raw []byte) (admission.Inventory, error) {
 	}
 	if len(c.KeyGroups) > 0 {
 		return admission.Inventory{}, errors.New("bundle: the document carries key_groups; key assignment is " +
-			"reviewed policy, and nothing the inventory service sends assigns a key (spec §13, decision 30)")
+			"reviewed policy, and nothing the inventory service sends assigns a key")
 	}
 	var inv admission.Inventory
 	for i, d := range c.Devices {
@@ -217,7 +217,7 @@ func inventoryOf(raw []byte) (admission.Inventory, error) {
 		}
 		if d.KeyRef != "" {
 			return admission.Inventory{}, fmt.Errorf("bundle: the document's device %s pins key_ref; key assignment "+
-				"is reviewed policy, and nothing the inventory service sends assigns a key (spec §13, decision 30)", label)
+				"is reviewed policy, and nothing the inventory service sends assigns a key", label)
 		}
 		dev := admission.Device{Name: d.Name, Platform: d.Platform, Transport: d.Transport}
 		if dev.Transport == "" {

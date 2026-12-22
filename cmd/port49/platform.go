@@ -237,7 +237,7 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	}
 	stdout.Write(body)
 	if !export {
-		fmt.Fprintln(stdout, "# built-in redaction, applied before any record is written and not part of a set (spec §5.8):")
+		fmt.Fprintln(stdout, "# built-in redaction, applied before any record is written and not part of a set:")
 		// A variant's built-in redaction is its base's (spec §8).
 		builtIn := platformName
 		if p != nil {
@@ -394,8 +394,7 @@ func upgradeReport(w io.Writer, before, after *policy.Policy, now time.Time) pol
 	case len(d.Adapters) == 0:
 		fmt.Fprintln(w, "  no adapter changes")
 	case d.UnacknowledgedAdapters() > 0:
-		fmt.Fprintf(w, "  port49 policy diff fails on the move until every gated entry above is under acknowledge: "+
-			"(spec §12); it also shows the replies the move changes\n")
+		fmt.Fprintf(w, "  port49 policy diff fails on the move until every gated entry above is under acknowledge: in the policy file. It also shows the replies the move changes\n")
 	default:
 		fmt.Fprintln(w, "  port49 policy diff on the move also shows the replies it changes")
 	}

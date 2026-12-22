@@ -93,7 +93,7 @@ func TestATokenTwoVerifiersAcceptIsRefused(t *testing.T) {
 	raw := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": []string{"api://port49-svc", "api://port49-other"},
 		"sub": "svc-sub", "azp": "Oxidized-01", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()})
 	_, err := set.Verify(context.Background(), raw)
-	if !errors.Is(err, oidc.ErrInvalid) || !strings.Contains(err.Error(), "two verifiers") {
+	if !errors.Is(err, oidc.ErrInvalid) || !strings.Contains(err.Error(), "matches two of the configured identity sources") {
 		t.Fatalf("a token two machine verifiers accept: %v", err)
 	}
 	both := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername), machine(iss))

@@ -118,7 +118,7 @@ func sessionOnlyLimit(platformName string, dialect platform.Dialect) string {
 		"at the next authorization request"
 	if platformName != "juniper_junos" {
 		return controls + ", and the device is not known to make one after login, so do not rely on any of them " +
-			"to reach a live session there (spec §5.6, §13 decision 21)"
+			"to reach a live session there"
 	}
 	out := controls + ", which the device makes after login only where authorization-time-interval is set: one " +
 		"re-authorization an interval after login was measured, and port49 denied a revoked principal there without " +
@@ -131,7 +131,7 @@ func sessionOnlyLimit(platformName string, dialect platform.Dialect) string {
 		out += ", and what ends an idle one is the class idle-timeout port49 platform export --classes renders " +
 			"from max_session_age"
 	}
-	return out + " (spec §5.6, §13 decision 21)"
+	return out
 }
 
 // Caveats are what port49's answer does not promise on this platform (spec
@@ -174,8 +174,8 @@ func ProjectionCaveats(res Resolution, platformName string, o engine.Outcome, se
 	// under that reply.
 	if pr.FailClosed != "" {
 		out = append(out, fmt.Sprintf("the composition cannot be told to %s faithfully (%s): %s; this subject "+
-			"gets the fail-closed reply there, every command denied but what the projection proved (spec §13 "+
-			"decision 26), and policy test fails on it", platformName, pr.FailClosed, pr.Refusal.Why))
+			"gets the fail-closed reply there, every command denied but what the projection proved, "+
+			"and policy test fails on it", platformName, pr.FailClosed, pr.Refusal.Why))
 	}
 	if len(o.Vector) == 0 {
 		return out
@@ -186,18 +186,17 @@ func ProjectionCaveats(res Resolution, platformName string, o engine.Outcome, se
 		verb = "runs"
 	}
 	out = append([]string{fmt.Sprintf("under the session reply's projection (%s shape) the device %s it; what it "+
-		"runs is its class ∩ the wire, and the class half is the device's configuration, outside port49 (spec §8, "+
-		"\"Verification\")", pr.Shape, verb)}, out...)
+		"runs is its class ∩ the wire, and the class half is the device's configuration, outside port49", pr.Shape, verb)}, out...)
 	if o.Permit && !runs {
 		out = append(out, fmt.Sprintf("port49 permits this and the projection does not carry it to %s: the "+
-			"device refuses it, which fails closed (spec §8)", platformName))
+			"device refuses it, which fails closed", platformName))
 	}
 	// An allow past the bits that no cell measured is read as running, the
 	// wider reading; the carve-outs measured are predicted as they were
 	// measured (Result.Unmeasured, Facts.AllowPastCarve).
 	if runs && pr.Unmeasured(o.Vector) {
 		out = append(out, "the device may refuse it: the allow that carries it is sent under bits that "+
-			"do not reach it, and what a Junos allow does there is unmeasured (spec §8)")
+			"do not reach it, and what a Junos allow does there is unmeasured")
 	}
 	return out
 }
@@ -322,8 +321,7 @@ func (p *Policy) RunTests(now time.Time) []TestResult {
 			}
 			for _, a := range res.LeftOff {
 				r.Caveats = append(r.Caveats, fmt.Sprintf("%s (%s) is not sent to %s: under `all`, idletime and "+
-					"timeout are left off a projected platform, whose idle limit is the device's login class's "+
-					"(spec §8, decision 21)", a.Attribute, a.Source, d.Platform))
+					"timeout are left off a projected platform, whose idle limit is the device's login class's", a.Attribute, a.Source, d.Platform))
 			}
 		}
 		r.Pass = r.Err == nil && (t.Level == "" || minted && t.Level == r.Level) &&

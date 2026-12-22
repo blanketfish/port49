@@ -662,7 +662,7 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 		return fail("addresses gives no address: set primary: true, interfaces or all_interfaces")
 	}
 	if c.API == "rest" && interfaces {
-		return fail("addresses names interfaces, which REST does not give in the device list (L27): use api: auto or graphql")
+		return fail("addresses names interfaces, which REST does not give in the device list: use api: auto or graphql")
 	}
 	for slug, name := range s.PlatformAliases {
 		if !bundle.NameOK(slug) || !sot.PlatformNameShape.MatchString(name) {

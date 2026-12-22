@@ -233,7 +233,7 @@ permit permit_dominates
   per_login_mfa none
   command     show version
   rule        show version (read_only) [3 3]
-note: arista_eos does not declare config_commands: whether a command typed in configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command the device may apply it whatever this answer says (spec §9, §12)
+note: we haven't tested whether arista_eos asks port49 about commands typed in configuration mode, so the device may run such a command whatever this answer says
 ```
 
 [`port49 explain`](../reference/commands.md#port49-explain) is offline, prints no secret, and exits 0 for a permit or a deny.

@@ -744,7 +744,7 @@ func (g generator) allowable(p string) (engine.Rule, bool) {
 func (g generator) refusedShape(p, d engine.Rule) error {
 	return refuse(FailRefusedShape, "on %s, permit %s (role %q) needs an allow-commands the device would let "+
 		"beat deny %s (role %q), which sits beneath it: Junos regex cannot write everything under a permit except "+
-		"a deny (spec §8, \"Refused shape\")", g.in.Platform, g.quote(p.Rule), p.Role, g.quote(d.Rule), d.Role)
+		"a deny", g.in.Platform, g.quote(p.Rule), p.Role, g.quote(d.Rule), d.Role)
 }
 
 // capability is the capability shape, or narrowOnly where it cannot carry
@@ -1099,12 +1099,12 @@ func (g generator) opensRPC(rule string) bool {
 func (g generator) rpcWhy() string {
 	if len(g.in.Dialect.RPCEntryDenies) > 0 {
 		return fmt.Sprintf("on %s a wire deny does not bind a native RPC (tests/lab/results/L12-netconf-juniper_*.md), "+
-			"and an allow the reply sends would beat its rpc_entry_denies (%s; L11), so port49 fails the composition "+
+			"and an allow the reply sends would beat its rpc_entry_denies (%s), so port49 fails the composition "+
 			"closed", g.in.Platform, strings.Join(g.in.Dialect.RPCEntryDenies, ", "))
 	}
 	return fmt.Sprintf("on %s a wire deny does not bind a native RPC a CLI session reaches through `xml-mode` "+
-		"(tests/lab/results/L12-netconf-juniper_*.md, L26c-juniper_*.md), and this platform set sends no "+
-		"rpc_entry_denies (set 1.2.0 does; spec §8), so port49 fails the composition closed", g.in.Platform)
+		"(tests/lab/results/L12-netconf-juniper_*.md, tests/lab/results/L26c-juniper_*.md), and this platform set sends no "+
+		"rpc_entry_denies (set 1.2.0 does), so port49 fails the composition closed", g.in.Platform)
 }
 
 // rpcReach is the refusal of a deny that is the only guard beneath bit b.
@@ -1185,7 +1185,7 @@ func (g generator) configuration(res Result) error {
 		grant = fmt.Sprintf("denies %s (role %q)", g.quote(g.denies[i].Rule), g.denies[i].Role)
 	}
 	return refuse(FailConfigurationMode, "on %s the reply's %s enters configuration mode, where a statement is "+
-		"governed by the class's configuration permissions and no command regex reaches it (spec §8, §15 L12), "+
+		"governed by the class's configuration permissions and no command regex reaches it, "+
 		"and the composition %s: port49 would deny what the device runs there", g.in.Platform, what, grant)
 }
 
@@ -1460,7 +1460,7 @@ func (g generator) attributes(res *Result) error {
 			i := strings.IndexByte(a, '=')
 			r := &Refusal{Category: FailOverflow, Attribute: a[:i], Value: a[i+1:],
 				Why: fmt.Sprintf("on %s the reply's %s is %d bytes, and RFC 8907 carries at most %d in one attribute; "+
-					"a device sent part of a deny is sent none of it (spec §8, \"Generator constraints\")",
+					"a device sent part of a deny is sent none of it",
 					g.in.Platform, engine.AttributeName(a), len(a), engine.MaxAttribute)}
 			if r.Attribute == "deny-commands" {
 				r.reach = res.ReachDenies()
@@ -1522,8 +1522,7 @@ func (g generator) alternation(rules []engine.Rule, deny bool) (string, error) {
 		}
 		e, err := ruleERE(r.Rule, g.in.Classes, deny, g.in.Facts)
 		if err != nil {
-			return "", refuse(FailUnwritable, "on %s, %s %s (role %q) cannot be written as the device's regex: %v "+
-				"(spec §8, §15 L9)", g.in.Platform, r.Verdict, g.quote(r.Rule), r.Role, err)
+			return "", refuse(FailUnwritable, "on %s, %s %s (role %q) cannot be written as the device's regex: %v", g.in.Platform, r.Verdict, g.quote(r.Rule), r.Role, err)
 		}
 		if !slices.Contains(alts, e) {
 			alts = append(alts, e)

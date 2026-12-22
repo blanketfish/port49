@@ -305,7 +305,7 @@ func (rp *replayer) withVerbatim(rec decision.Record, p *program) *program {
 // unshown ends a divergence against a verbatim program: what it replayed is
 // rule text the log redacted, and is not printed (spec §5.8).
 const unshown = "; the replayed side is from the blob the policy and inventory files give, whose rule text the " +
-	"log redacts, and is not shown (spec §5.8)"
+	"log redacts, and is not shown"
 
 // one replays a single record.
 func one(rec decision.Record, p *program) (Status, string) {
@@ -313,8 +313,7 @@ func one(rec decision.Record, p *program) (Status, string) {
 		return Diverge, p.failure
 	}
 	if p.redacted {
-		return Unverifiable, "the blob event for " + rec.Policy.Blob + " was redacted before it was written (spec " +
-			"§5.8): the log does not carry the blob the hash names"
+		return Unverifiable, "the blob event for " + rec.Policy.Blob + " was redacted before it was written: the log does not carry the blob the hash names"
 	}
 	hash, b, prog := rec.Policy.Blob, p.blob, p.prog
 	if rec.Policy.Bundle != b.Bundle {
@@ -354,7 +353,7 @@ func one(rec decision.Record, p *program) (Status, string) {
 		if rec.Request.Redacted {
 			// The command it decided is not in the log, by design: replaying
 			// the redacted words would claim an agreement nobody can check.
-			return Unverifiable, "the record was redacted before it was written (spec §5.8), so the command it " +
+			return Unverifiable, "the record was redacted before it was written, so the command it " +
 				"decided is not in the log"
 		}
 		o := prog.Command(rec.Request.Raw)
@@ -373,7 +372,7 @@ func one(rec decision.Record, p *program) (Status, string) {
 			logged = rec.Reply.Attributes
 		}
 		if !slices.Equal(logged, attrs) && rec.Device != nil && strings.Contains(rec.Device.Name, platform.Redacted) {
-			return Unverifiable, "the device's name was redacted before it was written (spec §5.8), and the session " +
+			return Unverifiable, "the device's name was redacted before it was written, and the session " +
 				"attributes may hold the name"
 		}
 		if !slices.Equal(logged, attrs) && p.verbatim {

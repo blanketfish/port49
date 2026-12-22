@@ -371,7 +371,7 @@ func (r *reloader) sayPolicyMatch() {
 		r.mismatch = key
 		r.sayf("inventory: the service built bundle %d against policy %s, and the policy in "+
 			"force is %s; its inventory is applied against the policy in force, and nothing the service sends changes "+
-			"the policy (spec §13, decision 29)\n", r.seq, r.docPolicy, mine)
+			"the policy\n", r.seq, r.docPolicy, mine)
 	}
 }
 
@@ -809,7 +809,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	if d != nil {
 		if d.pub.Doc.Sequence < r.seq {
 			r.sayf("inventory: the service's sequence went back from %d to %d: its state_dir "+
-				"was reset; applying it (spec §10)\n", r.seq, d.pub.Doc.Sequence)
+				"was reset; applying it\n", r.seq, d.pub.Doc.Sequence)
 		}
 		r.inForce, r.seq, r.inForceAt, r.latestRaw = d.etag, d.pub.Doc.Sequence, d.pub.Doc.PublishedAt, d.raw
 		r.docRefused, r.docPolicy, r.latestAhead = "", d.pub.Doc.PolicySHA256, false
@@ -1086,7 +1086,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	r.metrics.InventoryBundleRefused.Set(0)
 	if pub.Doc.Sequence < r.seq {
 		r.sayf("inventory: the service's sequence went back from %d to %d: its state_dir was "+
-			"reset; applying it (spec §10)\n", r.seq, pub.Doc.Sequence)
+			"reset; applying it\n", r.seq, pub.Doc.Sequence)
 	}
 	r.inForce, r.seq, r.inForceAt, r.latestRaw = bundle.ETag(d.raw), pub.Doc.Sequence, pub.Doc.PublishedAt, d.raw
 	r.docPolicy = pub.Doc.PolicySHA256
@@ -1195,7 +1195,7 @@ func mfaRefusal(base, pol *policy.Policy) error {
 		return nil
 	}
 	q, e := fresh[0], fresh[0].Entries[0]
-	return fmt.Errorf("per_login_mfa: %s would be quarantined: %s; %d device(s) in all (spec §5.1.5)", q.Device, e.Cause,
+	return fmt.Errorf("per_login_mfa: %s would be quarantined: %s; %d device(s) in all", q.Device, e.Cause,
 		len(fresh))
 }
 
@@ -1451,8 +1451,7 @@ func (r *reloader) swap(pol *policy.Policy, kb keyBuild) time.Time {
 func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, base bundle.Baseline,
 	old, pol *policy.Policy, now time.Time) {
 	if n := r.securityEvents(rep, now); n > 0 {
-		r.sayf("%s: %d security change(s) written as inventory_change records "+
-			"(spec §10)\n", file, n)
+		r.sayf("%s: %d security change(s) written as inventory_change records\n", file, n)
 	}
 	r.sayNoAccess(rep)
 	r.keepBaseline(base)
@@ -1537,7 +1536,7 @@ func (r *reloader) diffAtStart(now time.Time) {
 		rep := bundle.DiffBaselines(old, base, now)
 		n := r.securityEvents(rep, now)
 		r.sayf("inventory at start: %s since the bundle last in force (%s); %d security change(s) written as "+
-			"inventory_change records (spec §10)\n", rep.Summary(), r.baseline, n)
+			"inventory_change records\n", rep.Summary(), r.baseline, n)
 		r.sayNoAccess(rep)
 		r.connectionsAtStart(old, now)
 	}
@@ -1751,7 +1750,7 @@ func summary(rep broker.RefreshReport) string {
 		"%d failed", rep.Updated, rep.Revoked, rep.Unchanged, rep.Quarantined, rep.Failed)
 	if rep.Unreached > 0 {
 		s += fmt.Sprintf("; %d of them on platforms that do not authorize commands keep their live session until "+
-			"logout (spec §13 decision 21)", rep.Unreached)
+			"logout", rep.Unreached)
 	}
 	return s + fmt.Sprintf("; unspent tokens superseded on %d (device, username) key(s), %d token(s) on changed keys kept",
 		rep.TokenKeys, rep.TokensKept)
@@ -1900,7 +1899,7 @@ func (r *reloader) rereadKeyFiles(trigger string) {
 					f.Ref, f.Version, f.Path, f.Err)
 			} else {
 				r.sayf("keys.%s version %d: %s has changed since port49d read it; port49d keeps the secret it read, "+
-					"and a restart would take the new one on that replica alone; a version's secret never changes (§10): "+
+					"and a restart would take the new one on that replica alone; a version's secret never changes: "+
 					"put the new secret in a new file under a new version\n", f.Ref, f.Version, f.Path)
 			}
 			last = now

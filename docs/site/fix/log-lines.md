@@ -17,7 +17,7 @@ port49 writes it, with `<…>` for the part that varies.
 | `clock: a token was minted <N> ahead ...` | [A token was minted ahead of this host's clock](#a-token-was-minted-ahead-of-this-hosts-clock) |
 | `shedding: all <N> TACACS+ connection slots ...` | [Shedding](#shedding) |
 | `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
-| `two verifiers of <iss> accept it, so neither does (decision 39)` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
+| `this token matches two of the configured identity sources for <iss>, so port49 can't tell which one issued it and accepts neither. Check that no two sources share an issuer and audience` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
 | `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
 | `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
@@ -195,7 +195,7 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
 
 ## Two identity entries accept one token {#two-identity-entries-accept-one-token}
 
-**You see:** `two verifiers of <iss> accept it, so neither does (decision 39)`, and the person or workload is
+**You see:** `this token matches two of the configured identity sources for <iss>, so port49 can't tell which one issued it and accepts neither. Check that no two sources share an issuer and audience`, and the person or workload is
 refused with reason `invalid`.
 
 **It means:** two of your identity entries for the same provider (`<iss>`) both accept this token. port49

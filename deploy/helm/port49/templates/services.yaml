@@ -4,7 +4,7 @@
 {{- if not .Values.service.anycast.address }}{{ fail "service.anycast.enabled needs service.anycast.address (the address MetalLB advertises)" }}{{ end }}
 {{- if ne .Values.service.type "LoadBalancer" }}{{ fail "service.anycast.enabled needs service.type LoadBalancer" }}{{ end }}
 {{- if ne .Values.service.externalTrafficPolicy "Local" }}{{ fail "service.anycast.enabled needs service.externalTrafficPolicy Local, so that the device's source address survives and only nodes with a ready pod advertise" }}{{ end }}
-{{- if lt (int .Values.port49d.preStopSeconds) 15 }}{{ fail "service.anycast.enabled needs port49d.preStopSeconds of at least 15, the wait L85 measured: a shorter one closes the listener before the route is withdrawn" }}{{ end }}
+{{- if lt (int .Values.port49d.preStopSeconds) 15 }}{{ fail "service.anycast.enabled needs port49d.preStopSeconds of at least 15, the shortest wait port49's lab measured: a shorter one closes the listener before the route is withdrawn" }}{{ end }}
 {{- end }}
 # TACACS+: the devices' address. Local keeps their source address and Cluster loses it, so device binding
 # fails under Cluster (spec §15 L39 b, measured on kind).

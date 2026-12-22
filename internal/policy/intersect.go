@@ -85,7 +85,7 @@ func (p *Policy) intersections(now time.Time) []Finding {
 				if (fallback != "" || note != "") && confined(res.Blob) {
 					add(FindingFallbackExposure, name+"\x00"+d.Platform+"\x00"+exposed,
 						"subject %q at %s: port49's rules confine it to %s, and if port49 cannot answer and the device "+
-							"falls back to local it gets %s: more than the policy grants (spec §6, §12)", name, on,
+							"falls back to local it gets %s: more than the policy grants", name, on,
 						strings.Join(redacted(redact, permitsOf(res.Blob)), ", "), fallbackText(redact, secrets, fallback,
 							note))
 				}
