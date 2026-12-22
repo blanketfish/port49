@@ -28,7 +28,7 @@ second list, with requests of their own.
 
 !!! warning "A device that you remove from the failing source stays in port49"
     This includes a stolen one. port49 learns of the removal when the source answers. To remove it now, take it out of a
-    file source and run `port49-inventory sync` ([below](#sync-without-a-failing-source)).
+    file source and run [`port49-inventory sync`](../reference/commands.md#port49-inventory-sync) ([below](#sync-without-a-failing-source)).
 
 ## What to do
 
@@ -119,7 +119,7 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
 
     | You see | Look at | Cause and action |
     |---|---|---|
-    | `port49-inventory healthcheck --ready` does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
+    | [`port49-inventory healthcheck --ready`](../reference/commands.md#port49-inventory-healthcheck) does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
     | port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
     | A backup timer's last run failed (`systemctl list-timers 'port49-*'`, `systemctl status port49-etcd-snapshot.service`) | `journalctl -u port49-etcd-snapshot.service` or `-u port49-enrollments-export.service` | The log has the command's own error: usually etcd's root certificate in the drop-in, or a full `/var/backups`. Fix it and run the service once by hand with `systemctl start`. |
 

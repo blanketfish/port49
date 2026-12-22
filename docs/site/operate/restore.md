@@ -86,9 +86,9 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     on. A policy file the guard would have refused is not caught. Confirm each host holds the policy you
     mean to serve.
 
-    **Start the brokers, first a broker whose `broker.state_dir` survived the restore.** The first broker
+    **Start the brokers, first a broker whose [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir) survived the restore.** The first broker
     puts back only the revocations its own `marks.json` holds that the store lacks, and names them. A broker
-    on an empty or new `state_dir` that runs first puts back none of the revocations made since the snapshot:
+    on an empty or new [`state_dir`](../reference/config/port49-inventory.md#state_dir) that runs first puts back none of the revocations made since the snapshot:
     its line says `had no marks.json at this start`. If no broker's `state_dir` survived, step 4 had to
     re-issue them all.
 

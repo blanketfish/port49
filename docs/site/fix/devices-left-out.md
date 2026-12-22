@@ -61,7 +61,7 @@ As soon as one gets an address, the sync stops until each has its own name.
 What you see: logins to one device get no answer, and the device uses its local login. A mint for it is refused with
 `device_quarantined`. port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M
 before; ...`), the log names each device and its cause at start and at every reload that loads, and `port49_devices_quarantined`
-is the count in force. `port49 policy test` ends with `... 0 quarantined, 0 projection refusals`.
+is the count in force. [`port49 policy test`](../reference/commands.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
 
 Why: the policy and the inventory don't fit for this device. For example its platform has no privilege level the policy
 asks for, or a role's reply is above the grant's ceiling, or `enable: auto` is set on a platform whose enable exchange
