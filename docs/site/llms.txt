@@ -76,7 +76,8 @@
 - [Key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/): Rotating the devices' shared secrets and port49's encryption setting without locking anyone out.
 - [Devices](https://blanketfish.github.io/port49/latest/admin/devices/): What every device needs to talk to port49, how to read a device page, and the page for each qualified platform.
 - [Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/): Configuring Arista EOS to authenticate and authorize logins through port49, and what the lab measured on vEOS and cEOS.
-- [Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/): Configuring Cisco IOS XE to authenticate and authorize logins through port49, and what the lab measured on it.
+- [Set up Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/): Set up a Cisco IOS XE router so people log in through port49, and what to do when something goes wrong.
+- [How Cisco IOS XE behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe-details/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
 - [Cisco NX-OS](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os/): Configuring Cisco NX-OS to authenticate and authorize logins through port49, and what the lab measured on Nexus 9300v.
 - [Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/): Configuring Cisco IOS XR to authenticate and authorize logins through port49, and what the lab measured on XRd.
 - [Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/): Configuring Juniper Junos to authenticate and authorize logins through port49, and what the lab did and did not measure on it.

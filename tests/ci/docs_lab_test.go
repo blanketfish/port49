@@ -313,7 +313,11 @@ func siteUniverse(t *testing.T) []string {
 // the suffixes docgen.DevicePages gives it. Without it the device checks pass on a page that declares none.
 func TestEveryDevicePageDeclaresItsPlatforms(t *testing.T) {
 	for _, p := range docgen.DevicePages {
-		page := "admin/devices/" + p.Slug + ".md"
+		if len(p.Suffixes) == 0 {
+			continue // other-platforms has no details page
+		}
+		// The details page carries the platforms, the claims that cite notes, and the evidence table.
+		page := "admin/devices/" + p.Slug + "-details.md"
 		fm := frontMatter(t, page)
 		if fm == nil {
 			continue

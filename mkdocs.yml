@@ -155,7 +155,9 @@ nav:
       - Devices:
           - admin/devices/index.md
           - Arista EOS: admin/devices/arista-eos.md
-          - Cisco IOS XE: admin/devices/cisco-ios-xe.md
+          - Cisco IOS XE:
+              - Set up Cisco IOS XE: admin/devices/cisco-ios-xe.md
+              - How Cisco IOS XE behaves: admin/devices/cisco-ios-xe-details.md
           - Cisco NX-OS: admin/devices/cisco-nx-os.md
           - Cisco IOS XR: admin/devices/cisco-ios-xr.md
           - Juniper Junos: admin/devices/juniper-junos.md
