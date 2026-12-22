@@ -714,10 +714,9 @@ the new inventory removes 12 of 400 devices and refuses 0 more, and nobody could
 ```
 
 What to do: check the device's platform and attributes in the source of truth. If the change is a mistake, fix it
-there. If you took the device out of every scope on purpose, nothing more is needed. A device that had no grant before
-never counts, and neither does one whose grant expired, or that a policy edit alone left without one: `port49 policy diff`
-shows policy edits. When you upgrade, upgrade port49-inventory before port49d and the broker: an older service publishes
-a change that a newer port49d then refuses, and the fleet keeps the inventory it had.
+there. If you took the device out of every scope on purpose, nothing more is needed. A device that had no grant before,
+or that port49d could not serve (refused, or with no address), never counts, and neither does one whose grant expired, or that a policy edit alone left without one: `port49 policy diff`
+shows policy edits.
 
 A refused change keeps the last good snapshot serving and raises `port49_inventory_sync_refused` on the service, or
 `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy

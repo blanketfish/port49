@@ -13144,15 +13144,16 @@ lab has not recorded after `set cli`, and says so (L101).
 attributes changed, some scope that an unexpired grant uses selected its old record, and none selects its new record.
 Only grants count: a scope that attaches roles gives no access (§5.5). Ruling 2: both records are read under the new
 policy and one clock, so a policy edit never counts (`policy diff` says that), a grant that expires between two syncs
-never counts, and a device that had no grant before never counts. Ruling 3: a device counts under one reason only. One
+never counts, and a device that had no grant before never counts. Nor does one that the bundle in force refused or
+gave no address, since nobody could log in to it. Ruling 3: a device counts under one reason only. One
 removed, newly refused or left with no address is counted under that reason. Ruling 4: the devices count toward
-`safety.max_removed_percent` and `inventory.max_removed_percent` through one function, so the service and port49d agree.
+`safety.max_removed_percent` and `inventory.max_removed_percent` through one function, so the service and port49d agree under the same policy.
 The existing refusal text keeps its words; it gains `and nobody could log in to N more` and the names. Ruling 5: below the
 bound the devices are published, and `port49 inventory diff`, `port49-inventory`'s log, the answer of `POST /v1/sync`
 (`no_access`), port49d's and the broker's swap log each carry one `!` line with the first ten names. Ruling 6: it is not
 a ticket and not a reason code: taking a device out of every scope before removing it is normal, and the bound covers the
 fleet-wide case. It does not count in `port49_inventory_served_devices_lost_total`. Ruling 7: the signed document does not
-change. Upgrade port49-inventory before port49d and the broker: an old service publishes what a new port49d then refuses.
+change. If versions differ, port49d refuses the mass change and keeps the last good inventory.
 
 ---
 
