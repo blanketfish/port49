@@ -64,3 +64,16 @@ func TestEndpointVersionsAsksEachEndpoint(t *testing.T) {
 		}
 	}
 }
+
+// The same Status call carries the database's size and its limit, so the size
+// warning asks no one a second time. An unset limit comes back as etcd's
+// default, not as 0.
+func TestEndpointVersionsCarryTheDatabaseSizeAndLimit(t *testing.T) {
+	const prefix = "/port49/"
+	srv := provisioned(t, prefix)
+	s := openAs(t, srv, "port49-daemon", prefix)
+	vs := s.EndpointVersions(context.Background(), []string{srv.Endpoint}, time.Second)
+	if len(vs) != 1 || vs[0].Err != nil || vs[0].DBSize <= 0 || vs[0].Quota <= 0 {
+		t.Fatalf("%+v", vs)
+	}
+}
