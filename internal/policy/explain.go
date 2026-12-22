@@ -203,9 +203,9 @@ func (p *Policy) explain(subject string, m *Member, device, line string, now tim
 	// built-in platform declares it (internal/platform), so a command typed in
 	// configuration mode is not known to reach port49 at all.
 	if dialect.Authorizes("commands") && !dialect.Authorizes("config_commands") {
-		e.Caveats = append(e.Caveats, fmt.Sprintf("%s does not declare config_commands: whether a command typed in "+
-			"configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command "+
-			"the device may apply it whatever this answer says", d.Platform))
+		e.Caveats = append(e.Caveats, fmt.Sprintf("%s does not declare config_commands: port49 has not tested whether this platform "+
+			"asks it about commands typed in configuration mode, so if this is one, the device may run it "+
+			"whatever this answer says", d.Platform))
 	}
 	// A pipe stage denial is about the pipe allowlist; the command's permits
 	// already match, so who would permit the command is not the question.
