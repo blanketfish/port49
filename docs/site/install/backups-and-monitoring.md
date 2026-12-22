@@ -172,7 +172,8 @@ and each region's session etcd. The paths differ by method, and the rest is the 
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
-| etcd data of every cluster | the hourly `port49-etcd-snapshot` timer, from an etcd host | each `etcd-N-data` volume | the `port49-etcd-snapshot` CronJob (`examples/backup-cronjob.yaml`) |
+| etcd data of every cluster | the hourly `port49-etcd-snapshot` timer, from an etcd host | the snapshot of step 1, never a copy of an `etcd-N-data` volume | the `port49-etcd-snapshot` CronJob (`examples/backup-cronjob.yaml`) |
+| The sealing key, `encryption.key`, kept offline | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | `encryption.key` in the Secret `port49-encryption`, and the copy you made at the start |
 | [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir) of **every** broker | `/var/lib/port49-broker` | the `broker-state` volume | one PVC per broker replica, `state/` inside it |
 | port49d's accounting spool and `<accounting.spool_path>.restore.json` | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
 | port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir) (optional) | `/var/lib/port49-inventory` | the `inventory-state` volume | the claim `data-<release>-inventory-0` |
@@ -180,6 +181,9 @@ and each region's session etcd. The paths differ by method, and the rest is the 
 | Memory store only: the directory holding [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) | the directory of `broker.revocations_file` | same | same |
 | The enrollment store of a `directory_password` verifier | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run [`port49-broker export-enrollments --out FILE`](../reference/commands.md#port49-broker-export-enrollments) from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
 
+
+!!! warning "Keep the sealing key offline, never beside the snapshots"
+    Without the sealing key, nobody can open the second factors people enrolled or the other sealed records in etcd, backups included. Whoever reads a snapshot and the key together can open the records. Keep the key's copy where you keep other offline secrets.
 
 ??? info "Why each is on the list"
 

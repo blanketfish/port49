@@ -90,6 +90,8 @@ port49d key device core_v1 --dir ~/port49-secrets --device-owner "$(id -un)" --d
 port49d key sealing --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
 ```
 
+Keep a copy of `~/port49-secrets/encryption.key` offline now, for example on a USB stick in a safe, before you go on. If every copy is lost, the second factors people enrolled and every other record port49 stores in etcd, backups included, can't be opened again. Never keep the copy beside the etcd snapshots: whoever reads both can open the records.
+
 Put the certificates and their keys into `~/port49-secrets` too, under the names below. Then make the six Secrets. Each has one
 job:
 

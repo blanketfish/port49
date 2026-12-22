@@ -124,13 +124,16 @@ never replaced.
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
-      key sealing --dir /s --daemon-user 0 --broker-user 0
+      key sealing --dir /s --daemon-user "$(id -u)" --broker-user "$(id -u)"
 
     docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
-      key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
+      key device tacacs_v1 --dir /k --device-owner "$(id -u)" --device-group "$(id -g)"
     ```
 
-3. Read the key that you type into each device. Every device in the group gets the same one.
+    Both files are yours, so you can read them. `setup` gives them to the right owner inside the volumes. Ignore the lines these commands print about copying to another host and about `/k/tacacs_v1`: the path in the policy is `/run/port49/keys/tacacs_v1`.
+
+3. Keep a copy of `local/secrets/encryption.key` offline now, for example on a USB stick in a safe, before you go on. If every copy is lost, the second factors people enrolled and every other record port49 stores in etcd, backups included, can't be opened again. Never keep the copy beside the etcd snapshots: whoever reads both can open the records.
+4. Read the key that you type into each device. Every device in the group gets the same one.
 
     !!! warning "The key shows on your screen"
         Do this where nobody can see the screen, and clear the terminal afterwards.
