@@ -76,7 +76,29 @@ func TestEveryHTTPServerWrapsItsHandler(t *testing.T) {
 				if !wrapped {
 					t.Errorf("%s: an http.Server whose Handler is not panicsafe.Wrap(...)", where)
 				}
+			case *ast.AssignStmt:
+				// A Handler set after the literal could swap the wrapper out.
+				for _, l := range n.Lhs {
+					if sel, ok := l.(*ast.SelectorExpr); ok && sel.Sel.Name == "Handler" {
+						t.Errorf("%s: a Handler assigned after the server is built; put panicsafe.Wrap(...) in the literal", where)
+					}
+				}
+			case *ast.ValueSpec:
+				// var s http.Server has no literal to check. A *http.Server
+				// variable only holds one that a wrapped literal built.
+				if sel, ok := n.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Server" {
+					if id, ok := sel.X.(*ast.Ident); ok && id.Name == "http" {
+						t.Errorf("%s: an http.Server declared without a literal", where)
+					}
+				}
 			case *ast.CallExpr:
+				if id, ok := n.Fun.(*ast.Ident); ok && id.Name == "new" && len(n.Args) == 1 {
+					if sel, ok := n.Args[0].(*ast.SelectorExpr); ok && sel.Sel.Name == "Server" {
+						if x, ok := sel.X.(*ast.Ident); ok && x.Name == "http" {
+							t.Errorf("%s: new(http.Server) has no literal to check", where)
+						}
+					}
+				}
 				sel, ok := n.Fun.(*ast.SelectorExpr)
 				if !ok {
 					return true
