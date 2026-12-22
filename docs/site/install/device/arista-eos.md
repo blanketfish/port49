@@ -29,7 +29,7 @@ Load one file from `deploy/device-aaa/`:
 - [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) uses TACACS+ on port 49.
 - [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server.
 
 What the file does, in the order it does it:
 

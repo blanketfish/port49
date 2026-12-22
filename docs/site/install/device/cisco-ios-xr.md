@@ -26,7 +26,7 @@ Load one file from `deploy/device-aaa/`:
 - [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) uses TACACS+ on port 49.
 - [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. The group's `vrf` line is for a named management VRF only. If you manage in the default VRF, leave it out.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server. The group's `vrf` line is for a named management VRF only. If you manage in the default VRF, leave it out.
 
 What the file does, in the order it does it:
 

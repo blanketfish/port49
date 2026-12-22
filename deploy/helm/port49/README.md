@@ -200,7 +200,7 @@ side is on the page for that choice.
 - **Client certificates only.** Add nothing. The chart trusts `ca.crt` from the Secret `port49-broker-tls` (step 3). See
   [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 - **OIDC only.** Add the values below to `values.yaml`. They replace the chart's `humans:` list, which drops its `x509` entry,
-  so leave `ca.crt` out of the Secret `port49-broker-tls` in step 3. `issuance: {}` turns on certificate issuance. Use your provider's issuer, client and domains
+  so leave `ca.crt` out of the Secret `port49-broker-tls` in step 3. `issuance: {}` turns on certificate issuance. Use your provider's issuer and domains, and a client name you will register there
   ([`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer),
   [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id),
   [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim),

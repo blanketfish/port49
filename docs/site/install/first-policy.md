@@ -40,7 +40,7 @@ their names instead. With only one device, leave the second out everywhere.
 
 ## 2. Edit the policy
 
-Open the policy your install put in place, and keep three things in it: `platform_set: 1.4.0`, your `key_groups:` and your
+Copy the policy your install put in place into your policy repository: `/etc/port49/policy.yaml` from a port49d server with systemd, `config/policy.yaml` with containers, or the `policy.yaml` you gave Helm. Keep three things in it: `platform_set: 1.4.0`, your `key_groups:` and your
 `keys:`. They tie your devices to their shared key, and the key file path depends on how you installed. Replace everything
 else with the blocks below. Change `leaf1` and `router1` to your devices, `alice@example.com` to your own sign-in name and
 `bob@example.com` to a colleague's.

@@ -49,8 +49,8 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
    [key rotation](../../operate/keys/issuing-ca.md#the-issuing-ca) covers copying it to other brokers. If the CA was lost,
    restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
 
-4. Restart the broker, then sign in from a test account. You need `port49` installed and configured with this broker
-   ([Set up your own client](../your-client.md)). On your workstation, run:
+4. Restart the broker. Then sign in from a test account, with `port49` installed and configured for this broker
+   ([Set up your own client](../your-client.md), the next Install step, does both). On your workstation, run:
 
     Command reference: [`port49 login`](../../reference/commands.md#port49-login).
 

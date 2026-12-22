@@ -26,12 +26,12 @@ Load one file from `deploy/device-aaa/` with `load set terminal`:
 - [`juniper_junos.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set) uses TACACS+ on port 49.
 - [`juniper_junos-tls.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is. `source-address` must be an address the device holds on that routing instance.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server. `source-address` must be an address the device holds on that routing instance.
 
 What the file does, in the order it does it:
 
 - **Who may log in:** `authentication-order tacplus` alone. Don't list `password` after it: a login that port49 denies would fall through to the local password.
-- **Where port49 is:** two servers, each with a routing instance and a source address. Over TLS they also carry the port and the certificate lines.
+- **Where port49 is:** one or two servers, each with a routing instance and a source address. Over TLS they also carry the port and the certificate lines.
 - **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
 - **The break-glass account** has `class super-user`. You set its password by hand.
 

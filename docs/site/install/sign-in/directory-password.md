@@ -65,8 +65,8 @@ code from an authenticator app, and the broker issues the same short-lived certi
     `enrollment_store_lost`. Check by reading `port49_directory_enrollment_store_ok` on the broker's metrics port. Look
     for 1, which means the store opened.
 
-4. Open an enrollment window ([below](#enrolling-the-authenticator)), then sign in from a test account. On a
-   workstation, run:
+4. Open an enrollment window ([below](#enrolling-the-authenticator)), then sign in from a test account, once `port49` is installed
+   ([Set up your own client](../your-client.md) is the next Install step). On a workstation, run:
 
     Command reference: [`port49 login`](../../reference/commands.md#port49-login).
 

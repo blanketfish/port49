@@ -189,7 +189,7 @@ for that choice.
   `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP
   responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 - **OIDC only.** Replace the `humans:` list with the one below, and add `issuance: {}`. Then delete the `x509` line, and delete the
-  `certificate_status` line, which only certificates use. You don't need `broker-ca.pem` in step 3, and `setup` copies it only if it is there. Keep the `per_login_mfa:` lines. Use your provider's issuer, client and domains
+  `certificate_status` line, which only certificates use. You don't need `broker-ca.pem` in step 3, and `setup` copies it only if it is there. Keep the `per_login_mfa:` lines. Use your provider's issuer and domains, and a client name you will register there
   ([`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer),
   [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id),
   [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim),

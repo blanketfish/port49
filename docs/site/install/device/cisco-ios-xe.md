@@ -26,7 +26,7 @@ Load one file from `deploy/device-aaa/`:
 - [`cisco_iosxe.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe.cfg) uses TACACS+ on port 49. Over plain TCP the shared secret only obscures the traffic.
 - [`cisco_iosxe-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is.
+Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server.
 
 What the file does, in the order it does it:
 

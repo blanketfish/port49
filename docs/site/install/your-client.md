@@ -17,7 +17,7 @@ version.
 ## 2. Get the broker's CA
 
 The client checks the broker's certificate against a CA file that you give it. It is the CA that issued the broker's TLS certificate
-([the certificates](index.md#the-certificates)). It is not the CA of your people's client certificates. The file is public.
+([the certificates](index.md#the-certificates)). It is not the CA of your people's client certificates. The file is public. If a public CA issued the broker's certificate, take that CA's certificate, or your system's bundle.
 
 1. Copy that CA certificate to your computer, to `~/.port49/broker-ca.pem`.
 2. Make sure nobody else can write the file or the folder. The client refuses a file that others can write.

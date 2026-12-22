@@ -1,7 +1,8 @@
 # Reference AAA configurations
 
 <!-- --8<-- [start:reference] -->
-One file per platform and transport. Replace each placeholder, create the break-glass
+One file per platform and transport. The files are in the repository, not in the packages: take them
+from the tag of the release you installed. Replace each placeholder, create the break-glass
 account by hand (with a password only you know: no file here holds one), and paste.
 
 | Platform | TCP (RFC 8907) | TLS (RFC 9887) |

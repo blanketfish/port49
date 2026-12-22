@@ -60,7 +60,7 @@ This page sets up sign-in with a client certificate. At the end the broker trust
     - [`refresh_interval`](../../reference/config/port49d.md#broker-certificate_status-refresh_interval): how often to fetch the lists
     - [`on_unavailable`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable): `refuse` or `allow` when no status is known
 
-3. Restart the broker, then sign in with a test certificate. On a workstation, run:
+3. Restart the broker. Then sign in with a test certificate, once `port49` is installed ([Set up your own client](../your-client.md) is the next Install step). On a workstation, run:
 
     Command reference: [`port49 login`](../../reference/commands.md#port49-login).
 
