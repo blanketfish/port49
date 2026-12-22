@@ -133,6 +133,16 @@ list and the position.
 | <a id="subjects-enable"></a>`subjects.[].enable` | string | What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`. |
 | <a id="subjects-token_ttl"></a>`subjects.[].token_ttl` | duration | How long a device token lives, `30s` to `900s`. Required on a subject a grant names. |
 | <a id="subjects-api"></a>`subjects.[].api` | list of string | The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync`, `keys_show` and `replay`. |
+| <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` | Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `lift_revocations`. |
+| <a id="subjects-api-explain_others"></a>`explain_others` | right in `api` | Lets the subject ask the broker `port49 explain --principal` about another person. Without it, a subject can only ask about themself. It needs no press of the security key. |
+| <a id="subjects-api-lift_revocations"></a>`lift_revocations` | right in `api` | Lets the subject undo a revocation with `port49 revoke --lift`, and list revocations with `--list`. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back. |
+| <a id="subjects-api-forget_principals"></a>`forget_principals` | right in `api` | Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key. |
+| <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` | Lets the subject run `port49 directory reset-second-factor`, so that someone who lost their authenticator can set up a new one. Needs a press of the person's security key. |
+| <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` | Lets the subject run `port49 directory unlock`, which clears someone's failed password sign-ins so they can try again. Needs a press of the person's security key. |
+| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` | Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key. |
+| <a id="subjects-api-sync"></a>`sync` | right in `api` | Reserved. port49 accepts the word and it grants nothing yet. It does not control `port49 inventory sync`: the inventory service's `syncers` setting does. |
+| <a id="subjects-api-keys_show"></a>`keys_show` | right in `api` | Reserved. port49 accepts the word and it grants nothing yet. `port49 keys show` reads your files and needs no right. |
+| <a id="subjects-api-replay"></a>`replay` | right in `api` | Reserved. port49 accepts the word and it grants nothing yet. `port49 policy replay` reads a log file and needs no right. |
 
 ## `grants`
 

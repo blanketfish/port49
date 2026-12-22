@@ -3,6 +3,7 @@ package docgen
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -113,7 +114,9 @@ func TestTheLinkIndex(t *testing.T) {
 		t.Errorf("the key's link is %q", got)
 	}
 	for k := range idx.Keys {
-		if !strings.ContainsAny(k, "._") {
+		// An extra is named on purpose: module-path is no everyday word.
+		linkedOnPurpose := slices.ContainsFunc(Extras(), func(e Extra) bool { return e.label() == k && !e.NoLink })
+		if !strings.ContainsAny(k, "._") && !linkedOnPurpose {
 			t.Errorf("%q is linked, and is a bare word", k)
 		}
 	}

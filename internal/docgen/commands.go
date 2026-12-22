@@ -871,6 +871,14 @@ func LinksJSON(cs []Command) (string, error) {
 			keys[k] = anchor[k]
 		}
 	}
+	// A block, a right or part of a value that a page documents is linked when a code span says its label.
+	for _, s := range Schemas() {
+		for _, e := range Extras() {
+			if e.Page == s.Page && !e.NoLink {
+				keys[e.label()] = rel(e.Page) + "#" + KeyAnchor(e.Path)
+			}
+		}
+	}
 	cmds := map[string]string{}
 	for _, c := range cs {
 		if strings.Contains(c.Name, " ") {

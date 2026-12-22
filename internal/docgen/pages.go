@@ -79,7 +79,10 @@ func LoadDescriptions(root string, s Schema) (map[string]string, error) {
 // description desc holds. It fails, naming them all, if a key has no description, a description has no
 // key, or an entry is still a DRAFT.
 func ConfigPage(s Schema, desc map[string]string) (string, error) {
-	keys := Keys(s.Root)
+	if err := checkExtras(Schemas()); err != nil {
+		return "", err
+	}
+	keys := Entries(s)
 	var problems []string
 	have := map[string]bool{descDescription: true, descIntro: true}
 	for _, k := range keys {
@@ -133,7 +136,11 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 	for _, g := range order {
 		fmt.Fprintf(&b, "\n## %s\n\n| Key | Type | Description |\n|---|---|---|\n", g)
 		for _, k := range groups[g] {
-			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", KeyAnchor(k.Path), k.Path, k.Type, cell(desc[k.Path]))
+			label := k.Path
+			if e, ok := extraFor(s.Page, k.Path); ok {
+				label = e.label()
+			}
+			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", KeyAnchor(k.Path), label, k.Type, cell(desc[k.Path]))
 		}
 	}
 	return b.String(), nil
@@ -254,6 +261,9 @@ func Pages(root string) (map[string]string, error) {
 		return nil, err
 	}
 	out[commandsPage] = CommandsPage(cs)
+	if out[helmChartPage], err = helmChart(root); err != nil {
+		return nil, err
+	}
 	if out[LinksPath], err = LinksJSON(cs); err != nil {
 		return nil, err
 	}
