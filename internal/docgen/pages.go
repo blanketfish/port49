@@ -79,7 +79,10 @@ func LoadDescriptions(root string, s Schema) (map[string]string, error) {
 // description desc holds. It fails, naming them all, if a key has no description, a description has no
 // key, or an entry is still a DRAFT.
 func ConfigPage(s Schema, desc map[string]string) (string, error) {
-	keys := Keys(s.Root)
+	if err := checkExtras(Schemas()); err != nil {
+		return "", err
+	}
+	keys := Entries(s)
 	var problems []string
 	have := map[string]bool{descDescription: true, descIntro: true}
 	for _, k := range keys {
@@ -116,7 +119,7 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n", jsonString(s.Title),
-		jsonString(oneLine(desc[descDescription])), Header, s.Title, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, s.Title, proseBlocks(strings.TrimSpace(desc[descIntro])))
 
 	var order []string
 	groups := map[string][]Key{}
@@ -133,17 +136,23 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 	for _, g := range order {
 		fmt.Fprintf(&b, "\n## %s\n\n| Key | Type | Description |\n|---|---|---|\n", g)
 		for _, k := range groups[g] {
-			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", KeyAnchor(k.Path), k.Path, k.Type, cell(desc[k.Path]))
+			label := k.Path
+			if e, ok := extraFor(s.Page, k.Path); ok {
+				label = e.label()
+			}
+			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", KeyAnchor(k.Path), label, k.Type, cell(desc[k.Path]))
 		}
 	}
 	return b.String(), nil
 }
 
 // KeyAnchor is the id of a key's row on its reference page: the dotted path with its dots as hyphens and
-// the list-item marker left out ("broker.identity.humans.[].type" is "broker-identity-humans-type"). The
+// the list-item marker left out ("broker.identity.humans.[].type" is "broker-identity-humans-type") and a map key
+// written "name" ("keys.<name>.current.version" is "keys-name-current-version", so Markdown can link it). The
 // id is the same on every build, so a link to it keeps working.
 func KeyAnchor(path string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(path, ".[]", ""), ".", "-")
+	path = strings.ReplaceAll(strings.ReplaceAll(path, ".[]", ""), ".<name>", ".name")
+	return strings.ReplaceAll(path, ".", "-")
 }
 
 // BrokerSection is the part of port49d's page about port49-broker.yaml, which has port49d.yaml's schema
@@ -252,8 +261,17 @@ func Pages(root string) (map[string]string, error) {
 		return nil, err
 	}
 	out[commandsPage] = CommandsPage(cs)
+	if out[helmChartPage], err = helmChart(root); err != nil {
+		return nil, err
+	}
 	if out[LinksPath], err = LinksJSON(cs); err != nil {
 		return nil, err
+	}
+	// A paragraph over sixty words is cut after a sentence on every page of the reference but the lab register.
+	for path, text := range out {
+		if strings.HasPrefix(path, "docs/site/reference/") && path != LabRegisterPage {
+			out[path] = proseBlocks(text)
+		}
 	}
 	return out, nil
 }
@@ -266,4 +284,4 @@ func jsonString(s string) string {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // cell is s as one table cell: one line, with the pipe escaped.
-func cell(s string) string { return strings.ReplaceAll(oneLine(s), "|", `\|`) }
+func cell(s string) string { return cellText(s) }

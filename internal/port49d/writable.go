@@ -28,8 +28,8 @@ const (
 	writeOpenAfter = 5
 )
 
-// storesPage is the operator's page on the stores.
-const storesPage = "https://blanketfish.github.io/port49/latest/operate/stores/"
+// etcdPage is the operator's page on a store that is down, full or damaged.
+const etcdPage = "https://blanketfish.github.io/port49/latest/fix/etcd/"
 
 // writeCause is why etcd does not take port49d's writes while it answers reads.
 type writeCause string
@@ -79,9 +79,9 @@ func (c writeCause) what(timeout time.Duration) string {
 func (c writeCause) steps() string {
 	switch c {
 	case causeFull:
-		return "Make room, then disarm: " + storesPage + "#etcd-make-room."
+		return "Make room, then disarm: " + etcdPage + "#etcd-make-room."
 	case causeCorrupt:
-		return "Compacting does not help: see " + storesPage + "#etcd-corrupt"
+		return "Compacting does not help: see " + etcdPage + "#etcd-corrupt"
 	case causeRole:
 		return "Give its role the grants 'port49d store-roles' prints."
 	}

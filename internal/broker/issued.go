@@ -18,7 +18,7 @@ import (
 // personBearerText answers a person's ID token anywhere but POST
 // /v1/certificate and POST /v1/mfa (decision 56 ruling 4).
 const personBearerText = "a person's ID token is never a caller's credential: it is exchanged for a certificate at " +
-	"POST /v1/certificate (`port49 login`), or given as an idp_mfa proof at POST /v1/mfa (decision 56 ruling 4)"
+	"POST /v1/certificate (`port49 login`), or given as an idp_mfa proof at POST /v1/mfa"
 
 // issuedCaller is CertCallerOf for a chain ending at the broker's own
 // issuing CA (plan 9b; spec §13 decision 43 ruling 10): the certificate's

@@ -1237,8 +1237,10 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 		if err := d.CheckIdentityAt(cctx, false, ref.scope); err != nil {
 			if errors.Is(err, etcdstore.ErrNotSeparated) {
 				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
-					"(auth disabled, or that user holds the broker's or root's role); run 'port49d store-roles --config …' "+
-					"and apply its output as etcd's root",
+					"(auth disabled, or that user holds the broker's or root's role). Run 'port49d store-roles --config …' "+
+					"and apply its output as etcd's root. Then turn etcd's authentication on, once, as etcd's root: "+
+					"'etcdctl user add root --no-password && etcdctl user grant-role root root && etcdctl auth enable'. "+
+					"'etcdctl auth status' says whether it is on",
 					at, platform.Name(leaves["daemon"].Subject.CommonName), err)
 			}
 			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, platform.Name(leaves["daemon"].Subject.CommonName), err)
@@ -1263,7 +1265,7 @@ func brokerRolesError(at, cn string, err error) error {
 	switch {
 	case errors.Is(err, etcdstore.ErrNoSpace):
 		return fmt.Errorf("%s.broker: its identity (CN=%s): %w; etcd's space quota is exceeded (alarm NOSPACE): "+
-			"compact and defragment etcd, then disarm the alarm (steps: %s#etcd-make-room)", at, cn, err, storesPage)
+			"compact and defragment etcd, then disarm the alarm (steps: %s#etcd-make-room)", at, cn, err, etcdPage)
 	case errors.Is(err, etcdstore.ErrRefused), errors.Is(err, etcdstore.ErrNotSeparated):
 		return fmt.Errorf("%s.broker: its identity (CN=%s): %w; give the broker an etcd user of its own and "+
 			"apply 'port49d store-roles' output", at, cn, err)

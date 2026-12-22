@@ -250,7 +250,7 @@ func TestTheEtcdAndBackupExamples(t *testing.T) {
 // crash-loops port49d on a missing file. The key rotation page says so and names the failure each way
 // to deploy shows it.
 func TestTheKeyRotationPageStatesTheKeyOrder(t *testing.T) {
-	const rel = "docs/site/admin/key-rotation.md"
+	const rel = "docs/site/operate/keys/device-key.md"
 	doc := strings.Join(strings.Fields(read(t, rel)), " ")
 	for _, want := range []string{
 		"Put the key file in place first, then add the policy line",

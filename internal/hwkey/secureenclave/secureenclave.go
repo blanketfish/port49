@@ -31,7 +31,7 @@ const maxLabel = 255
 
 // ExperimentalWords is the line the first open or generate in a process
 // prints (ruling 6).
-const ExperimentalWords = "the Secure Enclave backend is experimental and untested (L63); report results at the " +
+const ExperimentalWords = "the Secure Enclave backend is experimental and untested; report results at the " +
 	"port49 issue tracker"
 
 // Warnings is where ExperimentalWords goes: the process's stderr.

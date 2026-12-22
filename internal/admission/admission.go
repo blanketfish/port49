@@ -21,7 +21,7 @@ import (
 // be able to express both).
 const (
 	TransportTCP = "tcp" // RFC 8907, obfuscated under a shared key; the default
-	TransportTLS = "tls" // RFC 9887, mutual TLS; no shared key (spec §13 decision 50)
+	TransportTLS = "tls" // RFC 9887, mutual TLS; no shared key
 
 	// The two a NetBox or Nautobot source gives a device it cannot place, each
 	// refused as any other word is (spec §10, "A synced device's transport").
@@ -383,7 +383,7 @@ func TLSNameClashes(devices []Device) map[string]string {
 		}
 		for _, n := range names {
 			out[n] = fmt.Sprintf("is one of tls devices %q whose names are equal under ASCII case folding, so a "+
-				"certificate could not tell them apart and all are refused (decision 50 ruling 6)", names)
+				"certificate could not tell them apart and all are refused", names)
 		}
 	}
 	return out

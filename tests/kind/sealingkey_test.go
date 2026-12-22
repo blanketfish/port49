@@ -16,7 +16,7 @@ import (
 // Cell 11: a new sealing key, with the commands of the Helm tab on the page "Key rotation". It is the last cell: it leaves the
 // release on e2, and the old file is out of the Secret, so a cell that installs with the stack's values (c1) after it breaks.
 func (s *smoke) cellSealingKey(t *testing.T) {
-	tab := s.newPageCommands(t, helmTab(readFile(t, filepath.Join(s.root, "docs", "site", "admin", "key-rotation.md")), sealingKeyHeading))
+	tab := s.newPageCommands(t, helmTab(readFile(t, filepath.Join(s.root, "docs", "site", "operate", "keys", "encryption-key.md")), sealingKeyHeading))
 	login := func(when string) shapetest.Device {
 		t.Helper()
 		dev := s.device("t-port49d-0")

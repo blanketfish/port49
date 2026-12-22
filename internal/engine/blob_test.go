@@ -115,7 +115,7 @@ func TestDecodeRefusesWhatItCannotDecideWith(t *testing.T) {
 	}
 	const head = `{"version":2,"bundle":"b","platform":"arista_eos","normalize":{"pipe_token":"|","pipe_authorized":false,"strip_cr":true,"expands_abbreviations":false},"privilege":"","attributes":[],`
 	for name, tt := range map[string]struct{ body, want string }{
-		"plan 3's slice blob": {`{"platform":"arista_eos","privilege":15,"attributes":[],"permit":["**"],"deny":[]}`, "plan 3's"},
+		"plan 3's slice blob": {`{"platform":"arista_eos","privilege":15,"attributes":[],"permit":["**"],"deny":[]}`, "older format"},
 		"a newer version":     {strings.Replace(head, `"version":2`, `"version":3`, 1) + `"rules":[],"pipe":[],"classes":{}}`, "format version 3"},
 		"an unknown field":    {head + `"rules":[],"pipe":[],"classes":{},"extra":1}`, `unknown field "extra"`},
 		"trailing bytes":      {head + `"rules":[],"pipe":[],"classes":{}} {}`, "bytes after the blob"},

@@ -24,7 +24,7 @@ port49 won't read a key or secret if any directory above it can be written by a 
 users, because they could replace the file. It skips this check for a directory above the one holding
 the file when that directory is on a read-only mount, since nothing there can change. The directory
 holding the file is never skipped, because a read-only bind of a host directory that others can write
-is still writable on the host (`internal/fence/fence_linux.go:129`, `:383`). See [the secret-file rule](../operate/secrets.md#the-secret-file-rule).
+is still writable on the host (`internal/fence/fence_linux.go:129`, `:383`). See [the secret-file rule](../how-it-works/secret-files.md#the-secret-file-rule).
 
 `ProtectSystem=strict` or `full`, or `ReadOnlyPaths=/etc`, would make `/etc` read-only inside the unit.
 A group-writable `/etc/port49` on the host would then pass the check, and port49 would read keys from a
@@ -75,7 +75,7 @@ Each deployment has a smoke test that CI runs.
 | Target | What it does |
 |---|---|
 | `make systemd-smoke` | Installs the package under systemd in a container and drives it. CI runs it from `.github/workflows/systemd.yml`. |
-| `make compose-smoke` | Brings the Compose stack up on a fresh PKI, logs a device in, recreates every container with its volumes kept, and checks that the session, a token [minted](../concepts/index.md#glossary) before the recreate and the broker's `broker.state_dir` survived. It also checks that port49d names all three etcd members at or above the version floor, that a device key version added by writing a file takes effect with no restart, that an admin revoke with no key press is refused, that the [break-glass](../concepts/index.md#glossary) revoke and lift work, and that no secret is in any container's environment. CI runs it on every pull request. |
+| `make compose-smoke` | Brings the Compose stack up on a fresh PKI, logs a device in, recreates every container with its volumes kept, and checks that the session, a token [minted](../start/words-we-use.md) before the recreate and the broker's `broker.state_dir` survived. It also checks that port49d names all three etcd members at or above the version floor, that a device key version added by writing a file takes effect with no restart, that an admin revoke with no key press is refused, that the [break-glass](../start/words-we-use.md) revoke and lift work, and that no secret is in any container's environment. CI runs it on every pull request. |
 | `make kind-smoke`, `make kind-smoke-red` | Run the chart on a kind cluster, whose nodes are privileged containers. CI runs them from `.github/workflows/kind.yml`. |
 
 `make kind-smoke` runs every cell of the kind smoke on one cluster, which takes about half an hour. CI

@@ -19,7 +19,7 @@ import (
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
-// tlsMount is where the docs' Containers tab of "Turn the listener on" (docs/site/operate/tls.md) mounts
+// tlsMount is where the docs' Containers tab of "Turn the listener on" (docs/site/install/tls.md) mounts
 // the TLS files in port49d's container.
 const tlsMount = "/run/port49/tls"
 
@@ -137,7 +137,7 @@ tls_listener:
 		t.Fatal(err)
 	}
 
-	// The device is a TLS device in the inventory, as "Migrating a device from tcp to tls" on the same page
+	// The device is a TLS device in the inventory, as "Move a device to TLS" says:
 	// says: port49d declines a `transport: tcp` device on the RFC 9887 listener before any handshake. Nothing
 	// in this case logs in over port 49.
 	inv := filepath.Join(s.config, "inventory.yaml")

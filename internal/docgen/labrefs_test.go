@@ -105,10 +105,10 @@ func TestAnIDOutsideTheRegisterIsRefused(t *testing.T) {
 
 func TestARegisterLinkIsRelativeToThePage(t *testing.T) {
 	for page, want := range map[string]string{
-		"index.md":                       "reference/lab-register.md",
-		"reference/alerts.md":            "lab-register.md",
-		"admin/devices/juniper-junos.md": "../../reference/lab-register.md",
-		"operate/tls.md":                 "../reference/lab-register.md",
+		"index.md":                        "reference/lab-register.md",
+		"reference/alerts.md":             "lab-register.md",
+		"install/device/juniper-junos.md": "../../reference/lab-register.md",
+		"install/tls.md":                  "../reference/lab-register.md",
 	} {
 		if got := RegisterLinkFrom(page); got != want {
 			t.Errorf("RegisterLinkFrom(%q) = %q, want %q", page, got, want)

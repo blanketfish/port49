@@ -645,19 +645,24 @@ func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 		t.Errorf("iosxeConsoleListsOff is not what the lab typed:\n%s", strings.Join(typed, "\n"))
 	}
 	// The device page gives the same lines, and sends nobody to the console while port49 works.
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	// The lines are on the details page, with the rest of what the lab measured about the console's own lists.
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "reference", "platforms", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, text, _ := strings.Cut(string(b), "**To turn them off again:**")
-	_, text, _ = strings.Cut(text, "```text\n")
+	_, text, _ = strings.Cut(text, "```text title=\"On the device\"\n")
 	text, _, ok := strings.Cut(text, "\n```")
 	if !ok || !slices.Equal(strings.Split(text, "\n"), iosxeConsoleListsOff) {
 		t.Errorf("the page's lines that turn the console lists off are\n%s", text)
 	}
-	steps, _, _ := strings.Cut(string(b), "### The console")
+	task, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "install", "device", "cisco-ios-xe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, _, _ := strings.Cut(string(task), "### The console")
 	for _, never := range []string{"Log in on the console with break-glass", "Break-glass on the console.", "but only on the console", "Keep a console path"} {
-		if strings.Contains(steps, never) || strings.Contains(string(b), "Keep a console path") {
+		if strings.Contains(steps, never) || strings.Contains(string(task), "Keep a console path") || strings.Contains(string(b), "Keep a console path") {
 			t.Errorf("the page still says %q", never)
 		}
 	}
@@ -681,19 +686,17 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 		}
 	}
 	for where, device := range map[string]string{
-		"deploy/device-aaa/README.md":             "the device",
-		"docs/site/admin/devices/cisco-ios-xe.md": "the router",
-		"docs/site/admin/devices/arista-eos.md":   "the switch",
+		"docs/site/install/device/cisco-ios-xe.md": "the router",
+		"docs/site/install/device/arista-eos.md":   "the switch",
 	} {
 		b, err := os.ReadFile(filepath.Join(repoRoot(), filepath.FromSlash(where)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, text, _ := strings.Cut(string(b), "## Paste the file\n")
-		text, _, _ = strings.Cut(text, "\n## ")
+		text := pasteSections(string(b))
 		text = flat(text)
 		pasteSteps(t, where, text, device)
-		for _, want := range []string{"NetBox or Nautobot, change it there", "inventory.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
+		for _, want := range []string{"NetBox or Nautobot, change it there", "remove-many.md#a-deliberate-large-removal", "1 minute over TCP, or 2 minutes over TLS",
 			"over plain TCP only", "type `enable`, then `configure`", "type `configure terminal`"} {
 			if page := strings.TrimSuffix(filepath.Base(where), ".md"); page == "arista-eos" && strings.Contains(want, "terminal") || page == "cisco-ios-xe" && strings.Contains(want, "enable") {
 				continue // the other platform's
@@ -703,6 +706,20 @@ func TestTheReferencesSayHowToPaste(t *testing.T) {
 			}
 		}
 	}
+}
+
+// pasteSections is the text that holds the paste steps and the way out of a paste that stopped. The device pages
+// have it under "Paste it, step by step" and "Locked out partway"; the README under "Paste the file".
+func pasteSections(page string) string {
+	if _, text, ok := strings.Cut(page, "## Paste it, step by step\n"); ok {
+		text, _, _ = strings.Cut(text, "\n## Check that it works")
+		_, locked, _ := strings.Cut(page, "\n## Locked out partway\n")
+		locked, _, _ = strings.Cut(locked, "\n## Turn it off again")
+		return text + "\n" + locked
+	}
+	_, text, _ := strings.Cut(page, "## Paste the file\n")
+	text, _, _ = strings.Cut(text, "\n## ")
+	return text
 }
 
 // pasteSteps checks the steps, in order. Stopping port49d takes port49 away from every other device too, so the text says it once,
@@ -767,12 +784,12 @@ var iosxeTakeOff = []string{
 
 func TestThePageTakesPort49OffARouterAsTheLabDid(t *testing.T) {
 	want := iosxeTakeOff
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "cisco-ios-xe.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "install", "device", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, text, _ := strings.Cut(string(b), "## Take port49 off the router\n")
-	_, text, _ = strings.Cut(text, "```text\n")
+	_, text, _ := strings.Cut(string(b), "## Turn it off again\n")
+	_, text, _ = strings.Cut(text, "```text title=\"On the device\"\n")
 	text, _, ok := strings.Cut(text, "\n    ```")
 	var got []string
 	for _, l := range strings.Split(text, "\n") {
@@ -799,12 +816,12 @@ func TestTheEOSBackOutUndoesTheFileFromTheEnd(t *testing.T) {
 			want = append([]string{"no " + c}, want...)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "admin", "devices", "arista-eos.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "install", "device", "arista-eos.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, text, _ := strings.Cut(string(b), "## Take port49 off the switch\n")
-	_, text, _ = strings.Cut(text, "```text\n")
+	_, text, _ := strings.Cut(string(b), "## Turn it off again\n")
+	_, text, _ = strings.Cut(text, "```text title=\"On the device\"\n")
 	text, _, _ = strings.Cut(text, "```")
 	var got []string
 	for _, l := range strings.Split(text, "\n") {

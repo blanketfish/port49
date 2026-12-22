@@ -778,7 +778,7 @@ func TestTheCircuitsLinesNameTheirProcess(t *testing.T) {
 		closes          bool
 		impact          string
 	}{
-		{"port49d", "daemon", time.Hour, true, "devices see store_unavailable, and break-glass is refused (L4)"},
+		{"port49d", "daemon", time.Hour, true, "devices see store_unavailable, and break-glass is refused"},
 		// The broker's pools serve the API: devices and break-glass are
 		// port49d's (Task 15a review M-4).
 		{"port49-broker", "broker", 0, false, "mints, refreshes and revocations through it fail"},

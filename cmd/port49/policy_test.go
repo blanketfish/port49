@@ -791,7 +791,7 @@ func TestPolicyDiffGatesARegexConstrainedWidening(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 1 ||
 		!strings.Contains(out.String(), `REGEX-CONSTRAINED: noc on leaf-01: permit "copy /^scp:/ *" (read_only) added; `+
-			`the commands it matches are not enumerated (spec §12), and no policy test exercises it`) ||
+			`the commands it matches are not enumerated, and no policy test exercises it`) ||
 		!strings.Contains(out.String(), "1 unacknowledged regex-constrained widenings") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -1921,7 +1921,7 @@ func TestPolicyTestReportsTheSet130Reply(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "capability shape, bits view view-configuration") ||
-		!strings.Contains(out.String(), "(deny_reach_bits; decision 48): monitor **") ||
+		!strings.Contains(out.String(), "(deny_reach_bits): monitor **") ||
 		strings.Contains(out.String(), "projection_deny_beneath_view_configuration") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -2141,7 +2141,7 @@ func TestDiffPrintsTheCeilingLine(t *testing.T) {
 	}
 	code, out = diff(capped("1h"), capped("never"))
 	if code != 0 || !strings.Contains(out, "session ceiling: noc on 1 devices: 1h0m0s -> never (lengthened: live sessions keep "+
-		"the shorter ceiling until they refresh, decision 33)") {
+		"the shorter ceiling until they refresh)") {
 		t.Fatalf("lengthened: code %d\n%s", code, out)
 	}
 	code, out = diff(capped("1h"), raw)

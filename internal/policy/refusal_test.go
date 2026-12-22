@@ -23,7 +23,7 @@ func TestARefusalQuotesNothingFromTheFile(t *testing.T) {
 			"Hunter2 ro\", expect: maybe}\n", "tests[0] (subject s, device leaf-01): expect is permit or deny"},
 		{"a test row's reason", base + "tests:\n  - {subject: s, device: leaf-01, command: show, expect: deny, " +
 			"reason: Hunter2}\n",
-			"tests[0] (subject s, device leaf-01): the reason is not in spec §5.7's vocabulary"},
+			"tests[0] (subject s, device leaf-01): the reason is not one of the reason codes port49 uses"},
 		{"a test row's priv_lvl", base + "tests:\n  - {subject: s, device: leaf-01, priv_lvl: Hunter2}\n",
 			"tests[0] (subject s, device leaf-01): priv_lvl is a number from 0 to 15, or none"},
 		{"a test row's enable", base + "tests:\n  - {subject: s, device: leaf-01, enable: Hunter2}\n",

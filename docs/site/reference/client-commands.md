@@ -1,9 +1,9 @@
 ---
-title: Client commands
+title: Client exit codes and JSON
 description: The JSON output and exit codes of the port49 client commands.
 ---
 
-# Client commands
+# Client exit codes and JSON
 
 A script should check a command's exit code, not its text. The words are for a person and may change.
 
@@ -62,23 +62,44 @@ A token near the end of the session's ceiling also prints a warning. It goes to 
 
 ## Exit codes
 
-| Command | Code | Meaning |
-|---|---|---|
-| `port49 login` | 0 | logged in, or an agent already running was refreshed |
-| `port49 login` | 1 | the agent did not start, or did not answer within 15 seconds (the end of `agent.log` is printed); another broker's or another certificate's agent holds the socket, or `--sign-in` was given while one runs; refreshing the running agent failed; the agent socket's directory is not private; the sign-in failed at the identity provider or the directory; the broker did not answer; the broker refused the certificate it issued; a hardware key is absent, blocked or refused its PIN |
-| `port49 login` | 2 | the command line or the config is refused: an unknown flag, flags that contradict each other, a config file that cannot be read or that others can write, a missing `--broker` or `--broker-ca`, or a key file that is readable by others |
-| `port49 ssh` | 0 | ssh ended with 0 |
-| `port49 ssh` | 1 | port49 refused before ssh ran: no OpenSSH, one older than 8.5, a mint that failed, no agent, a socket directory that is not private, an `ssh_config` that keeps no host keys under `accept-new`, or a config file refused while proving an `idp_mfa` device's sign-in. It is also ssh's own status when the remote command exits 1, so read the `port49 ssh:` line |
-| `port49 ssh` | 2 | a flag it does not accept, no device named, or a device name it does not accept |
-| `port49 ssh` | 255 | ssh's own failure (connection, host key, authentication), or port49 ended ssh: the asker could not be verified, the token was asked for after it expired, or the device asked for the password again |
+### port49 login
+
+- `0`: logged in, or an agent that was already running was refreshed.
+- `1`: not logged in. The cause is one of these:
+    - the agent did not start, or did not answer within 15 seconds (the end of `agent.log` is printed)
+    - another broker's or another certificate's agent holds the socket, or `--sign-in` was given while one runs
+    - refreshing the running agent failed
+    - the agent socket's directory is not private
+    - the sign-in failed at the identity provider or the directory
+    - the broker did not answer
+    - the broker refused the certificate it issued
+    - a hardware key is absent, blocked or refused its PIN
+- `2`: the command line or the config is refused. It may be an unknown flag, flags that contradict each other, a
+  config file that cannot be read or that others can write, a missing `--broker` or `--broker-ca`, or a key file
+  that is readable by others.
+
+### port49 ssh
+
+- `0`: ssh ended with 0.
+- `1`: port49 refused before ssh ran. The cause is one of these:
+    - no OpenSSH, or one older than 8.5
+    - a mint that failed, or no agent
+    - a socket directory that is not private
+    - an `ssh_config` that keeps no host keys under `accept-new`
+    - a config file refused while proving an `idp_mfa` device's sign-in
+
+    It is also ssh's own status when the remote command exits 1, so read the `port49 ssh:` line.
+- `2`: a flag it does not accept, no device named, or a device name it does not accept.
+- `255`: ssh's own failure (connection, host key, authentication), or port49 ended ssh. port49 ends it when the asker could not be verified, when the token was asked for after it expired, or when the device asked for the password again.
 
 `port49 token` and `port49 refresh` exit 0 when they worked, 1 when they did not, and 2 for a usage
 error. Under `--json`, `port49 token` writes its failure object before it exits 1.
 
 A config file that others can write is refused, but not at the same moment by every command. `port49 login`
-reads it first and exits 2. `port49 ssh` and `port49 token` read it only when a device asks for an
-`idp_mfa` sign-in, and there the refusal ends the mint with exit 1. A script that reads the cause from
-the exit code alone gets this case wrong.
+reads it first and exits 2.
+
+`port49 ssh` and `port49 token` read it only when a device asks for an `idp_mfa` sign-in, and there the
+refusal ends the mint with exit 1. A script that reads the cause from the exit code alone gets this case wrong.
 
 ## port49 hwkey
 
@@ -100,12 +121,12 @@ The attestation roots have their own messages, all exit 2, and each names the wa
 
 ## port49 revoke
 
-| Command | Code | Meaning |
-|---|---|---|
-| `port49 revoke` | 0 | done; `--list` printed |
-| `port49 revoke` | 1 | nothing was revoked, or it is unknown whether it ran. Refused or unreachable: no agent, the right missing, the touch refused or not given, a declined confirmation (`nothing was revoked`), an unreadable or refused `--cert` file, or a broker refusal that says nothing was done. Unknown whether it ran: the broker did not answer (`the broker did not answer ...`), it answered with no revocation named (`the broker's answer named no revocation; it may be in force`), it answered `503 revocation_unconfirmed` (`the broker could not confirm it: ...`), or a revoke got `503 store_unavailable` (`the broker says: ...`) |
-| `port49 revoke` | 2 | the flags are wrong: no target, two targets, or a flag that does not go with the form |
-| `port49 revoke` | 3 | the revocation is in force but incomplete, or not saved to the revocations file, or a lift step did not finish: run the same command again, which repeats every step |
+- `0`: done; `--list` printed.
+- `1`: nothing was revoked, or it is not known whether it ran.
+    - It was refused or unreachable when there is no agent, the right is missing, the touch was refused or not given, a confirmation was declined (`nothing was revoked`), the `--cert` file is unreadable or refused, or the broker refused and said nothing was done.
+    - It is not known whether it ran when the broker did not answer (`the broker did not answer ...`), when it answered with no revocation named (`the broker's answer named no revocation; it may be in force`), when it answered `503 revocation_unconfirmed` (`the broker could not confirm it: ...`), or when a revoke got `503 store_unavailable` (`the broker says: ...`).
+- `2`: the flags are wrong: no target, two targets, or a flag that does not go with the form.
+- `3`: the revocation is in force but incomplete, or not saved to the revocations file, or a lift step did not finish. Run the same command again, which repeats every step.
 
 Exit 1 is two different things, so read the line. A refusal that says nothing was done means nothing
 happened. `it may be in force` means it may have. For the first two unknown cases, run

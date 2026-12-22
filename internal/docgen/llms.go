@@ -111,10 +111,10 @@ func pageMeta(docs, path string) (title, description string, err error) {
 }
 
 // startHere is the first section of llms.txt, in this order.
-var startHere = []string{"agents/setup-runbook.md", "agents/quick-start.md"}
+var startHere = []string{"automate/ai-agents-setup.md", "automate/ai-agents.md"}
 
 // LLMsTxt is docs/site/llms.txt in the llmstxt.org shape: the site's name, a summary from index.md's
-// description, a "Start here" section for an agent, then one section per nav section, in nav order.
+// description, a "Read this first" section for an agent, then one section per nav section, in nav order.
 // docs is the docs directory (docs/site). A start-here page is listed again in its own nav section.
 func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 	siteURL, sections, err := parseNav(mkdocsYAML)
@@ -147,7 +147,7 @@ func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 		fmt.Fprintf(&b, "- [%s](%s): %s\n", label, pageURL(siteURL, path), desc)
 		return nil
 	}
-	b.WriteString("\n## Start here\n\n")
+	b.WriteString("\n## Read this first\n\n")
 	for _, p := range startHere {
 		if err := line("", p); err != nil {
 			return "", err

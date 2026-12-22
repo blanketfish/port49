@@ -829,17 +829,16 @@ func checkIssuanceExample(t *testing.T, r renderer) {
 		t.Error("examples/values-issuance.yaml dropped the x509 human anchor the chart renders")
 	}
 	readme := read(t, "deploy/helm/port49/README.md")
-	start := strings.Index(readme, ". The issuing CA")
+	start := strings.Index(readme, ". Make the issuing CA")
 	if start < 0 {
-		t.Fatal("the README has no step headed \"The issuing CA\"")
+		t.Fatal("the README has no step headed \"Make the issuing CA\"")
 	}
 	section := readme[start:]
 	if end := strings.Index(section[3:], "\n## "); end >= 0 {
 		section = section[:end+3]
 	}
-	ex, cp := strings.Index(section, "examples/values-issuance.yaml"), strings.Index(section, "copy-issuer.sh")
-	if ex < 0 || cp < 0 || ex > cp {
-		t.Error("the README's issuing CA section must name examples/values-issuance.yaml before it names copy-issuer.sh")
+	if !strings.Contains(section, "`issuance: {}` in step 4") {
+		t.Error("the README's issuing CA section must say that step 4 adds `issuance: {}`, which init-issuer needs")
 	}
 }
 
@@ -967,6 +966,8 @@ var checks = []struct {
 	{"TestEveryEtcdMemberIsListed", checkEtcdMembers},
 	{"TestTheMultiRegionExampleRenders", checkMultiRegion},
 	{"TestTheIssuanceExampleTurnsOnIssuance", checkIssuanceExample},
+	{"TestEachSignInChoiceOfTheGuideLoads", checkSignInChoices},
+	{"TestTheRolesStepRewritesEveryEtcdPath", checkRolesStepRewritesEveryEtcdPath},
 	{"TestPort49dKeepsServingWhileTheRouteIsWithdrawn", checkPreStop},
 	{"TestAnycastIsOptInAndAsMeasured", checkAnycast},
 	{"TestEncryptionRotationNeedsThePreviousKey", checkEncryptionRotation},

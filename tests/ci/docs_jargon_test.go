@@ -86,7 +86,7 @@ func TestShorthandCheckFixtures(t *testing.T) {
 		{"The circuit opens.", 1},
 		{"Watch `port49_store_circuit_open`.", 0},
 		{"To cut someone off, revoke them.", 0},
-		{"See [stores](stores.md#a-cut-region-at-3am).", 0},
+		{"See [stores](etcd.md#a-cut-region-at-3am).", 0},
 		{"```\nthe fence\n```", 0},
 		{"Password sign-in fails closed.", 1},
 		{"Suspend Argo CD auto-sync or self-heal.", 0},

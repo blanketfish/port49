@@ -92,80 +92,143 @@ validation:
 
 nav:
   - Home: index.md
-  - Concepts:
-      - concepts/index.md
-      - Tokens, receipts and contexts: concepts/tokens-receipts-contexts.md
-      - Identities: concepts/identities.md
-      - Revocation: concepts/revocation.md
-      - Trust domains: concepts/trust-domains.md
+  - Start here:
+      - How a login works: start/how-a-login-works.md
+      - Try it on one machine: start/try-it.md
+      - Words we use: start/words-we-use.md
   - Install:
-      - operate/deploy/index.md
-      - systemd:
-          - Install: operate/systemd/install.md
-          - Upgrade: operate/systemd/upgrade.md
-          - Troubleshoot: operate/systemd/troubleshoot.md
-      - Containers:
-          - Try it: operate/containers/trial.md
-          - Install: operate/containers/install.md
-          - Upgrade: operate/containers/upgrade.md
-          - Troubleshoot: operate/containers/troubleshoot.md
-      - Helm:
-          - Install: operate/helm/install.md
-          - Upgrade: operate/helm/upgrade.md
-          - Troubleshoot: operate/helm/troubleshoot.md
-          - Back up with Velero: operate/helm/velero.md
-      - "Optional: devices from NetBox or Nautobot": operate/first-sync.md
-      - "Optional: TACACS+ over TLS (RFC 9887)": operate/tls.md
+      - 1. Before you start: install/index.md
+      - 2. Install the servers:
+          - systemd: install/systemd.md
+          - Containers: install/containers.md
+          - Helm: install/helm.md
+      - 3. Choose how people sign in:
+          - OIDC: install/sign-in/oidc.md
+          - Client certificate: install/sign-in/client-certificates.md
+          - Directory password: install/sign-in/directory-password.md
+          - Connect the directory: install/sign-in/directory.md
+      - 4. Set up your own client: install/your-client.md
+      - 5. Tell port49 about your devices:
+          - install/devices/index.md
+          - From NetBox or Nautobot: install/devices/netbox-nautobot.md
+          - Choose what is read: install/devices/what-is-read.md
+          - Settings that need a custom field: install/devices/custom-fields.md
+          - Site, region and room: install/devices/site-region-room.md
+          - Virtual machines: install/devices/virtual-machines.md
+          - From a file: install/devices/file.md
+      - 6. Write your first policy: install/first-policy.md
+      - 7. Set up a device:
+          - install/device/index.md
+          - Arista EOS: install/device/arista-eos.md
+          - Cisco IOS XE: install/device/cisco-ios-xe.md
+          - Cisco NX-OS: install/device/cisco-nx-os.md
+          - Cisco IOS XR: install/device/cisco-ios-xr.md
+          - Juniper Junos: install/device/juniper-junos.md
+          - Nokia SR Linux: install/device/nokia-sr-linux.md
+          - Other platforms: install/device/other-platforms.md
+      - 8. Set up admin access: install/admin-access.md
+      - 9. Turn on backups and monitoring: install/backups-and-monitoring.md
+      - Optional:
+          - TACACS+ over TLS: install/tls.md
+          - Several regions: install/several-regions.md
+          - A second factor at each device login: install/second-factor-per-login.md
+          - Secrets in a secrets manager: install/secret-managers.md
+          - Back up with Velero: install/velero.md
+          - A trial without etcd: install/memory-store.md
+          - Scripts and services:
+              - install/workloads/index.md
+              - Oxidized and step-ca: install/workloads/oxidized.md
+              - Kubernetes service accounts: install/workloads/kubernetes.md
   - Operate:
-      - A lost or leaked inventory key: operate/inventory-keys.md
-      - Stores: operate/stores.md
-      - Secrets: operate/secrets.md
-      - Backup and restore: operate/backup-and-restore.md
-      - Monitoring: operate/monitoring.md
-      - Versions and upgrades: operate/versions.md
-      - Troubleshooting: operate/troubleshooting/index.md
-  - Sign in:
+      - Devices:
+          - Add, change or remove a device: operate/devices/change.md
+          - Allow a held change: operate/devices/held-changes.md
+          - Keys that change with the inventory: operate/devices/changed-keys.md
+          - Remove many devices: operate/devices/remove-many.md
+          - Protect your most important devices: operate/devices/protect.md
+          - Move a device to TLS: operate/devices/move-to-tls.md
+          - Move devices from NetBox or Nautobot to TLS: operate/devices/move-synced-to-tls.md
+          - The inventory service: operate/devices/inventory-service.md
+      - Policy:
+          - operate/policy/index.md
+          - Change the policy or the inventory file: operate/policy/change.md
+          - Rules and scopes: operate/policy/rules.md
+          - Roles and grants: operate/policy/roles-and-grants.md
+          - Test the policy: operate/policy/tests.md
+          - Review a policy change: operate/policy/review.md
+          - See why port49 decided something: operate/policy/explain.md
+          - An edit that changes many keys: operate/policy/key-changes.md
+          - Move to a newer platform set: operate/policy/platform-sets.md
+          - Move Junos devices to a newer set: operate/policy/platform-sets-junos.md
+          - A Junos reply over 255 bytes: operate/policy/junos-reply-size.md
+      - People:
+          - Revoke access and give it back: operate/people/revoke.md
+          - Reset a lost authenticator or hardware key: operate/people/reset-second-factor.md
+          - Someone's directory entry was re-created: operate/people/recreated-directory-entry.md
+      - Keys and certificates:
+          - Which key do I rotate?: operate/keys/index.md
+          - Rotate a device key: operate/keys/device-key.md
+          - Retire the old device key: operate/keys/device-key-retire.md
+          - Rotate the encryption key: operate/keys/encryption-key.md
+          - Before you remove the old encryption key: operate/keys/encryption-key-waits.md
+          - Rotate the issuing CA: operate/keys/issuing-ca.md
+          - Rotate the inventory signing key: operate/keys/inventory-signing-key.md
+          - "Replace etcd's CA": operate/keys/etcd-ca.md
+      - Servers:
+          - Check that everything is healthy: operate/servers/check-health.md
+          - Upgrade:
+              - Versions: operate/servers/upgrade/index.md
+              - systemd: operate/servers/upgrade/systemd.md
+              - Containers: operate/servers/upgrade/containers.md
+              - Helm: operate/servers/upgrade/helm.md
+          - Restore from a backup: operate/servers/restore.md
+          - Look after etcd: operate/servers/etcd.md
+  - Fix a problem:
+      - fix/index.md
+      - Nobody can log in: fix/nobody-can-log-in.md
+      - One person or one device cannot log in: fix/one-login-fails.md
+      - Get in with break-glass: fix/break-glass.md
+      - port49 won't start:
+          - systemd: fix/wont-start-systemd.md
+          - Containers: fix/wont-start-containers.md
+          - Helm: fix/wont-start-helm.md
+      - etcd is down, full or damaged: fix/etcd.md
+      - A login was refused store_unavailable: fix/store-unavailable.md
+      - An admin command is refused: fix/admin-command-refused.md
+      - A sync fails: fix/sync-fails.md
+      - Devices port49 leaves out: fix/devices-left-out.md
+      - A lost or leaked inventory key:
+          - fix/inventory-key.md
+          - Put the signing key back: fix/inventory-key-put-back.md
+          - Make a new signing key: fix/inventory-key-new-signing.md
+          - Give the inventory service a new name: fix/inventory-key-new-name.md
+      - TLS problems: fix/tls.md
+      - An alert fired: fix/alerts.md
+      - Log lines: fix/log-lines.md
+  - Sign in and connect:
       - use/index.md
       - Install the client: use/install-client.md
       - Log in: use/login.md
       - Connect to a device: use/connect.md
       - Hardware keys: use/hardware-keys.md
-  - Administer:
-      - admin/index.md
-      - Sign-in backends:
-          - OIDC: admin/sign-in/oidc.md
-          - Client certificates (x509): admin/sign-in/x509.md
-          - Directory password: admin/sign-in/directory-password.md
-          - The directory (LDAP): admin/directory.md
-      - Workloads:
-          - admin/workloads.md
-          - Oxidized and step-ca: admin/workloads-oxidized.md
-          - Kubernetes service accounts: admin/workloads-kubernetes.md
-      - Inventory: admin/inventory.md
-      - Policy:
-          - admin/policy.md
-          - Rules and scopes: admin/policy-rules.md
-          - Roles and grants: admin/roles-and-grants.md
-          - Tests: admin/policy-tests.md
-          - Reviewing a change: admin/policy-review.md
-          - Platform sets: admin/platform-sets.md
-      - Admin access: admin/admin-access.md
-      - Revoking access: admin/revocation.md
-      - Key rotation: admin/key-rotation.md
-      - Devices:
-          - admin/devices/index.md
-          - Arista EOS: admin/devices/arista-eos.md
-          - Cisco IOS XE: admin/devices/cisco-ios-xe.md
-          - Cisco NX-OS: admin/devices/cisco-nx-os.md
-          - Cisco IOS XR: admin/devices/cisco-ios-xr.md
-          - Juniper Junos: admin/devices/juniper-junos.md
-          - Nokia SR Linux: admin/devices/nokia-sr-linux.md
-          - Other platforms: admin/devices/other-platforms.md
-  - Automation:
-      - Python library: automation/python.md
-      - Ansible collection: automation/ansible.md
-      - AI agents quick start: agents/quick-start.md
-      - AI agents setup runbook: agents/setup-runbook.md
+  - Automate:
+      - Python library: automate/python.md
+      - "Python host keys: every case": automate/python-host-keys.md
+      - Ansible collection: automate/ansible.md
+      - "Ansible host keys: every case": automate/ansible-host-keys.md
+      - AI agents: automate/ai-agents.md
+      - Let an AI agent set port49 up: automate/ai-agents-setup.md
+  - How it works:
+      - how-it-works/index.md
+      - Identities: how-it-works/identities.md
+      - Tokens, receipts and contexts: how-it-works/tokens-receipts-contexts.md
+      - Trust domains: how-it-works/trust-domains.md
+      - Revocation: how-it-works/revocation.md
+      - How port49 uses the inventory: how-it-works/the-inventory.md
+      - What the stores do: how-it-works/stores.md
+      - What a restore does: how-it-works/restore.md
+      - How port49 reads secret files: how-it-works/secret-files.md
+      - What happens at the connection limit: how-it-works/connection-limit.md
   - Reference:
       - Requirements: reference/requirements.md
       - Commands:
@@ -177,8 +240,16 @@ nav:
           - Inventory file: reference/config/inventory.md
           - port49-inventory: reference/config/port49-inventory.md
           - Client configuration: reference/config/client.md
+      - Helm chart: reference/helm-chart.md
+      - How each platform behaves:
+          - Arista EOS: reference/platforms/arista-eos.md
+          - Cisco IOS XE: reference/platforms/cisco-ios-xe.md
+          - Cisco NX-OS: reference/platforms/cisco-nx-os.md
+          - Cisco IOS XR: reference/platforms/cisco-ios-xr.md
+          - Juniper Junos: reference/platforms/juniper-junos.md
+          - Nokia SR Linux: reference/platforms/nokia-sr-linux.md
       - Health checks: reference/health-checks.md
-      - Failure matrix: operate/troubleshooting/failure-matrix.md
+      - Failure matrix: reference/failure-matrix.md
       - Reason codes: reference/reason-codes.md
       - Decision log: reference/decision-log.md
       - Metrics: reference/metrics.md

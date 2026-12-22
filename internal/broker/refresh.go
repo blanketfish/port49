@@ -1294,11 +1294,11 @@ func (b *Broker) unreached(step refreshStep, rep *RefreshReport) {
 		// operator must hear for one that is.
 		log.Printf("broker: refresh: the context on %q (%s) was %s, but the inventory in force gives the device "+
 			"no platform, so whether it authorizes commands is not known: its live session may keep what it had "+
-			"at login until logout (spec §13 decision 21)", step.rec.Device.Name, which, step.outcome)
+			"at login until logout", step.rec.Device.Name, which, step.outcome)
 		return
 	}
 	log.Printf("broker: refresh: the context on %q (%s) was %s, but %s does not authorize commands: its live "+
-		"session keeps what it had at login until logout (spec §13 decision 21)", step.rec.Device.Name, which,
+		"session keeps what it had at login until logout", step.rec.Device.Name, which,
 		step.outcome, step.rec.Device.Platform)
 }
 

@@ -2,28 +2,33 @@ package ci
 
 // Task 19: policy, roles and grants, revocation. Each string is a fact the page owes the operator.
 func init() {
-	mustSay["admin/policy.md"] = append(mustSay["admin/policy.md"],
+	// A typing mistake in the break-glass password shows only in an emergency, so every platform page says to test it.
+	mustSay["install/device/index.md"] = append(mustSay["install/device/index.md"], "Test break-glass on each platform before you need it")
+	for _, p := range []string{"arista-eos", "cisco-ios-xe", "cisco-ios-xr", "cisco-nx-os", "juniper-junos", "nokia-sr-linux"} {
+		mustSay["install/device/"+p+".md"] = append(mustSay["install/device/"+p+".md"], "test that it gets you in when port49d is stopped, before you need it")
+	}
+	mustSay["operate/policy/index.md"] = append(mustSay["operate/policy/index.md"],
 		"on_missing: exclude", "acknowledge:",
 	)
-	mustSay["admin/policy-rules.md"] = append(mustSay["admin/policy-rules.md"],
+	mustSay["operate/policy/rules.md"] = append(mustSay["operate/policy/rules.md"],
 		"on_missing: exclude", "deny_scope_unlogged", "no match key",
 	)
-	mustSay["admin/policy-tests.md"] = append(mustSay["admin/policy-tests.md"],
+	mustSay["operate/policy/tests.md"] = append(mustSay["operate/policy/tests.md"],
 		"acknowledge:", "reason: no_permit_dominates_deny",
 	)
-	mustSay["admin/policy-review.md"] = append(mustSay["admin/policy-review.md"],
+	mustSay["operate/policy/review.md"] = append(mustSay["operate/policy/review.md"],
 		"acknowledge:", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",
 	)
-	mustSay["admin/platform-sets.md"] = append(mustSay["admin/platform-sets.md"],
+	mustSay["operate/policy/platform-sets.md"] = append(mustSay["operate/policy/platform-sets.md"],
 		"rpc_entry_denies", "view-configuration",
 	)
-	mustSay["admin/roles-and-grants.md"] = append(mustSay["admin/roles-and-grants.md"],
+	mustSay["install/second-factor-per-login.md"] = append(mustSay["install/second-factor-per-login.md"],
 		"per_login_mfa_weakened", "new or changed", "core_access", "Do not put the requirement on an `on_missing: exclude` scope",
 	)
-	mustSay["admin/revocation.md"] = append(mustSay["admin/revocation.md"],
+	mustSay["operate/people/revoke.md"] = append(mustSay["operate/people/revoke.md"],
 		"--cert-serial", "client-commands.md#port49-revoke",
 	)
-	mustSay["admin/sign-in/x509.md"] = append(mustSay["admin/sign-in/x509.md"],
+	mustSay["install/sign-in/client-certificates.md"] = append(mustSay["install/sign-in/client-certificates.md"],
 		"certificate_status_unavailable", "issuer_file", "disabled: true", "admitted with its revocation status unchecked",
 	)
 }

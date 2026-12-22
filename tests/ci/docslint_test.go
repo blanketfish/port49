@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -494,7 +495,7 @@ func sortedKeys(m map[string][]byte) []string {
 
 // A configuration example on a page is a fenced yaml block titled with the file it is for:
 //
-//	```yaml title="port49d.yaml"
+//	```yaml title="/etc/port49/port49d.yaml"
 //
 // The test below decodes each one with that file's own loader, so a page cannot show a key the
 // loader refuses.
@@ -514,8 +515,9 @@ func configExamples(text string) []configExample {
 	for i, line := range strings.Split(text, "\n") {
 		switch {
 		case cur == nil:
-			if m := exampleFence.FindStringSubmatch(line); m != nil {
-				cur, indent, body = &configExample{File: m[2], Line: i + 1}, m[1], nil
+			// A .yml title names a file that is not port49 configuration, such as an Ansible play.
+			if m := exampleFence.FindStringSubmatch(line); m != nil && !strings.HasSuffix(m[2], ".yml") {
+				cur, indent, body = &configExample{File: path.Base(m[2]), Line: i + 1}, m[1], nil
 			}
 		case strings.TrimSpace(line) == "```":
 			cur.Body = []byte(strings.Join(body, "\n") + "\n")
@@ -581,6 +583,10 @@ func TestTheConfigExamplesAreHeldToTheirFilesRole(t *testing.T) {
 	}
 }
 
+// notPort49Config are files an example may be titled with that are not one of port49's config files, so
+// there is no loader to decode them with: the Helm chart's values and Prometheus's own config.
+var notPort49Config = map[string]bool{"values.yaml": true, "prometheus.yml": true}
+
 func TestEveryConfigExampleDecodes(t *testing.T) {
 	pages, err := DocSources(repoRoot)
 	if err != nil {
@@ -588,6 +594,10 @@ func TestEveryConfigExampleDecodes(t *testing.T) {
 	}
 	for _, name := range sortedKeys(pages) {
 		for _, ex := range configExamples(string(pages[name])) {
+			// an include of a shipped file, which its own tests decode
+			if notPort49Config[ex.File] || strings.HasPrefix(string(ex.Body), "--8<--") {
+				continue
+			}
 			if err := decodeExample(ex); err != nil {
 				t.Errorf("%s:%d: the %s example does not decode: %v", name, ex.Line, ex.File, err)
 			}

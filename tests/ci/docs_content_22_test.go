@@ -11,14 +11,14 @@ import (
 // Task 22: the pages for AI agents. Each string is a fact the page owes the agent that reads it and acts
 // on it.
 func init() {
-	mustSay["agents/quick-start.md"] = append(mustSay["agents/quick-start.md"],
+	mustSay["automate/ai-agents.md"] = append(mustSay["automate/ai-agents.md"],
 		"per_login_mfa_required", "port49 ssh:", "per_login_mfa_unavailable", "applies_to_machines",
 		"no_grants_matched", "authorize_command", "no_log: true", "port49.Workload", "Never use `port49.Agent`",
-		"An agent runs neither it nor `port49 token`", "show running-config **", "\n      register: out\n", "[WARNING]",
+		"An agent runs neither it nor ", "show running-config **", "\n      register: out\n", "[WARNING]",
 		"!!! warning \"Unmeasured\"", "L21-arista_eos.md", "never eAPI",
 		"connect(\"leaf1\", workload=workload)", "never call `connect` without `workload=`",
 	)
-	mustSay["agents/setup-runbook.md"] = append(mustSay["agents/setup-runbook.md"],
+	mustSay["automate/ai-agents-setup.md"] = append(mustSay["automate/ai-agents-setup.md"],
 		"port49 policy test", "## Stop and ask a human", "merging a policy that grants access",
 	)
 }
@@ -55,13 +55,13 @@ func TestTheFencedBlockScannerFindsEachBlock(t *testing.T) {
 const runbookMaxBlockLines = 5
 
 func TestTheRunbookLinksAndDoesNotRestate(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(docsRoot, "agents", "setup-runbook.md"))
+	b, err := os.ReadFile(filepath.Join(docsRoot, "automate", "ai-agents-setup.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, blk := range fencedBlocks(string(b)) {
 		if len(blk) > runbookMaxBlockLines {
-			t.Errorf("setup-runbook.md holds a fenced block of %d lines (limit %d), starting %.50q: link the guide instead",
+			t.Errorf("ai-agents-setup.md holds a fenced block of %d lines (limit %d), starting %.50q: link the guide instead",
 				len(blk), runbookMaxBlockLines, blk[0])
 		}
 	}
@@ -87,9 +87,9 @@ func TestRunsTokenSeesTheQuotedForms(t *testing.T) {
 }
 
 func TestTheAgentPagesNeverRunPortTokenToStdout(t *testing.T) {
-	pages, err := filepath.Glob(filepath.Join(docsRoot, "agents", "*.md"))
-	if err != nil || len(pages) == 0 {
-		t.Fatalf("no page under docs/site/agents: %v", err)
+	pages, err := filepath.Glob(filepath.Join(docsRoot, "automate", "ai-agents*.md"))
+	if err != nil || len(pages) < 2 {
+		t.Fatalf("want both pages docs/site/automate/ai-agents*.md, found %d: %v", len(pages), err)
 	}
 	for _, p := range pages {
 		b, err := os.ReadFile(p)
@@ -167,7 +167,10 @@ func TestAProseSpanThatIsAMintIsFound(t *testing.T) {
 }
 
 func TestNoProseSpanOnTheAgentPagesRunsAMint(t *testing.T) {
-	pages, _ := filepath.Glob(filepath.Join(docsRoot, "agents", "*.md"))
+	pages, err := filepath.Glob(filepath.Join(docsRoot, "automate", "ai-agents*.md"))
+	if err != nil || len(pages) < 2 {
+		t.Fatalf("want both pages docs/site/automate/ai-agents*.md, found %d: %v", len(pages), err)
+	}
 	for _, p := range pages {
 		b, err := os.ReadFile(p)
 		if err != nil {

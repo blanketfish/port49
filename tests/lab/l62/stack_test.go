@@ -147,7 +147,7 @@ func stateDir(override, cache string) string {
 var stateFiles = []string{
 	"config/port49d.yaml", "config/port49-broker.yaml", "config/policy.yaml", "config/inventory.yaml",
 	"local/port49d.env", "local/port49-broker.env",
-	"local/broker/broker.pem", "local/broker/broker-key.pem", "local/broker/broker-ca.pem",
+	"local/broker/broker.pem", "local/broker/broker-key.pem", "local/broker/broker-ca.pem", "local/broker/client-ca.pem",
 	"local/etcd/ca.pem", "local/etcd/etcd-1.pem", "local/etcd/etcd-1-key.pem",
 	"local/etcd/port49-broker.pem", "local/etcd/port49-broker-key.pem",
 	"local/oidc/pki/keycloak.pem", "local/oidc/pki/keycloak-key.pem", "local/oidc/pki/broker-ca.pem",

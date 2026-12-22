@@ -174,7 +174,7 @@ func Decode(hash string, body []byte) (Blob, error) {
 	dec.DisallowUnknownFields()
 	var b Blob
 	if err := dec.Decode(&b); err != nil {
-		return Blob{}, fmt.Errorf("engine: blob %s: %w (a blob with no \"version\" is plan 3's, which this "+
+		return Blob{}, fmt.Errorf("engine: blob %s: %w (a blob with no \"version\" is in an older format this "+
 			"daemon does not read)", hash, err)
 	}
 	if _, err := dec.Token(); err != io.EOF {
@@ -258,7 +258,7 @@ func (b Blob) check() error {
 			return fmt.Errorf("engine: %w", err)
 		}
 		if names[AttributeName(a)] {
-			return fmt.Errorf("engine: attribute %s appears twice (spec §6)", AttributeName(a))
+			return fmt.Errorf("engine: attribute %s appears twice", AttributeName(a))
 		}
 		names[AttributeName(a)] = true
 	}

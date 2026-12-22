@@ -201,7 +201,7 @@ func TestTmpfilesMakesEtcdsDataDirectory(t *testing.T) {
 	if !regexp.MustCompile(`(?m)^d /var/lib/etcd 0700 etcd etcd -$`).MatchString(live) {
 		t.Errorf("tmpfiles-etcd.conf does not make /var/lib/etcd 0700 etcd:etcd:\n%s", live)
 	}
-	if !strings.Contains(shipped(t, "README.md"), "`tmpfiles-etcd.conf` makes `/var/lib/etcd` (0700)") {
+	if !strings.Contains(shipped(t, "README.md"), "This makes `/var/lib/etcd` (0700)") {
 		t.Error("the README does not say tmpfiles-etcd.conf makes /var/lib/etcd")
 	}
 }
@@ -362,9 +362,9 @@ func TestTheHarnessNeverGrantsTheHostsDevices(t *testing.T) {
 	if !strings.Contains(smoke, "sdtest.RunArgs(container, network, image)") || strings.Contains(smoke, `"run", "-d"`) {
 		t.Error("the smoke does not start its container through sdtest.RunArgs alone")
 	}
-	if !strings.Contains(smoke, `breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "deploy", "systemd", "README.md"))))`) ||
+	if !strings.Contains(smoke, `breakGlass := must(sdtest.BreakGlass(readHost(t, filepath.Join(u.root, "docs", "site", "operate", "people", "revoke.md"))))`) ||
 		!strings.Contains(smoke, "line := breakGlass\n") || !strings.Contains(smoke, "\t\tb.sh(line)\n") || strings.Contains(smoke, "runuser") {
-		t.Error("the smoke does not run the README's break-glass line as written")
+		t.Error("the smoke does not run the page's break-glass line as written")
 	}
 	if !strings.Contains(read("tests", "systemd", "Dockerfile"), "dbus ca-certificates sudo") {
 		t.Error("the image has no sudo, which the README's break-glass line needs")
@@ -471,16 +471,20 @@ func TestParseSecurityReadsTheUnitRows(t *testing.T) {
 }
 
 // The smoke runs the README's break-glass line as written, so the README must hold exactly one.
-func TestTheREADMEHoldsOneBreakGlassLine(t *testing.T) {
-	line, err := BreakGlass(shipped(t, "README.md"))
+func TestTheRevokingPageHoldsOneBreakGlassLine(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(kindtest.Root(), "docs", "site", "operate", "people", "revoke.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, err := BreakGlass(string(b))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if line != "sudo -u port49-broker port49-broker revoke --offline --principal user:bob@example.com" {
-		t.Errorf("the README's break-glass line is %q: the smoke revokes bob", line)
+		t.Errorf("the page's break-glass line is %q: the smoke revokes bob", line)
 	}
 	if _, err := BreakGlass("nothing here"); err == nil {
-		t.Error("a README with no break-glass line was accepted")
+		t.Error("a page with no break-glass line was accepted")
 	}
 	if _, err := BreakGlass(line + "\n" + line + "\n"); err == nil {
 		t.Error("two break-glass lines were accepted")

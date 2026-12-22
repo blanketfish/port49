@@ -30,8 +30,7 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 	policyFile string, at time.Time) error {
 	n := len(next.Devices())
 	if n == 0 {
-		return errors.New("the sources name no device; an empty inventory admits nothing, so it is never published " +
-			"(spec §10)")
+		return errors.New("the sources name no device; an empty inventory admits nothing, so it is never published")
 	}
 	if refused := next.AdmissionRefusals(); len(refused) == n {
 		if !slices.ContainsFunc(refused, func(r admission.Resolved) bool { return r.Refusal != admission.RefusedTransport }) {

@@ -63,7 +63,7 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 	if b.Listen != ":8443" {
 		t.Errorf("listen = %q: the compose port mapping reaches :8443", b.Listen)
 	}
-	if len(b.Identity.Humans) != 2 || b.Identity.Humans[0]["trust_anchor_file"] != "/etc/port49/broker/broker-ca.pem" ||
+	if len(b.Identity.Humans) != 2 || b.Identity.Humans[0]["trust_anchor_file"] != "/etc/port49/broker/client-ca.pem" ||
 		b.Identity.Humans[1]["issuer"] != keycloakIssuer || b.Identity.Humans[1]["client_id"] != "port49-cli" ||
 		b.Identity.Humans[1]["ca_file"] != "/etc/port49-oidc/idp-ca.pem" {
 		t.Errorf("humans = %v", b.Identity.Humans)

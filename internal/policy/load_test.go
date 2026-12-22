@@ -212,7 +212,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"enable nonsense", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, enable: maybe, token_ttl: 60s}\n", "none, auto or token"},
 		{"a short token_ttl", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 10s}\n", "between 30s and 15m0s"},
 		{"an unknown api right", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s, api: [root]}\n", "not a right"},
-		{"all_devices undeclared", roleOK + subjOK + grantOK, "add `scopes: [{name: all_devices"},
+		{"all_devices undeclared", roleOK + subjOK + grantOK, "declare it with `scopes: [{name: all_devices"},
 		{"an undeclared scope", scopeOK + roleOK + subjOK + "grants:\n  - {subject: s, scope: dc, roles: [r]}\n", `scope "dc"`},
 		{"a grant to nobody", scopeOK + roleOK + subjOK + "grants:\n  - {subject: x, scope: all_devices, roles: [r]}\n", `subject "x"`},
 		{"a grant with no roles", scopeOK + roleOK + subjOK + "grants:\n  - {subject: s, scope: all_devices}\n", "at least one role"},
@@ -223,7 +223,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a test expecting maybe", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, command: x, expect: maybe}\n", "permit or deny"},
 		{"a test principal in no form", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {principal: alice, device: leaf-01, command: x, expect: deny}\n", "no recognized form"},
 		{"an upper-case test principal", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {principal: \"user:A@example.com\", device: leaf-01, command: x, expect: deny}\n", `write "user:a@example.com"`},
-		{"a test reason outside spec §5.7", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, command: reload, expect: deny, reason: no_grant_matched}\n", "the reason is not in spec §5.7's vocabulary"},
+		{"a test reason that is not a reason code", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, command: reload, expect: deny, reason: no_grant_matched}\n", "the reason is not one of the reason codes port49 uses"},
 		{"a test with no command and nothing asserted", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01}\n", "command is required, or a session test's level, max_privilege, priv_lvl, enable, reply, api or per_login_mfa"},
 		{"a session test with an expect", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, level: admin, expect: permit}\n", "a session test takes no expect"},
 		{"a test level that is not a level", scopeOK + roleOK + subjOK + grantOK + "tests:\n  - {subject: s, device: leaf-01, level: root}\n", `level: "root" is not a privilege level`},
@@ -671,7 +671,7 @@ func TestAGrantOnAnIncludeScopeIsRefusedAtLoad(t *testing.T) {
 		t.Fatal("a grant of a permit on an on_missing: include scope loaded")
 	}
 	for _, want := range []string{"grants[0] (subject noc, scope dc_fabric)", "on_missing: include", "exclude",
-		"attached_roles", "§5.5"} {
+		"attached_roles"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal lacks %q: %v", want, err)
 		}

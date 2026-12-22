@@ -112,7 +112,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			for _, r := range s.Attached[domain] {
 				if len(p.roles[r].Permit) > 0 {
 					add(FindingAttachedPermit, "scope %q attaches role %q to every %s grant that reaches its "+
-						"devices, and the role carries a permit (spec §5.5): a fleet-wide deny is routine, a "+
+						"devices, and the role carries a permit: a fleet-wide deny is routine, a "+
 						"fleet-wide permit rarely is", name, r, strings.TrimSuffix(domain, "s"))
 				}
 			}
@@ -124,35 +124,35 @@ func (p *Policy) Lint(now time.Time) []Finding {
 		// on_missing: include the device is held to it instead (spec §5.1.5).
 		if s.PerLoginMFA != nil && s.OnMissing == "exclude" && len(s.Match) > 0 && !pinnedByName(s.Match) {
 			add(FindingPerLoginMFAExclude, "scope %q carries per_login_mfa with on_missing: exclude: a sync that drops "+
-				"%s lifts this requirement from the device; security_log records it (spec §5.1.5)", name,
+				"%s lifts this requirement from the device; security_log records it", name,
 				strings.Join(sortedKeys(s.Match), " or "))
 		}
 	}
 	for _, name := range sortedKeys(p.scopes) {
 		if s := p.scopes[name]; s.deliversDeny && s.securityLogOff {
 			add(FindingDenyScopeUnlogged, "scope %q delivers a deny and says security_log: false: an edit of %s "+
-				"that lifts the deny leaves no record (spec §5.5)", name, strings.Join(sortedKeys(s.Match), " or "))
+				"that lifts the deny leaves no record", name, strings.Join(sortedKeys(s.Match), " or "))
 		}
 	}
 	if m := p.defaults.PerLoginMFA; m != nil && m.AppliesToMachines {
 		add(FindingPerLoginMFAMachines, "defaults: per_login_mfa applies_to_machines: true: a workload proves "+
-			"only with a pkcs11 key and a touch key on one token (spec §5.1.5; decision 45 ruling 21)")
+			"only with a pkcs11 key and a touch key on one token")
 	}
 	for _, name := range sortedKeys(p.roles) {
 		if m := p.roles[name].PerLoginMFA; m != nil && m.AppliesToMachines {
 			add(FindingPerLoginMFAMachines, "role %q: per_login_mfa applies_to_machines: true: a workload proves "+
-				"only with a pkcs11 key and a touch key on one token (spec §5.1.5; decision 45 ruling 21)", name)
+				"only with a pkcs11 key and a touch key on one token", name)
 		}
 	}
 	for _, name := range sortedKeys(p.scopes) {
 		if m := p.scopes[name].PerLoginMFA; m != nil && m.AppliesToMachines {
 			add(FindingPerLoginMFAMachines, "scope %q: per_login_mfa applies_to_machines: true: a workload proves "+
-				"only with a pkcs11 key and a touch key on one token (spec §5.1.5; decision 45 ruling 21)", name)
+				"only with a pkcs11 key and a touch key on one token", name)
 		}
 	}
 	for name, sub := range p.subs {
 		if len(p.Grants(name)) == 0 {
-			add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block (spec §12)", name)
+			add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block", name)
 		}
 		if sub.Domain == DomainMachines && len(sub.Identity) > 0 && sub.Username == "" && allSPIFFE(sub.Identity) &&
 			len(p.Grants(name)) > 0 {
@@ -160,7 +160,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 				"broker.identity.machines[].directory, where its entry's username_attribute names it", name)
 		}
 		if len(sub.API) > 0 {
-			msg := fmt.Sprintf("subject %q holds api: [%s], authority over other people's sessions (spec §2)",
+			msg := fmt.Sprintf("subject %q holds api: [%s], authority over other people's sessions",
 				name, strings.Join(sub.API, " "))
 			// The admin-level rights each need a security key press on top
 			// (spec §2, §5.1.6): name them, so a reviewer sees which.
@@ -189,7 +189,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			for _, a := range list {
 				if engine.Mandatory(a) {
 					add(FindingMandatoryAttribute, "role %q sends %s mandatory on %s: a device that cannot parse "+
-						"it refuses the whole session (spec §6); write it with `*` unless the device needs `=`",
+						"it refuses the whole session; write it with `*` unless the device needs `=`",
 						name, a, key)
 				}
 			}
@@ -200,7 +200,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			for _, a := range list {
 				if engine.Mandatory(a) {
 					add(FindingMandatoryAttribute, "the grant of %s on %s sends %s mandatory on %s: a device that "+
-						"cannot parse it refuses the whole session (spec §6)", g.Subject, g.Scope, a, key)
+						"cannot parse it refuses the whole session", g.Subject, g.Scope, a, key)
 				}
 			}
 		}
@@ -233,8 +233,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 		for _, d := range p.env.Devices {
 			if ok, byIncomparable := s.selects(d); ok && byIncomparable {
 				add(FindingIncomparableVersion, "scope %q includes %s because its version could not be compared "+
-					"(%s); name the version explicitly, match it by regex, or exclude it by another attribute "+
-					"(spec §5.5)", name, d.Name, s.comparedValues(d))
+					"(%s); name the version explicitly, match it by regex, or exclude it by another attribute", name, d.Name, s.comparedValues(d))
 			}
 		}
 	}
@@ -248,7 +247,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 		if a.Role != "" && p.hasDeny(a.Rule) {
 			rule := platform.QuoteShown(secrets, a.Rule)
 			add(FindingAcknowledgeStale, "acknowledge: %s %s: the policy still denies %s, so the entry removed nothing "+
-				"and acknowledges nothing; delete it (spec §12)", a.Role, rule, rule)
+				"and acknowledges nothing; delete it", a.Role, rule, rule)
 		}
 	}
 	out = append(out, p.redundantOverrides()...)
@@ -258,7 +257,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	out = append(out, p.intersections(now)...)
 	if len(p.tests) == 0 {
 		add(FindingNoTests, "the policy has no tests: nothing in it acknowledges a shadowed deny, an expansion or "+
-			"a privilege raise, so the gates fail on the first one; add tests (spec §12, \"Policy tests\")")
+			"a privilege raise, so the gates fail on the first one; add tests")
 	}
 	out = append(out, p.WidenedDenies()...)
 	out = append(out, p.JoinedNamePermits()...)
@@ -907,7 +906,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
 	"hardware, and which total it counts isn't known, so before you deploy read " + replySizePage
 
-const replySizePage = "https://blanketfish.github.io/port49/latest/admin/platform-sets/#junos-reply-size"
+const replySizePage = "https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/#junos-reply-size"
 
 // replySize says how long the session reply of res, sub's on d, is on the
 // wire: the body, which is 6 bytes, 1 for each attribute and the attributes,
@@ -1129,7 +1128,7 @@ func refusedMessage(pr projection.Result, patterns []platform.Redaction, secrets
 		told = "every command denied but " + strings.Join(redacted(patterns, allows), "; ")
 	}
 	msg := fmt.Sprintf(" gets the fail-closed reply (%s): %s; it is told %s, and every other subject on those "+
-		"devices keeps its reply (spec §13 decision 26)", pr.FailClosed, r.Why, told)
+		"devices keeps its reply", pr.FailClosed, r.Why, told)
 	if pr.FailClosed == projection.FailSecretRule {
 		can := "can run nothing there"
 		if len(allows) > 0 {
@@ -1159,7 +1158,7 @@ func refusedMessage(pr projection.Result, patterns []platform.Redaction, secrets
 // secret_rule first, and a fail-closed reply puts it beyond the allows.
 func unsentMessage(u projection.Unsent, patterns []platform.Redaction, secrets []string) string {
 	return fmt.Sprintf(" allow %s (role %q) is not sent: %s; the device refuses what port49 permits there. "+
-		"Permit the whole command with `**` after its keywords, or drop the rule (spec §13 decision 27)",
+		"Permit the whole command with `**` after its keywords, or drop the rule",
 		platform.QuoteShown(secrets, strings.Join(redacted(patterns, []string{u.Rule.Rule}), "")), u.Rule.Role, u.Why)
 }
 
@@ -1183,7 +1182,7 @@ func netconfClosedMessage(pr projection.Result) string {
 	// denies the grant writes. Spec §12 words no remedy.
 	return " " + how + ", so this subject has no NETCONF, `xml-mode` or XML API session there " +
 		"(tests/lab/results/L26c-junoscript-juniper_*.md); an account keeps NETCONF only where its reply sends " +
-		"no deny: grant everything the level's bits reach (a readonly `**` does) (spec §8; decision 44 ruling 3)"
+		"no deny: grant everything the level's bits reach (a readonly `**` does)"
 }
 
 // configurationBeneathMessage is a projection_deny_beneath_view_configuration
@@ -1199,7 +1198,7 @@ func configurationBeneathMessage(pr projection.Result, patterns []platform.Redac
 	}
 	return " deny " + strings.Join(quoted, ", ") + " is sent beneath view-configuration, " +
 		"which the reply holds: the CLI refuses it and NETCONF is closed, but the bit is what grants the " +
-		"configuration; withhold view-configuration instead (spec §8; decision 44 ruling 4)"
+		"configuration; withhold view-configuration instead"
 }
 
 // reachOverflowMessage is a projection_reach_deny_overflow warning after its
@@ -1218,7 +1217,7 @@ func reachOverflowMessage(pr projection.Result, patterns []platform.Redaction, s
 		"(deny_reach_bits), but they take deny-commands past RFC 8907's 255 bytes; the reply leaves the bit off " +
 		"and the device refuses show configuration for this subject: deny fewer commands beneath show, or move " +
 		"the denies into the template's class on the device, where they bind every subject at that template " +
-		"(port49 platform export --classes) (spec §8; decision 48 ruling 4)"
+		"(port49 platform export --classes)"
 }
 
 // projectionMessage is a composition's finding after its subject, platform
@@ -1246,7 +1245,7 @@ func projectionMessage(pr projection.Result, patterns []platform.Redaction, secr
 	}
 	if rd := pr.ReachDenies(); len(rd) > 0 {
 		msg += "; of those, the reach of a bit the grant decides only in part, denied so the bit can be sent " +
-			"(deny_reach_bits; decision 48): " + rules(rd)
+			"(deny_reach_bits): " + rules(rd)
 	}
 	if pr.Shape == projection.ShapeNarrow {
 		msg += "; deny-commands: everything"

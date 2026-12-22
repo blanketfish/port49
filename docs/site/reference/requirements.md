@@ -5,8 +5,9 @@ description: What every port49 deployment needs from the network, etcd, disks an
 
 # Requirements
 
-Every deployment needs the five things below. The install pages for [systemd](../operate/systemd/install.md),
-[containers](../operate/containers/install.md) and [Helm](../operate/helm/install.md) each have a step
+This page lists what every deployment needs before you install: the right source address, etcd, a fast disk, a kept
+volume and clocks. Check each against your hosts first. The install pages for [systemd](../install/systemd.md),
+[containers](../install/containers.md) and [Helm](../install/helm.md) each have a step
 that meets them.
 
 ## Device source address
@@ -16,10 +17,10 @@ device's source address. A NAT or a proxy in front of port 49 breaks admission, 
 keeps its own fixed address there and the inventory lists it.
 
 - On a host, this is the default.
-- In a container, a published port can change the address. See [Install with containers](../operate/containers/install.md).
+- In a container, a published port can change the address. See [Install with containers](../install/containers.md).
 - In Kubernetes, a `LoadBalancer` Service needs `externalTrafficPolicy: Local`, which is the chart's
   default. `Cluster` makes port49d see a pod-network or node address. The measurements are on
-  [Install with Helm](../operate/helm/install.md).
+  [Install with Helm](../install/helm.md).
 
 ## etcd
 
@@ -31,7 +32,7 @@ start line names every member it checked, for example `etcd https://etcd-1.examp
 or above the floor (3.4.24, 3.5.8 or 3.6)`. Every config names every member's URL, never a load
 balancer or a VIP.
 
-The memory store is one process and is for a trial only. See [Stores](../operate/stores.md).
+The memory store is one process and is for a trial only. See [Stores](../how-it-works/stores.md).
 
 ## etcd disk
 
@@ -44,10 +45,11 @@ that times out answers a token login `store_unavailable`. The `etcd_disk_slow` a
 fsync p99 or the backend commit p99 stays over its limit for 10 minutes. It reads etcd's own metrics, so
 scrape etcd.
 
-On a GCE pd-ssd (400 GB, declared by the operator) the load run passed every cell with a WAL fsync mean
-of 0.72 to 0.86 ms. A consumer QLC drive failed it. The figures and the gates are in
-[`load-beehive-gates.md`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-beehive-gates.md),
-and the other `load-*` files in `tests/lab/results/` are the rest of the run.
+??? info "How we tested this"
+    On a GCE pd-ssd (400 GB, declared by the operator) the load run passed every cell with a WAL fsync mean
+    of 0.72 to 0.86 ms. A consumer QLC drive failed it. The figures and the gates are in
+    [`load-beehive-gates.md`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-beehive-gates.md),
+    and the other `load-*` files in `tests/lab/results/` are the rest of the run.
 
 port49d's accounting spool directory needs the same, under 10 ms. That figure is port49's alert
 threshold, not etcd's. port49d acknowledges each accounting record only after an fsync, so a slow disk
@@ -58,6 +60,17 @@ caps accounting latency. The `port49_accounting_spool_disk_slow` alert watches i
 `broker.state_dir` holds the revocation marks, the witness (the broker's record of the store's last
 state) and the issuing CA. It must survive a restart, so put it on a volume that is kept and back it up
 with the host. Each broker has its own.
+
+## State files {#state-files}
+
+port49 writes three small files so that it can tell after an etcd restore what the restore lost. Keep each on a
+volume that survives a restart, and back it up ([what to back up](../install/backups-and-monitoring.md#what-to-back-up)).
+
+| File | Who writes it, and where | If you lose it |
+|---|---|---|
+| `restore.json` | port49d, beside the accounting spool: [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.restore.json`. | After a restore, port49d can't tell that a token it gets back was spent. Delete the unspent tokens before port49d reaches the restored store ([why](../how-it-works/restore.md#the-restore-floor)). |
+| `marks.json` | Each broker, in its `broker.state_dir`. It copies the revocations. | The broker can't put back a revocation that a restore lost, and logs `had no marks.json at this start`. If no broker's copy survived, make every revocation since the snapshot again. |
+| `witness.json` | Each broker, in its `broker.state_dir`. It records the store's last state. | The broker can't tell a restore, so the first time it takes over the store's records it deletes every unspent token. Each person asks for a new token once. |
 
 ## Clocks
 
@@ -74,14 +87,16 @@ must differ by far less than that.
       seconds behind mints tokens that are dead on arrival, and every login with one fails
       `token_not_found`, the same as a typo. Nothing else points at the clock.
     - **A broker ahead.** Each token lasts longer by the skew, until its lease reclaims it: at most
-      `lease_grace` (5 minutes) plus two minutes past `token_ttl`. port49d logs `clock: a token was
+      `lease_grace` (5 minutes) plus two minutes past `token_ttl`.
+
+      port49d logs `clock: a token was
       minted ... ahead of this host's clock`, counts it in `port49_token_minted_ahead_total` and raises
       the `port49_token_clock_skew` ticket. Skew never admits a token minted for another device or one
       already spent. It widens an unspent token's window only up to that bound.
     - **A session's end time.** A session ends at its `auth_time` plus `max_session_age`. For a
       certificate login `auth_time` is the broker's own clock, and for OIDC the provider's, capped at the
       broker's current time. Skew moves the end time by the skew.
-    - **A [context](../concepts/index.md#glossary)'s verification time.** It is capped at port49d's
+    - **A [context](../start/words-we-use.md)'s verification time.** It is capped at port49d's
       clock: a broker behind makes a context look staler (`context_stale` sooner), and one ahead cannot
       push it into the future.
 

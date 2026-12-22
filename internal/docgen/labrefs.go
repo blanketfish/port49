@@ -19,7 +19,7 @@ const (
 )
 
 // RegisterLinkFrom is the relative link target of the lab register page from page, a path relative to
-// docs/site: "../../reference/lab-register.md" from admin/devices/x.md.
+// docs/site: "../../reference/lab-register.md" from install/device/x.md.
 func RegisterLinkFrom(page string) string {
 	var from []string
 	if dir := path.Dir(page); dir != "." {

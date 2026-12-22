@@ -16,7 +16,7 @@ import (
 // Material's, fed by mike's versions.json, and every deep link names a version so it cannot rot.
 
 func init() {
-	mustSay["operate/versions.md"] = append(mustSay["operate/versions.md"],
+	mustSay["operate/servers/upgrade/index.md"] = append(mustSay["operate/servers/upgrade/index.md"],
 		"## Which version of these docs you are reading", "`/latest/`", "`/dev/`", "version selector",
 	)
 }

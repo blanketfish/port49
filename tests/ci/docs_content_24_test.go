@@ -14,7 +14,7 @@ const siteURL = "https://blanketfish.github.io/port49/"
 
 func init() {
 	mustSay["index.md"] = append(mustSay["index.md"],
-		"## Why port49", "systemd", "Helm", "Apache-2.0", siteURL, "admin/devices/", "contributing/",
+		"## Why port49", "systemd", "Helm", "Apache-2.0", siteURL, "install/device/", "contributing/",
 	)
 }
 
@@ -23,7 +23,7 @@ func TestTheReadmeSaysWhatItMust(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"## Why port49", "systemd", "Helm", "Apache-2.0", siteURL, "admin/devices/", "docs/site/contributing/"} {
+	for _, want := range []string{"## Why port49", "systemd", "Helm", "Apache-2.0", siteURL, "install/device/", "docs/site/contributing/"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("README.md does not say %q", want)
 		}

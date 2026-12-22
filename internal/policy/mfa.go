@@ -226,7 +226,7 @@ func parseMFA(at string, f *fileMFA) (*PerLoginMFA, error) {
 	}
 	if len(f.Accept) == 0 {
 		return nil, fmt.Errorf("%s: accept is required and lists hardware_key_touch, idp_mfa or both; leave "+
-			"per_login_mfa out for no requirement (spec §5.1.5)", at)
+			"per_login_mfa out for no requirement", at)
 	}
 	var accept []MFAMethod
 	for i, name := range f.Accept {

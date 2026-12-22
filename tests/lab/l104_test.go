@@ -39,7 +39,7 @@ func TestL104(t *testing.T) {
 				stopCap := e.l.capture(e.t, "L104")
 				e.n.capture(e.l.evidencePath)
 				defer stopCap()
-				block, err := l104Block(filepath.Join(root, "docs", "site", "operate", "stores.md"))
+				block, err := l104Block(filepath.Join(root, "docs", "site", "fix", "etcd.md"))
 				if err != nil {
 					e.t.Fatalf("INVALID: %v", err)
 				}
@@ -47,7 +47,7 @@ func TestL104(t *testing.T) {
 				e.n.fact("etcd " + l104Version(rig) + " with --quota-backend-bytes=" + strconv.Itoa(l104Quota) +
 					" and no auto-compaction; the fill overwrote one key, " + l104FillKey + ", outside port49's prefix, with 512 KiB of random bytes until etcd said " +
 					"\"database space exceeded\"")
-				e.n.fact("the recovery commands are the block of docs/site/operate/stores.md (#etcd-make-room), run with sh and etcdctl's ETCDCTL_* " +
+				e.n.fact("the recovery commands are the block of docs/site/fix/etcd.md (#etcd-make-room), run with sh and etcdctl's ETCDCTL_* " +
 					"variables naming the member as its root: `" + strings.Join(block, "`; `") + "`")
 				e.n.fact("a time in a cell is seen by a poll of port49d's stderr every 0.1 s (0.25 s in cell W's wait): to about 0.1 s, and a " +
 					"request that starts near the close line may be put on the wrong side of it by one poll")

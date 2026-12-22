@@ -3,14 +3,15 @@ package kind
 import (
 	"errors"
 	"net"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // stopTabBlocks is the commands of the Helm tab of step 3 on the break-glass page of the troubleshooting guide, with the
-// release the page calls <release> named release: the block that writes the replicas down, stops the pods and waits, then the
+// release the page calls port49 named release: the block that writes the replicas down, stops the pods and waits, then the
 // block that starts them again (its <replicas> is the number the first one printed). The tab ends at the first line
 // indented less than its content.
 func stopTabBlocks(page, release string) []string {
@@ -22,10 +23,11 @@ func stopTabBlocks(page, release string) []string {
 		}
 		tab = append(tab, l)
 	}
+	// The page names the release port49, as the install guide does; the cell's release has another name.
+	rename := strings.NewReplacer("statefulset/port49-port49d", "statefulset/"+release+"-port49d", "instance=port49,", "instance="+release+",")
 	var blocks []string
-	for _, m := range regexp.MustCompile("(?s)\n        ```sh\n(.*?)\n        ```").FindAllStringSubmatch("\n"+strings.Join(tab, ""), -1) {
-		b := strings.ReplaceAll("\n"+m[1], "\n        ", "\n")[1:]
-		blocks = append(blocks, strings.ReplaceAll(b, "<release>", release))
+	for _, blk := range docblocks.Lang(strings.Join(tab, ""), "sh") {
+		blocks = append(blocks, rename.Replace(strings.TrimSuffix(blk.Body, "\n")))
 	}
 	return blocks
 }

@@ -864,7 +864,7 @@ func TestAConfigAtPlan9asPlaceIsRefused(t *testing.T) {
 	}
 	p := filepath.Join(privateDir(t), "config.yaml")
 	if _, _, err := LoadAll(p, false); err == nil ||
-		err.Error() != old+" is where plan 9a kept port49's config file; port49 reads "+p+" now: mkdir -m 700 -p "+
+		err.Error() != old+" is an old location for port49's config file; port49 reads "+p+" now: mkdir -m 700 -p "+
 			filepath.Dir(p)+" && mv "+old+" "+p+" (if it holds a certificate login, add `method: x509`)" {
 		t.Fatalf("%v", err)
 	}

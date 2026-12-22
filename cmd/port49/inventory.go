@@ -119,8 +119,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	}
 	if !new.KeysDeclared() {
 		// port49d refuses a policy with no keys: block, whatever the inventory says.
-		fmt.Fprintln(stdout, "refused: port49d would not load the new bundle: the policy declares no keys: block "+
-			"(decision 53 ruling 3); add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS")
+		fmt.Fprintln(stdout, "refused: port49d would not load the new bundle: the policy declares no keys: block; add the key sets beside key_groups, or `keys: {}` for a fleet all on TLS")
 		return 1
 	}
 	now := time.Now()
@@ -486,7 +485,7 @@ func inventoryExport(args []string, stdout, stderr io.Writer) int {
 		origin = inventory.Printable(u.Scheme + "://" + u.Host)
 	}
 	header := fmt.Sprintf("# port49 inventory export: bundle %d (%s), published %s, from %s.\n"+
-		"# The inventory service's facts only: no key assignment (spec §13, decision 30).\n", doc.Sequence, doc.Bundle,
+		"# The inventory service's facts only: no key assignment.\n", doc.Sequence, doc.Bundle,
 		doc.PublishedAt.Format(time.RFC3339), origin)
 	body = append([]byte(header), body...)
 	where := ""

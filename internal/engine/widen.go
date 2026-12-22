@@ -259,7 +259,7 @@ func denyPatterns(pattern string, n Normalize) ([]string, error) {
 	if n.abbreviated() {
 		abbrs, err := abbreviations(pattern)
 		if err != nil {
-			return append(out, anyArgument), fmt.Errorf("the platform may send it abbreviated (spec §3 rule 4) and %w", err)
+			return append(out, anyArgument), fmt.Errorf("the platform may send it abbreviated and %w", err)
 		}
 		out = append(out, abbrs...)
 	}

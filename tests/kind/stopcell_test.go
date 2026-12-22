@@ -17,7 +17,7 @@ import (
 	"github.com/blanketfish/port49/tests/kind/kindtest"
 )
 
-// Cells 11 and 12: stopping every port49d the way the break-glass page of the troubleshooting guide says, with its commands, without
+// Cells 11 and 12: stopping every port49d the way the break-glass page in Fix a problem says, with its commands, without
 // and then with the chart's autoscaler. The page's two blocks are run as they stand, under a shim that is kubectl for this cluster.
 // What the cell shows: the pods stay away for a minute; what a client's connection to port 49 does on every worker meanwhile
 // (logged, never judged: it depends on the cluster's proxy and load balancer, and only an answer fails the cell); and, after the
@@ -28,7 +28,7 @@ func (s *smoke) cellStopPort49d(t *testing.T)            { s.stopPort49d(t, fals
 func (s *smoke) cellStopPort49dAutoscaling(t *testing.T) { s.stopPort49d(t, true) }
 
 func (s *smoke) stopPort49d(t *testing.T, autoscaling bool) {
-	page := readFile(t, filepath.Join(s.root, "docs", "site", "operate", "troubleshooting", "index.md"))
+	page := readFile(t, filepath.Join(s.root, "docs", "site", "fix", "break-glass.md"))
 	blocks := stopTabBlocks(page, release)
 	if len(blocks) != 2 {
 		t.Fatalf("the page's Helm tab has %d blocks of commands, want 2", len(blocks))

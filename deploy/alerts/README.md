@@ -98,7 +98,7 @@ with any value it can have, so leave them alone.
 | OIDC back-channel logouts not fully applied: logouts `store_error\|partial` | `port49_oidc_logouts_failing` | ticket | none | Each one is a logout that port49 could not carry out completely. |
 | A port49d that cannot tell whether its store was restored: `port49_redemption_restore_unjudged` at 1 | `port49_redemption_restore_unjudged` | page | 2m | A page, because port49d refuses every token login meanwhile, and IOS XE and Junos under `tacplus` alone then don't try the local login. A short fault clears in seconds. After two minutes, the store or port49d's etcd role needs fixing. |
 | A broker's clock runs ahead of a port49d's: `port49_token_minted_ahead_total` increasing | `port49_token_clock_skew` | ticket | none | The broker writes a token's times by its own clock, and port49d reads them by its own. Any difference makes every token last longer or shorter by that much. |
-| A session store restored from a snapshot: `port49_store_restore_detected_timestamp_seconds` above 0 | `port49_store_restore_detected` | ticket | none | It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/). |
+| A session store restored from a snapshot: `port49_store_restore_detected_timestamp_seconds` above 0 | `port49_store_restore_detected` | ticket | none | It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#what-to-back-up). |
 | Bearer tokens refused because their issuer's keys are unavailable: tokens `unavailable` | `port49_oidc_tokens_unavailable` | ticket | none | Each one is someone who could not sign in because the broker has no usable keys from the identity provider. |
 | Workload certificates presented with their renewal late: `increase(port49_workload_certificates_renewal_late_total[1h]) > 0`, summed over replicas | `port49_workload_certificates_renewal_late` | ticket | none | Each broker counts a certificate once in 24 hours, so any increase is a certificate that is late for renewal. |
 | No scheduled directory refresh completed for three intervals: `time() - port49_directory_refresh_last_complete_timestamp_seconds > 3 × refresh_interval` | `port49_directory_refresh_stale` | ticket | 15m | 300 seconds is the default of `broker.refresh_interval` (5m). If you set another, use yours. Three missed refreshes are more than bad luck. The 15 minutes leave time for another broker to take over and finish its first refresh. [Notes](#notes) explains the rest of the expression. |
@@ -126,8 +126,8 @@ with any value it can have, so leave them alone.
 | Admitted devices served by the generic adapter: `port49_devices_generic_platform`, naming no device | `port49_devices_generic_platform` | ticket | 5m | It stays until someone fixes the inventory or the policy, so it is a ticket. port49d's log lists the platforms at start. |
 | An inventory bundle built against a policy other than port49d's: the hash mismatch is logged and alarmed | `port49_inventory_policy_mismatch` | ticket | 5m | A new policy normally reaches both within five minutes. |
 | A login context a policy refresh could not carry onto the policy in force: counted `failed` in `port49_context_refreshes_total` | `port49_context_refreshes_failed` | ticket | none | Each one is a session that was ended or still has an older policy. |
-| Source-of-truth edits that move privilege: `increase(port49_inventory_changes_total{kind}[1h]) > 0 or (port49_inventory_changes_total{kind} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)`, over the same kinds | `port49_inventory_privilege_changes` | ticket | none | One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not. |
-| An address moved from one device to another in one swap or one restart: `increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)` | `port49_inventory_address_moved` | page | none | A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/admin/inventory/#who-may-write-the-inventory)); a first start is not. |
+| Source-of-truth edits that move privilege: `increase(port49_inventory_changes_total{kind}[1h]) > 0 or (port49_inventory_changes_total{kind} > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)`, over the same kinds | `port49_inventory_privilege_changes` | ticket | none | One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert. A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not. |
+| An address moved from one device to another in one swap or one restart: `increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port49_inventory_changes_total{kind="address_moved"} > 0 and on(instance, job) (time() - process_start_time_seconds) < 900)` | `port49_inventory_address_moved` | page | none | A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too. A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not. |
 | Devices left out, because the source's token can't see a field of theirs or port49 couldn't check: `port49_inventory_devices_hidden > 0` | `port49_inventory_devices_hidden` | ticket | 10m | Only logins on these devices fail, and usually they are new. A permission that someone is still setting, or a check that failed once, clears within ten minutes. |
 | A device port49 served that lost its address or was left out: `increase(port49_inventory_served_devices_lost_total[1h]) > 0`, or any count in a service started within the hour | `port49_inventory_served_device_lost` | ticket | none | One is enough, because logins through port49 worked on that device and now fail. A new device without an address never raises it, so a rack of PDUs stays quiet. When too many devices are lost at once, the sync is refused instead (`port49_inventory_sync_refused`). |
 | A run of per-login MFA proofs that did not verify: `per_login_mfa_refused`, alerted on its own, because a run of them is someone trying another token or another person's sign-in | `port49_per_login_mfa_refused` | page | none | One or two failures are usually a mistake. More than two in ten minutes may be someone trying another person's key or sign-in. |
@@ -197,11 +197,11 @@ Each family below is a group of rules in the file, in the same order.
 `curl :9049/readyz`, and that the Prometheus job names are `port49d` and `port49-broker`.
 
 **Don't:** read `port49_target_absent` as "port49d is down" before you check the scrape config: a wrong job
-name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#scraping)).
+name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#4-let-prometheus-scrape-port49)).
 
 #### Connections
 
-**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/operate/troubleshooting/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with
+**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/fix/log-lines/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with
 `unvalidated.diagnosis: unadmitted_source` in the [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): each
 carries the address in `unvalidated.source`. Either that address belongs to a device the inventory does not
 list, or a listed device now connects from another address: it has no `source-interface` and an uplink failed
@@ -210,7 +210,7 @@ over, its loopback has a new address, or it uses the wrong VRF. Set the device's
 or put the new address in the source of truth.
 
 **Don't:** restart port49d to clear it: a restart closes every open connection and does not change the limit
-([monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#shedding)).
+([monitoring](https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/)).
 
 #### Keys and the issuing CA
 
@@ -220,10 +220,10 @@ current one before `retire_after`. For a missing CA, read the `issuance:` lines 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
   you run only one, into `broker.state_dir`, and restart the broker.
 - **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
-  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#rotate-issuer)).
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuer)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
-  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca)).
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#the-issuing-ca)).
 
 **Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer`
 while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
@@ -247,7 +247,7 @@ took effect".
 
 #### Stores
 
-**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/operate/stores/#a-cut-region-at-3am).
+**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-cut-region-at-3am).
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
@@ -261,7 +261,7 @@ key at an old store: give a new key a new id.
 #### TLS (RFC 9887)
 
 **Do this:** read the handshake alert's `outcome` and find its row in
-[TLS: What you see at 3am](https://blanketfish.github.io/port49/latest/operate/tls/#what-you-see-at-3am). Replace the listener's certificate only for the two
+[TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/). Replace the listener's certificate only for the two
 server-certificate alerts.
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other
@@ -271,7 +271,7 @@ listener declines it.
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
 `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login
-at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/).
+at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 
 **Don't:** expect a restart to clear the unjudged page: it clears when a read of `meta/witness` answers.
 Don't skip re-issuing the revocations a restore lost.
@@ -295,14 +295,14 @@ etcd is down, and restarting it does not help. Do not restart port49d while `por
 start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
-`port49 directory import` from the export ([backup and restore](https://blanketfish.github.io/port49/latest/operate/backup-and-restore/)). When the
+`port49 directory import` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/servers/restore/#restore-the-enrollment-store)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
 `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is
 `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
 If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped
-answering ([The directory](https://blanketfish.github.io/port49/latest/admin/directory/#a-server-that-stops-answering)).
+answering ([Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an
 empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a
@@ -318,7 +318,7 @@ break-glass and console logins: a local login during an outage is expected.
 
 **Don't:** ignore the write-failure page: a decision that is not recorded cannot be reconstructed. Don't
 treat `foreign` as a port49 bug before you check the device's local accounts
-([monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#accounting-is-delivered-at-least-once)).
+([monitoring](https://blanketfish.github.io/port49/latest/reference/decision-log/#accounting-at-least-once)).
 
 #### Inventory
 
@@ -337,7 +337,7 @@ the device that had the address. After 30 days without a device, an address coun
 Nothing tells you about any other new device that someone added without permission. The people with a grant on its scope can log in to it. Its `inventory_change` record has `change.kind: device_added`. For a
 ticket on each new device, add a rule of your own:
 
-```yaml
+```yaml title="your-own.rules.yml"
 - alert: inventory_device_added
   expr: >-
     increase(port49_inventory_changes_total{kind="device_added"}[1h]) > 0
@@ -349,7 +349,7 @@ ticket on each new device, add a rule of your own:
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
 `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
-devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
+devices. If not, undo it. Do this before other held changes ([Allow a held change](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
@@ -362,7 +362,7 @@ other device then can't log in as them.
 
 For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's
 user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer
-([The token's permissions](https://blanketfish.github.io/port49/latest/admin/inventory/#token-permissions)).
+([The token's permissions](https://blanketfish.github.io/port49/latest/install/devices/what-is-read/#token-permissions)).
 
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
 the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its
@@ -375,8 +375,8 @@ deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that incl
 
 **Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
-defragment (steps: https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room) before it reaches its quota. For a slow disk, see
-[monitoring](https://blanketfish.github.io/port49/latest/operate/monitoring/#disks).
+defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see
+[monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#5-load-the-alert-rules).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under
 10 ms.

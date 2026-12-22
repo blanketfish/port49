@@ -70,7 +70,7 @@ func (m Mapping) mapOf(p Profile) map[string]string {
 // GraphQL gives of a virtual machine, or interfaces over REST.
 func (m Mapping) check(p Profile, api string) error {
 	if api == "rest" && m.needsInterfaces() {
-		return fmt.Errorf("addresses names interfaces, which REST does not give in the device list (L27): use api: " +
+		return fmt.Errorf("addresses names interfaces, which REST does not give in the device list: use api: " +
 			"graphql, or addresses: {primary: true}")
 	}
 	mp := m.mapOf(p)

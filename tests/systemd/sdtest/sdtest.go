@@ -295,16 +295,16 @@ func ParseSecurity(out string) (map[string]float64, error) {
 	return m, nil
 }
 
-// breakGlassRE is the README's break-glass command line.
-var breakGlassRE = regexp.MustCompile(`(?m)^sudo -u port49-broker port49-broker revoke --offline --principal \S+$`)
+// breakGlassRE is the break-glass command line of the page on revoking access; it stands in a tab there, so indented.
+var breakGlassRE = regexp.MustCompile(`(?m)^ *sudo -u port49-broker port49-broker revoke --offline --principal \S+$`)
 
-// BreakGlass is the README's break-glass command as written, for the smoke to run literally.
-func BreakGlass(readme string) (string, error) {
-	m := breakGlassRE.FindAllString(readme, -1)
+// BreakGlass is that page's break-glass command as written, for the smoke to run literally.
+func BreakGlass(page string) (string, error) {
+	m := breakGlassRE.FindAllString(page, -1)
 	if len(m) != 1 {
-		return "", fmt.Errorf("sdtest: want exactly one `sudo -u port49-broker port49-broker revoke --offline --principal P` line in the README, found %d", len(m))
+		return "", fmt.Errorf("sdtest: want exactly one `sudo -u port49-broker port49-broker revoke --offline --principal P` line on the page, found %d", len(m))
 	}
-	return m[0], nil
+	return strings.TrimSpace(m[0]), nil
 }
 
 var reRead = regexp.MustCompile(`re-read: (\d+) roots \(was (\d+)\)`)

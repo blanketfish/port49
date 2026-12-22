@@ -127,7 +127,7 @@ func TestCheckConfigFindsAMissingRequiredLine(t *testing.T) {
 	out.Reset()
 	code = run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "xe-01", cfg}, &out, &errb)
 	if code != 1 || !strings.Contains(out.String(), "MISSING: "+cfg+": privilege exec level 7 clear counters: ") ||
-		!strings.Contains(out.String(), "Add the line (spec §6; ") || strings.Contains(out.String(), "Keep a session open") {
+		!strings.Contains(out.String(), "Add the line (") || strings.Contains(out.String(), "Keep a session open") {
 		t.Errorf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -362,9 +362,9 @@ func TestCheckConfigPointsAMissingLineAtWhereItIsWritten(t *testing.T) {
 	run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
 		"MISSING: " + cfg + ": aaa authorization commands all default group port49 local: ",
-		"(spec §6; the platform set's line: port49 platform show --set 1.0.0 arista_eos)\n",
+		"(the platform set's line: port49 platform show --set 1.0.0 arista_eos)\n",
 		"MISSING: " + cfg + ": aaa accounting commands all default start-stop group port49: ",
-		"(spec §6; the policy's platforms: block's line: port49 platform show --policy " + pol + " --inventory " + inv +
+		"(the policy's platforms: block's line: port49 platform show --policy " + pol + " --inventory " + inv +
 			" arista_eos)\n",
 	} {
 		if !strings.Contains(out.String(), want) {

@@ -8,10 +8,12 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // L104 (spec section 15): what a device sees when the session etcd reaches its quota under a running port49d, and after the
-// recovery that stores.md gives. The cells run against an l104Rig, so that a fake can stand in for the device and etcd in the unit
+// recovery that the etcd page gives. The cells run against an l104Rig, so that a fake can stand in for the device and etcd in the unit
 // tests; l104_rig_test.go is the real one.
 
 const (
@@ -131,27 +133,23 @@ func (o l104Out) Problems() []string {
 
 var l104Assign = regexp.MustCompile(`^[a-z_][a-z0-9_]*=`)
 
-// l104Block is the commands of stores.md's make-room block, one per line, without the comments after them. A page without the
+// l104Block is the commands of the make-room block on the etcd page, one per line, without the comments after them. A page without the
 // block is INVALID: the run would measure commands that are not the page's.
 func l104Block(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	page := string(raw)
-	i := strings.Index(page, "{#etcd-make-room}")
-	if i < 0 {
+	rest, ok := docblocks.After(string(raw), "{#etcd-make-room}")
+	if !ok {
 		return nil, fmt.Errorf("%s has no section with the anchor etcd-make-room", path)
 	}
-	rest := page[i:]
-	open := strings.Index(rest, "```sh\n")
-	if open < 0 {
+	// docblocks reads the block with or without a title (```sh title="On an etcd server") and however it is indented.
+	blocks := docblocks.Lang(rest, "sh")
+	if len(blocks) == 0 {
 		return nil, fmt.Errorf("the section etcd-make-room in %s has no sh block", path)
 	}
-	body, _, ok := strings.Cut(rest[open+len("```sh\n"):], "```")
-	if !ok {
-		return nil, fmt.Errorf("the sh block of etcd-make-room in %s is not closed", path)
-	}
+	body := blocks[0].Body
 	var lines []string
 	for _, l := range strings.Split(body, "\n") {
 		if cmd, _, _ := strings.Cut(l, "  #"); strings.TrimSpace(cmd) != "" {
@@ -433,7 +431,7 @@ func (x *l104Run) cellR() bool {
 		x.rig.Sleep(500 * time.Millisecond)
 	}
 	acceptedAt, accepted := opened.At()
-	obs := "the block from stores.md: " + x.blockSaid(lines)
+	obs := "the block from etcd.md: " + x.blockSaid(lines)
 	if accepted {
 		obs += "; the five accepted probes line " + l104Took(acceptedAt.Sub(disarmedAt)) + " after the disarm"
 	}

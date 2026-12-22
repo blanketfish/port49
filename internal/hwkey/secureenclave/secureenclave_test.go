@@ -121,7 +121,7 @@ func TestAnOpenAndAGenerateSayItIsExperimentalOnceInTotal(t *testing.T) {
 	if _, err := Generate("p49"); err != nil || w.String() != ExperimentalWords+"\n" {
 		t.Fatalf("a generate alone: %v said %q", err, w.String())
 	}
-	for _, w := range []string{"experimental", "untested", "L63", "issue tracker"} {
+	for _, w := range []string{"experimental", "untested", "issue tracker"} {
 		if !strings.Contains(ExperimentalWords, w) {
 			t.Errorf("%q is not in %q", w, ExperimentalWords)
 		}

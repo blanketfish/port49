@@ -328,7 +328,7 @@ func (c checkRun) one(device, file string) int {
 	for _, line := range missing {
 		failed++
 		fmt.Fprintf(stdout, "MISSING: %s: %s: the device is missing this line, and port49's %s privilege levels "+
-			"depend on it: without it a level doesn't give the access port49 expects. %s (spec §6; %s)\n",
+			"depend on it: without it a level doesn't give the access port49 expects. %s (%s)\n",
 			file, redact(line), d.Platform, platform.AddSays(line), whereWritten(c.files, p.PlatformSet(), d.Platform, line))
 	}
 	// A partial capture, `| section aaa`, reads every line outside it as

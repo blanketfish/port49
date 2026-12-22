@@ -179,7 +179,7 @@ func ReasonPage(spec []byte, desc map[string]string) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Reason codes\ndescription: %s\n---\n\n%s\n\n# Reason codes\n\n%s\n\n"+
 		"| Reason | Meaning |\n|---|---|\n",
-		jsonString(oneLine(desc[descDescription])), Header, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
 	for _, r := range decision.Reasons() {
 		fmt.Fprintf(&b, "| `%s` | %s |\n", r, cell(desc[string(r)]))
 	}
@@ -345,7 +345,7 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Decision log\ndescription: %s\n---\n\n%s\n\n# Decision log\n\n%s\n",
-		jsonString(oneLine(desc[descDescription])), Header, strings.TrimSpace(desc[descIntro]))
+		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
 
 	b.WriteString("\n## Events\n\nA decision event records one decision, with a verdict and a reason. `blob` is the one exception.\n\n" +
 		"| Event | Written by | What it records |\n|---|---|---|\n")
@@ -388,6 +388,17 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"(authorization and accounting only) and `priv_lvl`. A value outside the protocol's list is written " +
 		"`unknown_<n>`, where `<n>` is the header byte. A record for an unvalidated packet has no `packet_fields`; " +
 		"it has the `unvalidated` block, which holds only cleartext header fields.\n")
+
+	b.WriteString("\n## Accounting records can repeat {#accounting-at-least-once}\n\n" +
+		"port49d writes each accounting record to its spool and forwards it to the decision log. The log can hold " +
+		"the same `account` record twice: a crash between forwarding a record and removing it from the spool " +
+		"forwards it again at the next start, and a record the log refuses is offered again.\n\n" +
+		"**Dedupe on `task_id` together with `device.nas`, `flags` and `record.raw`.** `task_id` alone is not unique, " +
+		"because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is " +
+		"the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of " +
+		"one task distinct. Never drop a record because its `task_id` was seen once before.\n\n" +
+		"`port49_accounting_spool_drops_total` is different: it counts records port49d discarded, the `stage` label " +
+		"says where, and any rise pages ([port49_accounting_spool_drops](alerts.md#port49_accounting_spool_drops)).\n")
 
 	b.WriteString("\n## What the log never holds\n\n" +
 		"The log never contains a token, a challenge or a response, nor what a person types at a password prompt. " +

@@ -112,7 +112,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 	fmt.Fprintf(w, "%s: directory: %d servers (%s); this broker's site is %s; bind %s as %s\n", proc,
 		len(d.Servers), strings.Join(servers, ", "), site, d.Bind.Mechanism, bindWho(d.Bind))
 	if d.Bind.Mechanism == "simple" {
-		fmt.Fprintf(w, "%s: directory: bind simple as %s: the weakest of the three (design §10); its password is "+
+		fmt.Fprintf(w, "%s: directory: bind simple as %s: the weakest of the three; its password is "+
 			"read from %s\n", proc, d.Bind.BindDN, d.Bind.PasswordRef)
 	}
 	mapping := "no certificate mapping (no x509 verifier)"
@@ -162,7 +162,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		// Web-Information grant.
 		if strings.EqualFold(wm.Attribute, "wWWHomePage") || strings.EqualFold(wm.Attribute, "url") {
 			fmt.Fprintf(w, "%s: directory: on Active Directory the entry itself can write %s whatever the OU's ACL "+
-				"(lab L50, measured on a service account's entry), so an entry under the workload user_filter can put "+
+				"(measured on a service account's entry), so an entry under the workload user_filter can put "+
 				"another workload's SPIFFE ID on itself; use uid or description\n", proc, wm.Attribute)
 		}
 	}
