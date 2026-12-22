@@ -5770,7 +5770,8 @@ Two properties fall out of counting attempts per source:
   login packet is a fixed number of bytes plus what the person typed, so its length gives a
   password's length. The field is absent, not 0, so nobody reads "0 bytes". `not_tacacs` keeps it,
   because a length no TACACS+ packet has is the reason for that refusal. Authorization and
-  accounting packets hold no password and keep it.
+  accounting packets hold no password and keep it. A record for a connection refused before any header
+  was read has no `length` either.
 
 **A key miss is closed at once, with a reset, and so is a source inside its backoff.** A connection
 whose packet no accepted version validates — a first packet, or one past its version's
