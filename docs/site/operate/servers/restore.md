@@ -85,10 +85,46 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     with the member flags your cluster uses (`--name`, `--initial-cluster`,
     `--initial-advertise-peer-urls`).
 
-    This step is for an etcd you run on hosts, as on systemd. For the stack's own etcd in containers, or the chart's example
-    etcd, **we haven't tested these steps**: restore each member's data volume (`etcd-N-data` in the Compose file, the
-    StatefulSet's claims on Helm) with the same `etcdutl` command, from etcd's own image, then do as the next paragraph says.
-    A Velero restore of the Helm volumes is [tested](../../install/velero.md).
+    This part is for an etcd you run on hosts, as on systemd. For the stack's own etcd, see the Containers steps below. For the
+    chart's example etcd, **we haven't tested these steps**: restore each member's data volume (the StatefulSet's claims) with
+    the same `etcdutl` command, from etcd's own image. A Velero restore of the Helm volumes is [tested](../../install/velero.md).
+
+    **Containers.** Step 1 stopped every broker and port49d, so nothing reaches the restored store, and the loopback-only
+    start below is not needed. `etcdutl snapshot restore` refuses a folder that isn't empty, and each member's volume is its
+    data folder, so restore into a new folder, keep the old data in `before-restore`, and put the restored data in its place.
+    Put the snapshot's path in `SNAP`. `--user 0` is needed because the snapshot is root's, mode 0600.
+
+    ```sh title="On the port49d server, in the Compose folder"
+    export SNAP=/path/to/etcd-<date>.db
+    docker compose stop etcd-1 etcd-2 etcd-3
+    for n in 1 2 3; do
+      docker compose run -T --rm --no-deps --user 0 -v "$SNAP:/snap.db:ro" --entrypoint etcdutl etcd-$n \
+        snapshot restore /snap.db --data-dir /var/lib/etcd/restored \
+        --name etcd-$n --initial-advertise-peer-urls https://etcd-$n:2380 \
+        --initial-cluster etcd-1=https://etcd-1:2380,etcd-2=https://etcd-2:2380,etcd-3=https://etcd-3:2380 \
+        --initial-cluster-token port49-compose-restored \
+        --bump-revision 1000000000 --mark-compacted
+    done
+    ```
+
+    The etcd image has no shell, so move the data with the `setup` service's image, which mounts the three volumes:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose run -T --rm --no-deps --entrypoint sh setup -c '
+      set -e
+      for n in 1 2 3; do cd /vol/etcd-$n-data
+        mkdir before-restore && mv member before-restore/
+        mv restored/member . && rmdir restored
+        chown -R 65532:65532 .
+      done'
+    docker compose start etcd-1 etcd-2 etcd-3
+    ```
+
+    **Check:** the three members are healthy, the revision is above 1,000,000,000 and auth is still on (use the etcdctl shell
+    of [Make room in a full etcd](../../fix/etcd.md#make-room-containers-helm)). etcd logs one warning, "found invalid file
+    under data directory", for `before-restore`. That is expected. When everything works, delete that folder: it holds the old
+    tokens and sessions. We tested these steps on a small etcd, without port49d and the broker running on the restored store,
+    and we haven't tested etcds on several hosts.
 
     Start the members serving clients on **loopback only**, for example
     `--listen-client-urls https://127.0.0.1:2379 --advertise-client-urls https://127.0.0.1:2379`. Leave the

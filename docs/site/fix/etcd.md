@@ -58,7 +58,7 @@ etcdctl alarm disarm                        # last, and only when the size is do
 
 ### Open an etcdctl as root on containers or Helm {#make-room-containers-helm}
 
-**We haven't tested these steps.** They come from the shipped files. Run the lines above inside the shell they open.
+Run the lines above inside the shell these open. On containers we tested them on a small etcd, filled to the alarm, without port49d and the broker running. **We haven't tested the Helm steps.** They come from the shipped files.
 
 === "systemd"
 
