@@ -3678,6 +3678,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#break-glass-password" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where to keep the password
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#no-answer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3841,6 +3852,21 @@ did. What still reaches the log differs by platform, and each device page says i
 <p>The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-glass in on the console at all
 times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. On Junos and SR Linux the console was not measured. port49 doesn't recommend it. Each device page says what its
 console does, or that it was not measured.</p>
+<h3 id="break-glass-password">Where to keep the password<a class="headerlink" href="#break-glass-password" title="Permanent link">&para;</a></h3>
+<p>Keep it in a password manager or a vault that records who read it. A shared account doesn't say who logged in, so
+that record is how you find out.</p>
+<ul>
+<li><strong>It must open when the network is down.</strong> Check that you can reach the vault without the devices you would be
+  fixing, and sign in to it without the identity provider that port49 uses. If you can't, keep a sealed copy offline.</li>
+<li><strong>Use a different password on each device,</strong> or at least at each site. One that leaks then opens little.</li>
+<li><strong>Store the enable secret with it</strong> where the device page has you set one.</li>
+<li><strong>Change it after an emergency,</strong> and when someone who knew it leaves.</li>
+<li><strong>Try a new password.</strong> While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake
+  until an emergency. On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass,
+  and put it back. On IOS XR, SR Linux and Junos, stop every port49d the device uses; until they run
+  again nobody can log in with port49 on any device they serve: do it in a maintenance window. The steps are in
+  <a href="../../operate/troubleshooting/#no-token-way-in">troubleshooting</a>.</li>
+</ul>
 <h3 id="no-answer">When port49d's machine gives no answer<a class="headerlink" href="#no-answer" title="Permanent link">&para;</a></h3>
 <p>A power cut, a dead link or a firewall that drops packets gives the device no answer at all, where a stopped port49d
 refuses the connection at once. Our files list two servers. In short:</p>
