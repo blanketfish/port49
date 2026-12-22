@@ -1392,6 +1392,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#etcd-make-room" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Make room in a full etcd
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#etcd-corrupt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3989,6 +4000,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#etcd-make-room" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Make room in a full etcd
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#etcd-corrupt" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4196,6 +4218,9 @@ its own. Each region runs its own port49d and port49-broker.</p>
 <p>List every member. The list is static: there is no member discovery, so a member replaced at a new address
 needs a config change and a restart. With one endpoint, a reboot of that member sends the region's devices
 to break-glass.</p>
+<p>Put the port49d of one region only in a device's server list. A token lives in the session etcd of the region
+that minted it, so another region's port49d finds none and answers <code>FAIL</code> (<code>token_not_found</code>), and most devices
+do not go on to break-glass after a <code>FAIL</code> (<a href="../troubleshooting/#no-token-way-in">why</a>).</p>
 <p>Never mix backends. A split starts on fresh stores: there is no migration from one store to two.</p>
 <p>At start each process scans every live context, 500 to a page, under <code>bulk_timeout</code> (30 seconds). That
 takes about contexts / 500 times the round trip to the session etcd, so keep it in the region.</p>
@@ -4363,8 +4388,8 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 <tbody>
 <tr>
 <td>etcd is full (alarm <code>NOSPACE</code>)</td>
-<td>At the next question: within about 10 seconds.</td>
-<td>Compact and defragment etcd, then run <code>etcdctl alarm disarm</code>.</td>
+<td>At once when a request's write is refused, otherwise at the next question: within about 10 seconds.</td>
+<td><a href="#etcd-make-room">Make room, then disarm</a>.</td>
 </tr>
 <tr>
 <td>etcd reports corruption (alarm <code>CORRUPT</code>)</td>
@@ -4384,7 +4409,8 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 </tbody>
 </table>
 <ul>
-<li><strong>Break-glass.</strong> For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. For
+<li><strong>Break-glass.</strong> For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds
+  (<a href="../../reference/lab-register/#l104">L104</a>). For
   a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
   refused after a minute, stop every port49d the device uses.</li>
 <li><strong>What you see.</strong> port49d says the cause on stderr. <a href="../../reference/commands/#port49d-healthcheck"><code>port49d healthcheck --ready</code></a> fails with the same sentence,
@@ -4392,14 +4418,18 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   <a href="../../reference/alerts/#port49_store_refuses_writes">port49_store_refuses_writes</a> pages on it.
   For a role or for hanging writes, the first line names the time the listeners will close.</li>
 <li><strong>Opening again.</strong> port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
-  accepted, about 50 seconds after etcd takes writes again. You do not restart it.</li>
-<li><strong>Disarming is not enough.</strong> <code>etcdctl alarm disarm</code> without compacting and defragmenting leaves etcd over its
+  accepted, about a minute after etcd takes writes again (56 seconds in the lab, <a href="../../reference/lab-register/#l104">L104</a>). You do not restart it.</li>
+<li><strong>Disarming is not enough.</strong> <code>etcdctl alarm disarm</code> without <a href="#etcd-make-room">making room</a> leaves etcd over its
   quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
-  kilobytes under its quota, it can take small writes for a while: port49d then opens after about 50 seconds and
+  kilobytes under its quota, it can take small writes for a while: port49d then opens after about a minute and
   closes again at the next refused write.</li>
+<li><strong>A login or command that meets the full etcd may be cut off.</strong> The write it makes is refused and port49d
+  closes at once, so that request can end in a dropped connection instead of an answer. A command that needs no
+  write is still answered until port49d closes (<a href="../../reference/lab-register/#l104">L104</a>).</li>
 <li><strong>Open sessions end.</strong> Closing cuts every open session off from port49d. IOS XE then refuses their commands.
   NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
-  (<a href="../../reference/lab-register/#l41">L41</a>). It is the same when the store is down.</li>
+  (<a href="../../reference/lab-register/#l41">L41</a>). It is the same when the store is down. Once port49d
+  opens again, a session on IOS XE goes on without a new login (<a href="../../reference/lab-register/#l104">L104</a>).</li>
 <li><strong>Several port49d.</strong> The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
   closes within about 10 seconds. A region with its own session etcd is not affected.</li>
 <li><strong>A start.</strong> A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
@@ -4407,6 +4437,32 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 <li><strong>A full directory store</strong> does not close port49d: port49d does not write it.</li>
 </ul>
 <p>Each question is one entry in etcd's log: 8,640 a day for each port49d. It adds no revision and no data.</p>
+<h4 id="etcd-make-room">Make room in a full etcd<a class="headerlink" href="#etcd-make-room" title="Permanent link">&para;</a></h4>
+<p>Run this on an etcd member, as etcd's root, with <code>ETCDCTL_ENDPOINTS=https://127.0.0.1:2379</code> and
+<code>ETCDCTL_CACERT</code>, <code>ETCDCTL_CERT</code> and <code>ETCDCTL_KEY</code> set to root's identity (the same flags as in
+<a href="../backup-and-restore/">backup and restore</a>). It works on etcd 3.5 and 3.6, for one member or several.</p>
+<div class="highlight"><pre><span></span><code>etcdctl<span class="w"> </span>alarm<span class="w"> </span>list<span class="w">                          </span><span class="c1"># NOSPACE is the one to fix; for CORRUPT, stop and see below</span>
+<span class="nv">rev</span><span class="o">=</span><span class="k">$(</span>etcdctl<span class="w"> </span>endpoint<span class="w"> </span>status<span class="w"> </span>-w<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-o<span class="w"> </span><span class="s1">'"revision":[0-9]*'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d:<span class="w"> </span>-f2<span class="k">)</span>
+etcdctl<span class="w"> </span>--command-timeout<span class="o">=</span>10m<span class="w"> </span>compact<span class="w"> </span>--physical<span class="w"> </span><span class="s2">"</span><span class="nv">$rev</span><span class="s2">"</span><span class="w">  </span><span class="c1"># drops old history, waits until it is gone; run once</span>
+etcdctl<span class="w"> </span>--command-timeout<span class="o">=</span>10m<span class="w"> </span>defrag<span class="w"> </span>--cluster<span class="w">            </span><span class="c1"># gives the space back, one member after the other</span>
+etcdctl<span class="w"> </span>endpoint<span class="w"> </span>status<span class="w"> </span>--cluster<span class="w"> </span>-w<span class="w"> </span>table<span class="w">  </span><span class="c1"># DB SIZE must now be well under the quota</span>
+etcdctl<span class="w"> </span>alarm<span class="w"> </span>disarm<span class="w">                        </span><span class="c1"># last, and only when the size is down; run once</span>
+</code></pre></div>
+<ul>
+<li><strong>Order matters.</strong> A bare <code>alarm disarm</code> changes nothing: etcd is still over its quota and raises the alarm again at the next write.</li>
+<li><strong>While it runs.</strong> A member that defragments answers nothing until it is done. The members go one after the other, so with three members the other two keep answering.
+  port49d is already closed, so nothing is lost. If a member's advertised address is not reachable from
+  where you run this, run <code>ETCDCTL_ENDPOINTS=https://&lt;that member&gt;:2379 etcdctl --command-timeout=10m defrag</code> on that member instead of using <code>--cluster</code>.</li>
+<li><strong>It can take a minute or so.</strong> On a full 2 GB etcd the defrag alone took 44 seconds. The long
+  <code>--command-timeout</code> is there for that: let it finish.</li>
+<li><strong>If DB SIZE is still near the quota,</strong> run the <code>defrag</code> line once more, then check again. A compact without
+  <code>--physical</code> returns before the old data is gone, and a defrag right after it frees nothing.</li>
+<li><strong>If DB SIZE stays near the quota after that,</strong> live data fills it and compacting frees nothing. On etcd 3.6 the
+  table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise <code>quota-backend-bytes</code> on every
+  member and restart it one at a time, then run <code>etcdctl alarm disarm</code>. See also
+  <a href="#your-own-etcd">if you run your own etcd</a>.</li>
+<li><strong>After the disarm</strong> port49d opens by itself, about a minute later. Do not restart it.</li>
+</ul>
 <h4 id="etcd-corrupt">etcd reports corruption<a class="headerlink" href="#etcd-corrupt" title="Permanent link">&para;</a></h4>
 <p>An etcd member found that its data differs from the other members' and raised the <code>CORRUPT</code> alarm. etcd then
 refuses every write on the whole cluster. Compacting does not help.</p>
@@ -4425,11 +4481,11 @@ etcd takes writes again.</p>
   default, or when a member's database uses more than 80% of its limit. They name the members, and the start goes on.
   A member that gave no answer is left out. Fix it before etcd is full: a full etcd refuses every write, and then no
   login by token works. Set <code>quota-backend-bytes</code>, turn on auto-compaction (<code>auto-compaction-mode</code> and
-  <code>auto-compaction-retention</code>), then compact and defragment. A 2 GiB limit set on purpose gets the line too.</li>
+  <code>auto-compaction-retention</code>), then <a href="#etcd-make-room">compact and defragment</a>. A 2 GiB limit set on purpose gets the line too.</li>
 <li>etcd before 3.6 does not report its size limit (3.5.21 was checked; 3.6 reports it). For such a member port49d says
   how big its database is, only when that is more than 80% of etcd's 2 GiB default, and says it cannot see the member's
   limit. Check <code>--quota-backend-bytes</code> on the member first: if the database is under 80% of it, there is nothing to do. If
-  not, raise it, then compact and defragment. Below that size port49d says nothing.</li>
+  not, raise it, then <a href="#etcd-make-room">compact and defragment</a>. Below that size port49d says nothing.</li>
 <li>Load the shipped alert <a href="../../reference/alerts/#etcd_db_nearly_full">etcd_db_nearly_full</a>. It opens a ticket at
   80% of the quota, before anything is refused.</li>
 </ul>
@@ -4486,7 +4542,7 @@ them again, nobody can log in with a token on any device that uses them.</p>
 </tr>
 <tr>
 <td>etcd is full: it answers reads and refuses writes</td>
-<td>It stays open only until port49d's next write question, about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See <a href="#etcd-takes-no-writes">when etcd takes no writes</a>.</td>
+<td>It stays open only until a request's write is refused or port49d asks again, within about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See <a href="#etcd-takes-no-writes">when etcd takes no writes</a>.</td>
 </tr>
 <tr>
 <td>port49d's etcd role can't read <code>meta/witness</code></td>

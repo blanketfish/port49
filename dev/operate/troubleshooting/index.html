@@ -4141,7 +4141,7 @@
 <tr>
 <td><code>/readyz</code> says etcd <code>is full</code>, <code>reports corruption</code>, <code>refuses port49d's writes</code> or <code>does not finish port49d's writes</code></td>
 <td>etcd answers reads and takes no writes. port49d has closed its listeners, and devices use their local login.</td>
-<td>Do what the line says: <a href="../stores/#etcd-takes-no-writes">when etcd takes no writes</a>.</td>
+<td>Do what the line says: <a href="../stores/#etcd-takes-no-writes">when etcd takes no writes</a>. If etcd is full, <a href="../stores/#etcd-make-room">make room and disarm</a>.</td>
 </tr>
 <tr>
 <td>The start of port49d or the broker says etcd has "a 2 GiB size limit, etcd's default", "uses more than 80% of its size limit", or "more than 80% of etcd's 2 GiB default size limit. This etcd version does not report its own limit"</td>
@@ -4309,7 +4309,7 @@ the inventory. First see which case you are in.</p>
 <li>Run <code>curl &lt;port49d-host&gt;:9049/readyz</code>. If it answers 200, port49d is healthy: go to the first table. If it says
    <code>waiting for the store</code>, port49d is answering <code>ERROR</code>: go to the second table. If it says that etcd is full,
    reports corruption or takes no writes, port49d has closed its listeners: try break-glass again, and see
-   <a href="../stores/#etcd-takes-no-writes">when etcd takes no writes</a>.</li>
+   <a href="../stores/#etcd-takes-no-writes">when etcd takes no writes</a>. If etcd is full, <a href="../stores/#etcd-make-room">make room and disarm</a>.</li>
 <li>Find the device's platform in the table.</li>
 </ol>
 <p><strong>While port49d is healthy:</strong></p>
