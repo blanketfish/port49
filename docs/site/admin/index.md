@@ -43,12 +43,16 @@ Run these on a workstation that has your policy and inventory files. They work o
 1. Check that the policy loads and passes its tests. Look for a last line that counts tests and failures, such as
    `2 tests, 0 failed`:
 
+    Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
+
     ```sh title="In your policy repository"
     port49 policy test --policy policy.yaml --inventory inventory.yaml
     ```
 
 2. Ask why one subject gets what it gets on one device. Look for the subject, the grants that matched, the roles, the
    level and the session age:
+
+    Command reference: [`port49 explain`](../reference/commands.md#port49-explain).
 
     ```sh title="In your policy repository"
     port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1

@@ -11,12 +11,12 @@ remove many devices on purpose, and how to check a change before it ships.
 ## The limit: `max_removed_percent`
 
 A partly available source, a mistyped filter or a short NetBox page would otherwise silently lock the fleet out. So every
-sync, and every inventory reload in port49d, is **refused** when it takes more than `max_removed_percent` of the devices in
+sync, and every inventory reload in port49d, is **refused** when it takes more than [`max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) of the devices in
 force out of service. A device counts when it is removed, newly refused admission, left with no address, or
 [left with no scope that a grant uses](#nobody-can-log-in).
 
 - The default is **10**, on the service (`safety.max_removed_percent`, or a source's own `safety:`) and in port49d
-  (`inventory.max_removed_percent`).
+  ([`inventory.max_removed_percent`](../reference/config/port49d.md#inventory-max_removed_percent)).
 - `0` refuses every removal. `100` turns the limit off.
 - A device that gets another shared key, transport or address doesn't count here. Those are
   [held](inventory-held-changes.md).
@@ -29,9 +29,9 @@ force out of service. A device counts when it is removed, newly refused admissio
 Decommissioning more than a tenth of the fleet is a planned change. Do it in daytime, with the source's owner reachable.
 Raise **both** limits, in this order:
 
-1. If the devices come from the service, raise `safety.max_removed_percent` (or the source's own) in
+1. If the devices come from the service, raise [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) (or the source's own) in
    `port49-inventory.yaml` and restart the service.
-2. In `port49d.yaml`, raise `inventory.max_removed_percent` and send SIGHUP to port49d. This limit is also the only check on
+2. In `port49d.yaml`, raise [`inventory.max_removed_percent`](../reference/config/port49d.md#inventory-max_removed_percent) and send SIGHUP to port49d. This limit is also the only check on
    what port49d's own policy edit does to admission, so it applies to a policy edit that newly refuses or quarantines devices.
 3. Make the change, watch it apply, and **lower both back**.
 
@@ -40,7 +40,7 @@ port49d's limit is then the only thing between a partial NetBox page and most of
 
 ## Check a change before it ships
 
-`port49 inventory diff` runs the same check offline, on a workstation or in CI. For a ten-device `old.yaml` and a `new.yaml`
+[`port49 inventory diff`](../reference/commands.md#port49-inventory-diff) runs the same check offline, on a workstation or in CI. For a ten-device `old.yaml` and a `new.yaml`
 without the last two devices:
 
 ```sh title="In your policy repository"
@@ -71,10 +71,10 @@ log in to it through port49. port49 says so, once for the change:
 ! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
 ```
 
-The line is in `port49 inventory diff`, in the log of port49-inventory and of port49d, and in the answer of
-`port49 inventory sync` (`no_access` in `--json`). With many devices it counts them and names the first ten.
+The line is in [`port49 inventory diff`](../reference/commands.md#port49-inventory-diff), in the log of port49-inventory and of port49d, and in the answer of
+[`port49 inventory sync`](../reference/commands.md#port49-inventory-sync) (`no_access` in `--json`). With many devices it counts them and names the first ten.
 
-A few devices are published. Many are refused, as a removal is: such a device counts toward `max_removed_percent`, on the
+A few devices are published. Many are refused, as a removal is: such a device counts toward [`max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent), on the
 service and in port49d, each device under one reason only. The refusal names them:
 
 ```text title="You should see"
@@ -89,4 +89,4 @@ These never count:
 - a device that had no grant before;
 - a device port49d couldn't serve, because it was refused or had no address;
 - a device whose grant expired;
-- a device that a policy edit alone left without a grant. `port49 policy diff` shows those.
+- a device that a policy edit alone left without a grant. [`port49 policy diff`](../reference/commands.md#port49-policy-diff) shows those.

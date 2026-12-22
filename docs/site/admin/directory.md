@@ -6,7 +6,7 @@ description: Connect port49 to an LDAP directory for groups, certificate mapping
 # The directory
 
 This page connects port49 to a directory (LDAP or Active Directory). At the end the broker can find the people behind your
-`group:` subjects and the `username_attribute` a device login uses. The directory is also where
+`group:` subjects and the [`username_attribute`](../reference/config/port49d.md#broker-directory-username_attribute) a device login uses. The directory is also where
 [directory password sign-in](sign-in/directory-password.md) checks passwords. It is off until you configure
 `broker.directory`. Every key is in the [port49d reference](../reference/config/port49d.md).
 
@@ -17,7 +17,7 @@ A [principal](../concepts/index.md#glossary) is the name port49 gives a person a
 1. Describe the directory in the broker config. `deploy/compose/config/port49-broker.yaml`
    has a commented `broker.directory:` block to start from. A minimal Active Directory block with a Kerberos bind looks like this:
 
-    ```yaml title="/etc/port49/port49-broker.yaml"
+    ```yaml title="port49-broker.yaml"
     broker:
       directory:
         servers:
@@ -31,6 +31,17 @@ A [principal](../concepts/index.md#glossary) is the name port49 gives a person a
         base_dn: dc=example,dc=com
         nested_groups: in_chain
     ```
+
+    The keys that matter:
+
+    - [`servers.uri`](../reference/config/port49d.md#broker-directory-servers-uri): the directory server to ask
+    - [`servers.site`](../reference/config/port49d.md#broker-directory-servers-site): which site the server is in; the broker prefers its own
+    - [`servers.priority`](../reference/config/port49d.md#broker-directory-servers-priority): which server first, within a site
+    - [`ca_file`](../reference/config/port49d.md#broker-directory-ca_file): the CA that signs the directory's certificate
+    - [`bind.mechanism`](../reference/config/port49d.md#broker-directory-bind-mechanism): how the broker proves itself to the directory
+    - [`bind.keytab_file`](../reference/config/port49d.md#broker-directory-bind-keytab_file): the Kerberos key for the bind
+    - [`base_dn`](../reference/config/port49d.md#broker-directory-base_dn): where in the directory to search
+    - [`nested_groups`](../reference/config/port49d.md#broker-directory-nested_groups): how groups inside groups count
 
     The broker prefers servers in its own site, then the highest `priority`, then file order. A plain `ldap://` server
     needs `start_tls: true`.
@@ -70,14 +81,14 @@ A directory outage never makes `/readyz` fail. What keeps working depends on how
 
 1. For `grace` (4h by default), a session on a stored membership goes on.
 2. Past `grace`, a [mint](../concepts/index.md#glossary) (a new token) or refresh is refused `directory_unavailable`.
-3. Past `session.staleness_ceiling` (4h by default), a command is denied `context_stale`.
+3. Past [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4h by default), a command is denied `context_stale`.
 
 [Troubleshooting](../operate/troubleshooting/index.md) shows what a stale copy looks like.
 
 ### A server that stops answering {#a-server-that-stops-answering}
 
 A firewall that dropped its state can leave a directory server open but silent. Each query then waits
-`broker.directory.query_timeout`, and the broker dials a new connection. You see a brief burst of slow mints, with
+[`broker.directory.query_timeout`](../reference/config/port49d.md#broker-directory-query_timeout), and the broker dials a new connection. You see a brief burst of slow mints, with
 `port49_directory_server_up` still 1, counted by `port49_directory_queries_total{outcome="fault"}`.
 
 If a server keeps timing out, port49 stops sending it queries until a probe, every `circuit_breaker.probe_interval` (1m), finds it answering. That happens after
@@ -108,22 +119,22 @@ We tested the Windows row on Windows Server 2025 only. We haven't tested older W
 
 ## Who a person is
 
-`principal_attribute` and `username_attribute` must be writable only by directory administrators, and need a
+[`principal_attribute`](../reference/config/port49d.md#broker-directory-principal_attribute) and [`username_attribute`](../reference/config/port49d.md#broker-directory-username_attribute) must be writable only by directory administrators, and need a
 case-insensitive matching rule. Whoever can write them chooses who a person is.
 
 port49 ties a principal to the directory entry it first saw, by the entry's immutable id (`entryUUID` or `objectGUID`), so a
 rename is followed. Two entries claiming one principal are refused `identity_ambiguous`. A username that two entries claim is
 refused `username_collision`.
 
-When a person's entry is rebuilt with a new id, run `port49 directory forget <principal>` on your workstation, through your
+When a person's entry is rebuilt with a new id, run [`port49 directory forget <principal>`](../reference/commands.md#port49-directory-forget) on your workstation, through your
 agent. It releases the tie, and needs the `forget_principals` right and a touch.
 
-`nested_groups` is `in_chain` (Active Directory's chain matching), `recursive` or `direct`. `prewarm` looks up group
-members ahead of a person's first login. `broker.refresh_interval` (5m by default) re-verifies every live principal.
+[`nested_groups`](../reference/config/port49d.md#broker-directory-nested_groups) is `in_chain` (Active Directory's chain matching), `recursive` or `direct`. `prewarm` looks up group
+members ahead of a person's first login. [`broker.refresh_interval`](../reference/config/port49d.md#broker-refresh_interval) (5m by default) re-verifies every live principal.
 
 ## Certificate mapping
 
-`certificate_mapping` says how a client certificate finds its directory entry:
+[`certificate_mapping`](../reference/config/port49d.md#broker-directory-certificate_mapping-kind) says how a client certificate finds its directory entry:
 
 1. The certificate must match exactly one entry. No match is refused `identity_unmapped`, and more than one is refused
    `identity_ambiguous`. port49 never picks one.

@@ -24,7 +24,7 @@ signs in as the first row. port49 does not issue workload identities itself. It 
 
 ## Say what the tokens are for {#purpose}
 
-`port49 workload token --purpose "nightly backup"` adds those words to the decision log, in `purpose` on each `mint`
+[`port49 workload token --purpose "nightly backup"`](../reference/commands.md#port49-workload-token) adds those words to the decision log, in `purpose` on each `mint`
 record. They help you tell one job's requests from another's, and they don't affect access. The purpose is written to
 the log, so don't put a secret in it. Anything after 200 bytes is cut. Write words with spaces: a long name in mixed
 case, such as `NightlyBackupCoreRouters`, looks like a token and is hidden.
@@ -38,7 +38,7 @@ The [Oxidized guide](workloads-oxidized.md) uses [step-ca](https://smallstep.com
 `step-ca-workload.tpl`, the broker's verifier, enrolling, renewing and the bad-day table.
 
 Give each host its own provisioner, with the SPIFFE ID fixed in its template, so a host can only obtain its own name. For an
-immediate stop, use `port49 revoke` ([Revocation](revocation.md)) instead of waiting for the CA's CRL.
+immediate stop, use [`port49 revoke`](../reference/commands.md#port49-revoke) ([Revocation](revocation.md)) instead of waiting for the CA's CRL.
 
 !!! warning "The certificate must name the CA's CRL"
     A certificate whose CRL distribution points do not name step-ca's CRL is refused
@@ -62,7 +62,12 @@ subjects:
     username: svc-backup
 ```
 
-`port49 policy test` reports `group_subject` for the first and `workload_no_username` for a subject with no
+The keys that matter:
+
+- [`machine_group`](../reference/config/policy.md#subjects-machine_group): a directory group of workloads
+- [`token_ttl`](../reference/config/policy.md#subjects-token_ttl): how long a token lasts
+
+[`port49 policy test`](../reference/commands.md#port49-policy-test) reports `group_subject` for the first and `workload_no_username` for a subject with no
 `username`, which then mints only under `broker.identity.machines[].directory`
 ([Roles and grants](roles-and-grants.md#machine_group)).
 
@@ -71,7 +76,7 @@ subjects:
 The broker finds a workload's entry through a `directory:` block on the machine verifier. It is off until you write it,
 and all four keys are required:
 
-```yaml title="/etc/port49/port49-broker.yaml"
+```yaml title="port49-broker.yaml"
 broker:
   identity:
     machines:
@@ -85,9 +90,16 @@ broker:
           issuers: ["CN=Example Workload CA,O=Example"]
 ```
 
+The keys that matter:
+
+- [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-machines-trust_anchor_file): the CA that signs workload certificates
+- [`spiffe_trust_domains`](../reference/config/port49d.md#broker-identity-machines-spiffe_trust_domains): the trust domains it accepts
+- [`directory.kind`](../reference/config/port49d.md#broker-identity-machines-directory-kind): how a workload finds its directory entry
+- [`directory.attribute`](../reference/config/port49d.md#broker-identity-machines-directory-attribute): the entry attribute that holds the SPIFFE ID
+
 - `kind: spiffe_id` is the only kind. The entry holds the workload's SPIFFE ID in `attribute`.
-- `attribute` has **no default**, and the config refuses the attribute `broker.directory` uses for `username_attribute`
-  or `principal_attribute`. Use `uid` or `description`.
+- `attribute` has **no default**, and the config refuses the attribute `broker.directory` uses for [`username_attribute`](../reference/config/port49d.md#broker-directory-username_attribute)
+  or [`principal_attribute`](../reference/config/port49d.md#broker-directory-principal_attribute). Use `uid` or `description`.
 - `allow_weak: true` acknowledges that a SPIFFE ID is matched by a lookup, not a signature, so the mapping is only as
   strong as who can write `attribute`. `issuers` are the RFC 4514 DNs of the CAs whose certificates it accepts.
 
@@ -104,12 +116,14 @@ names them in `identity:`. port49d prints the rule at start. What the workload s
 | No entry holds its SPIFFE ID | refused `identity_unmapped` | add the entry, or the value to it |
 | Two entries hold it | refused `identity_ambiguous` | remove one |
 | The directory is down past `grace` | refused `directory_unavailable`, and `port49 workload` exits **75** | restore the directory; pre-warm keeps recently mapped workloads working until then |
-| The directory is down longer than `session.staleness_ceiling` | live device sessions deny `context_stale` | the same |
+| The directory is down longer than [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) | live device sessions deny `context_stale` | the same |
 
 Keep pre-warm on: it lets a mapped workload [mint](../concepts/index.md#glossary) through a short directory outage.
 
 port49 ties a workload to the directory entry it first saw. If a host is rebuilt with a new directory entry, release the
 tie from your workstation, through your agent:
+
+Command reference: [`port49 directory forget`](../reference/commands.md#port49-directory-forget).
 
 ```sh title="On your workstation"
 port49 directory forget spiffe://example.com/host/backup-01
@@ -130,7 +144,7 @@ reverse.
 
 !!! warning "One short window remains"
     A SPIFFE ID written onto a person's entry takes effect at the next directory refresh, while
-    `port49 revoke --principal user:<email>` is immediate. Until the refresh, the entry could serve both domains. Only a
+    [`port49 revoke --principal user:<email>`](../reference/commands.md#port49-revoke) is immediate. Until the refresh, the entry could serve both domains. Only a
     directory administrator can open this window, the same person who could add the user to any group. If it happens,
     revoke the person, then fix the entry ([Revocation](revocation.md)).
 

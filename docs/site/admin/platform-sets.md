@@ -10,7 +10,7 @@ sends and how its privilege is written. Your policy pins one with `platform_set:
 set as a reviewed change. At the end the policy names a set, and you know what changed.
 
 A policy that pins none uses `1.0.0` on every later binary, so upgrading port49 never changes what a policy renders.
-`port49 platform list` and `show` print the newest set unless you pass `--set` or the policy.
+[`port49 platform list`](../reference/commands.md#port49-platform-list) and `show` print the newest set unless you pass `--set` or the policy.
 
 ## Do you need to move?
 
@@ -18,7 +18,7 @@ A policy with no `platform_set:` misses these things, compared with the newest s
 
 | Platform | What `1.0.0` lacks |
 |---|---|
-| `arista_eos` | The stricter `port49 devices check-config` of `1.4.0`. The replies are the same. |
+| `arista_eos` | The stricter [`port49 devices check-config`](../reference/commands.md#port49-devices-check-config) of `1.4.0`. The replies are the same. |
 | `cisco_iosxe` | The stricter `port49 devices check-config` of `1.4.0`. The replies are the same. |
 | `cisco_nxos` | Nothing. The settings are the same. |
 | `juniper_junos` | Your `permit` and `deny` rules and the role's `privilege:` are not sent. What a user can run depends on the login class on the device and on any `attributes:` in the policy. |
@@ -26,7 +26,7 @@ A policy with no `platform_set:` misses these things, compared with the newest s
 A platform port49 ships no settings for gets the same generic ones in every set.
 
 port49d and the broker print a notice at start and at each reload while the policy names no set. `check-config` and
-`port49 policy test` print it too. It refuses nothing.
+[`port49 policy test`](../reference/commands.md#port49-policy-test) print it too. It refuses nothing.
 
 - **No Junos devices:** move when you like, with the steps below.
 - **A new deployment with Junos:** put `platform_set: 1.4.0` in the policy from the start, before you add Junos devices.
@@ -43,7 +43,7 @@ port49d and the broker print a notice at start and at each reload while the poli
 | `1.3.0` | `deny_reach_bits: [view-configuration]` on Junos. A reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where `rpc_entry_denies` is kept. |
 | `1.4.0` | A stricter `check-config` on `arista_eos` and `cisco_iosxe` (see below). |
 
-Sets 1.1.0 to 1.3.0 change only `juniper_junos`. Set 1.4.0 changes what `port49 devices check-config` reports for
+Sets 1.1.0 to 1.3.0 change only `juniper_junos`. Set 1.4.0 changes what [`port49 devices check-config`](../reference/commands.md#port49-devices-check-config) reports for
 `arista_eos` and `cisco_iosxe`:
 
 - Both: it reports an enable list that holds `local`, `enable`, `line` or `none` anywhere in it. Set 1.3.0 read only a list
@@ -57,19 +57,21 @@ Sets 1.1.0 to 1.3.0 change only `juniper_junos`. Set 1.4.0 changes what `port49 
 
 ## Move to a newer set {#move-to-a-newer-set}
 
-!!! warning "Do not edit `platform_set` by hand"
+!!! warning "Do not edit [`platform_set`](../reference/config/policy.md#platform_set) by hand"
     A moved pin changes what the policy renders, so moving it is a reviewed change. Use the command below.
 
 1. Upgrade every port49 binary first. A binary that doesn't have the new set can't load a policy pinned to it.
 2. Work on a copy of the policy, because port49 loads a change to the live file within seconds. On a workstation that has
    the copy and the inventory, run:
 
+    Command reference: [`port49 platform upgrade`](../reference/commands.md#port49-platform-upgrade).
+
     ```sh title="In your policy repository"
     port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
     ```
 
 3. Read what the move changes. The command writes nothing unless you add `--write`, which rewrites the pin and nothing else.
-4. Run `port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml`. It fails on the move until each
+4. Run [`port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml`](../reference/commands.md#port49-policy-diff). It fails on the move until each
    gated key is acknowledged.
 5. Add the [`acknowledge:`](policy-review.md#acknowledge) entries it asks for, each with a reason a reviewer can read.
 6. Run `port49 policy diff` again and look for a pass.
@@ -113,7 +115,7 @@ commands once with each. You are still asked:
 - if the inventory has no devices at all;
 - if you move back to an older set, also for platforms you don't have. `policy diff` prints the entries ready to paste.
 
-Before you add the first device of a platform, read [its page](devices/index.md) and run `port49 devices check-config` on the
+Before you add the first device of a platform, read [its page](devices/index.md) and run [`port49 devices check-config`](../reference/commands.md#port49-devices-check-config) on the
 device's configuration.
 
 ??? info "How we tested this"

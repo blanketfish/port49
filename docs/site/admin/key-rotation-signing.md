@@ -9,7 +9,7 @@ This page applies only if you run the inventory service. At the end the service 
 only that one.
 
 The service signs each bundle with `signing_key_file`. port49d verifies every bundle against the public keys in
-`inventory.service.verify_key_files`. Keep two in that list while the key rotates, the old key's and the new key's. SIGHUP
+[`inventory.service.verify_key_files`](../reference/config/port49d.md#inventory-service-verify_key_files). Keep two in that list while the key rotates, the old key's and the new key's. SIGHUP
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 

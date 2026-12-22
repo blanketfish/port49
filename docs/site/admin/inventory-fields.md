@@ -21,15 +21,15 @@ Nautobot the site above a room needs none. The same holds for virtual machines.
 | What port49 needs | Where it comes from | Custom field? |
 |---|---|---|
 | Name | The device's name | No |
-| Address | The primary IP. Set `addresses.interfaces` if devices connect from another interface, such as a loopback. | No |
-| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map `platform: platform.name` instead. Use `platform_aliases` if your name differs from port49's. |
+| Address | The primary IP. Set [`addresses.interfaces`](../reference/config/port49-inventory.md#sync-addresses-interfaces) if devices connect from another interface, such as a loopback. | No |
+| Platform | NetBox: the platform's slug. Nautobot: the platform's network driver. | No. In Nautobot, set the network driver on each platform. If your platform names have no spaces, you can map `platform: platform.name` instead. Use [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases) if your name differs from port49's. |
 | `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot: the role's name, and the name of the location the device is in, not its parent. | No |
-| The site above a room or a building (Nautobot) | The nearest location of a type you name, with `location_type.Site` in `map` ([how](inventory-site-region.md#site-above-a-room)) | No |
+| The site above a room or a building (Nautobot) | The nearest location of a type you name, with `location_type.Site` in [`map`](../reference/config/port49-inventory.md#sync-map) ([how](inventory-site-region.md#site-above-a-room)) | No |
 | The tenant | NetBox: `tenant.slug` in `map`. Nautobot: `tenant.name` ([how](#tenant)) | No |
 | NetBox's region or site group | The outermost one or the whole path, with `site.region.top`, `site.region.path`, `site.group.top` or `site.group.path` in `map` ([how](inventory-site-region.md#region)). Nautobot has none: use `location_type.<type>` or a custom field. | No |
 | Anything else a policy scope matches, such as `pci` | A custom field you name in `map` ([how](#own-field)) | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
-| TLS instead of a shared key | `transport: tls` on the source, or a field you name in `transport_field` ([how](inventory-tls.md)) | No, or one text field if you move over gradually |
+| TLS instead of a shared key | `transport: tls` on the source, or a field you name in [`transport_field`](../reference/config/port49-inventory.md#sync-transport_field) ([how](inventory-tls.md)) | No, or one text field if you move over gradually |
 
 !!! warning "Nautobot: two locations with the same name are one `site`"
     If two sites each have a location named "Room 1", devices in both get `site: Room 1`. A scope for that `site` then
@@ -41,16 +41,26 @@ Custom fields decide access here, so limit who can edit them
 
 ## The tenant {#tenant}
 
-1. In the source in `port49-inventory.yaml`, add the tenant to `map`, beside `url`. A `map` replaces the built-in one, so
+1. In the source in `port49-inventory.yaml`, add the tenant to [`map`](../reference/config/port49-inventory.md#sync-map), beside `url`. A `map` replaces the built-in one, so
    name the others too:
 
-    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: netbox
+        type: netbox              # or nautobot
+        url: https://netbox.example.com
+        ca_file: /etc/port49-inventory/source-ca.pem
+        token_secret_ref: file:/etc/port49-inventory/source-token
         map:
           platform: platform.slug   # Nautobot: platform.network_driver
           site: site.slug           # Nautobot: location.name
           role: role.slug           # Nautobot: role.name
           tenant: tenant.slug       # Nautobot: tenant.name
     ```
+
+    The keys that matter:
+
+    - [`map`](../reference/config/port49-inventory.md#sync-map): which source field becomes which attribute; it replaces the built-in one
 
 2. Restart port49-inventory.
 3. Match it in a policy scope:
@@ -62,21 +72,36 @@ Custom fields decide access here, so limit who can edit them
         on_missing: exclude
     ```
 
+    The keys that matter:
+
+    - [`match`](../reference/config/policy.md#scopes-match): which devices the scope selects
+    - [`on_missing`](../reference/config/policy.md#scopes-on_missing): what to do with a device that has no tenant
+
 A device without a tenant is not in this scope. The token must be allowed to view tenants
 ([permissions](inventory-netbox.md#token-permissions)).
 
 ## A field of your own {#own-field}
 
 1. In NetBox or Nautobot, make a custom field on devices. It can be text, a number or true/false.
-2. Add its key to the source's `map`. The `map` must have `platform`, and `site` and `role` too if your policy uses them:
+2. Add its key to the source's [`map`](../reference/config/port49-inventory.md#sync-map). The `map` must have `platform`, and `site` and `role` too if your policy uses them:
 
-    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: netbox
+        type: netbox              # or nautobot
+        url: https://netbox.example.com
+        ca_file: /etc/port49-inventory/source-ca.pem
+        token_secret_ref: file:/etc/port49-inventory/source-token
         map:
           platform: platform.slug   # Nautobot: platform.network_driver
           site: site.slug           # Nautobot: location.name
           role: role.slug           # Nautobot: role.name
           pci: custom_fields.pci
     ```
+
+    The keys that matter:
+
+    - [`map`](../reference/config/port49-inventory.md#sync-map): adds the custom field `pci` as an attribute
 
 3. Restart the service. A policy scope can now match `pci`.
 
@@ -101,10 +126,20 @@ Rules for the field:
 If your names differ from port49's, translate them. For example, your IOS XE devices have the platform `cisco_ios`,
 which port49 doesn't take for IOS XE:
 
-```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+```yaml title="port49-inventory.yaml"
+sync:
+  - name: netbox
+    type: netbox              # or nautobot
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token
     platform_aliases:
       cisco_ios: cisco_iosxe
 ```
+
+The keys that matter:
+
+- [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases): your platform name on the left, port49's on the right
 
 Do this only if every device on that platform runs IOS XE. If some run classic IOS, give the IOS XE devices their own
 platform in NetBox or Nautobot instead. Without the translation, port49 sends those devices no privilege level, and a scope

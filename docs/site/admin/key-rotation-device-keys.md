@@ -28,6 +28,13 @@ keys:
       - {version: 1, secret_ref: "file:/etc/port49/keys/core-v1", retire_after: "2027-01-31"}
 ```
 
+The keys that matter:
+
+- [`current.version`](../reference/config/policy.md#keys): the version new packets are checked with first
+- [`current.secret_ref`](../reference/config/policy.md#keys): where the key file is
+- [`accept`](../reference/config/policy.md#keys): older versions that still admit a device
+- [`retire_after`](../reference/config/policy.md#keys): the last day an accepted version works
+
 !!! warning "File first, policy line second"
     Put the key file in place first, then add the policy line that names it. To remove a key, take the policy line out
     first, then the file.
@@ -52,6 +59,8 @@ never an edit.
     newline the file ends in is dropped when it is read, so type the key in from the file.
 
     === "systemd"
+
+        Command reference: [`port49d key device`](../reference/commands.md#port49d-key-device).
 
         ```sh title="On the port49d server"
         sudo port49d key device core-v2   # a new name for every version
@@ -96,6 +105,8 @@ never an edit.
         Put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old keys too.
         Then make the new key there:
 
+        Command reference: [`port49d key device`](../reference/commands.md#port49d-key-device).
+
         ```sh title="Where you run kubectl and helm"
         port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
         ```
@@ -104,7 +115,7 @@ never an edit.
         ExternalSecret. Then save `~/port49-secrets` again, and delete it here.
 
 2. Edit the policy: the new version becomes `current`, and the old one moves to `accept` with a `retire_after` date. Run
-   `port49 policy test` and `port49 policy diff` in CI. `policy test` refuses a `secret_ref` outside `key_secret_refs`, and
+   [`port49 policy test`](../reference/commands.md#port49-policy-test) and [`port49 policy diff`](../reference/commands.md#port49-policy-diff) in CI. `policy test` refuses a `secret_ref` outside `key_secret_refs`, and
    `diff` names any version that now points at a different reference.
 3. Apply the policy. A new version is in force for the next packet.
 
@@ -117,7 +128,7 @@ never an edit.
     === "Containers"
 
         `docker compose up -d` copies `config/policy.yaml` into both `-etc` volumes. port49d reads it at
-        `policy.watch_interval` (5 s here), so `port49_key_secret_files_changed` stays 0.
+        [`policy.watch_interval`](../reference/config/port49d.md#policy-watch_interval) (5 s here), so `port49_key_secret_files_changed` stays 0.
         [Upgrade with containers](../operate/containers/upgrade.md#4-change-the-policy-or-the-inventory) says how to see
         that it is in force.
 
@@ -126,7 +137,7 @@ never an edit.
         `helm upgrade` with `--set-file policy=policy.yaml`. No pod restarts, and it takes
         [up to about 2 minutes](../operate/helm/upgrade.md#5-change-the-policy-or-the-inventory).
 
-4. Put the new key on each device. `port49 keys show --policy FILE --inventory FILE DEVICE` says which key set a device is
+4. Put the new key on each device. [`port49 keys show --policy FILE --inventory FILE DEVICE`](../reference/commands.md#port49-keys-show) says which key set a device is
    admitted under, by which rule, and which version to provision. It never prints the secret.
 5. Watch the old version empty out, then remove it: [Retire the old device key](key-rotation-retire.md).
 

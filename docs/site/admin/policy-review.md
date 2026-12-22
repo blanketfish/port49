@@ -6,14 +6,16 @@ description: Check what a policy change grants or removes with policy test, poli
 # Reviewing a policy change
 
 This page shows how to check what a policy change grants or removes before it ships. At the end you can run the checks by
-hand and in CI. Four commands read the policy: `port49 policy test`, `port49 policy diff`, `port49 policy replay` and
-`port49 explain`.
+hand and in CI. Four commands read the policy: [`port49 policy test`](../reference/commands.md#port49-policy-test), [`port49 policy diff`](../reference/commands.md#port49-policy-diff), [`port49 policy replay`](../reference/commands.md#port49-policy-replay) and
+[`port49 explain`](../reference/commands.md#port49-explain).
 
 They take `--policy FILE --inventory FILE` (`policy diff` takes `--old` and `--new` with one `--inventory`). They never read
 a secret, and with the files given they never ask a broker. Everything they print is redacted as the daemon's records are.
 Run them on a workstation or in CI.
 
 ## port49 policy test
+
+Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml [--config port49d.yaml]
@@ -48,6 +50,8 @@ review questions and not failures. Here two of them say that no device is in `dc
 
 ## port49 policy diff
 
+Command reference: [`port49 policy diff`](../reference/commands.md#port49-policy-diff).
+
 ```sh title="In your policy repository"
 port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml
 ```
@@ -61,11 +65,11 @@ A lowering, such as a narrower permit or a dropped right, prints and passes. The
 | Label | The change | What clears it |
 |---|---|---|
 | `EXPANDS` | a command a deny, pipeline stage or quarantine refused is now permitted | an `expect: permit` command test on a freed command, on a device of that group; one test clears every command form of the same deny and permit |
-| `RAISES` | a level, `priv_lvl`, `max_privilege` or `enable` went up, or a reply changed | a session test asserting the new value |
+| `RAISES` | a level, `priv_lvl`, [`max_privilege`](../reference/config/policy.md#grants-max_privilege) or `enable` went up, or a reply changed | a session test asserting the new value |
 | `REGEX-CONSTRAINED` | a permit gained a regex or class term, or a deny lost or rewrote one | a passing `expect: permit` test on a command the rule decides or, for a deny, on a command it used to refuse, or an [`acknowledge:`](#acknowledge) entry |
 | `API` | `api:` rights added to a subject | a session test listing the whole new `api:` |
 | `PRINCIPAL`, `USERNAME` | an identity resolves to another subject, or a `username:` changed | a session test naming the principal |
-| `per_login_mfa_weakened` | a `per_login_mfa` requirement removed or loosened | a session test asserting the new requirement, new or changed against the old file |
+| `per_login_mfa_weakened` | a [`per_login_mfa`](../reference/config/policy.md#roles-per_login_mfa-accept) requirement removed or loosened | a session test asserting the new requirement, new or changed against the old file |
 | `SUBJECT` | a subject's group changed, or a new group subject was added | a session test naming the subject |
 | `ADAPTER` | an adapter key edit that changes what port49 decides | an [`acknowledge:`](#acknowledge) entry |
 | `KEYS` | more than 3 devices get another shared key | [an `acknowledge:` entry](#many-devices-get-another-shared-key) |
@@ -85,6 +89,12 @@ acknowledge:
   - {platform: juniper_junos, field: rpc_entry_denies, sha256: <sha256>, reason: "moved to set 1.2.0"}
 ```
 
+The keys that matter:
+
+- [`role`](../reference/config/policy.md#acknowledge-role): the role whose rule you rewrote
+- [`rule`](../reference/config/policy.md#acknowledge-rule): the exact rule
+- [`reason`](../reference/config/policy.md#acknowledge-reason): why a reviewer should accept it
+
 A `role` and `rule` entry names the exact removed or rewritten rule. A `platform`, `field` and `sha256` entry names the
 digest `policy diff` prints for the key's new value, so it covers that edit and no later one. `reason` is required. An
 entry that matches nothing is reported as `acknowledge_stale` and acknowledges nothing, so delete it. Do not use it for
@@ -100,11 +110,17 @@ acknowledge:
   - {key_from: room, key_to: core, devices: 412, reason: "room moves to the new key"}
 ```
 
+The keys that matter:
+
+- [`key_from`](../reference/config/policy.md#acknowledge-key_from): the key the devices had
+- [`key_to`](../reference/config/policy.md#acknowledge-key_to): the key they get
+- [`devices`](../reference/config/policy.md#acknowledge-devices): the most devices that may move
+
 - `devices` is the most devices that may move. If the edit moves one more, the entry doesn't count.
 - The entry counts only in the edit that adds it, so put both into one merge. For a later move between the same keys, change the entry, for
   example its reason.
 - An entry that stays in the file does no harm. Delete it only once every port49d has the edit.
-- Up to 3 devices pass without an entry. If your `port49d.yaml` sets `inventory.max_connection_changes`, give the file with `--config`.
+- Up to 3 devices pass without an entry. If your `port49d.yaml` sets [`inventory.max_connection_changes`](../reference/config/port49d.md#inventory-max_connection_changes), give the file with `--config`.
 
 You often don't need an entry: [list the old key under `accept`](key-rotation.md#device-keys) of the new key set first. The devices can
 then log in with either key while you change them.
@@ -121,8 +137,8 @@ right after a leak. Otherwise list the old version under `accept` first.
 session ceiling: netops on 1 devices: 8h0m0s or the default, whichever is less -> 24h0m0s (may lengthen: depends on session.max_session_age_default)
 ```
 
-This line says a subject's `max_session_age` changed. It prints and does not fail the run, because a longer session is
-not a wider permission, and it reaches live sessions only when they refresh. A raise of the `max_privilege` ceiling is a
+This line says a subject's [`max_session_age`](../reference/config/policy.md#roles-max_session_age) changed. It prints and does not fail the run, because a longer session is
+not a wider permission, and it reaches live sessions only when they refresh. A raise of the [`max_privilege`](../reference/config/policy.md#grants-max_privilege) ceiling is a
 `RAISES` and fails.
 
 ### A new grant is a reviewer's call
@@ -135,7 +151,7 @@ access: netops gains every grant on leaf1, leaf2
 widens: netops on leaf1: "ping length" was no_rule_matched, now permitted by "ping *" (extra)
 ```
 
-Read every such line, and run `port49 access review --policy FILE --inventory FILE --subject NAME` to see one subject's
+Read every such line, and run [`port49 access review --policy FILE --inventory FILE --subject NAME`](../reference/commands.md#port49-access-review) to see one subject's
 grants, devices reached and expiries.
 
 The gate still catches these, with exit 1:
@@ -144,16 +160,16 @@ The gate still catches these, with exit 1:
   is a `PRINCIPAL`);
 - a grant that adds `api:` rights;
 - a new identity or changed group for an existing subject;
-- a `per_login_mfa` weakening that no new test asserts;
+- a [`per_login_mfa`](../reference/config/policy.md#roles-per_login_mfa-accept) weakening that no new test asserts;
 - a privilege raise on a device the subject already reached.
 
 ## Run the checks in CI
 
-Run `port49 policy test` on every change and `port49 policy diff` on every pull request, with `--old` taken from the
+Run [`port49 policy test`](../reference/commands.md#port49-policy-test) on every change and [`port49 policy diff`](../reference/commands.md#port49-policy-diff) on every pull request, with `--old` taken from the
 branch it merges into. Both exit 1 on a failure and 2 on a usage error, so a nonzero exit fails the job. Neither reads a
-secret or asks a broker, so the job needs no credentials. This is a GitHub Actions job; any CI that runs a shell works:
+secret or asks a broker, so the job needs no credentials. This is a GitHub Actions job, saved as `.github/workflows/policy.yml` in your policy repository. Any CI that runs a shell works:
 
-```yaml title=".github/workflows/policy.yml"
+```yaml
 name: policy
 on: pull_request
 jobs:
@@ -187,6 +203,8 @@ The install step pins a release and checks it against `SHA256SUMS`. Raise `PORT4
 
 ## port49 policy replay
 
+Command reference: [`port49 policy replay`](../reference/commands.md#port49-policy-replay).
+
 ```sh title="In your policy repository"
 port49 policy replay [--line N] [--policy FILE --inventory FILE] decisions.jsonl
 ```
@@ -202,6 +220,8 @@ if any diverged or could not be verified. A record denied before policy ran is c
 
 `explain` answers one hypothetical question: what would port49 decide for this subject, on this device, for this
 command?
+
+Command reference: [`port49 explain`](../reference/commands.md#port49-explain).
 
 ```sh title="In your policy repository"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1 \

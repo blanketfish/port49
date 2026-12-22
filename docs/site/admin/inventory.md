@@ -65,14 +65,14 @@ To limit the risk:
     - A new device opens none, unless another device had its address in the last 30 days.
     - So replacing a switch under a new name at its old address opens one: it may be the old switch, renamed.
     - A device removed and added again within 30 days is compared with its old record.
-- **Review `port49 inventory diff` for every change.** It shows scope changes and added addresses. An address that moves
+- **Review [`port49 inventory diff`](../reference/commands.md#port49-inventory-diff) for every change.** It shows scope changes and added addresses. An address that moves
   between devices pages as `port49_inventory_address_moved`.
 - **Keep the file private.** port49d refuses `inventory_file`, at start and at every reload, if anyone but its own user
   or root could have written the file or its directory.
 
 ??? info "Edits that arrive with a restart"
     A restart is compared with the bundle that process last had in force. It is kept beside the accounting spool, or in
-    `broker.state_dir`. So an edit that arrives with `systemctl restart` or a new pod pages too.
+    [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir). So an edit that arrives with `systemctl restart` or a new pod pages too.
 
     - A process's first start has nothing to compare with.
     - A restore from backup brings an older copy back, so the first start after it reports the changes since the backup again.
@@ -80,8 +80,8 @@ To limit the risk:
 
 ## Verifying a change before it lands
 
-`port49 policy test --policy FILE --inventory FILE` reports quarantines and refusals. The rest is in
-[Policy review](policy-review.md). `port49 inventory export --service URL ... --verify-key FILE` writes a verified copy of
+[`port49 policy test --policy FILE --inventory FILE`](../reference/commands.md#port49-policy-test) reports quarantines and refusals. The rest is in
+[Policy review](policy-review.md). [`port49 inventory export --service URL ... --verify-key FILE`](../reference/commands.md#port49-inventory-export) writes a verified copy of
 the published bundle. Without `--from` it accepts an older genuine bundle, so read the header's sequence first.
 
 ## Quarantine
@@ -97,7 +97,7 @@ published with `admission: quarantined` and the reason, and the rest of the flee
   `device_unknown`. The device then uses its local login, so break-glass works ([device pages](devices/index.md)).
 - port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M before; ...`), and
   each is logged with its cause at start and at every reload that loads. `port49_devices_quarantined` is the count in
-  force. `port49 policy test` ends with `... 0 quarantined, 0 projection refusals`.
+  force. [`port49 policy test`](../reference/commands.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
 
 Quarantine means port49 can't compute a correct policy for the device. It doesn't mean the device is suspect. The way out
 is the change the cause names: a policy edit, an adapter or platform-set change, or a corrected attribute in the source.

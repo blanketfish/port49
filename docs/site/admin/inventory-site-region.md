@@ -13,15 +13,25 @@ as `site`. On NetBox you may want the region or site group. At the end a scope c
 By default `site` is the location the device is in. If your devices are in rooms or buildings, name the type of location
 you want as the site.
 
-1. In `port49-inventory.yaml`, add a `map` to the source, beside `url`. A `map` replaces the built-in one, so name
+1. In `port49-inventory.yaml`, add a [`map`](../reference/config/port49-inventory.md#sync-map) to the source, beside `url`. A `map` replaces the built-in one, so name
    `platform`, `site` and `role` too:
 
-    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: netbox
+        type: netbox              # or nautobot
+        url: https://netbox.example.com
+        ca_file: /etc/port49-inventory/source-ca.pem
+        token_secret_ref: file:/etc/port49-inventory/source-token
         map:
           platform: platform.network_driver
           site: location_type.Site
           role: role.name
     ```
+
+    The keys that matter:
+
+    - [`map`](../reference/config/port49-inventory.md#sync-map): which source field becomes `site`; `location_type.Site` is the nearest location of that type
 
 2. Give the token two more permissions: every location, and the location types
    ([permissions](inventory-netbox.md#token-permissions)).
@@ -46,6 +56,11 @@ scopes:
     on_missing: exclude
 ```
 
+The keys that matter:
+
+- [`match`](../reference/config/policy.md#scopes-match): selects the devices by the real site
+- [`on_missing`](../reference/config/policy.md#scopes-on_missing): what to do with a device that has no site
+
 - The last device in the table has no site above it. The log names such devices, and the scope's `on_missing:` decides
   about them ([Policy](policy-rules.md#on_missing)).
 - If Nautobot has no type of that name, the sync fails, and the log lists the types there are.
@@ -61,10 +76,12 @@ holds, and devices can get another shared key, so their logins fail. Do this ins
 2. Run [`port49-inventory sync`](inventory-service.md#who-may-sync), and wait until every port49d uses the inventory it
    names ([`port49_inventory_bundle_sequence`](../reference/metrics.md)). If the policy changes before that, its scopes
    match no device. Then save the inventory with
-   `port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`.
+   [`port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`](../reference/commands.md#port49-inventory-export).
 3. In a copy of the policy, change the scopes to match `main_site`. If the rooms of a scope are in two sites, name both:
    `main_site: [dc1, dc2]`. **Leave `key_groups:` as they are.** They go on matching `site`, and the devices keep their keys.
 4. Check the copy with both commands before you use it:
+
+    Command reference: [`port49 policy diff`](../reference/commands.md#port49-policy-diff), [`port49 inventory diff`](../reference/commands.md#port49-inventory-diff).
 
     ```sh title="In your policy repository"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
@@ -80,16 +97,26 @@ If you change `site` directly anyway and more than 3 devices would get another k
 
 ## The region and site group (NetBox) {#region}
 
-A NetBox device is in a region and a site group through its site, and both are trees. Name the value you want in `map`,
+A NetBox device is in a region and a site group through its site, and both are trees. Name the value you want in [`map`](../reference/config/port49-inventory.md#sync-map),
 beside `platform`, and restart port49-inventory:
 
-```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+```yaml title="port49-inventory.yaml"
+sync:
+  - name: netbox
+    type: netbox              # or nautobot
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token
     map:
       platform: platform.slug
       site: site.slug
       region: site.region.top
       area: site.region.path
 ```
+
+The keys that matter:
+
+- [`map`](../reference/config/port49-inventory.md#sync-map): `site.region.top` and `site.region.path` read the region
 
 For a site in the region `amsterdam`, inside `netherlands`, inside `emea`:
 

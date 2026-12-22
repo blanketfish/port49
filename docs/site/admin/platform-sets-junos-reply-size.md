@@ -6,7 +6,7 @@ description: Why a long login reply can lock a user out of Junos hardware, how t
 # A Junos reply over 255 bytes {#junos-reply-size}
 
 On Junos hardware, a login reply over 255 bytes may lock the user out. This page shows how to find roles that are too long
-and how to shorten them. At the end `port49 policy test` reports no reply over 255 bytes.
+and how to shorten them. At the end [`port49 policy test`](../reference/commands.md#port49-policy-test) reports no reply over 255 bytes.
 
 `port49 policy test` prints the size of each reply to a device that gets its rules at login, such as `the reply is 272 bytes`.
 It warns over 255. It takes very little: a role with `permit: ["show **"]` and `deny: ["show configuration **"]` is 272 bytes

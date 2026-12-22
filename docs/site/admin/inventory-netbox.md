@@ -15,7 +15,7 @@ fleets need no custom field. If you aren't sure, see [which settings need one](i
    ([which permissions](#token-permissions)).
 2. In `port49-inventory.yaml`, add the source:
 
-    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+    ```yaml title="port49-inventory.yaml"
     sync:
       - name: netbox
         type: netbox              # or nautobot
@@ -24,15 +24,25 @@ fleets need no custom field. If you aren't sure, see [which settings need one](i
         token_secret_ref: file:/etc/port49-inventory/source-token
     ```
 
+    The keys that matter:
+
+    - [`name`](../reference/config/port49-inventory.md#sync-name): a name for this source
+    - [`type`](../reference/config/port49-inventory.md#sync-type): `netbox` or `nautobot`
+    - [`url`](../reference/config/port49-inventory.md#sync-url): where the source is
+    - [`ca_file`](../reference/config/port49-inventory.md#sync-ca_file): the CA that signs its certificate
+    - [`token_secret_ref`](../reference/config/port49-inventory.md#sync-token_secret_ref): where the API token is stored
+
 3. Check the file, then restart the service:
+
+    Command reference: [`port49-inventory check-config`](../reference/commands.md#port49-inventory-check-config).
 
     ```sh title="On the inventory sync server"
     sudo -u port49-inventory port49-inventory check-config
     ```
 
-4. Run `sudo port49-inventory sync`. You should see the devices counted in its output and the log.
+4. Run [`sudo port49-inventory sync`](../reference/commands.md#port49-inventory-sync). You should see the devices counted in its output and the log.
 
-port49 reads only active devices unless you set `filter.status`. The service honors `HTTPS_PROXY` and `NO_PROXY` for each
+port49 reads only active devices unless you set [`filter.status`](../reference/config/port49-inventory.md#sync-filter-status). The service honors `HTTPS_PROXY` and `NO_PROXY` for each
 source. Every key is in the [service reference](../reference/config/port49-inventory.md).
 
 ## Check your devices first
@@ -44,7 +54,7 @@ Each device needs a name without spaces, a platform and a primary IP.
 - Two devices with the same name or the same address [stop the whole sync](inventory-left-out.md#duplicates). Nothing
   changes until you fix it.
 - **Devices behind NAT** work only if each has its own fixed address that port49 sees. If your source doesn't hold that
-  address, list the device in a `type: file` source with it. `port49 ssh` connects to the same address, so the device must
+  address, list the device in a `type: file` source with it. [`port49 ssh`](../reference/commands.md#port49-ssh) connects to the same address, so the device must
   accept SSH there. One name in two sources stops the sync, so keep that device out of the synced source with a tag
   filter (below).
 - **Virtual firewalls and routers** are often kept as virtual machines. port49 reads those only if you ask
@@ -53,7 +63,7 @@ Each device needs a name without spaces, a platform and a primary IP.
 ## Keep PDUs and other devices out {#filter-devices}
 
 For PDUs and other devices nobody logs in to, the "no address" line in the log is normal and you can ignore it. To keep
-them out of port49, tag every device that port49 should serve, and name that tag in `filter.tags`. Use the tag's slug, or
+them out of port49, tag every device that port49 should serve, and name that tag in [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). Use the tag's slug, or
 its name on Nautobot.
 
 !!! warning "A filter can take working devices out"
@@ -68,7 +78,7 @@ its name on Nautobot.
    devices`. If that is more than the devices you want out, some are missing the tag. Find them before you go on.
    Everything keeps working meanwhile, but no other change arrives.
 3. Raise both limits ([how](inventory-removals.md#a-deliberate-large-removal)), and lower them again after the sync.
-4. Run `port49 inventory diff --service URL ... --from SEQUENCE` with the sequence from before. It lists each removed
+4. Run [`port49 inventory diff --service URL ... --from SEQUENCE`](../reference/commands.md#port49-inventory-diff) with the sequence from before. It lists each removed
    device.
 
 If the sync isn't refused in step 1, go straight to step 4.
@@ -80,11 +90,11 @@ Give the token's user **view** permission on these, and nothing else:
 | For | NetBox | Nautobot |
 |---|---|---|
 | Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
-| `addresses.interfaces` or `addresses.all_interfaces` | `dcim.interface` | `dcim.interface` |
-| `filter.tags` | `extras.tag` | `extras.tag` |
+| [`addresses.interfaces`](../reference/config/port49-inventory.md#sync-addresses-interfaces) or [`addresses.all_interfaces`](../reference/config/port49-inventory.md#sync-addresses-all_interfaces) | `dcim.interface` | `dcim.interface` |
+| [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags) | `extras.tag` | `extras.tag` |
 | `virtual_machines` | `virtualization.virtualmachine` | `virtualization.virtualmachine`, `virtualization.cluster` |
 | `virtual_machines` with interface addresses | `virtualization.vminterface` | `virtualization.vminterface` |
-| The tenant in `map` | `tenancy.tenant` | `tenancy.tenant` |
+| The tenant in [`map`](../reference/config/port49-inventory.md#sync-map) | `tenancy.tenant` | `tenancy.tenant` |
 | `location_type.` in `map` | none | `dcim.locationtype`, and `dcim.location` for every location |
 | `site.region.` in `map` | `dcim.region`, for every region | none (use `location_type.`) |
 | `site.group.` in `map` | `dcim.sitegroup`, for every site group | none (use `location_type.`) |

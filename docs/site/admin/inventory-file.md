@@ -18,6 +18,13 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
       - {name: edge1, platform: cisco_iosxe, addresses: [192.0.2.21], attributes: {site: west}}
     ```
 
+    The keys that matter:
+
+    - [`name`](../reference/config/inventory.md#devices-name): the device's name; required and unique
+    - [`platform`](../reference/config/inventory.md#devices-platform): which platform it is
+    - [`addresses`](../reference/config/inventory.md#devices-addresses): every address it may connect from
+    - [`attributes`](../reference/config/inventory.md#devices-attributes): free keys that policy scopes match on
+
 2. In `port49d.yaml`, set `inventory_file` to its path. Leave `inventory.service` out: port49d takes only one of them.
 3. Restart port49d, or send it SIGHUP. Look for `inventory reloaded` in its log.
 
@@ -40,8 +47,8 @@ device lacks is decided by the scope's `on_missing:` ([Policy](policy.md)).
 
 ## Changing the file
 
-port49d re-reads the file at SIGHUP and on the policy watch ticker. That is `broker.policy_watch_interval`, or
-`policy.watch_interval` with no `broker:` block, 5 seconds by default. A change loads once two reads in a row agree, so
+port49d re-reads the file at SIGHUP and on the policy watch ticker. That is [`broker.policy_watch_interval`](../reference/config/port49d.md#broker-policy_watch_interval), or
+[`policy.watch_interval`](../reference/config/port49d.md#policy-watch_interval) with no `broker:` block, 5 seconds by default. A change loads once two reads in a row agree, so
 an edit takes effect within two intervals. Write the file under a new name, then rename it.
 
 A file that doesn't load, or that a limit refuses, leaves the previous inventory serving. The alert is

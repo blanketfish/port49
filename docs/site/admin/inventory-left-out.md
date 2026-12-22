@@ -18,7 +18,7 @@ each reason. It appears once after each restart, and again when the devices chan
 source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 ```
 
-1. To see every device, run `port49-inventory sync --show-left-out` on the service's host.
+1. To see every device, run [`port49-inventory sync --show-left-out`](../reference/commands.md#port49-inventory-sync) on the service's host.
 2. Ignore the ones nobody logs in to, such as PDUs. To keep them out for good, [tag the devices you serve](inventory-netbox.md#filter-devices).
 3. Fix the rest: give each a primary IP, a platform, or a name port49 can print.
 
@@ -40,7 +40,7 @@ two VRFs. The log names them in one line:
 source netbox: 2 device names are there more than once, so port49 can't tell the devices apart: pdu-1 (ID 12, site dc1; ID 57, site dc2, no address), sw-1 (ID 8, site dc1; ID 31, site dc2). Give each device its own name. ...
 ```
 
-A longer list is cut. `port49-inventory sync --show-left-out` on the service's host lists every one. Then:
+A longer list is cut. [`port49-inventory sync --show-left-out`](../reference/commands.md#port49-inventory-sync) on the service's host lists every one. Then:
 
 - **Someone logs in to both.** Rename one, or give it its own address.
     - If your policy names the device you rename, change it there too.

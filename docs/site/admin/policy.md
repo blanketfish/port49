@@ -54,18 +54,31 @@ tests:
 
 A decision is made in four steps, and each has a block in the file:
 
-1. **Who:** `subjects`. `netops` is everyone in that directory group. A subject can also be a group of workloads
-   (`machine_group:`) or a list of literal identities (`identity:`). `token_ttl` is how long the token it gets stays good.
-2. **Where:** `scopes`. `dc_fabric` picks devices by their [inventory](inventory.md) attributes: site `dc1` or `dc2`, and role
-   `leaf` or `spine`. `on_missing: exclude` means a device with no `site` isn't in the scope.
-3. **What:** `roles`. `read_only` permits any `show` command and `terminal length`, at the `readonly` privilege level, for up
-   to 8 hours a session. Anything not permitted is denied.
-4. **Who, where, what together:** `grants`. This one ties `netops` to `dc_fabric` with the role `read_only`.
+1. **Who:** [`subjects`](../reference/config/policy.md#subjects-name). `netops` is everyone in that directory
+   [`group`](../reference/config/policy.md#subjects-group). A subject can also be a group of workloads
+   ([`machine_group`](../reference/config/policy.md#subjects-machine_group)) or a list of literal identities
+   ([`identity`](../reference/config/policy.md#subjects-identity)).
+   [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) is how long the token it gets stays good.
+2. **Where:** [`scopes`](../reference/config/policy.md#scopes-name). `dc_fabric` picks devices by their
+   [inventory](inventory.md) attributes ([`match`](../reference/config/policy.md#scopes-match)): site `dc1` or `dc2`, and
+   role `leaf` or `spine`. [`on_missing: exclude`](../reference/config/policy.md#scopes-on_missing) means a device with no
+   `site` isn't in the scope.
+3. **What:** [`roles`](../reference/config/policy.md#roles-name). `read_only` [permits](../reference/config/policy.md#roles-permit)
+   any `show` command and `terminal length`, at the `readonly` [privilege](../reference/config/policy.md#roles-privilege)
+   level, for up to 8 hours a session ([`max_session_age`](../reference/config/policy.md#roles-max_session_age)). Anything
+   not permitted is denied.
+4. **Who, where, what together:** [`grants`](../reference/config/policy.md#grants-subject). This one ties `netops` to
+   `dc_fabric` with the role `read_only`.
 
-Two more blocks do other jobs. `keys:` and `key_groups:` say which shared secret admits which device
-([Key rotation](key-rotation.md) covers them). `tests:` says what the policy should decide, so a later edit can't change it
-unnoticed ([Policy tests](policy-tests.md)). `platform_set:` pins the version of the platform knowledge
-([Platform sets](platform-sets.md)).
+Four more blocks do other jobs:
+
+- [`keys:`](../reference/config/policy.md#keys) and
+  [`key_groups:`](../reference/config/policy.md#key_groups-key_ref) say which shared secret admits which device
+  ([Key rotation](key-rotation.md) covers them).
+- [`tests:`](../reference/config/policy.md#tests-subject) says what the policy should decide, so a later edit can't change it
+  unnoticed ([Policy tests](policy-tests.md)).
+- [`platform_set:`](../reference/config/policy.md#platform_set) pins the version of the platform knowledge
+  ([Platform sets](platform-sets.md)).
 
 An unknown key, or a second document in the file, is refused, and the error names the key or the line.
 
@@ -73,8 +86,8 @@ An unknown key, or a second document in the file, is refused, and the error name
 
 | Page | Covers |
 |---|---|
-| [Rules and scopes](policy-rules.md) | how a permit and a deny combine, how a scope selects devices, `on_missing` |
-| [Roles and grants](roles-and-grants.md) | roles, subjects, `api:` rights, grants, `per_login_mfa` |
+| [Rules and scopes](policy-rules.md) | how a permit and a deny combine, how a scope selects devices, [`on_missing`](../reference/config/policy.md#scopes-on_missing) |
+| [Roles and grants](roles-and-grants.md) | roles, subjects, `api:` rights, grants, [`per_login_mfa`](../reference/config/policy.md#roles-per_login_mfa-accept) |
 | [Tests](policy-tests.md) | command and session tests, and how a test clears a diff finding |
 | [Reviewing a change](policy-review.md) | `policy test`, `policy diff`, replay, explain, CI |
 | [Platform sets](platform-sets.md) | pinning a platform set and moving the pin |
@@ -97,12 +110,14 @@ A rule matches the whole command. `show bgp summary` does not match `show bgp su
 
 ## Writing tests
 
-The `tests:` block states what the policy should decide. `port49 policy diff` reads passing tests as evidence that a
+The `tests:` block states what the policy should decide. [`port49 policy diff`](../reference/commands.md#port49-policy-diff) reads passing tests as evidence that a
 widening is intended. [Policy tests](policy-tests.md) has the keys and a worked example.
 
 ## Checking a change
 
 Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:
+
+Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test), [`port49 explain`](../reference/commands.md#port49-explain).
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
@@ -112,14 +127,14 @@ port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops 
 Look for these results. `policy test` ends with a count such as `2 tests, 0 failed` and exits 0. `explain` prints the
 subject, the grants that matched, the roles, the level and the session age for that device.
 
-On the server (where port49d runs), after an edit and before any restart, run `sudo -u port49d port49d check-config`.
+On the server (where port49d runs), after an edit and before any restart, run [`sudo -u port49d port49d check-config`](../reference/commands.md#port49d-check-config).
 A reload that is refused keeps the old bundle and sets `port49_policy_file_refused`. After a restart, port49d keeps it
 too, but a new port49d fails on the bad file or takes it. The [reference](../reference/config/port49d.md#checking-a-config-before-a-restart) says
 what the check covers.
 
 ### port49 policy diff
 
-`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml` compares two versions of the
+[`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml`](../reference/commands.md#port49-policy-diff) compares two versions of the
 policy for every subject on every device. It exits 1 on a widening that no test or `acknowledge:` entry accounts for.
 [Reviewing a change](policy-review.md#port49-policy-diff) lists what it catches and how CI runs it.
 

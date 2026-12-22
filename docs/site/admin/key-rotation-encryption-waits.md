@@ -17,7 +17,7 @@ contexts expire.
     never treated as "not enrolled", so its owner can't sign in with a password.
 
     To recover, put the old key back as `previous` and restart the broker. Only if the key is gone, run
-    `port49 directory reset-second-factor` for each person. That replaces the record for good.
+    [`port49 directory reset-second-factor`](../reference/commands.md#port49-directory-reset-second-factor) for each person. That replaces the record for good.
 
 ## What to wait for
 
@@ -37,12 +37,12 @@ After step 2 has finished everywhere, check each kind of record:
 ??? info "Tokens, receipts and contexts"
     The scheduled pass doesn't re-seal these. After step 2 has finished everywhere, wait for the **largest** of:
 
-    - `session.max_session_age_default` plus `session.grace_window` (12 hours plus 10 minutes by default; a policy role can
+    - [`session.max_session_age_default`](../reference/config/port49d.md#session-max_session_age_default) plus [`session.grace_window`](../reference/config/port49d.md#session-grace_window) (12 hours plus 10 minutes by default; a policy role can
       only lower it);
     - `receipt_max_age` (2 hours by default);
-    - `session.staleness_ceiling` (4 hours by default, the longest port49 will serve from a saved copy);
+    - [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours by default, the longest port49 will serve from a saved copy);
     - 20 minutes (a token lives at most 15, and the idempotency records that carry minted tokens are kept under 20);
-    - the **directory membership lease** (24 hours: `broker.directory.grace` is capped at 24 hours, and the lease is the
+    - the **directory membership lease** (24 hours: [`broker.directory.grace`](../reference/config/port49d.md#broker-directory-grace) is capped at 24 hours, and the lease is the
       larger of the two).
 
     The lease counts because every verify reads a principal's membership record before it rewrites it, so a record sealed

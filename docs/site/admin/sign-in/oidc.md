@@ -21,7 +21,7 @@ sessions. [Identities](../../concepts/identities.md) explains how that certifica
    `humans:` and its `per_login_mfa:` lines, which hold the CA that signs client certificates and the roots admin
    calls need:
 
-    ```yaml title="/etc/port49/port49-broker.yaml"
+    ```yaml title="port49-broker.yaml"
     broker:
       identity:
         humans:
@@ -34,15 +34,25 @@ sessions. [Identities](../../concepts/identities.md) explains how that certifica
           certificate_lifetime: 12h
     ```
 
-    `issuance: {}` turns it on with the defaults. `certificate_lifetime` is 12h by default and may be 1h to 24h. The
+    The keys that matter:
+
+    - [`issuer`](../../reference/config/port49d.md#broker-identity-humans-issuer): the provider's issuer URL
+    - [`client_id`](../../reference/config/port49d.md#broker-identity-humans-client_id): the public client you registered
+    - [`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim): the token claim that names the person
+    - [`principal_domains`](../../reference/config/port49d.md#broker-identity-humans-principal_domains): the domains whose people may sign in
+    - [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime): how long the issued certificate lasts
+
+    `issuance: {}` turns it on with the defaults. [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime) is 12h by default and may be 1h to 24h. The
     config refuses an `oidc` human verifier with no `issuance`, unless an x509 verifier with `per_login_mfa.idp_mfa`
     sits beside it. An OIDC-only broker is valid.
 
-3. Make the issuing CA once, on one broker: `port49-broker init-issuer`. Your deployment's install page has the step, and
+3. Make the issuing CA once, on one broker: [`port49-broker init-issuer`](../../reference/commands.md#port49-broker-init-issuer). Your deployment's install page has the step, and
    [key rotation](../key-rotation.md#the-issuing-ca) covers copying it to other brokers. If the CA was lost,
    restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
 
 4. Restart the broker, then sign in from a test account. On a workstation, run:
+
+    Command reference: [`port49 login`](../../reference/commands.md#port49-login).
 
     ```sh title="On your workstation"
     port49 login --oidc
@@ -58,21 +68,21 @@ sessions. [Identities](../../concepts/identities.md) explains how that certifica
 
 ## What a provider may name
 
-`principal_claim` is required: `preferred_username`, `email` or `upn`. With `email` the provider must say
+[`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim) is required: `preferred_username`, `email` or `upn`. With `email` the provider must say
 `email_verified: true`, and the value must be printable ASCII with an `@`. It is lower-cased into `user:<value>`.
 `principal_domains` is required and bounds who the provider may name. A machine client's `sub` is read from the provider:
 in Keycloak the client's "Service account roles" user id, in Entra ID the service principal's object id.
 
 ## When the provider is unreachable
 
-The broker keeps the provider's signing keys in `broker.state_dir` (`oidc-<hash>.json`) and refreshes them every
+The broker keeps the provider's signing keys in [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir) (`oidc-<hash>.json`) and refreshes them every
 `jwks_refresh_interval` (1h). A fetch failure never changes `/readyz`.
 
 1. While the provider is down, tokens signed by the held keys keep verifying, up to `jwks_max_age` (24h by default, up
    to 720h).
 2. After that, every token from it is refused `identity_provider_unavailable`.
 3. Certificate logins and live device sessions are unaffected throughout.
-4. To accept the held keys longer, raise `broker.identity.jwks_max_age` and restart the broker. With etcd, check
+4. To accept the held keys longer, raise [`broker.identity.jwks_max_age`](../../reference/config/port49d.md#broker-identity-jwks_max_age) and restart the broker. With etcd, check
    that the store is reachable first, because a start waits for it. With the memory store, a restart ends every session.
 
 The broker says each state once. On etcd, for example:
@@ -118,7 +128,7 @@ If the broker cannot write the record, it answers 503 and the provider retries. 
 In that case the broker's log spells out the recovery for the principal. Run both steps on your workstation. They need
 `revoke_others` and `lift_revocations` and a touch each:
 
-1. End the principal's sessions: `port49 revoke --principal <principal>`.
+1. End the principal's sessions: [`port49 revoke --principal <principal>`](../../reference/commands.md#port49-revoke).
 2. Lift the revocation: `port49 revoke --lift --principal <principal>`. When to lift depends on the log line:
     - If the decision log shows the `backchannel_logout` record, lift at once.
     - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint

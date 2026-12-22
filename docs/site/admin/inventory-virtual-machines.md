@@ -15,11 +15,23 @@ to do with.
 2. Filter the list of virtual machines there by the same tag. It must show only the machines you log in to through port49.
 3. In the source in `port49-inventory.yaml`, add:
 
-    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: netbox
+        type: netbox              # or nautobot
+        url: https://netbox.example.com
+        ca_file: /etc/port49-inventory/source-ca.pem
+        token_secret_ref: file:/etc/port49-inventory/source-token
         virtual_machines:
           filter:
             tags: [port49]
     ```
+
+    The keys that matter:
+
+    - [`virtual_machines.filter.tags`](../reference/config/port49-inventory.md#sync-virtual_machines-filter-tags): only machines with these tags are read
+    - [`virtual_machines.filter.status`](../reference/config/port49-inventory.md#sync-virtual_machines-filter-status): only machines with this status
+    - [`virtual_machines.filter.has_primary_ip`](../reference/config/port49-inventory.md#sync-virtual_machines-filter-has_primary_ip): only machines with a primary IP
 
 4. Give the token the [extra permissions](inventory-netbox.md#token-permissions), and restart port49-inventory.
 
@@ -27,14 +39,14 @@ The tags are required. `tags: []` reads every machine. `status` and `has_primary
 for devices only.
 
 !!! warning "Keep ordinary servers out"
-    `max_removed_percent` is a share of everything the source gives. With 3,000 servers beside 100 network devices, a sync
+    [`max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) is a share of everything the source gives. With 3,000 servers beside 100 network devices, a sync
     that loses all 100 devices isn't refused. Taking the servers out again is refused until you
     [raise the limits](inventory-removals.md#a-deliberate-large-removal).
 
 ## What to know
 
-- Each machine needs a name without spaces, a platform and a primary IP, as a device does. The source's `map`, `addresses`,
-  `platform_aliases` and transport settings apply to machines too. No custom field is needed.
+- Each machine needs a name without spaces, a platform and a primary IP, as a device does. The source's [`map`](../reference/config/port49-inventory.md#sync-map), `addresses`,
+  [`platform_aliases`](../reference/config/port49-inventory.md#sync-platform_aliases) and transport settings apply to machines too. No custom field is needed.
 - `site` comes from the virtual machine on NetBox, which fills it in from the cluster. On Nautobot it is the location of
   the cluster. A machine in a cluster without one has no `site`.
 - A custom field in `map` must be made for virtual machines as well as for devices.
@@ -43,7 +55,7 @@ for devices only.
 - If the list of virtual machines can't be read, the whole source fails, so that they don't look removed.
 - For changes to arrive at once, the webhook in NetBox or Nautobot must also cover virtual machines.
 - With `api: rest` on Nautobot, `site: location.name` can't be read for virtual machines. Use `site: location_type.Site`, or
-  leave `api` at its default.
+  leave [`api`](../reference/config/port49-inventory.md#sync-api) at its default.
 - In Nautobot, a tag is made for certain content types. Virtual machines need a tag that has them among its content types.
   With another tag Nautobot gives no error, so port49 finds no machine. The log then says `virtual_machines.filter keeps
   no virtual machine`. The sync goes on, so you can also tag the first machine later.

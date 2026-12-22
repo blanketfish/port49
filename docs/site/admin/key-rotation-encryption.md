@@ -39,13 +39,13 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
 === "systemd"
 
-    Make the new key once, on one host: `sudo port49d key sealing --id e2` leaves `encryption-e2.key` and
+    Make the new key once, on one host: [`sudo port49d key sealing --id e2`](../reference/commands.md#port49d-key-sealing) leaves `encryption-e2.key` and
     `broker-encryption-e2.key` beside the old, which it never touches. On every other host, install it with `--import` (see
     [Put the secrets in place](../operate/systemd/install.md)) and never run `key sealing` there.
 
     1. Add it to every `port49d.yaml` and `port49-broker.yaml` as `previous:` in every region.
-    2. On one host after the other, run `sudo -u port49d port49d check-config`, the same for the broker,
-       `sudo systemctl restart port49d port49-broker`, and `port49d healthcheck --ready && port49-broker healthcheck --ready`.
+    2. On one host after the other, run [`sudo -u port49d port49d check-config`](../reference/commands.md#port49d-check-config), the same for the broker,
+       `sudo systemctl restart port49d port49-broker`, and [`port49d healthcheck --ready && port49-broker healthcheck --ready`](../reference/commands.md#port49d-healthcheck).
        The last must exit 0.
     3. For step 2, swap `current:` and `previous:` in both files. For step 3, remove `previous:` and the old file.
 
@@ -87,6 +87,8 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     ```
 
     **Step 1.** Put `~/port49-secrets` from the install back from where you saved it, and make the new key there:
+
+    Command reference: [`port49d key sealing`](../reference/commands.md#port49d-key-sealing).
 
     ```sh title="Where you run kubectl and helm"
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"

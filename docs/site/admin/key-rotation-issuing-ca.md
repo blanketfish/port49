@@ -10,7 +10,7 @@ from the new CA, and certificates already issued kept working throughout.
 
 ## Every broker needs the same CA
 
-Every broker on one store must issue from the same CA. It is two files in `broker.state_dir`, `issuing-ca.pem` and
+Every broker on one store must issue from the same CA. It is two files in [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir), `issuing-ca.pem` and
 `issuing-ca.key`. The store records the CA's fingerprint, never its key.
 
 - Run `init-issuer` **once**, on one broker, at first install ([each install guide](../operate/deploy/index.md) has the step).
@@ -26,6 +26,8 @@ A broker whose CA doesn't match the record refuses to start. The line names what
 !!! danger "Don't reach for `forget-issuer`"
     It is for one case only: every broker lost the CA and no copy exists. After it, every certificate the old CA issued
     stops working. Stop every broker on the store before starting one on another CA.
+
+    Command reference: [`port49-broker forget-issuer`](../reference/commands.md#port49-broker-forget-issuer).
 
     ```sh title="On the broker server"
     port49-broker forget-issuer --current sha256:<fingerprint>
@@ -43,7 +45,7 @@ with copies between:
    the staged pair becomes current. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` to every other
    broker, remove the staged `issuing-ca-next.pem` there, and restart each, and this one too. Each issues with the new CA
    and still trusts the previous one.
-3. **Retire.** After `certificate_lifetime` has passed since the promotion, remove `issuing-ca-previous.pem` from every
+3. **Retire.** After [`certificate_lifetime`](../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime) has passed since the promotion, remove `issuing-ca-previous.pem` from every
    broker and restart each.
 
 Step 1 before step 2 keeps anyone out. A broker that trusts the staged certificate can verify a certificate issued under it

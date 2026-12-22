@@ -16,11 +16,11 @@ everyone else, see [Platform sets](platform-sets.md).
 
 ## Do you need this? {#move-junos}
 
-Only if port49 handles logins on your Junos devices and your policy names no `platform_set`, or `1.0.0`. Nothing breaks if
+Only if port49 handles logins on your Junos devices and your policy names no [`platform_set`](../reference/config/policy.md#platform_set), or `1.0.0`. Nothing breaks if
 you stay there. But port49 sends Junos none of your rules, so a `deny` in a role does nothing. What people can do depends on
 the login class on the device and on any `attributes:` in the policy.
 
-`port49 policy test` reports them as `unenforced_rules`. port49d and the broker warn of each role whose `deny` does nothing,
+[`port49 policy test`](../reference/commands.md#port49-policy-test) reports them as `unenforced_rules`. port49d and the broker warn of each role whose `deny` does nothing,
 at a start and at each reload. On the newer sets your rules count.
 
 All Junos devices on one policy move together. We tested the steps on virtual Junos devices, not on hardware.
@@ -50,6 +50,8 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
    one is left, and names the first it finds.
 2. **See what changes for whom.** On the workstation:
 
+    Command reference: [`port49 policy diff`](../reference/commands.md#port49-policy-diff).
+
     ```sh title="In your policy repository"
     port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml
     ```
@@ -60,6 +62,8 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
     Then look at the size of the replies, which the diff doesn't show:
 
+    Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
+
     ```sh title="In your policy repository"
     port49 policy test --policy copy.yaml --inventory inventory.yaml
     ```
@@ -68,6 +72,8 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
     that person may be locked out. When the diff passes and no reply is too long, have the copy reviewed.
 
 3. **Print the classes.** On the workstation, with your `port49d.yaml`:
+
+    Command reference: [`port49 platform export`](../reference/commands.md#port49-platform-export).
 
     ```sh title="On your workstation"
     port49 platform export --classes --config port49d.yaml --policy copy.yaml --inventory inventory.yaml juniper_junos
@@ -90,7 +96,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
     rights. Without one, it can't log in again to confirm the commit.
 
 6. **Deploy the copy** to every broker and every port49d as soon as the last device is committed.
-7. **Check.** Run `port49 token` again, because a token made before the change may be refused. Log in as someone with full
+7. **Check.** Run [`port49 token`](../reference/commands.md#port49-token) again, because a token made before the change may be refused. Log in as someone with full
    access and as someone with a limited role. Try a command each may run and one the second may not.
 8. **Tidy up** after a few days. Remove the old template users from the devices, but keep the user `remote`. Without it, the
    device ends every new login of a port49 user, and its log says `User remote is authenticated successfully but no logical
@@ -101,7 +107,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 - Open sessions keep the rights they had at login. Someone who gets fewer rights on the newer set keeps the old ones until
   they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
 - People whose grant sets `local-user-name` keep working as before until step 6.
-- People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. `port49 policy test` names them.
+- People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. [`port49 policy test`](../reference/commands.md#port49-policy-test) names them.
 - An [Oxidized](workloads-oxidized.md) backup no longer has the two lines for the TACACS+ keys, so the first new backup shows
   them as removed. They are still on the device. The keys were never in the backup: before, Junos showed `/* SECRET-DATA */`
   in their place. Keep them somewhere else, because a device you restore needs them.

@@ -10,7 +10,7 @@ logins are affected (they usually aren't) and what to fix. Logins go on with the
 
 ## What happens
 
-If a source fails, port49-inventory reads it again after 5 minutes, or at its `interval` if that is shorter, until it works.
+If a source fails, port49-inventory reads it again after 5 minutes, or at its [`interval`](../reference/config/port49-inventory.md#interval) if that is shorter, until it works.
 It doesn't read the other sources more often.
 
 - **One of several sources fails.** port49 keeps the devices it last read from that source and goes on updating from the
@@ -20,10 +20,10 @@ It doesn't read the other sources more often.
   devices share a name or an address, it reads only their sources.
 - **NetBox, Nautobot or a proxy limits requests.** It answers 429 or 503 and can say how long to wait (`Retry-After`).
   port49-inventory then leaves that source alone for that long, one hour at most. The log says until when the first time,
-  not for each further wait. A webhook waits too, and its change is read afterwards. `port49-inventory sync` reads the
+  not for each further wait. A webhook waits too, and its change is read afterwards. [`port49-inventory sync`](../reference/commands.md#port49-inventory-sync) reads the
   source at once.
 
-With 20,000 devices and the default `page_size`, one read of NetBox or Nautobot is about 44 requests. Virtual machines are a
+With 20,000 devices and the default [`page_size`](../reference/config/port49-inventory.md#sync-page_size), one read of NetBox or Nautobot is about 44 requests. Virtual machines are a
 second list, with requests of their own.
 
 !!! warning "A device that you remove from the failing source stays in port49"
@@ -39,7 +39,7 @@ second list, with requests of their own.
    would happen. It also waits for the failing source if:
 
     - port49 has no device from that source yet
-    - `source_reads.json` or `connection_changes.json` in `state_dir` is missing or damaged, for example after an update
+    - `source_reads.json` or `connection_changes.json` in [`state_dir`](../reference/config/port49-inventory.md#state_dir) is missing or damaged, for example after an update
       from a version without them
 
 If the source is gone for good, take it out of `port49-inventory.yaml`. That removes its devices from port49, so it needs a
@@ -49,7 +49,7 @@ port49-inventory, and enough in each port49d's own limit. Set both back afterwar
 
 ## Sync without a failing source {#sync-without-a-failing-source}
 
-`port49-inventory sync` goes on without a source that fails. If you took a stolen device out of a file while NetBox is down,
+[`port49-inventory sync`](../reference/commands.md#port49-inventory-sync) goes on without a source that fails. If you took a stolen device out of a file while NetBox is down,
 run it, and the removal is published. It names each source that it has no answer from and exits 3.
 
 If a device moved from the failing source to another one, the sync is refused, and the message says how to let the other
@@ -57,7 +57,7 @@ changes through. `--dry-run` and `--allow-changes` need an answer from every sou
 
 ??? info "If you run the command from a script or a schedule"
     Exit code 3 isn't a crash. Running the command again doesn't help for a source that is down: port49-inventory reads that
-    one again by itself. If the output says that a source was not read because another one used up `sync_timeout`, run it
+    one again by itself. If the output says that a source was not read because another one used up [`sync_timeout`](../reference/config/port49-inventory.md#sync_timeout), run it
     again.
 
     - **systemd:** set `SuccessExitStatus=3`, as long as you use the alert
@@ -68,7 +68,7 @@ changes through. `--dry-run` and `--allow-changes` need an answer from every sou
 ## The token can't see something {#token-cant-see}
 
 Without a permission NetBox and Nautobot mostly answer with an empty value and no error. port49 counts the empty values
-against a second count at every sync. If the token can't see something that the source's `map`, `filter` or `addresses`
+against a second count at every sync. If the token can't see something that the source's [`map`](../reference/config/port49-inventory.md#sync-map), `filter` or `addresses`
 uses, the sync fails. The log names the field, some of the devices and the permission to add:
 
 ```text title="You should see"
@@ -98,7 +98,7 @@ minutes. The limit is for each source, virtual machines included. The sync still
 - at the first sync;
 - if the filter reads the field;
 - for `role` and `site` of devices on NetBox;
-- on Nautobot, for a device below a location that the token can't see, if `map` uses `location_type.`;
+- on Nautobot, for a device below a location that the token can't see, if [`map`](../reference/config/port49-inventory.md#sync-map) uses `location_type.`;
 - if port49 serves the device's name or address now, such as a switch that was replaced and renamed.
 
 ### If port49 can't check
@@ -110,4 +110,4 @@ left.
 
 The log gives the reason, such as `HTTP 403`. If it doesn't go away, make sure that nothing between `port49-inventory` and
 NetBox or Nautobot blocks requests to `/api/dcim/devices/` and, for virtual machines, `/api/virtualization/virtual-machines/`.
-If you don't need an attribute such as `tenant`, leave it out of `map`, and port49 doesn't check it.
+If you don't need an attribute such as `tenant`, leave it out of [`map`](../reference/config/port49-inventory.md#sync-map), and port49 doesn't check it.
