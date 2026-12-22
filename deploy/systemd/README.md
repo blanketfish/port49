@@ -45,7 +45,7 @@ id port49d && id port49-broker && id port49-inventory
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 needs its
-own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd`. Do steps 1 to 5 on each etcd server.
+own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd` (download it from etcd's releases). Do steps 1 to 5 on each etcd server.
 
 !!! info "etcd's disk"
     etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
@@ -145,13 +145,13 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 `port49d` and broker server.
 
 1. Copy the examples from `/usr/share/doc/port49-server/examples/config/` to `/etc/port49/`: `port49d.yaml`,
-   `port49-broker.yaml`, `policy.yaml` and `inventory.yaml`.
+   `port49-broker.yaml`, `policy.yaml` and `inventory.yaml`. The example policy is a starting point. You write your own in a later Install step.
 2. In both config files, list every etcd member's URL under `stores` ([`stores.directory.etcd.endpoints`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-directory-etcd-endpoints)). Never use a load balancer or a VIP. Complete store blocks are in
    `examples/stores/single-site/` and `multi-region/`.
 3. List your devices in `/etc/port49/inventory.yaml`, each by the address `port49d` sees. A NAT or load balancer that rewrites the
    device's address breaks that ([Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#device-source-address)).
    If your devices are in NetBox or Nautobot, skip this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
-4. In `port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
+4. In `port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
     ```yaml title="/etc/port49/port49d.yaml"
@@ -181,13 +181,13 @@ run them as etcd's root.
     ```sh title="On the port49d server"
     port49d store-roles --config /etc/port49/port49d.yaml --broker-config /etc/port49/port49-broker.yaml > roles.sh
     ```
-2. Read `roles.sh`, then run it once per etcd cluster as etcd's root, with the `ETCDCTL_*` variables of step 2 set. A directory with its own session store prints two sections, one for each cluster:
+2. Read `roles.sh`, then run it once per etcd cluster, on a server that has `etcdctl` and reaches etcd, as etcd's root, with the `ETCDCTL_*` variables of step 2 set. A directory with its own session store prints two sections, one for each cluster:
 
     ```sh title="On the port49d server"
     sh roles.sh
     ```
 
-It refuses and prints no commands when the two components share a certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
+It refuses, and prints no commands, in three cases: the two components share a certificate name, their configs name different prefixes, or a name holds a character that is unsafe in a shell.
 
 To check, run `etcdctl role list` with the same variables:
 
@@ -238,7 +238,7 @@ Skip it otherwise.
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-issuer
     ```
-2. Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy `issuing-ca.pem` and `issuing-ca.key` from `/var/lib/port49-broker/` to each, keeping them private:
+2. Every other broker on the same etcd must hold the same CA, or it refuses to start. Copy `issuing-ca.pem` and `issuing-ca.key` from `/var/lib/port49-broker/` to each other broker server over a private channel. Then, on that server, put them in place:
 
     ```sh title="On the broker server"
     install -o port49-broker -g port49-broker -m 0600 issuing-ca.pem issuing-ca.key /var/lib/port49-broker/

@@ -151,10 +151,10 @@ ls -l local/keys local/secrets
 
 The config files tell `port49d` and the broker where etcd is, which devices exist and what people may do.
 
-1. Edit `config/policy.yaml`.
+1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step.
 2. List your devices in `config/inventory.yaml`, each by the address `port49d` sees. If your devices are in NetBox or Nautobot, skip
    this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
-3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
+3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
     ```yaml title="config/port49d.yaml"

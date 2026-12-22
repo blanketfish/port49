@@ -74,8 +74,9 @@ kubectl -n port49-etcd get pods
 ## 3. Make the secrets
 
 A Kubernetes Secret holds each file. Make each from a file with `--from-file`, never `--from-literal`, so no secret reaches a shell
-history or a process list. Keep the files outside the repository, so that no key gets into a commit. First make the two keys that
-port49 needs, as yourself. Neither needs root. [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the key you type into each device, and
+history or a process list. Keep the files outside the repository, so that no key gets into a commit.
+
+First make the two keys that port49 needs, as yourself. Neither needs root. The commands need the `port49d` program on this machine: take it from the release archive on GitHub. [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the key you type into each device, and
 [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the 32-byte key that encrypts what port49 stores in etcd. The sealing command also writes a
 `broker-encryption.key` that this chart does not use:
 
@@ -156,7 +157,7 @@ kubectl -n port49 get secret
 The config tells `port49d` and the broker where etcd is, which devices exist and what people may do. In the chart, you give it as
 Helm values and two files.
 
-1. Write `policy.yaml`. Without a policy `port49d` refuses to start.
+1. Write `policy.yaml`. Without a policy `port49d` refuses to start. The example policy is a starting point. You write your own in a later Install step.
 2. List your devices in `inventory.yaml`. If your devices are in NetBox or Nautobot, leave it out and do
    [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/operate/first-sync/) after the install.
 3. Name your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
@@ -277,8 +278,8 @@ Every broker must hold the same CA, or it refuses to start against the store's r
 volume, so a script makes it once and copies it.
 
 1. Run the script. `--from` names the broker whose CA is the one to keep. If no broker holds a CA, the script makes one in a
-   one-shot pod ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)), copies it to each other broker, refuses to overwrite a different one (naming both
-   sha256s), restarts the brokers and prints each pod's `issuing as` log line:
+   one-shot pod ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)). It copies the CA to each other broker and refuses to overwrite a different one, naming both
+   sha256s. Then it restarts the brokers and prints each pod's `issuing as` log line:
 
     ```sh title="Where you run kubectl and helm"
     deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0

@@ -192,16 +192,21 @@ Every process serves `/metrics` on its `metrics_listen` address: `port49d` on 90
 
 === "systemd"
 
-    The shipped configs bind 9049, 9050 and 9051 to `127.0.0.1`, so the example above works only from the same host. Either scrape on the host
-    with a Prometheus or an agent there, and use `127.0.0.1` as the target. Or set [`metrics_listen`](../reference/config/port49d.md#metrics_listen) in
-    `/etc/port49/port49d.yaml`, `port49-broker.yaml` and `/etc/port49-inventory/port49-inventory.yaml` to an address on your management network, such as
-    `"10.0.0.5:9049"`, restart each service, and allow only your Prometheus to that port in the host's firewall.
+    The shipped configs bind 9049, 9050 and 9051 to `127.0.0.1`, so the example above works only from the same host. You have two choices.
+
+    1. Scrape on the host, with a Prometheus or an agent there, and use `127.0.0.1` as the target.
+    2. Set [`metrics_listen`](../reference/config/port49d.md#metrics_listen) in `/etc/port49/port49d.yaml`, `port49-broker.yaml` and
+       `/etc/port49-inventory/port49-inventory.yaml` to an address on your management network, such as `"10.0.0.5:9049"`. Restart each
+       service, and allow only your Prometheus to that port in the host's firewall.
 
 === "Containers"
 
     The processes listen on every address inside the stack, and `compose.yaml` and `compose.inventory.yaml` publish the three ports on the
-    host's `127.0.0.1` only. Either scrape on the Docker host. Or change `127.0.0.1:9049:9049` (and the 9050 and 9051 lines) to an address of the
-    host on your management network, run `docker compose up -d`, and allow only your Prometheus to those ports in the host's firewall.
+    host's `127.0.0.1` only. You have two choices.
+
+    1. Scrape on the Docker host.
+    2. Change `127.0.0.1:9049:9049` (and the 9050 and 9051 lines) to an address of the host on your management network. Run
+       `docker compose up -d`, and allow only your Prometheus to those ports in the host's firewall.
 
 === "Helm"
 
