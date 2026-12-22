@@ -21,7 +21,7 @@ under the name with the keys filed under the address in `~/.ssh/known_hosts`.
 | 2 | Both have keys, and a key type in both differs | Mints nothing and fails with `host_key_changed`. The message gives both fingerprints and the command that clears the stale address, such as `ssh-keygen -R '[10.0.0.9]:2222' -f /home/<user>/.ssh/known_hosts` | Check the device's key on its console. Run the command only if the address now belongs to this device |
 | 3 | The name has none, the address has keys | Copies them under the name, then mints. If no user known_hosts file is writable, it warns and mints anyway | Nothing |
 | 4 | Neither has a key | A first contact, as before | Connect once with [`port49 ssh`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh), or file a key from `ssh-keyscan` after checking it on the console |
-| 5 | A key of the address is revoked by `@revoked` or `RevokedHostKeys` | Fails with `host_key_revoked` | Check why the key was revoked (the ssh_config or known_hosts line that names it) |
+| 5 | A key of the address is revoked by `@revoked` or `RevokedHostKeys` | Fails with `host_key_revoked` | Don't connect: someone marked this key as no longer trusted. Ask whoever keeps your known_hosts or `RevokedHostKeys` file why. If the device has a new key since then, check it on the console and file that one |
 
 With the lookup, run `network_cli` without `host_key_auto_add`, for either ssh type. Only a device's very
 first contact (row 4) needs its key filed some other way.
