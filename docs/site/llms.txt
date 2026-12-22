@@ -158,6 +158,7 @@
 - [Inventory file](https://blanketfish.github.io/port49/latest/reference/config/inventory/): Every key of a device inventory file, the file that tells port49d which devices exist and which key admits each.
 - [port49-inventory](https://blanketfish.github.io/port49/latest/reference/config/port49-inventory/): Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle.
 - [Client configuration](https://blanketfish.github.io/port49/latest/reference/config/client/): Every key of the client's config.yaml, which gives port49 login its broker, its certificate or its identity provider.
+- [Helm chart](https://blanketfish.github.io/port49/latest/reference/helm-chart/): Every value of the port49 Helm chart, with its default and what it does, and the two scripts that come with the chart.
 - [Arista EOS](https://blanketfish.github.io/port49/latest/reference/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
 - [Cisco IOS XE](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xe/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
 - [Cisco NX-OS](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-nx-os/): Every measured fact about Cisco NX-OS and port49, with the release it was measured on and a link to the lab note.

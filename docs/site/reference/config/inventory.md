@@ -7,12 +7,9 @@ description: "Every key of a device inventory file, the file that tells port49d 
 
 # Inventory file reference
 
-An inventory file lists the devices port49 serves: their names, platforms, addresses, attributes and the key
-that admits each. It is one YAML document; an unknown key (a typo such as `keyref:` for `key_ref:`) or a second
-document is refused, so a mistyped `key_ref:` can't leave a device on its group's key without an error.
+An inventory file lists the devices port49 serves: their names, platforms, addresses, attributes and the key that admits each. It is one YAML document; an unknown key (a typo such as `keyref:` for `key_ref:`) or a second document is refused, so a mistyped `key_ref:` can't leave a device on its group's key without an error.
 
-The `key_groups:` block is read from the policy file, where key assignment is reviewed. A block here still
-loads, with a notice, until it is moved; where both files have one, the policy file's wins.
+The `key_groups:` block is read from the policy file, where key assignment is reviewed. A block here still loads, with a notice, until it is moved; where both files have one, the policy file's wins.
 
 Paths below use `[]` for an item of a list.
 

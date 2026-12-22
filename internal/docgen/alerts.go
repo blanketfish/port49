@@ -73,17 +73,17 @@ func AlertsPage(as []Alert, readme []byte) (string, error) {
 		"which lists the alerts of severity `page`, and read the do and don't for the family under Notes.\n\n"+
 		"## Thresholds and defaults\n\n%s\n\n## Notes\n\n%s\n\n## The rules\n",
 		jsonString("Every shipped alert rule: its severity, its expression and why its threshold is what it is."),
-		Header, intro, thresholds, notes)
+		Header, proseBlocks(intro), proseBlocks(thresholds), proseBlocks(notes))
 	for _, a := range as {
 		r := rows[a.Name]
 		forDur := a.For
 		if forDur == "" {
 			forDur = "none"
 		}
-		fmt.Fprintf(&b, "\n### %s {#%s}\n\n**Severity:** %s. **For:** %s.\n\n%s\n\n```promql\n%s\n```\n\n"+
+		fmt.Fprintf(&b, "\n### %s {#%s}\n\n**Severity:** %s. **For:** %s.\n\n%s\n\n```promql title=\"expr in port49.rules.yaml\"\n%s\n```\n\n"+
 			"**Why this threshold:** %s\n",
-			a.Name, a.Name, a.Severity, forDur, strings.TrimSpace(a.Summary), strings.TrimSpace(a.Expr),
-			strings.TrimSpace(r.why))
+			a.Name, a.Name, a.Severity, forDur, proseBlocks(strings.TrimSpace(a.Summary)), strings.TrimSpace(a.Expr),
+			proseBlocks(strings.TrimSpace(r.why)))
 	}
 	return b.String(), nil
 }

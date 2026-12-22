@@ -25,14 +25,19 @@ _intro: |
 
   Run the check as the service's user, after every edit and before a restart:
 
-  ```sh
+  ```sh title="On the port49d server"
   sudo -u port49d port49d check-config --config /etc/port49/port49d.yaml
+  ```
+
+  The broker has its own check, on the broker server:
+
+  ```sh title="On the broker server"
   sudo -u port49-broker port49-broker check-config --config /etc/port49/port49-broker.yaml
   ```
 
   It checks what a start checks, as far as it can offline: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or `broker.state_dir`. It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:
 
-  ```text
+  ```text title="You should see"
   port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
   port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
   port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
@@ -116,6 +121,8 @@ decision_log.show_unknown_usernames_until: "For finding a fault: until this time
 platforms.<name>.session_services: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
 platforms.<name>.enable_username: "Moved to the `platforms:` block of the policy file, where `port49 policy test` reads it as port49d does. `principal`, the default, still loads with a notice; any other value is refused. Delete the line."
 
+encryption.current: "The key port49 encrypts everything it keeps in the store with: tokens, receipts, contexts, second factors and more. Required. It has two settings: `id`, the key's name, and `secret_ref`, where its 32 bytes are read from. To replace it, move it to `encryption.previous` and put the new key here. Every process in every region needs the same keys. Needs a restart."
+encryption.previous: "The key that was `current` before a rotation. port49 can still read records written with it, and never writes with it. Optional. Remove the block when no record needs it any more. Its `id` must differ from `encryption.current.id`. Needs a restart."
 encryption.current.id: "Name of the key that encrypts what port49 keeps in the store: tokens, receipts, contexts, saved group memberships, directory pins and second factors. 1 to 64 of `A-Z a-z 0-9 . _ -`. Each record says which key encrypted it. `encryption.current` is required. Needs a restart."
 encryption.current.secret_ref: "Where the key's 32 bytes are read from: `env:NAME` or `file:/absolute/path`. The secret must be exactly 32 bytes (AES-256). Needs a restart."
 encryption.previous.id: "Name of the previous key, kept during a rotation so that port49 can still read records encrypted with it. Optional. It must differ from `encryption.current.id`, so give every new key a new id. Needs a restart."
@@ -135,6 +142,9 @@ broker.tls_cert_file: "The broker's server certificate. Required. Read once, at 
 broker.tls_ca_bundle_file: "Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. Read once, at start."
 broker.tls_key_file: "The server certificate's private key. Required. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start."
 broker.client_ca_file: "The CA certificate that signs people's client certificates; the file must hold exactly one. A short way to write one `x509` verifier under `broker.identity.humans`. Use it or `broker.identity`, not both; with `broker.identity`, set `trust_anchor_file` on the x509 verifier instead. Read once, at start."
+broker.identity: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `machines` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
+broker.identity.humans: "The ways people sign in. Each item is one verifier, of type `x509` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `x509`, and `humans` and `machines` may not name the same CA file."
+broker.identity.machines: "The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `x509` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `x509`."
 broker.identity.humans.[].type: &id_type "Which kind of verifier this is. Under `humans`: `x509`, `oidc` or `directory_password`. Under `machines`: `x509` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
 broker.identity.humans.[].trust_anchor_file: &id_anchor "`x509` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `x509` verifier per list, and the two lists may not name the same file. Read once, at start."
 broker.identity.humans.[].issuer: &id_issuer "`oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required."
@@ -259,6 +269,8 @@ inventory.service.poll_interval: "How often port49d asks the service whether the
 inventory.service.state_dir: "Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: `inventory` in the directory of `accounting.spool_path`, so `/var/lib/port49/inventory` if you don't set that either. Default for the broker: `broker.state_dir` with `-inventory` at its end, so `/var/lib/port49-broker-inventory` for `/var/lib/port49-broker`. It must be outside `mirror_dir`. Needs a restart."
 inventory.service.mirror_dir: "Optional absolute directory of the copy that the service writes. port49d reads it at start when `state_dir` is empty. It must be outside `state_dir`. Needs a restart."
 
+stores.directory: "The store for what every region has to agree on: revocations, second factors, the enrollment mark, unlocks, each person's link to their directory entry, and back-channel logouts. Without the block it is `memory`: one process, lost when it stops. With one region, leave out `stores.session`, and this store holds the session records too. [What the stores do](../../how-it-works/stores.md)."
+stores.session: "The store for everything else: tokens, receipts, contexts, and each process's encrypted copy of what it knows from the directory. With several regions, each has its own. Without the block, `stores.directory` holds these too, in one store. When this store stops answering, port49d closes its listeners, so devices use their local login. [What the stores do](../../how-it-works/stores.md)."
 stores.directory.backend: &st_backend "Where records live: `memory` (default) or `etcd`. A store block on `etcd` also needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart."
 stores.directory.packet_deadline: &st_deadline "The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default `2s`; `100ms` to `2s`; for the session store at least `etcd.call_timeout`. Needs a restart."
 stores.directory.etcd.endpoints: &st_endpoints "etcd endpoints, each `https://host:port` with no user information, path, query or fragment. At least one. port49 authenticates to etcd by client certificate."

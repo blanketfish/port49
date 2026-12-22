@@ -240,6 +240,7 @@ nav:
           - Inventory file: reference/config/inventory.md
           - port49-inventory: reference/config/port49-inventory.md
           - Client configuration: reference/config/client.md
+      - Helm chart: reference/helm-chart.md
       - How each platform behaves:
           - Arista EOS: reference/platforms/arista-eos.md
           - Cisco IOS XE: reference/platforms/cisco-ios-xe.md

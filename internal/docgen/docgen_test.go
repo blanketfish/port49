@@ -296,3 +296,34 @@ func TestNoGeneratedPageIsUnlisted(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A reader who copies from a reference page has to know where the text goes or runs: every code block on
+// the pages under docs/site/reference has a title (a place, a file name, "Usage" or "You should see").
+func TestEveryCodeBlockOnTheReferenceHasATitle(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join(repoRoot, "docs/site/reference/*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	more, _ := filepath.Glob(filepath.Join(repoRoot, "docs/site/reference/config/*.md"))
+	for _, f := range append(files, more...) {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		open := false
+		for n, l := range strings.Split(string(data), "\n") {
+			l = strings.TrimSpace(l)
+			if !strings.HasPrefix(l, "```") {
+				continue
+			}
+			if open {
+				open = false
+				continue
+			}
+			open = true
+			if !strings.Contains(l, ` title="`) {
+				t.Errorf("%s:%d: a code block with no title: %s", f, n+1, l)
+			}
+		}
+	}
+}
