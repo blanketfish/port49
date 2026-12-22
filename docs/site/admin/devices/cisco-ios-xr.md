@@ -17,7 +17,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
 !!! warning "The router refuses break-glass while port49d answers"
-    [Break-glass](index.md#break-glass) is the router's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. On XR the console asks port49 as well. If port49 has a problem, you may have to stop port49d to get in. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the steps.
+    [Break-glass](index.md#break-glass) is the router's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. On XR the console asks port49 as well. If port49 has a problem, you may have to stop port49d to get in. [Get in with break-glass](../../fix/break-glass.md) has the steps.
 
 ## Load the configuration
 
@@ -94,12 +94,13 @@ On a router that doesn't use port49 yet:
     configure
     ```
 
-3. Create the break-glass account. XR takes the group and the secret inside the account, one line each. It refuses the account on one line. `<HASH>` is a type 10 hash of a password only you know.
+3. Create the break-glass account. XR takes the group and the secret inside the account, one line each. It refuses the account on one line. `secret 0` takes the password as plain text, and the router stores a hash.
 
     ```text title="On the device"
     username <BREAKGLASS_USER>
     group root-lr
-    secret 10 <HASH>
+    group cisco-support
+    secret 0 <a password only you know>
     exit
     commit
     end

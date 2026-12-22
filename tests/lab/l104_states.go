@@ -11,7 +11,7 @@ import (
 )
 
 // L104 (spec section 15): what a device sees when the session etcd reaches its quota under a running port49d, and after the
-// recovery that stores.md gives. The cells run against an l104Rig, so that a fake can stand in for the device and etcd in the unit
+// recovery that the etcd page gives. The cells run against an l104Rig, so that a fake can stand in for the device and etcd in the unit
 // tests; l104_rig_test.go is the real one.
 
 const (
@@ -131,7 +131,7 @@ func (o l104Out) Problems() []string {
 
 var l104Assign = regexp.MustCompile(`^[a-z_][a-z0-9_]*=`)
 
-// l104Block is the commands of stores.md's make-room block, one per line, without the comments after them. A page without the
+// l104Block is the commands of the make-room block on the etcd page, one per line, without the comments after them. A page without the
 // block is INVALID: the run would measure commands that are not the page's.
 func l104Block(path string) ([]string, error) {
 	raw, err := os.ReadFile(path)
@@ -144,11 +144,16 @@ func l104Block(path string) ([]string, error) {
 		return nil, fmt.Errorf("%s has no section with the anchor etcd-make-room", path)
 	}
 	rest := page[i:]
-	open := strings.Index(rest, "```sh\n")
+	// The fence may carry a title: ```sh title="On an etcd server".
+	open := strings.Index(rest, "```sh")
 	if open < 0 {
 		return nil, fmt.Errorf("the section etcd-make-room in %s has no sh block", path)
 	}
-	body, _, ok := strings.Cut(rest[open+len("```sh\n"):], "```")
+	eol := strings.Index(rest[open:], "\n")
+	if eol < 0 {
+		return nil, fmt.Errorf("the section etcd-make-room in %s has no sh block", path)
+	}
+	body, _, ok := strings.Cut(rest[open+eol+1:], "```")
 	if !ok {
 		return nil, fmt.Errorf("the sh block of etcd-make-room in %s is not closed", path)
 	}
@@ -433,7 +438,7 @@ func (x *l104Run) cellR() bool {
 		x.rig.Sleep(500 * time.Millisecond)
 	}
 	acceptedAt, accepted := opened.At()
-	obs := "the block from stores.md: " + x.blockSaid(lines)
+	obs := "the block from etcd.md: " + x.blockSaid(lines)
 	if accepted {
 		obs += "; the five accepted probes line " + l104Took(acceptedAt.Sub(disarmedAt)) + " after the disarm"
 	}

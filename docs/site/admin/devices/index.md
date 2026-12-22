@@ -40,7 +40,7 @@ Keep it in a password manager or a vault that records who read it. A shared acco
 - **Use a different password on each device,** or at least at each site. One that leaks then opens little.
 - **Store the enable secret with it** where the device page has you set one.
 - **Change it after an emergency,** and when someone who knew it leaves.
-- **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. The steps are in [troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
+- **Try a new password.** While port49 answers, most devices refuse break-glass, so nobody notices a typing mistake until an emergency. The steps are in [troubleshooting](../../fix/break-glass.md#no-token-way-in).
     - On IOS XE, NX-OS and EOS, take that one device out of the inventory, log in with break-glass, and put it back.
     - On IOS XR, SR Linux and Junos, stop every port49d the device uses. Nobody can log in with port49 on any device they serve until they run again, so do it in a maintenance window.
 
@@ -102,7 +102,7 @@ Each setup page has the same sections in the same order:
 6. Turn it off again
 7. What we haven't tested
 
-If something doesn't exist on a platform, the section says so in one sentence. What happens when port49 is down is not on these pages: [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has it for every platform.
+If something doesn't exist on a platform, the section says so in one sentence. What happens when port49 is down is not on these pages: [Get in with break-glass](../../fix/break-glass.md) has it for every platform.
 
 The details page lists every measured fact, sorted by topic, with the release it was measured on and a link to the lab note. A fact is measured when a linked results note shows it. A fact is unmeasured when it appears only in a yellow "Unmeasured" box.
 

@@ -5,18 +5,18 @@ description: The metrics, alerts and logs that show whether port49 is healthy.
 
 # Monitoring
 
-port49 is watched through Prometheus metrics, a shipped set of alert rules, and the logs. When an alert has
-fired or a log line worries you, go to the [3am index](troubleshooting/index.md); this page is what to set
-up before that.
+This page sets up the watching of port49: Prometheus metrics, a shipped set of alert rules, and the logs.
+Set it up before you need it. When an alert has fired or a log line worries you, go to
+[Troubleshooting](../fix/index.md).
 
 ## Scraping
 
-Every process serves `/metrics` on its `metrics_listen` address: `port49d` on 9049, `port49-broker` on
+Every process serves `/metrics` on its [`metrics_listen`](../reference/config/port49d.md#metrics_listen) address: `port49d` on 9049, `port49-broker` on
 9050 and `port49-inventory` on 9051. Three alert rules (`port49_target_down`, `port49_target_absent` and `port49_broker_target_absent`)
 read Prometheus's own `up` series by job name (`up{job="port49d"}` and `up{job="port49-broker"}`), so give
 your scrape jobs those names, or edit the rules:
 
-```yaml
+```yaml title="/etc/prometheus/prometheus.yml"
 scrape_configs:
   - job_name: port49d
     static_configs:
@@ -60,7 +60,7 @@ No metric carries a device name or address. To find out which device, read the
 `deploy/alerts/port49.rules.yaml` holds the rules. Load it with `rule_files:`, or take the Helm chart's
 copy. Route on the `severity` label: `page` means port49 is refusing devices or losing records now, and
 `ticket` means it costs nothing yet. Every alert's `runbook_url` opens its section of the
-[alerts reference](../reference/alerts.md), and the [3am index](troubleshooting/index.md#an-alert-fired)
+[alerts reference](../reference/alerts.md), and [Alerts](../fix/alerts.md)
 gives a do and a don't for each family. The rules assume the defaults of the settings they watch
 (`close_after`, `refresh_interval`, `staleness_ceiling` and so on): if you change one, edit the matching
 rule.
@@ -71,8 +71,11 @@ Two alerts watch the disks, each firing after 10 minutes over 10 ms at p99. `etc
 ([reference](../reference/alerts.md#etcd_disk_slow)) reads etcd's own metrics, so scrape etcd.
 `port49_accounting_spool_disk_slow` ([reference](../reference/alerts.md#port49_accounting_spool_disk_slow))
 watches the spool, because port49d acknowledges an accounting record only after it is synced. The sizing
-and the measured gates are in [Requirements](../reference/requirements.md#etcd-disk) and in
-[`load-beehive-gates.md`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-beehive-gates.md).
+and the gates are in [Requirements](../reference/requirements.md#etcd-disk).
+
+??? info "How we tested this"
+    The disk gates were measured in
+    [`load-beehive-gates.md`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-beehive-gates.md).
 
 ## Accounting is delivered at least once
 
@@ -91,11 +94,11 @@ says where, and any rise pages
 
 ## Shedding
 
-port49d holds one pool of connection slots across both TACACS+ listeners, `limits.max_connections`, sized
+port49d holds one pool of connection slots across both TACACS+ listeners, [`limits.max_connections`](../reference/config/port49d.md#limits-max_connections), sized
 from the open-file limit at start when unset. When the pool is full:
 
 1. A new connection is reset at once, so the device moves to its next server now instead of waiting out its
-   own timeout. The log lines are in the [3am index](troubleshooting/index.md#shedding).
+   own timeout. What the log says is in [Log lines](../fix/log-lines.md#shedding).
 2. Each reset adds one to `port49_connections_shed_total{reason="global_cap"}`.
 3. A device with no server left falls to local authentication.
 
@@ -112,4 +115,4 @@ The per-source limits are checked first and count in `port49_connection_events_t
 Process logs go to stderr (journald under systemd, `docker compose logs`, `kubectl logs`) and never hold a
 token, password, challenge or response. The decision log is separate and structured, one record per
 decision, with the fields in the [reference](../reference/decision-log.md). The lines worth knowing at 3am
-are in the [3am index](troubleshooting/index.md#a-log-line-says).
+are on [Log lines](../fix/log-lines.md).

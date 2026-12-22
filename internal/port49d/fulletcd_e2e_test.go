@@ -224,26 +224,30 @@ func TestTwoDaemonsOnOneFullEtcdBothClose(t *testing.T) {
 	waitCountWithin(t, &out, "port49d: listening on ", 4, 5*every) // each daemon's start and its reopening
 }
 
-// makeRoomBlock is the commands of stores.md's "Make room in a full etcd"
+// makeRoomBlock is the commands of the etcd page's "Make room in a full etcd"
 // block, one per line, without the comments after them.
 func makeRoomBlock(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile("../../docs/site/operate/stores.md")
+	raw, err := os.ReadFile("../../docs/site/fix/etcd.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	page := string(raw)
 	i := strings.Index(page, "{#etcd-make-room}")
 	if i < 0 {
-		t.Fatal("stores.md has no section with the anchor etcd-make-room")
+		t.Fatal("etcd.md has no section with the anchor etcd-make-room")
 	}
 	rest := page[i:]
-	// the block may carry a title, as "```sh title=..."
-	loc := regexp.MustCompile("```sh(?: title=\"[^\"]*\")?\n").FindStringIndex(rest)
-	if loc == nil {
+	// The fence may carry a title: ```sh title="On an etcd server".
+	open := strings.Index(rest, "```sh")
+	if open < 0 {
 		t.Fatal("the section etcd-make-room has no sh block")
 	}
-	rest = rest[loc[1]:]
+	eol := strings.Index(rest[open:], "\n")
+	if eol < 0 {
+		t.Fatal("the section etcd-make-room has no sh block")
+	}
+	rest = rest[open+eol+1:]
 	body, _, ok := strings.Cut(rest, "```")
 	if !ok {
 		t.Fatal("the sh block of etcd-make-room is not closed")
@@ -316,7 +320,7 @@ func runMakeRoom(t *testing.T, srv *etcdtest.Server, lines []string) (said []str
 				t.Fatalf("%s: %v", l, err)
 			}
 		default:
-			t.Fatalf("stores.md's block has %q, which the test cannot run", l)
+			t.Fatalf("the etcd page's block has %q, which the test cannot run", l)
 		}
 	}
 	return said
@@ -417,12 +421,12 @@ func TestCompactingDoesNotHelpWhenLiveDataFillsTheQuota(t *testing.T) {
 // block, so that the steps live in one place.
 func TestEveryAdviceForAFullEtcdLinksTheMakeRoomBlock(t *testing.T) {
 	for _, p := range []struct{ file, want string }{
-		{"../../docs/site/operate/stores.md", "(#etcd-make-room)"},
-		{"../../docs/site/operate/troubleshooting/index.md", "stores.md#etcd-make-room"},
-		{"../../docs/site/reference/alerts.md", "operate/stores/#etcd-make-room"},
-		{"../../deploy/alerts/port49.rules.yaml", "operate/stores/#etcd-make-room"},
-		{"writable.go", `storesPage + "#etcd-make-room."`}, // what port49d says on stderr
-		{"store.go", `storesPage)`},                        // what the broker's start says
+		{"../../docs/site/fix/etcd.md", "(#etcd-make-room)"},
+		{"../../docs/site/fix/nobody-can-log-in.md", "etcd.md#etcd-make-room"},
+		{"../../docs/site/reference/alerts.md", "fix/etcd/#etcd-make-room"},
+		{"../../deploy/alerts/port49.rules.yaml", "fix/etcd/#etcd-make-room"},
+		{"writable.go", `etcdPage + "#etcd-make-room."`}, // what port49d says on stderr
+		{"store.go", `etcdPage)`},                        // what the broker's start says
 	} {
 		raw, err := os.ReadFile(p.file)
 		if err != nil {

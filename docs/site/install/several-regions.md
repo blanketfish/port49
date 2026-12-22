@@ -11,7 +11,7 @@ need a working [install](../operate/deploy/index.md) in one region, and an etcd 
 
 port49 keeps its state in two stores. The directory store holds what every region must agree on: revocations, second factors and
 the link from each person to their directory entry. The session store holds the rest: tokens, receipts and open sessions. A region
-that loses the directory keeps serving ([what happens](../operate/stores.md#a-cut-region-at-3am)).
+that loses the directory keeps serving ([what happens](../fix/etcd.md#a-cut-region-at-3am)).
 
 ## 1. Set up the two etcd clusters
 

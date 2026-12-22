@@ -17,7 +17,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
 !!! warning "While port49 answers, the router refuses break-glass"
-    [Break-glass](index.md#break-glass) is the router's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the router can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do when port49 is down.
+    [Break-glass](index.md#break-glass) is the router's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the router can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../fix/break-glass.md) has what to do when port49 is down.
 
 ## Load the configuration
 

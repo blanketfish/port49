@@ -13,7 +13,7 @@ The service signs each bundle with `signing_key_file`. port49d verifies every bu
 re-reads the list. The fields are in the [service reference](../reference/config/port49-inventory.md) and the
 [port49d reference](../reference/config/port49d.md).
 
-1. [Make a new signing key](../operate/inventory-keys.md#new-signing-key). That page has the steps for systemd, containers
+1. [Make a new signing key](../fix/inventory-key.md#new-signing-key). That page has the steps for systemd, containers
    and Helm. For a planned change, take the way for a key that is only lost: port49d and the broker accept both until the
    service has signed with the new one.
 2. If you use a [mirror](../reference/config/port49-inventory.md#mirror_dir), wait until `port49_inventory_mirror_behind` on

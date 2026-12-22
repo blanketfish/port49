@@ -327,7 +327,7 @@ strips, are only left out.
     (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > local/port49-signing.tar)
     ```
 
-    Without it, a lost key means [a new one](inventory-keys.md#new-signing-key). Then move the file off this host, to where you keep your
+    Without it, a lost key means [a new one](../fix/inventory-key.md#new-signing-key). Then move the file off this host, to where you keep your
     other secrets. Beside `local/etcd/port49-inventory-key.pem`, whoever reads `local/` has both keys and can give port49d other devices.
 
     To change a setting of the service later, edit `config/port49-inventory.yaml`, run the `check-config` line again, and then
@@ -363,7 +363,7 @@ strips, are only left out.
     `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`.
 
     Save `~/port49-inventory` with your other secrets, then delete it here when you are done with this page. Without the signing key in it, a lost Secret means
-    [a new key](inventory-keys.md#new-signing-key).
+    [a new key](../fix/inventory-key.md#new-signing-key).
 
     To change a setting of the service later, edit `values.yaml` and run
     `helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml`. The service restarts by itself.
@@ -595,4 +595,4 @@ The devices now come from your source. Next:
 5. [See which devices the sync leaves out, and why](../admin/inventory-left-out.md).
 6. [Fix a sync that fails or shows nothing](../admin/inventory-sync-problems.md).
 7. [Let a held change through](../admin/inventory-held-changes.md).
-8. [Replace a lost or leaked inventory key](inventory-keys.md).
+8. [Replace a lost or leaked inventory key](../fix/inventory-key.md).

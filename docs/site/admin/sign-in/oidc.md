@@ -138,4 +138,4 @@ In that case the broker's log spells out the recovery for the principal. Run bot
     - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint
       again.
 
-The [3am index](../../operate/troubleshooting/index.md) has both forms of the line in full.
+The [3am index](../../fix/index.md) has both forms of the line in full.

@@ -1263,7 +1263,7 @@ func brokerRolesError(at, cn string, err error) error {
 	switch {
 	case errors.Is(err, etcdstore.ErrNoSpace):
 		return fmt.Errorf("%s.broker: its identity (CN=%s): %w; etcd's space quota is exceeded (alarm NOSPACE): "+
-			"compact and defragment etcd, then disarm the alarm (steps: %s#etcd-make-room)", at, cn, err, storesPage)
+			"compact and defragment etcd, then disarm the alarm (steps: %s#etcd-make-room)", at, cn, err, etcdPage)
 	case errors.Is(err, etcdstore.ErrRefused), errors.Is(err, etcdstore.ErrNotSeparated):
 		return fmt.Errorf("%s.broker: its identity (CN=%s): %w; give the broker an etcd user of its own and "+
 			"apply 'port49d store-roles' output", at, cn, err)

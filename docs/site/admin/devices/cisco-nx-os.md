@@ -17,7 +17,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
 !!! warning "While port49 answers, the switch refuses break-glass"
-    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse logins for a while, break-glass included. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do.
+    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse logins for a while, break-glass included. [Get in with break-glass](../../fix/break-glass.md) has what to do.
 
 ## Load the configuration
 
@@ -134,14 +134,14 @@ You are locked out when your session can run nothing more, or a port49 user can'
 
 1. Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the switch back. port49 users can't log in until you put it back.
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../inventory-removals.md#a-deliberate-large-removal).
-3. Log in over SSH or on the console with break-glass, type `configure terminal`, paste the whole file again, and save.
+3. Log in over SSH with break-glass, type `configure terminal`, paste the whole file again, and save. The lab did this over SSH only.
 4. Put the switch back in the inventory, and lower the limit again.
 
 If a paste stopped after the login list, the pasting session could still run a command. If it stopped after the `commands` line or the `config-commands` line, its next command was refused.
 
 ### If you can't leave port49d running
 
-Stopping port49d takes port49 away from every device it serves. If you can't take the switch out of the inventory, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console, and can paste the file again and save.
+Stopping port49d takes port49 away from every device it serves. If you can't take the switch out of the inventory, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console. The lab pasted the file again over SSH only.
 
 ## Turn it off again
 

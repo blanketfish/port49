@@ -20,7 +20,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 - There is no TLS file for this platform. Use TACACS+ on port 49.
 
-[Break-glass](index.md#break-glass) is the device's own local account. port49 refuses it while port49 is up and denies it, so that everyone logs in under their own name. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do when port49 is down.
+[Break-glass](index.md#break-glass) is the device's own local account. port49 refuses it while port49 is up and denies it, so that everyone logs in under their own name. [Get in with break-glass](../../fix/break-glass.md) has what to do when port49 is down.
 
 ## Load the configuration
 

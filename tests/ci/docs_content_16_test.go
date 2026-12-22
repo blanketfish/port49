@@ -25,8 +25,8 @@ func init() {
 	mustSay["admin/key-rotation-issuing-ca.md"] = append(mustSay["admin/key-rotation-issuing-ca.md"],
 		"init-issuer", "rotate-issuer", "forget-issuer", "issuance: this broker's issuing CA",
 	)
-	// The pin re-seal lines and the forget steps moved to the 3am index with their entry.
-	mustSay["operate/troubleshooting/index.md"] = append(mustSay["operate/troubleshooting/index.md"],
+	// The pin re-seal lines and the forget steps moved to the log-lines page with their entry.
+	mustSay["fix/log-lines.md"] = append(mustSay["fix/log-lines.md"],
 		"ErrUnknownKey", "record=\"membership\"", "port49 directory forget", "forget_principals", "no offline forget",
 		"the re-seal of pins stopped", "ran out of its <budget> budget", "could not be written under the current key",
 		"the first 20 in sorted order", "does not match its seal",
