@@ -26,7 +26,9 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 - Under the reference during a store hang, the break-glass login landed at once (1.1 s) ([L88-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md), cell c).
 - Session survives a key retire or reload, and a served device's FAIL is final ([L29-reload-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-arista_eos.md), 4.31). On cEOS 4.36.3M the commands after the reload were refused, the next token login was refused for 6 s, and break-glass logged in ([L88-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md), cell g).
 - If no port49d in the list gives any answer (a power cut, a dead link), break-glass still logs in, after about 26 seconds, and each command waits about 10 ([L103-both-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md)).
-- With one server silent and one healthy, users notice little and break-glass is refused ([L103-first-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md)). The [shared page](index.md#no-answer) has the other platforms.
+- With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused at once ([L103-first-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md)). EOS stopped asking the silent server once it had found it dead. For how long is not measured.
+- After a port49d came back, a port49 user got in after 6.2 seconds, at the first try ([L103-first-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md), cell H0).
+- Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's [waits section](../../fix/break-glass.md#no-answer) lists the other platforms ([L103-first-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md)).
 - EOS's CLI offers a `timeout` for each TACACS+ server ([L71-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md)). The file sets none.
 
 ### Enable and the console
@@ -63,6 +65,14 @@ This page holds the measurements behind the [Arista EOS setup page](arista-eos.m
 
 !!! warning "Unmeasured: parts of taking port49 off"
     Saving, a reload and the TLS file were not measured.
+
+### TLS: a mixed list and an ERROR answer
+
+- With no port set, EOS dials 300 and sends a leaf only ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell a).
+- With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell j, case j2).
+- When port49d answers an ERROR over TLS, does the device fall to its local login? Yes ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md), cell i).
+!!! warning "Unmeasured: a header on the wire"
+    Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 
 ## Turn on the console lines {#turn-on-the-console-lines}
 
