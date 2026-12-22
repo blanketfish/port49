@@ -540,7 +540,9 @@ to do.
 
 ## 7. Log in
 
-On any computer with the `port49` client, as a user who may log in to that device:
+On a new install, skip this step: no policy or device is set up yet, and you log in at the end of [Set up a device](../device/index.md).
+
+On an install that works already, run this on any computer with the `port49` client, as a user who may log in to that device:
 
 ```sh title="On your workstation"
 port49 ssh leaf-01 -- show version
@@ -588,11 +590,14 @@ old file.
 
 The devices now come from your source. Next:
 
-1. [Write your first policy](../first-policy.md), if you have not.
-2. [Set up admin access](../admin-access.md).
-3. [Check which device fields the sync reads](custom-fields.md).
-4. [Choose which NetBox devices the sync reads](what-is-read.md#filter-devices).
-5. [See which devices the sync leaves out, and why](../../fix/devices-left-out.md).
-6. [Fix a sync that fails or shows nothing](../../fix/sync-fails.md).
-7. [Let a held change through](../../operate/devices/held-changes.md).
-8. [Replace a lost or leaked inventory key](../../fix/inventory-key.md).
+1. [Set up your own client](../your-client.md), if you have not.
+2. [Write your first policy](../first-policy.md), if you have not.
+3. [Set up a device](../device/index.md).
+4. [Set up admin access](../admin-access.md).
+5. [Turn on backups and monitoring](../backups-and-monitoring.md).
+6. [Check which device fields the sync reads](custom-fields.md).
+7. [Choose which NetBox devices the sync reads](what-is-read.md#filter-devices).
+8. [See which devices the sync leaves out, and why](../../fix/devices-left-out.md).
+9. [Fix a sync that fails or shows nothing](../../fix/sync-fails.md).
+10. [Let a held change through](../../operate/devices/held-changes.md).
+11. [Replace a lost or leaked inventory key](../../fix/inventory-key.md).

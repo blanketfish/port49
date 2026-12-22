@@ -35,7 +35,7 @@ What the file does, in the order it does it:
 - **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
 - **The break-glass account** has `class super-user`. You set its password by hand.
 
-The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). Run it on a machine that has the `port49` command and your `port49d.yaml`, such as the port49d server. It prints `set` and `delete` lines on standard output, and no secret is read.
+The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). It runs inside the port49d server or its container, where the command and `port49d.yaml` are. It prints `set` and `delete` lines on standard output, and no secret is read.
 
 ### If you use TLS, do this first
 
@@ -59,17 +59,33 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
     commit
     ```
 
-3. Tell the device to take lines you paste, and paste the file. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
+3. Tell the device to take lines you paste. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
 
     ```text title="On the device"
     load set terminal
     ```
 
-4. Print the login classes port49 needs, and paste them the same way.
+    Then paste the file, and press Ctrl-D on an empty line to end the paste.
 
-    ```sh title="On the port49d server"
-    port49 platform export --classes --config port49d.yaml juniper_junos
-    ```
+4. Print the login classes port49 needs. Then paste them the same way: `load set terminal`, the lines, and Ctrl-D.
+
+    === "systemd"
+
+        ```sh title="On the port49d server"
+        port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        ```
+
+    === "Containers"
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose exec port49d port49 platform export --classes --config /etc/port49/port49d.yaml juniper_junos
+        ```
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml juniper_junos
+        ```
 
 5. Read the candidate. `show | compare` lists what the commit would change. Nothing has changed on the device yet.
 
