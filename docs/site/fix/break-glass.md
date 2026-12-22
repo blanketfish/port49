@@ -30,7 +30,7 @@ Use the first one your platform allows.
       [raise it for this change](../admin/inventory-removals.md#a-deliberate-large-removal).
     - port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, then log in with break-glass. Run this on each port49d
-   server (systemd, containers), or in every cluster the device uses (Helm). On Junos, SR Linux and IOS XR this is
+   server (systemd, containers), or in every cluster the device uses (Helm). On Junos and SR Linux this is
    the way we measured.
 
     === "systemd"

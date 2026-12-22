@@ -586,4 +586,13 @@ old file.
 
 ## What next
 
-The devices now come from your source. Next, [write your first policy](../admin/policy.md) if you have not, and [set up admin access](../admin/admin-access.md). To let a held change through, or when an inventory key is lost, see [Held changes](../admin/inventory-held-changes.md) and [A lost or leaked inventory key](../fix/inventory-key.md).
+The devices now come from your source. Next:
+
+1. [Write your first policy](../admin/policy.md), if you have not.
+2. [Set up admin access](../admin/admin-access.md).
+3. [Check which device fields the sync reads](../admin/inventory-fields.md).
+4. [Choose which NetBox devices the sync reads](../admin/inventory-netbox.md#filter-devices).
+5. [See which devices the sync leaves out, and why](../fix/devices-left-out.md).
+6. [Fix a sync that fails or shows nothing](../fix/sync-fails.md).
+7. [Let a held change through](../admin/inventory-held-changes.md).
+8. [Replace a lost or leaked inventory key](../fix/inventory-key.md).

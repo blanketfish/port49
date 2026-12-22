@@ -207,12 +207,24 @@ nav:
           - The inventory signing key: admin/key-rotation-signing.md
       - Devices:
           - admin/devices/index.md
-          - Arista EOS: admin/devices/arista-eos.md
-          - Cisco IOS XE: admin/devices/cisco-ios-xe.md
-          - Cisco NX-OS: admin/devices/cisco-nx-os.md
-          - Cisco IOS XR: admin/devices/cisco-ios-xr.md
-          - Juniper Junos: admin/devices/juniper-junos.md
-          - Nokia SR Linux: admin/devices/nokia-sr-linux.md
+          - Arista EOS:
+              - Set up Arista EOS: admin/devices/arista-eos.md
+              - How Arista EOS behaves: admin/devices/arista-eos-details.md
+          - Cisco IOS XE:
+              - Set up Cisco IOS XE: admin/devices/cisco-ios-xe.md
+              - How Cisco IOS XE behaves: admin/devices/cisco-ios-xe-details.md
+          - Cisco NX-OS:
+              - Set up Cisco NX-OS: admin/devices/cisco-nx-os.md
+              - How Cisco NX-OS behaves: admin/devices/cisco-nx-os-details.md
+          - Cisco IOS XR:
+              - Set up Cisco IOS XR: admin/devices/cisco-ios-xr.md
+              - How Cisco IOS XR behaves: admin/devices/cisco-ios-xr-details.md
+          - Juniper Junos:
+              - Set up Juniper Junos: admin/devices/juniper-junos.md
+              - How Juniper Junos behaves: admin/devices/juniper-junos-details.md
+          - Nokia SR Linux:
+              - Set up Nokia SR Linux: admin/devices/nokia-sr-linux.md
+              - How Nokia SR Linux behaves: admin/devices/nokia-sr-linux-details.md
           - Other platforms: admin/devices/other-platforms.md
   - Automation:
       - Python library: automation/python.md

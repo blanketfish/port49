@@ -26,6 +26,9 @@ type pageCommands struct {
 func (s *smoke) newPageCommands(t *testing.T, text string) pageCommands {
 	t.Helper()
 	p := pageCommands{t: t, s: s, home: t.TempDir(), bin: t.TempDir(), blocks: pageBlocks(text)}
+	if len(p.blocks) == 0 {
+		t.Fatal("the page text has no shell block: the check no longer reads its commands")
+	}
 	for name, run := range map[string]string{
 		"kubectl": kindtest.Bin(t, "KUBECTL_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --context '" + s.c.Context(),
 		"helm":    kindtest.Bin(t, "HELM_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --kube-context '" + s.c.Context(),

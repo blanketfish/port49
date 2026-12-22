@@ -5,8 +5,8 @@ package installs them.
 
 <!-- --8<-- [start:install] -->
 This page installs port49 on Linux hosts from the `.deb` or `.rpm` package. At the end `port49d` (the TACACS+ server) and
-`port49-broker` (the program that signs people in) run on your own etcd, and both report healthy. About one afternoon, if your
-[certificates are ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates).
+`port49-broker` (the program that signs people in) run on your own etcd, and both report healthy. Have your
+[certificates ready](https://blanketfish.github.io/port49/latest/operate/deploy/#the-certificates) first.
 
 Before you start, read [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/). It lists the servers, the
 certificates and the choices you need. The package installs three units. None is enabled or started until you do it.
@@ -45,7 +45,7 @@ id port49d && id port49-broker && id port49-inventory
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 needs its
-own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd` (download it from etcd's releases). Do all of this on each etcd server.
+own etcd cluster of three members, version 3.6.15 or later, with the binary at `/usr/local/bin/etcd`. Download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases). The archive also holds `etcdctl`, which step 5 needs. Do all of this on each etcd server.
 
 !!! info "etcd's disk"
     etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
@@ -298,7 +298,7 @@ port49d and the broker run. Do these in order:
 5. [Set up admin access](https://blanketfish.github.io/port49/latest/admin/admin-access/).
 6. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
 
-Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/operate/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
+Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/operate/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/operate/secrets/)).
 
 A distribution with no `.deb` or `.rpm` can unpack the release `.tar.gz`. It holds the same files the package
 installs, and `.goreleaser.yaml` lists where each goes. Development work uses `make build`, not this page.

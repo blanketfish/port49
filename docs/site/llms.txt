@@ -128,13 +128,19 @@
 - [Before removing the old encryption key](https://blanketfish.github.io/port49/latest/admin/key-rotation-encryption-waits/): What to wait for before step 3 of an encryption key rotation, so no sealed record becomes unreadable.
 - [The issuing CA](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/): Keep every broker on the same certificate authority, and replace it with an overlap so issued certificates stay valid.
 - [The inventory signing key](https://blanketfish.github.io/port49/latest/admin/key-rotation-signing/): Change the key the inventory service signs bundles with, while port49d accepts both until the switch is done.
-- [Devices](https://blanketfish.github.io/port49/latest/admin/devices/): What every device needs to talk to port49, how to read a device page, and the page for each qualified platform.
-- [Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/): Configuring Arista EOS to authenticate and authorize logins through port49, and what the lab measured on vEOS and cEOS.
-- [Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/): Configuring Cisco IOS XE to authenticate and authorize logins through port49, and what the lab measured on it.
-- [Cisco NX-OS](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os/): Configuring Cisco NX-OS to authenticate and authorize logins through port49, and what the lab measured on Nexus 9300v.
-- [Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/): Configuring Cisco IOS XR to authenticate and authorize logins through port49, and what the lab measured on XRd.
-- [Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/): Configuring Juniper Junos to authenticate and authorize logins through port49, and what the lab did and did not measure on it.
-- [Nokia SR Linux](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux/): Configuring Nokia SR Linux to authenticate logins through port49, and what it does not send.
+- [Devices](https://blanketfish.github.io/port49/latest/admin/devices/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
+- [Set up Arista EOS](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
+- [How Arista EOS behaves](https://blanketfish.github.io/port49/latest/admin/devices/arista-eos-details/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
+- [Set up Cisco IOS XE](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe/): Set up a Cisco IOS XE router so people log in through port49, and what to do when you are locked out partway.
+- [How Cisco IOS XE behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xe-details/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
+- [Set up Cisco NX-OS](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os/): Set up a Cisco NX-OS switch so people log in through port49, and what to do when you are locked out partway.
+- [How Cisco NX-OS behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-nx-os-details/): Every measured fact about Cisco NX-OS and port49, with the release it was measured on and a link to the lab note.
+- [Set up Cisco IOS XR](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr/): Set up a Cisco IOS XR router so people log in through port49, and what to do when you are locked out partway.
+- [How Cisco IOS XR behaves](https://blanketfish.github.io/port49/latest/admin/devices/cisco-ios-xr-details/): Every measured fact about Cisco IOS XR and port49, with the release it was measured on and a link to the lab note.
+- [Set up Juniper Junos](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos/): Set up a Juniper Junos device so people log in through port49, and what to do when you are locked out partway.
+- [How Juniper Junos behaves](https://blanketfish.github.io/port49/latest/admin/devices/juniper-junos-details/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
+- [Set up Nokia SR Linux](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux/): Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
+- [How Nokia SR Linux behaves](https://blanketfish.github.io/port49/latest/admin/devices/nokia-sr-linux-details/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Other platforms](https://blanketfish.github.io/port49/latest/admin/devices/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
 
 ## Automation

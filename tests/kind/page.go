@@ -3,6 +3,8 @@ package kind
 import (
 	"regexp"
 	"strings"
+
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // pageRelease turns the pages' release, port49, into the smoke's, t. A Secret's name begins with port49- too and stays.
@@ -16,13 +18,11 @@ var pageRelease = []struct {
 	{regexp.MustCompile(`(configmap t-\S+ )port49-`), "${1}t-"},
 }
 
-var pageBlock = regexp.MustCompile("(?s)( *)```sh[^\n]*\n(.*?)```")
-
 // pageBlocks is the blocks of shell commands in text, for the smoke's release.
 func pageBlocks(text string) []string {
 	var blocks []string
-	for _, m := range pageBlock.FindAllStringSubmatch(text, -1) {
-		b := strings.ReplaceAll("\n"+m[2], "\n"+m[1], "\n")[1:]
+	for _, blk := range docblocks.Lang(text, "sh") {
+		b := blk.Body
 		for _, r := range pageRelease {
 			b = r.from.ReplaceAllString(b, r.to)
 		}

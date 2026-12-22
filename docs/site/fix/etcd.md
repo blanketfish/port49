@@ -129,7 +129,7 @@ broker's `/readyz` never shows a store outage.
     IOS XE and IOS XR consoles are no way in as their files ship: wait, or stop port49d. IOS XR also refuses
     break-glass over SSH until port49d stops listening. See
     [A device refuses its local login](break-glass.md),
-    [The IOS XE console](../admin/devices/cisco-ios-xe.md#the-console) and
+    [The IOS XE console](../admin/devices/cisco-ios-xe-details.md#the-console) and
     [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
 
 ??? info "When port49d stops asking the store"
