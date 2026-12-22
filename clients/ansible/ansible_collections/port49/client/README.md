@@ -6,7 +6,7 @@ CLI through the port49 Python library (`clients/python`), so a hardware key, its
 
 ## Install
 
-```
+``` title="On your workstation"
 pip install ./clients/python                                   # on the controller: the library
 ansible-galaxy collection install ./clients/ansible/ansible_collections/port49/client
 ```
@@ -18,15 +18,15 @@ Galaxy: install the version `port49 --version` prints (`pip install port49==<ver
 Where ansible-core lives in a pipx venv, `pipx inject ansible-core ./clients/python`.
 
 `port49` must be on the controller's `PATH` (or pass `port49=/opt/port49/bin/port49`), and
-`port49 login` must have started an agent. Needs ansible-core 2.16 or later.
+[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login) must have started an agent. Needs ansible-core 2.16 or later.
 
 ## Use: mint once per host per play
 
-Run the play on the controller, after `port49 login`. The first task asks port49 for one token for each
+Run the play on the controller, after [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login). The first task asks port49 for one token for each
 host. The other tasks use it as the device's password. To check, the play logs in to each device with no
 password prompt.
 
-```yaml
+```yaml title="play.yml"
 - hosts: leaves
   gather_facts: false
   pre_tasks:
@@ -63,7 +63,7 @@ Follow these rules, or the play fails or leaks the token:
   token.
 - **Never put the lookup itself in `ansible_password`.** Ansible templates connection variables many times
   per task, so a ten-task play mints 10 tokens in its first 2 tasks. The ninth unspent token is refused
-  `candidate_cap_reached` (port49's `token.candidate_cap`, 8 by default), and the play fails at task 2.
+  `candidate_cap_reached` (port49's [`token.candidate_cap`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#token-candidate_cap), 8 by default), and the play fails at task 2.
   Mint once in a `set_fact` and point `ansible_password` at the fact.
 - **Never `cacheable: true` on the mint.** It writes the token to the fact-cache backend (a jsonfile, or
   Redis in a real deployment).
@@ -77,14 +77,14 @@ Follow these rules, or the play fails or leaks the token:
   (`persistent_connect_timeout`, 30 s by default), and `meta: reset_connection` closes it too. The next task
   logs in again with the same token.
     - Inside the window, that works. port49 answers PASS `receipt_replayed` from the stored decision. The
-      window is `receipt_idle_ttl` (15 m by default) from the last use and `receipt_max_age` (2 h) from
+      window is [`receipt_idle_ttl`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#receipt_idle_ttl) (15 m by default) from the last use and [`receipt_max_age`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#receipt_max_age) (2 h) from
       the first.
     - Past either limit, the login fails `token_spent`. The device reports an authentication error that
       points nowhere near port49.
     - So add a second `set_fact` before a gap that long. A play longer than `receipt_max_age` re-mints
       for the same reason.
 - **A device that asks for `hardware_key_touch`** wants a touch per mint, and forks mint at once. So a
-  person runs `port49 ssh <one such device>` once before the play, and the agent's `reuse_for` covers the
+  person runs [`port49 ssh <one such device>`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh) once before the play, and the agent's [`reuse_for`](https://blanketfish.github.io/port49/latest/reference/config/policy/#roles-per_login_mfa-reuse_for) covers the
   forks. That command logs in to the device. Exit at once.
 - **`field`** is `login` (the default), `enable` (needs `enable=true`), `username`, `address`, `platform`
   or `all`, a dict of those plus `expires_at`.
@@ -102,16 +102,16 @@ Follow these rules, or the play fails or leaks the token:
 
 ### A machine: workload mode
 
-Give all of `broker`, `broker_ca`, `cert` and `key` and the lookup drives `port49 workload token`
+Give all of `broker`, [`broker_ca`](https://blanketfish.github.io/port49/latest/reference/config/client/#broker_ca), `cert` and `key` and the lookup drives [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-workload-token)
 instead of your agent. It reads the certificate and key at every run.
 
-```yaml
+```yaml title="play.yml"
 lookup('port49.client.token', inventory_hostname, field='all',
        broker='https://broker.example.com:8443', broker_ca='/etc/port49/ca.pem',
        cert='/etc/port49/w.pem', key='/etc/port49/w.key')
 ```
 
-`touch_key` (a `pkcs11:` reference with a `pin-source`) and `deadline` (seconds) reach the CLI's
+[`touch_key`](https://blanketfish.github.io/port49/latest/reference/config/client/#touch_key) (a `pkcs11:` reference with a `pin-source`) and `deadline` (seconds) reach the CLI's
 flags of those names. A workload run is never rerun by the library or the lookup, even when the
 broker was unreachable: the page in flight may already be minted. Running the play again is yours
 to decide.
@@ -119,11 +119,11 @@ to decide.
 ## Errors
 
 A failed lookup raises an Ansible error that names the device and port49's code, for example
-`port49: leaf2: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`: the sentence `port49 token` prints, then the code. A code the library has no sentence for is shown as `port49: leaf2: deny <reason>: <detail>`. It never carries a token or the CLI's output.
+`port49: leaf2: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`: the sentence [`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-token) prints, then the code. A code the library has no sentence for is shown as `port49: leaf2: deny <reason>: <detail>`. It never carries a token or the CLI's output.
 The library's README lists the codes and what to do for each.
 
 - **A refusal fails that host only.** A deny, a second factor the lookup cannot give (a person runs
-  `port49 ssh DEVICE` at a terminal first) or a device the broker cannot decide fails **that host
+  [`port49 ssh DEVICE`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh) at a terminal first) or a device the broker cannot decide fails **that host
   only**. The play goes on for the others.
 - **The message always ends in port49's code.** The code is in brackets when the detail does not
   already hold it: `port49: leaf2: the device has no platform [device_unconfigured]`.
@@ -187,7 +187,7 @@ vJunos-router and vSRX (lab entry [L66](https://blanketfish.github.io/port49/lat
 
     **With the lookup, run `network_cli` without `host_key_auto_add`, for either ssh type.** Only a
     device's very first contact (case 4 below) needs its key filed some other way: connect once with
-    `port49 ssh`, or file a key from `ssh-keyscan` after checking it on the console.
+    [`port49 ssh`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh), or file a key from `ssh-keyscan` after checking it on the console.
 
     What the lookup does for each case:
 
@@ -256,7 +256,7 @@ vJunos-router and vSRX (lab entry [L66](https://blanketfish.github.io/port49/lat
 
 - **Where the connection runs OpenSSH** (`ansible.builtin.ssh`), set:
 
-    ```yaml
+    ```yaml title="group_vars/all.yml"
     ansible_ssh_extra_args: "-o HostKeyAlias={{ inventory_hostname }} -o StrictHostKeyChecking=accept-new"
     ```
 
@@ -281,7 +281,7 @@ vJunos-router and vSRX (lab entry [L66](https://blanketfish.github.io/port49/lat
 - **A re-keyed device has two entries**: the name (`port49 ssh`, Python, `ansible.builtin.ssh` with
   the alias) and the address (`network_cli`). Remove both with `ssh-keygen -R`:
 
-    ```
+    ``` title="On your workstation"
     ssh-keygen -R leaf1
     ssh-keygen -R 10.0.0.11
     ```

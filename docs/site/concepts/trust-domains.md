@@ -17,7 +17,7 @@ A principal's [trust domain](index.md#glossary) is whichever of your configured
 tokens). Configuration declares the verifiers in two lists, `broker.identity.humans` and
 `broker.identity.machines`.
 
-```yaml
+```yaml title="port49d.yaml"
 broker:
   identity:
     issuance: {}   # an OIDC person's ID token is taken to issue a certificate
@@ -61,8 +61,8 @@ per-login MFA proof.
 ## Rules for your configuration
 
 1. For OIDC people, set [`principal_domains`](../reference/config/port49d.md#broker-identity-humans-principal_domains) and [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim). Neither has a default.
-   - `principal_domains` limits who a provider may name (`user:<name>@<domain>`).
-   - Set `principal_claim` to a claim only your provider's administrators can write.
+   - [`principal_domains`](../reference/config/port49d.md#broker-identity-humans-principal_domains) limits who a provider may name (`user:<name>@<domain>`).
+   - Set [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim) to a claim only your provider's administrators can write.
 2. One provider can serve both lists. Use `client_id` for the public client whose ID token a person
    presents. Use `audience` for the API in the access token a service obtains. Each token fits one list,
    and that list decides the domain.
@@ -98,6 +98,6 @@ port49 runs a small CA of its own. After an OIDC or directory-password sign-in, 
 short-lived certificate from it. That certificate is the only thing port49 issues.
 
 - Only a broker that holds this CA reads the certificate. Devices never see it.
-- The CA key is a file in each issuing broker's `broker.state_dir`. It rotates with overlap.
+- The CA key is a file in each issuing broker's [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir). It rotates with overlap.
 - Do not add this CA to any other trust store.
 - Protect `broker.state_dir` like a private key.

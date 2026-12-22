@@ -16,7 +16,7 @@ that token to port49d like any TACACS+ password, and port49d checks it.
 
 | Part | What it does | Where it runs |
 |---|---|---|
-| `port49` and its agent | Signs you in once, then asks for a token each time you need a device | your own machine |
+| `port49` and its agent | Signs you in once, then asks for a token each time you need a device | your workstation |
 | The broker | Checks who you are, checks policy, and hands out tokens | the broker host |
 | port49d | The TACACS+ server. It checks the token and answers every later question from the device | the TACACS+ hosts |
 | The device | Unchanged. It asks for a password, and you give it the token | itself |
@@ -26,11 +26,11 @@ that token to port49d like any TACACS+ password, and port49d checks it.
 Priya Nair is a network engineer. Her policy lets her read `edge-rtr-1`, a router at the Denver site.
 This is her login, in order.
 
-1. **She signs in once.** On her laptop she runs `port49 login --oidc`. Her identity provider asks for her
+1. **She signs in once.** On her laptop she runs [`port49 login --oidc`](../reference/commands.md#port49-login). Her identity provider asks for her
    password and a second factor. The broker checks the answer and issues her laptop a certificate that
    lasts hours. The agent on her laptop keeps it. ([Identities](identities.md) covers the other ways to
    sign in.)
-2. **She asks for the router.** She runs `port49 ssh edge-rtr-1`. The request goes to the broker over the
+2. **She asks for the router.** She runs [`port49 ssh edge-rtr-1`](../reference/commands.md#port49-ssh). The request goes to the broker over the
    connection the agent already holds, so she signs in nothing again.
 3. **The broker checks policy.** It looks up Priya's groups in your directory at that moment. It never
    believes a group the credential claims. If her groups give her no access to `edge-rtr-1`, it refuses.
@@ -54,7 +54,7 @@ Two things follow from how a login works.
 
 - The router never sees Priya's identity credential. It sees a token that is good for one router.
 - The broker is needed to start work, not for every command. If it goes down mid-session, Priya keeps
-  working. If it stays down longer than `session.staleness_ceiling` (4 hours), port49d refuses her
+  working. If it stays down longer than [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours), port49d refuses her
   commands with `context_stale`. They work again when the broker comes back
   ([port49d reference](../reference/config/port49d.md)).
 
@@ -77,7 +77,7 @@ Every page links a term here the first time it uses it.
 
 | Term | What it means |
 |---|---|
-| agent | The background process `port49 login` starts on the person's host. It holds the session and asks the broker for tokens. |
+| agent | The background process [`port49 login`](../reference/commands.md#port49-login) starts on the person's host. It holds the session and asks the broker for tokens. |
 | break-glass | The device's local account, used when port49 cannot answer. [When it works, and why not always](../admin/devices/index.md#break-glass). |
 | broker | port49's HTTPS service. It checks who the person is, applies policy and mints tokens. |
 | context (login context) | port49d's record of one open device session, which later commands are checked against. It is stored per device and username. |
@@ -93,7 +93,7 @@ Every page links a term here the first time it uses it.
 | revoke / lift | Revoke ends access already granted, before it would end on its own: a person everywhere, one certificate, or one device login. Lift undoes a revoke. |
 | role | What may be done: command rules, a privilege level and a session length. |
 | scope | Which devices: a selector over inventory attributes. |
-| session | A person's sign-in, held by the agent until `max_session_age` (12 hours unless a role sets another). |
+| session | A person's sign-in, held by the agent until [`max_session_age`](../reference/config/policy.md#roles-max_session_age) (12 hours unless a role sets another). |
 | session store | The etcd that holds open sessions, tokens, receipts and contexts. There is one per region. |
 | store | Where tokens, receipts and contexts live: etcd, or memory inside one process for a trial. |
 | subject | Who, in policy: a directory group of people, a group of workloads, or named principals. |

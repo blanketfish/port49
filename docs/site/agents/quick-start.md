@@ -13,7 +13,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
 
 ## The rules
 
-1. **The agent never holds a person's login.** It does not run `port49 login`, and it is never started from
+1. **The agent never holds a person's login.** It does not run [`port49 login`](../reference/commands.md#port49-login), and it is never started from
    a person's shell with that person's agent running: its commands would be recorded under the person.
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
@@ -31,7 +31,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
 
     Never use `port49.Agent`, and never call `connect` without `workload=`: both use a person's session.
 
-    Never run `port49 token`, `port49 workload token` or `port49 ssh` in a shell. Each uses a person's
+    Never run [`port49 token`](../reference/commands.md#port49-token), [`port49 workload token`](../reference/commands.md#port49-workload-token) or [`port49 ssh`](../reference/commands.md#port49-ssh) in a shell. Each uses a person's
     login or prints the token on standard output, which is the transcript.
 
     Never print, log or `cat` a token, a key file, a password, an ID token, or a dump of the environment.
@@ -70,8 +70,8 @@ The exit codes are in [Client commands](../reference/client-commands.md).
   beside it, so read the code there. The warning can wrap over several lines, and the code is at its end.
   On 2.19 and later, the task's error holds it.
 - **A second factor is `per_login_mfa_required`**, and the Python `MFARequired` message advises a person's
-  `port49 ssh <device>`. **`port49 ssh` is a person's path (rule 1).
-  An agent runs neither it nor `port49 token`.** It stops and asks a human
+  [`port49 ssh <device>`](../reference/commands.md#port49-ssh). **`port49 ssh` is a person's path (rule 1).
+  An agent runs neither it nor [`port49 token`](../reference/commands.md#port49-token).** It stops and asks a human
   ([below](#per_login_mfa_required-devices-stay-human)).
 
 ## `per_login_mfa_required` devices stay human
@@ -102,7 +102,7 @@ a placeholder.
 The human who administers the policy writes this. The subject lists the agent's one identity and its device
 username, and the grant ties it to the `dc_fabric` scope with the read-only role.
 
-```yaml
+```yaml title="policy.yaml"
 platform_set: 1.4.0
 
 keys:
@@ -178,7 +178,7 @@ The agent connects over SSH only: Ansible `network_cli` or Netmiko through `port
 
 The inventory has both devices, and only `leaf1` is in the scope:
 
-```yaml
+```yaml title="inventory.yaml"
 devices:
   - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1], attributes: {site: dc1, role: leaf}}
   - {name: core1, platform: arista_eos, addresses: [192.0.2.2], attributes: {site: dc1, role: core}}
@@ -186,14 +186,14 @@ devices:
 
 ### 2. Check the policy before it is merged
 
-Run [`port49 policy test`](../reference/commands.md#port49-policy-test) on the workstation that holds the policy and inventory files. It is offline and needs no broker.
+Run [`port49 policy test`](../reference/commands.md#port49-policy-test) in your policy repository, where the policy and inventory files are kept. It is offline and needs no broker.
 To check, look for the final line `7 tests, 0 failed`.
 
-```sh
+```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-```text
+```text title="You should see"
 platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 PASS agent_readonly on leaf1: "show version" -> permit permit_dominates
@@ -212,15 +212,15 @@ device that stays human. A human reads this output and merges the policy
 
 ### 3. The agent's own check
 
-To see which rule answers one command, run [`port49 explain`](../reference/commands.md#port49-explain) on the same workstation. Read the first line of the output:
+To see which rule answers one command, run [`port49 explain`](../reference/commands.md#port49-explain) in the same place. Read the first line of the output:
 `permit` or `deny`, then the reason code.
 
-```sh
+```sh title="In your policy repository"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject agent_readonly \
   --device leaf1 --command "show version"
 ```
 
-```text
+```text title="You should see"
 permit permit_dominates
   subject     agent_readonly
   device      leaf1 (arista_eos)
@@ -239,11 +239,11 @@ note: arista_eos does not declare config_commands: whether a command typed in co
 ### 4. Run a `show` command through the Ansible lookup
 
 Run this play on the machine the agent runs on. It mints once, in a `set_fact` with `no_log: true`. Giving
-all four of `broker`, `broker_ca`, `cert` and `key` makes the lookup run `port49 workload token` instead of
+all four of `broker`, [`broker_ca`](../reference/config/client.md#broker_ca), `cert` and `key` makes the lookup run [`port49 workload token`](../reference/commands.md#port49-workload-token) instead of
 using any person's agent. The certificate and key stay in files that only the agent can read. Never open
 them.
 
-```yaml
+```yaml title="play.yml"
 - hosts: leaf1
   gather_facts: false
   pre_tasks:
@@ -295,7 +295,7 @@ name before the token is sent ([Python library](../automation/python.md)). It re
 Until `disconnect()`, the connection holds it as Netmiko's `password` and `secret`. Call `disconnect()`, or
 use the connection as a context manager, when done. Never print, log or pickle the connection's attributes.
 
-```python
+```python title="check_leaf1.py"
 import port49
 from port49.netmiko import connect
 

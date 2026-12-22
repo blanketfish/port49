@@ -6,11 +6,11 @@ description: Keep the session key on a YubiKey, check it with port49 hwkey, and 
 # Hardware keys
 
 This page sets up a YubiKey to hold your session key, so a stolen laptop can't copy it. A device's policy
-can also require a touch on that key at login. At the end, `port49 hwkey status` ends with `ready`.
+can also require a touch on that key at login. At the end, [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) ends with `ready`.
 
 You need the client build of `port49` and its PKCS#11 module (`libykcs11`): [install the
 client](install-client.md) first. The static build can't read a YubiKey. Run every command on this page on
-your own machine, with the key plugged in.
+your workstation, with the key plugged in.
 
 ## Two keys on one token
 
@@ -18,8 +18,8 @@ A device that accepts `hardware_key_touch` needs two keys on the same YubiKey:
 
 | Key | Slot | Policy | Config key |
 |---|---|---|---|
-| The session key, which signs the login and each refresh | `9a`, or `9e` where a site keeps it | PIN once, touch never | `issued_key` |
-| The touch key, which signs a challenge from the broker for each device that asks | `9c` | touch always | `touch_key` |
+| The session key, which signs the login and each refresh | `9a`, or `9e` where a site keeps it | PIN once, touch never | [`issued_key`](../reference/config/client.md#issued_key) |
+| The touch key, which signs a challenge from the broker for each device that asks | `9c` | touch always | [`touch_key`](../reference/config/client.md#touch_key) |
 
 The broker checks that both attestations chain to Yubico's roots and name the same device. The config keys
 are in the [client reference](../reference/config/client.md), and the broker's side is
@@ -34,7 +34,7 @@ are in the [client reference](../reference/config/client.md), and the broker's s
 Run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) to see whether the key is ready.
 It reads the token and reports. It opens no key with the PIN and writes nothing.
 
-```sh
+```sh title="On your workstation"
 port49 hwkey status                 # human lines
 port49 hwkey status --json          # one JSON object, for a script
 port49 hwkey status --module <path-to>/libykcs11.so --token 1
@@ -42,7 +42,7 @@ port49 hwkey status --module <path-to>/libykcs11.so --token 1
 
 You should see output that ends with `ready`:
 
-```text
+```text title="You should see"
 roots: from broker broker.example.com:8443
 module: <path-to>/libykcs11.so.2 (found)
 token: <masked label>
@@ -52,7 +52,7 @@ ready
 ```
 
 The first line says which attestation roots it checks against. The roots are the broker's own, fetched over
-TLS and checked against the `broker_ca` in your config. The line is `roots: from broker <host>`. It is
+TLS and checked against the [`broker_ca`](../reference/config/client.md#broker_ca) in your config. The line is `roots: from broker <host>`. It is
 `roots: --roots <file>` when `--roots FILE` names a file instead, which is for offline use and wins over
 the broker. `--broker URL` names a different broker to ask.
 
@@ -69,7 +69,7 @@ If the roots can't be fetched, the command exits 2 and names the way out:
 - `the broker <host> did not present a certificate from the configured broker CA ...: check broker_ca, or
   pass --roots FILE`. This is a trust failure, not an outage. Find out why before you point `--roots` at
   any file.
-- `no attestation roots: the broker <host> serves none ...`. The broker has no `attestation_roots_file`
+- `no attestation roots: the broker <host> serves none ...`. The broker has no [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file)
   set, so it does not verify `hardware_key_touch`.
 
 !!! warning "Take a `--roots` file from the broker's administrator"
@@ -79,14 +79,14 @@ If the roots can't be fetched, the command exits 2 and names the way out:
 ## 2. Set the key up
 
 Run [`port49 hwkey setup`](../reference/commands.md#port49-hwkey-setup) to write the key into your config.
-It runs the same checks. When all pass, it writes `issued_key` and `touch_key` into your own config file
+It runs the same checks. When all pass, it writes [`issued_key`](../reference/config/client.md#issued_key) and [`touch_key`](../reference/config/client.md#touch_key) into your own config file
 and nothing else.
 
-```sh
+```sh title="On your workstation"
 port49 hwkey setup
 ```
 
-Then run `port49 hwkey status` again. You should see `ready`.
+Then run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) again. You should see `ready`.
 
 - If `issued_key` or `touch_key` already names another key, `setup` shows both values and asks at a
   terminal. With no terminal, it changes nothing and exits 1.
@@ -98,7 +98,7 @@ Then run `port49 hwkey status` again. You should see `ready`.
 When a check fails, `setup` prints the commands to run. You make the key with `ykman`, which asks for the
 management key. port49 never asks for it and never runs `ykman` itself.
 
-```text
+```text title="On your workstation"
 # if 9a already holds a key, add its certificate (this replaces nothing):
 ykman piv certificates generate --subject "CN=port49 9a" 9a port49-9a.pub.pem
 # only if 9a holds no key, make one (this replaces any key already there):
@@ -114,14 +114,14 @@ Slot `9c` prints the same lines with `--touch-policy ALWAYS`.
 
 ## 3. Log in with the key
 
-Run `port49 login`. It asks for the key's PIN once, on the terminal, with echo off. The PIN is never on a
+Run [`port49 login`](../reference/commands.md#port49-login). It asks for the key's PIN once, on the terminal, with echo off. The PIN is never on a
 command line, in the environment, or in a log.
 
 A wrong PIN is sent once and never retried. After the first wrong PIN the message says `fewer tries are
 left`. After the second it says `one try is left before the key locks`. A blocked PIN is unblocked with the
 PUK: `ykman piv access unblock-pin`.
 
-When a device asks for a touch, `port49 token` and `port49 ssh` say `touch your key now`, and the key
+When a device asks for a touch, [`port49 token`](../reference/commands.md#port49-token) and [`port49 ssh`](../reference/commands.md#port49-ssh) say `touch your key now`, and the key
 blinks. If you don't touch it in about 15 seconds, the request ends with
 `no touch within 15s; touch the key when it blinks and try again`. The key stays unlocked and no PIN try is
 spent.
@@ -144,7 +144,7 @@ again ([the session](../concepts/tokens-receipts-contexts.md#the-session)).
     [Administer: revocation](../admin/revocation.md).
 
 !!! warning "Unmeasured"
-    - We haven't run `port49 hwkey status` and `setup` against a real YubiKey, so we don't know how they
+    - We haven't run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) and `setup` against a real YubiKey, so we don't know how they
       behave there. We also don't know whether `libykcs11` lists a slot's key when the slot holds no
       certificate ([L91](../reference/lab-register.md#l91), open). Read `ykman piv info` before and after.
     - We measured the touch timeout, the low-tries warnings and the wrong-PIN behavior on one YubiKey 5C

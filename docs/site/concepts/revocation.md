@@ -62,17 +62,17 @@ the revoke reached and which live contexts it could not.
     that command in the lab.
 
 The `revoke` record lists the live contexts port49 could not reach, Junos included. So you know which
-devices still need a manual disconnect. `port49 policy test` warns when a test names a platform that never
+devices still need a manual disconnect. [`port49 policy test`](../reference/commands.md#port49-policy-test) warns when a test names a platform that never
 asks about a command.
 
 ### Revoking one session leaves no mark
 
 | Command | Who runs it | What it ends |
 |---|---|---|
-| `port49 revoke --mine` | anyone | their own sessions |
+| [`port49 revoke --mine`](../reference/commands.md#port49-revoke) | anyone | their own sessions |
 | `port49 revoke --device leaf1 --username alice` | an admin | whoever is on `leaf1` as `alice` now |
 
-Run both on your own machine. Neither leaves a standing mark. So this can happen:
+Run both on your workstation. Neither leaves a standing mark. So this can happen:
 
 1. Alice's token is copied and used on `leaf1`.
 2. Alice runs `port49 revoke --mine`.
@@ -104,7 +104,7 @@ A certificate that can't be checked at all, such as one with a stale CRL, is not
 `trust_domain_unresolved` at mint. [`broker.certificate_status.on_unavailable`](../reference/config/port49d.md#broker-certificate_status-on_unavailable) decides whether that refuses.
 
 A workload certificate renews under the same SPIFFE ID, so a mark on one certificate does not follow the
-renewal. Revoke the workload's principal (`port49 revoke --principal spiffe://…`). Also revoke the
+renewal. Revoke the workload's principal ([`port49 revoke --principal spiffe://…`](../reference/commands.md#port49-revoke)). Also revoke the
 certificate at its CA, so it can't renew.
 
 Who may revoke is policy. See [Policy](../admin/policy.md).

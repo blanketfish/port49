@@ -22,7 +22,7 @@ for being idle.
   certificate, key and random session ID, so the broker sees one session.
 - A reconnect is another use of the key, so a hardware key asks for its PIN or a touch again. The broker
   turns TLS session resumption off.
-- Each new connection gets a fresh `auth_time`, and a context's end is `auth_time` plus `max_session_age`.
+- Each new connection gets a fresh `auth_time`, and a context's end is `auth_time` plus [`max_session_age`](../reference/config/policy.md#roles-max_session_age).
   A context minted after a reconnect can outlast the end the agent states. So can a limit the device
   counts from it.
 - The session ends at its end time, on a [revocation](revocation.md), when the broker stops trusting the
@@ -41,7 +41,7 @@ and the device it is valid for live in the store, so deleting a token ends it at
 - **One use.** Redemption is an atomic match-and-delete. A cap on the set of tokens
   (`candidate_cap_reached`) refuses a mint, never a redemption.
 - **Short life, set per subject.** [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) is 30 to 900 seconds, set per subject in
-  [policy](../reference/config/policy.md). A longer `token_ttl` gives a thief more time with an unspent
+  [policy](../reference/config/policy.md). A longer [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) gives a thief more time with an unspent
   token. Size it to a run that visits many devices.
 - **Encrypted at rest** with a key held by the broker and port49d, so a store dump alone yields no
   credential. See [Secrets](../operate/secrets.md).
@@ -77,7 +77,7 @@ Client libraries differ in how often they authenticate, so one task can use seve
 
 !!! warning "Unmeasured"
     We haven't tested every library or platform ([L15](../reference/lab-register.md#l15), open). Don't
-    size `receipt_idle_ttl` on a count you haven't measured for your own client. What we did measure:
+    size [`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl) on a count you haven't measured for your own client. What we did measure:
 
     - Arista EOS, pyeapi: one authentication per task, 10 `authorize_session` records for ten tasks
       ([note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-arista_eos.md)).
@@ -116,7 +116,7 @@ talking to.
 
 A context ends when any of these happens:
 
-1. The session end passes: a role's `max_session_age`, counted from the person's authentication.
+1. The session end passes: a role's [`max_session_age`](../reference/config/policy.md#roles-max_session_age), counted from the person's authentication.
 2. It sits idle past [`context_idle_ttl`](../reference/config/port49d.md#context_idle_ttl).
 3. It is [revoked](revocation.md).
 

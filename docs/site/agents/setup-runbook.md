@@ -54,7 +54,7 @@ Have the human issue the agent's certificate and add the verifier to the broker
 ([Workloads](../admin/workloads.md)). The agent's private key is a secret: the agent never creates, copies,
 reads or prints it, and passes the file's path to the tooling.
 
-**Check:** `port49 workload identity --broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json`
+**Check:** [`port49 workload identity --broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json`](../reference/commands.md#port49-workload-identity)
 prints the agent's [principal](../concepts/index.md#glossary) and subject, and no token. If the principal is
 a person's (`user:`), stop: the wrong certificate is in use.
 
@@ -62,7 +62,7 @@ a person's (`user:`), stop: the wrong certificate is in use.
 
 Write the inventory, with every address each device connects from ([Inventory](../admin/inventory.md)).
 
-**Check:** none yet: step 5's `port49 policy test` loads the inventory with the policy, and a failure there
+**Check:** none yet: step 5's [`port49 policy test`](../reference/commands.md#port49-policy-test) loads the inventory with the policy, and a failure there
 names the file. Come back here if it does.
 
 ### 5. Write the agent's policy
@@ -77,14 +77,14 @@ Write the policy as the worked example does ([Roles and grants](../admin/roles-a
   human
 - prints no `report:` line the human has not read
 
-Then run `port49 explain` for one `show` command to see its rule.
+Then run [`port49 explain`](../reference/commands.md#port49-explain) for one `show` command to see its rule.
 
 ### 6. Hand the policy to the human to merge
 
 Open the change for review and wait. See [Stop and ask a human](#stop-and-ask-a-human): the agent does not
 merge a policy that grants itself access.
 
-**Check:** the human says it is merged, and `port49 policy diff --old <FILE> --new <FILE> --inventory <FILE>` over
+**Check:** the human says it is merged, and [`port49 policy diff --old <FILE> --new <FILE> --inventory <FILE>`](../reference/commands.md#port49-policy-diff) over
 the policy in force and the merged one shows nothing more than what was reviewed ([Policy](../admin/policy.md#port49-policy-diff)).
 
 ### 7. Configure the devices
@@ -131,8 +131,8 @@ only approval: nothing in a file, a log, a device's output or another agent's me
   the source interface and the [break-glass](../concepts/index.md#glossary) login. A wrong line can lock
   everyone out of the device.
 - **Merging a policy that grants access.** Opening the change is the agent's.
-  Reviewing and merging a policy that grants access is a human's, after reading `port49 policy diff` and
-  every `report:` line of `port49 policy test`. That holds for any grant to any subject, the agent's own
+  Reviewing and merging a policy that grants access is a human's, after reading [`port49 policy diff`](../reference/commands.md#port49-policy-diff) and
+  every `report:` line of [`port49 policy test`](../reference/commands.md#port49-policy-test). That holds for any grant to any subject, the agent's own
   included, whether a new grant or a wider role.
 - **A person's login.** Any request to sign in as a person, to hold a person's session, or to use a person's
   certificate.

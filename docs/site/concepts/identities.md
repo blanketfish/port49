@@ -16,7 +16,7 @@ For people:
 | You have | Use |
 |---|---|
 | A PKI and hardware keys | An x509 client certificate |
-| An identity provider and no PKI | OIDC: `port49 login --oidc` |
+| An identity provider and no PKI | OIDC: [`port49 login --oidc`](../reference/commands.md#port49-login) |
 | Neither | A directory password and an authenticator code: `port49 login --directory` |
 
 For automation:
@@ -34,7 +34,7 @@ the person), the person's groups and a session. Nothing downstream differs.
 
 | Policy uses | It comes from | Example |
 |---|---|---|
-| The principal | The credential, checked by a [verifier](index.md#glossary) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from the OIDC `principal_claim`. For a certificate, it is the directory entry the certificate maps to (`principal_attribute`). |
+| The principal | The credential, checked by a [verifier](index.md#glossary) you configured under `broker.identity.humans` or `broker.identity.machines` | `user:alice@example.com`, from the OIDC [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim). For a certificate, it is the directory entry the certificate maps to ([`principal_attribute`](../reference/config/port49d.md#broker-directory-principal_attribute)). |
 | Groups | The directory (LDAP or Active Directory), read when the token is [minted](index.md#glossary). Never the credential. | A `groups` claim inside an OIDC token is ignored. |
 | The device | The [inventory](index.md#glossary), by the connection's source address | A scope that selects `site: dc1` |
 | The command | The device's authorization request | `show version` |
@@ -50,7 +50,7 @@ Two things follow:
 
 ### An x509 client certificate
 
-`port49 login` presents a client certificate to the broker. The broker checks the chain, the expiry, the
+[`port49 login`](../reference/commands.md#port49-login) presents a client certificate to the broker. The broker checks the chain, the expiry, the
 revocation status and the client-authentication usage. The handshake proves the person holds the key. The
 agent keeps that connection for [the session](tokens-receipts-contexts.md#the-session).
 
@@ -59,7 +59,7 @@ Then the certificate has to find the person's directory entry. It must match exa
 - No match is refused as `identity_unmapped`.
 - More than one match is refused as `identity_ambiguous`. port49 never picks one.
 
-`broker.directory.certificate_mapping` picks which field of the certificate is matched (its `kind`). A
+[`broker.directory.certificate_mapping`](../reference/config/port49d.md#broker-directory-certificate_mapping-kind) picks which field of the certificate is matched (its `kind`). A
 strong kind can only be matched by your own PKI:
 
 - `issuer_serial` matches the exact certificate listed in the entry's `altSecurityIdentities`.
@@ -76,7 +76,7 @@ Use this if your company has no PKI. `port49 login --oidc` signs the person in a
 It then issues a short-lived client certificate, 12 hours by default, for a key made on the person's own
 host. The agent holds no token.
 
-The key lives where `issued_key_store` says ([client reference](../reference/config/client.md)). A key in
+The key lives where [`issued_key_store`](../reference/config/client.md#issued_key_store) says ([client reference](../reference/config/client.md)). A key in
 a file can be copied, and whoever copies it holds the session until the certificate ends. A key in a TPM
 or hardware token cannot. If the provider is down, people who already hold a certificate keep working
 until it ends.
@@ -96,7 +96,7 @@ Wrong attempts are limited:
    refused until the window ends.
 2. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past.
 3. A successful sign-in resets that person's count.
-4. `port49 directory unlock <person>` clears a person's count.
+4. [`port49 directory unlock <person>`](../reference/commands.md#port49-directory-unlock) clears a person's count.
 
 !!! warning "Keep your directory's lockout threshold above 9"
     The windows are fixed, so up to 9 failures can land across a window boundary. Active Directory's
@@ -111,7 +111,7 @@ the key's signature over a nonce, so nothing secret crosses the wire again.
 ## Machines
 
 A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
-`port49 workload token` mints with no agent for any of them. [Workloads](../admin/workloads.md) sets each
+[`port49 workload token`](../reference/commands.md#port49-workload-token) mints with no agent for any of them. [Workloads](../admin/workloads.md) sets each
 one up.
 
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a
@@ -125,5 +125,5 @@ one up.
 A workload's access is its own identity subject's in policy. It can be mapped to a directory entry for
 group membership, but only to a machine-scoped group.
 
-A deleted service account's token stays valid until its own expiry or `broker.identity.max_token_age`,
+A deleted service account's token stays valid until its own expiry or [`broker.identity.max_token_age`](../reference/config/port49d.md#broker-identity-max_token_age),
 whichever comes first. To stop it sooner, [revoke](revocation.md) the principal.

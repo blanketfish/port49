@@ -20,7 +20,9 @@ TACACS+ password — no changes to the devices.
 
 ## One login
 
-```sh
+Run these on your workstation:
+
+```sh title="On your workstation"
 port49 login --oidc                      # sign in once at your identity provider
 port49 ssh <device>                      # a shell; the token never reaches your screen
 port49 ssh <device> -- show version      # one command

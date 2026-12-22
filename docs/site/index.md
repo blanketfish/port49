@@ -14,7 +14,7 @@ password, with no changes to the devices.
   no shared password sitting in every config backup.
 - **Identity on devices that will never support it.** People and machines sign in with a certificate
   or through your identity provider; the device sees ordinary TACACS+.
-- **Policy as reviewed code.** `port49 policy diff` fails a change that widens access until a
+- **Policy as reviewed code.** [`port49 policy diff`](reference/commands.md#port49-policy-diff) fails a change that widens access until a
   [test](admin/policy.md#writing-tests) or a written acknowledgment accounts for it.
 - **Built for a bad day.** What happens when port49 is down, and how the device's
   [break-glass](concepts/index.md#glossary) account behaves, is measured in the lab platform by platform.

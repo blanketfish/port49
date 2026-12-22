@@ -27,7 +27,7 @@ Each release on [GitHub Releases](https://github.com/blanketfish/port49/releases
 archive for each system, `port49_<version>_<os>_<arch>.tar.gz`, and a `SHA256SUMS` file covering every
 asset. Download both, check the archive against the sums, then unpack `port49`:
 
-```sh
+```sh title="On your workstation"
 PORT49_VERSION=0.1.0
 base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
 curl -fsSLO "${base}/port49_${PORT49_VERSION}_linux_amd64.tar.gz"
@@ -41,7 +41,7 @@ You should see the archive's name followed by `: OK`. On macOS, use `darwin` in 
 
 To check that the release workflow built the archive, run this on the same machine:
 
-```sh
+```sh title="On your workstation"
 gh attestation verify port49_${PORT49_VERSION}_linux_amd64.tar.gz --repo blanketfish/port49
 ```
 
@@ -50,7 +50,7 @@ gh attestation verify port49_${PORT49_VERSION}_linux_amd64.tar.gz --repo blanket
 Install `port49` with mode `0755`, owned by root, with no setgid bit and no file capabilities. The
 packages and the image already do. If you copy the binary by hand, do the same:
 
-```sh
+```sh title="On your workstation"
 sudo install -m 0755 port49 /usr/local/bin/port49
 port49 --version
 ```
@@ -58,7 +58,7 @@ port49 --version
 The second command should print `port49` and the release version.
 
 !!! warning "Keep the mode exactly as shown"
-    A setgid or capability-bearing binary makes every `port49 ssh` login fail: `ssh` sends the device an
+    A setgid or capability-bearing binary makes every [`port49 ssh`](../reference/commands.md#port49-ssh) login fail: `ssh` sends the device an
     empty password. The reason is that `port49 ssh` tells `ssh` to run `port49` itself as `SSH_ASKPASS`, by
     the path `/proc/<pid>/exe`, and that path can't be run for such a binary.
 
@@ -72,7 +72,7 @@ Skip this step if your key is a file or in a TPM. A YubiKey needs its PKCS#11 mo
 2. The `module-path` of a key already in your config.
 3. A probe of the system paths where a package installs it.
 
-Install the package for your system, on your own machine:
+Install the package for your system, on your workstation:
 
 - On Debian and Ubuntu the `ykcs11` package installs `libykcs11.so` under `/usr/lib/<multiarch>/`, which
   is probed.
@@ -80,7 +80,7 @@ Install the package for your system, on your own machine:
 - On macOS and Homebrew. No path is probed. Install `yubico-piv-tool`, find its `libykcs11.dylib`, and
   pass it:
 
-  ```sh
+  ```sh title="On your workstation"
   port49 hwkey status --module <path-to>/libykcs11.dylib
   ```
 

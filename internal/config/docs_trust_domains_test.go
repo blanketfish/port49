@@ -19,10 +19,11 @@ func TestTrustDomainsPageExampleLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, after, ok := strings.Cut(string(page), "```yaml\n")
+	_, after, ok := strings.Cut(string(page), "```yaml title=")
 	if !ok {
 		t.Fatal("trust-domains.md has no yaml block")
 	}
+	_, after, _ = strings.Cut(after, "\n")
 	block, _, ok := strings.Cut(after, "```")
 	if !ok {
 		t.Fatal("trust-domains.md: the yaml block is not closed")
