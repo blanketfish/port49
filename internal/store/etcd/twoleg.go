@@ -133,6 +133,12 @@ func watchLegs(ctx context.Context, src legSource, after uint64, asks <-chan str
 			logf("etcd: the client has one endpoint, so both legs of a watch share one member; they are not moved apart")
 		}
 		through := int64(after)
+		// A leg opens at through, not after it: etcd answers no progress request
+		// on a watch that starts past the store's revision (progressIfSync), so on
+		// a store nobody writes to a leg opened at through+1 would be quiet however
+		// healthy, and be opened again every feedStall. The events at through come
+		// a second time and are dropped below, as the other leg's are. 0 would ask
+		// etcd for "from now".
 		start := func(i int) {
 			l := &legs[i]
 			l.gen++
@@ -142,7 +148,7 @@ func watchLegs(ctx context.Context, src legSource, after uint64, asks <-chan str
 			lctx, cancel := context.WithCancel(ctx)
 			l.cancel = cancel
 			l.placed, l.closed = new(atomic.Bool), new(atomic.Bool)
-			placed, closed, gen, from := l.placed, l.closed, l.gen, through+1
+			placed, closed, gen, from := l.placed, l.closed, l.gen, max(through, 1)
 			go func() {
 				defer cancel()
 				ch, ocancel := src.open(lctx, i, gen, from)
@@ -196,7 +202,7 @@ func watchLegs(ctx context.Context, src legSource, after uint64, asks <-chan str
 		// member only when every other member's connection has failed (a leg
 		// waits for one still connecting: balancer.go, #64), so a pair found on
 		// one is opened apart again once another is back: leg 1, from
-		// through+1, on whichever member is then free, and if none is, on the
+		// through, on whichever member is then free, and if none is, on the
 		// same again. The tries back off, so a cluster with one live member is
 		// not churned.
 		var (
