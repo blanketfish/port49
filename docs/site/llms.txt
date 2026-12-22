@@ -18,6 +18,7 @@
 - [Identities](https://blanketfish.github.io/port49/latest/concepts/identities/): How port49 knows who is logging in, for people and for workloads.
 - [Revocation](https://blanketfish.github.io/port49/latest/concepts/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
 - [Trust domains](https://blanketfish.github.io/port49/latest/concepts/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.
+- [How port49 uses the inventory](https://blanketfish.github.io/port49/latest/how-it-works/the-inventory/): Why port49d names a device by its source address, why write access to the inventory is a privilege, and what quarantine means.
 
 ## Install
 

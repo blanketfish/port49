@@ -52,7 +52,7 @@ validated login.
 |---|---|---|
 | `(not in the inventory)` | The device was removed or renamed. Its old records are still in the logs you passed. | Nothing, once you know it is gone. |
 | `(set to TLS in the inventory)` | The device needs no new key once every port49d has loaded that inventory, because port49d then refuses its shared key. It doesn't say the device has connected over TLS. | Check that it has, or give it the new key. If you have to set it back to `tcp`, it needs a key that is still accepted. |
-| `refused by port49d` | Nobody can log in to the device through port49: for example no key group matches it, or it is [quarantined](inventory.md#quarantine). A new key alone doesn't help. | Fix the reason shown beside it, then run the report again. The key it used last still counts as in use. |
+| `refused by port49d` | Nobody can log in to the device through port49: for example no key group matches it, or it is [quarantined](../how-it-works/the-inventory.md#quarantine). A new key alone doesn't help. | Fix the reason shown beside it, then run the report again. The key it used last still counts as in use. |
 | `(never seen in the log)` | It may still have the old key. | Log in to it once, then run the report again. |
 
 When the log hides part of a name, the `(set to TLS ...)` mark can be on two or more devices, such as `A or B (set to TLS in

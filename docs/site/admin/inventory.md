@@ -8,9 +8,9 @@ description: Telling port49 which devices exist, from NetBox, Nautobot or a file
 The inventory is the list of your devices: each one's name, platform, the addresses it connects from, and the
 attributes your policy can match, such as `site`. This page helps you choose where the list comes from and who may edit it.
 
-port49d finds out which device is calling from the connection's source address, looked up in the inventory. It never trusts
-anything the device sends. A device that isn't in the list gets no answer at all (`device_unknown`). So the inventory
-controls access, as the policy does. The policy is a separate file ([Policy](policy.md)).
+A device that isn't in the list gets no answer at all (`device_unknown`), so the inventory controls access, as the policy
+does. [How port49 uses the inventory](../how-it-works/the-inventory.md) explains why. The policy is a separate file
+([Policy](policy.md)).
 
 port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
 
@@ -84,21 +84,7 @@ To limit the risk:
 [Policy review](policy-review.md). [`port49 inventory export --service URL ... --verify-key FILE`](../reference/commands.md#port49-inventory-export) writes a verified copy of
 the published bundle. Without `--from` it accepts an older genuine bundle, so read the header's sequence first.
 
-## Quarantine
+## A device that port49 quarantines
 
-Some checks need both the policy and the inventory: a privilege level a platform can't number, a session reply or role
-above the grant's ceiling, and `enable: auto` on a platform whose enable exchange carries no principal. A device racked
-tomorrow with a new platform can fail them against a policy that was valid today.
-
-Refusing the whole bundle would block every inventory change fleet-wide. So port49 **quarantines the device**: it is
-published with `admission: quarantined` and the reason, and the rest of the fleet moves on.
-
-- A mint for the device is refused (`device_quarantined`), and its connection is closed without a reply, as for
-  `device_unknown`. The device then uses its local login, so break-glass works ([device pages](devices/index.md)).
-- port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M before; ...`), and
-  each is logged with its cause at start and at every reload that loads. `port49_devices_quarantined` is the count in
-  force. [`port49 policy test`](../reference/commands.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
-
-Quarantine means port49 can't compute a correct policy for the device. It doesn't mean the device is suspect. The way out
-is the change the cause names: a policy edit, an adapter or platform-set change, or a corrected attribute in the source.
-Don't weaken a ceiling to make the check pass.
+If a device is quarantined, a login to it gets no answer and the device uses its local login. The cause is a mismatch
+between the policy and the inventory, and the fix is the change the log names. [Why this happens](../how-it-works/the-inventory.md#quarantine).

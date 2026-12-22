@@ -98,6 +98,7 @@ nav:
       - Identities: concepts/identities.md
       - Revocation: concepts/revocation.md
       - Trust domains: concepts/trust-domains.md
+      - How port49 uses the inventory: how-it-works/the-inventory.md
   - Install:
       - operate/deploy/index.md
       - systemd:

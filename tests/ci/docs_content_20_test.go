@@ -20,9 +20,8 @@ func init() {
 		"machine_group:", "step-ca", "step-ca-workload.tpl", "identity_ambiguous", "port49 directory forget",
 		"directory_unavailable", "spiffe_id",
 	)
-	mustSay["admin/inventory.md"] = append(mustSay["admin/inventory.md"],
-		"quarantine", "device_quarantined", "inventory.service",
-	)
+	mustSay["admin/inventory.md"] = append(mustSay["admin/inventory.md"], "quarantine", "inventory.service")
+	mustSay["how-it-works/the-inventory.md"] = append(mustSay["how-it-works/the-inventory.md"], "device_quarantined", "quarantine")
 	mustSay["admin/inventory-removals.md"] = append(mustSay["admin/inventory-removals.md"], "max_removed_percent")
 	mustSay["admin/inventory-service.md"] = append(mustSay["admin/inventory-service.md"], "`interval`")
 	mustSay["admin/inventory-netbox.md"] = append(mustSay["admin/inventory-netbox.md"], "HTTPS_PROXY")
