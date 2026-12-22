@@ -9,8 +9,10 @@ Use this page when a device refuses its local account (the [break-glass](../star
 you need to get in. port49 refuses the local account while a port49d answers, so that everyone logs in under
 their own name. To get in, make port49d stop answering for that device.
 
-If you don't know whether port49d is healthy, run [the check on the start page](index.md#check-port49d) first.
-Nobody can get a token? That is [a different case](nobody-can-log-in.md#nobody-can-get-a-token).
+You need two things at hand: the break-glass password of the device, and a way to reach either the port49d
+servers or your inventory. If you don't know whether port49d is healthy, run
+[the check on the start page](index.md#check-port49d) first. Nobody can get a token?
+That is [a different case](nobody-can-log-in.md#nobody-can-get-a-token).
 
 ## Ways in, cheapest first {#no-token-way-in}
 
@@ -20,18 +22,23 @@ Use the first one your platform allows.
    port49d runs, and no other device loses anything
    ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)). As
    shipped, the IOS XE, XR and NX-OS consoles refuse it while port49d answers.
-2. **Take the device out of the inventory** on every port49d it uses. We measured this on IOS XE, EOS, NX-OS
-   and IOS XR, by restarting port49d with the device removed. We haven't tested it on Junos or SR Linux, and we
-   haven't tested a running port49d that reloads the list.
+2. **Take the device out of the inventory** on every port49d it uses. This costs only that device. We measured it
+   on IOS XE, EOS, NX-OS and IOS XR. We haven't tested it on Junos or SR Linux.
     - If the inventory comes from NetBox or Nautobot, change it there, or the next sync puts the device back.
     - Wait for `inventory reloaded` in each port49d's log. Then break-glass logs in after 1 minute over TCP, or
       2 minutes over TLS.
-    - In a fleet of fewer than ten devices, the 10% limit refuses the removal:
-      [raise it for this change](../admin/inventory-removals.md#a-deliberate-large-removal).
+    - If break-glass is still refused after that, restart port49d on those servers, one at a time. A restart is
+      how we measured it. It reads the inventory afresh, so it needs no change to the 10% limit, and the other
+      devices stay served. It takes a few seconds, until [the check](index.md#check-port49d) says `serving`.
+      While it restarts, that port49d answers nobody, so a device that has only that one server uses its local
+      login.
+    - A reload that removes more than 10% of the devices is refused. In a fleet of fewer than ten devices that is
+      every removal: [raise the limit for this change](../admin/inventory-removals.md#a-deliberate-large-removal),
+      or restart port49d as above.
     - port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, then log in with break-glass. Run this on each port49d
-   server (systemd, containers), or in every cluster the device uses (Helm). On Junos and SR Linux this is
-   the way we measured.
+   server (systemd, containers), or in every cluster the device uses (Helm). On Junos and SR Linux this is the
+   only way we tested.
 
     === "systemd"
 
@@ -64,8 +71,8 @@ Use the first one your platform allows.
         kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=<release>,app.kubernetes.io/component=port49d --timeout=3m
         ```
 
-        port49d still answers for about 15 seconds after the scale (`port49d.preStopSeconds`) and refuses
-        break-glass meanwhile: log in only when the third command has returned.
+        port49d still answers for about 15 seconds after the scale and refuses break-glass meanwhile: log in only
+        when the third command has returned.
 
         To start them again, with the number you wrote down in place of `<replicas>`:
 
@@ -74,16 +81,8 @@ Use the first one your platform allows.
         kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m
         ```
 
-        With `autoscaling.enabled`, the HorizontalPodAutoscaler `<release>-port49d` stops adjusting a
-        target set to 0 until you set it above 0 again ([Kubernetes](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)),
-        so it does not start the pods again. The chart's PodDisruptionBudget limits evictions. A scale to 0 is
-        not one.
-
-        Depending on your load balancer, the device's connection is refused or gets no answer. Break-glass works
-        in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR. We haven't tested SR Linux for this. With no
-        answer, the device waits: see [the waits](#no-answer). In our kind test (a NodePort,
-        `externalTrafficPolicy: Local`) the connection was refused at once, with and without the autoscaler.
-        Behind your own load balancer we haven't tested it.
+        If your load balancer gives the device no answer instead of refusing the connection, the device waits:
+        see [the waits](#no-answer).
 
 When you are done, put things back:
 
@@ -101,24 +100,25 @@ When you are done, put things back:
 
 ## What each platform does
 
-Find the platform. The first column is what you see while port49d runs normally. The others are what happens
-once you have made port49d stop answering.
+While a port49d answers, every platform refuses break-glass. Once port49d no longer answers, find your platform.
+A port49d whose store is failing closes its listeners after about 5 seconds (at most 11), and that is the wait
+in the middle column.
 
-| Platform | While port49d answers | After port49d is stopped | After port49d closed its listeners | On the console |
-|---|---|---|---|---|
-| IOS XE | Refuses break-glass. | Takes it in 20 to 30 ms. | Takes it in under a second. | Refuses it while port49d answers. Takes it, at level 15, once port49d is stopped. |
-| NX-OS | Refuses it over SSH. | Takes it over SSH and on the console in under a second. | Takes it in about 1 second. | Refuses it while port49d is healthy. Takes it when port49d is stopped. |
-| EOS | Refuses it over SSH. | Takes it in 60 ms (vEOS) to 2.4 s (cEOS), with full control. | Takes it in 150 ms to 2.5 s. | Takes it at level 1 only. `enable` is refused. |
-| IOS XR | Refuses it over SSH and on the console. | Takes it in 120 ms, on SSH and on the console. | Takes it over SSH after about 5.6 s. | Refuses it while port49d answers. Not tested after the listeners closed. |
-| Junos | Refuses it with `authentication-order tacplus` alone, as the shipped file sets. | Takes it in 20 to 40 ms. | Takes it in under 200 ms. | Not tested. Test it before you rely on it. |
-| SR Linux | Refuses it with `exit-on-reject true`. | Takes it in 50 ms. | Takes it in about 2.4 s. | Not tested. Test it before you rely on it. |
+| Platform | How you get in once port49d no longer answers | On the console |
+|---|---|---|
+| IOS XE | At once when port49d is stopped. After about 5 seconds when its store is failing. | Refused while port49d answers or its store is failing. Works at level 15 once port49d is stopped. |
+| NX-OS | At once when port49d is stopped. After about a second when its store is failing. | Refused while port49d is healthy. Works when port49d is stopped or its store is failing. |
+| EOS | At once when port49d is stopped. After about 5 seconds when its store is failing. Full control. | With the console lines off, it can't log in while port49d runs. Once port49d is stopped or its store is failing it logs in at level 1 only, and `enable` is refused. Turn the console lines on for full control. |
+| IOS XR | At once when port49d is stopped. After about 6 seconds when its store is failing. If it is still refused after 15 seconds, stop port49d. | Refused while port49d answers or its store is failing. Works once port49d is stopped. After the listeners close: not tested. |
+| Junos | At once when port49d is stopped. After about 5 seconds when its store is failing (at most 11). | Not tested. Test it before you rely on it. |
+| SR Linux | At once when port49d is stopped. After about 2 seconds when its store is failing. | Not tested. Test it before you rely on it. |
 
 Notes:
 
-- **port49d has a problem and says so** (its store fails, `/readyz` says `waiting for the store`). IOS XE,
-  Junos and IOS XR then refuse everyone, break-glass too, until port49d closes its listeners. That takes about
-  5.5 seconds (at most 10.5 seconds) at the defaults. NX-OS lets you log in over SSH and refuses every
-  command, and the NX-OS console works. EOS lets you in, then throws you out.
+- **While port49d's store is failing** (`/readyz` says `waiting for the store`), port49d is still answering.
+  IOS XE, Junos and IOS XR refuse everyone, break-glass too, until port49d closes its listeners (about 5.5
+  seconds at the defaults, at most 10.5). NX-OS lets you log in over SSH and refuses every command. EOS lets you
+  in, then throws you out.
 - **Junos** with `authentication-order tacplus password` accepts the local password after port49d says no.
 - **Just after port49d came back,** IOS XE and IOS XR refuse token logins for a while with nothing sent to
   port49d (IOS XE 30 to 39 seconds over TCP, about a minute over TLS; IOS XR 24 to 46 seconds). Break-glass
@@ -151,6 +151,11 @@ With one port49d silent and one healthy, users notice little, except on NX-OS, w
 seconds. Break-glass is refused, because a port49d answered.
 
 ??? info "How we tested this"
+    - Helm: in our kind test (a NodePort service with `externalTrafficPolicy: Local`) the device's connection was
+      refused at once after the scale to 0, with and without `autoscaling.enabled`. With the autoscaler on, the
+      HorizontalPodAutoscaler stops adjusting a target set to 0, so it does not start the pods again. The chart's
+      PodDisruptionBudget limits evictions, and a scale to 0 is not one. Behind your own load balancer, and on
+      SR Linux, we haven't tested it. Break-glass worked in both cases on IOS XE, NX-OS, EOS, Junos and IOS XR.
     - Break-glass after port49d stopped or closed its listeners:
       [IOS XE](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md),
       [IOS XR](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_xrd.md),
