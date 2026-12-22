@@ -208,7 +208,9 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 | port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
-- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. For
+- **Break-glass.** For a full etcd or corruption, if break-glass is refused, try again after about 10 seconds. On IOS XE
+  ([L104](../reference/lab-register.md#l104)) a login started 0.3 seconds after etcd filled was refused once, port49d closed 3 seconds after the fill, and
+  the same SSH login was in after 4.8 seconds. A login after the close was in after 0.8 seconds. For
   a role that may not write, or for writes that hang, closing takes about 50 seconds. If break-glass is still
   refused after a minute, stop every port49d the device uses.
 - **What you see.** port49d says the cause on stderr. `port49d healthcheck --ready` fails with the same sentence,
@@ -216,17 +218,21 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages on it.
   For a role or for hanging writes, the first line names the time the listeners will close.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
-  accepted, about 50 seconds after etcd takes writes again. You do not restart it.
+  accepted, about a minute after etcd takes writes again (56 seconds on IOS XE, [L104](../reference/lab-register.md#l104)). You do not restart it.
+  The first token login after that worked.
 - **Disarming is not enough.** `etcdctl alarm disarm` without [making room](#etcd-make-room) leaves etcd over its
   quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
-  kilobytes under its quota, it can take small writes for a while: port49d then opens after about 50 seconds and
+  kilobytes under its quota, it can take small writes for a while: port49d then opens after about a minute and
   closes again at the next refused write.
 - **A login or command that meets the full etcd may be cut off.** The write it makes is refused and port49d
   closes at once, so that request can end in a dropped connection instead of an answer. A command that needs no
-  write is still answered until port49d closes.
+  write is still answered until port49d closes. On IOS XE ([L104](../reference/lab-register.md#l104)) the first token login after the fill was refused with
+  `store_unavailable`, and port49d closed 90 milliseconds later.
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
   NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
-  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down.
+  ([L41](../reference/lab-register.md#l41)). It is the same when the store is down. On IOS XE a session opened before the
+  fill worked until port49d closed, was refused with `% Authorization failed.` while it was closed, and worked again after
+  it opened, with no new login ([L104](../reference/lab-register.md#l104)).
 - **Several port49d.** The quota and the alarms belong to the whole etcd cluster. Every port49d on that etcd
   closes within about 10 seconds. A region with its own session etcd is not affected.
 - **A start.** A port49d that starts on such an etcd does not open its listeners. It says the cause, and a
@@ -262,7 +268,7 @@ etcdctl alarm disarm                        # last, and only when the size is do
   table shows it: IN USE is close to DB SIZE (etcd 3.5 has no such column). Raise `quota-backend-bytes` on every
   member and restart it one at a time, then run `etcdctl alarm disarm`. See also
   [if you run your own etcd](#your-own-etcd).
-- **After the disarm** port49d opens by itself, about 50 seconds later. Do not restart it.
+- **After the disarm** port49d opens by itself, about a minute later. Do not restart it.
 
 #### etcd reports corruption {#etcd-corrupt}
 
