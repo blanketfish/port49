@@ -198,7 +198,7 @@ func mismatchDetail(dev admission.Device, listener string) string {
 func (s *conn) transportMismatch(h wire.Header) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagTransportMismatch),
-			Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: h.Length,
+			Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h, keyring.DiagTransportMismatch),
 			Detail: mismatchDetail(s.dev.Device, "the RFC 8907 listener")}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagTransportMismatch)).Inc()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("transport_mismatch").Inc()
@@ -431,7 +431,7 @@ func (s *conn) tlsPacketRefused(h wire.Header, v devicecert.Verdict) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagTLSRefused),
 			Transport: admission.TransportTLS, TLSOutcome: string(v.Outcome), Detail: v.Detail,
-			CertSHA256: s.tls.certSHA, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: h.Length}})
+			CertSHA256: s.tls.certSHA, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h, keyring.DiagTLSRefused)}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagTLSRefused)).Inc()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("admission_closed").Inc()
 	if s.d.TLS.Said != nil {

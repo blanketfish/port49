@@ -548,7 +548,9 @@ type Unvalidated struct {
 	Type      uint8  `json:"type"`
 	SeqNo     uint8  `json:"seq_no"`
 	SessionID uint32 `json:"session_id"`
-	Length    uint32 `json:"length"`
+	// Length is absent on an authentication packet other than not_tacacs: a
+	// login body is a fixed size plus what the person typed (spec §10).
+	Length *uint32 `json:"length,omitempty"`
 	// Transport is "tls" on a record from the RFC 9887 listener. TLSOutcome,
 	// Detail and CertSHA256 are a tls_refused record's (spec §10): Detail is
 	// bounded and printable, never a body.
