@@ -90,6 +90,8 @@ port49d key device core_v1 --dir ~/port49-secrets --device-owner "$(id -un)" --d
 port49d key sealing --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
 ```
 
+Keep a copy of `~/port49-secrets/encryption.key` offline now, for example on a USB stick in a safe, before you go on. If every copy is lost, the second factors people enrolled and every other record port49 stores in etcd, backups included, can't be opened again. Never keep the copy beside the etcd snapshots: whoever reads both can open the records.
+
 Put the certificates and their keys into `~/port49-secrets` too, under the names below. Then make the six Secrets. Each has one
 job:
 
@@ -145,6 +147,21 @@ job:
       --from-file=ca.crt="$HOME/port49-secrets/client-ca.crt"
     ```
 
+The chart runs two broker pods behind one Service. Give that Service one name, and use the name in three places: the certificate in
+`port49-broker-tls`, [`broker:`](https://blanketfish.github.io/port49/latest/reference/config/client/#broker) in every client config, and the
+provider's logout URL. Any broker serves any person, because their sessions and logouts are in etcd.
+
+**People can't reach the broker from outside the cluster until you open it.** Its Service is a `ClusterIP`. To give it an address, add
+this to the values file of step 4, and point the name at that address:
+
+```yaml title="values.yaml"
+brokerService:
+  type: LoadBalancer
+```
+
+An ingress works only if it passes TLS through, because the broker checks client certificates itself. The chart renders with this value. We
+haven't tested either way on a cluster.
+
 !!! warning "The key shows on your screen"
     Do this where nobody can see the screen, and clear the terminal afterwards.
 
@@ -179,8 +196,9 @@ The config tells `port49d` and the broker where etcd is, which devices exist and
 Helm values and two files.
 
 1. Write `policy.yaml`. Without a policy `port49d` refuses to start. The example policy is a starting point. You write your own in a later Install step.
-2. List your devices in `inventory.yaml`. If your devices are in NetBox or Nautobot, leave it out and do
-   [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
+2. Write `inventory.yaml` with one line, `devices: []`, an empty list. Don't list a device yet. A device goes in at the step of its own
+   [device page](https://blanketfish.github.io/port49/latest/install/device/), so that `port49d` doesn't answer it while you paste its configuration
+   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list. `check-config` and the start print a warning that it lists no devices, and port49d's log says `0 devices admitted`. That is right until the first device page. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
 3. Name your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know). Put this in a values file and add it to the install with `-f`. Set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames):
 
@@ -204,7 +222,7 @@ needs it. The provider's own side is on the page for each choice.
 2. They also turn on certificate issuance with `issuance: {}`.
 3. Leave `ca.crt` out of the Secret `port49-broker-tls` in step 3.
 
-The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side. `check-config` doesn't ask the provider, so it passes with a wrong `issuer`: the first sign-in tests it.
 
 ```yaml title="values.yaml"
 config:
@@ -215,7 +233,7 @@ config:
           - type: oidc
             issuer: https://idp.example.com/realms/corp
             client_id: port49
-            principal_claim: preferred_username
+            principal_claim: email
             principal_domains: ["example.com"]
         issuance: {}
 ```
@@ -224,7 +242,7 @@ The keys:
 
 - [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
 - [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
-- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it.
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
 **Directory password only.** In `values.yaml`:
@@ -303,8 +321,7 @@ Installing the chart starts both StatefulSets. These values are required:
    name. A client given one URL has no failover.
 2. `keys.existingSecret`: mounted whole at `/run/port49/keys`, in `port49d`'s pod only, mode 0440 under `fsGroup`.
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
-4. `policy` and `inventory`, with `--set-file`. If your devices are in NetBox or Nautobot, leave `inventory` out and add the two flags
-   from [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) instead.
+4. `policy` and `inventory`, with `--set-file`.
 5. `-f values.yaml`: your values file from step 4, with the break-glass account and how people sign in.
 
 !!! warning "Expose port 49 so devices keep their address"

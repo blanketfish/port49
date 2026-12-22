@@ -28,14 +28,16 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
     `port49d.yaml` is a copy of the file your port49d reads (`/etc/port49/port49d.yaml` with systemd). Without it `policy test`
     checks key paths against the wrong folder.
 
-    You should see `policy test` end with a count and `0 failed`, and `policy diff` exit 0.
+    You should see `policy test` end with a count and `0 failed`. `policy diff` prints a line for each change in access. It exits 0 when
+    no widening or new person needs an answer, and 1 when one does: [Reviewing a change](review.md) says what answers each line.
 
 2. Put the file in place.
 
     === "systemd"
 
-        Copy `policy.yaml` (and `inventory.yaml`, if you use one) to `/etc/port49/` on every port49d and broker host. Then on
-        each of them:
+        Copy `policy.yaml` (and `inventory.yaml`, if you use one) to `/etc/port49/` on every port49d and broker host, and
+        `policy.yaml` to the port49-inventory host too, if it is another one: port49-inventory judges what to publish with the same
+        policy ([`policy_file`](../../reference/config/port49-inventory.md#policy_file)). Then on each port49d and broker host:
 
         ```sh title="On the port49d and broker servers"
         sudo systemctl reload port49d port49-broker
@@ -46,13 +48,16 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
     === "Containers"
 
         Edit `config/policy.yaml` or `config/inventory.yaml` on the host. A file edited inside a volume is reverted at the next
-        `up`.
+        `up`. `setup` copies the files into the volumes, so run it first. Check the files it copied ([`port49d check-config`](../../reference/commands.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config)): `check-config` reads the volume, not `config/`.
 
         ```sh title="On the port49d server, in the Compose folder"
+        docker compose run --rm setup
+        docker compose run --rm --no-deps port49d check-config
+        docker compose run --rm --no-deps port49-broker check-config
         docker compose up -d
         ```
 
-        `setup` copies the files over the volumes' copies at every `up`. port49d and the broker read them again by themselves
+        `up -d` runs `setup` again and leaves the running containers alone. port49d and the broker read the files again by themselves
         within seconds, with no restart.
 
     === "Helm"

@@ -95,6 +95,10 @@ func newStack(t *testing.T) stack {
 			t.Fatal(err)
 		}
 		switch e.Name() {
+		case "inventory.yaml":
+			// The shipped file lists no device. The tests mint a login for smoke1, which is this host as the stack's
+			// network presents it (the gateway).
+			b = []byte("devices:\n  - {name: smoke1, platform: arista_eos, addresses: [172.30.49.1]}\n")
 		case "port49-broker.yaml":
 			b = []byte(shapetest.AdminBroker(t, string(b), rootsRef))
 		case "policy.yaml":

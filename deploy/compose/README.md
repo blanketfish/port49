@@ -106,14 +106,16 @@ Every secret is a file. No secret is in any container's environment, so `docker 
 | File under `local/` | What it is for | Where it comes from |
 |---|---|---|
 | `etcd/ca.pem` | etcd's CA, so everything trusts etcd | your CA |
-| `etcd/etcd-1.pem`, `etcd-1-key.pem`, and the same for `etcd-2` and `etcd-3` | each etcd member's certificate and key | etcd's CA |
+| `etcd/etcd-1.pem`, `etcd-1-key.pem`, and the same for `etcd-2` and `etcd-3` | each etcd member's certificate and key | etcd's CA, with the member's name (`etcd-1`, `etcd-2`, `etcd-3`) as a `DNS:` entry |
 | `etcd/port49d.pem` and `port49d-key.pem` | `port49d`'s login to etcd | etcd's CA, common name `port49d` |
 | `etcd/port49-broker.pem` and `port49-broker-key.pem` | the broker's login to etcd | etcd's CA, common name `port49-broker` |
 | `etcd/root.pem` and `root-key.pem` | etcd's root login, used once to apply roles | etcd's CA, common name `root` |
-| `broker/broker.pem` and `broker-key.pem` | the broker's TLS certificate, which people's computers check | a CA your people's computers trust |
+| `broker/broker.pem` and `broker-key.pem` | the broker's TLS certificate, which people's computers check | a CA your people's computers trust, with the name or address people type (`DNS:` or `IP:`) |
 | `broker/client-ca.pem` | the CA that issued your people's certificates. Skip it if nobody signs in with a certificate (step 4 says how to choose). | your client CA |
 | `keys/tacacs_v1` | the TACACS+ key: the shared secret that encrypts traffic between a device and `port49d`. You type it into each device. | `port49d key device`, below |
 | `secrets/encryption.key` and `secrets/broker-encryption.key` | the sealing key: 32 bytes that encrypt what port49 stores in etcd. Both files hold the same bytes. | `port49d key sealing`, below |
+
+With a second broker, give both one name (DNS with both addresses, or a TCP load balancer in front). Put that name in both brokers' TLS certificates, in [`broker:`](https://blanketfish.github.io/port49/latest/reference/config/client/#broker) of every client config, and in the provider's logout URL. Any broker serves any person, because their sessions and logouts are in etcd. The stack has one broker; step 7 says how to add a second.
 
 `setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. A key is placed once and
 never replaced.
@@ -124,13 +126,16 @@ never replaced.
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
-      key sealing --dir /s --daemon-user 0 --broker-user 0
+      key sealing --dir /s --daemon-user "$(id -u)" --broker-user "$(id -u)"
 
     docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
-      key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
+      key device tacacs_v1 --dir /k --device-owner "$(id -u)" --device-group "$(id -g)"
     ```
 
-3. Read the key that you type into each device. Every device in the group gets the same one.
+    Both files are yours, so you can read them. `setup` gives them to the right owner inside the volumes. Ignore the lines these commands print about copying to another host and about `/k/tacacs_v1`: the path in the policy is `/run/port49/keys/tacacs_v1`.
+
+3. Keep a copy of `local/secrets/encryption.key` offline now, for example on a USB stick in a safe, before you go on. If every copy is lost, the second factors people enrolled and every other record port49 stores in etcd, backups included, can't be opened again. Never keep the copy beside the etcd snapshots: whoever reads both can open the records.
+4. Read the key that you type into each device. Every device in the group gets the same one.
 
     !!! warning "The key shows on your screen"
         Do this where nobody can see the screen, and clear the terminal afterwards.
@@ -168,9 +173,10 @@ ls -l local/keys local/secrets
 
 The config files tell `port49d` and the broker where etcd is, which devices exist and what people may do.
 
-1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step.
-2. List your devices in `config/inventory.yaml`, each by the address `port49d` sees. If your devices are in NetBox or Nautobot, skip
-   this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
+1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step. Now change the network in its [`key_groups`](https://blanketfish.github.io/port49/latest/reference/config/policy/#key_groups-match-cidr) from the trial's `172.30.49.0/24` to the networks your devices connect from. A device outside every `key_groups` network is refused.
+2. Leave `config/inventory.yaml` as it is: `devices: []`, an empty list. Don't list a device yet. A device goes in at the step of its own
+   [device page](https://blanketfish.github.io/port49/latest/install/device/), so that `port49d` doesn't answer it while you paste its configuration
+   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list. `check-config` and the start print a warning that it lists no devices, and port49d's log says `0 devices admitted`. That is right until the first device page. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
 3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
@@ -184,7 +190,7 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 Pick the way your people sign in, and set it up in `config/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
 needs it. The provider's own side is on the page for each choice.
 
-**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. To keep a list as a file, put it in `local/broker/` as `<name>.crl`: `setup` copies it into the broker's folder, and the config names it `file: /etc/port49/broker/<name>.crl` with `issuer_file: /etc/port49/broker/client-ca.pem`. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
 **OIDC only.** In `config/port49-broker.yaml`:
 
@@ -193,7 +199,7 @@ needs it. The provider's own side is on the page for each choice.
 3. Delete the `certificate_status` line, which only certificates use.
 4. Keep the `per_login_mfa:` lines.
 
-You don't need `client-ca.pem`. The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+You don't need `client-ca.pem`. The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side. `check-config` doesn't ask the provider, so it passes with a wrong `issuer`: the first sign-in tests it.
 
 ```yaml title="config/port49-broker.yaml"
 broker:
@@ -202,7 +208,7 @@ broker:
       - type: oidc
         issuer: https://idp.example.com/realms/corp
         client_id: port49
-        principal_claim: preferred_username
+        principal_claim: email
         principal_domains: ["example.com"]
     issuance: {}
 ```
@@ -211,7 +217,7 @@ The keys:
 
 - [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
 - [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
-- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it.
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
 **Directory password only.** In `config/port49-broker.yaml`:
@@ -256,12 +262,25 @@ shows up before a restart loop.
     host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
     haven't tested a connection that docker-proxy itself relays.
 
+!!! warning "Docker's published ports pass by many host firewalls"
+    Docker adds its own rules, so a port it publishes can be open to the network when the host's firewall (`ufw`, `firewalld`) says it is closed.
+    Publish on one address, as step 1 does, and limit who may reach the ports in Docker's `DOCKER-USER` chain. We haven't tested this.
+
 !!! warning "The shipped healthcheck probes with `--ready`"
     That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
     both `healthcheck` blocks first. See
     [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
 
-1. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
+1. Say which address people and devices reach port49 on. The stack publishes TACACS+ and the broker on `127.0.0.1` unless you say
+   otherwise, and then no device and no other computer can reach them. Put the Docker host's address into the file `.env`, beside `compose.yaml`. `docker compose` reads it by itself:
+
+    ```env title=".env"
+    PORT49_TACACS_PUBLISH=192.0.2.10:49
+    PORT49_BROKER_PUBLISH=192.0.2.10:8443
+    ```
+
+    Use your host's address, not `192.0.2.10`. The metrics ports `9049` and `9050` stay on `127.0.0.1`: [monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/) says how to open them. The broker's TLS certificate must name what people type to reach it: an `IP:` entry for an address, a `DNS:` entry for a name ([the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates)). A device or a person who types an address the certificate lacks is refused.
+2. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -270,15 +289,15 @@ shows up before a restart loop.
     docker compose run --rm --no-deps port49-broker check-config
     ```
 
-    **You should see:** `0 refusals` on the last line of each.
+    **You should see:** `0 refusals` on the last line of each, and a warning above it that the inventory lists no devices (step 4).
 
     If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
-2. Start everything:
+3. Start everything:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose up -d
     ```
-3. Check that it is ready:
+4. Check that it is ready:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose ps
