@@ -152,8 +152,9 @@ value secret, so keep `no_log` on every task that templates the token.
 port49 stores no host key. Ansible keeps them its own way, and `network_cli` files a device's key under
 its address, not its port49 name. The normal case needs three things:
 
-1. Run `network_cli` without `host_key_auto_add`. With `ansible_network_cli_ssh_type: libssh`, that
-   setting accepts a changed key and presents the token to the other host.
+1. Run `network_cli` without `host_key_auto_add`.
+   Never set `host_key_auto_add` with `ansible_network_cli_ssh_type: libssh`: it accepts a changed key,
+   and the token goes to the wrong host.
 2. File each device's key once, before the first play. On your workstation, run `port49 ssh <device>`, or
    file a key from `ssh-keyscan` after checking it on the device's console.
 3. Where the connection runs OpenSSH (`ansible.builtin.ssh`), set this in your inventory:
