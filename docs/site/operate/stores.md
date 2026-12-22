@@ -216,7 +216,7 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   and `port49_store_writable` is 0. The alert
   [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages on it.
   For a role or for hanging writes, the first line names the time the listeners will close.
-  The broker says it too, once, on its stderr (`port49-broker: store: etcd, the session store, is full ...`). Its `/readyz` stays 200: every broker shares that etcd.
+  The broker says it too, once, on its stderr (`port49-broker: store: etcd, the session store, is full ...`), when its first write is refused, and says when etcd takes writes again. Its `/readyz` stays 200: every broker shares that etcd.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about a minute after etcd takes writes again (56 seconds in the lab, [L104](../reference/lab-register.md#l104)). You do not restart it.
 - **Disarming is not enough.** `etcdctl alarm disarm` without [making room](#etcd-make-room) leaves etcd over its

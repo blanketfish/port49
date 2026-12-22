@@ -20,7 +20,7 @@ import (
 //
 // refused is told of each write etcd refuses for space, for corruption or by
 // the roles (etcdstore.OnWriteRefused), from any request's goroutine. The
-// first one of an episode starts the one goroutine that says it and probes
+// first one of an episode says it and starts the one goroutine that probes
 // every writeProbeEvery until etcd would take a write; the ones that come
 // meanwhile add nothing.
 type brokerWrites struct {
@@ -35,17 +35,22 @@ type brokerWrites struct {
 	cause writeCause // "" while no episode runs
 }
 
-// refused is the OnWriteRefused listener. It never blocks.
+// refused is the OnWriteRefused listener. It never blocks for more than one
+// line: the line is written under the lock, so a recovery line and a cause line
+// come out in the order the state changed, and the last one says how things
+// stand.
 func (w *brokerWrites) refused(err error) {
-	cause := writeCauseOf(err)
+	c := writeCauseOf(err)
 	w.mu.Lock()
-	running := w.cause != ""
-	if !running {
-		w.cause = cause
+	defer w.mu.Unlock()
+	if w.cause == c {
+		return
 	}
-	w.mu.Unlock()
-	if !running {
-		go w.episode(cause)
+	started := w.cause != ""
+	w.cause = c
+	fmt.Fprintln(w.out, w.words(c))
+	if !started {
+		go w.episode()
 	}
 }
 
@@ -54,7 +59,7 @@ const (
 	sessionStoreName   = "etcd, the session store"
 	sessionStoreEffect = "nobody can get a token"
 	directoryName      = "etcd, the directory store"
-	directoryEffect    = "revocations and logouts cannot be recorded"
+	directoryEffect    = "a person's first sign-in fails, and revocations and logouts cannot be recorded"
 )
 
 // brokerStoreWords are the name and the cost of the store a broker's ref is.
@@ -75,7 +80,7 @@ func brokerText(c writeCause, store, effect string) string {
 	case causeCorrupt:
 		what = store + ", reports corruption: it refuses every write, so " + effect + "."
 	default:
-		what = "port49-broker's role in " + store + ", may not read or write a key it needs, so " + effect + "."
+		what = store + ", refuses port49-broker's identity or its role, so " + effect + "."
 	}
 	return what + " " + c.steps()
 }
@@ -116,10 +121,11 @@ func brokerRefusal(err error, dir bool) error {
 	return &brokerRefused{text: brokerText(c, name, effect), err: err}
 }
 
-// episode says the cause, then probes until etcd takes writes again, and says
-// that. A probe that is refused for another cause says that cause once.
-func (w *brokerWrites) episode(cause writeCause) {
-	fmt.Fprintln(w.out, w.words(cause))
+// episode probes until etcd takes writes again, and says that. A probe refused
+// for another cause says that cause. A role refusal never ends here: the probe
+// asks about port49d's families, and the broker writes others, so an accepted
+// probe proves nothing about the broker's own role.
+func (w *brokerWrites) episode() {
 	t := time.NewTicker(writeProbeEvery)
 	defer t.Stop()
 	for {
@@ -134,19 +140,18 @@ func (w *brokerWrites) episode(cause writeCause) {
 		if w.ctx.Err() != nil {
 			return
 		}
-		if err == nil {
-			w.mu.Lock()
+		w.mu.Lock()
+		switch c := writeCauseOf(err); {
+		case err == nil && w.cause == causeRole:
+		case err == nil:
+			fmt.Fprintf(w.out, "port49-broker: store: %s, takes the broker's writes again.\n", w.store)
 			w.cause = ""
 			w.mu.Unlock()
-			fmt.Fprintf(w.out, "port49-broker: store: %s, takes the broker's writes again.\n", w.store)
 			return
-		}
-		if c := writeCauseOf(err); c != causeHanging && c != cause {
-			cause = c
-			w.mu.Lock()
+		case c != causeHanging && c != w.cause:
 			w.cause = c
-			w.mu.Unlock()
 			fmt.Fprintln(w.out, w.words(c))
 		}
+		w.mu.Unlock()
 	}
 }

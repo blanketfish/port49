@@ -235,7 +235,6 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	if err != nil {
 		return brokerStores{}, err
 	}
-	sayBrokerWrites(ctx, out, b, sessionStoreName, sessionStoreEffect, sessionRef(cfg).scope, e.CallTimeout)
 	retry := func(f func() error, also ...error) error { return startRetry(ctx, out, f, also...) }
 	var bs brokerStores
 	bs.dir = &dirHandle{}
@@ -312,8 +311,6 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 			return fail(derr)
 		}
 		if dirRaw != nil {
-			de := cfg.Stores.Directory.Etcd
-			sayBrokerWrites(ctx, out, dirRaw, directoryName, directoryEffect, directoryRef(cfg).scope, de.CallTimeout)
 			if err := startChecks(dirRaw); err != nil {
 				dirRaw.Close()
 				return fail(err)
@@ -1081,10 +1078,11 @@ func runBroker(parent context.Context, cfgPath string) error {
 	return runErr
 }
 
-// sayBrokerWrites has st's refused writes said once by brokerWrites.
-func sayBrokerWrites(ctx context.Context, out io.Writer, st *etcdstore.Store, name, effect string, scope etcdstore.Scope,
-	timeout time.Duration) {
-	w := &brokerWrites{ctx: ctx, out: out, store: name, effect: effect, timeout: timeout,
-		probe: func(c context.Context) error { return st.ProbeWrites(c, scope) }}
+// sayBrokerWrites has st's refused writes said once by brokerWrites. attempt
+// calls it for every store a broker's start opens, so none is missed.
+func sayBrokerWrites(ctx context.Context, out io.Writer, st *etcdstore.Store, ref storeRef) {
+	name, effect := brokerStoreWords(ref.dir)
+	w := &brokerWrites{ctx: ctx, out: out, store: name, effect: effect, timeout: ref.cfg.Etcd.CallTimeout,
+		probe: func(c context.Context) error { return st.ProbeWrites(c, ref.scope) }}
 	st.OnWriteRefused(w.refused)
 }

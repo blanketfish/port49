@@ -96,8 +96,8 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 	}{
 		{etcd.ErrCorrupt, "port49-broker: store: etcd, the session store, reports corruption: it refuses every write, " +
 			"so nobody can get a token. Compacting does not help: see " + storesPage + "#etcd-corrupt\n"},
-		{etcd.ErrRefused, "port49-broker: store: port49-broker's role in etcd, the session store, may not read or write a " +
-			"key it needs, so nobody can get a token. Give its role the grants 'port49d store-roles' prints. " +
+		{etcd.ErrRefused, "port49-broker: store: etcd, the session store, refuses port49-broker's identity or its role, " +
+			"so nobody can get a token. Give its role the grants 'port49d store-roles' prints. " +
 			"port49-broker needs no restart.\n"},
 	} {
 		var out syncBuffer
@@ -111,9 +111,15 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 		mu.Lock()
 		probeErr = nil
 		mu.Unlock()
-		waitUntil(t, "the recovery", func() bool { return count(out.String(), brokerAgainLine) == 1 })
-		time.Sleep(50 * time.Millisecond)
-		if n := count(out.String(), "port49-broker: store:"); n != 2 {
+		want := 2
+		if tc.err == etcd.ErrRefused {
+			want = 1 // a role's episode never says it is over: see TestARoleRefusalIsSaidOnceAndNeverRecovers
+			time.Sleep(100 * time.Millisecond)
+		} else {
+			waitUntil(t, "the recovery", func() bool { return count(out.String(), brokerAgainLine) == 1 })
+			time.Sleep(50 * time.Millisecond)
+		}
+		if n := count(out.String(), "port49-broker: store:"); n != want {
 			t.Fatalf("%v: %d lines, want the cause and the recovery:\n%s", tc.err, n, out.String())
 		}
 	}
@@ -136,5 +142,76 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if strings.Contains(quiet.String(), "takes the broker's writes again") {
 		t.Fatalf("a run that ended said the recovery:\n%s", quiet.String())
+	}
+}
+
+// orderedOut records each line when its write ends, and holds the write of a
+// line that contains hold until release is closed.
+type orderedOut struct {
+	mu      sync.Mutex
+	lines   []string
+	hold    string
+	held    chan struct{} // closed when the held line's write begins
+	release chan struct{}
+	once    sync.Once
+}
+
+func (o *orderedOut) Write(b []byte) (int, error) {
+	if o.hold != "" && strings.Contains(string(b), o.hold) {
+		o.once.Do(func() { close(o.held) })
+		<-o.release
+	}
+	o.mu.Lock()
+	o.lines = append(o.lines, strings.TrimSpace(string(b)))
+	o.mu.Unlock()
+	return len(b), nil
+}
+
+func (o *orderedOut) got() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return append([]string(nil), o.lines...)
+}
+
+// A write refused while the recovery line is being said must be the last
+// thing said: etcd is full again, and the line before it must not be the one
+// that says all is well.
+func TestARefusalRacingTheRecoveryIsTheLastLine(t *testing.T) {
+	p := writeProbeEvery
+	t.Cleanup(func() { writeProbeEvery = p })
+	writeProbeEvery = 10 * time.Millisecond
+	o := &orderedOut{hold: "takes the broker's writes again", held: make(chan struct{}), release: make(chan struct{})}
+	w := &brokerWrites{ctx: t.Context(), out: o, store: sessionStoreName, effect: sessionStoreEffect, timeout: time.Second,
+		probe: func(context.Context) error { return nil }}
+	w.refused(etcd.ErrNoSpace)
+	<-o.held // the recovery line is being written
+	go w.refused(etcd.ErrNoSpace)
+	time.Sleep(100 * time.Millisecond) // the refusal has had every chance to be said first
+	close(o.release)
+	waitUntil(t, "three lines", func() bool { return len(o.got()) >= 3 })
+	got := o.got()
+	if !strings.Contains(got[0], "is full") || !strings.Contains(got[1], "takes the broker's writes again") ||
+		!strings.Contains(got[2], "is full") {
+		t.Fatalf("the lines were:\n%s", strings.Join(got, "\n"))
+	}
+}
+
+// A role refusal is said once. The probe covers port49d's families, not
+// the broker's own, so its success proves nothing about the broker: the
+// episode says no recovery and never repeats the line.
+func TestARoleRefusalIsSaidOnceAndNeverRecovers(t *testing.T) {
+	p := writeProbeEvery
+	t.Cleanup(func() { writeProbeEvery = p })
+	writeProbeEvery = 10 * time.Millisecond
+	var out syncBuffer
+	w := &brokerWrites{ctx: t.Context(), out: &out, store: sessionStoreName, effect: sessionStoreEffect, timeout: time.Second,
+		probe: func(context.Context) error { return nil }}
+	for i := 0; i < 3; i++ {
+		w.refused(etcd.ErrRefused)
+		time.Sleep(60 * time.Millisecond)
+	}
+	if n := count(out.String(), "port49-broker: store:"); n != 1 || strings.Contains(out.String(), "again") ||
+		!strings.Contains(out.String(), "refuses port49-broker's identity or its role") {
+		t.Fatalf("a role refusal said:\n%s", out.String())
 	}
 }

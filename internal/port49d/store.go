@@ -1027,6 +1027,9 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 		}
 		return nil, &storeFault{err}
 	}
+	if name == "broker" && floor {
+		sayBrokerWrites(ctx, out, s, ref) // a server's start, the late directory included; not the offline commands
+	}
 	m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leaf.NotAfter.Unix()))
 	fmt.Fprintf(out, "%s: %s: the %s's etcd certificate (CN=%s) is valid until %s (%d days)\n", procOf(cfg), ref.what(), name,
 		platform.Name(leaf.Subject.CommonName), leaf.NotAfter.UTC().Format(time.RFC3339), int(leaf.NotAfter.Sub(now).Hours()/24))

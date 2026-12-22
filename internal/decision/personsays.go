@@ -18,7 +18,7 @@ var personSays = []PersonSay{
 	{CompositionRefused, "The access the policy gives you can't be combined on this device. Ask whoever manages the port49 policy."},
 	{CandidateCapReached, "You have too many unused tokens for this device. Use one you still have, or wait: they expire within 15 minutes."},
 	{SessionExpired, "Your sign-in is too old for this device. Run `port49 refresh`. If that is refused, run `port49 login`."},
-	{StoreUnavailable, "port49 could not reach its store in time. Try again in a minute. If it keeps happening, tell whoever runs port49."},
+	{StoreUnavailable, "port49 can't use its store right now. Try again in a minute. If it keeps happening, tell whoever runs port49."},
 	{PerLoginMFAUnavailable, "This device asks for a second factor that port49 can't check. Ask whoever runs port49."},
 }
 
