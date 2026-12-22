@@ -13,8 +13,12 @@ You need:
 
 - SSH access to the device.
 - One running port49d server, or two. Leave the device out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
-- Junos 26.2R1 or later on a routing and switching platform for TLS.
+- Junos 26.2R1 or later on a routing and switching platform, if you want TLS (but read the warning below first).
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
+
+!!! warning "Junos over TLS: we have no tested way to put the device's certificate on it"
+    Use TACACS+ on port 49 (`juniper_junos.set`). The TLS file needs the CA files and the device's own certificate and key on the device. Our lab put them there through a root shell
+    that you shouldn't use on a production device. We haven't tested the documented way, which goes through Junos's PKI store.
 
 !!! warning "While port49 answers, the device refuses break-glass"
     [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 answers with an error, the error is final: break-glass waits until port49d closes its listener, about 6 seconds. [Get in with break-glass](../../fix/break-glass.md) has what to do.
@@ -39,7 +43,7 @@ The login classes and the remote template user are not in the files. Step 4 belo
 
 ### If you use TLS, do this first
 
-The TLS file needs trust files and a client key on the device, and a port. Always set the port in the file to port49d's TLS port: without it the device dials 49.
+The TLS file needs trust files and a client key on the device, and we have no tested way to install them (see the warning at the top). If you try the PKI store anyway, the file's own comments say what to create first. Always set the port in the file to port49d's TLS port: without it the device dials 49.
 
 If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names) on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.
 
