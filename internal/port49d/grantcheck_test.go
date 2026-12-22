@@ -12,6 +12,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
+	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/store"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
@@ -256,12 +257,10 @@ func TestTheGrantCheckRunsOnlyAfterAnAcceptedScheduledProbe(t *testing.T) {
 		t.Fatalf("the check ran after a refused probe")
 	}
 	x.refusedLogin() // accepted, but not scheduled
-	time.Sleep(50 * time.Millisecond)
 	if c.count() != 0 {
 		t.Fatalf("the check ran after a probe a login's refusal asked for")
 	}
 	x.tick() // the third answer is a refusal again
-	time.Sleep(50 * time.Millisecond)
 	if c.count() != 0 {
 		t.Fatalf("the check ran after another refused probe")
 	}
@@ -328,10 +327,10 @@ func TestAUserWithoutItsRoleIsNotSentToAGrant(t *testing.T) {
 	x.w.refused = n.refused
 	x.tick()
 	got := x.out.String()
-	for _, want := range []string{"etcd refuses port49d even the one key every role may read",
-		"has probably lost its role", "port49d store-roles", "etcdctl user grant-role", etcdstore.RoleDaemon,
-		"If the role is gone too, apply everything it prints.",
-		"If the next 4 probes fail too"} {
+	for _, want := range []string{"etcd refuses port49d even the one key every role may read, so token logins fail. " +
+		"port49d's etcd user, its role or that role's grants are missing. If the next 4 probes fail too",
+		"Run 'port49d store-roles' and apply every command it prints, as etcd's root. " +
+			"A command that says something already exists did no harm."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the line %q lacks %q", got, want)
 		}
@@ -342,7 +341,7 @@ func TestAUserWithoutItsRoleIsNotSentToAGrant(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		x.tick()
 	}
-	x.mustClose("five refusals", "has probably lost its role")
+	x.mustClose("five refusals", "its role or that role's grants are missing")
 }
 
 // The wait to open names the grant too, as the first failed probe does.
@@ -363,5 +362,16 @@ func TestTheWaitToOpenNamesTheGrant(t *testing.T) {
 	waitWithin(t, &out, "etcd refuses port49d's role reading /port49/v1/r/", 5*time.Second)
 	if got := st.readyLine(); !strings.Contains(got, "readwrite --prefix=true /port49/v1/r/") {
 		t.Fatalf("/readyz says %q", got)
+	}
+}
+
+// Under unenforced roles no grant is named: the generic words are said.
+func TestNoGrantIsNamedUnderUnenforcedRoles(t *testing.T) {
+	for roles, want := range map[string]bool{config.RolesEnforced: true, config.RolesUnenforced: false} {
+		w := &writeWatch{}
+		nameRefusedGrants(w, nil, etcdstore.ScopeShared, roles)
+		if (w.refused != nil) != want {
+			t.Errorf("roles %s: naming wired %v, want %v", roles, w.refused != nil, want)
+		}
 	}
 }

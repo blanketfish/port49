@@ -145,16 +145,15 @@ type writeState struct {
 // roleWords is a refusal by the roles said as the key it names.
 type roleWords struct{ what, steps string }
 
-// roleless is said when etcd refuses even the one key every role may read: the
-// role's grants are not what is missing, its user has probably lost the role.
-// port49d does not know the user's name here: it is the CN of its client
-// certificate.
+// roleless is said when etcd refuses even the one key every role may read.
+// Four things cause it: the user lost its role, the role was deleted, the user
+// was deleted, or the role lost several grants, meta/ping among them. One
+// repair fits all four, so the words do not guess which.
 var roleless = &roleWords{
-	what: "etcd refuses port49d even the one key every role may read, so the etcd user named by the CN of " +
-		"port49d's client certificate has probably lost its role, and token logins fail.",
-	steps: "Run 'port49d store-roles': it prints each etcd user with the 'etcdctl user grant-role' line that " +
-		"gives it its role, " + etcdstore.RoleDaemon + " for port49d. Apply that line for port49d's user. " +
-		"If the role is gone too, apply everything it prints.",
+	what: "etcd refuses port49d even the one key every role may read, so token logins fail. " +
+		"port49d's etcd user, its role or that role's grants are missing.",
+	steps: "Run 'port49d store-roles' and apply every command it prints, as etcd's root. " +
+		"A command that says something already exists did no harm.",
 }
 
 // roleWordsOf says a refused op of the probe: the key, whether port49d was
@@ -305,6 +304,10 @@ type writeWatch struct {
 	// said, when set, is told the line /readyz answers each time the wait to
 	// open finds another cause.
 	said func(line string)
+	// handled, when set, is called after each probe's answer has been handled
+	// in full: counted, named and said. A test waits on it, so it reads the
+	// watch's lines after they are written and never before.
+	handled func()
 }
 
 // newWriteWatch is the watch at the fixed schedule, each probe bounded by
@@ -385,54 +388,66 @@ func (w *writeWatch) watch(ctx context.Context, gone func(error)) {
 			scheduled = true
 		case <-w.kicks:
 		}
-		err := w.once(ctx)
-		if ctx.Err() != nil {
-			return // the run ending is not the store refusing
+		done := w.step(ctx, scheduled, &fails, gone)
+		if w.handled != nil {
+			w.handled()
 		}
-		if err == nil {
-			if scheduled {
-				if fails > 0 {
-					fmt.Fprintln(w.out, "port49d: store: etcd takes port49d's writes and reads again; the listeners stay open")
-				}
-				fails = 0
-				w.state.ok()
-				if w.grants != nil {
-					w.grants.once(ctx, w.timeout)
-				}
-			}
-			continue
-		}
-		cause := writeCauseOf(err)
-		if cause.atOnce() {
-			w.state.close(cause, w.timeout)
-			gone(&storeGone{why: w.state.why(cause, w.timeout)})
+		if done {
 			return
-		}
-		if !scheduled {
-			continue
-		}
-		if cause == causeHanging && w.readsFailing != nil && w.readsFailing() {
-			continue // etcd answers nothing: the health checks' case
-		}
-		if cause == causeRole {
-			w.name(ctx)
-		}
-		fails++
-		if fails >= w.closeAfter {
-			w.state.close(cause, w.timeout)
-			gone(&storeGone{why: w.state.why(cause, w.timeout)})
-			return
-		}
-		w.state.failing(cause)
-		if fails == 1 {
-			at := w.now().Add(time.Duration(w.closeAfter-1) * w.every)
-			w.state.mu.Lock()
-			what, steps := w.state.words(cause, w.timeout)
-			w.state.mu.Unlock()
-			fmt.Fprintf(w.out, "port49d: store: %s If the next %d probes fail too, port49d will close its listeners at %s, "+
-				"and open sessions end then. %s (%v)\n", what, w.closeAfter-1, at.UTC().Format(time.RFC3339), steps, err)
 		}
 	}
+}
+
+// step is one probe and what follows it, and says whether the watch is over.
+func (w *writeWatch) step(ctx context.Context, scheduled bool, fails *int, gone func(error)) (done bool) {
+	err := w.once(ctx)
+	if ctx.Err() != nil {
+		return true // the run ending is not the store refusing
+	}
+	if err == nil {
+		if scheduled {
+			if *fails > 0 {
+				fmt.Fprintln(w.out, "port49d: store: etcd takes port49d's writes and reads again; the listeners stay open")
+			}
+			*fails = 0
+			w.state.ok()
+			if w.grants != nil {
+				w.grants.once(ctx, w.timeout)
+			}
+		}
+		return false
+	}
+	cause := writeCauseOf(err)
+	if cause.atOnce() {
+		w.state.close(cause, w.timeout)
+		gone(&storeGone{why: w.state.why(cause, w.timeout)})
+		return true
+	}
+	if !scheduled {
+		return false
+	}
+	if cause == causeHanging && w.readsFailing != nil && w.readsFailing() {
+		return false // etcd answers nothing: the health checks' case
+	}
+	if cause == causeRole {
+		w.name(ctx)
+	}
+	*fails++
+	if *fails >= w.closeAfter {
+		w.state.close(cause, w.timeout)
+		gone(&storeGone{why: w.state.why(cause, w.timeout)})
+		return true
+	}
+	w.state.failing(cause)
+	if *fails == 1 {
+		at := w.now().Add(time.Duration(w.closeAfter-1) * w.every)
+		w.state.mu.Lock()
+		what, steps := w.state.words(cause, w.timeout)
+		w.state.mu.Unlock()
+		fmt.Fprintf(w.out, "port49d: store: %s If the next %d probes fail too, port49d will close its listeners at %s, "+
+			"and open sessions end then. %s (%v)\n", what, w.closeAfter-1, at.UTC().Format(time.RFC3339), steps, err)
+	}
+	return false
 }
 
 // accepted probes every w.every until openAfter probes in a row were

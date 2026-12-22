@@ -652,11 +652,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// same refusal and closes nothing here.
 	scope := sessionRef(cfg).scope
 	ww := newWriteWatch(func(ctx context.Context) error { return d.ProbeWrites(ctx, scope) }, e.CallTimeout, ws, out)
-	if cfg.Stores.Session.Etcd.Roles != config.RolesUnenforced {
-		// Under unenforced roles the daemon's grants are not the operator's to
-		// edit: the generic words say it, as the start does.
-		ww.refused = func(ctx context.Context) (etcdstore.RefusedOp, bool, error) { return d.RefusedProbeGrant(ctx, scope) }
-	}
+	nameRefusedGrants(ww, d, scope, cfg.Stores.Session.Etcd.Roles)
 	ww.grants = newGrantCheck(d.NamedGrants, ws, out)
 	ww.follow(d)
 	closer := gd.(guard.Closer)
@@ -1342,4 +1338,14 @@ func pruneLoop(ctx context.Context, ledger *crypt.Ledger, every time.Duration) {
 			ledger.Prune(time.Now())
 		}
 	}
+}
+
+// nameRefusedGrants has ww name the grant a probe was refused. Under
+// unenforced roles the daemon's grants are not the operator's to edit, so
+// nothing is named and the generic words say it, as the start does.
+func nameRefusedGrants(ww *writeWatch, d *etcdstore.Store, scope etcdstore.Scope, roles string) {
+	if roles == config.RolesUnenforced {
+		return
+	}
+	ww.refused = func(ctx context.Context) (etcdstore.RefusedOp, bool, error) { return d.RefusedProbeGrant(ctx, scope) }
 }

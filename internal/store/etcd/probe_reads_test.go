@@ -229,7 +229,7 @@ func TestARefusalOutsideTheClosingSetOrNoAnswerIsNoRefusal(t *testing.T) {
 	if err := d.ProbeWrites(dead, ScopeShared); err == nil || errors.Is(err, ErrRefused) || !errors.Is(err, store.ErrUnavailable) {
 		t.Errorf("the probe with no time left: %v, want an outage that is not a refusal", err)
 	}
-	if _, ok, err := d.RefusedProbeGrant(dead, ScopeShared); ok || err == nil || errors.Is(err, ErrRefused) {
+	if _, ok, err := d.RefusedProbeGrant(dead, ScopeShared); ok || err == nil || errors.Is(err, ErrRefused) || errors.Is(err, ErrNoRole) {
 		t.Errorf("naming with no time left: ok=%v err=%v, want an error and no grant", ok, err)
 	}
 	if got, err := d.NamedGrants(dead); len(got) != 0 || err == nil || errors.Is(err, ErrRefused) {

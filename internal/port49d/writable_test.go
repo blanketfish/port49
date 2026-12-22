@@ -61,8 +61,10 @@ type watched struct {
 	s     *probeScript
 	ticks chan time.Time
 	gone  chan error
-	out   *syncBuffer
-	stop  context.CancelFunc
+	// handled says that the watch has handled an answer in full: counted, named and said.
+	handled chan struct{}
+	out     *syncBuffer
+	stop    context.CancelFunc
 }
 
 func watchWrites(t *testing.T, steps ...error) *watched {
@@ -77,7 +79,9 @@ func watchWrites(t *testing.T, steps ...error) *watched {
 	w.now = func() time.Time { return time.Date(2026, 12, 19, 3, 0, 0, 0, time.UTC) }
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	x := &watched{t: t, w: w, s: s, ticks: ticks, gone: make(chan error, 1), out: out, stop: cancel}
+	x := &watched{t: t, w: w, s: s, ticks: ticks, gone: make(chan error, 1), out: out, stop: cancel,
+		handled: make(chan struct{}, 1000)}
+	w.handled = func() { x.handled <- struct{}{} }
 	go w.watch(ctx, func(e error) { x.gone <- e })
 	return x
 }
@@ -106,6 +110,11 @@ func (x *watched) answered() {
 	case <-x.s.done:
 	case <-time.After(5 * time.Second):
 		x.t.Fatal("no probe was made")
+	}
+	select {
+	case <-x.handled:
+	case <-time.After(5 * time.Second):
+		x.t.Fatal("the watch did not finish with the probe's answer")
 	}
 }
 
