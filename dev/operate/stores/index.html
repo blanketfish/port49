@@ -1419,6 +1419,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#grants-missing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d's role lacks a read some logins need
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49d-stays-open" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4005,6 +4016,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#grants-missing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d's role lacks a read some logins need
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49d-stays-open" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4328,7 +4350,7 @@ refuses those requests at once, and tries one again after a pause. It does this 
 <h3 id="etcd-takes-no-writes">When etcd answers reads and takes no writes<a class="headerlink" href="#etcd-takes-no-writes" title="Permanent link">&para;</a></h3>
 <p>The checks above only read. etcd can answer every read and still take no write. A token login then fails at its
 write, and a typed password that is no token, break-glass included, is refused with <code>FAIL</code>. So port49d also asks
-the session store to write, every 10 seconds, and at once after etcd refused a login's write. The question writes
+the session store to write, and to read what every token login reads, every 10 seconds, and at once after etcd refused a login's write. The question writes
 nothing. When the answer is no, port49d closes every listener, as it does for a store that is down.</p>
 <table>
 <thead>
@@ -4350,9 +4372,9 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 <td>See <a href="#etcd-corrupt">etcd reports corruption</a>.</td>
 </tr>
 <tr>
-<td>port49d's etcd role may not write</td>
+<td>port49d's etcd role may not write, or may not read what every token login reads (<code>t/</code>, <code>r/</code>, <code>c/</code>, <code>x/</code>, <code>meta/witness</code>, and in a single store <code>rv/</code>)</td>
 <td>After 5 questions in a row were refused: about 50 seconds.</td>
-<td>Give the role the grants <a href="../../reference/commands/#port49d-store-roles"><code>port49d store-roles</code></a> prints.</td>
+<td>Run the etcdctl line port49d prints, or give the role the grants <a href="../../reference/commands/#port49d-store-roles"><code>port49d store-roles</code></a> prints.</td>
 </tr>
 <tr>
 <td>Writes hang while reads answer</td>
@@ -4411,6 +4433,40 @@ etcd takes writes again.</p>
 <li>Load the shipped alert <a href="../../reference/alerts/#etcd_db_nearly_full">etcd_db_nearly_full</a>. It opens a ticket at
   80% of the quota, before anything is refused.</li>
 </ul>
+<h3 id="grants-missing">When port49d's role lacks a read some logins need<a class="headerlink" href="#grants-missing" title="Permanent link">&para;</a></h3>
+<p>port49d also reads one key in each of <code>ip/</code>, <code>is/</code>, <code>ic/</code> and <code>b/</code> every 10 seconds. If its
+role may not read one, port49d keeps its listeners open, because most logins still work. It
+says which grant is missing and the etcdctl command that adds it, and
+<code>port49_store_grants_missing</code> counts the missing ones. The alert
+<a href="../../reference/alerts/#port49_store_grants_missing">port49_store_grants_missing</a> opens a ticket
+after 5 minutes.</p>
+<table>
+<thead>
+<tr>
+<th>Missing read</th>
+<th>What fails</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ic/</code></td>
+<td>A login repeated with the same certificate-based token gets <code>ERROR</code>. A job that reuses its token fails every login after its first.</td>
+</tr>
+<tr>
+<td><code>is/</code></td>
+<td>The same, for tokens from a sign-in.</td>
+</tr>
+<tr>
+<td><code>ip/</code></td>
+<td>The same, for tokens with neither.</td>
+</tr>
+<tr>
+<td><code>b/</code></td>
+<td>Commands fail in sessions whose policy this port49d has not loaded yet.</td>
+</tr>
+</tbody>
+</table>
+<p>Fix it before port49d restarts: it does not start while its role lacks a grant.</p>
 <h3 id="port49d-stays-open">When port49d stays open although a store has trouble<a class="headerlink" href="#port49d-stays-open" title="Permanent link">&para;</a></h3>
 <p>At the defaults, port49d closes its listeners when 5 checks in a row fail, or when its token or command requests keep
 failing for 15 seconds. In the cases below it goes on answering, so a device that refuses break-glass while port49d
