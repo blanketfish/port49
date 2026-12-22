@@ -1,6 +1,8 @@
 // Package panicsafe logs a panic's stack as function, file and line, without
 // the arguments of each call. debug.Stack and net/http's own recover print
-// them, and the length of a password is one.
+// them, and the length of a password is one. A crash that Go prints itself
+// still shows each call's argument words, which are lengths and addresses;
+// a review found no path by which a secret's bytes reach them.
 package panicsafe
 
 import (

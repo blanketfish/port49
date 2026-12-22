@@ -7,9 +7,10 @@ import (
 
 // The tests that run the service in-process would make the whole test binary
 // non-dumpable, so a failing test could leave no core for debugging. The
-// service a real start runs hardens for real; TestCoreDumps... swaps its own
-// hook in.
+// real-process test's child keeps the real hook (PORT49_TEST_REAL_HARDEN).
 func TestMain(m *testing.M) {
-	hardenProcess = func() error { return nil }
+	if os.Getenv("PORT49_TEST_REAL_HARDEN") == "" {
+		hardenProcess = func() error { return nil }
+	}
 	os.Exit(m.Run())
 }
