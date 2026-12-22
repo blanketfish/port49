@@ -109,7 +109,6 @@ nav:
           - Upgrade: operate/systemd/upgrade.md
           - Troubleshoot: operate/systemd/troubleshoot.md
       - Containers:
-          - Try it: operate/containers/trial.md
           - Install: operate/containers/install.md
           - Upgrade: operate/containers/upgrade.md
           - Troubleshoot: operate/containers/troubleshoot.md

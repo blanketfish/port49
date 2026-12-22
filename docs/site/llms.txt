@@ -31,7 +31,6 @@
 - [Install](https://blanketfish.github.io/port49/latest/operate/systemd/install/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/systemd/upgrade/): Upgrade a systemd deployment of port49 one server group at a time.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/): What to do when a systemd deployment of port49 will not start or an admin command is refused.
-- [Try it](https://blanketfish.github.io/port49/latest/operate/containers/trial/): Run a single-host trial of port49 with Docker Compose.
 - [Install](https://blanketfish.github.io/port49/latest/operate/containers/install/): Install port49 with Docker Compose, step by step, with a check after each step.
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/containers/upgrade/): Upgrade a Docker Compose deployment of port49.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/): What to do when a Docker Compose deployment of port49 will not start or an admin command is refused.
