@@ -60,6 +60,9 @@ func TestKindSmoke(t *testing.T) {
 
 	ran := 0
 	cell := func(t *testing.T, name string, f func(*testing.T)) {
+		if err := cellGrouped(name, SmokeGroups); err != nil {
+			t.Fatal(err)
+		}
 		if only != nil && !only[name] {
 			return
 		}

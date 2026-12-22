@@ -80,3 +80,16 @@ func TestSmokeGroupSelection(t *testing.T) {
 		t.Errorf("an unknown group must fail and list the known ones: %v", err)
 	}
 }
+
+func TestACellInNoGroupIsRefusedWhateverTheGroup(t *testing.T) {
+	if err := cellGrouped("login", SmokeGroups); err != nil {
+		t.Errorf("a cell of a group: %v", err)
+	}
+	err := cellGrouped("not_in_a_group", SmokeGroups)
+	if err == nil || !strings.Contains(err.Error(), "not_in_a_group") {
+		t.Errorf("a cell in no group must be refused by name: %v", err)
+	}
+	if err := cellGrouped("login", nil); err == nil {
+		t.Error("with no groups at all, every cell is in none")
+	}
+}

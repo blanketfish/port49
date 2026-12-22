@@ -296,10 +296,33 @@ func kindWorkflowProblems(lab, kind []byte, mk string) []string {
 	if !strings.Contains(makeRecipe(mk, "kind-smoke"), "KIND_GROUP=$(KIND_GROUP)") {
 		add("Makefile kind-smoke does not pass KIND_GROUP=$(KIND_GROUP) to the test, so every job would run every cell")
 	}
+	// go test's own limit must end a hung group before the job's does, or the job is cancelled with no goroutine
+	// dump; a run of every cell, with no group, keeps its 55 minutes.
+	if m := smokeTimeout.FindStringSubmatch(makeRecipe(mk, "kind-smoke")); m == nil {
+		add("Makefile kind-smoke: its go test -timeout is not `$(if $(KIND_GROUP),<group minutes>m,<all cells minutes>m)`")
+	} else {
+		group, all := atoi(m[1]), atoi(m[2])
+		if job := k.Jobs["smoke"].TimeoutMinutes.Default; group >= job {
+			add("Makefile kind-smoke: a group's go test -timeout %dm is not below the smoke job's timeout-minutes %d, so a hang would be cancelled with no stack dump", group, job)
+		}
+		if all != 55 {
+			add("Makefile kind-smoke: a run of every cell has -timeout %dm, want 55m", all)
+		}
+	}
 	if !strings.Contains(makeRecipe(mk, "kind-smoke"), "-skip '^TestEnrollmentsExportRuns$$'") {
 		add("Makefile kind-smoke does not skip TestEnrollmentsExportRuns, so the smoke's job would run it a second time")
 	}
 	return p
+}
+
+var smokeTimeout = regexp.MustCompile(`-timeout \$\(if \$\(KIND_GROUP\),([0-9]+)m,([0-9]+)m\)`)
+
+func atoi(s string) int {
+	n := 0
+	for _, c := range s {
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
 
 // shaPinned is an action pinned by a full commit SHA.
@@ -394,6 +417,10 @@ func TestTheKindWorkflowRulesCatchEachMistake(t *testing.T) {
 		{"a summary with a long timeout", "kind", "timeout-minutes: 5\n", "timeout-minutes: 45\n", "job summary: timeout-minutes"},
 		{"a summary on a self-hosted runner", "kind", "  summary:\n    name: kind-smoke\n    needs: [smoke]\n    if: always()\n    runs-on: ubuntu-24.04", "  summary:\n    name: kind-smoke\n    needs: [smoke]\n    if: always()\n    runs-on: self-hosted", "job summary: runs-on"},
 		{"a smoke timeout that is not the others'", "kind", "  smoke:\n    name: kind-cells (${{ matrix.group }})\n    runs-on: ubuntu-24.04\n    timeout-minutes: 45", "  smoke:\n    name: kind-cells (${{ matrix.group }})\n    runs-on: ubuntu-24.04\n    timeout-minutes: 60", "job smoke: timeout-minutes 60"},
+		{"a group timeout equal to the job's", "mk", "$(if $(KIND_GROUP),40m,55m)", "$(if $(KIND_GROUP),45m,55m)", "is not below the smoke job's"},
+		{"a group timeout above the job's", "mk", "$(if $(KIND_GROUP),40m,55m)", "$(if $(KIND_GROUP),55m,55m)", "is not below the smoke job's"},
+		{"a timeout that ignores the group", "mk", "-timeout $(if $(KIND_GROUP),40m,55m)", "-timeout 55m", "go test -timeout is not"},
+		{"a run of every cell with a shorter limit", "mk", "$(if $(KIND_GROUP),40m,55m)", "$(if $(KIND_GROUP),40m,40m)", "want 55m"},
 		{"a smoke target that ignores the group", "mk", "KIND_GROUP=$(KIND_GROUP) ", "", "does not pass KIND_GROUP"},
 		{"kind.yml on push only", "kind", "  pull_request:\n", "", "triggers"},
 		{"no enrollments run", "kind", "- run: make kind-enrollments", "- run: make kind-smoke", "runs no \"make kind-enrollments\""},

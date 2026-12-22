@@ -30,9 +30,9 @@ type SmokeGroup struct {
 	Cells []string
 }
 
-// SmokeGroups are listed by the time they take, longest last. Estimates, from one CI log, in seconds
-// of cell time (bring-up, the image build and the tools are about 400 more in every job):
-// core ~560, policy ~515, inventory ~645.
+// SmokeGroups are in the order of the matrix in .github/workflows/kind.yml; the time they take differs.
+// Estimates, from one CI log, in seconds of cell time (bring-up, the image build and the tools are about
+// 400 more in every job): core ~560, policy ~515, inventory ~645.
 var SmokeGroups = []SmokeGroup{
 	{"core", []string{"login", "restart", "rotate", "issuer_copy", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
 	{"policy", []string{"policy_edit", "subpath"}},
@@ -56,6 +56,20 @@ func smokeGroupCells(group string) (map[string]bool, error) {
 		known = append(known, g.Name)
 	}
 	return nil, fmt.Errorf("KIND_GROUP=%q is not a group of the kind smoke; the groups are %s", group, strings.Join(known, ", "))
+}
+
+// cellGrouped is nil when cell is in one of groups. TestKindSmoke asks it of every cell it reaches, with
+// or without KIND_GROUP, so a cell the text check could not see (a name in a variable, a call over several
+// lines) fails the run instead of being left out of every group while CI stays green.
+func cellGrouped(cell string, groups []SmokeGroup) error {
+	for _, g := range groups {
+		for _, c := range g.Cells {
+			if c == cell {
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("cell %s is in no group (tests/kind/groups.go), so no CI job would run it", cell)
 }
 
 var cellCall = regexp.MustCompile(`(?m)^\s*cell\(t, "([a-z0-9_]+)"`)
