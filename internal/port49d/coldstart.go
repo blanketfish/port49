@@ -392,8 +392,12 @@ func startCopy(cfg config.Config, picks []coldPick, m *metrics.Metrics) (coldPic
 			return coldPick{}, err
 		}
 		m.InventoryBundleRefused.Set(1)
+		cause := oneLine(quotesCut{err})
+		if procOf(cfg) == "port49-broker" {
+			cause = brokerStartWording(cause) // its own file, and a restart: a SIGHUP is read only once the start has passed
+		}
 		fmt.Fprintf(stderr, procOf(cfg)+": inventory: %s, bundle %d, is not taken: %s; trying %s, bundle %d\n", pk.from,
-			pk.p.Doc.Sequence, oneLine(quotesCut{err}), picks[i+1].from, picks[i+1].p.Doc.Sequence)
+			pk.p.Doc.Sequence, cause, picks[i+1].from, picks[i+1].p.Doc.Sequence)
 	}
 	return coldPick{}, errors.New(procOf(cfg) + ": inventory: no copy to start from") // picks is never empty
 }
