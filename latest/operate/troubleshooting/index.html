@@ -4144,6 +4144,11 @@
 <td>Do what the line says: <a href="../stores/#etcd-takes-no-writes">when etcd takes no writes</a>.</td>
 </tr>
 <tr>
+<td>The start of port49d or the broker says etcd has "a 2 GiB size limit, etcd's default", "uses more than 80% of its size limit", or "more than 80% of etcd's 2 GiB default size limit. This etcd version does not report its own limit"</td>
+<td>Nothing is wrong yet, and the start went on. At the limit etcd refuses every write, and then no login by token works.</td>
+<td>For the last line, first check <code>--quota-backend-bytes</code> on the member: if the database is under 80% of it, there is nothing to do. Otherwise set <code>quota-backend-bytes</code> on every member, turn on auto-compaction, then compact and defragment: <a href="../stores/#your-own-etcd">if you run your own etcd</a>.</td>
+</tr>
+<tr>
 <td>Logins with a held token work; <a href="../../reference/commands/#port49-token"><code>port49 token</code></a> fails</td>
 <td>The broker is down. No new token can be minted. Open sessions continue.</td>
 <td>Start the broker. If that takes long and nobody holds a token, see <a href="#nobody-can-get-a-token">Nobody can get a token</a>.</td>
