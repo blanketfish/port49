@@ -9,7 +9,10 @@ func init() {
 		"authentication-order tacplus", "server_names", "sni_mismatch", "Unmeasured",
 	)
 	mustSay["admin/devices/cisco-ios-xr.md"] = append(mustSay["admin/devices/cisco-ios-xr.md"],
-		"domain name", "policy-platforms.yaml",
+		"policy-platforms.yaml",
+	)
+	mustSay["admin/devices/cisco-ios-xr-details.md"] = append(mustSay["admin/devices/cisco-ios-xr-details.md"],
+		"domain name",
 	)
 	mustSay["admin/devices/cisco-ios-xe.md"] = append(mustSay["admin/devices/cisco-ios-xe.md"],
 		"break-glass",

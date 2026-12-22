@@ -163,7 +163,9 @@ nav:
           - Cisco NX-OS:
               - Set up Cisco NX-OS: admin/devices/cisco-nx-os.md
               - How Cisco NX-OS behaves: admin/devices/cisco-nx-os-details.md
-          - Cisco IOS XR: admin/devices/cisco-ios-xr.md
+          - Cisco IOS XR:
+              - Set up Cisco IOS XR: admin/devices/cisco-ios-xr.md
+              - How Cisco IOS XR behaves: admin/devices/cisco-ios-xr-details.md
           - Juniper Junos: admin/devices/juniper-junos.md
           - Nokia SR Linux: admin/devices/nokia-sr-linux.md
           - Other platforms: admin/devices/other-platforms.md

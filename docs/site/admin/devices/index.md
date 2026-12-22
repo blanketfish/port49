@@ -26,7 +26,7 @@ the break-glass account by themselves.
 There are two reasons. A shared account such as `breakglass` or `admin` doesn't say who logged in. And where a
 device checks a login against its own lists, port49 decides nothing and its log has no decision for what that account
 did. What still reaches the log differs by platform, and each device page says it: for IOS XR, see
-[the console lines](cisco-ios-xr.md#console-lines), and for IOS XE, [the console](cisco-ios-xe.md#the-console).
+[the console lines](cisco-ios-xr-details.md#console-lines), and for IOS XE, [the console](cisco-ios-xe.md#the-console).
 
 The IOS XR, IOS XE and EOS files leave the console to port49. You can let break-glass in on the console at all
 times on those three: their files carry the lines, commented out. On NX-OS the lab found no line that does it. On Junos and SR Linux the console was not measured. port49 doesn't recommend it. Each device page says what its
