@@ -163,8 +163,13 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 	}
 	// The messages link to sections that are there, and the page names the newest set where it says what to move to.
 	_, anchor, _ := strings.Cut(policy.JunosSetPage, "#")
-	for _, want := range []string{"{#" + anchor + "}", "{#junos-reply-size}", "the newest set, `" + platform.DefaultSet + "`",
-		"--to " + platform.DefaultSet + "\n"} {
+	// The Junos sections moved to their own pages; the old page keeps an anchor for each link.
+	for _, id := range []string{anchor, "junos-reply-size"} {
+		if !strings.Contains(string(page), "{#"+id+"}") && !strings.Contains(string(page), `id="`+id+`"`) {
+			t.Errorf("the page has no anchor %q", id)
+		}
+	}
+	for _, want := range []string{"the newest set, `" + platform.DefaultSet + "`", "--to " + platform.DefaultSet + "\n"} {
 		if !strings.Contains(string(page), want) {
 			t.Errorf("the page does not say %q", want)
 		}
