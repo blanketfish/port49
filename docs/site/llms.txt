@@ -21,7 +21,7 @@
 
 ## Install
 
-- [Install](https://blanketfish.github.io/port49/latest/operate/deploy/): The three ways to deploy port49, the parts of a deployment and what to check before the first command.
+- [Before you start](https://blanketfish.github.io/port49/latest/operate/deploy/): What to have ready before you install port49 on systemd, containers or Helm, so that no step stops you halfway.
 - [Install](https://blanketfish.github.io/port49/latest/operate/systemd/install/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/systemd/upgrade/): Upgrade a systemd deployment of port49 one server group at a time.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/): What to do when a systemd deployment of port49 will not start or an admin command is refused.
@@ -34,6 +34,8 @@
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/helm/troubleshoot/): What to do when a Helm release of port49 will not start or an admin command is refused.
 - [Back up with Velero](https://blanketfish.github.io/port49/latest/operate/helm/velero/): Back up and restore a Helm release of port49 with Velero.
 - [Optional: devices from NetBox or Nautobot](https://blanketfish.github.io/port49/latest/operate/first-sync/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
+- [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/): Schedule the etcd and enrollment backups, scrape port49's metrics and load its alert rules, step by step for systemd, containers and Helm.
+- [Optional: several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
 - [Optional: TACACS+ over TLS (RFC 9887)](https://blanketfish.github.io/port49/latest/operate/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 
 ## Operate
