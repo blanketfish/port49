@@ -217,6 +217,7 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   and `port49_store_writable` is 0. The alert
   [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages on it.
   For a role or for hanging writes, the first line names the time the listeners will close.
+  The broker says it once on its stderr (`port49-broker: store: etcd, the session store, is full ...`), and again when etcd takes its writes. Its `/readyz` stays 200, because every broker shares that etcd.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about a minute after etcd takes writes again (56 seconds on IOS XE, [L104](../reference/lab-register.md#l104)). You do not restart it.
   The first token login after that worked.
