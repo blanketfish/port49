@@ -101,8 +101,9 @@ When you are done, put things back:
     people with a valid token cannot log in on any of those devices.
 
     On IOS XE, a command typed in a session that is already open is refused (`% Authorization failed.`) while
-    port49d is down. We haven't tested what the other platforms do with open sessions. Step 2 costs only that
-    device. Don't stop every port49d of the fleet to reach one device if step 1 or 2 works.
+    port49d is down. On EOS and NX-OS, commands in open sessions run without port49 being asked, so port49's
+    policy doesn't stop anyone there until port49d is back. (We tested a permitted command, not a denied one.)
+    Step 2 costs only that device. Don't stop every port49d of the fleet to reach one device if step 1 or 2 works.
 
 ## What each platform does
 
