@@ -8,6 +8,10 @@ description: What to do when a NetBox, Nautobot or file source fails to sync, an
 Use this page when `port49_inventory_sync_failing` fires or a sync says it changed nothing. At the end you know whether
 logins are affected (they usually aren't) and what to fix. Logins go on with the last good inventory.
 
+If the log says devices are **held**, nothing is wrong with the sync: port49 waits for you to allow a change of key,
+transport or address. Go to [Allow a held change](../operate/devices/held-changes.md#allow-a-held-change). If it says the
+sync is **refused**, see [A sync is refused](#a-sync-is-refused).
+
 ## What happens
 
 If a source fails, port49-inventory reads it again after 5 minutes, or at its [`interval`](../reference/config/port49-inventory.md#interval) if that is shorter, until it works.
@@ -32,7 +36,7 @@ second list, with requests of their own.
 
 ## What to do
 
-1. Look at the log and the alert. They name the source and the reason.
+1. Read port49-inventory's [log](index.md#read-the-log) and the alert. They name the source and the reason.
 2. Get the source working: its address, its CA, the token, the proxy.
 3. **Don't restart port49-inventory during a long outage.** Say the last good read is more than 24 hours old at a start. Then port49-inventory publishes no change from any source until the failing one answers. The log says from when on that
    would happen. It also waits for the failing source if:
@@ -45,6 +49,19 @@ If the source is gone for good, take it out of `port49-inventory.yaml`. That rem
 [`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) of 100 in
 port49-inventory, and enough in each port49d's own limit. Set both back afterwards
 ([large removals](../operate/devices/remove-many.md)).
+
+## A sync is refused {#a-sync-is-refused}
+
+port49-inventory refuses a sync when what it read is not safe to publish. It publishes nothing, logins go on with the last
+good inventory, and the alert [port49_inventory_sync_refused](../reference/alerts.md#port49_inventory_sync_refused) fires after
+10 minutes. The log gives the reason.
+
+| The log says | Cause | What to do |
+|---|---|---|
+| `source <name> removes N of M devices ... more than its safety.max_removed_percent` | The edit takes out more than 10% of that source's devices (or refuses or leaves them without an address). | If it was a mistake, fix the source. If it was meant, [raise the limit on purpose](../operate/devices/remove-many.md#a-deliberate-large-removal). |
+| The sources name no device | Every source came back empty. port49 never publishes an empty inventory. | Fix the source's address, filter or token. |
+| Two devices have one name or one address | Two sources list the same device, or two devices have one address. | Correct the data in your source of truth, so that each name and address appears once. |
+| A device moved from one source to another | A source that fails still lists the device that now lives in another source. | The message says how to let the other changes through. Or get the failing source working ([sync without it](#sync-without-a-failing-source)). |
 
 ## Sync without a failing source {#sync-without-a-failing-source}
 
@@ -134,8 +151,10 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
 
 === "Helm"
 
+    With another release name, replace `port49-` at the start of each name.
+
     | You see | Look at | Cause and action |
     |---|---|---|
-    | `<release>-inventory-0` is not Ready | `kubectl logs <release>-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
-    | port49-inventory says it can't open its saved inventory | `kubectl logs <release>-inventory-0` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
+    | `port49-inventory-0` is not Ready | `kubectl -n port49 logs port49-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
+    | port49-inventory says it can't open its saved inventory | `kubectl -n port49 logs port49-inventory-0` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
     | A backup Job failed | `kubectl logs job/<name> -c stale-check` | A `.new` file is left from a run that did not finish, and the log names it. Neither backup image has a shell: remove it from a throwaway alpine pod that mounts the backups PVC (`kubectl run`, `rm /backup/<name>.new`), and the next run proceeds. |

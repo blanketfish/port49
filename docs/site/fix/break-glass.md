@@ -25,8 +25,9 @@ Use the first one your platform allows.
    and the EOS console can't log in at all. We measured the XR lines on XRd only, not on a hardware router.
 2. **Take the device out of the inventory** on every port49d it uses. This costs only that device. We measured it
    on IOS XE, EOS, NX-OS and IOS XR. We haven't tested it on Junos or SR Linux.
-    - If the inventory comes from NetBox or Nautobot, change it there, or the next sync puts the device back.
-    - Wait for `inventory reloaded` in each port49d's log, then a minute (two over TLS). In the lab we waited a
+    - How: [Remove a device](../operate/devices/change.md#remove-a-device). If the inventory comes from NetBox or
+      Nautobot, change it there, or the next sync puts the device back.
+    - Wait for `inventory reloaded` in each port49d's [log](index.md#read-the-log), then a minute (two over TLS). In the lab we waited a
       minute after restarting port49d with the device removed. We did not test a running port49d that reloads the
       list, and the devices' own waiting times are not measured.
     - A reload that removes more than 10% of the devices is refused, and so is the sync that comes before it.
@@ -37,7 +38,29 @@ Use the first one your platform allows.
     - If `inventory reloaded` has appeared and break-glass is still refused, restart port49d on those servers,
       one at a time. It already has the new list, so the restart changes nothing about it. It takes a few
       seconds, until [the check](index.md#check-port49d) says `serving`. While it restarts, a device that has only
-      that one server uses its local login.
+      that one server uses its local login. Restart it like this:
+
+        === "systemd"
+
+            ```sh title="On the port49d server"
+            sudo systemctl restart port49d
+            ```
+
+        === "Containers"
+
+            ```sh title="On the port49d server, in the Compose folder"
+            docker compose restart port49d
+            ```
+
+        === "Helm"
+
+            ```sh title="Where you run kubectl and helm"
+            kubectl -n port49 rollout restart statefulset/port49-port49d
+            kubectl -n port49 rollout status statefulset/port49-port49d
+            ```
+
+            With another release name, replace `port49-` at the start of each name.
+
     - **If port49d's log says the refused file "is NOT what is serving", do not restart it.** A restart loads that
       inventory without the 10% check, and it can take most of the fleet out of service. Fix or revert the
       inventory file first.
@@ -71,19 +94,27 @@ Use the first one your platform allows.
 
     === "Helm"
 
-        `<release>` is your Helm release name and `port49` the namespace of the chart. Do this in every cluster
-        the device's server list uses.
+        The commands use the release `port49` in the namespace `port49`. With another release name, replace `port49-` at
+        the start of each name. Do this in every cluster the device's server list uses.
 
-        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. The
-        commands are in the [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
-        (the part on a GitOps controller). We haven't tested them here.
+        **First, if Argo CD or Flux manages the release, pause its sync**, or it starts the pods again. Note the
+        Argo CD sync policy first (`argocd app get <app> -o json`), because you put it back at the end. We haven't
+        tested these commands. The [Velero restore steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md)
+        say what to do for a parent Application or an ApplicationSet.
+
+        ```sh title="Where you run kubectl and helm"
+        argocd app set <app> --sync-policy none
+        flux suspend helmrelease <name> -n <namespace>
+        ```
+
+        Use the line of the tool you have.
 
         Then write down how many replicas run, so that you can put them back, and stop them:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 get statefulset/<release>-port49d -o jsonpath='{.spec.replicas}{"\n"}'
-        kubectl -n port49 scale statefulset/<release>-port49d --replicas=0
-        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=<release>,app.kubernetes.io/component=port49d --timeout=3m
+        kubectl -n port49 get statefulset/port49-port49d -o jsonpath='{.spec.replicas}{"\n"}'
+        kubectl -n port49 scale statefulset/port49-port49d --replicas=0
+        kubectl -n port49 wait --for=delete pod -l app.kubernetes.io/name=port49,app.kubernetes.io/instance=port49,app.kubernetes.io/component=port49d --timeout=3m
         ```
 
         port49d still answers for about 15 seconds after the scale and refuses break-glass meanwhile: log in only
@@ -92,8 +123,8 @@ Use the first one your platform allows.
         To start them again, with the number you wrote down in place of `<replicas>`:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 scale statefulset/<release>-port49d --replicas=<replicas>
-        kubectl -n port49 rollout status statefulset/<release>-port49d --timeout=10m
+        kubectl -n port49 scale statefulset/port49-port49d --replicas=<replicas>
+        kubectl -n port49 rollout status statefulset/port49-port49d --timeout=10m
         ```
 
         If your load balancer gives the device no answer instead of refusing the connection, the device waits:
@@ -102,7 +133,8 @@ Use the first one your platform allows.
 When you are done, put things back:
 
 - Start port49d again: `sudo systemctl start port49d`, `docker compose start port49d`, or the second block of
-  the Helm tab. Then turn the GitOps sync on again, as step 11 of the Velero steps says.
+  the Helm tab. Then turn the GitOps sync on again: `argocd app patch <app> --type merge -p '{"spec":{"syncPolicy":{"automated":<noted JSON>}}}'`
+  with the policy you noted, or `flux resume helmrelease <name> -n <namespace>`.
 - Or put the device back in the inventory, and lower the 10% limit again if you raised it.
 
 ## What each platform does
