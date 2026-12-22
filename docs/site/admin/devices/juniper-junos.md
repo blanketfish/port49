@@ -35,11 +35,7 @@ What the file does, in the order it does it:
 - **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
 - **The break-glass account** has `class super-user`. You set its password by hand.
 
-The login classes and the remote template user are not in the files. After loading the file, load the lines from [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). Run it on a machine that has the `port49` command and your `port49d.yaml`, such as the port49d server. It prints `set` and `delete` lines on standard output, and no secret is read. Paste them into the device in step 3.
-
-```sh title="On the port49d server"
-port49 platform export --classes --config port49d.yaml juniper_junos
-```
+The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). Run it on a machine that has the `port49` command and your `port49d.yaml`, such as the port49d server. It prints `set` and `delete` lines on standard output, and no secret is read.
 
 ### If you use TLS, do this first
 
@@ -49,34 +45,49 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
 
 ## Paste it, step by step
 
-1. Log in with the admin account you use today, and create the break-glass account. It can't log in until you set its password.
+1. Log in with the admin account you use today, and enter configuration mode.
 
     ```text title="On the device"
     configure
+    ```
+
+2. Create the break-glass account. No file holds its password, and the account can't log in until you set one by hand.
+
+    ```text title="On the device"
     set system login user <BREAKGLASS_USER> class super-user
     set system login user <BREAKGLASS_USER> authentication plain-text-password
     commit
     ```
 
-2. Load the file, and paste it. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
+3. Tell the device to take lines you paste, and paste the file. Junos answers `unknown command: #` to every comment line. That is harmless. After any other error, type `rollback 0` and find the cause before you commit.
 
     ```text title="On the device"
-    configure
     load set terminal
     ```
 
-3. Load the lines from `port49 platform export --classes` the same way.
-4. Read the candidate, then commit.
+4. Print the login classes port49 needs, and paste them the same way.
+
+    ```sh title="On the port49d server"
+    port49 platform export --classes --config port49d.yaml juniper_junos
+    ```
+
+5. Read the candidate. `show | compare` lists what the commit would change. Nothing has changed on the device yet.
 
     ```text title="On the device"
+    show | compare
     show configuration system tacplus-server | display set
     show configuration system accounting | display set
+    ```
+
+6. Commit.
+
+    ```text title="On the device"
     commit
     ```
 
-5. Add the device to the inventory on every port49d it uses.
+7. Add the device to the inventory on every port49d it uses.
 
-These steps were tested by loading the whole file and taking it back with `rollback 0`. Nothing changes before a `commit`, which is why step 4 comes last.
+These steps were tested by loading the whole file and taking it back with `rollback 0`. Nothing changes before a `commit`, which is why the commit comes last.
 
 ## Check that it works
 
@@ -107,11 +118,11 @@ An open shell keeps its access until logout. Junos asks port49 again only if `au
 
 **Can you log in with a port49 account that may configure this device?**
 
-**Yes.** Log in, load the file again, read it with the two `show configuration` commands in step 4 above, and commit.
+**Yes.** Log in, load the file again, read it with the commands in step 5 above, and commit.
 
 **No.** Stop every port49d the device uses, so that break-glass can log in. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. [The steps are in troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
 
-Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with those two commands.
+Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with those commands.
 
 ## Turn it off again
 

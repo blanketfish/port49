@@ -173,7 +173,7 @@ Stopping port49d takes port49 away from every device it serves. In two cases onl
     no ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>
     ```
 
-3. Check that break-glass logs in again over SSH and on the console, and that `enable` works in both.
+3. Check that break-glass logs in again over SSH and on the console, and reaches configuration mode in both.
 4. Save with `write memory`. `show startup-config | include tacacs|port49` should print nothing.
 
 ## What we haven't tested

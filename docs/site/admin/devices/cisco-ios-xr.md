@@ -94,12 +94,13 @@ On a router that doesn't use port49 yet:
     configure
     ```
 
-3. Create the break-glass account. XR takes the group and the secret inside the account, one line each. It refuses the account on one line. `<HASH>` is a type 10 hash of a password only you know.
+3. Create the break-glass account. XR takes the group and the secret inside the account, one line each. It refuses the account on one line. `secret 0` takes the password as plain text, and the router stores a hash.
 
     ```text title="On the device"
     username <BREAKGLASS_USER>
     group root-lr
-    secret 10 <HASH>
+    group cisco-support
+    secret 0 <a password only you know>
     exit
     commit
     end
