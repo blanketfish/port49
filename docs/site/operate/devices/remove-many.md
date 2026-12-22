@@ -27,13 +27,56 @@ force out of service. A device counts when it is removed, newly refused admissio
 ## Remove many devices on purpose {#a-deliberate-large-removal}
 
 Decommissioning more than a tenth of the fleet is a planned change. Do it in daytime, with the source's owner reachable.
-Raise **both** limits, in this order:
+Raise **both** limits, in this order. The service has one, and port49d and the broker each have one:
 
 1. If the devices come from the service, raise [`safety.max_removed_percent`](../../reference/config/port49-inventory.md#safety-max_removed_percent) (or the source's own) in
    `port49-inventory.yaml` and restart the service.
-2. In `port49d.yaml`, raise [`inventory.max_removed_percent`](../../reference/config/port49d.md#inventory-max_removed_percent) and send SIGHUP to port49d. This limit is also the only check on
-   what port49d's own policy edit does to admission, so it applies to a policy edit that newly refuses or quarantines devices.
-3. Make the change, watch it apply, and **lower both back**.
+2. Raise the limit in `port49d.yaml` and in `port49-broker.yaml`, and make both read it. The setting is
+   [`inventory.max_removed_percent`](../../reference/config/port49d.md#inventory-max_removed_percent) in each. It also limits what a
+   policy edit does to admission, so it applies to an edit that newly refuses or quarantines devices.
+
+    === "systemd"
+
+        Add `inventory: {max_removed_percent: 100}` to both files in `/etc/port49/`, then make both read it:
+
+        ```sh title="On the port49d and broker servers"
+        sudo systemctl reload port49d port49-broker
+        ```
+
+        **You should see** in the log of both: `SIGHUP: inventory.max_removed_percent is now 100% (was 10%)`.
+
+    === "Containers"
+
+        Add `inventory: {max_removed_percent: 100}` to `config/port49d.yaml` and to `config/port49-broker.yaml`. Copy them into the volumes, check them ([`port49d check-config`](../../reference/commands.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config)), and send both processes SIGHUP.
+        `kill` prints `Killed`, and the containers stay up:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose run --rm setup
+        docker compose run --rm --no-deps port49d check-config
+        docker compose run --rm --no-deps port49-broker check-config
+        docker compose kill -s SIGHUP port49d port49-broker
+        ```
+
+        **You should see** in the log of both: `SIGHUP: inventory.max_removed_percent is now 100% (was 10%)`.
+
+    === "Helm"
+
+        A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Put this in a values file, `limit.yaml`, and upgrade:
+
+        ```yaml title="values.yaml"
+        config:
+          port49d: {inventory: {max_removed_percent: 100}}
+          broker: {inventory: {max_removed_percent: 100}}
+        ```
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f limit.yaml
+        kubectl -n port49 rollout status statefulset/port49-port49d
+        kubectl -n port49 rollout status statefulset/port49-broker
+        ```
+
+3. Make the change, as [Change the policy or the inventory file](../policy/change.md) says, and watch every process apply it.
+4. **Lower both back**, and make both read the lower limit. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with `helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10`.
 
 Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to. So port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.
 

@@ -169,8 +169,9 @@ ls -l local/keys local/secrets
 The config files tell `port49d` and the broker where etcd is, which devices exist and what people may do.
 
 1. Edit `config/policy.yaml`. The example policy is a starting point. You write your own in a later Install step.
-2. List your devices in `config/inventory.yaml`, each by the address `port49d` sees. If your devices are in NetBox or Nautobot, skip
-   this and do [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
+2. Leave `config/inventory.yaml` as it is: `devices: []`, an empty list. Don't list a device yet. A device goes in at the step of its own
+   [device page](https://blanketfish.github.io/port49/latest/install/device/), so that `port49d` doesn't answer it while you paste its configuration
+   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list and print a warning that it lists no devices. That is right for now. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
 3. In `config/port49d.yaml`, set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) to the name of your devices' break-glass account. That is the local account that works when port49 can't answer. Then its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know):
 
@@ -270,7 +271,7 @@ shows up before a restart loop.
     docker compose run --rm --no-deps port49-broker check-config
     ```
 
-    **You should see:** `0 refusals` on the last line of each.
+    **You should see:** `0 refusals` on the last line of each, and a warning above it that the inventory lists no devices (step 4).
 
     If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
 2. Start everything:

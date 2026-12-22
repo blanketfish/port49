@@ -179,8 +179,9 @@ The config tells `port49d` and the broker where etcd is, which devices exist and
 Helm values and two files.
 
 1. Write `policy.yaml`. Without a policy `port49d` refuses to start. The example policy is a starting point. You write your own in a later Install step.
-2. List your devices in `inventory.yaml`. If your devices are in NetBox or Nautobot, leave it out and do
-   [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) after the install.
+2. Write `inventory.yaml` with one line, `devices: []`, an empty list. Don't list a device yet. A device goes in at the step of its own
+   [device page](https://blanketfish.github.io/port49/latest/install/device/), so that `port49d` doesn't answer it while you paste its configuration
+   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list and print a warning that it lists no devices. That is right for now. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
 3. Name your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know). Put this in a values file and add it to the install with `-f`. Set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames):
 
@@ -303,8 +304,7 @@ Installing the chart starts both StatefulSets. These values are required:
    name. A client given one URL has no failover.
 2. `keys.existingSecret`: mounted whole at `/run/port49/keys`, in `port49d`'s pod only, mode 0440 under `fsGroup`.
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
-4. `policy` and `inventory`, with `--set-file`. If your devices are in NetBox or Nautobot, leave `inventory` out and add the two flags
-   from [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) instead.
+4. `policy` and `inventory`, with `--set-file`.
 5. `-f values.yaml`: your values file from step 4, with the break-glass account and how people sign in.
 
 !!! warning "Expose port 49 so devices keep their address"

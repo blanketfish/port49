@@ -1,5 +1,4 @@
-# The trial's one device: whatever connects through the published port
-# from this host, which the stack's network presents as its gateway. A
-# deployment lists its devices by the addresses port49d sees (design §13).
-devices:
-  - {name: smoke1, platform: arista_eos, addresses: [172.30.49.1]}
+# No device yet. A device goes in when its own page says so, so that port49d does not answer one that
+# is half set up. Leave the list empty until then. port49d and the broker start with it and print a
+# warning. The trial's tests add their own device (tests/compose).
+devices: []
