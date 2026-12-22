@@ -158,7 +158,7 @@ func (s *Source) siteNodes(ctx context.Context, p Profile, tree siteTree, raws [
 	}
 	if len(below) > 0 {
 		product := productName(p.Product)
-		return nil, fmt.Errorf("the token can't see a site that %s are in, so port49 can't tell their %s, and this sync changed "+
+		return nil, fmt.Errorf("the token can't see the site of %s, so port49 can't tell their %s, and this sync changed "+
 			"nothing. A device removed from %s also stays in port49 until this is fixed. In %[3]s, give the token's user view "+
 			"permission on dcim.site, for every site", devicesText(p, below, len(below)), tree.one, product)
 	}
@@ -241,7 +241,7 @@ func (s *Source) regions(ctx context.Context, p Profile, api string, raws []map[
 			if len(bad) > 0 {
 				return nil, fmt.Errorf("the %s with ID %s (%s) in %s has a slug that is empty or holds more than letters, "+
 					"digits, - and _, so port49 can't tell the %s of %s, and this sync changed nothing. A slug with a / would "+
-					"give two %s one path. In %[3]s, give it a slug like that of its neighbours", tree.one, badID,
+					"give two %s one path. In %[4]s, give it a slug of letters, digits, - and _ only", tree.one, printable(badID),
 					strconv.Quote(t.nodes[badID].name), productName(p.Product), tree.one, devicesText(p, bad, len(bad)), tree.many)
 			}
 			if len(long) > 0 {
@@ -286,7 +286,7 @@ func (s *Source) readTree(ctx context.Context, p Profile, tree siteTree, kept []
 			if other, dup := outermost[n.slug]; dup {
 				return nil, fmt.Errorf("two outermost %s of %s have the slug %s (ids %s and %s), so a scope on it would give "+
 					"access to both, and this sync changed nothing. In %[2]s, rename or merge one of them",
-					tree.many, productName(p.Product), strconv.Quote(printable(n.slug)), other, id)
+					tree.many, productName(p.Product), strconv.Quote(printable(n.slug)), printable(other), printable(id))
 			}
 			outermost[n.slug] = id
 		}

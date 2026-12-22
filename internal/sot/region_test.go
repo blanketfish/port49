@@ -474,7 +474,8 @@ func TestASlugThatIsEmptyOrHoldsASlashFailsTheSync(t *testing.T) {
 		}
 		src, _ := r.source(50, regionMap("site.region.path"), nil)
 		n, err := fetch(src)
-		want(t, name, err, "region with ID 2", "\"netherlands\"", "this sync changed nothing", "leaf-amsterdam")
+		want(t, name, err, "region with ID 2", "\"netherlands\"", "this sync changed nothing", "leaf-amsterdam",
+			"In NetBox, give it a slug of letters, digits, - and _ only")
 		if n != 0 {
 			t.Errorf("%s: %d devices published", name, n)
 		}
@@ -485,13 +486,31 @@ func TestASlugThatIsEmptyOrHoldsASlashFailsTheSync(t *testing.T) {
 	}
 }
 
+// An answer that is not NetBox's can hold any text as an id: an error prints it on one line, without its control characters.
+func TestAnIDInAnErrorIsPrintedSafely(t *testing.T) {
+	const forged = "77\x1b[2J\nFAKE"
+	for name, slug := range map[string]string{"bad slug": "a/b", "one slug twice": "emea"} {
+		r := readPlaces(t, "every permission")
+		r.add("rest_regions", map[string]any{"id": forged, "name": "x", "slug": slug, "parent": nil})
+		for _, site := range r.answers["rest_sites"].results {
+			site["region"] = map[string]any{"id": forged}
+		}
+		src, _ := r.source(50, regionMap("site.region.top"), nil)
+		_, err := fetch(src)
+		want(t, name, err, "77", "this sync changed nothing")
+		if err != nil && strings.ContainsAny(err.Error(), "\x1b\n") {
+			t.Errorf("%s: the id reached the error as NetBox sent it: %q", name, err)
+		}
+	}
+}
+
 // A site that the list lacks and REST doesn't give by id is one the token can't see: the sync fails and names the devices
 // in it, where every other device would otherwise be left without a region.
 func TestASiteTheTokenCantSeeFailsTheSync(t *testing.T) {
 	r := readPlaces(t, "dcim.site limited to site-amsterdam")
 	src, _ := r.source(50, regionMap("site.region.top"), nil)
 	n, err := fetch(src)
-	want(t, "site", err, "the token can't see a site", "leaf-01", "dcim.site", "this sync changed nothing",
+	want(t, "site", err, "the token can't see the site of 6 devices (leaf-01", "dcim.site", "this sync changed nothing",
 		"removed from NetBox also stays")
 	if n != 0 {
 		t.Errorf("%d devices published", n)
