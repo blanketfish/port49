@@ -174,7 +174,7 @@ Any admin with `forget_principals` whose own pin opens can run `forget`. There i
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
-([Key rotation](../admin/key-rotation.md#the-encryption-key)).
+([Key rotation](../admin/key-rotation-encryption.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
     From the code (we haven't tested it), sessions already open are denied `context_stale` once

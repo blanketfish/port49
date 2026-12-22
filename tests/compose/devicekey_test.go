@@ -21,7 +21,7 @@ import (
 var deviceKeyShape = regexp.MustCompile(`^[0-9a-f]{32}\n$`)
 
 // TestComposeSavesANewDeviceKey runs the two commands of the key rotation page's Containers tab as they
-// are written there (docs/site/admin/key-rotation.md, "Make the new key"): the one that makes tacacs_v2 in
+// are written there (docs/site/admin/key-rotation-device-keys.md, "Make the new key"): the one that makes tacacs_v2 in
 // the port49d-keys volume, and the one that saves a copy of it in local/. It then checks what the page
 // says about the copy: a tar archive of the one file, mode 0600, the same bytes as the file in the volume,
 // and nothing of the key on the terminal.

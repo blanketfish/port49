@@ -15,6 +15,6 @@ func init() {
 	mustSay["operate/tls.md"] = append(mustSay["operate/tls.md"],
 		"tls_name_clash", "identity_mismatch", "tls mutual-authentication certificate-id",
 		"no_client_certificate", "ignoring(component)", "listen: none", "reference/decision-log.md#tls_outcome",
-		"Unmeasured",
+		"We don't know whether these three check",
 	)
 }

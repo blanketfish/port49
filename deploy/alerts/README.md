@@ -220,10 +220,10 @@ current one before `retire_after`. For a missing CA, read the `issuance:` lines 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
   you run only one, into `broker.state_dir`, and restart the broker.
 - **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
-  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#rotate-issuer)).
+  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#rotate-issuer)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
-  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation/#the-issuing-ca)).
+  ([key rotation](https://blanketfish.github.io/port49/latest/admin/key-rotation-issuing-ca/#the-issuing-ca)).
 
 **Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer`
 while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
@@ -349,7 +349,7 @@ ticket on each new device, add a rule of your own:
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
 `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
-devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory/#held-changes)).
+devices. If not, undo it. Do this before other held changes ([Held changes](https://blanketfish.github.io/port49/latest/admin/inventory-held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
@@ -362,7 +362,7 @@ other device then can't log in as them.
 
 For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's
 user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer
-([The token's permissions](https://blanketfish.github.io/port49/latest/admin/inventory/#token-permissions)).
+([The token's permissions](https://blanketfish.github.io/port49/latest/admin/inventory-netbox/#token-permissions)).
 
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names
 the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its

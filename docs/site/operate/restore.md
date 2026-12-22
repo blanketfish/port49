@@ -9,7 +9,7 @@ Use these steps to restore etcd from a snapshot, on any deployment. You will end
 revocation back in force, and no restored token usable. [What a restore does](../how-it-works/restore.md)
 explains why the steps run in this order.
 
-A restore is the one routine operation that can admit a person you [revoked](../concepts/index.md#glossary).
+A restore is the one routine operation that can admit a person you [revoked](../start/words-we-use.md).
 Do the steps in order. A step marked **Check** is a stop: do not go on until the check passes. If you restore
 Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 

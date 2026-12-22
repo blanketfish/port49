@@ -12,7 +12,7 @@ EOS sends its leaf certificate alone over RFC 9887, so set `intermediates_file` 
 
 ## Reference configuration
 
-Load [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) (TACACS+ on port 49) or [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) (RFC 9887, EOS 4.36.1F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. [Paste it in these steps](#paste-the-file), which need a [break-glass](../../concepts/index.md#glossary) account (the device's local login). The lines that matter, quoted from the files:
+Load [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) (TACACS+ on port 49) or [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) (RFC 9887, EOS 4.36.1F or later). The [placeholders table](index.md#placeholders) says what each placeholder is. [Paste it in these steps](#paste-the-file), which need a [break-glass](../../start/words-we-use.md) account (the device's local login). The lines that matter, quoted from the files:
 
 ```text
 ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>
@@ -53,7 +53,7 @@ If you have a port49 login that may configure the switch, use it first: log in o
 Without such a login:
 
 1. Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory-removals.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS.
 3. Log in over SSH with break-glass. Type `enable`, then `configure`, and paste the whole file again.
 4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
 

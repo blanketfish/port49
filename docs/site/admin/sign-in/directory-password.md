@@ -7,17 +7,17 @@ description: Let people sign in with a directory password and an authenticator c
 
 For a site with no identity provider and no PKI. A person signs in with their directory password and a time-based
 code from an authenticator app, and the broker issues the same short-lived certificate as the other backends
-([Identities](../../concepts/identities.md)).
+([Identities](../../how-it-works/identities.md)).
 
 ## Set it up
 
 1. Turn on `broker.directory` ([The directory](../directory.md)).
 
-2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
    turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
    enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
 
-    ```yaml
+    ```yaml title="port49-broker.yaml"
     broker:
       identity:
         humans:
@@ -27,19 +27,28 @@ code from an authenticator app, and the broker issues the same short-lived certi
         issuance: {}
     ```
 
+    The keys that matter:
+
+    - [`type`](../../reference/config/port49d.md#broker-identity-humans-type): `directory_password`
+    - [`second_factor`](../../reference/config/port49d.md#broker-identity-humans-second_factor): `totp`, the second factor
+    - [`principal_domains`](../../reference/config/port49d.md#broker-identity-humans-principal_domains): the domains whose people may sign in
+    - [`issuance`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime): turns on certificate issuance; `{}` takes the defaults
+
 3. Create the enrollment store once, before the broker's first start. Run this on the broker host (or as a Job on
    Helm). The broker never creates the store itself, because a store that went missing must not reopen enrollment for
    everyone.
 
     === "systemd"
 
-        ```sh
+        Command reference: [`port49-broker init-enrollments`](../../reference/commands.md#port49-broker-init-enrollments).
+
+        ```sh title="On the broker server"
         sudo -u port49-broker port49-broker init-enrollments
         ```
 
     === "Containers"
 
-        ```sh
+        ```sh title="On the broker server, in the Compose folder"
         docker compose run --rm port49-broker init-enrollments
         ```
 
@@ -47,7 +56,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
         Apply `examples/init-enrollments-job.yaml` once per new deployment, after adapting its names to your values:
 
-        ```sh
+        ```sh title="Where you run kubectl and helm"
         kubectl -n <ns> apply -f examples/init-enrollments-job.yaml
         kubectl -n <ns> wait --for=condition=complete job/port49-init-enrollments --timeout=300s
         ```
@@ -59,7 +68,9 @@ code from an authenticator app, and the broker issues the same short-lived certi
 4. Open an enrollment window ([below](#enrolling-the-authenticator)), then sign in from a test account. On a
    workstation, run:
 
-    ```sh
+    Command reference: [`port49 login`](../../reference/commands.md#port49-login).
+
+    ```sh title="On your workstation"
     port49 login --directory
     ```
 
@@ -84,7 +95,7 @@ accounts and workload entries are refused.
 2. Past either limit the answer is `429 sign_in_throttled`.
 3. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past the limit.
 4. A successful sign-in clears that person's count.
-5. At 3am, `port49 directory unlock <principal>` clears one person's count. Run it on your workstation, through your
+5. At 3am, [`port49 directory unlock <principal>`](../../reference/commands.md#port49-directory-unlock) clears one person's count. Run it on your workstation, through your
    agent.
 
 ## Enrolling the authenticator
@@ -95,7 +106,7 @@ A person with no authenticator enrolls at a sign-in whose password is right, onl
 |---|---|---|
 | `enrollment.open_until` | a date you set, for the whole fleet (a rollout) | none |
 | `enrollment.new_entries_for` | after the entry's creation (`whenCreated` or `createTimestamp`) | 336h |
-| `enrollment.reopen_for` | after `port49 directory reset-second-factor <principal>` | 24h |
+| `enrollment.reopen_for` | after [`port49 directory reset-second-factor <principal>`](../../reference/commands.md#port49-directory-reset-second-factor) | 24h |
 
 `port49 directory reset-second-factor --all` opens the reopen window for everyone who has no working second factor.
 
@@ -115,17 +126,17 @@ that supplies none never opens that window.
 
 ## The enrollment store
 
-The enrollments live in a sealed file in `broker.state_dir`, or in etcd.
+The enrollments live in a sealed file in [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir), or in etcd.
 
 If the store is missing or unreadable:
 
 1. Password sign-in is refused with 503 `enrollment_store_lost`. Every other sign-in path keeps serving.
 2. If the broker's log says a key is missing, put that key back as `encryption.previous` and restart the broker.
-   Otherwise restore the store from backup with `port49 directory import`. With no backup, run
-   `port49 directory reset-second-factor --all` and let everyone enroll again.
-3. `port49-broker export-enrollments` writes a copy for the backup
+   Otherwise restore the store from backup with [`port49 directory import`](../../reference/commands.md#port49-directory-import). With no backup, run
+   [`port49 directory reset-second-factor --all`](../../reference/commands.md#port49-directory-reset-second-factor) and let everyone enroll again.
+3. [`port49-broker export-enrollments`](../../reference/commands.md#port49-broker-export-enrollments) writes a copy for the backup
    ([Backup and restore](../../operate/backup-and-restore.md)).
 
-The operator commands are `port49 directory forget`, `unlock` and `reset-second-factor`. Run them on your workstation,
+The operator commands are [`port49 directory forget`](../../reference/commands.md#port49-directory-forget), `unlock` and `reset-second-factor`. Run them on your workstation,
 through your agent. Each needs its `api:` right and a press of your security key
 ([Admin access](../admin-access.md)).

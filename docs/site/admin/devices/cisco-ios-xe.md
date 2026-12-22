@@ -8,7 +8,7 @@ platforms:
 
 # Cisco IOS XE
 
-IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and [break-glass](../../concepts/index.md#glossary) (the device's local login) fails too, and that lasts until port49d closes its listeners or is stopped. The console is no way around it as the file ships: see [The console](#the-console) ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md); over TLS it was final too, [L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md), cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.
+IOS XE does not fall to its local method when port49 answers ERROR: the login is refused, and [break-glass](../../start/words-we-use.md) (the device's local login) fails too, and that lasts until port49d closes its listeners or is stopped. The console is no way around it as the file ships: see [The console](#the-console) ([L4-error-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md); over TLS it was final too, [L73-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md), cell i). Measured on Catalyst 8000V 17.13.01a (TCP) and 17.18.02 (TCP and RFC 9887); the page also names IOL-XE 17.18.02, which has no TLS client.
 
 ## Reference configuration
 
@@ -69,7 +69,7 @@ Break-glass can't do it while port49d answers the router, on the console either.
 If you have no such login:
 
 1. Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the device back. port49 users can't log in to the device until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known. Wait and try again.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal. [Raise the limit for this change](../inventory-removals.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2 minutes over TLS. On 17.18.02, SSH once in five tries gave break-glass no session for about four minutes after this. The cause isn't known. Wait and try again.
 3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. For the TLS file, start at `aaa new-model`.
 4. Put the device back in the inventory, lower the limit again if you raised it, and go on with the steps after the paste.
 

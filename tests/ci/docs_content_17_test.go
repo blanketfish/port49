@@ -12,7 +12,7 @@ func init() {
 		"init-enrollments",
 		"export-enrollments",
 		"port49 directory import",
-		"key-rotation.md",
+		"key-rotation-encryption-waits.md",
 		"directory holding [`broker.revocations_file`]",
 		"the key current at export time",
 		"!!! warning \"Unmeasured\"",

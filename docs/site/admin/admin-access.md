@@ -5,7 +5,7 @@ description: Set up who may run port49 revoke and port49 directory commands, how
 
 # Admin access
 
-Admin commands are `port49 revoke` and `port49 directory ...`. You run them on your own workstation, through your agent,
+Admin commands are [`port49 revoke`](../reference/commands.md#port49-revoke) and `port49 directory ...`. You run them on your own workstation, through your agent,
 and never on the server host. Each one needs two things: the right in the policy, and a press of your security key,
 once per operation. An exposed certificate or token alone authorizes nothing admin-level.
 
@@ -24,7 +24,7 @@ needs to check the key itself.
    Only keys on the earlier firmware have been tried so far.
 
     Do the rest of this step only to trust another maker's keys too. Copy the shipped file, add that maker's
-    certificates to the copy, and point `attestation_roots_file` at the copy. Edit a copy, because a package upgrade
+    certificates to the copy, and point [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file) at the copy. Edit a copy, because a package upgrade
     replaces the shipped file.
 
     === "systemd"
@@ -35,7 +35,7 @@ needs to check the key itself.
         it must be owned by root and not writable by anyone else. To use your own
         copy, change the line under `broker.identity`:
 
-        ```yaml
+        ```yaml title="port49-broker.yaml"
         broker:
           identity:
             humans:
@@ -43,6 +43,11 @@ needs to check the key itself.
             per_login_mfa:
               hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}
         ```
+
+        The keys that matter:
+
+        - [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-humans-trust_anchor_file): the CA that signs people's client certificates
+        - [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file): the roots that vouch for people's hardware keys
 
         After you change that line, run `sudo systemctl restart port49-broker`: a reload reads only the path the
         broker started with. After you change the contents of the file at that path, or put the file there when it
@@ -57,7 +62,7 @@ needs to check the key itself.
         path, then restart the broker. After you change the roots file later, run this where you run
         `docker compose`:
 
-        ```sh
+        ```sh title="On the broker server, in the Compose folder"
         docker compose up -d
         docker compose kill -s HUP port49-broker
         ```
@@ -68,39 +73,51 @@ needs to check the key itself.
     === "Helm"
 
         The image holds the file and the chart names it. To use your own copy, put it in a ConfigMap as
-        `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the
-        image's file, so include Yubico's certificates in it. Naming the ConfigMap changes the broker's config, so
-        `helm upgrade` restarts the brokers. After you edit only the ConfigMap's contents, restart them yourself with
-        `kubectl -n <namespace> rollout restart statefulset/<release>-broker`. A broker that starts with a file it
-        cannot use answers every admin call with a 503: see [Troubleshoot Helm](../operate/helm/troubleshoot.md).
+        `attestation-roots.pem` and name the ConfigMap with `broker.attestationRootsConfigMap`. It replaces the image's file,
+        so include Yubico's certificates in it.
+
+        Naming the ConfigMap changes the broker's config, so `helm upgrade` restarts the brokers. After you edit only the
+        ConfigMap's contents, restart them yourself with `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
+
+        A broker that starts with a file it can't use answers every admin call with a 503: see
+        [Troubleshoot Helm](../operate/helm/troubleshoot.md).
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 
-    ```yaml
+    ```yaml title="policy.yaml"
     subjects:
       - {name: oncall_a, identity: ["user:a@example.com"], api: [revoke_others, lift_revocations]}
       - {name: oncall_b, identity: ["user:b@example.com"], api: [revoke_others, lift_revocations]}
     ```
+
+    The keys that matter:
+
+    - [`identity`](../reference/config/policy.md#subjects-identity): who the subject is: literal names
+    - [`api`](../reference/config/policy.md#subjects-api): the admin rights this subject gets
 
     The rights are listed under [`api:` rights](roles-and-grants.md#api-rights).
 
 3. On your workstation, each admin logs in with a session key on their security key. It is `key: pkcs11:...` in their
    client config ([Hardware keys](../use/hardware-keys.md)):
 
-    ```sh
+    Command reference: [`port49 login`](../reference/commands.md#port49-login).
+
+    ```sh title="On your workstation"
     port49 login
     ```
 
-4. Check it from your workstation. `port49 identity` lists your `api:` rights. The second command needs a touch and
+4. Check it from your workstation. [`port49 identity`](../reference/commands.md#port49-identity) lists your `api:` rights. The second command needs a touch and
    changes nothing:
 
-    ```sh
+    Command reference: [`port49 revoke`](../reference/commands.md#port49-revoke).
+
+    ```sh title="On your workstation"
     port49 identity
     port49 revoke --lift --principal user:nobody@example.com
     ```
 
     Look for `no such revocation is in force` after the touch. That answer means the roots and the right are in place.
-    `port49 revoke --list` also shows what is in force, and needs the right but no touch.
+    [`port49 revoke --list`](../reference/commands.md#port49-revoke) also shows what is in force, and needs the right but no touch.
 
 ## How many admins
 
@@ -110,7 +127,7 @@ need them.
 
 ## When an admin call is refused
 
-The words each refusal prints, and the fix, are in the [3am index](../fix/index.md). The ones that
-depend on the deployment, such as an attestation that does not chain or a store that is down, are on the troubleshoot
-page for [systemd](../operate/systemd/troubleshoot.md), [containers](../operate/containers/troubleshoot.md) or
+The words each refusal prints, and the fix, are in the [3am index](../fix/index.md). Some
+refusals depend on the deployment, such as an attestation that does not chain or a store that is down. Those are on the
+troubleshoot page for [systemd](../operate/systemd/troubleshoot.md), [containers](../operate/containers/troubleshoot.md) or
 [Helm](../operate/helm/troubleshoot.md). With every broker down, use the [break-glass revoke](revocation.md#break-glass).

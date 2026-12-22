@@ -252,7 +252,7 @@ func TestTheComposeBrokerSealingKeyHasTheNameKeySealingWrites(t *testing.T) {
 		strings.Contains(s, "/vol/broker-etc/secrets/encryption.key") {
 		t.Error("setup.sh does not place the broker's key as broker-encryption.key alone")
 	}
-	r := read("../../docs/site/admin/key-rotation.md")
+	r := read("../../docs/site/admin/key-rotation-encryption.md")
 	for _, want := range []string{"key sealing --id e2", "--broker-dir"} {
 		if !strings.Contains(r, want) {
 			t.Errorf("the key rotation page does not show %q", want)
@@ -413,7 +413,7 @@ var hostFile = regexp.MustCompile(`(?:(?:^|[^0-9&<>])>>?\s*|install .*/dev/stdin
 // hostFiles are the files that the shell commands in text write, relative to deploy/compose.
 func hostFiles(text string) []string {
 	var out []string
-	for _, block := range regexp.MustCompile("(?s)```sh[^\n]*\n(.*?)```").FindAllStringSubmatch(text, -1) {
+	for _, block := range regexp.MustCompile("(?s)```sh(?: title=\"[^\"]*\")?\n(.*?)```").FindAllStringSubmatch(text, -1) {
 		// what runs in setup's container writes there
 		// a placeholder such as <device> is not a redirect
 		body := unplaceholder(block[1])

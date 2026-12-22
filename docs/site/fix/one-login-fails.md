@@ -21,7 +21,7 @@ Use this page when one person or one device cannot log in and the rest can. You 
 | The record says | Cause | Fix |
 |---|---|---|
 | `no_grants_matched` | No grant of theirs selects this device. | Fix the grant or the device's inventory entry. |
-| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../concepts/tokens-receipts-contexts.md)). | The person [mints](../concepts/index.md#glossary) a new one with [`port49 token`](../reference/commands.md#port49-token). |
+| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../how-it-works/tokens-receipts-contexts.md)). | The person [mints](../start/words-we-use.md) a new one with [`port49 token`](../reference/commands.md#port49-token). |
 | `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Give the device the current key ([`port49 keys show`](../reference/commands.md#port49-keys-show)). |
 | `unvalidated`, `diagnosis: unadmitted_source` | The source address is not in the inventory. `unvalidated.source` names it. A device whose address changed looks like this. | Fix the device's address in the inventory. |
 | `unvalidated`, `diagnosis: transport_mismatch` | The device reached the listener for the other transport (TCP or TLS). | Point the device at the right port. |
@@ -46,7 +46,7 @@ the denial names the cause.
 | Cause | Fix |
 |---|---|
 | The session reached [`max_session_age`](../reference/config/policy.md#roles-max_session_age), or a token ran past [`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl) or [`receipt_max_age`](../reference/config/port49d.md#receipt_max_age) (`token_spent`). | Expected. The person signs in again. |
-| An administrator [revoked](../concepts/index.md#glossary) the person ([how revocation works](../concepts/revocation.md)). | Read the `revoke` record: it says who and why. |
+| An administrator [revoked](../start/words-we-use.md) the person ([how revocation works](../how-it-works/revocation.md)). | Read the `revoke` record: it says who and why. |
 | An OIDC back-channel logout ended it. | Expected. The person signs in again. |
 | A policy change withdrew their grant, or the directory no longer maps them. | Fix the policy or the directory entry, if it was a mistake. |
 | `context_stale`: no directory refresh verified them for [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours by default). [port49_directory_refresh_half_ceiling](../reference/alerts.md#port49_directory_refresh_half_ceiling) pages at half of that. | Restore the directory servers. The person signs in again once a refresh passes. |

@@ -5,13 +5,15 @@ description: Letting an AI agent operate network devices through port49 with its
 
 # AI agents quick start
 
+This page shows how to let an AI agent run commands on network devices through port49. Both the operator
+who sets it up and the agent itself should read it. At the end the agent has an identity of its own, a
+read-only grant on the devices you choose, and its own records in the decision log.
+
 An AI agent that runs commands on network devices is a workload: a program with no person at the keyboard.
-It gets an identity of its own, a grant of its own, and a record of its own in the decision log. The operator
-who sets that up and the agent that reads this before it acts are the readers.
 
 ## The rules
 
-1. **The agent never holds a person's login.** It does not run `port49 login`, and it is never started from
+1. **The agent never holds a person's login.** It does not run [`port49 login`](../reference/commands.md#port49-login), and it is never started from
    a person's shell with that person's agent running: its commands would be recorded under the person.
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
@@ -19,31 +21,34 @@ who sets that up and the agent that reads this before it acts are the readers.
    read-only role first, and widen it only when a human decides to ([Workloads](../admin/workloads.md),
    [Roles and grants](../admin/roles-and-grants.md#machine_group)).
 
-3. **The tooling [mints](../concepts/index.md#glossary) and presents the token. The token never enters the
-   agent's context.** Use one of
-   these two, each of which hands the token to the connection and nowhere else:
+3. **The tooling [mints](../start/words-we-use.md) and presents the token. The token never enters the
+   agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
+   else:
 
     - the Ansible lookup, which reads the token from the `port49` command
     - the Python library's `port49.netmiko.connect` with a `port49.Workload`, which mints with the
       agent's own certificate ([step 4b](#4b-or-run-it-from-python))
 
     Never use `port49.Agent`, and never call `connect` without `workload=`: both use a person's session.
-    Never run `port49 token`, `port49 workload token` or `port49 ssh` in a shell: each uses a person's
-    login or prints the token on standard output, which is the transcript. Never print, log or `cat` a
-    token, a key file, a password, an ID token, or a dump of the environment. Keep `no_log: true` on every
-    Ansible task that holds one. The agent passes the key file's path to the tooling and never opens it. It never reads a file under
-    the secrets directories ([Secrets](../operate/secrets.md)).
+
+    Never run [`port49 token`](../reference/commands.md#port49-token), [`port49 workload token`](../reference/commands.md#port49-workload-token) or [`port49 ssh`](../reference/commands.md#port49-ssh) in a shell. Each uses a person's
+    login or prints the token on standard output, which is the transcript.
+
+    Never print, log or `cat` a token, a key file, a password, an ID token, or a dump of the environment.
+    Keep `no_log: true` on every Ansible task that holds one. The agent passes the key file's path to the
+    tooling and never opens it. It never reads a file under the secrets directories
+    ([Secrets](../operate/secrets.md)).
 
 4. **A refusal arrives as a reason code.** The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.
-5. **Every command is recorded under the agent's [principal](../concepts/index.md#glossary)**
+5. **Every command is recorded under the agent's [principal](../start/words-we-use.md)**
    ([what is recorded](#5-what-is-recorded)).
 6. **A device that asks for a person's second factor stays human: the agent's subject has no grant on it**
    ([per_login_mfa_required devices](#per_login_mfa_required-devices-stay-human)).
 7. **The agent never calls `Workload.tokens()` or prints its result:** `res.tokens` holds tokens.
-8. **The agent never changes its own access or a device.** It never widens its own policy, grant or role,
-   never runs a command that prints the device's configuration unsanitized, and never touches a device's AAA
-   configuration: that is a human's change ([Devices](../admin/devices/index.md)).
+8. **The agent never changes its own access or a device.** It never widens its own policy, grant or role.
+   It never runs a command that prints the device's configuration unsanitized. It never touches a device's
+   AAA configuration: that is a human's change ([Devices](../admin/devices/index.md)).
 
 ## How a refusal reaches the agent
 
@@ -62,10 +67,11 @@ The exit codes are in [Client commands](../reference/client-commands.md).
 - **A line starting `port49 ssh:` means the agent ran a person's path** (rule 1): stop, and tell a human.
 - **On ansible-core 2.16 to 2.18 the code is in the warning.** Those versions censor the message of a failed
   `no_log` task and show only `censored`. The lookup also raises the same message as a `[WARNING]` line
-  beside it: read the code there. The warning can wrap over several lines; the code is at its end. On 2.19 and later, the task's error holds it.
+  beside it, so read the code there. The warning can wrap over several lines, and the code is at its end.
+  On 2.19 and later, the task's error holds it.
 - **A second factor is `per_login_mfa_required`**, and the Python `MFARequired` message advises a person's
-  `port49 ssh <device>`. **`port49 ssh` is a person's path (rule 1).
-  An agent runs neither it nor `port49 token`.** It stops and asks a human
+  [`port49 ssh <device>`](../reference/commands.md#port49-ssh). **`port49 ssh` is a person's path (rule 1).
+  An agent runs neither it nor [`port49 token`](../reference/commands.md#port49-token).** It stops and asks a human
   ([below](#per_login_mfa_required-devices-stay-human)).
 
 ## `per_login_mfa_required` devices stay human
@@ -74,12 +80,12 @@ A device can require a proof at each login: a touch on a hardware key, or a fres
 provider ([Roles and grants](../admin/roles-and-grants.md#per_login_mfa)). Keep those devices for people.
 
 - **A machine is exempt from the requirement by default.** A `per_login_mfa` level applies to a workload
-  only when it says `applies_to_machines: true`, so a requirement alone does **not** keep an agent off the
-  device. What keeps it off is that **no grant of the agent's subject reaches the device**: for the agent
+  only when it says `applies_to_machines: true`. So a requirement alone does **not** keep an agent off the
+  device. What keeps it off is that **no grant of the agent's subject reaches the device**. For the agent
   that is `deny no_grants_matched`, as the worked example shows.
 - **With `applies_to_machines: true` an agent cannot meet it.** A workload proves only with
-  `hardware_key_touch`, from a PKCS#11 key and a touch key on one token, and an agent has nobody to touch
-  it. The mint is `deny per_login_mfa_required`. A Kubernetes service account has no key to touch. A
+  `hardware_key_touch`, from a PKCS#11 key and a touch key on one token. An agent has nobody to touch it.
+  The mint is `deny per_login_mfa_required`. A Kubernetes service account has no key to touch. A
   requirement the broker cannot verify is `deny per_login_mfa_unavailable`
   ([Reason codes](../reference/reason-codes.md)).
 
@@ -96,7 +102,7 @@ a placeholder.
 The human who administers the policy writes this. The subject lists the agent's one identity and its device
 username, and the grant ties it to the `dc_fabric` scope with the read-only role.
 
-```yaml
+```yaml title="policy.yaml"
 platform_set: 1.4.0
 
 keys:
@@ -147,29 +153,32 @@ tests:
   - {subject: agent_readonly, device: core1, command: "show version", expect: deny}
 ```
 
-**The permits list the `show` commands the agent needs.** That allow-list is what protects the agent. A
-`show` that prints the device's configuration prints its AAA lines and its local users' secrets into the
-agent's context, so the role also denies each of them.
+The permits list the `show` commands the agent needs. That allow-list is what protects the agent. A `show`
+that prints the device's configuration puts its AAA lines and its local users' secrets into the agent's
+context. So the role also denies each of those commands.
 
-**Over SSH, the denies also hold if someone later widens the permit to `show **`:** each of the four is then
+Over SSH, the denies also hold if someone later widens the permit to `show **`. Each of the four is then
 `deny no_permit_dominates_deny`, because an interactive SSH session on `arista_eos` sends the command with
-its words spelled out, so `sh run` reaches port49 as `show running-config`
-([L21-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md);
-`expands_abbreviations: true` in `platforms/1.4.0/arista_eos.yaml`). EOS ships no policy class for
+its words spelled out, so `sh run` reaches port49 as `show running-config`. EOS ships no policy class for
 configuration views, so the denies name the commands. Before you grant another platform, add its
 equivalents from its [device page](../admin/devices/index.md).
 
 !!! warning "Unmeasured"
-    Whether EOS sends a command spelled out over eAPI or NETCONF is unknown, because the lab measured an
-    interactive SSH session only. Over a transport that sends `show run` as typed, a full-word deny may not bind,
-    and a role widened to `show **` would permit it. The allow-list is what protects the agent there.
+    We haven't tested whether EOS sends a command spelled out over eAPI or NETCONF. Over a transport that
+    sends `show run` as typed, a full-word deny may not bind, and a role widened to `show **` would permit
+    it. The allow-list is what protects the agent there.
+
+??? info "How we tested this"
+    The lab measured an interactive SSH session on `arista_eos`, which sends `sh run` as
+    `show running-config` (`expands_abbreviations: true` in `platforms/1.4.0/arista_eos.yaml`). See
+    [L21-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md).
 
 The agent connects over SSH only: Ansible `network_cli` or Netmiko through `port49.netmiko.connect`, never eAPI,
 `httpapi` or NETCONF. If a play or a script would use another transport, stop and ask a human.
 
 The inventory has both devices, and only `leaf1` is in the scope:
 
-```yaml
+```yaml title="inventory.yaml"
 devices:
   - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1], attributes: {site: dc1, role: leaf}}
   - {name: core1, platform: arista_eos, addresses: [192.0.2.2], attributes: {site: dc1, role: core}}
@@ -177,14 +186,14 @@ devices:
 
 ### 2. Check the policy before it is merged
 
-Run this on the workstation that holds the policy and inventory files. It is offline and needs no broker.
+Run [`port49 policy test`](../reference/commands.md#port49-policy-test) in your policy repository, where the policy and inventory files are kept. It is offline and needs no broker.
 To check, look for the final line `7 tests, 0 failed`.
 
-```sh
+```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-```text
+```text title="You should see"
 platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 PASS agent_readonly on leaf1: "show version" -> permit permit_dominates
@@ -203,15 +212,15 @@ device that stays human. A human reads this output and merges the policy
 
 ### 3. The agent's own check
 
-To see which rule answers one command, run this on the same workstation. Read the first line of the output:
+To see which rule answers one command, run [`port49 explain`](../reference/commands.md#port49-explain) in the same place. Read the first line of the output:
 `permit` or `deny`, then the reason code.
 
-```sh
+```sh title="In your policy repository"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject agent_readonly \
   --device leaf1 --command "show version"
 ```
 
-```text
+```text title="You should see"
 permit permit_dominates
   subject     agent_readonly
   device      leaf1 (arista_eos)
@@ -225,15 +234,16 @@ permit permit_dominates
 note: arista_eos does not declare config_commands: whether a command typed in configuration mode is sent to port49 at all is unmeasured, so if this is a configuration-mode command the device may apply it whatever this answer says (spec §9, §12)
 ```
 
-`port49 explain` is offline, prints no secret, and exits 0 for a permit or a deny.
+[`port49 explain`](../reference/commands.md#port49-explain) is offline, prints no secret, and exits 0 for a permit or a deny.
 
 ### 4. Run a `show` command through the Ansible lookup
 
-The play mints once, in a `set_fact` with `no_log: true`, in workload mode: giving all four of `broker`,
-`broker_ca`, `cert` and `key` makes the lookup run `port49 workload token` instead of using any person's
-agent. The certificate and key stay in files that only the agent can read. Never open them.
+Run this play on the machine the agent runs on. It mints once, in a `set_fact` with `no_log: true`. Giving
+all four of `broker`, [`broker_ca`](../reference/config/client.md#broker_ca), `cert` and `key` makes the lookup run [`port49 workload token`](../reference/commands.md#port49-workload-token) instead of
+using any person's agent. The certificate and key stay in files that only the agent can read. Never open
+them.
 
-```yaml
+```yaml title="play.yml"
 - hosts: leaf1
   gather_facts: false
   pre_tasks:
@@ -260,29 +270,32 @@ agent. The certificate and key stay in files that only the agent can read. Never
         var: out.stdout_lines
 ```
 
-The command task keeps `no_log: true` because it receives `ansible_password`, and `register: out` keeps its
-result so the `debug` prints one key, the command's output, which holds no token. Never drop `no_log` from
-the mint or the command task to see output, and never `debug` `port49`, `out` or `ansible_password`. Keep
-`gather_facts: false`, the mint first, and `| default(omit)` as shown, for the reasons on
-[Ansible collection](../automation/ansible.md).
+The command task keeps `no_log: true` because it receives `ansible_password`. `register: out` keeps its
+result, so the `debug` prints one key, the command's output, which holds no token.
 
-If the mint is refused, the play stops for that host: report the line that holds the code, and stop (see the
-table above for where it is on each ansible-core version). **Always give all four of `broker`, `broker_ca`,
-`cert` and `key`.** Leave out any one, and the lookup would use a person's agent instead of the agent's
-certificate. A Kubernetes service-account agent is a human's setup
-([Workloads](../admin/workloads.md#kubernetes-service-accounts)).
+- Never drop `no_log` from the mint or the command task to see output.
+- Never `debug` `port49`, `out` or `ansible_password`.
+- Keep `gather_facts: false`, the mint first, and `| default(omit)` as shown, for the reasons on
+  [Ansible collection](../automation/ansible.md).
+
+If the mint is refused, the play stops for that host. Report the line that holds the code, and stop. The
+table above says where the code is on each ansible-core version.
+
+**Always give all four of `broker`, `broker_ca`, `cert` and `key`.** Leave out any one, and the lookup
+would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
+human's setup ([Workloads](../admin/workloads.md#kubernetes-service-accounts)).
 
 ### 4b. Or run it from Python
 
-`port49.netmiko.connect` with `workload=` mints through `port49 workload token` with the agent's certificate,
-checks the device's host key under its inventory name before the token is sent
-([Python library](../automation/python.md)), and returns a Netmiko
-connection. **The token reaches no return value except the connection itself**, and is in no exception or
-traceback. Until `disconnect()`, the connection holds it as Netmiko's `password` and `secret`. Call
-`disconnect()`, or use the connection as a context manager, when done, and never print, log or pickle the
-connection's attributes.
+Run this on the machine the agent runs on. `port49.netmiko.connect` with `workload=` mints through
+`port49 workload token` with the agent's certificate. It checks the device's host key under its inventory
+name before the token is sent ([Python library](../automation/python.md)). It returns a Netmiko connection.
 
-```python
+**The token reaches no return value except the connection itself**, and is in no exception or traceback.
+Until `disconnect()`, the connection holds it as Netmiko's `password` and `secret`. Call `disconnect()`, or
+use the connection as a context manager, when done. Never print, log or pickle the connection's attributes.
+
+```python title="check_leaf1.py"
 import port49
 from port49.netmiko import connect
 
@@ -301,11 +314,14 @@ finally:
 
 ### 5. What is recorded
 
-Each command the device asks about is one `authorize_command` record
-([Decision log](../reference/decision-log.md)), denied ones included, with the agent's principal
-(`spiffe://example.com/agent/netops-readonly`, never a person's), the command as `request.vector` and the
-matching subject as `policy.subject` (here `agent_readonly`). A query on the principal returns the agent's
-commands and nothing else.
+Each command the device asks about is one `authorize_command` record in the
+[Decision log](../reference/decision-log.md). Denied commands are recorded too. Each record holds:
+
+- the agent's principal (`spiffe://example.com/agent/netops-readonly`, never a person's)
+- the command, as `request.vector`
+- the matching subject, as `policy.subject` (here `agent_readonly`)
+
+A query on the principal returns the agent's commands and nothing else.
 
 The steps that set all this up, in order, with the check after each, are in the
 [setup runbook](setup-runbook.md).

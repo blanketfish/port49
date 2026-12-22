@@ -5,7 +5,7 @@ description: The directory and session stores port49 keeps state in, how to set 
 
 # Stores
 
-This page sets up port49's two stores, the [directory store and the session store](../concepts/index.md#glossary),
+This page sets up port49's two stores, the [directory store and the session store](../start/words-we-use.md),
 for a trial, one site or several regions. If a store is down now, go to
 [etcd is down, full or damaged](../fix/etcd.md).
 
@@ -99,7 +99,7 @@ Rules for several regions:
 
 Every region holds the same `encryption:` keys. What happens when a process lacks the current key id is on
 [What the stores do](../how-it-works/stores.md#one-set-of-encryption-keys-everywhere). The rotation steps, in
-every region and in order, are on [Key rotation](../admin/key-rotation.md#the-encryption-key).
+every region and in order, are on [Key rotation](../admin/key-rotation-encryption.md#the-encryption-key).
 
 ## When someone's directory entry is re-created {#forgetting-a-directory-membership}
 

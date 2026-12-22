@@ -10,7 +10,7 @@ platforms:
 With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always set the TLS server's `port` to match port49d's RFC 9887 listener ([L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md), cell a). XR also needs a `platforms:` block in the port49 policy file: without it the login works and every command is then refused locally on the device ([QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md); [L73-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_xrd.md)). Measured on XRd control plane 26.1.1, over TACACS+ on port 49 and over RFC 9887.
 
 !!! warning "Break-glass refused, on the console too? Stop port49d"
-    With the reference configuration, XR's console asks port49 as well. Your [break-glass](../../concepts/index.md#glossary)
+    With the reference configuration, XR's console asks port49 as well. Your [break-glass](../../start/words-we-use.md)
     account is refused there, as over SSH, while any port49d in the router's server list answers, even if its store is down.
     This is [what port49 intends](index.md#break-glass): break-glass is for when port49 can't answer.
     The console then shows `port49: authentication failed` or `not authorized to start an EXEC shell`
@@ -34,7 +34,7 @@ With no `port` set, XR's TLS client dials 49, not the RFC's 300, so you always s
 
 ## Reference configuration
 
-Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887; XRd 26.1.1 has the client, and the oldest release that has it is not known here: [L71-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_xrd.md)). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../concepts/index.md#glossary) account (the device's local login) first, by hand, with a secret only you know.
+Load [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) (TACACS+ on port 49) or [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) (RFC 9887; XRd 26.1.1 has the client, and the oldest release that has it is not known here: [L71-cisco_xrd.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_xrd.md)). The [placeholders table](index.md#placeholders) says what each placeholder is. Create the [break-glass](../../start/words-we-use.md) account (the device's local login) first, by hand, with a secret only you know.
 
 Add the [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml) block to your policy file. Without it, platform set 1.4.0 has no `cisco_iosxr` adapter, the generic adapter sends no priv-lvl, and XR refuses every command locally with `% This command is not authorized` while asking port49 about none; it fails safe, but nothing works ([QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md)). The block:
 

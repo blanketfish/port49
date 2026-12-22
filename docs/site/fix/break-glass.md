@@ -5,7 +5,7 @@ description: Why a device refuses break-glass while port49d answers, and how to 
 
 # Get in with break-glass
 
-Use this page when a device refuses its local account (the [break-glass](../concepts/index.md#glossary)
+Use this page when a device refuses its local account (the [break-glass](../start/words-we-use.md)
 login) and you need to get in. You will know which case you are in and which way in costs least.
 
 Break-glass is for when port49 can't answer. A refusal while port49 works is
@@ -82,7 +82,7 @@ Use the first of these that your platform allows. They are in order of what they
     - Wait for `inventory reloaded` in each port49d's log. Then log in with break-glass after 1 minute over TCP
       or 2 minutes over TLS.
     - In a fleet of fewer than ten devices, the 10% limit refuses the removal:
-      [raise it for this change](../admin/inventory.md#a-deliberate-large-removal).
+      [raise it for this change](../admin/inventory-removals.md#a-deliberate-large-removal).
     - port49d never accepts an empty inventory, so a fleet of one device needs step 3.
 3. **Stop every port49d in that device's server list**, and log in with break-glass. Run this on each port49d
    host (systemd, containers), or in every cluster the device uses (Helm):

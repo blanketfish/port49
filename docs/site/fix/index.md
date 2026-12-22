@@ -17,7 +17,7 @@ the two checks below.
 | A login was refused `store_unavailable` | [A login was refused store_unavailable](store-unavailable.md) |
 | [`port49 revoke`](../reference/commands.md#port49-revoke), `port49 directory` or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
 | port49-inventory's key or certificate is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
-| A sync from NetBox or Nautobot fails | [When a sync fails](../admin/inventory.md#when-a-sync-fails) |
+| A sync from NetBox or Nautobot fails | [When a sync fails](../admin/inventory-sync-problems.md#when-a-sync-fails) |
 | An alert fired | [An alert fired](alerts.md) |
 | A line in port49's log you do not recognise | [Log lines](log-lines.md) |
 | A process will not start | [systemd](../operate/systemd/troubleshoot.md), [containers](../operate/containers/troubleshoot.md) or [Helm](../operate/helm/troubleshoot.md) |

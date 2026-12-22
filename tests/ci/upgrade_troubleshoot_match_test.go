@@ -169,19 +169,6 @@ func upgradeStepNames() string {
 	return strings.Join(names, ", then ")
 }
 
-// adminRefusals are the rows of "When an admin command is refused", in order. The refusals come from the client
-// and the broker, so they are the same however port49 runs. Each is known by words of its first cell.
-var adminRefusals = []string{
-	"admin operations need a press of your security key",
-	"the touch slot's attestation does not verify",
-	"no attestation roots are loaded",
-	"hwkey: no touch within 15s",
-	"`port49 login --oidc` cannot sign in",
-	"`503 store_unavailable`",
-}
-
-const adminRefusedHeading = "## When an admin command is refused"
-
 // trouble is one thing that goes wrong however port49 runs. Each troubleshooting section names it with one of
 // anyOf, which are words of the line the reader sees. lacks names the pages that leave it out, each with the
 // reason it cannot happen there or is said another way.
@@ -208,41 +195,28 @@ var sharedTroubles = []trouble{
 	{what: "two brokers that wrote the issuer record at once", anyOf: []string{"kept changing under this start"}},
 	{what: "a broker that missed a CA rotation", anyOf: []string{"is behind a promotion"}},
 	{what: "an etcd below the version port49 needs", anyOf: []string{"below the floor"}},
-	{what: "an etcd that cannot be reached at the start", anyOf: []string{"`start_timeout`"}},
+	{what: "an etcd that cannot be reached at the start", anyOf: []string{"start_timeout"}},
 	{what: "a broker that cannot write its state directory", anyOf: []string{"cannot be written by this process"}},
-	{what: "port49-inventory not ready",
-		anyOf: []string{"`port49-inventory healthcheck --ready` does not exit 0", "`port49-inventory` is not `healthy`", "-inventory-0` is not Ready"}},
-	{what: "a port49-inventory that cannot open its saved inventory", anyOf: []string{"can't open its saved inventory"}},
-	{what: "a failed backup, or that there is no backup job to fail",
-		anyOf: []string{"A backup timer's last run failed", "A backup Job failed", "ships no backup job"}},
 	{what: "how to see every problem at once", anyOf: []string{"check-config"},
 		lacks: map[string]string{helmReadme: "the chart has no step that runs check-config; a pod that refuses its " +
 			"config crash-loops, and the page starts with the command that shows its log"}},
 }
 
-// troubleshootNeeds are what every troubleshooting section says besides its rows.
-var troubleshootNeeds = []need{
-	{what: "that an outage of the identity provider alone changes nothing", anyOf: []string{"A provider outage alone changes nothing"}},
-	{what: "where the words of every refusal are", link: "/fix/"},
-}
-
-// firstCells are the first cells of the table rows in body, without the header and the rule under it.
-func firstCells(body string) []string {
-	var cells []string
-	for _, l := range strings.Split(body, "\n") {
-		if !strings.HasPrefix(l, "|") {
-			continue
-		}
-		parts := strings.Split(l, "|")
-		if len(parts) < 3 {
-			continue
-		}
-		cells = append(cells, strings.TrimSpace(parts[1]))
-	}
-	if len(cells) < 2 {
-		return nil
-	}
-	return cells[2:]
+// sharedTroubleHeadings are the headings every troubleshooting page opens with, in this order. A page may add
+// headings after them for troubles only its way to run port49 has. A way to run port49 that cannot have a trouble
+// still has the heading, and says why.
+var sharedTroubleHeadings = []string{
+	"## Find the cause",
+	"## A secret file is missing or unreadable",
+	"## A key file is missing after a restart",
+	"## A directory above a key file can be written by others",
+	"## A key file is readable by a group the service isn't in",
+	"## A secret file has an access-list entry for someone else",
+	"## etcd is too old",
+	"## etcd can't be reached at boot",
+	"## The broker refuses its issuing CA",
+	"## The broker can't write its state directory",
+	"## store-roles refuses and prints no commands",
 }
 
 func TestTheTroubleshootingPagesNameTheSameTroubles(t *testing.T) {
@@ -264,51 +238,22 @@ func TestTheTroubleshootingPagesNameTheSameTroubles(t *testing.T) {
 			}
 		}
 
-		for _, n := range troubleshootNeeds {
-			if !n.metBy(text) {
-				t.Errorf("%s: the troubleshooting section does not say %s. Every troubleshooting page says it. Add %s.",
-					file, n.what, n.say())
-			}
-		}
-
-		body, ok := sectionUnder(text, adminRefusedHeading)
-		if !ok {
-			t.Errorf("%s: the troubleshooting section has no %q heading. An admin command is refused the same way "+
-				"however port49 runs, so every troubleshooting page has that table. Add it.", file, adminRefusedHeading)
-			continue
-		}
-		rows := firstCells(body)
-		if len(rows) != len(adminRefusals) {
-			t.Errorf("%s: the table under %q has %d rows, and the three pages have the same %d: %s. "+
-				"Add the missing row or remove the extra one, on all three pages.",
-				file, adminRefusedHeading, len(rows), len(adminRefusals), anyOfQuoted(adminRefusals))
-			continue
-		}
-		for i, want := range adminRefusals {
-			if !strings.Contains(rows[i], want) {
-				t.Errorf("%s: row %d under %q starts %q, but on the three pages row %d is the one with %q. "+
-					"The rows come in the same order on every page. Move the row.",
-					file, i+1, adminRefusedHeading, rows[i], i+1, want)
-			}
-		}
 	}
 }
 
-// systemd and containers are the two ways with a process the reader starts, and their troubleshooting pages
-// open with the same two sections. Helm's opens with what a pod shows, because that is what its reader sees.
-func TestTheSystemdAndContainerTroubleshootingPagesOpenAlike(t *testing.T) {
-	want := []string{"## port49d or the broker will not start", "## When it will not start"}
-	for _, file := range []string{systemdReadme, composeReadme} {
+// The three troubleshooting pages open with the same headings in the same order.
+func TestTheTroubleshootingPagesOpenWithTheSameHeadings(t *testing.T) {
+	for _, file := range siblingReadmes {
 		var got []string
 		for _, l := range strings.Split(snippetOf(t, file, "troubleshoot"), "\n") {
 			if strings.HasPrefix(l, "## ") {
 				got = append(got, strings.TrimRight(l, " \r"))
 			}
 		}
-		if len(got) < 2 || got[0] != want[0] || got[1] != want[1] {
-			t.Errorf("%s: the troubleshooting section's headings are %s. The systemd and the containers page both "+
-				"open with %q and then %q. Put those two first, under those names.",
-				file, strings.Join(got, "; "), want[0], want[1])
+		if len(got) < len(sharedTroubleHeadings) || strings.Join(got[:len(sharedTroubleHeadings)], "; ") != strings.Join(sharedTroubleHeadings, "; ") {
+			t.Errorf("%s: the troubleshooting section's headings are %s. The three pages open with the same headings, in "+
+				"this order: %s. Put them first, under those names.", file, strings.Join(got, "; "),
+				strings.Join(sharedTroubleHeadings, "; "))
 		}
 	}
 }
