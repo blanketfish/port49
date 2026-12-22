@@ -1,0 +1,6943 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.">
+      
+      
+      
+        <link rel="canonical" href="https://blanketfish.github.io/port49/latest/reference/platforms/arista-eos/">
+      
+      
+        <link rel="prev" href="../../helm-chart/">
+      
+      
+        <link rel="next" href="../cisco-ios-xe/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>How Arista EOS behaves, and how we tested it - port49</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#how-arista-eos-behaves-and-how-we-tested-it" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              This is not the latest release's documentation. <a href="../../../.."><strong>Go to the latest.</strong></a>
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="port49" class="md-header__button md-logo" aria-label="port49" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            port49
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              How Arista EOS behaves, and how we tested it
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/blanketfish/port49" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="port49" class="md-nav__button md-logo" aria-label="port49" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    port49
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/blanketfish/port49" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/how-a-login-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How a login works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/try-it/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Try it on one machine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/words-we-use/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Words we use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Install the servers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    2. Install the servers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    systemd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Choose how people sign in
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    3. Choose how people sign in
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/oidc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OIDC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/client-certificates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client certificate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/directory-password/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Directory password
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/directory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect the directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/your-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Set up your own client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/devices/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Tell port49 about your devices
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    5. Tell port49 about your devices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/netbox-nautobot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/what-is-read/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose what is read
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/custom-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings that need a custom field
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/site-region-room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Site, region and room
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/virtual-machines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Virtual machines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From a file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/first-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Write your first policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/device/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Set up a device
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    7. Set up a device
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/arista-eos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arista EOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/cisco-ios-xe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/cisco-nx-os/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco NX-OS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/cisco-ios-xr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/juniper-junos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Juniper Junos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/nokia-sr-linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nokia SR Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/other-platforms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Other platforms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/admin-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Set up admin access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/backups-and-monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Turn on backups and monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Optional
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TACACS+ over TLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/several-regions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Several regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/second-factor-per-login/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A second factor at each device login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/secret-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets in a secrets manager
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/velero/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up with Velero
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/memory-store/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A trial without etcd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/workloads/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scripts and services
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_10_7" id="__nav_3_10_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_10_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_10_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Scripts and services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/workloads/oxidized/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Oxidized and step-ca
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/workloads/kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kubernetes service accounts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Devices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Devices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/change/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add, change or remove a device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/held-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Allow a held change
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/changed-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keys that change with the inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/remove-many/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remove many devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/protect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protect your most important devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/move-to-tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move a device to TLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/move-synced-to-tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices from NetBox or Nautobot to TLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/inventory-service/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The inventory service
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../operate/policy/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/change/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Change the policy or the inventory file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rules and scopes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/roles-and-grants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and grants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test the policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review a policy change
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/explain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    See why port49 decided something
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/key-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An edit that changes many keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/platform-sets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move to a newer platform set
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/platform-sets-junos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move Junos devices to a newer set
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/junos-reply-size/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A Junos reply over 255 bytes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    People
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    People
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/revoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revoke access and give it back
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/reset-second-factor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reset a lost authenticator or hardware key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/recreated-directory-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Someone's directory entry was re-created
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../operate/keys/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keys and certificates
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Keys and certificates
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/device-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate a device key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/device-key-retire/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retire the old device key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/encryption-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate the encryption key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/encryption-key-waits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Before you remove the old encryption key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/issuing-ca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate the issuing CA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/inventory-signing-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate the inventory signing key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/etcd-ca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Replace etcd's CA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Servers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/check-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check that everything is healthy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../operate/servers/upgrade/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_5_2" id="__nav_4_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Upgrade
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/upgrade/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    systemd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/upgrade/containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/upgrade/helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Restore from a backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/etcd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Look after etcd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../fix/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fix a problem
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Fix a problem
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/nobody-can-log-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nobody can log in
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/one-login-fails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One person or one device cannot log in
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/break-glass/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get in with break-glass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49 won't start
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    port49 won't start
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/wont-start-systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    systemd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/wont-start-containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/wont-start-helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/etcd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    etcd is down, full or damaged
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/store-unavailable/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A login was refused store_unavailable
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/admin-command-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An admin command is refused
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/sync-fails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/devices-left-out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Devices port49 leaves out
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    A lost or leaked inventory key
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/inventory-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/inventory-key-put-back/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Put the signing key back
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/inventory-key-new-signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Make a new signing key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/inventory-key-new-name/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Give the inventory service a new name
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An alert fired
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/log-lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../use/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sign in and connect
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sign in and connect
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/install-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/login/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log in
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Connect to a device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/hardware-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Automate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../automate/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../automate/python-host-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python host keys: every case
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../automate/ansible/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ansible collection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../automate/ansible-host-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ansible host keys: every case
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../automate/ai-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../automate/ai-agents-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Let an AI agent set port49 up
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../how-it-works/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How it works
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/identities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/tokens-receipts-contexts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tokens, receipts and contexts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/trust-domains/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trust domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/revocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revocation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/the-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How port49 uses the inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/stores/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the stores do
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What a restore does
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/secret-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How port49 reads secret files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-it-works/connection-limit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What happens at the connection limit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../client-commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client exit codes and JSON
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration files
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration files
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../config/port49d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../config/policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../config/inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../config/port49-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../config/client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../helm-chart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm chart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_9_5" id="__nav_9_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How each platform behaves
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_9_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How each platform behaves
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arista EOS
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arista EOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-lab-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the lab measured
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the lab measured">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#denies-and-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Denies and errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-port49d-is-stopped-or-closes-its-listeners" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d is stopped or closes its listeners
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#enable-and-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable and the console
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pasting-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pasting the file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-rfc-9887" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS (RFC 9887)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#taking-port49-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking port49 off
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-a-mixed-list-and-an-error-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS: a mixed list and an ERROR answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-on-the-console-lines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turn on the console lines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#still-on-the-earlier-enable-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Still on the earlier enable list?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unmeasured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unmeasured
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lab-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lab evidence
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cisco-ios-xe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cisco-nx-os/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco NX-OS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cisco-ios-xr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../juniper-junos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Juniper Junos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nokia-sr-linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nokia SR Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../failure-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reason-codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reason codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decision-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../lab-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lab register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../contributing/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Contributing
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/qualification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Qualification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/deployment-design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/docs-style/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing the docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-lab-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the lab measured
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the lab measured">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#denies-and-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Denies and errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-port49d-is-stopped-or-closes-its-listeners" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d is stopped or closes its listeners
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#enable-and-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable and the console
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pasting-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pasting the file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-rfc-9887" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS (RFC 9887)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#taking-port49-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking port49 off
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-a-mixed-list-and-an-error-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS: a mixed list and an ERROR answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turn-on-the-console-lines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Turn on the console lines
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#still-on-the-earlier-enable-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Still on the earlier enable list?
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unmeasured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unmeasured
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lab-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lab evidence
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="how-arista-eos-behaves-and-how-we-tested-it">How Arista EOS behaves, and how we tested it<a class="headerlink" href="#how-arista-eos-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
+<p>This page holds the measurements behind the <a href="../../../install/device/arista-eos/">Arista EOS setup page</a>. The lab ran vEOS-lab 4.31.2F over plain TCP and cEOS-lab 4.36.3M over plain TCP and RFC 9887. The steps and their order were measured on vEOS-lab 4.31.2F over plain TCP only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</p>
+<h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
+<h3 id="denies-and-errors">Denies and errors<a class="headerlink" href="#denies-and-errors" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A deny port49 answers is never tried locally (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a>).</li>
+<li>An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL <code>store_unavailable</code>, and does not go on to local, so the person is thrown out (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>). <a href="../../../fix/break-glass/">Troubleshooting</a> says what to do.</li>
+<li>Break-glass gets full control over SSH only while port49d is stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>), or the switch is <a href="../../../install/device/arista-eos/#locked-out-partway">out of the inventory</a> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, cell B1). In that cell the lab stopped port49d and started it again with the switch taken out of the inventory. It did not wait for a running port49d to reload the inventory.</li>
+</ul>
+<h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
+<ul>
+<li>With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS. With port49d's listeners closed, in 150 ms and 2.5 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cells b and d).</li>
+<li>While port49d has closed its listeners, a command in a session that was already open ran without port49 being asked, so port49's policy did not decide it. That was measured with a permitted command. Whether the switch refuses anything itself then, we haven't tested: a command port49 would deny was never tried (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a>, cell 3).</li>
+<li>With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell f).</li>
+<li>Under the reference during a store hang, the break-glass login landed at once (1.1 s) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>, cell c).</li>
+<li>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-arista_eos.md">L29-reload-arista_eos.md</a>, 4.31). On cEOS 4.36.3M the commands after the reload were refused, the next token login was refused for 6 s, and break-glass logged in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell g).</li>
+<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass still logs in, after about 26 seconds, and each command waits about 10 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md">L103-both-silent-arista_eos.md</a>).</li>
+<li>With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused at once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>). EOS stopped asking the silent server once it had found it dead. For how long is not measured.</li>
+<li>After a port49d came back, a port49 user got in after 6.2 seconds, at the first try (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>, cell H0).</li>
+<li>Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../fix/break-glass/#no-answer">waits section</a> lists the other platforms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>).</li>
+<li>EOS's CLI offers a <code>timeout</code> for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md">L71-arista_eos.md</a>). The file sets none.</li>
+</ul>
+<h3 id="enable-and-the-console">Enable and the console<a class="headerlink" href="#enable-and-the-console" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the switch's enable password reached privileged mode when port49d started answering with errors at the password prompt (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+<li>The enable line comes after the login and exec lists: ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li>The reference carries two console lines, commented out. With them off, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and <code>enable</code> is refused. With port49d running, it can't log in on the console at all (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+<li>While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without the two console lines (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+</ul>
+<h3 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Locked out partway, with a port49 login that may configure the switch: pasting the whole file again worked, with the switch in the inventory. This was measured once, after a paste that broke off at the enable line (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li>What break-glass can do while a paste is stopped, measured with the paste stopped after the login list, the exec list, the enable line, and just before the last line (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>):<ul>
+<li><strong>port49d runs:</strong> it is refused over SSH and on the console. A port49 user can still log in over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li><strong>port49d is stopped:</strong> it gets in over SSH with full control. After the login list alone it starts at level 1, and <code>enable</code> with the switch's own password raises it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li><strong>port49d can't reach its store:</strong> once the exec list is in, SSH gives it no prompt, and the console gives it level 1 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+</ul>
+</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: pasting on a switch that already uses port49</p>
+<p>With a port49 login, a whole paste was measured only after a paste that had broken off, not on a switch that already had a finished file. Stopping port49d so that it can't reach its store, pasting, then typing <code>end</code> and saving with <code>write memory</code> before starting port49d again was not measured either.</p>
+</div>
+<h3 id="tls-rfc-9887">TLS (RFC 9887)<a class="headerlink" href="#tls-rfc-9887" title="Permanent link">&para;</a></h3>
+<ul>
+<li>EOS dials 300 when no port is set, sends no server name, and offers a session ticket, which port49 accepted 11 of 11 times (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cells a, c and g).</li>
+<li>EOS sends its leaf certificate alone, so set <a href="../../config/port49d/#tls_listener-intermediates_file"><code>tls_listener.intermediates_file</code></a> in <code>port49d.yaml</code> to give port49 the intermediate it needs to verify that leaf (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell e).</li>
+<li>EOS refuses a server certificate that does not name the address it was configured with, with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell d).</li>
+<li>On cEOS 4.36.3M over RFC 9887, break-glass logged in in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login went through the second server in 2.9 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
+<li>The reference over TLS on cEOS 4.36.3M passed cells a, b, d, e and f. EOS shows a TLS host without <code>port 300</code>, the default (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
+<li>With <code>single-connection</code> set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command. Commands answered in 0.25 s with three failing logins under way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a>).</li>
+<li>Break-glass with <code>single-connection</code> on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a>).</li>
+</ul>
+<h3 id="taking-port49-off">Taking port49 off<a class="headerlink" href="#taking-port49-off" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The note calls the back-out lines an observation, a proposal for the reference configuration, and not part of its result. On vEOS-lab 4.31.2F over plain TCP, with port49d running and the switch out of the inventory, all 10 lines were accepted. The configuration read back showed no <code>aaa</code> line and no <code>tacacs-server</code> line, and break-glass reached configuration mode over SSH and on the console (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, cell A2b).</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: parts of taking port49 off</p>
+<p>Saving, a reload and the TLS file were not measured.</p>
+</div>
+<h3 id="tls-a-mixed-list-and-an-error-answer">TLS: a mixed list and an ERROR answer<a class="headerlink" href="#tls-a-mixed-list-and-an-error-answer" title="Permanent link">&para;</a></h3>
+<ul>
+<li>With no port set, EOS dials 300 and sends a leaf only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell a).</li>
+<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell j, case j2).</li>
+<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: EOS (cEOS) fell to its local login (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell i).</li>
+<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on EOS (cEOS) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell i).</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a header on the wire</p>
+<p>Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a <code>tls</code> device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.</p>
+</div>
+<h2 id="turn-on-the-console-lines">Turn on the console lines<a class="headerlink" href="#turn-on-the-console-lines" title="Permanent link">&para;</a></h2>
+<p>port49 <a href="../../../install/device/#break-glass">doesn't recommend this</a>: break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. With both lines on and port49d running, break-glass logged in on the console, typed <code>enable</code> with the password and went to configuration mode, and the lab's list of port49's records for it is empty (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>, cell k-bg-up). The note does not say whether that list would show accounting records. What port49's log gets for commands typed after that on the console was not measured.</p>
+<p>The file carries two console lines, commented out. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type <code>enable</code> and get full control without being asked for a password.</p>
+<ol>
+<li>Check that the enable password is set: <code>show running-config | include ^enable password</code> must print a line. <code>show running-config sanitized</code> shows it too, without its value.</li>
+<li>Log in over SSH, not on the console, and keep that session open. Type <code>enable</code> if the prompt ends in <code>&gt;</code>, then <code>configure</code>. Paste the two lines: <code>aaa authentication login console local</code> first, then <code>aaa authentication enable console local</code>. Use a port49 login that may configure the switch, or break-glass after steps 1 and 2 of <a href="../../../install/device/arista-eos/#locked-out-partway">Locked out partway</a>. If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and <code>enable</code> is refused.</li>
+<li>On the console, log in as break-glass and type <code>enable</code>. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once from the SSH session, the enable line first: <code>no aaa authentication enable console local</code>, then <code>no aaa authentication login console local</code>.</li>
+</ol>
+<p>Break-glass then logs in on the console, types <code>enable</code> and the password, and gets full control with port49d running, stopped, or unable to reach its store.</p>
+<p>This was measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>). cEOS has no serial console.</p>
+<h2 id="still-on-the-earlier-enable-list">Still on the earlier enable list?<a class="headerlink" href="#still-on-the-earlier-enable-list" title="Permanent link">&para;</a></h2>
+<p>The earlier reference file had <code>aaa authentication enable default group port49 local</code>. With no enable password set, that switch is open. Set an enable password now, then change the list to the reference's. After that change, break-glass can't reach full control on the console until you <a href="#turn-on-the-console-lines">turn on the console lines</a>.</p>
+<ul>
+<li>With port49d stopped, anyone who can log in on the console can type <code>enable</code> and get full control without being asked for a password. If port49d can't reach its store, the console asks for a password and accepts an empty one.</li>
+<li>If port49d loses its store while a port49 user is at the <code>enable</code> password prompt over SSH, an empty answer gives them full control.</li>
+</ul>
+<p><a href="../../commands/#port49-devices-check-config"><code>port49 devices check-config</code></a> reports the <code>local</code> on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>).</p>
+<h2 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Set <code>intermediates_file</code> for EOS: it sends its leaf alone, and without the intermediate the chain does not verify (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell e).</li>
+<li>Set the TLS port explicitly. With none set EOS dials 300, so the <code>port</code> you set must match port49d's RFC 9887 listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell a).</li>
+<li>Configure the host by the address its certificate names: EOS refuses a server certificate that does not name the configured address, with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell d).</li>
+<li>Keep a path that does not need port49 for an ERROR: the local account is thrown out by the exec authorization (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>).</li>
+</ul>
+<h2 id="unmeasured">Unmeasured<a class="headerlink" href="#unmeasured" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: the source-interface clause</p>
+<p>The EOS reference adds <code>ip tacacs vrf &lt;MGMT_VRF&gt; source-interface &lt;SOURCE_INTERFACE&gt;</code>; the lab's own startup config set none. The reference README reports that the clause loaded as shipped, in the default VRF, on vEOS and cEOS, which this page cannot confirm against a note line. Check that port49 sees the source address you pinned.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a timeout or dead-time line</p>
+<p>The file sets no <code>timeout</code>. EOS offers one per server, and every wait on this page was measured with the default. What another value changes was not measured, and neither was a dead-time setting.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: other EOS releases and hardware</p>
+<p>The lab ran vEOS-lab 4.31.2F over TCP and cEOS-lab 4.36.3M over TCP and RFC 9887. What other releases and hardware do is unknown.</p>
+</div>
+<h2 id="lab-evidence">Lab evidence<a class="headerlink" href="#lab-evidence" title="Permanent link">&para;</a></h2>
+<!-- generated by make docs from code; do not edit -->
+
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>Platform</th>
+<th>Image</th>
+<th>Date</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../lab-register/#l1">L1 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-arista_eos.md">L1-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l2">L2 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-10-01</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L2-arista_eos.md">L2-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l3">L3 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L3-arista_eos.md">L3-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l4">L4 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l4">L4 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-24</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l5">L5 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L5-arista_eos.md">L5-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l6">L6 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L6-arista_eos.md">L6-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l7">L7 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L7-arista_eos.md">L7-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l7">L7 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-23</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L7-login-arista_eos.md">L7-login-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l8">L8 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L8-arista_eos.md">L8-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l10">L10 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L10-arista_eos.md">L10-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l13">L13 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L13-arista_eos.md">L13-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l15">L15 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-21</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-arista_eos.md">L15-clients-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l16">L16 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-21</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L16-arista_eos.md">L16-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l18">L18 (open)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-22</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-arista_eos.md">L18-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l21">L21 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F; <code>show version</code>: <code>Software image version: 4.31.2F</code>)</td>
+<td>2026-09-24</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md">L21-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l22">L22 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-arista_eos.md">L22-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l22">L22 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-carried-arista_eos.md">L22-carried-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l23">L23 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L23-arista_eos.md">L23-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l28">L28 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-arista_eos.md">L28-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l28">L28 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-held-arista_eos.md">L28-held-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l29">L29 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-arista_eos.md">L29-reload-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l31">L31 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l33">L33 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-10-01</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-e2e-nautobot-arista_eos.md">L33-e2e-nautobot-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l33">L33 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-10-01</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-e2e-netbox-arista_eos.md">L33-e2e-netbox-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l34">L34 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L34-arista_eos.md">L34-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l35">L35 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-arista_eos.md">L35-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l35">L35 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-arista_eos.md">L35-restore-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l37">L37 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L37-arista_eos.md">L37-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l39">L39 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-10-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L39-docker-proxy-off-arista_eos.md">L39-docker-proxy-off-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l39">L39 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-10-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L39-docker-proxy-on-arista_eos.md">L39-docker-proxy-on-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l41">L41 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l49">L49 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-arista_eos.md">L49-oxidized-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l51">L51 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab, <code>show version</code>: <code>Software image version: 4.31.2F</code> (container tag <code>vrnetlab/arista_veos:4.32.2F</code>; the image running is 4.31.2F)</td>
+<td>2026-10-09</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L51-arista_eos.md">L51-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l53">L53 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L53-arista_eos.md">L53-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l54">L54 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-10-09</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L54-arista_eos.md">L54-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l56">L56 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L56-arista_eos.md">L56-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l64">L64 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L64-arista_eos.md">L64-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l65">L65 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L65-arista_eos.md">L65-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l66">L66 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L66-arista_eos.md">L66-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l71">L71 (closed)</a></td>
+<td>arista_ceos</td>
+<td>cEOS-lab 4.36.3M</td>
+<td>2026-10-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_ceos.md">L71-arista_ceos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l71">L71 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md">L71-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l73">L73 (closed)</a></td>
+<td>arista_ceos</td>
+<td>cEOS-lab 4.36.3M</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>arista_ceos</td>
+<td>cEOS-lab 4.36.3M</td>
+<td>2026-11-04</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>arista_ceos</td>
+<td>cEOS-lab 4.36.3M</td>
+<td>2026-11-04</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-04</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l90">L90 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L90-oxidized-arista_eos.md">L90-oxidized-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l94">L94 (open)</a></td>
+<td>arista_eos</td>
+<td>cEOS-lab 4.36.3M</td>
+<td>2026-11-12</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l96">L96 (closed)</a></td>
+<td>arista_ceos</td>
+<td>cEOS-lab 4.36.3M</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_ceos.md">L96-arista_ceos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l96">L96 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l97">L97 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md">L103-both-silent-arista_eos.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>arista_eos</td>
+<td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>
