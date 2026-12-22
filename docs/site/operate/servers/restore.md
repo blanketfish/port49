@@ -106,14 +106,48 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
     === "systemd"
 
-        Run this on each etcd member, with its own flags:
+        Do this on each etcd server. The example is for `etcd-1`: on the others use `etcd-2` and `etcd-3`, and that member's own names. The shipped unit
+        reads `/etc/etcd/etcd-1.yaml` and ignores any other flag, so the settings go in that file. `etcdutl` comes in the same download as `etcd` and
+        `etcdctl` ([step 2 of the install](../../install/systemd.md#2-set-up-etcd)).
 
-        `etcdutl snapshot restore <snapshot> --data-dir <new dir> --bump-revision 1000000000 --mark-compacted`
+        1. Stop the member. Stop all three before you restore any:
 
-        Start the members serving clients on **loopback only**, for example
-        `--listen-client-urls https://127.0.0.1:2379 --advertise-client-urls https://127.0.0.1:2379`. Leave the
-        TLS flags unchanged, and the peer URLs as they were, so quorum forms. No port49d or broker can reach the restored
-        store yet.
+            ```sh title="On an etcd server"
+            sudo systemctl stop etcd@etcd-1
+            ```
+        2. Restore the snapshot into a new folder. Run it as root, because the snapshot is root's and mode 0600, then give the folder to `etcd`.
+           Take `--initial-cluster` and the two other `initial-` values from `/etc/etcd/etcd-1.yaml`, with this member's own `--name` and peer URL:
+
+            ```sh title="On an etcd server"
+            sudo etcdutl snapshot restore /var/backups/port49/etcd-<date>.db \
+              --name etcd-1 \
+              --initial-cluster etcd-1=https://etcd-1.example.com:2380,etcd-2=https://etcd-2.example.com:2380,etcd-3=https://etcd-3.example.com:2380 \
+              --initial-advertise-peer-urls https://etcd-1.example.com:2380 \
+              --initial-cluster-token port49 \
+              --data-dir /var/lib/etcd/etcd-1.restored \
+              --bump-revision 1000000000 --mark-compacted
+            sudo chown -R etcd:etcd /var/lib/etcd/etcd-1.restored
+            ```
+        3. In `/etc/etcd/etcd-1.yaml`, write down the values of `data-dir`, `listen-client-urls` and `advertise-client-urls`, then set them to the
+           new folder and to loopback only, which keeps every port49d and broker away from the restored store. Leave the TLS settings and the
+           peer URLs as they are, so the members find each other:
+
+            ```yaml title="/etc/etcd/etcd-1.yaml"
+            data-dir: /var/lib/etcd/etcd-1.restored
+            listen-client-urls: https://127.0.0.1:2379
+            advertise-client-urls: https://127.0.0.1:2379
+            ```
+        4. Start the member, and then do steps 1 to 4 on the other two:
+
+            ```sh title="On an etcd server"
+            sudo systemctl start etcd@etcd-1
+            ```
+
+        The member's certificate must carry `IP:127.0.0.1`, or `etcdctl` in step 3 refuses it. The example in [Before you start](../../install/index.md#the-certificates) adds it. If
+        yours doesn't, issue the member certificates again with it, replace them on each server, and restart the members one at a time before you need a restore.
+
+        We tested these commands on three etcd 3.6.15 members, run as one ordinary user on loopback ports, with the same settings as the shipped files. We
+        haven't tested them under systemd, as root with the `chown`, or with the client URLs switched from the names to loopback.
 
     === "Containers"
 
@@ -177,15 +211,21 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
     === "systemd"
 
-        On the loopback address, with the `--cacert`, `--cert` and `--key` of etcd's root identity added:
+        On one etcd server, with the `ETCDCTL_CACERT`, `ETCDCTL_CERT` and `ETCDCTL_KEY` of etcd's root identity from step 2 of the install set. Point
+        `ETCDCTL_ENDPOINTS` at loopback for these three commands only. A `--endpoints` flag beside the variable makes etcdctl stop with an error:
 
         ```sh title="On an etcd server"
-        etcdctl --endpoints https://127.0.0.1:2379 del --prefix /port49/v1/t/
-        etcdctl --endpoints https://127.0.0.1:2379 del /port49/v1/meta/judged
-        etcdctl --endpoints https://127.0.0.1:2379 del /port49/v1/meta/judged_bundle
+        ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl del --prefix /port49/v1/t/
+        ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl del /port49/v1/meta/judged
+        ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl del /port49/v1/meta/judged_bundle
         ```
 
-        **Check:** all three returned. Only then restart the members on their usual client URLs.
+        **Check:** each command printed a number (`0` if the key was already gone), and none an error. Also check that the revision is above 1,000,000,000: `ETCDCTL_ENDPOINTS=https://127.0.0.1:2379 etcdctl endpoint status -w table`. Only then
+        put the three values you wrote down in step 2 back into each member's file and restart the members, one at a time:
+
+        ```sh title="On an etcd server"
+        sudo systemctl restart etcd@etcd-1
+        ```
 
     === "Containers"
 

@@ -45,7 +45,14 @@ id port49d && id port49-broker && id port49-inventory
 ## 2. Set up etcd
 
 etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 needs its
-own etcd cluster of three members, with the binary at `/usr/local/bin/etcd`. [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd) names the oldest version port49 accepts. The example files here are for etcd 3.6.15 or later, so download that from [etcd's releases](https://github.com/etcd-io/etcd/releases). The archive also holds `etcdctl`, which step 5 needs. Do all of this on each etcd server.
+own etcd cluster of three members, with the binary at `/usr/local/bin/etcd`. [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd) names the oldest version port49 accepts. The example files here are for etcd 3.6.15 or later, so download that from [etcd's releases](https://github.com/etcd-io/etcd/releases). Do all of this on each etcd server.
+
+Unpack the archive and install the three programs in it. `etcd` is the server, `etcdctl` is what step 5 and the snapshot timer run, and `etcdutl` is what a [restore](https://blanketfish.github.io/port49/latest/operate/servers/restore/) runs:
+
+```sh title="On an etcd server"
+tar -xzf etcd-v3.6.15-linux-amd64.tar.gz
+sudo install -m 0755 etcd-v3.6.15-linux-amd64/etcd etcd-v3.6.15-linux-amd64/etcdctl etcd-v3.6.15-linux-amd64/etcdutl /usr/local/bin/
+```
 
 !!! info "etcd's disk"
     etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
