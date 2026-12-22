@@ -71,7 +71,7 @@ Without a permission NetBox and Nautobot mostly answer with an empty value and n
 against a second count at every sync. If the token can't see something that the source's `map`, `filter` or `addresses`
 uses, the sync fails. The log names the field, some of the devices and the permission to add:
 
-```text
+```text title="You should see"
 the token can't see the platform of 412 devices (leaf-01, leaf-02, leaf-03 and 409 more). If port49 went on, it could not
 serve these devices, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed.
 In NetBox, give the token's user view permission on dcim.platform.
@@ -88,7 +88,7 @@ In NetBox, give the token's user view permission on dcim.platform.
 If someone adds a switch whose platform the token can't see, for example because its permission is limited to some
 platforms, port49 leaves that device out and goes on with the rest:
 
-```text
+```text title="You should see"
 source netbox: 1 device is left out, because the token can't see its platform: sw-junos-1. Its logins through port49 fail. The token's user may not see every platform: in NetBox, widen the permission on dcim.platform so that it covers this one. The other devices go on as usual
 ```
 

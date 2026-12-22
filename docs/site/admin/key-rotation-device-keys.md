@@ -20,7 +20,7 @@ A device's key is a named **key set** in the policy's `keys:` block. A set has t
 Key groups, the inventory pin and the device's own record decide which set a device is admitted under. Every key and field
 is in the [policy reference](../reference/config/policy.md).
 
-```yaml
+```yaml title="policy.yaml"
 keys:
   core:
     current: {version: 2, secret_ref: "file:/etc/port49/keys/core-v2"}
@@ -53,14 +53,14 @@ never an edit.
 
     === "systemd"
 
-        ```sh
+        ```sh title="On the port49d server"
         sudo port49d key device core-v2   # a new name for every version
         ```
 
         It writes `/etc/port49/keys/core-v2`, `root:port49d` 0440. If you run several port49d hosts, copy the file to each
         of them before step 2, over a private channel, and install it with the same owner and mode:
 
-        ```sh
+        ```sh title="On the port49d server"
         sudo install -o root -g port49d -m 0440 core-v2 /etc/port49/keys/core-v2 && shred -u core-v2
         ```
 
@@ -71,7 +71,7 @@ never an edit.
 
         From the repository root, with the project name `port49` (`docker compose -p` changes the volume prefix):
 
-        ```sh
+        ```sh title="On the port49d server, in the Compose folder"
         docker run --rm -v port49_port49d-keys:/k --entrypoint port49d port49-setup:dev \
           key device tacacs_v2 --dir /k --device-owner 0 --device-group 65532
         ```
@@ -81,7 +81,7 @@ never an edit.
 
         Then save a copy with your other secrets. From `deploy/compose/`, with the stack running:
 
-        ```sh
+        ```sh title="On the port49d server, in the Compose folder"
         (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
         ```
 
@@ -96,7 +96,7 @@ never an edit.
         Put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old keys too.
         Then make the new key there:
 
-        ```sh
+        ```sh title="Where you run kubectl and helm"
         port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
         ```
 

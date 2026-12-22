@@ -55,13 +55,13 @@ Exit codes, and how to read exit 1 and 3: [Client commands](../reference/client-
 
 ### Name a certificate by file
 
-```sh
+```sh title="On your workstation"
 port49 revoke --cert alice.pem
 ```
 
 It reads the issuer and serial out of the file and prints them before anything is sent:
 
-```text
+```text title="You should see"
 port49 revoke: alice.pem: subject "CN=alice,O=Example", issuer "CN=Example Issuing CA,O=Example", serial 0x2a
 ```
 
@@ -94,7 +94,7 @@ If the laptop is yours, ask another admin to do this.
 2. Close the device sessions the report names, with the device's own tools. Why TACACS+ cannot do it is on
    [Revocation](../concepts/revocation.md); [Junos](devices/juniper-junos.md) says what it does on its own:
 
-    ```text
+    ```text title="You should see"
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
     ```
 
@@ -103,7 +103,7 @@ If the laptop is yours, ask another admin to do this.
 
 ## Lifting
 
-```sh
+```sh title="On your workstation"
 port49 revoke --lift --principal user:alice@example.com
 port49 revoke --lift --cert alice.pem
 ```
@@ -147,7 +147,7 @@ broker is running, lift it again with `port49 revoke --lift`.
 
 === "systemd"
 
-    ```sh
+    ```sh title="On the broker server"
     sudo systemctl stop port49-broker         # on every broker host
     sudo -u port49-broker port49-broker revoke --offline --principal user:bob@example.com
     sudo systemctl start port49-broker
@@ -159,7 +159,7 @@ broker is running, lift it again with `port49 revoke --lift`.
 
 === "Containers"
 
-    ```sh
+    ```sh title="On the broker server, in the Compose folder"
     docker compose stop port49-broker
     docker compose run --rm --no-deps port49-broker revoke --offline --principal user:bob@example.com
     docker compose run --rm --no-deps port49-broker revoke --offline --list
@@ -174,7 +174,7 @@ broker is running, lift it again with `port49 revoke --lift`.
 
     When no broker is reachable:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     scripts/revoke-offline.sh <ns> <release> -- --principal <name> [--lift|--list]
     ```
 

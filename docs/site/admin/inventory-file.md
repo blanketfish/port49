@@ -12,7 +12,7 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
 
 1. Write the file. Each device needs a name, a platform and at least one address:
 
-    ```yaml
+    ```yaml title="inventory.yaml"
     devices:
       - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1], attributes: {site: east}}
       - {name: edge1, platform: cisco_iosxe, addresses: [192.0.2.21], attributes: {site: west}}

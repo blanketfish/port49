@@ -16,7 +16,7 @@ you want as the site.
 1. In `port49-inventory.yaml`, add a `map` to the source, beside `url`. A `map` replaces the built-in one, so name
    `platform`, `site` and `role` too:
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
         map:
           platform: platform.network_driver
           site: location_type.Site
@@ -39,7 +39,7 @@ Nautobot shows it, with the same upper and lower case.
 
 A policy scope can then name the real site:
 
-```yaml
+```yaml title="policy.yaml"
 scopes:
   - name: dc1_switches
     match: {site: dc1}
@@ -66,7 +66,7 @@ holds, and devices can get another shared key, so their logins fail. Do this ins
    `main_site: [dc1, dc2]`. **Leave `key_groups:` as they are.** They go on matching `site`, and the devices keep their keys.
 4. Check the copy with both commands before you use it:
 
-    ```sh
+    ```sh title="In your policy repository"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
     port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml inventory.yaml inventory.yaml
     ```
@@ -83,7 +83,7 @@ If you change `site` directly anyway and more than 3 devices would get another k
 A NetBox device is in a region and a site group through its site, and both are trees. Name the value you want in `map`,
 beside `platform`, and restart port49-inventory:
 
-```yaml
+```yaml title="/etc/port49-inventory/port49-inventory.yaml"
     map:
       platform: platform.slug
       site: site.slug

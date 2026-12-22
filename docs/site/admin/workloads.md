@@ -53,7 +53,7 @@ can use a directory group instead. Adding a host to `cn=ci-runners` then grants 
 That is the `machine_group:` subject. It matches workloads only, takes no `username:` (the name comes from the entry) and
 never sits beside `group:` or `identity:` in one subject.
 
-```yaml
+```yaml title="policy.yaml"
 subjects:
   - name: ci_runners
     machine_group: "cn=ci-runners,ou=groups,dc=example,dc=com"
@@ -71,7 +71,7 @@ subjects:
 The broker finds a workload's entry through a `directory:` block on the machine verifier. It is off until you write it,
 and all four keys are required:
 
-```yaml
+```yaml title="/etc/port49/port49-broker.yaml"
 broker:
   identity:
     machines:
@@ -111,7 +111,7 @@ Keep pre-warm on: it lets a mapped workload [mint](../concepts/index.md#glossary
 port49 ties a workload to the directory entry it first saw. If a host is rebuilt with a new directory entry, release the
 tie from your workstation, through your agent:
 
-```sh
+```sh title="On your workstation"
 port49 directory forget spiffe://example.com/host/backup-01
 ```
 

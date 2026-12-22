@@ -21,7 +21,7 @@ sessions. [Identities](../../concepts/identities.md) explains how that certifica
    `humans:` and its `per_login_mfa:` lines, which hold the CA that signs client certificates and the roots admin
    calls need:
 
-    ```yaml
+    ```yaml title="/etc/port49/port49-broker.yaml"
     broker:
       identity:
         humans:
@@ -44,7 +44,7 @@ sessions. [Identities](../../concepts/identities.md) explains how that certifica
 
 4. Restart the broker, then sign in from a test account. On a workstation, run:
 
-    ```sh
+    ```sh title="On your workstation"
     port49 login --oidc
     ```
 
@@ -77,7 +77,7 @@ The broker keeps the provider's signing keys in `broker.state_dir` (`oidc-<hash>
 
 The broker says each state once. On etcd, for example:
 
-```text
+```text title="You should see"
 identity: <issuer>: no key refreshed within broker.identity.jwks_max_age (<jwks_max_age>; the last at <time>); every token from it is refused identity_provider_unavailable until a fetch succeeds; certificate logins and live device sessions are unaffected; to accept the held keys meanwhile, raise broker.identity.jwks_max_age (up to 720h) and restart <process> after checking that the store is reachable, because a start waits for it
 ```
 

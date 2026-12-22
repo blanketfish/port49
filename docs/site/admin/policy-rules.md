@@ -43,7 +43,7 @@ A misspelled value selects nothing. In a scope that gives access you notice, bec
 delivers a deny or asks for a second factor, nobody notices: the command is allowed, or people log in without the second
 factor. So `port49 policy test` compares each scope with the inventory:
 
-```text
+```text title="You should see"
 report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no device in this inventory has it. The scope delivers a deny, which doesn't apply there. Check the spelling. Values that devices have: amsterdam, dublin.
 ```
 
@@ -79,7 +79,7 @@ A grant on an `on_missing: include` scope is refused at load, whatever its roles
 a device, even when its roles only deny. On an include scope, a device the inventory can't describe would get a session from
 the grant alone. The error reads:
 
-```text
+```text title="You should see"
 grants[1] (subject netops, scope eos_unpatched): scope "eos_unpatched" is on_missing: include and a grant lets
 a login reach a device even when its roles only deny, so a device the inventory cannot describe would get a
 session from this grant; put the grant on a separate scope with the same match and on_missing: exclude, and
@@ -88,7 +88,7 @@ put a mitigation's deny in the include scope's attached_roles (spec §5.5)
 
 The fix is two scopes with the same match. The deny goes on the include scope and the grant on the exclude one:
 
-```yaml
+```yaml title="policy.yaml"
 scopes:
   - name: eos_unpatched
     match: {platform: arista_eos, os_version: {lt: "4.31.2F"}}
@@ -124,7 +124,7 @@ It defaults to true for a scope that delivers a deny, so the log says when a dev
 
 `security_log: false` on a deny-bearing scope is allowed, because the file chose it, and `port49 policy test` reports it:
 
-```text
+```text title="You should see"
 report: deny_scope_unlogged: scope "eos_unpatched" delivers a deny and says security_log: false: an edit of
 os_version or platform that lifts the deny leaves no record (spec §5.5)
 ```

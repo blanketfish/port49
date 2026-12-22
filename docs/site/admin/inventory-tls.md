@@ -15,7 +15,7 @@ a time. At the end each device you chose uses TLS and the rest keep their shared
    tested a selection field.
 2. Name it in the source in `port49-inventory.yaml`, and restart `port49-inventory`:
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
         transport_field: custom_fields.tacacs_transport
     ```
 

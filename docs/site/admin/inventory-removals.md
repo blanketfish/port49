@@ -43,13 +43,13 @@ port49d's limit is then the only thing between a partial NetBox page and most of
 `port49 inventory diff` runs the same check offline, on a workstation or in CI. For a ten-device `old.yaml` and a `new.yaml`
 without the last two devices:
 
-```sh
+```sh title="In your policy repository"
 port49 inventory diff --policy policy.yaml old.yaml new.yaml
 ```
 
 Look for the final `refused:` line and a nonzero exit:
 
-```text
+```text title="You should see"
 bundle sha256:<digest> → sha256:<digest>: +0 device(s), -2, 0 changed
   device removed edge1 (cisco_iosxe)
   device removed edge2 (cisco_iosxe)
@@ -67,7 +67,7 @@ A device can lose every grant without leaving the inventory. Its platform or an 
 in NetBox or Nautobot, and no scope that a grant uses selects it any more. Nothing is wrong with the device, but nobody can
 log in to it through port49. port49 says so, once for the change:
 
-```text
+```text title="You should see"
 ! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
 ```
 
@@ -77,7 +77,7 @@ The line is in `port49 inventory diff`, in the log of port49-inventory and of po
 A few devices are published. Many are refused, as a removal is: such a device counts toward `max_removed_percent`, on the
 service and in port49d, each device under one reason only. The refusal names them:
 
-```text
+```text title="You should see"
 the new inventory removes 12 of 400 devices and refuses 0 more, and nobody could log in to 40 more (13%), more than inventory.max_removed_percent (10%); nobody could log in to: mx01, mx02, mx03, mx04, mx05 and 35 more, because no scope with a grant selects them now; ...
 ```
 

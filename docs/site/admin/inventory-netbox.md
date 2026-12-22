@@ -15,7 +15,7 @@ fleets need no custom field. If you aren't sure, see [which settings need one](i
    ([which permissions](#token-permissions)).
 2. In `port49-inventory.yaml`, add the source:
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
     sync:
       - name: netbox
         type: netbox              # or nautobot
@@ -26,7 +26,7 @@ fleets need no custom field. If you aren't sure, see [which settings need one](i
 
 3. Check the file, then restart the service:
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo -u port49-inventory port49-inventory check-config
     ```
 

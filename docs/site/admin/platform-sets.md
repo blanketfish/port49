@@ -64,7 +64,7 @@ Sets 1.1.0 to 1.3.0 change only `juniper_junos`. Set 1.4.0 changes what `port49 
 2. Work on a copy of the policy, because port49 loads a change to the live file within seconds. On a workstation that has
    the copy and the inventory, run:
 
-    ```sh
+    ```sh title="In your policy repository"
     port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
     ```
 
@@ -88,7 +88,7 @@ devices. It changes what `check-config` reports, and no reply.
 
 For a policy pinned to `1.1.0` with one Junos device, moved to `1.3.0` to keep the example short:
 
-```text
+```text title="You should see"
 platform_set 1.1.0 -> 1.3.0
   platforms.juniper_junos.rpc_entry_denies
     null -> ["junoscript **","op **"]

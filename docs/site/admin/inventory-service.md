@@ -15,7 +15,7 @@ port49d polls the service (`inventory.service.poll_interval`, 30 seconds by defa
 The service re-reads its configuration only at a restart. A SIGHUP starts a sync. After an edit and before the restart,
 check the file:
 
-```sh
+```sh title="On the inventory sync server"
 sudo -u port49-inventory port49-inventory check-config
 ```
 
@@ -49,7 +49,7 @@ Size `interval` to how long a change may wait. If a webhook is lost, a newly rac
 
 **On the service's host,** run it as root:
 
-```sh
+```sh title="On the inventory sync server"
 sudo port49-inventory sync
 ```
 
@@ -63,7 +63,7 @@ The service's user can run it too, and nobody else. The log names the caller as 
 **From another computer,** use `port49 inventory sync --service URL --ca FILE --cert FILE --key FILE`. First set two
 keys in `port49-inventory.yaml` and restart the service:
 
-```yaml
+```yaml title="/etc/port49-inventory/port49-inventory.yaml"
 syncer_ca_file: /etc/port49-inventory/people-ca.pem
 syncers: ["user:alice@example.com"]
 ```

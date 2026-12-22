@@ -14,7 +14,7 @@ port49 finds a device by its address and needs its platform. A device without a 
 safely, is left out. A device without an address is kept, but no login on it can work. The service's log has one line for
 each reason. It appears once after each restart, and again when the devices change:
 
-```text
+```text title="You should see"
 source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 ```
 
@@ -36,7 +36,7 @@ port49 tells devices apart by name and address, and who may log in depends on th
 publishes nothing, and every device stays as it was. NetBox allows both: the same name in two sites, and the same address in
 two VRFs. The log names them in one line:
 
-```text
+```text title="You should see"
 source netbox: 2 device names are there more than once, so port49 can't tell the devices apart: pdu-1 (ID 12, site dc1; ID 57, site dc2, no address), sw-1 (ID 8, site dc1; ID 31, site dc2). Give each device its own name. ...
 ```
 

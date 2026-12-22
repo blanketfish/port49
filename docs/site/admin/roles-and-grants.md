@@ -16,7 +16,7 @@ Every key is in the [policy reference](../reference/config/policy.md). [Policy](
 
 ## Roles
 
-```yaml
+```yaml title="policy.yaml"
 roles:
   - name: read_only
     privilege: readonly
@@ -42,7 +42,7 @@ least across the roles that compose on that device. A role that says nothing tak
 (12 hours unless you set it in [port49d.yaml](../reference/config/port49d.md)), and if every role says `never`, so does
 the session. `port49 explain` prints one of these lines:
 
-```text
+```text title="You should see"
 max_session_age 8h0m0s (the least of its roles')
 max_session_age the lesser of 8h0m0s and session.max_session_age_default
 max_session_age session.max_session_age_default (no role names a finite one)
@@ -64,7 +64,7 @@ A subject is exactly one of three things:
 | `machine_group:` | a group of workloads, by name or DN | a workload verifier whose `directory` maps the workload to an entry |
 | `identity:` | literal principals: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>`, or `app:<client_id>` | nothing |
 
-```yaml
+```yaml title="policy.yaml"
 subjects:
   - name: netops
     group: "cn=netops,ou=groups,dc=example,dc=com"
@@ -104,7 +104,7 @@ mapping supplies one. An offline `port49 policy test` reports `workload_no_usern
 A [principal](../concepts/index.md#glossary) may always [mint](../concepts/index.md#glossary) for itself, end its own sessions
 (`port49 revoke --mine`) and explain its own decisions. Acting on other people is a right the subject declares:
 
-```yaml
+```yaml title="policy.yaml"
 subjects:
   - name: netops_oncall
     group: "cn=netops-oncall,ou=groups,dc=example,dc=com"
@@ -128,7 +128,7 @@ CI treats an `api:` list as a grant of authority over other people's sessions. `
 `report: api_rights` line per subject, and `port49 policy diff` fails on a subject that gains a right until a session
 test asserts the whole list ([Tests](policy-tests.md#session-tests)):
 
-```yaml
+```yaml title="policy.yaml"
 tests:
   - {subject: netops_oncall, device: leaf1, api: [revoke_others, explain_others]}
 ```
@@ -137,7 +137,7 @@ A lost right passes. A principal moved to a subject with more rights needs the a
 
 ## Grants
 
-```yaml
+```yaml title="policy.yaml"
 grants:
   - {subject: netops, scope: dc_fabric, roles: [read_only]}
   - {subject: netops_oncall, scope: dc_fabric, roles: [bgp_operator], max_privilege: admin, expires: "2026-12-01"}
@@ -162,7 +162,7 @@ highest of the roles, the `max_privilege` ceiling is the highest across the gran
 A policy may ask for a second factor at each login to the devices it marks. This is a proof at the device login, not the
 daily sign-in. Write `per_login_mfa:` on `defaults:`, a role or a scope:
 
-```yaml
+```yaml title="policy.yaml"
 defaults:
   per_login_mfa: {accept: [hardware_key_touch, idp_mfa], reuse_for: 15m}
 scopes:
@@ -206,7 +206,7 @@ How the levels combine and what a refusal looks like:
 new or changed against the old file. Widening the scope above to `accept: [hardware_key_touch, idp_mfa]` prints this and
 exits 1:
 
-```text
+```text title="You should see"
 per_login_mfa_weakened: netops on core1: accept [hardware_key_touch] reuse_for 5m (defaults ∩ scope core) -> accept [hardware_key_touch, idp_mfa] reuse_for 5m (defaults ∩ scope core); no session test asserts it: add {subject: netops, device: core1, per_login_mfa: {accept: [hardware_key_touch, idp_mfa], reuse_for: 5m}}
 ```
 

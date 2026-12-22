@@ -50,7 +50,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
    one is left, and names the first it finds.
 2. **See what changes for whom.** On the workstation:
 
-    ```sh
+    ```sh title="In your policy repository"
     port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml
     ```
 
@@ -60,7 +60,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
     Then look at the size of the replies, which the diff doesn't show:
 
-    ```sh
+    ```sh title="In your policy repository"
     port49 policy test --policy copy.yaml --inventory inventory.yaml
     ```
 
@@ -69,7 +69,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
 3. **Print the classes.** On the workstation, with your `port49d.yaml`:
 
-    ```sh
+    ```sh title="On your workstation"
     port49 platform export --classes --config port49d.yaml --policy copy.yaml --inventory inventory.yaml juniper_junos
     ```
 

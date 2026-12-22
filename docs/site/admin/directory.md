@@ -17,7 +17,7 @@ A [principal](../concepts/index.md#glossary) is the name port49 gives a person a
 1. Describe the directory in the broker config. `deploy/compose/config/port49-broker.yaml`
    has a commented `broker.directory:` block to start from. A minimal Active Directory block with a Kerberos bind looks like this:
 
-    ```yaml
+    ```yaml title="/etc/port49/port49-broker.yaml"
     broker:
       directory:
         servers:
@@ -42,7 +42,7 @@ A [principal](../concepts/index.md#glossary) is the name port49 gives a person a
         Put the keytab at `/etc/port49/directory/svc-port49.keytab` (0600, owned by `port49-broker`) with the `krb5.conf`
         beside it. Set the site with `sudo systemctl edit port49-broker`:
 
-        ```ini
+        ```ini title="/etc/systemd/system/port49-broker.service.d/override.conf"
         [Service]
         Environment=PORT49_SITE=hq
         ```
@@ -138,7 +138,7 @@ members ahead of a person's first login. `broker.refresh_interval` (5m by defaul
 The directory finds a person's entry from the certificate through `altSecurityIdentities`, so each entry holds the string
 for its certificate. port49 computes the same string Windows does:
 
-```text
+```text title="altSecurityIdentities value"
 X509:<I>DC=com,DC=corp,CN="corp, ""east"" CA"<SR>11AC0000000012
 ```
 

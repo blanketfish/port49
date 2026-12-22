@@ -16,7 +16,7 @@ Every key is in the [policy reference](../reference/config/policy.md).
 
 This policy lets the `netops` group read every leaf and spine in two data centers, and nothing else:
 
-```yaml
+```yaml title="policy.yaml"
 platform_set: 1.4.0
 
 keys:
@@ -104,7 +104,7 @@ widening is intended. [Policy tests](policy-tests.md) has the keys and a worked 
 
 Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:
 
-```sh
+```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1
 ```

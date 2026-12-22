@@ -17,7 +17,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
    turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
    enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
 
-    ```yaml
+    ```yaml title="/etc/port49/port49-broker.yaml"
     broker:
       identity:
         humans:
@@ -33,13 +33,13 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
     === "systemd"
 
-        ```sh
+        ```sh title="On the broker server"
         sudo -u port49-broker port49-broker init-enrollments
         ```
 
     === "Containers"
 
-        ```sh
+        ```sh title="On the broker server, in the Compose folder"
         docker compose run --rm port49-broker init-enrollments
         ```
 
@@ -47,7 +47,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
         Apply `examples/init-enrollments-job.yaml` once per new deployment, after adapting its names to your values:
 
-        ```sh
+        ```sh title="Where you run kubectl and helm"
         kubectl -n <ns> apply -f examples/init-enrollments-job.yaml
         kubectl -n <ns> wait --for=condition=complete job/port49-init-enrollments --timeout=300s
         ```
@@ -59,7 +59,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 4. Open an enrollment window ([below](#enrolling-the-authenticator)), then sign in from a test account. On a
    workstation, run:
 
-    ```sh
+    ```sh title="On your workstation"
     port49 login --directory
     ```
 

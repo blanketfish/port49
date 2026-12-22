@@ -15,7 +15,7 @@ Run them on a workstation or in CI.
 
 ## port49 policy test
 
-```sh
+```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml [--config port49d.yaml]
 ```
 
@@ -23,7 +23,7 @@ It loads the policy against the inventory as port49d does, so every load error i
 set, the key check, the reports, the shadowed-deny report, one line per test and a summary. For the policy on
 [Policy](policy.md), against an inventory whose `leaf1` is an `arista_eos` device with `site: dc1` and `role: leaf`:
 
-```text
+```text title="You should see"
 platform_set: 1.4.0
 keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); pass --config to check port49d.yaml's
 report: group_subject: subject "netops" is a group: subject: it mints only with broker.directory configured, through which the broker matches a person to the group; explain and policy tests evaluate it by name
@@ -48,7 +48,7 @@ review questions and not failures. Here two of them say that no device is in `dc
 
 ## port49 policy diff
 
-```sh
+```sh title="In your policy repository"
 port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml
 ```
 
@@ -79,7 +79,7 @@ change that gains API rights.
 Some widenings have no command to flip: a deny rewritten wider, such as `/^(wri|rel)/ **` as `/^wri/ **`, or an adapter
 edit. The author acknowledges these in a top-level block that review reads beside the change:
 
-```yaml
+```yaml title="policy.yaml"
 acknowledge:
   - {role: guard, rule: "/^(wri|rel)/ **", reason: "rewritten as /^wri/: rel* commands are allowed on purpose"}
   - {platform: juniper_junos, field: rpc_entry_denies, sha256: <sha256>, reason: "moved to set 1.2.0"}
@@ -95,7 +95,7 @@ an ordinary expansion: a test clears those.
 An edit of `key_groups:` can give many devices another key at once. Their logins fail until you change the devices, so `policy diff`
 fails and prints the entry to add if you planned it:
 
-```yaml
+```yaml title="policy.yaml"
 acknowledge:
   - {key_from: room, key_to: core, devices: 412, reason: "room moves to the new key"}
 ```
@@ -117,7 +117,7 @@ right after a leak. Otherwise list the old version under `accept` first.
 
 ### The ceiling line
 
-```text
+```text title="You should see"
 session ceiling: netops on 1 devices: 8h0m0s or the default, whichever is less -> 24h0m0s (may lengthen: depends on session.max_session_age_default)
 ```
 
@@ -130,7 +130,7 @@ not a wider permission, and it reaches live sessions only when they refresh. A r
 A subject that had no grant on a device and now has one gets one line. A new role on a device the subject already reaches
 gets a `widens:` line per command form. Both exit 0 and demand no test:
 
-```text
+```text title="You should see"
 access: netops gains every grant on leaf1, leaf2
 widens: netops on leaf1: "ping length" was no_rule_matched, now permitted by "ping *" (extra)
 ```
@@ -153,7 +153,7 @@ Run `port49 policy test` on every change and `port49 policy diff` on every pull 
 branch it merges into. Both exit 1 on a failure and 2 on a usage error, so a nonzero exit fails the job. Neither reads a
 secret or asks a broker, so the job needs no credentials. This is a GitHub Actions job; any CI that runs a shell works:
 
-```yaml
+```yaml title=".github/workflows/policy.yml"
 name: policy
 on: pull_request
 jobs:
@@ -187,7 +187,7 @@ The install step pins a release and checks it against `SHA256SUMS`. Raise `PORT4
 
 ## port49 policy replay
 
-```sh
+```sh title="In your policy repository"
 port49 policy replay [--line N] [--policy FILE --inventory FILE] decisions.jsonl
 ```
 
@@ -203,12 +203,12 @@ if any diverged or could not be verified. A record denied before policy ran is c
 `explain` answers one hypothetical question: what would port49 decide for this subject, on this device, for this
 command?
 
-```sh
+```sh title="In your policy repository"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1 \
   --command "configure terminal"
 ```
 
-```text
+```text title="You should see"
 deny no_rule_matched
   subject     netops
   device      leaf1 (arista_eos)

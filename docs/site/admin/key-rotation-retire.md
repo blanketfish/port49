@@ -33,7 +33,7 @@ Run this wherever you have the policy, the inventory and the logs. Pass every po
 the rotation began. A log left out can hide a device that is still on the old version. The command stops at a compressed
 file, so unpack those first.
 
-```sh
+```sh title="In your policy repository"
 port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
 ```
 
@@ -87,6 +87,6 @@ either, because a login can't work there. A note on stderr counts them. So an em
 Run this on the port49d host. It takes a capture of the device's first packet, tries every version port49d holds (retired
 ones too) and says which one validates. It prints no byte of the packet or of a key:
 
-```sh
+```sh title="On the port49d server"
 port49d keys-diagnose --device NAME --capture FILE
 ```

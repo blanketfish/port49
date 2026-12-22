@@ -49,7 +49,7 @@ The command is evaluated on the words the device sends for it. Where a platform 
 Without `reason:` a test checks only the verdict, so an `expect: deny` test passes whatever caused the deny, even a lost
 grant or a quarantine. With `reason:` it also pins why. This one passes only while a deny rule refuses the command:
 
-```yaml
+```yaml title="policy.yaml"
 tests:
   - {subject: netops, device: leaf1, command: "show running-config", expect: deny, reason: no_permit_dominates_deny}
 ```
@@ -94,7 +94,7 @@ Once a test clears a label, the diff still prints the change, in lowercase and m
 
 The `read_only` role from [the policy](policy.md#the-pieces) gains a deny, and a test pins it:
 
-```yaml
+```yaml title="policy.yaml"
 roles:
   - name: read_only
     privilege: readonly
@@ -111,7 +111,7 @@ tests:
 A pull request now deletes the `deny:` line, which lets `netops` read the running configuration. The test that pinned
 the deny fails first. `port49 policy test` on the new file prints:
 
-```text
+```text title="You should see"
 FAIL netops on leaf1: "show running-config" -> permit permit_dominates, want deny no_permit_dominates_deny
 3 tests, 1 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
@@ -119,7 +119,7 @@ FAIL netops on leaf1: "show running-config" -> permit permit_dominates, want den
 and exits 1. `port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml` shows the
 widening, one line per command form the deny used to cover, and exits 1:
 
-```text
+```text title="You should see"
 EXPANDS: netops on leaf1: "show running-config" was denied by "show running-config **" (read_only), now permitted by "show **" (read_only)
 EXPANDS: netops on leaf1: "show running-config <any other argument>" was denied by "show running-config **" (read_only), now permitted by "show **" (read_only)
 EXPANDS: netops on leaf1: "show running-config <any other argument> <any other argument>" was denied by "show running-config **" (read_only), now permitted by "show **" (read_only)
@@ -128,7 +128,7 @@ EXPANDS: netops on leaf1: "show running-config <any other argument> <any other a
 
 If the change is intended, say so with a test. Turn the old test around:
 
-```yaml
+```yaml title="policy.yaml"
   - {subject: netops, device: leaf1, command: "show running-config", expect: permit}
 ```
 
@@ -140,7 +140,7 @@ sees one changed test line beside the removed deny, so the widening is written d
 A privilege raise works the same way, with a session test. If the same pull request had changed `read_only`'s
 `privilege: readonly` to `privilege: operator`, the diff would print the test it needs:
 
-```text
+```text title="You should see"
 RAISES: netops on leaf1: level readonly -> operator, max_privilege none -> none, priv_lvl 1 -> 15, enable none -> none, reply ["priv-lvl=1", "roles=network-operator"] -> ["priv-lvl=15", "roles=network-operator"]; no session test asserts it: add {subject: netops, device: leaf1, priv_lvl: 15, level: operator}
 ```
 

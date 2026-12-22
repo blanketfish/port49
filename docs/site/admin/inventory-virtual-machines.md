@@ -15,7 +15,7 @@ to do with.
 2. Filter the list of virtual machines there by the same tag. It must show only the machines you log in to through port49.
 3. In the source in `port49-inventory.yaml`, add:
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
         virtual_machines:
           filter:
             tags: [port49]

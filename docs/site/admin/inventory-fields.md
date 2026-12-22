@@ -44,7 +44,7 @@ Custom fields decide access here, so limit who can edit them
 1. In the source in `port49-inventory.yaml`, add the tenant to `map`, beside `url`. A `map` replaces the built-in one, so
    name the others too:
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
         map:
           platform: platform.slug   # Nautobot: platform.network_driver
           site: site.slug           # Nautobot: location.name
@@ -55,7 +55,7 @@ Custom fields decide access here, so limit who can edit them
 2. Restart port49-inventory.
 3. Match it in a policy scope:
 
-    ```yaml
+    ```yaml title="policy.yaml"
     scopes:
       - name: blue_devices
         match: {tenant: blue}
@@ -70,7 +70,7 @@ A device without a tenant is not in this scope. The token must be allowed to vie
 1. In NetBox or Nautobot, make a custom field on devices. It can be text, a number or true/false.
 2. Add its key to the source's `map`. The `map` must have `platform`, and `site` and `role` too if your policy uses them:
 
-    ```yaml
+    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
         map:
           platform: platform.slug   # Nautobot: platform.network_driver
           site: site.slug           # Nautobot: location.name
@@ -85,7 +85,7 @@ Rules for the field:
 - Use the field's key, not its label. NetBox calls the key "Name", and Nautobot calls it "Key". If no device has a field with
   that key, the log says so once, and the attribute is never set:
 
-    ```text
+    ```text title="You should see"
     no device has a custom field pcl, so the attribute pci is never set there. Compare map.pci in port49-inventory.yaml with the
     field's Key in Nautobot, which is not its label, and check that the field is for devices
     ```
@@ -101,7 +101,7 @@ Rules for the field:
 If your names differ from port49's, translate them. For example, your IOS XE devices have the platform `cisco_ios`,
 which port49 doesn't take for IOS XE:
 
-```yaml
+```yaml title="/etc/port49-inventory/port49-inventory.yaml"
     platform_aliases:
       cisco_ios: cisco_iosxe
 ```

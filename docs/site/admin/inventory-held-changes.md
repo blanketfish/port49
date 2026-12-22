@@ -47,7 +47,7 @@ Undo the edit in NetBox or Nautobot. The next sync ends the hold.
 
 1. Look at it, on the host of port49-inventory. This publishes nothing:
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo port49-inventory sync --dry-run
     ```
 
@@ -70,7 +70,7 @@ The switches trust port49's CA and have certificates ([Migrating a device](../op
    are held, and nothing has changed for anyone.
 3. See whether the list has your 40 switches and no other, let it through, and log in to one of them:
 
-    ```sh
+    ```sh title="On the inventory sync server"
     sudo port49-inventory sync --dry-run
     sudo port49-inventory sync --allow-changes ID
     port49 ssh leaf-01
@@ -167,13 +167,13 @@ port49d checks every reload. If nobody planned the change, undo the edit. If it 
 
 1. Compare the list with what you planned:
 
-    ```sh
+    ```sh title="In your policy repository"
     port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml
     ```
 
 2. Write the ID that it prints into `port49d.yaml`, and send SIGHUP to port49d:
 
-    ```yaml
+    ```yaml title="/etc/port49/port49d.yaml"
     inventory:
       allow_changes: 7f3a91c2d4e5b608
     ```

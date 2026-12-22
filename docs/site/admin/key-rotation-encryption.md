@@ -57,7 +57,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     One command makes the pair, in the setup image, from any directory (project `port49`; `docker compose -p` changes the
     volume prefix). It refuses a name that exists, never replaces one and leaves nothing behind on a failure.
 
-    ```sh
+    ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
       key sealing --id c2 --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
     ```
@@ -69,7 +69,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     4. Step 3: remove the old key from `local/secrets/` **first** (`encryption.key` and `broker-encryption.key` are the old
        key's), so an `up` in between can't install it again. Then remove it from the volumes, with the old file's name:
 
-        ```sh
+        ```sh title="On the port49d server, in the Compose folder"
         docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b alpine:3.22 rm /e/secrets/encryption.key /b/secrets/broker-encryption.key
         ```
 
@@ -82,20 +82,20 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     The Secret holds each key as its own file. The names below are those of the first rotation: `c1` in `encryption.key` is
     the old key, and `e2` in `encryption-e2` the new one. If you have rotated before, yours differ, and this shows them:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
     ```
 
     **Step 1.** Put `~/port49-secrets` from the install back from where you saved it, and make the new key there:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
     Add it to the Secret. This changes nothing else in the Secret. If `kubectl apply` or another tool writes the Secret, add
     the file there instead, or that tool takes it out again.
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-encryption --dry-run=client -o json \
       --from-file=encryption-e2="$HOME/port49-secrets/encryption-e2.key" \
       | kubectl -n port49 patch secret port49-encryption --patch-file /dev/stdin
@@ -107,7 +107,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
     Save `~/port49-secrets` again, and delete it here. Then upgrade, and wait for the pods:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2
     kubectl -n port49 rollout status statefulset/port49-port49d
@@ -119,7 +119,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
     **Step 2.** The two keys change places:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.id=e2 --set encryption.key=encryption-e2 \
       --set encryption.previous.id=c1 --set encryption.previous.key=encryption.key
@@ -131,7 +131,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
     **Step 3.** After [the waits](key-rotation-encryption-waits.md), empty both values. Nothing follows the `=`:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.previous.id= --set encryption.previous.key=
     kubectl -n port49 rollout status statefulset/port49-port49d
@@ -143,7 +143,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
     Check that port49 no longer uses the old key:
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get configmap port49-port49d port49-broker -o yaml | grep /etc/port49/secrets/
     ```
 
@@ -153,7 +153,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     Only then remove the old file from the Secret. If `kubectl apply` or another tool writes the Secret, remove the file
     there instead.
 
-    ```sh
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 patch secret port49-encryption --type=json \
       -p '[{"op": "remove", "path": "/data/encryption.key"}]'
     kubectl -n port49 describe secret port49-encryption

@@ -35,7 +35,7 @@ needs to check the key itself.
         it must be owned by root and not writable by anyone else. To use your own
         copy, change the line under `broker.identity`:
 
-        ```yaml
+        ```yaml title="/etc/port49/port49-broker.yaml"
         broker:
           identity:
             humans:
@@ -57,7 +57,7 @@ needs to check the key itself.
         path, then restart the broker. After you change the roots file later, run this where you run
         `docker compose`:
 
-        ```sh
+        ```sh title="On the broker server, in the Compose folder"
         docker compose up -d
         docker compose kill -s HUP port49-broker
         ```
@@ -79,7 +79,7 @@ needs to check the key itself.
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 
-    ```yaml
+    ```yaml title="policy.yaml"
     subjects:
       - {name: oncall_a, identity: ["user:a@example.com"], api: [revoke_others, lift_revocations]}
       - {name: oncall_b, identity: ["user:b@example.com"], api: [revoke_others, lift_revocations]}
@@ -90,14 +90,14 @@ needs to check the key itself.
 3. On your workstation, each admin logs in with a session key on their security key. It is `key: pkcs11:...` in their
    client config ([Hardware keys](../use/hardware-keys.md)):
 
-    ```sh
+    ```sh title="On your workstation"
     port49 login
     ```
 
 4. Check it from your workstation. `port49 identity` lists your `api:` rights. The second command needs a touch and
    changes nothing:
 
-    ```sh
+    ```sh title="On your workstation"
     port49 identity
     port49 revoke --lift --principal user:nobody@example.com
     ```
