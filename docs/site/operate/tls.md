@@ -207,7 +207,7 @@ What each platform does, when you migrate:
 
 port49d answers `ERROR` only until it closes its listeners, about 5.5 seconds at the defaults. After that
 the device uses its local login
-([Stores](stores.md#when-the-session-store-is-the-one-that-is-down)).
+([Stores](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down)).
 
 ## Reloads
 

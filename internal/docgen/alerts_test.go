@@ -59,7 +59,7 @@ func TestAlertsPageLinksBackToTheTroubleshootingIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "[3am index](../operate/troubleshooting/index.md#an-alert-fired)"; !strings.Contains(page, want) {
+	if want := "[An alert fired](../fix/alerts.md)"; !strings.Contains(page, want) {
 		t.Errorf("the page does not link back to the index with %q:\n%s", want, page)
 	}
 }

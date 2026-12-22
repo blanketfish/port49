@@ -863,7 +863,7 @@ func TestAFullEtcdIsNotReportedAsARolesProblem(t *testing.T) {
 	const roles = "store-roles"
 	noSpace := fmt.Errorf("writing probe: %w: %w", store.ErrUnavailable, etcdstore.ErrNoSpace)
 	got := brokerRolesError("stores.session.etcd", "broker", noSpace).Error()
-	if !strings.Contains(got, "etcd's space quota is exceeded (alarm NOSPACE): compact and defragment etcd, then disarm the alarm (steps: "+storesPage+"#etcd-make-room)") {
+	if !strings.Contains(got, "etcd's space quota is exceeded (alarm NOSPACE): compact and defragment etcd, then disarm the alarm (steps: "+etcdPage+"#etcd-make-room)") {
 		t.Errorf("no space sentence: %s", got)
 	}
 	if strings.Contains(got, roles) {

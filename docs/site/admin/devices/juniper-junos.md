@@ -17,7 +17,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
 !!! warning "While port49 answers, the device refuses break-glass"
-    [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 answers with an error, the error is final: break-glass waits until port49d closes its listener, about 6 seconds. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do.
+    [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 answers with an error, the error is final: break-glass waits until port49d closes its listener, about 6 seconds. [Get in with break-glass](../../fix/break-glass.md) has what to do.
 
 ## Load the configuration
 
@@ -120,7 +120,7 @@ An open shell keeps its access until logout. Junos asks port49 again only if `au
 
 **Yes.** Log in, load the file again, read it with the commands in step 5 above, and commit.
 
-**No.** Stop every port49d the device uses, so that break-glass can log in. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. [The steps are in troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
+**No.** Stop every port49d the device uses, so that break-glass can log in. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. [The steps are in troubleshooting](../../fix/break-glass.md#no-token-way-in).
 
 Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with those commands.
 

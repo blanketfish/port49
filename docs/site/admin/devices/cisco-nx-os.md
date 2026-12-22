@@ -17,7 +17,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
 !!! warning "While port49 answers, the switch refuses break-glass"
-    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse logins for a while, break-glass included. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do.
+    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse logins for a while, break-glass included. [Get in with break-glass](../../fix/break-glass.md) has what to do.
 
 ## Load the configuration
 

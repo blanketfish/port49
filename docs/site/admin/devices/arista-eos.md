@@ -17,7 +17,7 @@ You need:
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
 !!! warning "While port49 answers, the switch refuses break-glass"
-    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do when port49 is down.
+    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../fix/break-glass.md) has what to do when port49 is down.
 
 !!! warning "A switch on the earlier enable list is open"
     The earlier reference file had `aaa authentication enable default group port49 local`. With no enable password set, anyone at the console can get full control. Set an enable password now, then change the list to the reference's. [The details](arista-eos-details.md#still-on-the-earlier-enable-list).

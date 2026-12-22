@@ -69,7 +69,7 @@ func AlertsPage(as []Alert, readme []byte) (string, error) {
 	fmt.Fprintf(&b, "---\ntitle: Alerts\ndescription: %s\n---\n\n%s\n\n# Alerts\n\n%s\n\n"+
 		"Each alert below carries a `runbook_url` annotation that points at its section here. "+
 		"The metrics each rule reads are in the [metrics reference](metrics.md). "+
-		"An alert that has just fired: start at the [3am index](../operate/troubleshooting/index.md#an-alert-fired), "+
+		"An alert that has just fired: start at [An alert fired](../fix/alerts.md), "+
 		"which lists the alerts of severity `page`, and read the do and don't for the family under Notes.\n\n"+
 		"## Thresholds and defaults\n\n%s\n\n## Notes\n\n%s\n\n## The rules\n",
 		jsonString("Every shipped alert rule: its severity, its expression and why its threshold is what it is."),

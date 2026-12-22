@@ -185,7 +185,7 @@ func TestACorruptEtcdClosesTheListenersInItsOwnWords(t *testing.T) {
 	if strings.Contains(line, "is full") || strings.Contains(line, "Compact and defragment") {
 		t.Fatalf("/readyz gives a full store's steps for corruption: %q", line)
 	}
-	if strings.Contains(line, "opens again by itself") || !strings.Contains(line, storesPage+"#etcd-corrupt") {
+	if strings.Contains(line, "opens again by itself") || !strings.Contains(line, etcdPage+"#etcd-corrupt") {
 		t.Fatalf("/readyz for corruption: %q, want the stores page's section and no promise", line)
 	}
 }

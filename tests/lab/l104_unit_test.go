@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// l104Page is a stores.md with the block the cells run.
+// l104Page is an etcd.md with the block the cells run.
 const l104Page = "## Make room {#etcd-make-room}\n\nText.\n\n```sh\n" +
 	"etcdctl alarm list                          # a comment\n" +
 	"rev=$(etcdctl endpoint status -w json | cut -d: -f2)\n" +
@@ -24,7 +24,7 @@ const l104Page = "## Make room {#etcd-make-room}\n\nText.\n\n```sh\n" +
 
 func l104PageFile(t *testing.T, page string) string {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "stores.md")
+	p := filepath.Join(t.TempDir(), "etcd.md")
 	if err := os.WriteFile(p, []byte(page), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestL104TheBlockIsReadFromThePage(t *testing.T) {
 		t.Error("an absent page: no error")
 	}
 	// The real page has one, and every line is something the harness can tell apart.
-	lines, err := l104Block("../../docs/site/operate/stores.md")
+	lines, err := l104Block("../../docs/site/fix/etcd.md")
 	if err != nil {
 		t.Fatal(err)
 	}

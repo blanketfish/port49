@@ -25,7 +25,7 @@ var (
 	secretName  = regexp.MustCompile(`(?i)key|secret|pass|token|signing|credential|\.pem|\.p12|\.keytab|\.tar`)
 	notInTheGit = regexp.MustCompile(`^"?(?:/|~/|\$HOME/|-$)`)
 	// pages whose commands for containers run in deploy/compose, where git ignores local/
-	composePage = regexp.MustCompile(`deploy/compose/README\.md$|operate/(?:containers/\w+|first-sync|inventory-keys)\.md$|admin/key-rotation(?:-device-keys)?\.md$`)
+	composePage = regexp.MustCompile(`deploy/compose/README\.md$|(?:operate/(?:containers/\w+|first-sync)|fix/inventory-key)\.md$|admin/key-rotation(?:-device-keys)?\.md$`)
 )
 
 // composeTab is the name of the tab whose commands run in deploy/compose.
