@@ -7,12 +7,12 @@ description: Set up a Juniper Junos device so people log in through port49, and 
 
 ## Before you start
 
-This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It is step 6 of the install and ends when the device works.
+This page sets up a Juniper Junos device so people log in through port49, and port49 decides what each may do. It is the [Set up a device](index.md) step of the install and ends when the device works.
 
 You need:
 
 - SSH access to the device.
-- Two running port49d servers, with the device in [the inventory](../devices/index.md).
+- One running port49d server, or two, with the device in [the inventory](../devices/index.md).
 - Junos 26.2R1 or later on a routing and switching platform for TLS.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 

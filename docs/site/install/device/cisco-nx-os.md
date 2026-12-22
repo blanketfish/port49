@@ -7,12 +7,12 @@ description: Set up a Cisco NX-OS switch so people log in through port49, and wh
 
 ## Before you start
 
-This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It is step 6 of the install and ends when the switch works.
+This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It is the [Set up a device](index.md) step of the install and ends when the switch works.
 
 You need:
 
 - SSH access to the switch.
-- Two running port49d servers, with the switch in [the inventory](../devices/index.md).
+- One running port49d server, or two, with the switch in [the inventory](../devices/index.md).
 - NX-OS 10.6(1)F or later for TLS. Plain TCP works on older releases.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 

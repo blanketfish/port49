@@ -7,12 +7,12 @@ description: Set up a Cisco IOS XE router so people log in through port49, and w
 
 ## Before you start
 
-This page sets up a Cisco IOS XE router so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is step 6 of the install and ends when the router works.
+This page sets up a Cisco IOS XE router so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is the [Set up a device](index.md) step of the install and ends when the router works.
 
 You need:
 
 - SSH access to the router.
-- Two running port49d servers, with the router in [the inventory](../devices/index.md).
+- One running port49d server, or two, with the router in [the inventory](../devices/index.md).
 - IOS XE 17.18.1 or later for TLS. Plain TCP works on older releases.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
@@ -121,7 +121,7 @@ These steps were tested over plain TCP only. On a router that uses port49 alread
     Current privilege level is 15
     ```
 
-    The level is the one your policy gives you. Level 15 is an admin.
+    The level is the one your policy gives you. With [your first policy](../first-policy.md) you are an admin, so it is 15.
 
 2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
 

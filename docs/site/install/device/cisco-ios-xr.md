@@ -7,12 +7,12 @@ description: Set up a Cisco IOS XR router so people log in through port49, and w
 
 ## Before you start
 
-This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It is step 6 of the install and ends when the router works.
+This page sets up a Cisco IOS XR router so people log in through port49, and port49 decides what each may run. It is the [Set up a device](index.md) step of the install and ends when the router works.
 
 You need:
 
 - SSH access to the router.
-- Two running port49d servers, with the router in [the inventory](../devices/index.md).
+- One running port49d server, or two, with the router in [the inventory](../devices/index.md).
 - A `platforms:` block for XR in your policy file ([`platforms`](../../reference/config/policy.md#platforms) in the policy reference). Without it the login works, but XR refuses every command locally with `% This command is not authorized`, and nothing works.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 

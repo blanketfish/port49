@@ -7,12 +7,12 @@ description: Set up an Arista EOS switch so people log in through port49, and wh
 
 ## Before you start
 
-This page sets up an Arista EOS switch so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is step 6 of the install and ends when the switch works.
+This page sets up an Arista EOS switch so people log in through port49, and port49 decides what each may run. It needs a short wait for the inventory to load. It is the [Set up a device](index.md) step of the install and ends when the switch works.
 
 You need:
 
 - SSH access to the switch.
-- Two running port49d servers, with the switch in [the inventory](../devices/index.md).
+- One running port49d server, or two, with the switch in [the inventory](../devices/index.md).
 - EOS 4.36.1F or later for TLS. Plain TCP works on older releases.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
@@ -113,7 +113,7 @@ These steps were tested over plain TCP only. On a switch that uses port49 alread
     Current privilege level is 15
     ```
 
-    The level is the one your policy gives you. Level 15 is an admin.
+    The level is the one your policy gives you. With [your first policy](../first-policy.md) you are an admin, so it is 15.
 
 2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
 

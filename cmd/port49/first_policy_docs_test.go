@@ -38,7 +38,7 @@ func TestTheFirstPolicyPagePassesPolicyTestForEachInstallMethod(t *testing.T) {
 	}
 	dir := t.TempDir()
 	inv := filepath.Join(dir, "inventory.yaml")
-	if err := os.WriteFile(inv, []byte("devices:\n  - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}\n"), 0o600); err != nil {
+	if err := os.WriteFile(inv, []byte("devices:\n  - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}\n  - {name: router1, platform: cisco_iosxe, addresses: [192.0.2.2]}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	run := func(policyText string, extra ...string) (int, string) {
@@ -67,7 +67,7 @@ func TestTheFirstPolicyPagePassesPolicyTestForEachInstallMethod(t *testing.T) {
 			args = append(args, "--config", c.config)
 		}
 		code, out := run(c.policy, args...)
-		if code != 0 || strings.Count(out, "PASS ") != 2 || !strings.Contains(out, "2 tests, 0 failed") ||
+		if code != 0 || strings.Count(out, "PASS ") != 3 || !strings.Contains(out, "3 tests, 0 failed") ||
 			strings.Contains(out, "key fault(s)") && !strings.Contains(out, "0 key fault(s)") ||
 			strings.Contains(out, "refuses the policy") {
 			t.Errorf("%s: exit %d, output:\n%s", c.method, code, out)

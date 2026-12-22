@@ -7,7 +7,7 @@ description: Set up a Nokia SR Linux device so people log in through port49, and
 
 ## Before you start
 
-This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It is step 6 of the install and ends when the device works.
+This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It is the [Set up a device](index.md) step of the install and ends when the device works.
 
 !!! warning "SR Linux sends no command authorization to port49"
     port49's command policy does not apply on SR Linux. A command the policy would deny still runs, and the roles on the device decide what a user may run. Accounting start and stop records still reach port49.
@@ -15,7 +15,7 @@ This page sets up a Nokia SR Linux device so people log in through port49. port4
 You need:
 
 - SSH access to the device.
-- Two running port49d servers, with the device in [the inventory](../devices/index.md).
+- One running port49d server, or two, with the device in [the inventory](../devices/index.md).
 - A `platforms:` block for SR Linux in your policy file ([`platforms`](../../reference/config/policy.md#platforms) in the policy reference). Without it every login is refused.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 - There is no TLS file for this platform. Use TACACS+ on port 49.
