@@ -145,14 +145,14 @@ job:
       --from-file=ca.crt="$HOME/port49-secrets/client-ca.crt"
     ```
 
+!!! warning "The key shows on your screen"
+    Do this where nobody can see the screen, and clear the terminal afterwards.
+
 To type the device key into a device, read it with the command below. Each device in the group gets the same one.
 
 ```sh title="Where you run kubectl and helm"
 cat ~/port49-secrets/core_v1
 ```
-
-!!! warning "The key shows on your screen"
-    Do this where nobody can see the screen, and clear the terminal afterwards.
 
 Then save `~/port49-secrets` with your other secrets, and delete it here.
 
@@ -283,7 +283,7 @@ kubectl -n port49-etcd wait --for=condition=complete job/etcd-init --timeout=300
 
 ## 6. Start port49
 
-Installing the chart starts both StatefulSets. Four values are required:
+Installing the chart starts both StatefulSets. These values are required:
 
 1. `etcd.endpoints`: every member, at least three. The schema refuses fewer, a repeated or non-https member, and an empty Secret
    name. A client given one URL has no failover.
@@ -291,6 +291,14 @@ Installing the chart starts both StatefulSets. Four values are required:
 3. `encryption.existingSecret` and `encryption.id`: mounted in both pods.
 4. `policy` and `inventory`, with `--set-file`. If your devices are in NetBox or Nautobot, leave `inventory` out and add the two flags
    from [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) instead.
+5. `-f values.yaml`: your values file from step 4, with the break-glass account and how people sign in.
+
+!!! warning "Expose port 49 so devices keep their address"
+    `port49d` admits a device by the address it sees. `service.type` defaults to LoadBalancer with `externalTrafficPolicy: Local`.
+    Keep `Local`: with `Cluster`, `port49d` sees a pod-network or node address and every login fails. Give devices the
+    LoadBalancer address, not a node's address. For an anycast address, set `service.anycast.enabled: true` and
+    `service.anycast.address`. The chart then requires `service.type: LoadBalancer`, `externalTrafficPolicy: Local` and
+    `port49d.preStopSeconds` of at least 15, and refuses anything else. We haven't tested a cloud load balancer.
 
 Install:
 
@@ -319,13 +327,6 @@ kubectl -n port49 logs port49-port49d-0 | grep 'at or above the floor'
 
 If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/).
 
-!!! warning "Expose port 49 so devices keep their address"
-    `port49d` admits a device by the address it sees. `service.type` defaults to LoadBalancer with `externalTrafficPolicy: Local`.
-    Keep `Local`: with `Cluster`, `port49d` sees a pod-network or node address and every login fails. Give devices the
-    LoadBalancer address, not a node's address. For an anycast address, set `service.anycast.enabled: true` and
-    `service.anycast.address`. The chart then requires `service.type: LoadBalancer`, `externalTrafficPolicy: Local` and
-    `port49d.preStopSeconds` of at least 15, and refuses anything else. We haven't tested a cloud load balancer.
-
 ??? info "How we tested this"
     On kind, with kube-proxy in iptables mode, a device outside every node and a NodePort Service
     ([L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39)):
@@ -350,6 +351,13 @@ client certificates only, skip it.
 Every broker must hold the same CA, or it refuses to start against the store's record of it. Each broker keeps its CA on its own
 volume, so a script makes it once and copies it.
 
+!!! warning "Do not run forget-issuer"
+    It removes the store's record of the CA, and every certificate issued under the old CA stops working.
+    It is for the case where every broker lost the CA and no copy exists. The command is
+    `port49-broker forget-issuer --current sha256:<fingerprint>`, with the fingerprint a broker's start line
+    prints, and a record that holds a different CA is kept. After it, run `init-issuer` on one broker and copy
+    the CA to the others. Stop every broker on the store before starting one on another CA.
+
 1. Run the script. `--from` names the broker whose CA is the one to keep. If no broker holds a CA, the script makes one in a
    one-shot pod ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)). It copies the CA to each other broker and refuses to overwrite a different one, naming both
    sha256s. Then it restarts the brokers and prints each pod's `issuing as` log line:
@@ -366,17 +374,16 @@ A broker whose volume was lost gets its CA from one that has it, never from `ini
 deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 1 --to 0
 ```
 
-!!! warning "Do not run forget-issuer"
-    It removes the store's record of the CA, and every certificate issued under the old CA stops working.
-    It is for the case where every broker lost the CA and no copy exists. The command is
-    `port49-broker forget-issuer --current sha256:<fingerprint>`, with the fingerprint a broker's start line
-    prints, and a record that holds a different CA is kept. After it, run `init-issuer` on one broker and copy
-    the CA to the others. Stop every broker on the store before starting one on another CA.
-
 ## 8. Create the enrollment store
 
 The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
 directory password sign-in. Skip it otherwise.
+
+!!! warning "Run this once, by hand. Never as a Helm hook or an init container."
+    1. It refuses when a store already exists, so every run after the first would fail.
+    2. A lost store would be hidden. A hook that creates the store would make an empty one, and every
+       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
+       and you restore with `port49 directory import`.
 
 1. Adapt the names in `examples/init-enrollments-job.yaml` to your values. The Job runs [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments).
 2. Run it once, by hand:
@@ -387,12 +394,6 @@ directory password sign-in. Skip it otherwise.
     ```
 
 **You should see:** the Job completes. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
-
-!!! warning "Run this once, by hand. Never as a Helm hook or an init container."
-    1. It refuses when a store already exists, so every run after the first would fail.
-    2. A lost store would be hidden. A hook that creates the store would make an empty one, and every
-       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
-       and you restore with `port49 directory import`.
 
 ## What next
 

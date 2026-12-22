@@ -130,14 +130,16 @@ never replaced.
       key device tacacs_v1 --dir /k --device-owner 0 --device-group 0
     ```
 
-3. Read the key that you type into each device. Every device in the group gets the same one:
+3. Read the key that you type into each device. Every device in the group gets the same one.
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+
+    Then run:
 
     ```sh title="On the port49d server, in the Compose folder"
     cat local/keys/tacacs_v1
     ```
-
-    !!! warning "The key shows on your screen"
-        Do this where nobody can see the screen, and clear the terminal afterwards.
 
 To check, list the files:
 
@@ -235,6 +237,16 @@ two configs. Both run in step 6, and a later `up` changes nothing. There is noth
 Starting runs `setup`, brings up etcd, applies the roles and starts `port49d` and the broker. Check the configs first, so a mistake
 shows up before a restart loop.
 
+!!! warning "A published port may change the device's source address"
+    For a device on another host, `port49d` sees the device's own address. For a device on another Docker network on the same
+    host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
+    haven't tested a connection that docker-proxy itself relays.
+
+!!! warning "The shipped healthcheck probes with `--ready`"
+    That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
+    both `healthcheck` blocks first. See
+    [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
+
 1. Copy the files into the volumes and check both configs. The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
@@ -263,22 +275,18 @@ shows up before a restart loop.
 three etcd members and says each is at or above the floor. `running` alone says only that the process started. If you chose OIDC or directory password, the broker's log also says its
 issuing CA is missing. That is right until step 7.
 
-!!! warning "A published port may change the device's source address"
-    For a device on another host, `port49d` sees the device's own address. For a device on another Docker network on the same
-    host, `port49d` sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. We
-    haven't tested a connection that docker-proxy itself relays.
-
-!!! warning "The shipped healthcheck probes with `--ready`"
-    That is right for `docker compose`. Docker Swarm restarts a container that turns unhealthy, so adapt
-    both `healthcheck` blocks first. See
-    [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/).
-
 If a container does not start, see [Fix: port49 won't start with containers](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/).
 
 ## 7. Make the issuing CA
 
 The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
 in. Do this if you added `issuance: {}` in step 4, as OIDC and directory password need. With client certificates only, skip it.
+
+!!! warning "Don't make a second CA"
+    If the CA was lost later on, don't run `init-issuer` again. Restore `issuing-ca.pem` and `issuing-ca.key` from
+    another broker or a backup: certificates from the old CA don't work with a new one. Don't run
+    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
+    under it stops working.
 
 1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer):
 
@@ -297,12 +305,6 @@ in. Do this if you added `issuance: {}` in step 4, as OIDC and directory passwor
       'install -o 65532 -g 65532 -m 0600 /a/issuing-ca.key /b/ && install -o 65532 -g 65532 -m 0644 /a/issuing-ca.pem /b/'
     ```
 
-!!! warning "Don't make a second CA"
-    If the CA was lost later on, don't run `init-issuer` again. Restore `issuing-ca.pem` and `issuing-ca.key` from
-    another broker or a backup: certificates from the old CA don't work with a new one. Don't run
-    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
-    under it stops working.
-
 To check, read the broker's log:
 
 ```sh title="On the broker server, in the Compose folder"
@@ -316,6 +318,12 @@ docker compose logs port49-broker
 The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
 directory password sign-in. Skip it otherwise.
 
+!!! warning "Run this once, by hand. Never in the service's `command:` or `entrypoint:`."
+    1. It refuses when a store already exists, so every start after the first would fail.
+    2. A lost store would be hidden. A service that creates the store would make an empty one, and every
+       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
+       and you restore with `port49 directory import`.
+
 1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
 
     ```sh title="On the broker server, in the Compose folder"
@@ -323,12 +331,6 @@ directory password sign-in. Skip it otherwise.
     ```
 
 **You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
-
-!!! warning "Run this once, by hand. Never in the service's `command:` or `entrypoint:`."
-    1. It refuses when a store already exists, so every start after the first would fail.
-    2. A lost store would be hidden. A service that creates the store would make an empty one, and every
-       enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
-       and you restore with `port49 directory import`.
 
 ## What next
 

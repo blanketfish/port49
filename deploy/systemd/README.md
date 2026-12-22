@@ -138,14 +138,16 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
     sudo cat /etc/port49/keys/example-v1 | ssh host 'umask 077; cat > example-v1'     # on the first host
     ssh -t host 'sudo install -o root -g port49d -m 0440 example-v1 /etc/port49/keys/example-v1 && shred -u example-v1'
     ```
-4. Read the key that you type into each device. Every device in the group gets the same one:
+4. Read the key that you type into each device. Every device in the group gets the same one.
+
+    !!! warning "The key shows on your screen"
+        Do this where nobody can see the screen, and clear the terminal afterwards.
+
+    Then run:
 
     ```sh title="On the port49d server"
     sudo cat /etc/port49/keys/example-v1
     ```
-
-    !!! warning "The key shows on your screen"
-        Do this where nobody can see the screen, and clear the terminal afterwards.
 5. Put the certificates and keys from the table in place, with the owners and modes shown.
 
 To check, run this on the port49d server:
@@ -296,6 +298,11 @@ If a unit does not start, see [Fix: port49 won't start on systemd](https://blank
 The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
 in. Do this if you added `issuance: {}` in step 4, as OIDC and directory password need. With client certificates only, skip it.
 
+!!! warning "Don't make a second CA"
+    If the CA was lost later on, don't run `init-issuer` again. Restore the two files from another broker or a backup: certificates
+    from the old CA don't work with a new one. Don't run [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the
+    store's record of the CA, and every certificate issued under it stops working.
+
 1. On one broker server, make the CA ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)):
 
     ```sh title="On the broker server"
@@ -314,11 +321,6 @@ in. Do this if you added `issuance: {}` in step 4, as OIDC and directory passwor
     sudo systemctl restart port49-broker
     ```
 
-!!! warning "Don't make a second CA"
-    If the CA was lost later on, don't run `init-issuer` again. Restore the two files from another broker or a backup: certificates
-    from the old CA don't work with a new one. Don't run [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the
-    store's record of the CA, and every certificate issued under it stops working.
-
 To check, run `sudo journalctl -u port49-broker -b` on each broker server.
 
 **You should see:** an `issuing as ... (sha256:...)` line, with the same fingerprint on every broker.
@@ -328,14 +330,6 @@ To check, run `sudo journalctl -u port49-broker -b` on each broker server.
 The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
 directory password sign-in. Skip it otherwise.
 
-1. On one broker server, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
-
-    ```sh title="On the broker server"
-    sudo -u port49-broker port49-broker init-enrollments
-    ```
-
-**You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
-
 !!! warning "Run this once, by hand. Never in the broker's unit."
     Do not put it in `ExecStartPre=`.
 
@@ -344,6 +338,14 @@ directory password sign-in. Skip it otherwise.
     2. A lost store would be hidden. A unit that creates the store would make an empty one, and every
        enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
        and you restore with `port49 directory import`.
+
+1. On one broker server, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
+
+    ```sh title="On the broker server"
+    sudo -u port49-broker port49-broker init-enrollments
+    ```
+
+**You should see:** `created the enrollment store; password sign-in is on`. A running broker finds the store within 30 seconds. Until then its sign-ins answer `enrollment_store_lost`.
 
 ## What next
 

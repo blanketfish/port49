@@ -10,6 +10,10 @@ This page sets up sign-in with a client certificate. At the end the broker trust
 
 ## Set it up
 
+!!! warning "Choose CRLs before the first sign-in if your CA has no OCSP responder"
+    AD CS and step-ca often have none. The shipped setting refuses every certificate whose CA names no responder, and the
+    broker's log says why.
+
 1. Name the CA. The shipped configs do it in the `identity:` block, and the same block takes OIDC too:
 
     ```yaml title="port49-broker.yaml"
@@ -66,10 +70,6 @@ This page sets up sign-in with a client certificate. At the end the broker trust
 
     Look for `port49: logged in to <broker>; the session ends at <time>`. A broker that cannot find a status source
     answers `certificate_status_unavailable` ([below](#when-the-status-is-unknown)).
-
-!!! warning "Choose CRLs before the first sign-in if your CA has no OCSP responder"
-    AD CS and step-ca often have none. The shipped setting refuses every certificate whose CA names no responder, and the
-    broker's log says why.
 
 !!! warning "Never set `disabled: true` outside a trial"
     It checks nothing and takes no other key. port49d says so at every start:

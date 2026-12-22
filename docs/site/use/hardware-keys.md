@@ -98,17 +98,17 @@ Then run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) a
 When a check fails, `setup` prints the commands to run. You make the key with `ykman`, which asks for the
 management key. port49 never asks for it and never runs `ykman` itself.
 
+!!! warning "Run `keys generate` only if the slot holds no key"
+    It replaces any key already there. `libykcs11` lists a slot's key only when it has a certificate, so
+    port49 can't tell an empty slot from a key with no certificate. It prints both lines, certificate
+    first.
+
 ```text title="On your workstation"
 # if 9a already holds a key, add its certificate (this replaces nothing):
 ykman piv certificates generate --subject "CN=port49 9a" 9a port49-9a.pub.pem
 # only if 9a holds no key, make one (this replaces any key already there):
 ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a port49-9a.pub.pem
 ```
-
-!!! warning "Run `keys generate` only if the slot holds no key"
-    It replaces any key already there. `libykcs11` lists a slot's key only when it has a certificate, so
-    port49 can't tell an empty slot from a key with no certificate. It prints both lines, certificate
-    first.
 
 Slot `9c` prints the same lines with `--touch-policy ALWAYS`.
 

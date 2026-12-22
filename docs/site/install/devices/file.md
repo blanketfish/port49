@@ -10,6 +10,12 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
 
 ## Set it up
 
+!!! warning "List every address a device may connect from"
+    TACACS+ is often sourced from a loopback or a management interface. A device that connects from an address the file
+    doesn't list is closed with an `unvalidated` record whose diagnosis is `unadmitted_source`. Nothing in it points back
+    at the inventory. Fix the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
+    platform's equivalent), so the address never changes.
+
 1. Write the file. Each device needs a name, a platform and at least one address:
 
     ```yaml title="inventory.yaml"
@@ -30,12 +36,6 @@ when you change it. If your devices live in NetBox or Nautobot, use [that route]
 
 Every key is in the [inventory file reference](../../reference/config/inventory.md). port49d refuses the whole file for an
 unknown key, a second YAML document, a device without a name or named twice, or one address given to two devices.
-
-!!! warning "List every address a device may connect from"
-    TACACS+ is often sourced from a loopback or a management interface. A device that connects from an address the file
-    doesn't list is closed with an `unvalidated` record whose diagnosis is `unadmitted_source`. Nothing in it points back
-    at the inventory. Fix the source interface in the device's AAA configuration (`ip tacacs source-interface` or the
-    platform's equivalent), so the address never changes.
 
 An address written as IPv4-mapped IPv6 (`::ffff:10.1.1.1`) is read as the IPv4 address. Listing both forms on two devices
 is therefore the usual one-address-on-two-devices refusal. A key group `cidr` in the mapped form is refused at load.

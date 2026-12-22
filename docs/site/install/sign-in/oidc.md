@@ -11,13 +11,19 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
 
 ## Set it up
 
+!!! warning "Unmeasured"
+    Hosted providers, Microsoft Entra ID and Okta, are unmeasured (lab register entry [L47](../../reference/lab-register.md#l47), open). Whether they send
+    `email_verified`, what their tokens carry in `idtyp` and `scp`, and which `aud` their v2 tokens use are unknown
+    until a run measures them. Keycloak is the measured provider. Check a hosted provider's token on a test account
+    before relying on it.
+
 1. In the provider, register a public client for port49: no client secret, the authorization code flow with PKCE (the
    provider's "standard flow"). Give it two addresses:
 
     - The redirect address `http://127.0.0.1:18749/callback`. The `port49` client sends the sign-in back to a port on its own
       computer. Name a fixed one: 18749 is the one we tested, on Keycloak. Set the same number as
       [`oidc_redirect_port`](../../reference/config/client.md#oidc_redirect_port) in
-      [your client config](../your-client.md). A provider that accepts any port on `127.0.0.1` also works, but we haven't tested one.
+      [your client config](../your-client.md). With a provider that accepts any port on `127.0.0.1` you could leave the port unset, but we haven't tested one.
     - The back-channel logout URL `https://<broker>:<port>/v1/logout`, with backchannel logout session required on.
 
     The broker must reach the provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the
@@ -53,12 +59,6 @@ sessions. [Identities](../../how-it-works/identities.md) explains how that certi
     ```
 
     Look for `port49: logged in to <broker>; the session ends at <time>`.
-
-!!! warning "Unmeasured"
-    Hosted providers, Microsoft Entra ID and Okta, are unmeasured (lab register entry [L47](../../reference/lab-register.md#l47), open). Whether they send
-    `email_verified`, what their tokens carry in `idtyp` and `scp`, and which `aud` their v2 tokens use are unknown
-    until a run measures them. Keycloak is the measured provider. Check a hosted provider's token on a test account
-    before relying on it.
 
 ## What a provider may name
 
