@@ -92,8 +92,7 @@ the `admin` group, which owns Homebrew's prefix, but no other group.
 If no module is found, the command exits 2:
 
 - On Linux it says `no libykcs11 found; install yubico-piv-tool or pass --module`.
-- On macOS it says `no libykcs11 is probed on macOS: pass --module PATH, the libykcs11.dylib of your
-  yubico-piv-tool install`.
+- On macOS it says `no libykcs11 is probed on macOS: pass --module PATH, the libykcs11.dylib of your yubico-piv-tool install`.
 - On the static build, `port49 hwkey` says it was built without PKCS#11 support. Install the client build.
 
 [Hardware keys](hardware-keys.md) sets the key up.
