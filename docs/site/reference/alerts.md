@@ -790,7 +790,7 @@ port49_store_health_failures >= 5
 
 **Severity:** page. **For:** 30s.
 
-etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: compact and defragment it, then run `etcdctl alarm disarm`. etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
+etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. `port49d healthcheck --ready` and port49d's stderr say which of four causes it is. etcd is full: make room, then disarm (https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room). etcd reports corruption: compacting does not help, see the Stores page. port49d's etcd role may not write, or may not read what every login reads: run the etcdctl line port49d prints, or give it the grants `port49d store-roles` prints. Writes hang while reads answer: check etcd's members and their disks. port49d opens its listeners again by itself, so a restart does not help.
 
 ```promql
 port49_store_writable == 0
@@ -1366,7 +1366,7 @@ etcd_server_has_leader == 0
 
 **Severity:** ticket. **For:** 10m.
 
-An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it one member at a time, as etcd's documentation describes.
+An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/operate/stores/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there.
 
 ```promql
 etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8
