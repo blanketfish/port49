@@ -71,9 +71,10 @@ If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_l
     port49 platform export --classes --config port49d.yaml juniper_junos
     ```
 
-5. Read the candidate. Nothing has changed on the device yet.
+5. Read the candidate. `show | compare` lists what the commit would change. Nothing has changed on the device yet.
 
     ```text title="On the device"
+    show | compare
     show configuration system tacplus-server | display set
     show configuration system accounting | display set
     ```
@@ -117,11 +118,11 @@ An open shell keeps its access until logout. Junos asks port49 again only if `au
 
 **Can you log in with a port49 account that may configure this device?**
 
-**Yes.** Log in, load the file again, read it with the two `show configuration` commands in step 5 above, and commit.
+**Yes.** Log in, load the file again, read it with the commands in step 5 above, and commit.
 
 **No.** Stop every port49d the device uses, so that break-glass can log in. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window. [The steps are in troubleshooting](../../operate/troubleshooting/index.md#no-token-way-in).
 
-Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with those two commands.
+Keep a session open until a port49 user has logged in, and don't `commit` a candidate you haven't read with those commands.
 
 ## Turn it off again
 
