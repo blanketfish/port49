@@ -30,7 +30,7 @@ from .errors import HostKeyError
 # Decision 42 ruling 8, `port49 ssh`'s sshName: known_hosts reads '*', '?', '!', ',' and '[' as patterns, and a
 # leading '@' or '|' as a marker or a hash, so a name holding one could file a key for other devices.
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,252}")
-NAME_RULE = ("port49 takes devices named with letters, digits, '.', '_' and '-' only (decision 42 ruling 8), since "
+NAME_RULE = ("port49 takes devices named with letters, digits, '.', '_' and '-' only, since "
              "the name is written into your known_hosts; a device named otherwise has to be renamed in the inventory before port49 can log in to it")
 
 # A UserKnownHostsFile that keeps nothing.
