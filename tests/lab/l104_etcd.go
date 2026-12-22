@@ -40,7 +40,7 @@ func l104FillLoop(put func(key string, val []byte) error) error {
 // l104Sweep ends an etcd that a crashed run left behind. The pidfile holds the pid, then the data dir. Only a process whose command
 // line is this etcd binary run on that data dir is ended: a pid that something else has reused is left alone. The data dir goes too
 // when it is a test's own temporary one. It says what it did, for the log.
-func l104Sweep(pidfile, bin string, cmdline func(pid int) ([]byte, error), term func(pid int) error) (said string, err error) {
+func l104Sweep(pidfile, bin, tempRoot string, cmdline func(pid int) ([]byte, error), term func(pid int) error) (said string, err error) {
 	raw, err := os.ReadFile(pidfile)
 	if os.IsNotExist(err) {
 		return "", nil
@@ -58,7 +58,8 @@ func l104Sweep(pidfile, bin string, cmdline func(pid int) ([]byte, error), term 
 	if perr != nil || pid <= 1 || dir == "" {
 		return "the pidfile " + pidfile + " names no process; removed", nil
 	}
-	said = fmt.Sprintf("an earlier run's etcd (pid %d) is not running or is not this etcd: left alone", pid)
+	said = fmt.Sprintf("an earlier run's etcd (pid %d) is not running: nothing to end", pid)
+	otherLive := false // a process holds that pid, and it is not this etcd on this dir: its data is not ours to remove
 	if cmd, err := cmdline(pid); err == nil {
 		args := strings.Split(strings.TrimRight(string(cmd), "\x00"), "\x00")
 		if len(args) > 0 && args[0] == filepath.Join(bin, "etcd") && l104HasDataDir(args, dir) {
@@ -66,12 +67,22 @@ func l104Sweep(pidfile, bin string, cmdline func(pid int) ([]byte, error), term 
 				return "", fmt.Errorf("ending the etcd of an earlier run (pid %d): %w", pid, err)
 			}
 			said = fmt.Sprintf("ended the etcd of an earlier run (pid %d, data dir %s)", pid, dir)
+		} else {
+			otherLive = true
+			said = fmt.Sprintf("pid %d of an earlier run's etcd is now another process: left alone, and so is its data dir", pid)
 		}
 	}
-	if strings.Contains(dir, "TestL104") && filepath.IsAbs(dir) {
+	if !otherLive && l104OwnTempDir(dir, tempRoot) {
 		_ = os.RemoveAll(dir)
 	}
 	return said, nil
+}
+
+// l104OwnTempDir says whether dir is a clean absolute path under tempRoot that a TestL104 run made: nothing else is removed.
+func l104OwnTempDir(dir, tempRoot string) bool {
+	root := filepath.Clean(tempRoot)
+	return filepath.IsAbs(dir) && filepath.Clean(dir) == dir && strings.HasPrefix(dir, root+string(filepath.Separator)) &&
+		strings.Contains(dir[len(root):], "TestL104")
 }
 
 func l104HasDataDir(args []string, dir string) bool {

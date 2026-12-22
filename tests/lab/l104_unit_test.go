@@ -48,6 +48,9 @@ type l104Fake struct {
 	failLine           string
 	inAtTry            int // the try of cell B that gets in
 	echo               string
+	bgTook             time.Duration // how long break-glass takes (default 1 s)
+	loginTook          time.Duration // how long the login that meets the second fill takes (default 200 ms)
+	tNoRecord          bool          // that login leaves no port49 record
 
 	fills     int
 	fillAt    []time.Time
@@ -67,6 +70,7 @@ func newL104Fake() *l104Fake {
 func (f *l104Fake) Now() time.Time        { return f.now }
 func (f *l104Fake) Sleep(d time.Duration) { f.now = f.now.Add(d) }
 func (f *l104Fake) log(s string)          { f.calls = append(f.calls, s) }
+func (f *l104Fake) Settle()               { f.log("settle") }
 func (f *l104Fake) Fill() error {
 	f.log("fill")
 	f.puts = append(f.puts, l104FillKey)
@@ -173,7 +177,7 @@ func (f *l104Fake) Open(tok string) (l104Session, error) {
 	f.log("open")
 	return l104FakeSession{f}, nil
 }
-func (s l104FakeSession) Close() {}
+func (s l104FakeSession) Close() { s.f.log("close") }
 func (s l104FakeSession) Run(cmd string) l104Result {
 	f := s.f
 	f.log("session " + cmd)
@@ -186,19 +190,23 @@ func (s l104FakeSession) Run(cmd string) l104Result {
 
 func (f *l104Fake) BreakGlass() l104Result {
 	f.log("breakglass")
-	f.now = f.now.Add(time.Second)
+	took := time.Second
+	if f.bgTook > 0 {
+		took = f.bgTook
+	}
 	st := f.state()
+	f.now = f.now.Add(took)
 	switch {
 	case st == "closed" && f.bgAfterCloseRefuse:
-		return l104Result{Said: "Authentication failed " + f.echo, Took: time.Second}
+		return l104Result{Said: "Authentication failed " + f.echo, Took: took}
 	case st == "full" && !f.bgBeforeCloseIn:
-		r := l104Result{Said: "Authentication failed", Took: time.Second, Records: []string{"redeem deny token_not_found"}}
+		r := l104Result{Said: "Authentication failed", Took: took, Records: []string{"redeem deny token_not_found"}}
 		if f.bgNoRecord {
 			r.Records = nil
 		}
 		return r
 	}
-	return l104Result{In: true, Said: "Cisco IOS XE", Took: time.Second}
+	return l104Result{In: true, Said: "Cisco IOS XE", Took: took}
 }
 
 func (f *l104Fake) Login(tok string) l104Result {
@@ -209,8 +217,17 @@ func (f *l104Fake) Login(tok string) l104Result {
 		return l104Result{Said: "Authentication failed", Took: 500 * time.Millisecond}
 	case st == "full" && f.fills == 2:
 		f.loginAt[2] = f.now
-		f.now = f.now.Add(200 * time.Millisecond)
-		return l104Result{Said: "Authentication failed", Took: 200 * time.Millisecond, Records: []string{"redeem error store_unavailable"}}
+		took := 200 * time.Millisecond
+		if f.loginTook > 0 {
+			took = f.loginTook
+		}
+		f.now = f.now.Add(took)
+		r := l104Result{Said: "Authentication failed", Took: took, Records: []string{"redeem error store_unavailable"},
+			RecordAt: f.loginAt[2].Add(100 * time.Millisecond)}
+		if f.tNoRecord {
+			r.Records, r.RecordAt = nil, time.Time{}
+		}
+		return r
 	}
 	f.tries++
 	f.now = f.now.Add(time.Second)
@@ -462,7 +479,7 @@ func TestL104TheSweepEndsOnlyThisEtcd(t *testing.T) {
 				t.Fatal(err)
 			}
 			var ended []int
-			said, err := l104Sweep(pid, bin, func(p int) ([]byte, error) {
+			said, err := l104Sweep(pid, bin, t.TempDir(), func(p int) ([]byte, error) {
 				if p != 4242 {
 					t.Errorf("the sweep read pid %d", p)
 				}
@@ -477,13 +494,138 @@ func TestL104TheSweepEndsOnlyThisEtcd(t *testing.T) {
 		})
 	}
 	// No pidfile: nothing. A dead pid: nothing ended.
-	if said, err := l104Sweep(filepath.Join(t.TempDir(), "none"), bin, nil, nil); said != "" || err != nil {
+	if said, err := l104Sweep(filepath.Join(t.TempDir(), "none"), bin, t.TempDir(), nil, nil); said != "" || err != nil {
 		t.Errorf("no pidfile: %q %v", said, err)
 	}
 	pid := filepath.Join(t.TempDir(), "etcd.pid")
 	_ = l104WritePidfile(pid, 4243, data)
-	if _, err := l104Sweep(pid, bin, func(int) ([]byte, error) { return nil, os.ErrNotExist },
+	if _, err := l104Sweep(pid, bin, t.TempDir(), func(int) ([]byte, error) { return nil, os.ErrNotExist },
 		func(int) error { t.Error("ended a process that is gone"); return nil }); err != nil {
 		t.Error(err)
+	}
+}
+
+// Finding 1: a request that takes longer than the wait for the close line must not hide the line: W and T grade the time the
+// watcher gave, not "no close within 15 s".
+func TestL104ASlowStepDoesNotHideTheCloseLine(t *testing.T) {
+	f := newL104Fake()
+	f.bgTook = 20 * time.Second // the close line came 8 s after the fill, while break-glass was still in its exchange
+	o := l104RunFake(t, f)
+	if v := o.cell("W").Verdict; v == "FAIL" && strings.Contains(o.cell("W").Obs, "no close within") {
+		t.Fatalf("W: %s %s", v, o.cell("W").Obs)
+	}
+	f = newL104Fake()
+	f.loginTook = 20 * time.Second
+	o = l104RunFake(t, f)
+	if v := o.cell("T"); v.Verdict == "FAIL" && strings.Contains(v.Obs, "no close within") {
+		t.Fatalf("T: %s %s", v.Verdict, v.Obs)
+	}
+}
+
+// Finding 2: T counts a login only when port49 recorded it, and times the close from that record.
+func TestL104CellTNeedsTheLoginsRecord(t *testing.T) {
+	f := newL104Fake()
+	f.tNoRecord = true
+	if c := l104RunFake(t, f).cell("T"); c.Verdict != "NOT MEASURED" {
+		t.Errorf("a login port49 never recorded: T %s (%s), want NOT MEASURED", c.Verdict, c.Obs)
+	}
+	f = newL104Fake()
+	f.closeAfterLogin = -3 * time.Second // the scheduled probe closed port49d before the login reached it
+	if c := l104RunFake(t, f).cell("T"); c.Verdict != "NOT MEASURED" || !strings.Contains(c.Obs, "before") {
+		t.Errorf("a close before the login's record: T %s (%s), want NOT MEASURED", c.Verdict, c.Obs)
+	}
+	// The time is the record's: a slow SSH handshake before the record does not count against the 2 s.
+	f = newL104Fake()
+	f.loginTook = 6 * time.Second
+	f.closeAfterLogin = 500 * time.Millisecond
+	if c := l104RunFake(t, f).cell("T"); c.Verdict != "PASS" {
+		t.Errorf("a close 0.4 s after the record, login 6 s: T %s (%s), want PASS", c.Verdict, c.Obs)
+	}
+}
+
+// Finding 2: before the second fill the session of cell S is closed and port49 has settled, so that no accounting STOP of cell B
+// writes to the full etcd instead of the login.
+func TestL104NothingFromCellBWritesAtTheSecondFill(t *testing.T) {
+	f := newL104Fake()
+	l104RunFake(t, f)
+	last := func(name string) int { return slices.Index(f.calls, name) }
+	fills := 0
+	for i, c := range f.calls {
+		if c == "fill" {
+			if fills++; fills == 2 {
+				if !(last("close") >= 0 && last("close") < i && last("settle") > last("close") && last("settle") < i) {
+					t.Fatalf("before the second fill: close at %d, settle at %d, fill at %d\n%v", last("close"), last("settle"), i, f.calls)
+				}
+			}
+		}
+	}
+	if fills != 2 {
+		t.Fatalf("%d fills", fills)
+	}
+}
+
+// Finding 4: a device's refusal is not a command that ran.
+func TestL104ARefusalIsNotACommandThatRan(t *testing.T) {
+	for out, want := range map[string]bool{
+		"Cisco IOS XE Software, Version 17.13.01a": true,
+		"% Authorization failed.":                  false,
+		"\r\n% Authorization failed.\r\n":          false,
+		"% Invalid input detected at '^' marker.":  false,
+		"":    false,
+		"   ": false,
+	} {
+		if got := l104Granted(out); got != want {
+			t.Errorf("l104Granted(%q) = %v, want %v", out, got, want)
+		}
+	}
+}
+
+// Finding 9: the sweep removes a data dir only when it is a clean path under the test temp folder, and never one that a live
+// process (not ours, left running) still uses.
+func TestL104TheSweepRemovesOnlyItsOwnTempData(t *testing.T) {
+	bin := "/opt/etcd"
+	tmp := t.TempDir()
+	own := filepath.Join(tmp, "TestL104Run1", "001", "data")
+	mk := func(dir string) {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(dir string, cmdline func(int) ([]byte, error)) {
+		pid := filepath.Join(t.TempDir(), "etcd.pid")
+		if err := l104WritePidfile(pid, 4242, dir); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l104Sweep(pid, bin, tmp, cmdline, func(int) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gone := func(int) ([]byte, error) { return nil, os.ErrNotExist }
+	mk(own)
+	run(own, gone)
+	if _, err := os.Stat(own); !os.IsNotExist(err) {
+		t.Error("a dead etcd's own temp data dir stays")
+	}
+	// A path that walks out of the temp folder, though it names TestL104.
+	outside := t.TempDir() // another temp tree, not under tmp
+	keep := filepath.Join(outside, "keep")
+	mk(keep)
+	tricky := filepath.Join(tmp, "TestL104", "..", "..") // cleans to tmp's parent
+	run(tricky, gone)
+	if _, err := os.Stat(keep); err != nil {
+		t.Errorf("a path with .. removed what it named: %v", err)
+	}
+	other := filepath.Join(outside, "TestL104Run2", "data") // clean, names TestL104, but is not under the temp folder
+	mk(other)
+	run(other, gone)
+	if _, err := os.Stat(other); err != nil {
+		t.Error("a data dir outside the temp folder was removed")
+	}
+	// A live process that is not ours keeps its data.
+	alive := filepath.Join(tmp, "TestL104Run3", "data")
+	mk(alive)
+	run(alive, func(int) ([]byte, error) { return []byte("/usr/bin/sleep\x0030\x00"), nil })
+	if _, err := os.Stat(alive); err != nil {
+		t.Error("the data dir of a live process that is not ours was removed")
 	}
 }

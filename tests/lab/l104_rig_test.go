@@ -166,25 +166,33 @@ func (r *l104Real) Mint() (tok, said string) {
 	return tok, r.e.n.redact(said)
 }
 
-// records is what port49 recorded since off, as "event verdict reason", waiting a second for a late line.
-func (r *l104Real) records(off int64) []string {
-	var out []string
+// records is what port49 recorded for user since off, as "event verdict reason", waiting a second for a late line, and the time of
+// the first (from the record). A record of another user, such as the accounting STOP of an open session, is not the request's.
+func (r *l104Real) records(off int64, user string) (out []string, first time.Time) {
 	for _, rec := range r.e.l.waitForRecords(off, time.Second, func(rs []map[string]any) bool { return len(rs) > 0 }) {
+		if user != "" && l88RecUser(rec) != user {
+			continue
+		}
 		out = append(out, strings.TrimSpace(str(rec, "event")+" "+str(rec, "verdict")+" "+str(rec, "reason")))
+		if ts, err := time.Parse(time.RFC3339Nano, str(rec, "ts")); err == nil && first.IsZero() {
+			first = ts
+		}
 	}
-	return out
+	return out, first
 }
 
 func (r *l104Real) login(user, secret string) l104Result {
 	off := r.e.l.mark()
 	t0 := time.Now()
 	outs, err := r.e.l.l88LoginWithin(user, secret, 60*time.Second, "show version")
-	res := l104Result{Took: time.Since(t0), In: err == nil && firstOut(outs) != "" && firstOut(outs) != "nothing"}
+	res := l104Result{Took: time.Since(t0), In: err == nil && l104Granted(firstOut(outs))}
 	res.Said = l88Err(err)
 	if res.In {
 		res.Said = "logged in and ran `show version`"
+	} else if err == nil {
+		res.Said = "the device printed: " + oneLineMax(oneLine(firstOut(outs)), 100)
 	}
-	res.Records = r.records(off)
+	res.Records, res.RecordAt = r.records(off, user)
 	return res
 }
 
@@ -210,13 +218,14 @@ func (s *l104Shell) Close() { s.sh.Close() }
 func (s *l104Shell) Run(cmd string) l104Result {
 	off := s.r.e.l.mark()
 	out, took, ended, err := s.sh.runOrEnd(cmd, 60*time.Second)
-	res := l104Result{Took: took, Records: s.r.records(off)}
+	res := l104Result{Took: took}
+	res.Records, res.RecordAt = s.r.records(off, sliceUser)
 	switch {
 	case err != nil:
 		res.Said = "no answer: " + l88Err(err)
 	case ended:
 		res.Said = "the session ended"
-	case strings.Contains(out, "Authorization failed") || strings.Contains(out, "Invalid input"):
+	case !l104Granted(out):
 		res.Said = oneLineMax(oneLine(out), 120)
 	default:
 		res.In, res.Said = true, "printed its output"
@@ -237,7 +246,7 @@ func l104Setup(e *l88Env) *l104Real {
 		t.Fatal(err)
 	}
 	pidPath := filepath.Join(logs, "etcd.pid")
-	said, err := l104Sweep(pidPath, bin,
+	said, err := l104Sweep(pidPath, bin, os.TempDir(),
 		func(pid int) ([]byte, error) { return os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid)) },
 		func(pid int) error {
 			p, err := os.FindProcess(pid)
@@ -267,4 +276,18 @@ func l104Setup(e *l88Env) *l104Real {
 	r := &l104Real{t: t, e: e, re: re, sock: sock, stop: make(chan struct{})}
 	t.Cleanup(func() { close(r.stop) })
 	return r
+}
+
+// Settle waits until port49's decision log has grown by nothing for 3 s, at most 30 s: an accounting STOP of a session that just
+// ended has been recorded, and so has its write.
+func (r *l104Real) Settle() {
+	count := func() int { return len(r.e.l.recordsSince(0)) }
+	last, quiet := count(), time.Now()
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		if n := count(); n != last {
+			last, quiet = n, time.Now()
+		} else if time.Since(quiet) >= 3*time.Second {
+			return
+		}
+	}
 }

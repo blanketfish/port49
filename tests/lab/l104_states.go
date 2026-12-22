@@ -35,6 +35,8 @@ type l104Result struct {
 	Said    string
 	Took    time.Duration
 	Records []string // "event verdict reason" of each port49 record the request made
+	// RecordAt is the time of port49's first record of the request, from the record itself; zero when there is none.
+	RecordAt time.Time
 }
 
 func (r l104Result) recorded() bool { return len(r.Records) > 0 }
@@ -89,6 +91,9 @@ type l104Rig interface {
 	Open(tok string) (l104Session, error)
 	Login(tok string) l104Result
 	BreakGlass() l104Result
+	// Settle waits until port49 has recorded nothing new for a few seconds, so that nothing from an earlier cell (an accounting
+	// STOP of a session that ended) writes to the next fill.
+	Settle()
 }
 
 // l104Cell is one cell of the note.
@@ -204,9 +209,6 @@ func (r l104Result) what() string {
 	return fmt.Sprintf("%s in %s (%q), %s", state, l104Took(r.Took), oneLineMax(r.Said, 120), rec)
 }
 
-// cut is a request that port49 recorded and that the device got no answer to: the close came before the reply did.
-func (r l104Result) cut() bool { return !r.In && r.recorded() }
-
 func (x *l104Run) run() l104Out {
 	if !x.cellS() {
 		return x.out
@@ -302,14 +304,7 @@ func (x *l104Run) cellW() (closedAt time.Time) {
 		mintSaid = said
 		return l104Result{In: tok != "", Said: said, Took: x.rig.Now().Sub(t0)}
 	})
-	var at time.Time
-	var ok bool
-	for x.rig.Now().Sub(fillAt) < 15*time.Second {
-		if at, ok = closed.At(); ok {
-			break
-		}
-		x.rig.Sleep(250 * time.Millisecond)
-	}
+	at, ok := x.waitFor(closed, fillAt, 15*time.Second, 250*time.Millisecond)
 	var b strings.Builder
 	for _, s := range steps {
 		before := "after the close line"
@@ -336,6 +331,20 @@ func (x *l104Run) cellW() (closedAt time.Time) {
 		x.add("W", "OBSERVED", b.String()+"; the mint said: "+oneLineMax(mintSaid, 160))
 	}
 	return at
+}
+
+// waitFor is when the watcher saw the line, looking at least once however long the steps before took, and then until limit after
+// from. The time it gives is the watcher's: a step that ran past the limit does not hide a line that was there.
+func (x *l104Run) waitFor(w l104Watch, from time.Time, limit, every time.Duration) (time.Time, bool) {
+	for {
+		if at, ok := w.At(); ok {
+			return at, true
+		}
+		if x.rig.Now().Sub(from) >= limit {
+			return time.Time{}, false
+		}
+		x.rig.Sleep(every)
+	}
 }
 
 // cellC: after the close line. The open session, break-glass (MUST get in), a port49 user's login with the token minted before the fill.
@@ -478,8 +487,12 @@ func (x *l104Run) cellB() {
 	x.add("B", "PASS", obs)
 }
 
-// cellT: filled again, a login with a token minted before the fill, then the block a second time.
+// cellT: filled again, a login with a token minted before the fill, then the block a second time. The login counts only if port49
+// recorded it, and the close is timed from that record: the SSH handshake before it, and a scheduled probe that closed port49d
+// before the login arrived, are not what the cell measures.
 func (x *l104Run) cellT() {
+	x.s.Close() // its accounting STOP goes out now, while etcd takes writes
+	x.rig.Settle()
 	tok, said := x.rig.Mint()
 	if tok == "" {
 		x.add("T", "INVALID", "port49 minted no token for the second fill: "+said)
@@ -491,24 +504,22 @@ func (x *l104Run) cellT() {
 	closed := x.rig.Watch(x.mark, l104Closed)
 	loginAt := x.rig.Now()
 	r := x.rig.Login(tok)
-	var at time.Time
-	var ok bool
-	for x.rig.Now().Sub(loginAt) < 15*time.Second {
-		if at, ok = closed.At(); ok {
-			break
-		}
-		x.rig.Sleep(100 * time.Millisecond)
-	}
+	at, ok := x.waitFor(closed, loginAt, 15*time.Second, 100*time.Millisecond)
 	obs := "a token login right after the second fill: " + r.what()
-	if r.cut() {
-		obs += " (the request that met the full etcd was cut off: port49 decided, the device got no answer)"
-	}
-	if !ok {
+	switch {
+	case !r.recorded() || r.RecordAt.IsZero():
+		x.add("T", "NOT MEASURED", obs+": port49 did not record the login, so a close cannot be put to it")
+		return
+	case !ok:
 		x.add("T", "FAIL", obs+"; port49d said no close within 15 s of the login: it waits for the scheduled probe, not the refused write")
 		return
+	case at.Before(r.RecordAt.Add(-500 * time.Millisecond)):
+		x.add("T", "NOT MEASURED", obs+"; port49d's close line came before the login's record ("+l104Took(r.RecordAt.Sub(at))+
+			" before), so the scheduled probe closed it, not this login")
+		return
 	}
-	took := at.Sub(loginAt)
-	obs += "; port49d's close line came " + l104Took(took) + " after the login"
+	took := max(at.Sub(r.RecordAt), 0)
+	obs += "; port49d's close line came " + l104Took(took) + " after port49's record of the login"
 	lines, early := x.runBlock()
 	obs += "; the block again: " + x.blockSaid(lines)
 	switch cmd, good := l104Failed(lines); {
@@ -521,4 +532,20 @@ func (x *l104Run) cellT() {
 	default:
 		x.add("T", "PASS", obs)
 	}
+}
+
+// l104Refusals are what a device prints for a command it will not run.
+var l104Refusals = []string{"Authorization failed", "Authorization denied", "Invalid input", "Authentication failed"}
+
+// l104Granted says whether a device's output is a command that ran, not a refusal.
+func l104Granted(out string) bool {
+	if strings.TrimSpace(out) == "" {
+		return false
+	}
+	for _, r := range l104Refusals {
+		if strings.Contains(out, r) {
+			return false
+		}
+	}
+	return true
 }
