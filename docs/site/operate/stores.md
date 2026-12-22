@@ -203,7 +203,7 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
-| etcd is full (alarm `NOSPACE`) | At the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
+| etcd is full (alarm `NOSPACE`) | At once when a login's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
 | etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
 | port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about 50 seconds. | Run the etcdctl line port49d prints, or give the role the grants `port49d store-roles` prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about 50 seconds. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
@@ -221,6 +221,9 @@ nothing. When the answer is no, port49d closes every listener, as it does for a 
   quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only a few
   kilobytes under its quota, it can take small writes for a while: port49d then opens after about 50 seconds and
   closes again at the next refused write.
+- **A login or command that meets the full etcd may be cut off.** The write it makes is refused and port49d
+  closes at once, so that request can end in a dropped connection instead of an answer. A command that needs no
+  write is still answered until port49d closes.
 - **Open sessions end.** Closing cuts every open session off from port49d. IOS XE then refuses their commands.
   NX-OS and EOS decide locally, so in a session that was already open they allow commands port49 would deny
   ([L41](../reference/lab-register.md#l41)). It is the same when the store is down.

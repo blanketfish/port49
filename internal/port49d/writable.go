@@ -79,7 +79,7 @@ func (c writeCause) what(timeout time.Duration) string {
 func (c writeCause) steps() string {
 	switch c {
 	case causeFull:
-		return "Compact and defragment etcd, then run 'etcdctl alarm disarm'."
+		return "Make room, then disarm: " + storesPage + "#etcd-make-room."
 	case causeCorrupt:
 		return "Compacting does not help: see " + storesPage + "#etcd-corrupt"
 	case causeRole:

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -253,6 +254,9 @@ func makeRoomBlock(t *testing.T) []string {
 	return lines
 }
 
+// commandTimeoutFlag is etcdctl's --command-timeout, in either spelling.
+var commandTimeoutFlag = regexp.MustCompile(`\s--command-timeout(=|\s+)\S+`)
+
 // runMakeRoom runs the block's commands on srv through the client, as etcd's
 // root, in the order the page gives them. A command the test has no client
 // equivalent for fails it, so the page cannot gain a step the test does not
@@ -262,6 +266,7 @@ func runMakeRoom(t *testing.T, srv *etcdtest.Server, lines []string) (said []str
 	root, ctx := srv.Client(t, "root"), context.Background()
 	var rev int64
 	for _, l := range lines {
+		l = commandTimeoutFlag.ReplaceAllString(l, "") // a limit on the call changes none of what the call does
 		switch {
 		case l == "etcdctl alarm list":
 			resp, err := root.AlarmList(ctx)
@@ -372,6 +377,8 @@ func TestEveryAdviceForAFullEtcdLinksTheMakeRoomBlock(t *testing.T) {
 		{"../../docs/site/operate/troubleshooting/index.md", "stores.md#etcd-make-room"},
 		{"../../docs/site/reference/alerts.md", "operate/stores/#etcd-make-room"},
 		{"../../deploy/alerts/port49.rules.yaml", "operate/stores/#etcd-make-room"},
+		{"writable.go", `storesPage + "#etcd-make-room."`}, // what port49d says on stderr
+		{"store.go", `storesPage)`},                       // what the broker's start says
 	} {
 		raw, err := os.ReadFile(p.file)
 		if err != nil {
@@ -379,6 +386,18 @@ func TestEveryAdviceForAFullEtcdLinksTheMakeRoomBlock(t *testing.T) {
 		}
 		if !strings.Contains(string(raw), p.want) {
 			t.Errorf("%s does not link the make-room block (%q)", p.file, p.want)
+		}
+	}
+}
+
+func TestTheBlockParserSkipsACommandTimeout(t *testing.T) {
+	for in, want := range map[string]string{
+		"etcdctl --command-timeout=120s defrag --cluster": "etcdctl defrag --cluster",
+		"etcdctl defrag --cluster --command-timeout 2m":   "etcdctl defrag --cluster",
+		"etcdctl compact \"$rev\"":                        "etcdctl compact \"$rev\"",
+	} {
+		if got := commandTimeoutFlag.ReplaceAllString(in, ""); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
 		}
 	}
 }

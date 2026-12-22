@@ -110,7 +110,7 @@ func TestAStartOnAFullEtcdSaysItIsFull(t *testing.T) {
 				t.Fatalf("the start opened its stores on a full etcd; it said:\n%s", said)
 			}
 			for _, want := range []string{"is full: it answers reads and refuses writes", "is not starting",
-				"start_timeout (10s)", "Compact and defragment etcd, then run 'etcdctl alarm disarm'"} {
+				"start_timeout (10s)", "Make room, then disarm: " + storesPage + "#etcd-make-room"} {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("the start ended with %q, without %q", err, want)
 				}
@@ -206,7 +206,7 @@ func TestAFullEtcdClosesAnIdleDaemonUntilRoomIsMade(t *testing.T) {
 	fillEtcd(t, srv)
 	waitWithin(t, &out, "closing every listener so that devices use their local method", 15*time.Second)
 	if !strings.Contains(out.String(), "port49d: store: etcd, the session store, is full: it answers reads and refuses "+
-		"writes, so no token login can work. Compact and defragment etcd, then run 'etcdctl alarm disarm'. port49d "+
+		"writes, so no token login can work. Make room, then disarm: "+storesPage+"#etcd-make-room. port49d "+
 		"opens again by itself; closing every listener") {
 		t.Fatalf("the close does not say that etcd is full:\n%s", out.String())
 	}
@@ -220,7 +220,7 @@ func TestAFullEtcdClosesAnIdleDaemonUntilRoomIsMade(t *testing.T) {
 	waitCountWithin(t, &out, "port49d: metrics on ", 2, 20*time.Second)
 	waitWithin(t, &out, "keeps its listeners closed", 20*time.Second)
 	if code, body := scrape("/readyz"); code != http.StatusServiceUnavailable || !strings.Contains(body, "is full") ||
-		!strings.Contains(body, "etcdctl alarm disarm") {
+		!strings.Contains(body, "Make room, then disarm") {
 		t.Fatalf("/readyz while closed for a full etcd: %d %q", code, body)
 	}
 	if _, body := scrape("/metrics"); !strings.Contains(body, "port49_store_writable 0") {
