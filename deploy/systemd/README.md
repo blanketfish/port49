@@ -251,7 +251,7 @@ and run them as etcd's root on an etcd server.
 - The broker's role can read and write every port49 key.
 - The daemon's role can write only what a login needs. It can read the revocation marks but not write them, so a stolen
   `port49d` credential cannot lift a revocation.
-- Until etcd authentication is on, the roles do nothing. The output ends with the commands that turn it on.
+- Until etcd's authentication is on, the roles do nothing, and `port49d` refuses to start. Step 4 turns it on. `roles.sh` doesn't: its last lines are a comment.
 
 1. Make the commands. [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) reads both configs and prints `etcdctl` commands. It changes nothing itself:
 
@@ -268,16 +268,25 @@ and run them as etcd's root on an etcd server.
     ```sh title="On an etcd server"
     sh roles.sh
     ```
+4. Turn etcd's authentication on, once per cluster, with the same variables. The user `root` has no password: etcd knows it by its
+   certificate, so you keep signing in with the `root` certificate:
 
-If it prints an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
+    ```sh title="On an etcd server"
+    etcdctl user add root --no-password
+    etcdctl user grant-role root root
+    etcdctl auth enable
+    ```
 
-To check, run `etcdctl role list` with the same variables:
+If `roles.sh` printed an error and no commands, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
+
+To check, run these with the same variables:
 
 ```sh title="On an etcd server"
 etcdctl role list
+etcdctl auth status
 ```
 
-**You should see:** `port49_broker` and `port49_daemon`.
+**You should see:** `port49_broker` and `port49_daemon`, then `Authentication Status: true`.
 
 ## 6. Start port49
 
@@ -609,6 +618,26 @@ Someone changed the directory's owner, or `state_dir` points outside `StateDirec
 2. A `read-only file system` line means the unit's sandbox (`ProtectSystem`) makes that path read-only. Keep `state_dir` inside `StateDirectory=`.
 
 `sudo -u port49-broker port49-broker check-config` shows an ownership fault. A sandbox fault shows only under the unit.
+
+## etcd's roles are not in force
+
+```text title="What the log says"
+stores.directory.etcd.daemon: its identity (CN=port49d): etcd: a store identity reaches past its role: ... etcd's roles for port49 are not in force (auth disabled, ...)
+```
+
+`port49d` refuses to start while etcd's authentication is off, because then any certificate can read and write everything. `roles.sh` makes the roles but doesn't turn authentication on.
+
+1. On an etcd server, as etcd's root (the `ETCDCTL_*` variables of [step 2 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#2-set-up-etcd)), run `etcdctl auth status`.
+2. If it says `Authentication Status: false`, run these once:
+
+    ```sh title="On an etcd server"
+    etcdctl user add root --no-password
+    etcdctl user grant-role root root
+    etcdctl auth enable
+    ```
+3. If it says `true`, the roles are missing or wrong. Apply `port49d store-roles` as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles).
+
+`port49d` starts again by itself within ten seconds. The broker doesn't notice this fault.
 
 ## store-roles refuses and prints no commands
 
