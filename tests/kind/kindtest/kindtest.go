@@ -443,7 +443,7 @@ func (c *Cluster) WaitReady(ns, name string, within time.Duration) {
 				return
 			}
 		}
-		time.Sleep(3 * time.Second)
+		time.Sleep(time.Second) // as shapetest.WaitFor polls; the deadline is unchanged
 	}
 	c.T.Fatalf("pod %s/%s is not Ready after %s: phase %q, restarts %d, waiting %q, init waiting %q", ns, name, within,
 		last.Phase, last.Restarts, last.Waiting, last.InitWaiting)

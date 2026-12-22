@@ -42,6 +42,12 @@ func sha(path string) string {
 
 func TestKindSmoke(t *testing.T) {
 	shapetest.RefuseOnKeyHost(t) // kind's nodes are privileged containers
+	// KIND_GROUP names the cells this run is for (groups.go); empty runs every cell. A wrong name fails now,
+	// before a cluster is made.
+	only, err := smokeGroupCells(os.Getenv("KIND_GROUP"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := bringUp(t, "port49smoke", Options{})
 	if oldRoot() {
 		s.cellFSGroupRed()
@@ -52,7 +58,17 @@ func TestKindSmoke(t *testing.T) {
 	// class now, naming it, before any cell runs.
 	s.c.RequireLocalPV(ns, "data-"+brokerPod)
 
-	cell := s.run
+	ran := 0
+	cell := func(t *testing.T, name string, f func(*testing.T)) {
+		if err := cellGrouped(name, SmokeGroups); err != nil {
+			t.Fatal(err)
+		}
+		if only != nil && !only[name] {
+			return
+		}
+		ran++
+		s.run(t, name, f)
+	}
 	cell(t, "login", s.cellLogin)
 	cell(t, "restart", s.cellRestart)
 	cell(t, "policy_edit", s.cellPolicyEdit)
@@ -66,7 +82,12 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "inventory", s.cellInventory)
 	cell(t, "stop_port49d", s.cellStopPort49d)
 	cell(t, "stop_port49d_autoscaling", s.cellStopPort49dAutoscaling)
-	cell(t, "sealing_key", s.cellSealingKey) // last: it leaves other values and another Secret than the stack's
+	cell(t, "sealing_key", s.cellSealingKey) // last of its group: it leaves other values and another Secret than the stack's
+	// A group that names a cell this function does not call would pass having run less (groups_test.go
+	// checks the text; this checks the run).
+	if only != nil && ran != len(only) {
+		t.Fatalf("KIND_GROUP=%s names %d cells and %d ran", os.Getenv("KIND_GROUP"), len(only), ran)
+	}
 }
 
 // Cell 2: the login. The source is the kind network's gateway, which the inventory lists; refused

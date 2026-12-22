@@ -1,5 +1,6 @@
 # The Kubernetes shape's smoke (plan 12b, Task 11): the chart on a kind cluster with port49's own etcd.
-# make kind-smoke runs the cells; make kind-smoke-red runs the fsGroup cell against the first design's
+# make kind-smoke runs the cells (all of them on one cluster, or one group with KIND_GROUP=<group>, as the
+# smoke job here does); make kind-smoke-red runs the fsGroup cell against the first design's
 # 2755 volume root, with issuance on, and passes only when the kubelet's walk leaves the broker's
 # issuing-ca.key unusable (its log says so and it issues nothing), so a green job is the red result observed.
 #
@@ -16,10 +17,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # One job per group of the smoke's cells (tests/kind/groups.go), each on its own cluster and at the same
+  # time. tests/ci fails a list here that is not the groups, and tests/kind fails a cell in no group or two.
+  # Their checks are kind-cells (<group>); the required check kind-smoke is the summary job at the end.
   smoke:
-    name: kind-smoke
+    name: kind-cells (${{ matrix.group }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, policy, inventory]
     env:
       PORT49_SMOKE_ON_KEY_HOST: "1"
     permissions: {contents: read}
@@ -28,7 +36,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with: {go-version-file: go.mod}
-      - run: make kind-smoke
+      - run: make kind-smoke KIND_GROUP=${{ matrix.group }}
   smoke-red:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -53,3 +61,17 @@ jobs:
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with: {go-version-file: go.mod}
       - run: make kind-enrollments
+  # The check main's ruleset requires, named exactly kind-smoke. It runs always() and is green only when every
+  # group's job succeeded: a skipped required check counts as passed on GitHub, so a skipped, cancelled or failed
+  # group must turn this one red, and "equal to success" is the comparison that does it.
+  summary:
+    name: kind-smoke
+    needs: [smoke]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read}
+    steps:
+      - env:
+          RESULT: ${{ needs.smoke.result }}
+        run: test "$RESULT" = success

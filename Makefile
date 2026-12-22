@@ -803,12 +803,14 @@ bin/kubectl-$(KUBECTL_VERSION):
 # Whatever the result, the cluster is deleted afterwards (the test's own guard covers a signal and the
 # deadline; this covers a make killed between them). To clean up by hand after any aborted run:
 # `bin/kind-v$(KIND_VERSION) delete cluster --name port49smoke`, then `kind get clusters` is empty.
+# `make kind-smoke` runs every cell on one cluster. `make kind-smoke KIND_GROUP=<group>` runs one group of
+# them (tests/kind/groups.go); CI runs one job per group, at the same time.
 kind-smoke: smoke-keyhost image build bin/kind-v$(KIND_VERSION) bin/kubectl-$(KUBECTL_VERSION) bin/helm-$(HELM_VERSION)
 	docker build --target setup -t port49-setup:dev .
 	go build -o bin/oldroot ./tests/kind/cmd/oldroot
 	rc=0; KIND_BIN=$(CURDIR)/bin/kind-v$(KIND_VERSION) KUBECTL_BIN=$(CURDIR)/bin/kubectl-$(KUBECTL_VERSION) \
-	  HELM_BIN=$(CURDIR)/bin/helm-$(HELM_VERSION) OLDROOT_BIN=$(CURDIR)/bin/oldroot \
-	  go test -tags kind ./tests/kind/ -skip '^TestEnrollmentsExportRuns$$' -count=1 -v -timeout 55m || rc=$$?; \
+	  HELM_BIN=$(CURDIR)/bin/helm-$(HELM_VERSION) OLDROOT_BIN=$(CURDIR)/bin/oldroot KIND_GROUP=$(KIND_GROUP) \
+	  go test -tags kind ./tests/kind/ -skip '^TestEnrollmentsExportRuns$$' -count=1 -v -timeout $(if $(KIND_GROUP),40m,55m) || rc=$$?; \
 	  $(CURDIR)/bin/kind-v$(KIND_VERSION) delete cluster --name port49smoke; exit $$rc
 
 # The chart's enrollments export CronJob, run (plan 12c, Task 17, ruling 13): the chart on a kind cluster
