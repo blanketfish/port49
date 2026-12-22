@@ -44,6 +44,11 @@ What to expect from `--principal`:
 3. If that line says `no subject in the policy in force names it`, check the spelling. The mark is written anyway, so a
    typo of a colleague's address revokes nobody. The spellings are on [Identities](../../how-it-works/identities.md).
 
+A revocation does not close a session that is already open on a device that never asks port49 about commands (Junos
+and others). The report names those sessions: close them with the device's own tools
+([a stolen laptop](#a-stolen-laptop), step 2). Also remove the person at your identity provider or directory, so that they
+can't sign in again.
+
 To see what is in force, run `port49 revoke --list`. Each line has an origin: `api <who>` for an operator, or `crl <name>`
 or `ocsp <responder>` for a CA's revocation.
 
@@ -135,11 +140,15 @@ When the file could not be written, the report says `NOT saved to broker.revocat
 `port49_revocations_file_failed` is 1. Revoke again once the disk is fixed
 ([Revocations file failed](../../fix/log-lines.md#revocations-file-failed)).
 
-## Break-glass
+## When every broker is down {#break-glass}
 
 !!! warning
     Offline revocation stops issuance fleet-wide while the brokers are down. Use it only when no admin can reach a
     running broker.
+
+It does what `port49 revoke` does, through the store: it writes the mark, deletes the person's unspent tokens and marks
+their live contexts revoked. Its report names the sessions to close on the devices. The revoke record goes to the
+broker's [log](../../fix/index.md#read-the-log).
 
 Run it on the broker host, with the broker stopped, as the broker's own user. As root it refuses, revokes nothing and
 names the `sudo -u` line to use, because the files it writes belong to that user.
@@ -163,6 +172,8 @@ broker is running, lift it again with [`port49 revoke --lift`](../../reference/c
 
 === "Containers"
 
+    If you run a second broker, stop that one first too: the command refuses while any broker answers.
+
     ```sh title="On the broker server, in the Compose folder"
     docker compose stop port49-broker
     docker compose run --rm --no-deps port49-broker revoke --offline --principal user:bob@example.com
@@ -170,16 +181,19 @@ broker is running, lift it again with [`port49 revoke --lift`](../../reference/c
     docker compose start port49-broker
     ```
 
-    `--lift` instead of the principal's revoke lifts it. It revokes through the store, so etcd must be up. If
-    you run a second broker, stop that one first too. [`port49-broker store-status`](../../reference/commands.md#port49-broker-store-status) reads the broker's stores on
+    `--lift` instead of the principal's revoke lifts it. It revokes through the store, so etcd must be up. [`port49-broker store-status`](../../reference/commands.md#port49-broker-store-status) reads the broker's stores on
     its metrics port.
 
 === "Helm"
 
-    When no broker is reachable:
+    When no broker is reachable, run the script of the release you run, from a checkout of it. **If Argo CD, Flux or an
+    autoscaler manages the release, pause it first** ([how](../servers/restore.md)): it would scale the brokers back while
+    the command runs. The two names are the namespace and the Helm release.
 
     ```sh title="Where you run kubectl and helm"
-    scripts/revoke-offline.sh <ns> <release> -- --principal <name> [--lift|--list]
+    deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com
+    deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com --lift
+    deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --list
     ```
 
     It scales the brokers to 0, runs `port49-broker revoke --offline` against broker-0's volume, and scales back on

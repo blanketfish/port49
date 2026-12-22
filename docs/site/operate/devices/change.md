@@ -17,17 +17,53 @@ have seen it do so. Your devices come from [NetBox or Nautobot](../../install/de
 
 You edit the source, then port49 syncs it, then port49d reads the result. Look for each one:
 
-1. **The sync.** NetBox and Nautobot are read every `interval` (10 minutes by default). To start one now, run this. The service's log then says
-   `sync (...): published bundle N`. With a file, port49d reads it within two reload intervals, so skip this step.
+1. **The sync.** NetBox and Nautobot are read every `interval` (10 minutes by default). To start one now, run this. The service's
+   [log](../../fix/index.md#read-the-log) then says `sync (...): published bundle N`. With a file, port49d reads it within two
+   reload intervals, so skip this step. Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync).
 
-    ```sh title="On the inventory sync server"
-    sudo port49-inventory sync
-    ```
+    === "systemd"
 
-    Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync).
+        ```sh title="On the inventory sync server"
+        sudo port49-inventory sync
+        ```
 
-2. **port49d.** port49d polls every 30 seconds by default. After that its log says `inventory reloaded`. The metric
-   `port49_inventory_bundle_sequence` is the number of the bundle in force, so it should equal the `N` above.
+    === "Containers"
+
+        ```sh title="On the inventory sync server, in the Compose folder"
+        docker compose exec port49-inventory port49-inventory sync
+        ```
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync
+        ```
+
+        With another release name, replace `port49-` at the start of each name.
+
+    Below, "run the sync" means this command. Add `--dry-run` to see what it would change without publishing anything.
+
+2. **port49d.** port49d polls every 30 seconds by default. After that its [log](../../fix/index.md#read-the-log) says
+   `inventory reloaded`. The metric `port49_inventory_bundle_sequence` is the number of the bundle in force, so it should
+   equal the `N` above. Read it like this:
+
+    === "systemd"
+
+        ```sh title="On the port49d server"
+        curl -s 127.0.0.1:9049/metrics | grep port49_inventory_bundle_sequence
+        ```
+
+    === "Containers"
+
+        ```sh title="On the port49d server"
+        curl -s 127.0.0.1:9049/metrics | grep port49_inventory_bundle_sequence
+        ```
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl get --raw "/api/v1/namespaces/port49/pods/port49-port49d-0:9049/proxy/metrics" | grep port49_inventory_bundle_sequence
+        ```
 
 ## Add a device
 
@@ -57,10 +93,7 @@ than 3 devices an hour until you allow it ([held changes](held-changes.md)).
 2. Look at what the change does before it ships.
     - **NetBox or Nautobot:** edit the device, then ask the service what a sync would change. It publishes nothing.
 
-        ```sh title="On the inventory sync server"
-        sudo port49-inventory sync --dry-run
-        ```
-
+        Run the sync with `--dry-run` ([how](#how-you-see-that-a-change-went-through)).
         Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync). A held change shows with an
         ID. Look for removals, and for a device that nobody can log in to.
 
@@ -103,7 +136,7 @@ The new switch has a new name at the old address, or the old name at a new addre
 3. A removal is refused if it is more than a tenth of the fleet, which with nine devices or fewer is every removal. In that case
    [raise the limit on purpose](remove-many.md#a-deliberate-large-removal) before you edit.
 4. In one edit, add the new device and remove or rename the old one.
-    - **NetBox or Nautobot:** make the edit, then run `sudo port49-inventory sync`.
+    - **NetBox or Nautobot:** make the edit, then run the sync ([how](#how-you-see-that-a-change-went-through)).
     - **A file:** edit it. port49d reads it by itself.
 5. Check that port49 took it, as above. You should see `published bundle N` and then `inventory reloaded`.
 6. Log in to the new switch with [`port49 ssh`](../../reference/commands.md#port49-ssh). You should get a session.

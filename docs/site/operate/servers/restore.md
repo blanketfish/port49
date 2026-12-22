@@ -13,22 +13,68 @@ A restore is the one routine operation that can admit a person you [revoked](../
 Do the steps in order. A step marked **Check** is a stop: do not go on until the check passes. If you restore
 Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
+**First, find the snapshot.** It is the file you restore from. See [Turn on backups and monitoring](../../install/backups-and-monitoring.md) for how each install makes it.
+
+=== "systemd"
+
+    On an etcd server, in `/var/backups/port49`, as `etcd-<date>.db`. The timer keeps 14 days.
+
+=== "Containers"
+
+    Wherever your own snapshot job writes. The stack ships none.
+
+=== "Helm"
+
+    On the PVC of the backup CronJob (`port49-etcd-snapshot`, if you turned it on). A snapshot that only sits on the host of the
+    etcd it came from is lost with it: copy it off.
+
 1.  **Stop what could reach the restored store.**
 
     **On Helm, first suspend every GitOps controller** (Argo CD auto-sync or self-heal, Flux) that manages
-    `port49` or `port49-etcd`. The commands are in the [Velero runbook](../../install/velero.md), in the paragraph
-    before its step 1. Resume it after step 6.
+    `port49` or `port49-etcd`. Note the Argo CD sync policy first (`argocd app get <app> -o json`). We haven't tested
+    these two commands. The [Velero runbook](../../install/velero.md), in the paragraph before its step 1, says what to
+    do for a parent Application. Resume it after step 6.
+
+    ```sh title="Where you run kubectl and helm"
+    argocd app set <app> --sync-policy none
+    flux suspend helmrelease <name> -n <namespace>
+    ```
+
+    Use the line of the tool you have.
 
     A StatefulSet cannot serve loopback only (step 2), so on Helm the brokers held at 0 are the only guard. A
     controller that puts the replicas back lets a broker reach the restored store before the delete and before
     the revocations are re-issued, and **can admit a revoked principal**.
 
-    **Stop every `port49-broker`.** On systemd, run `systemctl stop port49-broker` on every broker host. With
-    containers, stop the `port49-broker` service. On Helm, scale the broker StatefulSet to 0.
+    **Stop every `port49-broker`.**
+
+    === "systemd"
+
+        ```sh title="On the broker server"
+        sudo systemctl stop port49-broker
+        ```
+
+    === "Containers"
+
+        ```sh title="On the broker server, in the Compose folder"
+        docker compose stop port49-broker
+        ```
+
+    === "Helm"
+
+        Write down the number of replicas first, to put them back in step 5.
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 get statefulset/port49-broker -o jsonpath='{.spec.replicas}{"\n"}'
+        kubectl -n port49 scale statefulset/port49-broker --replicas=0
+        ```
+
+        With another release name, replace `port49-` at the start of each name.
 
     port49d may run on: while the store is down it closes its listeners, so devices use their local login.
     **Also stop every port49d** in any of these cases, because port49d may then not see the restore, and the
-    delete below must land before it reaches the store:
+    delete below must land before it reaches the store (`sudo systemctl stop port49d`, `docker compose stop port49d`,
+    or the same scale to 0 of `statefulset/port49-port49d`):
 
     - the restore also restored the spool directory or [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir);
     - a port49d's spool is new;
@@ -38,6 +84,11 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     `etcdutl snapshot restore <snapshot> --data-dir <new dir> --bump-revision 1000000000 --mark-compacted`,
     with the member flags your cluster uses (`--name`, `--initial-cluster`,
     `--initial-advertise-peer-urls`).
+
+    This step is for an etcd you run on hosts, as on systemd. For the stack's own etcd in containers, or the chart's example
+    etcd, **we haven't tested these steps**: restore each member's data volume (`etcd-N-data` in the Compose file, the
+    StatefulSet's claims on Helm) with the same `etcdutl` command, from etcd's own image, then do as the next paragraph says.
+    A Velero restore of the Helm volumes is [tested](../../install/velero.md).
 
     Start the members serving clients on **loopback only**, for example
     `--listen-client-urls https://127.0.0.1:2379 --advertise-client-urls https://127.0.0.1:2379`. Leave the
@@ -66,19 +117,35 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     usual client URLs.
 
     On Helm the one-shot Job `restore-unspent` runs these three deletes from etcd's own image, as etcd's
-    root. The Velero runbook uses it.
+    root. Run it from a checkout of the release you run. Edit `PREFIX` in the file if your store prefix is not `/port49/`:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl apply -f deploy/helm/port49/examples/velero/restore-unspent.yaml
+    kubectl -n port49-etcd wait --for=condition=complete job/restore-unspent --timeout=4m
+    kubectl -n port49-etcd logs job/restore-unspent --all-containers
+    kubectl -n port49-etcd delete job/restore-unspent
+    ```
+
+    **Check:** the `wait` returns. If it times out, read the log: it says why. Don't go on.
 
 4.  **Re-issue the revocations no broker's `marks.json` holds,** while every broker is still stopped. These
     are:
 
     - those made while every broker was down, since no broker saw them;
-    - if no broker's [`state_dir`](../../reference/config/port49-inventory.md#state_dir) survived the restore, every revocation made since the snapshot.
+    - if no broker's [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir) survived the restore, every revocation made since the snapshot.
 
     Run [`port49-broker revoke --offline --principal <principal>`](../../reference/commands.md#port49-broker-revoke) on a broker host as the broker's user
     (`sudo -u port49-broker`; as root it refuses and names the line). With containers, run
-    `docker compose run --rm --no-deps port49-broker revoke --offline --principal <principal>`. On Helm,
-    `deploy/helm/port49/scripts/revoke-offline.sh` does the same from the repository root. It leaves the
-    brokers at the 0 it finds.
+    `docker compose run --rm --no-deps port49-broker revoke --offline --principal <principal>`. On Helm, run the
+    script `deploy/helm/port49/scripts/revoke-offline.sh` from a checkout of the release you run. Pause a GitOps
+    controller first, or it scales the brokers back while the command runs. It leaves the brokers at the 0 it finds.
+
+    ```sh title="Where you run kubectl and helm"
+    deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com
+    deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --list
+    ```
+
+    The two names are the namespace and the Helm release.
 
 5.  **Check [`broker.policy_file`](../../reference/config/port49d.md#broker-policy_file) on every broker host** before any broker starts. Step 3 deleted
     `meta/judged`, so the reload guard at a broker's start has no judged bundle to check against. The first
@@ -86,14 +153,15 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     on. A policy file the guard would have refused is not caught. Confirm each host holds the policy you
     mean to serve.
 
-    **Start the brokers, first a broker whose [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir) survived the restore.** The first broker
+    **Start the brokers** (`sudo systemctl start port49-broker`, `docker compose start port49-broker`, or on Helm
+    `kubectl -n port49 scale statefulset/port49-broker --replicas=<the number you wrote down>`), **first a broker whose [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir) survived the restore.** The first broker
     puts back only the revocations its own `marks.json` holds that the store lacks, and names them. A broker
-    on an empty or new [`state_dir`](../../reference/config/port49-inventory.md#state_dir) that runs first puts back none of the revocations made since the snapshot:
+    on an empty or new [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir) that runs first puts back none of the revocations made since the snapshot:
     its line says `had no marks.json at this start`. If no broker's `state_dir` survived, step 4 had to
     re-issue them all.
 
     The first broker also applies every mark to the restored contexts and purges the unspent tokens.
-    **Check:** a broker printed `every unspent token is purged`. If none did, delete the restored tokens
+    **Check:** a broker's [log](../../fix/index.md#read-the-log) says `every unspent token is purged`. If none did, delete the restored tokens
     again as root (step 3). Then start any port49d you stopped.
 
 6.  **Lift again,** with [`port49 revoke --lift`](../../reference/commands.md#port49-revoke), any revocation that was lifted since the snapshot and that
