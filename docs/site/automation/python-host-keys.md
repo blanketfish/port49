@@ -38,8 +38,7 @@ Netmiko's `NetmikoTimeoutException` and never Paramiko's `BadHostKeyException`.
 Paramiko compares against the first key of the presented type. So after a rotation that appended a second
 key of one type, `connect` can refuse with `host_key_changed` until you remove the old line.
 
-A refusal after the mint leaves that token unused; it expires. That Paramiko refuses a wrong key
-before it authenticates was measured on 2026-10-14 (`tests/lab/results/L65-<platform>.md`).
+A refusal after the mint leaves that token unused. It expires.
 
 ## When you get `host_key_uncheckable`
 
@@ -55,3 +54,7 @@ The client refuses when it meets any of these:
 - keys filed only in types Paramiko cannot load (`ssh-dss`, `sk-*`)
 - a device with nothing filed that offers only types Paramiko cannot check
 - in the Ansible lookup, a port49 name that is not an inventory host, minted on a host that connects with `network_cli` (mint for `inventory_hostname`)
+
+??? info "How we tested this"
+    That Paramiko refuses a wrong key before it authenticates was measured on 2026-10-14
+    (`tests/lab/results/L65-<platform>.md`).
