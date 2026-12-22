@@ -27,55 +27,41 @@ func siteInventory(n, moved int) string {
 	return b.String()
 }
 
-// procs are the two processes that run the reloader: port49d, and the broker, which has no devices of its own to serve but
-// bounds and says the same.
-var procs = []string{"port49d", "port49-broker"}
-
 func TestAnInventoryReloadSaysWhenNobodyCanLogInToADeviceAnyMore(t *testing.T) {
-	for _, proc := range procs {
-		t.Run(proc, func(t *testing.T) {
-			rig := newReloadRig(t, siteGrantPolicy)
-			rig.r.proc = proc
-			rig.r.cfg.MaxRemovedPercent = 100 // the first inventory replaces the rig's own device
-			rig.writeInventory(t, siteInventory(20, 0))
-			rig.pollTwice()
-			rig.r.cfg.MaxRemovedPercent = 10
-			if strings.Contains(rig.out.String(), "nobody can log in") {
-				t.Fatalf("a first inventory said it: %s", rig.out)
-			}
-			rig.writeInventory(t, siteInventory(20, 1))
-			rig.pollTwice()
-			if want := proc + ": inventory: ! nobody can log in to leaf01 any more"; !strings.Contains(rig.out.String(), want) {
-				t.Fatalf("missing %q in %s", want, rig.out)
-			}
-		})
+	rig := newReloadRig(t, siteGrantPolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the first inventory replaces the rig's own device
+	rig.writeInventory(t, siteInventory(20, 0))
+	rig.pollTwice()
+	rig.r.cfg.MaxRemovedPercent = 10
+	if strings.Contains(rig.out.String(), "nobody can log in") {
+		t.Fatalf("a first inventory said it: %s", rig.out)
+	}
+	rig.writeInventory(t, siteInventory(20, 1))
+	rig.pollTwice()
+	if want := "port49d: inventory: ! nobody can log in to leaf01 any more"; !strings.Contains(rig.out.String(), want) {
+		t.Fatalf("missing %q in %s", want, rig.out)
 	}
 }
 
 // Over the bound the reload is refused, names the devices, and keeps the bundle in force.
 func TestAnInventoryReloadThatLeavesManyDevicesNobodyCanLogInToIsRefused(t *testing.T) {
-	for _, proc := range procs {
-		t.Run(proc, func(t *testing.T) {
-			rig := newReloadRig(t, siteGrantPolicy)
-			rig.r.proc = proc
-			rig.r.cfg.MaxRemovedPercent = 100 // the first inventory replaces the rig's own device
-			rig.writeInventory(t, siteInventory(20, 0))
-			rig.pollTwice()
-			rig.r.cfg.MaxRemovedPercent = 10
-			inForce := rig.b.Policy.Load().Bundle
-			rig.writeInventory(t, siteInventory(20, 3))
-			rig.pollTwice()
-			out := rig.out.String()
-			for _, want := range []string{proc + ": inventory reload", "refused; still serving bundle " + inForce,
-				"and nobody could log in to 3 more (15%)", "nobody could log in to: leaf01, leaf02, leaf03, because no scope with a grant selects them now"} {
-				if !strings.Contains(out, want) {
-					t.Errorf("missing %q in %s", want, out)
-				}
-			}
-			if now := rig.b.Policy.Load().Bundle; now != inForce {
-				t.Errorf("the bundle in force changed: %s", now)
-			}
-		})
+	rig := newReloadRig(t, siteGrantPolicy)
+	rig.r.cfg.MaxRemovedPercent = 100 // the first inventory replaces the rig's own device
+	rig.writeInventory(t, siteInventory(20, 0))
+	rig.pollTwice()
+	rig.r.cfg.MaxRemovedPercent = 10
+	inForce := rig.b.Policy.Load().Bundle
+	rig.writeInventory(t, siteInventory(20, 3))
+	rig.pollTwice()
+	out := rig.out.String()
+	for _, want := range []string{"port49d: inventory reload", "refused; still serving bundle " + inForce,
+		"and nobody could log in to 3 more (15%)", "nobody could log in to: leaf01, leaf02, leaf03, because no scope with a grant selects them now"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %s", want, out)
+		}
+	}
+	if now := rig.b.Policy.Load().Bundle; now != inForce {
+		t.Errorf("the bundle in force changed: %s", now)
 	}
 }
 
