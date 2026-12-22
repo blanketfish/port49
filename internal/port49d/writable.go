@@ -153,7 +153,8 @@ var roleless = &roleWords{
 	what: "etcd refuses port49d even the one key every role may read, so the etcd user named by the CN of " +
 		"port49d's client certificate has probably lost its role, and token logins fail.",
 	steps: "Check it with 'etcdctl user get <that user>', and give it the role again with " +
-		"'etcdctl user grant-role <that user> " + etcdstore.RoleDaemon + "'.",
+		"'etcdctl user grant-role <that user> " + etcdstore.RoleDaemon + "'. " +
+		"If that role is gone too, apply the commands 'port49d store-roles' prints.",
 }
 
 // roleWordsOf says a refused op of the probe: the key, whether port49d was
