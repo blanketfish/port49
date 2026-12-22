@@ -63,6 +63,7 @@ In NetBox's or Nautobot's web pages:
    [these objects](what-is-read.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
+4. Decide which devices port49 serves now. Devices you haven't set up yet must stay out until their device page adds them ([how](index.md#set-up-later)).
 
 ## 2. Put the files in place
 

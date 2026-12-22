@@ -12,7 +12,7 @@ This page sets up a Cisco IOS XE router so people log in through port49, and por
 You need:
 
 - SSH access to the router.
-- One running port49d server, or two, with the router in [the inventory](../devices/index.md).
+- One running port49d server, or two. Leave the router out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
 - IOS XE 17.18.1 or later for TLS. Plain TCP works on older releases.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 

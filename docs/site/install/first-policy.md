@@ -27,7 +27,7 @@ The test commands read your devices from a file.
       --verify-key /etc/port49/inventory-signing.pub > inventory.yaml
     ```
 
-    You should see no output, and a new `inventory.yaml`. With containers or Helm, use the first command of
+    You should see no output, and a new `inventory.yaml`. If you keep devices out of the sync until their device pages ([why](devices/index.md#set-up-later)), the file lacks `leaf1` and `router1`. Add them to this copy, for the tests only: `- {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}`. With containers or Helm, use the first command of
     [step 5 of First sync](devices/netbox-nautobot.md#moving-from-a-file) for your method, and keep its output as `inventory.yaml`.
 
 === "A file"

@@ -40,6 +40,16 @@ Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inv
 | Remove many devices at once | [Large removals](../../operate/devices/remove-many.md) |
 | Let through a changed key, transport or address | [Held changes](../../operate/devices/held-changes.md) |
 
+## Keep a device out until you set it up {#set-up-later}
+
+A device that is in the inventory is answered by port49d as soon as it asks. A device you are about to set up asks while you paste its
+configuration, and port49d then refuses break-glass in the middle of the paste. So a device stays out of the inventory until the step of its
+[device page](../device/index.md) that adds it.
+
+- **A file:** don't list the device yet. For the first policy's tests, write the two devices into a test copy of the file.
+- **NetBox or Nautobot:** tag only the devices port49 should serve, and name the tag in
+  [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags) ([how](what-is-read.md#filter-devices)). Give the tag to a device at its page's adding step. A device without the tag stays out.
+
 ## Who may write the inventory
 
 !!! warning "Inventory write access is a privilege"

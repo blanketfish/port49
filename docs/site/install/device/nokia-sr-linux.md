@@ -15,7 +15,7 @@ This page sets up a Nokia SR Linux device so people log in through port49. port4
 You need:
 
 - SSH access to the device.
-- One running port49d server, or two, with the device in [the inventory](../devices/index.md).
+- One running port49d server, or two. Leave the device out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
 - A `platforms:` block for SR Linux in your policy file ([`platforms`](../../reference/config/policy.md#platforms) in the policy reference). Without it every login is refused.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 - There is no TLS file for this platform. Use TACACS+ on port 49.
