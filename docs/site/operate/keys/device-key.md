@@ -79,23 +79,24 @@ never an edit.
     === "Containers"
 
         Run these in the Compose folder (`deploy/compose/`), with the project name `port49` (`docker compose -p` changes the
-        volume prefix). The command prints where the key is and never the key, and refuses a name that exists.
+        volume prefix). The command prints where the key is and never the key, and refuses a name that exists. The name `tacacs_v2` is an example:
+        use the name your policy gives the new version.
 
         ```sh title="On the port49d server, in the Compose folder"
         docker run --rm -v port49_port49d-keys:/k --entrypoint port49d port49-setup:dev \
-          key device core-v2 --dir /k --device-owner 0 --device-group 65532
+          key device tacacs_v2 --dir /k --device-owner 0 --device-group 65532
         ```
 
         The file is `0:65532`, 0440, in the `port49d-keys` volume. The policy names it as
-        `file:/run/port49/keys/core-v2`.
+        `file:/run/port49/keys/tacacs_v2`.
 
         Then save a copy with your other secrets, with the stack running:
 
         ```sh title="On the port49d server, in the Compose folder"
-        (umask 077; docker compose cp port49d:/run/port49/keys/core-v2 - > local/core-v2.tar)
+        (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
         ```
 
-        `local/core-v2.tar` is a tar archive of the one file, mode 0600, and nothing of it reaches the terminal. git
+        `local/tacacs_v2.tar` is a tar archive of the one file, mode 0600, and nothing of it reaches the terminal. git
         ignores `local/` in that directory and nowhere else. Move the archive to where you keep your other secrets.
 
         Each Compose host runs its own stack, so a device that lists port49d on two hosts needs the same key file in each
