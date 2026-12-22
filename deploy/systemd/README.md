@@ -646,6 +646,14 @@ Someone changed the directory's owner, or `state_dir` points outside `StateDirec
 
 `sudo -u port49-broker port49-broker check-config` shows an ownership fault. A sandbox fault shows only under the unit.
 
+## store-roles refuses and prints no commands
+
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+
+1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
+2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
+
 ## etcd's roles are not in force
 
 ```text title="What the log says"
@@ -665,14 +673,6 @@ stores.directory.etcd.daemon: its identity (CN=port49d): etcd: a store identity 
 3. If it says `true`, the roles are missing or wrong. Apply `port49d store-roles` as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles).
 
 `port49d` starts again by itself within ten seconds. The broker doesn't notice this fault.
-
-## store-roles refuses and prints no commands
-
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
-
-1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
-2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
-3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
 
 ## More
 

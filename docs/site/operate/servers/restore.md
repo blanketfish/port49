@@ -132,7 +132,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
            new folder and to loopback only, which keeps every port49d and broker away from the restored store. Leave the TLS settings and the
            peer URLs as they are, so the members find each other:
 
-            ```yaml title="/etc/etcd/etcd-1.yaml"
+            ```text title="/etc/etcd/etcd-1.yaml"
             data-dir: /var/lib/etcd/etcd-1.restored
             listen-client-urls: https://127.0.0.1:2379
             advertise-client-urls: https://127.0.0.1:2379

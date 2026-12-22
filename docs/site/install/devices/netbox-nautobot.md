@@ -13,10 +13,9 @@ an admin account in NetBox or Nautobot.
 The steps are the same for NetBox 4.x and for Nautobot 2.x and 3.x. Where they differ, the step says so.
 
 !!! note "On a new install, nothing is published until a device has its tag"
-    The service publishes a device list only when at least one device is in it. On a new install no device has the tag yet,
-    because each device gets it at the step of its [device page](../device/index.md#add-to-the-inventory) that adds it. So steps 1 to 4
-    end with a read that works and no published list, and port49d and the broker go on with their file. Step 6 switches them, after
-    the first device page. If port49 serves devices already, do all the steps in one go.
+    The service publishes a list only when at least one device is in it. On a new install no device has the tag yet: each
+    device gets it at the step of its [device page](../device/index.md#add-to-the-inventory) that adds it. So steps 1 to 4 end with a read that
+    works and no list. Step 6 comes after your first device page. If port49 serves devices already, do all the steps at once.
 
 If port49-inventory or your source is down, logins go on with the last devices.
 
@@ -257,14 +256,13 @@ Two settings of your own go in before the first start:
 1. **Only tagged devices.** Under the source, at the same indent as `url`, add [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags)
    with the tag from step 1. A device without the tag stays out ([more](what-is-read.md#filter-devices)):
 
-    ```yaml title="Under the source, in the service's config"
+    ```text title="Under the source, in the service's config"
     filter: {tags: [port49]}
     ```
 
 2. **Key groups that cover your devices.** In the policy, [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) must match each device by address, site, role or
-   name. port49d has no shared key for a device that none of them matches, so its logins fail. The service reads the same policy: when
-   `key_groups` admit none of the devices, it publishes nothing. The shipped policy has `192.0.2.0/24`, so replace that network
-   with the one your devices connect from. Do it on every port49d and broker host, and on this host if it is another one.
+   name. A device that none of them matches has no shared key, so its logins fail, and when none of your devices matches, the service publishes
+   nothing. The shipped policy has `192.0.2.0/24`: replace it with the network your devices connect from, on every port49d and broker host and on this one.
 
 Each device needs its own name and its own address. port49 tells devices apart by them, but NetBox allows the same name in two
 sites and the same address in two VRFs.
@@ -287,16 +285,15 @@ strips, are only left out.
 
     [`check-config`](../../reference/commands.md#port49-inventory-check-config) ends with `the offline checks pass`.
 
-    **On a new install,** no device has the tag yet, so the service publishes nothing, and that is right. Check that it can read your
+    **On a new install,** no device has the tag yet, so the service publishes nothing. That is right. Check that it can read your
     source, with [`sync --dry-run`](../../reference/commands.md#port49-inventory-sync):
 
     ```sh title="On the inventory sync server"
     sudo port49-inventory sync --dry-run
     ```
 
-    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. A wrong URL, CA or token gives another
-    reason, naming the source. A tag that doesn't exist in NetBox is named too. Fix it, and run the dry run again. When the only reason left is that no device is in the list, go on
-    with [What next](#what-next). Step 6 waits for your first device.
+    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
+    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
 
     **If port49 serves devices already,** wait for the first sync ([`healthcheck`](../../reference/commands.md#port49-inventory-healthcheck)). That takes under a minute, and
     longer for thousands of devices:
@@ -341,9 +338,8 @@ strips, are only left out.
     docker compose exec port49-inventory port49-inventory sync --dry-run
     ```
 
-    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. A wrong URL, CA or token gives another
-    reason, naming the source. A tag that doesn't exist in NetBox is named too. Fix it, and run the dry run again. When the only reason left is that no
-    device is in the list, go on with [What next](#what-next). Step 6 waits for your first device.
+    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
+    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
 
     **If port49 serves devices already,** wait for the first sync. That takes under a minute, and longer for thousands of devices:
 
@@ -385,9 +381,8 @@ strips, are only left out.
     kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
     ```
 
-    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. A wrong URL, CA or token gives another
-    reason, naming the source. A tag that doesn't exist in NetBox is named too. Fix it, and run the dry run again. When the only reason left is that no
-    device is in the list, go on with [What next](#what-next). Step 6 waits for your first device.
+    You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
+    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
 
     **If port49 serves devices already,** wait for the first sync:
 
@@ -501,10 +496,9 @@ to do.
 
 ## 6. Point port49d and the broker at it {#point-at-service}
 
-**On a new install, do this step after the adding step of your first [device page](../device/index.md#add-to-the-inventory), not before.** That step gives one
-device the tag and runs a sync, and you should see `published bundle` in the service's log. Until a list is published, port49d
-and the broker would keep their TACACS+ port and their API closed, and nobody could sign in. Meanwhile they keep
-`inventory_file`, with an empty list or your first devices in it.
+**On a new install, do this step after the adding step of your first [device page](../device/index.md#add-to-the-inventory).** That step tags one
+device and runs a sync, and the service's log then says `published bundle`. Before that, port49d and the broker would keep their TACACS+ port and
+their API closed. Until then they keep `inventory_file`.
 
 === "systemd"
 
