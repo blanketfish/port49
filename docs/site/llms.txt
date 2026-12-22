@@ -4,7 +4,7 @@
 
 ## Read this first
 
-- [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The steps an operator, or an agent acting for one, follows to set port49 up end to end, with the check after each step and the points where a human decides.
+- [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 - [AI agents quick start](https://blanketfish.github.io/port49/latest/agents/quick-start/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
 
 ## Home
@@ -150,7 +150,7 @@
 - [Ansible collection](https://blanketfish.github.io/port49/latest/automation/ansible/): Run Ansible against network devices with port49 tokens from the port49.client lookup.
 - [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automation/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
 - [AI agents quick start](https://blanketfish.github.io/port49/latest/agents/quick-start/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
-- [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The steps an operator, or an agent acting for one, follows to set port49 up end to end, with the check after each step and the points where a human decides.
+- [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 
 ## Reference
 
