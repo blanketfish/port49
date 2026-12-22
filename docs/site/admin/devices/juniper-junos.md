@@ -16,8 +16,8 @@ You need:
 - Junos 26.2R1 or later on a routing and switching platform for TLS.
 - The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
 
-!!! warning "If port49 answers with an error, the device refuses break-glass for a few seconds"
-    [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. An error from port49 is final: break-glass waits until port49d closes its listener, about 6 seconds. Keep a console path open for that wait. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do.
+!!! warning "While port49 answers, the device refuses break-glass"
+    [Break-glass](index.md#break-glass) is the device's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 answers with an error, the error is final: break-glass waits until port49d closes its listener, about 6 seconds. [Get in with break-glass](../../operate/troubleshooting/index.md#break-glass-does-not-work) has what to do.
 
 ## Load the configuration
 
@@ -35,7 +35,7 @@ What the file does, in the order it does it:
 - **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
 - **The break-glass account** has `class super-user`. You set its password by hand.
 
-The login classes and the remote template user are not in the files. After loading the file, load the lines from [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export):
+The login classes and the remote template user are not in the files. After loading the file, load the lines from [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). Run it on a machine that has the `port49` command and your `port49d.yaml`, such as the port49d server. It prints `set` and `delete` lines on standard output, and no secret is read. Paste them into the device in step 3.
 
 ```sh title="On the port49d server"
 port49 platform export --classes --config port49d.yaml juniper_junos
@@ -114,7 +114,7 @@ Keep a session open until a port49 user has logged in, and don't `commit` a cand
 
 ## Turn it off again
 
-We haven't tested taking port49 off a Junos device. Take the device out of the inventory first, so break-glass can log in, and keep a session open.
+We haven't tested taking port49 off a Junos device, and we haven't tested whether taking the device out of the inventory lets break-glass in on Junos. What we measured is stopping every port49d the device uses: break-glass logs in then, but port49 stops serving every device those servers serve. Keep a session open.
 
 ## What we haven't tested
 

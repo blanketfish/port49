@@ -48,10 +48,47 @@ The [`platforms` entry](../../reference/config/policy.md#platforms) in the polic
 
 ## Paste it, step by step
 
-1. Log in with the admin account you use today. Set the break-glass account's password by hand: no file holds one.
-2. Set `source-address` to an address configured on an interface of the network instance. The device's management address is learned by DHCP, and the commit refuses it. In the lab, one commit deleted the dhcp-client and set a static address.
-3. Load the file and `commit`.
-4. Add the device to the inventory on every port49d it uses.
+1. Log in with the admin account you use today, and enter candidate mode.
+
+    ```text title="On the device"
+    enter candidate
+    ```
+
+2. Set `source-address` to an address configured on an interface of the network instance. The device's management address is learned by DHCP, and the commit refuses it. One commit deletes the dhcp-client and sets a static address, with its prefix length. Our lab used `mgmt0`:
+
+    ```text title="On the device"
+    delete interface mgmt0 subinterface 0 ipv4 dhcp-client
+    interface mgmt0 {
+        subinterface 0 {
+            ipv4 {
+                address <SOURCE_ADDRESS> {
+                }
+            }
+        }
+    }
+    ```
+
+3. Load the file in the same candidate, then create the break-glass account's password. No file holds one.
+
+    ```text title="On the device"
+    system {
+        aaa {
+            authentication {
+                user <BREAKGLASS_USER> {
+                    password <a password only you know>
+                }
+            }
+        }
+    }
+    ```
+
+4. Commit.
+
+    ```text title="On the device"
+    commit now
+    ```
+
+5. Add the device to the inventory on every port49d it uses.
 
 These steps were tested with the whole file in place.
 
@@ -76,7 +113,7 @@ These steps were tested with the whole file in place.
 
 **Can you log in with a port49 account that may configure this device?**
 
-**Yes.** Log in, load the file again, and `commit`.
+**Yes.** Log in, type `enter candidate`, load the file again, and `commit now`.
 
 **No.** Stop every port49d the device uses. Break-glass logs in then. Stopping port49d takes port49 away from every device it serves, so do it in a maintenance window.
 
@@ -84,7 +121,7 @@ Keep a session open until a port49 user has logged in.
 
 ## Turn it off again
 
-We haven't tested taking port49 off an SR Linux device. Take the device out of the inventory first, and keep a session open.
+We haven't tested taking port49 off an SR Linux device, and we haven't tested whether taking the device out of the inventory lets break-glass in on SR Linux. What we measured is break-glass with port49d stopped: it logs in, but port49 stops serving every device that port49d serves. Keep a session open.
 
 ## What we haven't tested
 
