@@ -63,3 +63,24 @@ and the console of the device. Keep a local account at hand: logins to the devic
     - port49 uses the device name exactly as the source gives it. A device named `leaf-01` with a certificate for
       `leaf-01.example.com` needs `dns_suffixes: [example.com]`. Renaming the device in the source can stop its logins until
       it has a new certificate.
+
+## What each platform does
+
+With no port set, and with a mixed list of a TLS server and a plain one, the platforms differ.
+
+| Platform | Port with none set | Sends | Mixed list, plain server | Falls to local on an ERROR answer |
+|---|---|---|---|---|
+| IOS XE | 6049 | leaf and intermediate | connection reset before any header | No |
+| EOS | 300 | leaf only | connection reset before any header | Yes |
+| Junos | 49 | leaf and intermediate | connection reset before any header | Yes, with `password` after `tacplus` |
+| NX-OS | 49 | leaf and intermediate | no connection | Yes |
+| XRd | 49 | leaf and intermediate | sends plain TACACS+ headers | No |
+
+!!! warning "A device may still send a plain header"
+    We haven't tested whether the three that reset the connection would have sent a plain header if the server had
+    stayed up. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not
+    served, but its header is on the wire.
+
+??? info "How we tested this"
+    The table comes from the lab runs of [L73](../reference/lab-register.md#l73), and the certificate-name rule above
+    from the same runs.

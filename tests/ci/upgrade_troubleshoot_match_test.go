@@ -72,14 +72,6 @@ var upgradeSteps = []struct {
 		{what: "to upgrade one group and check it before the other",
 			anyOf: []string{"check it, then the other", "check it as in step 1, then stop the old one"}},
 	}},
-	{"a change of the policy or the inventory", regexp.MustCompile(`^Change the policy or the inventory$`), []need{
-		{what: "the hash to look for", anyOf: []string{"sha256sum "}},
-		{what: "the log lines that show whether the policy is in force",
-			anyOf: []string{"grep -E 'policy (and inventory )?reload|is the policy in force again'"}},
-		{what: "the alert for a refused file", link: "/reference/alerts/#port49_policy_file_refused"},
-		{what: "the warning against a restart", anyOf: []string{"Don't restart port49d to push it through"}},
-		{what: "that devices from NetBox or Nautobot are changed there", anyOf: []string{"NetBox or Nautobot"}},
-	}},
 }
 
 // upgradeNeeds are what every upgrade section says somewhere, whatever the step.

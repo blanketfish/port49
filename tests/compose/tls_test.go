@@ -137,7 +137,7 @@ tls_listener:
 		t.Fatal(err)
 	}
 
-	// The device is a TLS device in the inventory, as "Migrating a device from tcp to tls" on the same page
+	// The device is a TLS device in the inventory, as "Move a device to TLS" says:
 	// says: port49d declines a `transport: tcp` device on the RFC 9887 listener before any handshake. Nothing
 	// in this case logs in over port 49.
 	inv := filepath.Join(s.config, "inventory.yaml")
