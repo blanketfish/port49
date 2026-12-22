@@ -109,8 +109,7 @@ func (r *l104Real) Run(setup []string, line string) l104Line {
 		l.Exit = -1
 	}
 	// Only what these commands print: alarm names, sizes and member lines. Never a key or a value.
-	trimmed := strings.Split(strings.TrimSpace(string(out)), "\n")
-	l.Output = oneLineMax(trimmed[len(trimmed)-1], 300) // a table's last line is its row
+	l.Output = oneLineMax(l104LastRow(string(out)), 300) // a table's border is not its row
 	l.DBTo, l.InTo, _ = r.DBSize()
 	r.e.logf("L104 block line %q: exit %d in %s: %s", line, l.Exit, l.Took.Round(time.Millisecond), l.Output)
 	return l
@@ -186,7 +185,7 @@ func (r *l104Real) login(user, secret string) l104Result {
 	off := r.e.l.mark()
 	t0 := time.Now()
 	outs, err := r.e.l.l88LoginWithin(user, secret, 60*time.Second, "show version")
-	res := l104Result{Took: time.Since(t0), In: err == nil && l104Granted(firstOut(outs))}
+	res := l104Result{Took: time.Since(t0), In: l104LoggedIn(outs, err)}
 	res.Said = l88Err(err)
 	if res.In {
 		res.Said = "logged in and ran `show version`"
@@ -278,14 +277,15 @@ func l104Setup(e *l88Env) *l104Real {
 
 // Settle waits until port49's decision log has grown by nothing for 3 s, at most 30 s: an accounting STOP of a session that just
 // ended has been recorded, and so has its write.
-func (r *l104Real) Settle() {
+func (r *l104Real) Settle() bool {
 	count := func() int { return len(r.e.l.recordsSince(0)) }
 	last, quiet := count(), time.Now()
 	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
 		if n := count(); n != last {
 			last, quiet = n, time.Now()
 		} else if time.Since(quiet) >= 3*time.Second {
-			return
+			return true
 		}
 	}
+	return false
 }

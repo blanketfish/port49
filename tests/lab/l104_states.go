@@ -24,9 +24,12 @@ const (
 	// l104RefusedClose is how soon a refused write of a request closes port49d, with a second for the poll.
 	l104RefusedClose = 2 * time.Second
 	// l104OpenBy is the page's "about 50 seconds" with ten for the poll and the first probe.
-	l104OpenBy   = 60 * time.Second
-	l104BackFor  = 3 * time.Minute
-	l104BackEach = 5 * time.Second
+	l104OpenBy = 60 * time.Second
+	// l104CloseSlack is how long before a login's record a close line may be and still be the login's: the record and the line are
+	// stamped by different clocks of one host, and the watcher's stamp is up to a poll late.
+	l104CloseSlack = 50 * time.Millisecond
+	l104BackFor    = 3 * time.Minute
+	l104BackEach   = 5 * time.Second
 )
 
 // l104Result is one request to the device: the device's own words, how long it took, and what port49 recorded for it.
@@ -93,7 +96,7 @@ type l104Rig interface {
 	BreakGlass() l104Result
 	// Settle waits until port49 has recorded nothing new for a few seconds, so that nothing from an earlier cell (an accounting
 	// STOP of a session that ended) writes to the next fill.
-	Settle()
+	Settle() bool
 }
 
 // l104Cell is one cell of the note.
@@ -489,34 +492,62 @@ func (x *l104Run) cellB() {
 
 // cellT: filled again, a login with a token minted before the fill, then the block a second time. The login counts only if port49
 // recorded it, and the close is timed from that record: the SSH handshake before it, and a scheduled probe that closed port49d
-// before the login arrived, are not what the cell measures.
+// before the login arrived, are not what the cell measures. When the probe did win, the cell is tried once more in the same run,
+// after the recovery block and the reopening, and the note says that the first try measured nothing and why.
 func (x *l104Run) cellT() {
-	x.s.Close() // its accounting STOP goes out now, while etcd takes writes
-	x.rig.Settle()
+	if x.s != nil {
+		x.s.Close() // its accounting STOP goes out now, while etcd takes writes
+		x.s = nil
+	}
+	again, why := x.tryT(true)
+	if !again {
+		return
+	}
+	x.fact("the first try of cell T measured nothing (" + why + "); it was tried once more, after the recovery block and the reopening")
+	lines, _ := x.runBlock()
+	listens := x.rig.Watch(x.mark, l104Listens)
+	if _, ok := x.waitFor(listens, x.rig.Now(), l104OpenBy+30*time.Second, 500*time.Millisecond); !ok {
+		x.add("T", "NOT MEASURED", "the first try measured nothing ("+why+"), and port49d did not listen again within "+
+			l104Took(l104OpenBy+30*time.Second)+" of the recovery block ("+x.blockSaid(lines)+"), so there was no second try")
+		return
+	}
+	x.tryT(false)
+}
+
+// tryT is one try of cell T. It adds the cell, except when it is the first try, measured nothing, and says so (again, with why).
+func (x *l104Run) tryT(first bool) (again bool, why string) {
+	if !x.rig.Settle() {
+		x.fact("port49's decision log was still growing 30 s after the last request when the fill for cell T began, so a write left " +
+			"over from an earlier cell may explain an early close")
+	}
 	tok, said := x.rig.Mint()
 	if tok == "" {
 		x.add("T", "INVALID", "port49 minted no token for the second fill: "+said)
-		return
+		return false, ""
 	}
 	if !x.fill("T") {
-		return
+		return false, ""
 	}
 	closed := x.rig.Watch(x.mark, l104Closed)
 	loginAt := x.rig.Now()
 	r := x.rig.Login(tok)
 	at, ok := x.waitFor(closed, loginAt, 15*time.Second, 100*time.Millisecond)
 	obs := "a token login right after the second fill: " + r.what()
+	nothing := func(why string) (bool, string) {
+		if first {
+			return true, why
+		}
+		x.add("T", "NOT MEASURED", obs+": "+why+" (the second try, so the cell stays unmeasured)")
+		return false, ""
+	}
 	switch {
 	case !r.recorded() || r.RecordAt.IsZero():
-		x.add("T", "NOT MEASURED", obs+": port49 did not record the login, so a close cannot be put to it")
-		return
+		return nothing("port49 did not record the login, so a close cannot be put to it")
 	case !ok:
 		x.add("T", "FAIL", obs+"; port49d said no close within 15 s of the login: it waits for the scheduled probe, not the refused write")
-		return
-	case at.Before(r.RecordAt.Add(-500 * time.Millisecond)):
-		x.add("T", "NOT MEASURED", obs+"; port49d's close line came before the login's record ("+l104Took(r.RecordAt.Sub(at))+
-			" before), so the scheduled probe closed it, not this login")
-		return
+		return false, ""
+	case at.Before(r.RecordAt.Add(-l104CloseSlack)):
+		return nothing("port49d's close line came " + l104Took(r.RecordAt.Sub(at)) + " before the login's record, so the scheduled probe closed it, not this login")
 	}
 	took := max(at.Sub(r.RecordAt), 0)
 	obs += "; port49d's close line came " + l104Took(took) + " after port49's record of the login"
@@ -528,10 +559,11 @@ func (x *l104Run) cellT() {
 	case early:
 		x.add("T", "FAIL", obs+": port49d listened before the alarm was disarmed")
 	case !good:
-		x.add("T", "FAIL", obs+": `"+cmd+"` failed the second time")
+		x.add("T", "FAIL", obs+": `"+cmd+"` failed")
 	default:
 		x.add("T", "PASS", obs)
 	}
+	return false, ""
 }
 
 // l104Refusals are what a device prints for a command it will not run.
@@ -548,4 +580,21 @@ func l104Granted(out string) bool {
 		}
 	}
 	return true
+}
+
+// l104LoggedIn says whether a login that ran `show version` was granted: no error, and output that is a command that ran. No output
+// at all (firstOut says "nothing") is not a login.
+func l104LoggedIn(outs []string, err error) bool {
+	return err == nil && len(outs) > 0 && l104Granted(outs[0])
+}
+
+// l104LastRow is the last line of a command's output that starts with a bar (a table's last row), or its last line.
+func l104LastRow(out string) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.HasPrefix(lines[i], "|") {
+			return lines[i]
+		}
+	}
+	return lines[len(lines)-1]
 }

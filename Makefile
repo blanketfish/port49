@@ -455,7 +455,7 @@ lab-l103-paste: build
 # minutes after the boot. It needs PORT49_LAB_ETCD_BIN (the directory holding etcd and etcdctl, v3.6.15); the test refuses as
 # INVALID without it. The etcd it starts has a 16 MiB quota.
 lab-l104: build
-	PORT49_LAB_PLATFORMS=iosxe PORT49_LAB_ETCD_BIN=$(PORT49_LAB_ETCD_BIN) go test -tags lab ./tests/lab/ -run '^TestL104$$' -count=1 -v -timeout 60m
+	PORT49_LAB_PLATFORMS=iosxe PORT49_LAB_ETCD_BIN=$(PORT49_LAB_ETCD_BIN) go test -tags lab ./tests/lab/ -run '^TestL104$$' -count=1 -v -timeout 90m
 
 # L98's stop pass: order D pasted and stopped at each place the paste can stop, per image (about 30 to 47 minutes; on IOS XE
 # with the console's own lists off, as shipped, expect more: each refused console login is tried again after a minute).

@@ -51,6 +51,8 @@ type l104Fake struct {
 	bgTook             time.Duration // how long break-glass takes (default 1 s)
 	loginTook          time.Duration // how long the login that meets the second fill takes (default 200 ms)
 	tNoRecord          bool          // that login leaves no port49 record
+	noSettle           bool          // the decision log never goes quiet
+	earlyTries         int           // the first this many tries of T meet a close that came before the login (a scheduled probe)
 
 	fills     int
 	fillAt    []time.Time
@@ -70,7 +72,7 @@ func newL104Fake() *l104Fake {
 func (f *l104Fake) Now() time.Time        { return f.now }
 func (f *l104Fake) Sleep(d time.Duration) { f.now = f.now.Add(d) }
 func (f *l104Fake) log(s string)          { f.calls = append(f.calls, s) }
-func (f *l104Fake) Settle()               { f.log("settle") }
+func (f *l104Fake) Settle() bool          { f.log("settle"); return !f.noSettle }
 func (f *l104Fake) Fill() error {
 	f.log("fill")
 	f.puts = append(f.puts, l104FillKey)
@@ -93,9 +95,13 @@ func (f *l104Fake) closeAt(g int) (time.Time, bool) {
 	if g > f.fills {
 		return time.Time{}, false
 	}
-	if g == 2 {
+	if g >= 2 {
 		l, ok := f.loginAt[g]
-		return l.Add(f.closeAfterLogin), ok
+		d := f.closeAfterLogin
+		if g-1 <= f.earlyTries {
+			d = -3 * time.Second // a scheduled probe closed port49d before this login reached it
+		}
+		return l.Add(d), ok
 	}
 	return f.fillAt[g-1].Add(f.closeAfter), true
 }
@@ -152,7 +158,7 @@ func (w l104FakeWatch) At() (time.Time, bool) {
 	if !ok || f.now.Before(at) {
 		return time.Time{}, false
 	}
-	if f.now.After(at) && w.text == l104Listens && !f.listenBeforeDisarm {
+	if w.text == l104Listens && !f.listenBeforeDisarm {
 		f.opened = true
 	}
 	return at, true
@@ -215,15 +221,15 @@ func (f *l104Fake) Login(tok string) l104Result {
 	case st == "closed":
 		f.now = f.now.Add(500 * time.Millisecond)
 		return l104Result{Said: "Authentication failed", Took: 500 * time.Millisecond}
-	case st == "full" && f.fills == 2:
-		f.loginAt[2] = f.now
+	case st == "full" && f.fills >= 2:
+		f.loginAt[f.fills] = f.now
 		took := 200 * time.Millisecond
 		if f.loginTook > 0 {
 			took = f.loginTook
 		}
 		f.now = f.now.Add(took)
 		r := l104Result{Said: "Authentication failed", Took: took, Records: []string{"redeem error store_unavailable"},
-			RecordAt: f.loginAt[2].Add(100 * time.Millisecond)}
+			RecordAt: f.loginAt[f.fills].Add(100 * time.Millisecond)}
 		if f.tNoRecord {
 			r.Records, r.RecordAt = nil, time.Time{}
 		}
@@ -656,5 +662,85 @@ func TestL104TheEnvironmentIsCheckedFirst(t *testing.T) {
 	}
 	if got := l104WithoutEtcdctlEnv([]string{"A=1", "ETCDCTL_CERT=x", "B=2"}); !slices.Equal(got, []string{"A=1", "B=2"}) {
 		t.Errorf("without etcdctl env: %v", got)
+	}
+}
+
+// R2-1: a login that printed nothing is not a login.
+func TestL104ALoginThatPrintedNothingIsNotIn(t *testing.T) {
+	for name, tc := range map[string]struct {
+		outs []string
+		err  error
+		want bool
+	}{
+		"output":         {[]string{"Cisco IOS XE Software"}, nil, true},
+		"only a newline": {[]string{"\r\n"}, nil, false},
+		"an empty line":  {[]string{""}, nil, false},
+		"no output":      {nil, nil, false},
+		"a refusal":      {[]string{"% Authorization failed."}, nil, false},
+		"an error":       {[]string{"Cisco IOS XE Software"}, errors.New("eof"), false},
+	} {
+		if got := l104LoggedIn(tc.outs, tc.err); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// R2-2: when a scheduled probe closed port49d before T's login, T is tried once more in the same run, and says so.
+func TestL104CellTIsTriedOnceMoreWhenTheCloseCameFirst(t *testing.T) {
+	f := newL104Fake()
+	f.earlyTries = 1
+	o := l104RunFake(t, f)
+	if c := o.cell("T"); c.Verdict != "PASS" {
+		t.Fatalf("T after a second try: %s %s", c.Verdict, c.Obs)
+	}
+	if f.fills != 3 || len(o.Facts) == 0 || !strings.Contains(strings.Join(o.Facts, "\n"), "first try of cell T measured nothing") {
+		t.Errorf("fills %d, facts %q", f.fills, o.Facts)
+	}
+	settles := 0
+	for _, c := range f.calls {
+		if c == "settle" {
+			settles++
+		}
+	}
+	if settles < 2 {
+		t.Errorf("the second try did not settle first: %v", f.calls)
+	}
+	f = newL104Fake()
+	f.earlyTries = 2
+	o = l104RunFake(t, f)
+	if c := o.cell("T"); c.Verdict != "NOT MEASURED" || f.fills != 3 {
+		t.Errorf("two tries that measured nothing: T %s after %d fills (%s)", c.Verdict, f.fills, c.Obs)
+	}
+	// A login that was recorded and closed in time is not tried again.
+	f = newL104Fake()
+	l104RunFake(t, f)
+	if f.fills != 2 {
+		t.Errorf("a good first try was repeated: %d fills", f.fills)
+	}
+}
+
+// R2-3 and R2-5: a close 200 ms before the record is a scheduled one's, and a log that never goes quiet is said.
+func TestL104ASmallSlackAndASettleThatFails(t *testing.T) {
+	f := newL104Fake()
+	f.noSettle = true
+	f.earlyTries = 0
+	f.closeAfterLogin = -200 * time.Millisecond // record at +100 ms: the close is 300 ms before it
+	o := l104RunFake(t, f)
+	if c := o.cell("T"); c.Verdict != "NOT MEASURED" {
+		t.Errorf("a close 300 ms before the record: T %s (%s)", c.Verdict, c.Obs)
+	}
+	if !strings.Contains(strings.Join(o.Facts, "\n"), "still growing") {
+		t.Errorf("no fact that the log never settled: %q", o.Facts)
+	}
+}
+
+// R2-4: the last line that starts with | is a table's row.
+func TestL104ATablesRowIsItsLastLineWithABar(t *testing.T) {
+	table := "+----+----+\n| A  | B  |\n+----+----+\n| 1  | 2  |\n+----+----+"
+	if got := l104LastRow(table); got != "| 1  | 2  |" {
+		t.Errorf("row %q", got)
+	}
+	if got := l104LastRow("compacted revision 12"); got != "compacted revision 12" {
+		t.Errorf("a plain line: %q", got)
 	}
 }
