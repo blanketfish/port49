@@ -3759,7 +3759,7 @@ make<span class="w"> </span><span class="nb">test</span><span class="w"> </span>
 </code></pre></div>
 <ul>
 <li><code>make test</code> runs the lab harness's unit tests (no device), the Python client and Ansible collection tests
-  (Python 3.10 or later), and the whole Go suite (<code>go test ./... -count=1</code>). A full run takes about 20 minutes.</li>
+  (Python 3.10 or later), and the whole Go suite, with the slowest tests in parts side by side. A full run takes about 8 minutes.</li>
 <li><code>make vet</code> fails on any file <code>gofmt</code> would change, then runs <code>go vet</code>. A change is not ready until both
   commands pass, and you should report their real output in the pull request.</li>
 <li>Anything that needs a device image, a container runtime or the lab is a separate <code>make lab-*</code> target and
