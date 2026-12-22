@@ -223,6 +223,8 @@ Give the token's user **view** permission on these, and nothing else:
 | `virtual_machines` with interface addresses | `virtualization.vminterface` | `virtualization.vminterface` |
 | The tenant in `map` | `tenancy.tenant` | `tenancy.tenant` |
 | `location_type.` in `map` | none | `dcim.locationtype`, and `dcim.location` for every location |
+| `site.region.` in `map` | `dcim.region`, for every region | none (use `location_type.`) |
+| `site.group.` in `map` | `dcim.sitegroup`, for every site group | none (use `location_type.`) |
 
 If one is missing, NetBox and Nautobot mostly answer with an empty value and no error. port49 compares the number
 of empty values with a second count at every sync. If the token can't see something that the source's `map`, `filter` or
@@ -366,10 +368,10 @@ for each source. Every key is in the [service reference](../reference/config/por
 
 Only in two cases:
 
-- Your policy matches on something port49 can't read from a built-in field, such as `pci`, a rack, or NetBox's region.
+- Your policy matches on something port49 can't read from a built-in field, such as `pci` or a rack.
 - You move devices from a shared key to TLS one by one.
 
-The name, address, platform, site, role and tenant, and on Nautobot the site above a room, need none. The same
+The name, address, platform, site, role and tenant, on NetBox the region and site group, and on Nautobot the site above a room, need none. The same
 holds for virtual machines:
 
 | What port49 needs | Where it comes from | Custom field? |
@@ -380,7 +382,7 @@ holds for virtual machines:
 | `site` and `role`, for policy scopes | NetBox: the site and role slugs. Nautobot: the role's name, and the name of the location the device is in, not its parent. | No |
 | The site above a room or a building (Nautobot) | The nearest location of a type you name, with `location_type.Site` in `map` ([how](#site-above-a-room)) | No |
 | The tenant | NetBox: `tenant.slug` in `map`. Nautobot: `tenant.name` ([how](#tenant)) | No |
-| NetBox's region or site group | port49 can't read them yet | **Yes**, a copy of the value |
+| NetBox's region or site group | The outermost one or the whole path, with `site.region.top`, `site.region.path`, `site.group.top` or `site.group.path` in `map` ([how](#region)). Nautobot has none: use `location_type.<type>` or a custom field. | No |
 | Anything else a policy scope matches, such as `pci` | A custom field you name in `map` ([how](#own-field)) | **Yes** |
 | Shared key | Never from the source. Set it in the policy's `key_groups:`, by address range, attribute or device name. | No |
 | TLS instead of a shared key | `transport: tls` on the source, or a field you name in `transport_field` ([how](#synced-transport)) | No, or one text field if you move over gradually |
@@ -474,6 +476,53 @@ instead:
 
 If you change `site` directly anyway and more than 3 devices would get another key, port49-inventory
 [holds those devices](#held-changes).
+
+##### The region and site group (NetBox) {#region}
+
+A device is in a region and a site group through its site, and both are trees. Name the value you want in `map`, beside
+`platform`, and restart port49-inventory:
+
+```yaml
+    map:
+      platform: platform.slug
+      site: site.slug
+      region: site.region.top
+      area: site.region.path
+```
+
+Example, for a site in the region `amsterdam`, inside `netherlands`, inside `emea`:
+
+| In `map` | The device gets |
+|---|---|
+| `site.region.top` | `emea` |
+| `site.region.path` | `emea/netherlands/amsterdam` |
+| a site directly in `emea`, either one | `emea` |
+| a site in no region, either one | not set |
+
+`site.group.top` and `site.group.path` do the same for the site group. A virtual machine is read the same way, through its
+site. One with no site has no region.
+
+- **`site.region.slug` is refused.** NetBox lets two regions have one slug under different parents, so a scope for it could
+  give access to both. Use `top`, or `path`.
+- A device with no value is counted in the log, and the scope's `on_missing:` decides about it
+  ([Policy](policy-rules.md#on_missing)).
+- The token needs `dcim.region`, or `dcim.sitegroup`, **for every one**. If it can't see a region above a device's site, the
+  sync fails and names the permission. Nothing is published with an empty value, the last good inventory stays in use, and a
+  device removed from NetBox stays in port49 until you fix it. Add the permission.
+- A region renamed in NetBox, a site that moves to another region, and a region that moves under another parent change no
+  device, so no device webhook fires: the next scheduled sync picks them up. For an immediate sync, add `dcim.site`,
+  `dcim.region` and `dcim.sitegroup` to the webhook's object types.
+- `site.region.path` must fit in 255 bytes. NetBox allows 100 characters in a slug, so three long levels can go over. Then
+  the sync fails and names the devices, since leaving the value unset would switch off a deny scope on it. Map
+  `site.region.top` instead, or shorten the slugs. The sync fails the same way for a slug that is empty or holds anything
+  but letters, digits, `-` and `_`, since a `/` in one would give two regions one path.
+- Changing a value on a running system changes every device's value. Don't change `region` from `top` to `path` in place:
+  add the new one under another name first, as [for `site`](#site-above-a-room).
+- To go back to an older port49-inventory, take these `map` entries out first: it refuses to start with a path it doesn't
+  read.
+- **Nautobot has no regions or site groups** beyond its tree of locations. `location_type.Region` is the nearest location
+  of that type, the innermost one, not the outermost. For a site group, use a location type if the tree has a level for it,
+  or a custom field.
 
 ##### The tenant {#tenant}
 
