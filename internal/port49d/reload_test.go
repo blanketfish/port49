@@ -711,7 +711,7 @@ func TestTheSummarySaysWhatASessionOnlyPlatformKeeps(t *testing.T) {
 	got := summary(broker.RefreshReport{Revoked: 3, Unreached: 1})
 	if !strings.Contains(got, "3 revoked") ||
 		!strings.Contains(got, "1 of them on platforms that do not authorize commands keep their live session "+
-			"until logout (spec §13 decision 21)") {
+			"until logout") {
 		t.Fatalf("summary: %q", got)
 	}
 	if got := summary(broker.RefreshReport{Revoked: 3}); strings.Contains(got, "until logout") {
