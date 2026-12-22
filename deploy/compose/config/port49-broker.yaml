@@ -24,7 +24,7 @@ broker:
   # register that URL, with "backchannel logout session required" on.
   identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}
+      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
       # - type: oidc
       #   issuer: https://sso.corp.example.com/realms/corp
       #   client_id: port49-cli                # the public client people log in with

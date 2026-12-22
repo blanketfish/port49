@@ -37,7 +37,7 @@ func checkSignInChoices(t *testing.T, r renderer) {
 	if oidc == "" || password == "" {
 		t.Fatalf("the sign-in part needs a values block for OIDC and one for directory password (OIDC %v, password %v)", oidc != "", password != "")
 	}
-	flat := strings.Join(strings.Fields(part), " ")
+	flat := strings.ToLower(strings.Join(strings.Fields(part), " "))
 	for _, want := range []string{"leave `ca.crt` out", "delete `username:` from every subject"} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("the sign-in part does not say %q", want)

@@ -247,7 +247,7 @@ pub "$L/etcd/ca.pem" /vol/broker-etc/etcd/ca.pem
 pub "$L/etcd/port49-broker.pem" /vol/broker-etc/etcd/port49-broker.pem
 key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem
 # The client CA: only for certificate sign-in (README, "How people sign in"). OIDC or a directory password has none.
-[ ! -f "$L/broker/broker-ca.pem" ] || pub "$L/broker/broker-ca.pem" /vol/broker-etc/broker/broker-ca.pem
+[ ! -f "$L/broker/client-ca.pem" ] || pub "$L/broker/client-ca.pem" /vol/broker-etc/broker/client-ca.pem
 pub "$L/broker/broker.pem" /vol/broker-etc/broker/broker.pem
 key "$L/broker/broker-key.pem" /vol/broker-etc/broker/broker-key.pem
 once "$L/secrets/broker-encryption.key" /vol/broker-etc/secrets/broker-encryption.key "$U" "$U" 0400

@@ -180,45 +180,60 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 
 ### How people sign in
 
-Pick the way your people sign in, and set it up in `/etc/port49/port49-broker.yaml` now: a broker with the wrong choice
-won't start, and step 7 needs it. Each choice below says which lines to keep, delete or add. The provider's own side is on
-the page for that choice.
+Pick the way your people sign in, and set it up in `/etc/port49/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
+needs it. The provider's own side is on the page for each choice.
 
-- **Client certificates only.** Keep the file as shipped. Its `x509` line trusts the CA in `client-ca.pem` from step 3.
-  See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
-- **OIDC only.** Replace the `humans:` list with the one below, and add `issuance: {}`. Then delete the `x509` line, and delete the
-  `certificate_status` line, which only certificates use. You don't need `client-ca.pem`. Keep the `per_login_mfa:` lines. Use your provider's issuer and domains, and a client name you will register there
-  ([`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer),
-  [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id),
-  [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim),
-  [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains)).
-  The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+**Client certificates only.** Keep the file as shipped. Its `x509` line trusts the CA in `client-ca.pem` from step 3. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
-    ```yaml title="/etc/port49/port49-broker.yaml"
-    broker:
-      identity:
-        humans:
-          - type: oidc
-            issuer: https://idp.example.com/realms/corp
-            client_id: port49
-            principal_claim: preferred_username
-            principal_domains: ["example.com"]
-        issuance: {}
-    ```
-- **Directory password only.** Replace `humans:` with the list below, add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime), delete the
-  `certificate_status` line, and add the `broker.directory` block from [The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/). The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`. No `client-ca.pem` either.
-  See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+**OIDC only.** In `/etc/port49/port49-broker.yaml`:
 
-    ```yaml title="/etc/port49/port49-broker.yaml"
-    broker:
-      identity:
-        humans:
-          - type: directory_password
-            second_factor: totp
-            principal_domains: ["example.com"]
-        issuance: {}
-    ```
-- **More than one.** Keep one entry for each way under `humans:`. While the `x509` entry stays, so do `client-ca.pem` and `certificate_status`.
+1. Replace the whole `humans:` list with the one below. The `x509` line goes with it.
+2. Add `issuance: {}`.
+3. Delete the `certificate_status` line, which only certificates use.
+4. Keep the `per_login_mfa:` lines.
+
+You don't need `client-ca.pem`. The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+
+```yaml title="/etc/port49/port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - type: oidc
+        issuer: https://idp.example.com/realms/corp
+        client_id: port49
+        principal_claim: preferred_username
+        principal_domains: ["example.com"]
+    issuance: {}
+```
+
+The keys:
+
+- [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
+- [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
+
+**Directory password only.** In `/etc/port49/port49-broker.yaml`:
+
+1. Replace the whole `humans:` list with the one below.
+2. Add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
+3. Delete the `certificate_status` line.
+4. Add the `broker.directory` block from [The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/).
+5. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
+
+You don't need `client-ca.pem` either. See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+
+```yaml title="/etc/port49/port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - type: directory_password
+        second_factor: totp
+        principal_domains: ["example.com"]
+    issuance: {}
+```
+
+**More than one.** Keep one entry for each way under `humans:`. While the `x509` entry stays, so do `client-ca.pem` and `certificate_status`.
 
 !!! warning "Before the first certificate sign-in"
     If your client CA has no OCSP responder (AD CS and step-ca often have none), set `certificate_status` to `crls:` first.
@@ -276,6 +291,8 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     ```
 
     **You should see:** `0 refusals, N not checked; the offline checks pass` at the end of each.
+
+    If a refusal names `client-ca.pem` and says `no such file`, the `x509` line is still in the broker config but the file is missing. Put the CA file in place, or delete the `x509` and `certificate_status` lines if nobody signs in with a certificate (step 4).
 2. Start both:
 
     ```sh title="On the port49d and broker servers"

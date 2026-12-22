@@ -46,7 +46,7 @@ else with the blocks below. Change `leaf1` and `router1` to your devices, `alice
 `bob@example.com` to a colleague's.
 
 You need an admin role now. Setting up a device means saving its configuration while you are signed in as a port49 user, and the device refuses
-break-glass from then on ([Set up a device](device/index.md)). Narrow your role later, when the devices are set up. Your colleague gets a role that
+break-glass from then on ([Set up a device](device/index.md)). Narrow your role later, when the devices are set up ([Roles and grants](../operate/policy/roles-and-grants.md)). Your colleague gets a role that
 can only read, so that the tests below show both a permit and a deny.
 
 ```yaml title="policy.yaml"
@@ -96,7 +96,7 @@ The keys that matter:
 - [`subjects.identity`](../reference/config/policy.md#subjects-identity): the person, by the name they sign in with
 - [`grants`](../reference/config/policy.md#grants-subject): ties the subject to the scope with the role
 - [`key_groups.match.cidr`](../reference/config/policy.md#key_groups-match-cidr) and [`keys`](../reference/config/policy.md#keys-name-current-version): the installed device key. Keep yours, with your own addresses.
-- [`tests`](../reference/config/policy.md#tests-subject): the two checks that run on every change
+- [`tests`](../reference/config/policy.md#tests-subject): the three checks that run on every change
 
 The key file is `/etc/port49/keys/example-v1` with systemd, `/run/port49/keys/tacacs_v1` with containers and
 `/run/port49/keys/core_v1` with Helm. A group of people instead of one name is in [Policy](../operate/policy/index.md#the-pieces).

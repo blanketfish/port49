@@ -7,7 +7,7 @@ description: Install the port49 client on your own computer, tell it where the b
 
 This page installs the `port49` client on your own computer and signs you in once. At the end `port49 login` works for you, and you
 know what to give the other people who will use port49. You need the broker running ([Install the servers](index.md)) and the
-sign-in you chose ([Choose how people sign in](sign-in/oidc.md)).
+sign-in you chose ([OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md)).
 
 ## 1. Install the client
 

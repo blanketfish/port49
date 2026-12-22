@@ -40,7 +40,7 @@ var signInGuides = []signInGuide{
 		clientCA: "/etc/port49/broker/client-ca.pem"},
 	{name: "containers", readme: "../../deploy/compose/README.md", shipped: "../../deploy/compose/config/port49-broker.yaml",
 		policy: "../../deploy/compose/config/policy.yaml", inventory: "../../deploy/compose/config/inventory.yaml",
-		clientCA: "/etc/port49/broker/broker-ca.pem"},
+		clientCA: "/etc/port49/broker/client-ca.pem"},
 }
 
 // signInBlocks returns the YAML blocks of the guide's sign-in part, by the sign-in they are for.
@@ -67,7 +67,7 @@ func signInBlocks(t *testing.T, g signInGuide) (oidc, password, directory string
 			password = b.Body
 		}
 	}
-	if strings.Count(strings.Join(strings.Fields(text), " "), "delete the `certificate_status` line") < 2 {
+	if strings.Count(strings.ToLower(strings.Join(strings.Fields(text), " ")), "delete the `certificate_status` line") < 2 {
 		t.Fatalf("%s: the OIDC and the directory password choices must each say to delete the `certificate_status` line, "+
 			"which a config with no client-certificate sign-in refuses", g.readme)
 	}
@@ -261,7 +261,7 @@ func TestEachSignInChoiceOfTheInstallGuidesGivesAConfigCheckConfigAccepts(t *tes
 		// The two faults the guide must prevent: a shipped x509 entry whose file a reader did not make, and an
 		// OIDC verifier with no issuance.
 		t.Run(g.name+"/the shipped x509 entry needs its file", func(t *testing.T) {
-			if n, out := checkBrokerConfig(t, g, shipped(t, g), g.clientCA); n == 0 || !strings.Contains(out, "client-ca.pem") && !strings.Contains(out, "broker-ca.pem") {
+			if n, out := checkBrokerConfig(t, g, shipped(t, g), g.clientCA); n == 0 || !strings.Contains(out, "client-ca.pem") {
 				t.Fatalf("a missing client CA file is not refused (%d refusals):\n%s", n, out)
 			}
 		})

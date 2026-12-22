@@ -193,50 +193,62 @@ Helm values and two files.
 
 ### How people sign in
 
-Pick the way your people sign in, and put it in the values file `values.yaml` now: a broker with the wrong choice won't start,
-and step 7 needs it. Each choice below says which values to add and which Secret entries to leave out. The provider's own
-side is on the page for that choice.
+Pick the way your people sign in, and put it in the values file `values.yaml` now: a broker with the wrong choice won't start, and step 7
+needs it. The provider's own side is on the page for each choice.
 
-- **Client certificates only.** Add nothing. The chart trusts `ca.crt` from the Secret `port49-broker-tls` (step 3). See
-  [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
-- **OIDC only.** Add the values below to `values.yaml`. They replace the chart's `humans:` list, which drops its `x509` entry,
-  so leave `ca.crt` out of the Secret `port49-broker-tls` in step 3. `issuance: {}` turns on certificate issuance. Use your provider's issuer and domains, and a client name you will register there
-  ([`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer),
-  [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id),
-  [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim),
-  [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains)).
-  The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+**Client certificates only.** Add nothing. The chart trusts `ca.crt` from the Secret `port49-broker-tls` (step 3). See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
-    ```yaml title="values.yaml"
-    config:
-      broker:
-        broker:
-          identity:
-            humans:
-              - type: oidc
-                issuer: https://idp.example.com/realms/corp
-                client_id: port49
-                principal_claim: preferred_username
-                principal_domains: ["example.com"]
-            issuance: {}
-    ```
-- **Directory password only.** Add the values below to `values.yaml`, leave `ca.crt` out of the Secret, add the
-  `broker.directory` block from [The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/) under `config.broker.broker`, and set
-  [`broker.directory.keytabSecret`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/values.yaml) if it binds with a keytab. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
-  See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+**OIDC only.** In `values.yaml`:
 
-    ```yaml title="values.yaml"
-    config:
-      broker:
-        broker:
-          identity:
-            humans:
-              - type: directory_password
-                second_factor: totp
-                principal_domains: ["example.com"]
-            issuance: {}
-    ```
-- **More than one.** List one entry for each way under `humans:`. Keep `- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}` for certificates, and keep `ca.crt` in the Secret.
+1. Add the values below. They replace the chart's `humans:` list, so its `x509` entry goes.
+2. They also turn on certificate issuance with `issuance: {}`.
+3. Leave `ca.crt` out of the Secret `port49-broker-tls` in step 3.
+
+The [OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/) has the provider's side.
+
+```yaml title="values.yaml"
+config:
+  broker:
+    broker:
+      identity:
+        humans:
+          - type: oidc
+            issuer: https://idp.example.com/realms/corp
+            client_id: port49
+            principal_claim: preferred_username
+            principal_domains: ["example.com"]
+        issuance: {}
+```
+
+The keys:
+
+- [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
+- [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person
+- [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
+
+**Directory password only.** In `values.yaml`:
+
+1. Add the values below, with [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
+2. Leave `ca.crt` out of the Secret.
+3. Add the `broker.directory` block from [The directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/) under `config.broker.broker`. For a Kerberos bind, also set [`broker.directory.keytabSecret`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/values.yaml).
+4. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
+
+See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+
+```yaml title="values.yaml"
+config:
+  broker:
+    broker:
+      identity:
+        humans:
+          - type: directory_password
+            second_factor: totp
+            principal_domains: ["example.com"]
+        issuance: {}
+```
+
+**More than one.** List one entry for each way under `humans:`. Keep `- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}` for certificates, and keep `ca.crt` in the Secret.
 
 !!! warning "Before the first certificate sign-in"
     If your CA has no OCSP responder, set `crls:` under `config.broker.broker.certificate_status` first.

@@ -66,6 +66,12 @@ func writeStack(dir, email string, now time.Time, members []member, brokerDNS []
 	if err := writeLab(filepath.Join(dir, "broker"), email, []string{ComposeOperator, ComposeBob}, brokerDNS, nil, now); err != nil {
 		return err
 	}
+	// The trial's one CA signs the people's certificates too: the stack's client CA file is a copy of it.
+	if b, err := os.ReadFile(filepath.Join(dir, "broker", LabCA)); err != nil {
+		return err
+	} else if err := writeFresh(filepath.Join(dir, "broker", "client-ca.pem"), b); err != nil {
+		return err
+	}
 	from, until := now.Add(-time.Hour), now.Add(24*time.Hour)
 	ca, err := NewCA("port49 compose etcd CA", from, until)
 	if err != nil {
