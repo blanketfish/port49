@@ -240,12 +240,12 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 	}
 	if len(links) < 2 || !strings.Contains(links[0], "("+base+"agents/setup-runbook/)") ||
 		!strings.Contains(links[1], "("+base+"agents/quick-start/)") {
-		t.Fatalf("Start here must list the runbook, then the quick start; got %q", links[:2])
+		t.Fatalf("Read this first must list the runbook, then the quick start; got %q", links[:2])
 	}
-	if lines[4] != "## Start here" {
+	if lines[4] != "## Read this first" {
 		t.Errorf("the first section is %q", lines[4])
 	}
-	// every nav page appears once after Start here
+	// every nav page appears once after Read this first
 	_, secs, err := parseNav(yml)
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +282,7 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 			sections = append(sections, l)
 		}
 	}
-	wantSecs := []string{"## Start here", "## Home", "## Concepts", "## Install", "## Operate", "## Sign in", "## Administer", "## Automation", "## Reference", "## Contributing"}
+	wantSecs := []string{"## Read this first", "## Home", "## Start here", "## How it works", "## Install", "## Operate", "## Sign in", "## Administer", "## Automation", "## Reference", "## Contributing"}
 	if strings.Join(sections, "|") != strings.Join(wantSecs, "|") {
 		t.Errorf("sections %q, want %q", sections, wantSecs)
 	}

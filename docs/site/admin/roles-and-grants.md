@@ -97,7 +97,7 @@ The keys that matter:
 - [`token_ttl`](../reference/config/policy.md#subjects-token_ttl): how long a token lasts, 30 to 900 seconds
 
 A subject with both `group:` and `machine_group:`, or either with `identity:`, is refused. A subject is one
-[trust domain](../concepts/trust-domains.md): a person never matches a `machine_group:` subject, a workload never
+[trust domain](../how-it-works/trust-domains.md): a person never matches a `machine_group:` subject, a workload never
 matches a `group:` subject, and `attached_roles.machines` reaches the machine domain alone. [`token_ttl`](../reference/config/policy.md#subjects-token_ttl) (30 to 900
 seconds) is required on any subject a grant names.
 
@@ -119,7 +119,7 @@ mapping supplies one. An offline [`port49 policy test`](../reference/commands.md
 
 ### `api:` rights
 
-A [principal](../concepts/index.md#glossary) may always [mint](../concepts/index.md#glossary) for itself, end its own sessions
+A [principal](../start/words-we-use.md) may always [mint](../start/words-we-use.md) for itself, end its own sessions
 ([`port49 revoke --mine`](../reference/commands.md#port49-revoke)) and explain its own decisions. Acting on other people is a right the subject declares:
 
 ```yaml title="policy.yaml"

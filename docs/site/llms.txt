@@ -2,7 +2,7 @@
 
 > port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+ password, with no changes to the devices.
 
-## Start here
+## Read this first
 
 - [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The steps an operator, or an agent acting for one, follows to set port49 up end to end, with the check after each step and the points where a human decides.
 - [AI agents quick start](https://blanketfish.github.io/port49/latest/agents/quick-start/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
@@ -11,13 +11,19 @@
 
 - [Home](https://blanketfish.github.io/port49/latest/): port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+ password, with no changes to the devices.
 
-## Concepts
+## Start here
 
-- [Concepts](https://blanketfish.github.io/port49/latest/concepts/): What port49 is, the terms it uses and how one login to a device works.
-- [Tokens, receipts and contexts](https://blanketfish.github.io/port49/latest/concepts/tokens-receipts-contexts/): What a token, a receipt and a context are, and how a device login uses each.
-- [Identities](https://blanketfish.github.io/port49/latest/concepts/identities/): How port49 knows who is logging in, for people and for workloads.
-- [Revocation](https://blanketfish.github.io/port49/latest/concepts/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
-- [Trust domains](https://blanketfish.github.io/port49/latest/concepts/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.
+- [How a login works](https://blanketfish.github.io/port49/latest/concepts/): What port49 is, its parts, and what happens when someone logs in to a device.
+- [Try it on one machine](https://blanketfish.github.io/port49/latest/start/try-it/): Run the whole of port49 on one host with Docker Compose, using a throwaway certificate authority, and sign in to it.
+- [Words we use](https://blanketfish.github.io/port49/latest/start/words-we-use/): The terms the port49 docs use, each in one line: principal, token, broker, break-glass and the rest.
+
+## How it works
+
+- [How it works](https://blanketfish.github.io/port49/latest/how-it-works/): Why port49 behaves the way it does: how it knows who is logging in, what it stores for a login, and what ending access can and cannot do.
+- [Identities](https://blanketfish.github.io/port49/latest/how-it-works/identities/): How port49 knows who is logging in, for people and for workloads.
+- [Tokens, receipts and contexts](https://blanketfish.github.io/port49/latest/how-it-works/tokens-receipts-contexts/): What a token, a receipt and a context are, and how a device login uses each.
+- [Trust domains](https://blanketfish.github.io/port49/latest/how-it-works/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.
+- [Revocation](https://blanketfish.github.io/port49/latest/how-it-works/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
 - [How port49 uses the inventory](https://blanketfish.github.io/port49/latest/how-it-works/the-inventory/): Why port49d names a device by its source address, why write access to the inventory is a privilege, and what quarantine means.
 
 ## Install
@@ -26,7 +32,6 @@
 - [Install](https://blanketfish.github.io/port49/latest/operate/systemd/install/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/systemd/upgrade/): Upgrade a systemd deployment of port49 one server group at a time.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/systemd/troubleshoot/): What to do when a systemd deployment of port49 will not start or an admin command is refused.
-- [Try it](https://blanketfish.github.io/port49/latest/operate/containers/trial/): Run a single-host trial of port49 with Docker Compose.
 - [Install](https://blanketfish.github.io/port49/latest/operate/containers/install/): Install port49 with Docker Compose, step by step, with a check after each step.
 - [Upgrade](https://blanketfish.github.io/port49/latest/operate/containers/upgrade/): Upgrade a Docker Compose deployment of port49.
 - [Troubleshoot](https://blanketfish.github.io/port49/latest/operate/containers/troubleshoot/): What to do when a Docker Compose deployment of port49 will not start or an admin command is refused.
@@ -113,7 +118,9 @@
 ## Automation
 
 - [Python library](https://blanketfish.github.io/port49/latest/automation/python/): Get a port49 token from Python code, Nornir or Netmiko.
+- [Python host keys: every case](https://blanketfish.github.io/port49/latest/automation/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [Ansible collection](https://blanketfish.github.io/port49/latest/automation/ansible/): Run Ansible against network devices with port49 tokens from the port49.client lookup.
+- [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automation/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
 - [AI agents quick start](https://blanketfish.github.io/port49/latest/agents/quick-start/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
 - [AI agents setup runbook](https://blanketfish.github.io/port49/latest/agents/setup-runbook/): The steps an operator, or an agent acting for one, follows to set port49 up end to end, with the check after each step and the points where a human decides.
 

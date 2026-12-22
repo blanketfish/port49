@@ -7,7 +7,7 @@ description: Register port49 with an OIDC provider, turn on certificate issuance
 
 This page connects port49 to an OIDC provider such as Keycloak, Entra ID or Okta. At the end people sign in at the
 provider, the broker checks the sign-in and issues a short-lived certificate, and a logout at the provider ends their port49
-sessions. [Identities](../../concepts/identities.md) explains how that certificate becomes a login.
+sessions. [Identities](../../how-it-works/identities.md) explains how that certificate becomes a login.
 
 ## Set it up
 
@@ -16,7 +16,7 @@ sessions. [Identities](../../concepts/identities.md) explains how that certifica
    provider's discovery and JWKS URLs. Behind a proxy, set `HTTPS_PROXY` and `NO_PROXY` on the broker. The start line
    says how each issuer is fetched.
 
-2. In the broker config, add the [verifier](../../concepts/index.md#glossary) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
    turn on issuance. Add these to the `identity:` block the shipped config already has. Keep its x509 entry under
    `humans:` and its `per_login_mfa:` lines, which hold the CA that signs client certificates and the roots admin
    calls need:

@@ -10,7 +10,7 @@ This page connects port49 to a directory (LDAP or Active Directory). At the end 
 [directory password sign-in](sign-in/directory-password.md) checks passwords. It is off until you configure
 `broker.directory`. Every key is in the [port49d reference](../reference/config/port49d.md).
 
-A [principal](../concepts/index.md#glossary) is the name port49 gives a person after checking their credential.
+A [principal](../start/words-we-use.md) is the name port49 gives a person after checking their credential.
 
 ## Connect it
 
@@ -80,7 +80,7 @@ A [principal](../concepts/index.md#glossary) is the name port49 gives a person a
 A directory outage never makes `/readyz` fail. What keeps working depends on how long it lasts:
 
 1. For `grace` (4h by default), a session on a stored membership goes on.
-2. Past `grace`, a [mint](../concepts/index.md#glossary) (a new token) or refresh is refused `directory_unavailable`.
+2. Past `grace`, a [mint](../start/words-we-use.md) (a new token) or refresh is refused `directory_unavailable`.
 3. Past [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4h by default), a command is denied `context_stale`.
 
 [Troubleshooting](../operate/troubleshooting/index.md) shows what a stale copy looks like.

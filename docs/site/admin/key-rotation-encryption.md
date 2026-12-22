@@ -8,7 +8,7 @@ description: Replace the key that seals port49's stored records, in three steps,
 This page replaces the `encryption:` key. At the end every record is sealed under the new key and the old key is gone. It
 takes three configuration changes, each followed by a restart, in every region.
 
-port49 seals tokens, [receipts](../concepts/index.md#glossary), [contexts](../concepts/index.md#glossary), directory
+port49 seals tokens, [receipts](../start/words-we-use.md), [contexts](../start/words-we-use.md), directory
 memberships, directory pins (the record that ties a principal to its directory entry) and second-factor records at rest
 under `encryption.current`. `encryption.previous` is an optional second key that records can still be opened with, which is
 what makes rotation possible. Both are 32 bytes ([reference](../reference/config/port49d.md#encryption)). Every region holds
@@ -168,7 +168,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     old key back. Keep your saved copy of the old key:
     [backups made before the rotation need it](key-rotation-encryption-waits.md#backups-and-exports-need-every-key-that-sealed-their-records).
 
-A process whose keys lack the id the [directory store](../concepts/index.md#glossary) currently holds refuses to start,
+A process whose keys lack the id the [directory store](../start/words-we-use.md) currently holds refuses to start,
 naming the store and the id. See also [Stores](../operate/stores.md#one-set-of-encryption-keys-everywhere).
 
 ## If a process lacks the session store's key

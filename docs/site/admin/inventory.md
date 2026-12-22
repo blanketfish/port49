@@ -59,7 +59,7 @@ To limit the risk:
 5. Keep the file private. port49d refuses `inventory_file`, at start and at every reload, if anyone but its own user or root
    could have written the file or its directory.
 
-[Trust domains](../concepts/trust-domains.md) explains how this reaches each kind of grant.
+[Trust domains](../how-it-works/trust-domains.md) explains how this reaches each kind of grant.
 
 ??? info "More about the alerts"
     A new device opens no ticket, unless another device had its address in the last 30 days. So replacing a switch under a

@@ -14,22 +14,23 @@ password, with no changes to the devices.
   no shared password sitting in every config backup.
 - **Identity on devices that will never support it.** People and machines sign in with a certificate
   or through your identity provider; the device sees ordinary TACACS+.
-- **Policy as reviewed code.** `port49 policy diff` fails a change that widens access until a
+- **Policy as reviewed code.** [`port49 policy diff`](reference/commands.md#port49-policy-diff) fails a change that widens access until a
   [test](admin/policy.md#writing-tests) or a written acknowledgment accounts for it.
 - **Built for a bad day.** What happens when port49 is down, and how the device's
-  [break-glass](concepts/index.md#glossary) account behaves, is measured in the lab platform by platform.
+  [break-glass](start/words-we-use.md) account behaves, is measured in the lab platform by platform.
   Each [device page](admin/devices/index.md) says what was measured and what is still open.
 
 ## Where to start
 
-- **How it fits together:** [Concepts](concepts/index.md).
-- **Installing it:** [Install](operate/deploy/index.md) compares the three ways to deploy, which are
-  peers: [systemd](operate/systemd/install.md), [containers](operate/containers/install.md) and
+- **See what it does:** [Concepts](concepts/index.md) follows one engineer's login, start to finish.
+- **Sign in and reach a device:** [Use port49](use/index.md) covers [signing in](use/login.md) and
+  [connecting](use/connect.md).
+- **Install it:** [Install](operate/deploy/index.md) compares the three ways to deploy. They are equal
+  choices: [systemd](operate/systemd/install.md), [containers](operate/containers/install.md) and
   [Helm](operate/helm/install.md).
-- **Using it:** [Use port49](use/index.md) covers [signing in](use/login.md) and connecting to a device.
-- **Who may do what:** [Policy](admin/policy.md).
-- **AI agents:** [Quick start](agents/quick-start.md).
-- **Contributing:** [Contributing](contributing/index.md).
+- **Decide who may do what:** [Policy](admin/policy.md).
+- **Let an AI agent run commands:** [Quick start](agents/quick-start.md).
+- **Contribute:** [Contributing](contributing/index.md).
 
 port49 is pre-release. The first beta will be `v0.1.0`; [Versions](operate/versions.md) says what beta
 promises. The source is at <https://github.com/blanketfish/port49>, under Apache-2.0. This site is at

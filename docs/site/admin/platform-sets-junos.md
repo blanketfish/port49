@@ -31,7 +31,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 - Read what each role permits. On `1.0.0` the class on the device was the limit, so nobody may have noticed that a role
   permits everything.
 - On each device, keep a session open that may change the configuration, and don't close it until you're done.
-  [Break-glass](../concepts/index.md#glossary) won't help while port49 is running: with `authentication-order tacplus`
+  [Break-glass](../start/words-we-use.md) won't help while port49 is running: with `authentication-order tacplus`
   alone, Junos refuses the local account as long as it reaches port49.
 - Leave the old template users, such as `netops`, on the devices until the end.
 
