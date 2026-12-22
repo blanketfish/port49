@@ -2,9 +2,7 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
-	"encoding/hex"
 	"errors"
 	"io"
 	"net"
@@ -84,21 +82,29 @@ type conn struct {
 	lanes    *lanes
 }
 
-// unvalidated records a packet no accepted key validated. It carries the
-// cleartext header fields, the source, and a hash of whatever bytes arrived —
-// never the bytes, which at this point are either not ours or not decodable.
-// body is nil on the header-only paths (an unadmitted source, a header that
-// fails Validate): no bytes were read, so BodySHA256 is left empty rather
-// than reporting the hash of nothing.
-func (s *conn) unvalidated(h wire.Header, body []byte, diag keyring.Diagnosis, version int) {
-	var sum string
-	if body != nil {
-		digest := sha256.Sum256(body)
-		sum = hex.EncodeToString(digest[:])
+// headerLength is the header's length for a record, or nil to leave the
+// field out. A login packet's body is a fixed size plus what the person typed,
+// so its length gives the length of a password: on an authentication packet it
+// is kept only above wire.MaxBodyLen, which no password explains, whatever the
+// diagnosis (spec §10).
+func headerLength(h wire.Header) *uint32 {
+	if h.Type == wire.TypeAuthen && h.Length <= wire.MaxBodyLen {
+		return nil
 	}
+	n := h.Length
+	return &n
+}
+
+// unvalidated records a packet no accepted key validated. It carries the
+// cleartext header fields and the source, never the body, which at this point
+// is either not ours or not decodable, and no hash of it: the pad that hides
+// the body is made from the key and header fields in the same record, so
+// whoever has the device's key could test guesses of a password against the
+// hash (spec §10).
+func (s *conn) unvalidated(h wire.Header, diag keyring.Diagnosis, version int) {
 	rec := decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Unvalidated: &decision.Unvalidated{
 		Source: s.src.String(), Diagnosis: string(diag), KeyRef: s.dev.KeyRef, Version: version,
-		Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: h.Length, BodySHA256: sum,
+		Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 		Transport: s.transportName()}}
 	if s.d.TLS != nil {
 		rec.Device = s.deviceBlock()
@@ -109,12 +115,12 @@ func (s *conn) unvalidated(h wire.Header, body []byte, diag keyring.Diagnosis, v
 
 // quarantine records a packet from a quarantined device: the header's
 // cleartext fields, the source and the device, and the reason
-// device_quarantined (spec §5.7, §10). No body was read, so none is hashed.
+// device_quarantined (spec §5.7, §10). No body was read.
 func (s *conn) quarantine(h wire.Header) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Reason: decision.DeviceQuarantined,
 		Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagDeviceQuarantined),
-			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: h.Length,
+			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 			Transport: s.transportName()}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagDeviceQuarantined)).Inc()
 }
@@ -129,7 +135,7 @@ func (s *conn) refusedAdmission(h wire.Header) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated,
 		Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagAdmissionRefused),
-			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: h.Length,
+			KeyRef: s.dev.KeyRef, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 			Transport: s.transportName()}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagAdmissionRefused)).Inc()
 }
@@ -191,7 +197,7 @@ func (s *conn) admissionWithdrawn(h wire.Header, diag keyring.Diagnosis) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Reason: decision.DeviceUnknown,
 		Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(diag), KeyRef: s.dev.KeyRef,
-			Version: s.version, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: h.Length,
+			Version: s.version, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h),
 			Transport: s.transportName()}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(diag)).Inc()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("admission_closed").Inc()
@@ -273,8 +279,8 @@ func (s *conn) halt() {
 // first packet, or one past its version's retire_after — as L28 branch H
 // does: the record, a strike, and a reset at once, never a silent hold. The
 // next connection inside the strike's backoff is refused at Accept.
-func (s *conn) keyMiss(h wire.Header, obf []byte, diag keyring.Diagnosis, version int) {
-	s.unvalidated(h, obf, diag, version)
+func (s *conn) keyMiss(h wire.Header, diag keyring.Diagnosis, version int) {
+	s.unvalidated(h, diag, version)
 	s.d.Limits.Malformed(s.src)
 	s.reset()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("key_miss_closed").Inc()
@@ -288,7 +294,7 @@ func (s *conn) keyMiss(h wire.Header, obf []byte, diag keyring.Diagnosis, versio
 // after a reset that follows their request, and fall to their local method at
 // once after one that comes before it (spec §15 L31).
 func (s *conn) unadmitted(h wire.Header) {
-	s.unvalidated(h, nil, keyring.DiagUnadmittedSource, 0)
+	s.unvalidated(h, keyring.DiagUnadmittedSource, 0)
 	s.d.Limits.Malformed(s.src)
 	s.reset()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("unadmitted_source").Inc()
@@ -314,17 +320,15 @@ func (s *conn) decline() {
 // real login here, and the strike counter rightly carries no device label, so
 // without a record nothing at all says which device it was.
 //
-// The record carries header fields and no body hash. Unlike the other
-// malformed_after_validation path, the bytes in hand here are cleartext that
-// may include a credential, and BodySHA256 is documented as the hash of what
-// arrived on the wire.
+// The bytes in hand here are cleartext that may include a credential, and the
+// record carries header fields only.
 func (s *conn) protocolError(ctx context.Context, h wire.Header) {
 	// A TLS connection is dropped without close_notify, as a reset's is,
 	// and that holds for a shutdown during the backoff too: the handle is
 	// cleared before the record and the hold, not after them. No lane writes
 	// a reply after it either.
 	s.drop()
-	s.unvalidated(h, nil, keyring.DiagMalformedAfterValidation, s.version)
+	s.unvalidated(h, keyring.DiagMalformedAfterValidation, s.version)
 	s.backoff(ctx, "malformed_backoff")
 }
 
@@ -334,7 +338,7 @@ func (s *conn) protocolError(ctx context.Context, h wire.Header) {
 // during it sends no close_notify either.
 func (s *conn) badTLSHeader(ctx context.Context, h wire.Header) {
 	s.drop()
-	s.unvalidated(h, nil, keyring.DiagNotTACACS, 0)
+	s.unvalidated(h, keyring.DiagNotTACACS, 0)
 	s.backoff(ctx, "malformed_backoff")
 }
 
@@ -462,7 +466,7 @@ func (s *conn) serve(ctx context.Context) {
 			if errors.Is(err, wire.ErrUnencrypted) {
 				diag = keyring.DiagUnencrypted
 			}
-			s.unvalidated(h, nil, diag, 0)
+			s.unvalidated(h, diag, 0)
 			s.backoff(ctx, "malformed_backoff")
 			return
 		}
@@ -584,7 +588,7 @@ func (s *conn) deobfuscate(ctx context.Context, h wire.Header, obf []byte) ([]by
 				// of service: port49d's change, not the device's. As a withdrawal
 				// mid-connection: the record, the count, a reset, no strike.
 				s.keyValidation(w.Version, keyring.DiagMatchesRetired)
-				s.unvalidated(h, obf, keyring.DiagMatchesRetired, w.Version)
+				s.unvalidated(h, keyring.DiagMatchesRetired, w.Version)
 				s.reset()
 				return nil, false
 			}
@@ -595,7 +599,7 @@ func (s *conn) deobfuscate(ctx context.Context, h wire.Header, obf []byte) ([]by
 			// more: no admission, no reply. The strike is counted, and the next
 			// connection inside its backoff is refused at Accept; this one is
 			// closed at once with a reset, never held silent (L28 branch H).
-			s.keyMiss(h, obf, r.Diagnosis, r.Version)
+			s.keyMiss(h, r.Diagnosis, r.Version)
 			return nil, false
 		}
 		s.version = r.Version
@@ -619,7 +623,7 @@ func (s *conn) deobfuscate(ctx context.Context, h wire.Header, obf []byte) ([]by
 		// no decline window either: its next connection is served, on the new
 		// version or struck then for the old one.
 		s.keyValidation(s.version, keyring.DiagMatchesRetired)
-		s.unvalidated(h, obf, keyring.DiagMatchesRetired, s.version)
+		s.unvalidated(h, keyring.DiagMatchesRetired, s.version)
 		s.reset()
 		return nil, false
 	}
@@ -629,12 +633,12 @@ func (s *conn) deobfuscate(ctx context.Context, h wire.Header, obf []byte) ([]by
 		// could say would change the answer (spec §10). It is closed as a
 		// first-packet miss is: struck, and reset at once.
 		s.keyValidation(s.version, keyring.DiagMatchesRetired)
-		s.keyMiss(h, obf, keyring.DiagMatchesRetired, s.version)
+		s.keyMiss(h, keyring.DiagMatchesRetired, s.version)
 		return nil, false
 	}
 	body := wire.Obfuscate(h, s.keys.Secret(s.version), obf)
 	if !keyring.Validates(h, body) {
-		s.unvalidated(h, obf, keyring.DiagMalformedAfterValidation, s.version)
+		s.unvalidated(h, keyring.DiagMalformedAfterValidation, s.version)
 		s.backoff(ctx, "malformed_backoff")
 		return nil, false
 	}

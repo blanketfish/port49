@@ -5655,8 +5655,7 @@ is one no reply can continue — a CONTINUE naming a session the connection neve
 `seq_no` of 255, which has no successor, or more unfinished sessions on one connection than
 the daemon will hold. The sender holds the right key, so it is neither noise nor a rotation
 miss, and the report keeps it apart so a codec gap or an unusual device is seen as such. The
-body is still not logged; the record carries the header fields, and a body hash only where
-that hash is of the bytes as they arrived on the wire, never of a deobfuscated body.
+body is still not logged; the record carries the header fields.
 
 A sixth, `admission_refused`, is a device the inventory names and admission refuses (above). The
 device is not at fault, so it is kept apart from both the key report and the noise. A seventh,
@@ -5761,7 +5760,19 @@ Two properties fall out of counting attempts per source:
   infeasible, but each attempt costs a pad computation, so per-source attempt limits with
   backoff bound the CPU an unadmitted source can consume.
 - **An unvalidated body MUST NOT be logged.** It is undecodable and attacker-controlled.
-  Record the cleartext header fields, the source, and a hash of the body — never its content.
+  Record the cleartext header fields and the source, and no hash of the body. The body is hidden
+  only by a pad made from the device's key and header fields that are in the same record, so
+  whoever has the key and the log could test guesses of a password against a hash. A leaked key
+  that a device still uses after its retirement is that case, and every login there would leave
+  one. Nothing reads the hash: the source, the session id and the sequence number
+  already tell one packet from another.
+- **On an authentication packet, the record has `length` only when it is too large to be TACACS+.** The
+  body of a login packet is a fixed number of bytes plus what the person typed, so its length gives a
+  password's length. Whatever the diagnosis, `length` is left out unless it is above `MaxBodyLen`
+  (4096), which no password explains. That includes a `not_tacacs` login packet with an even `seq_no`
+  or a bad major version. The field is absent, not 0, so nobody reads "0 bytes". Authorization and
+  accounting packets hold no password and keep it. A record for a connection refused before any header
+  was read has `type` 0 and no `length`.
 
 **A key miss is closed at once, with a reset, and so is a source inside its backoff.** A connection
 whose packet no accepted version validates — a first packet, or one past its version's

@@ -539,17 +539,18 @@ type Explain struct {
 }
 
 // Unvalidated is what is recorded for a packet no key validated: cleartext header
-// fields, the source, and a hash of the body — never the body.
+// fields and the source, never the body or a hash of it (spec §10).
 type Unvalidated struct {
-	Source     string `json:"source"`
-	Diagnosis  string `json:"diagnosis"`
-	KeyRef     string `json:"key_ref,omitempty"`
-	Version    int    `json:"version,omitempty"`
-	Type       uint8  `json:"type"`
-	SeqNo      uint8  `json:"seq_no"`
-	SessionID  uint32 `json:"session_id"`
-	Length     uint32 `json:"length"`
-	BodySHA256 string `json:"body_sha256,omitempty"`
+	Source    string `json:"source"`
+	Diagnosis string `json:"diagnosis"`
+	KeyRef    string `json:"key_ref,omitempty"`
+	Version   int    `json:"version,omitempty"`
+	Type      uint8  `json:"type"`
+	SeqNo     uint8  `json:"seq_no"`
+	SessionID uint32 `json:"session_id"`
+	// Length is absent on an authentication packet other than not_tacacs: a
+	// login body is a fixed size plus what the person typed (spec §10).
+	Length *uint32 `json:"length,omitempty"`
 	// Transport is "tls" on a record from the RFC 9887 listener. TLSOutcome,
 	// Detail and CertSHA256 are a tls_refused record's (spec §10): Detail is
 	// bounded and printable, never a body.

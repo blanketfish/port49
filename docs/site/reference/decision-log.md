@@ -49,7 +49,7 @@ A report event is not a decision, so it has no verdict.
 |---|---|---|
 | `account` | port49d | What a device says it did, such as a command that was run. The details are in the `record` block. |
 | `account_gap` | port49d | Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run. |
-| `unvalidated` | port49d | A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds a hash of the packet's body, never the body. |
+| `unvalidated` | port49d | A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it. |
 | `inventory_change` | port49d and port49-broker | A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device. |
 | `directory_forget` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
 | `second_factor_reset` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment. |
@@ -161,8 +161,7 @@ A report event is not a decision, so it has no verdict.
 | `unvalidated.type` | integer | The packet type in the header. |
 | `unvalidated.seq_no` | integer | The sequence number in the header. |
 | `unvalidated.session_id` | integer | The session id in the header. |
-| `unvalidated.length` | integer | The body length in the header. |
-| `unvalidated.body_sha256` | string | The SHA-256 of the body. The body itself is never logged. |
+| `unvalidated.length` | integer | The body length in the header. On a packet of type 1 (authentication) it appears only when it is too large to be TACACS+ (above 4096), because the length of a login packet gives away the length of the password. It is always there on authorization and accounting packets. A record with `type: 0` and no `length` means port49d read no header, such as a connection refused at accept. |
 | `unvalidated.transport` | string | `tls` on a record from the TLS listener. |
 | `unvalidated.tls_outcome` | string | On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below. |
 | `unvalidated.detail` | string | More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body. |
@@ -274,7 +273,7 @@ A record for a validated request carries `packet_fields`: the request's header f
 
 ## What the log never holds
 
-The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only its hash. A token typed as a username is left out, and `session.username_redacted` is `true`.
+The log never contains a token, a challenge or a response, nor what a person types at a password prompt. A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, nor a hash of it. A token typed as a username is left out, and `session.username_redacted` is `true`.
 
 `credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
 

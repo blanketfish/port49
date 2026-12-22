@@ -278,7 +278,7 @@ func writtenBy(s string) string {
 var reportEvents = [][3]string{
 	{"account", "daemon", "What a device says it did, such as a command that was run. The details are in the `record` block."},
 	{"account_gap", "daemon", "Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run."},
-	{"unvalidated", "daemon", "A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds a hash of the packet's body, never the body."},
+	{"unvalidated", "daemon", "A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it."},
 	{"inventory_change", "daemon and broker", "A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device."},
 	{"directory_forget", "broker", "An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry."},
 	{"second_factor_reset", "broker", "An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment."},
@@ -391,8 +391,8 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 
 	b.WriteString("\n## What the log never holds\n\n" +
 		"The log never contains a token, a challenge or a response, nor what a person types at a password prompt. " +
-		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, only " +
-		"its hash. A token typed as a username is left out, and `session.username_redacted` is `true`.\n\n" +
+		"A credential appears only as `credential_sha256`. The body of an unvalidated packet is never logged, nor " +
+		"a hash of it. A token typed as a username is left out, and `session.username_redacted` is `true`.\n\n" +
 		"`credential_sha256` is there for port49 tokens only. A password can be guessed from its hash, so a login with " +
 		"a password, such as a break-glass password, has `credential_unrecognized: true` instead. The one exception is " +
 		"a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password " +

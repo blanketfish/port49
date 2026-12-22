@@ -892,17 +892,11 @@ func l76ChdirNote(outs []string) string {
 	return ""
 }
 
-// l76BodyHash is an unvalidated record's body_sha256 value: a digest of a
-// packet body port49 could not validate (the wrong-key cell). It is no
-// credential, but evidence names the field and holds no 64-hex value under
-// a *_sha256 key, so L76 redacts it as the credential hashes are.
-var l76BodyHash = regexp.MustCompile(`("body_sha256"\s*:\s*")[0-9A-Fa-f]{64}(")`)
-
-// l76RedactHashes is l72RedactCredentialHash plus body_sha256, keeping every
-// key. cert_sha256, a public certificate fingerprint, is left alone. L76 uses
-// it for every decision-log text it keeps; the shared redactor is L72's and L73's.
+// l76RedactHashes is l72RedactCredentialHash. cert_sha256, a public
+// certificate fingerprint, is left alone. L76 uses it for every decision-log
+// text it keeps; the shared redactor is L72's and L73's.
 func l76RedactHashes(b []byte) []byte {
-	return l76BodyHash.ReplaceAll(l72RedactCredentialHash(b), []byte("${1}<redacted sha256>${2}"))
+	return l72RedactCredentialHash(b)
 }
 
 // l76DecisionEvidence is the run's decision records as the committed evidence

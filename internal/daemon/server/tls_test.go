@@ -497,7 +497,7 @@ func TestTLSDecidesAtAcceptBeforeAnyTLSByte(t *testing.T) {
 			}
 			// No header was read: its fields are zero, and type 0 is no
 			// TACACS+ type (decision 50 ruling 5).
-			if !log.contains(`"transport":"tls"`) || !log.contains(`"type":0,"seq_no":0,"session_id":0,"length":0`) {
+			if !log.contains(`"transport":"tls"`) || !log.contains(`"type":0,"seq_no":0,"session_id":0,"transport":"tls"`) {
 				t.Fatalf("an Accept record has transport tls and zero header fields: %s", log.String())
 			}
 			var total float64
@@ -718,7 +718,7 @@ func TestTLSUnidentifiableDeviceIsDecidedAtAccept(t *testing.T) {
 		}
 	}
 	if !waitFor(t, func() bool { return log.contains(`"tls_outcome":"identity_mismatch"`) }) ||
-		!log.contains("shares its name with leaf-09") || !log.contains(`"type":0,"seq_no":0,"session_id":0,"length":0`) {
+		!log.contains("shares its name with leaf-09") || !log.contains(`"type":0,"seq_no":0,"session_id":0,"transport":"tls"`) {
 		t.Fatalf("record: %s", log.String())
 	}
 	if f.ts.limits.Holding(loopback) || !f.ts.limits.Declined(loopback) {

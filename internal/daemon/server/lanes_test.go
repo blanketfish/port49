@@ -292,7 +292,8 @@ func TestOverTLSADroppedConnectionGetsNoCleartextReply(t *testing.T) {
 	}
 	inDelay(t, f.ts, 1) // its FAIL is due at 300ms, inside the 1s backoff
 	c.sid, c.seq = 2, 3 // a CONTINUE for a session this connection never started
-	if err := c.send(wire.TypeAuthen, wire.AuthenContinue{UserMsg: []byte("alice")}.Encode(), wire.FlagUnencrypted); err != nil {
+	cont := wire.AuthenContinue{UserMsg: []byte("p49_cont_secret")}.Encode()
+	if err := c.send(wire.TypeAuthen, cont, wire.FlagUnencrypted); err != nil {
 		t.Fatal(err)
 	}
 
@@ -301,7 +302,7 @@ func TestOverTLSADroppedConnectionGetsNoCleartextReply(t *testing.T) {
 	if !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, syscall.ECONNRESET) {
 		t.Fatalf("read error %v: want the connection ended with no record after the drop", err)
 	}
-	assertProtocolErrorRecorded(t, log)
+	assertProtocolErrorRecorded(t, log, wantRecord{typ: wire.TypeAuthen, seq: 3, sid: 2, length: uint32(len(cont)), transport: "tls"}, cont)
 }
 
 // login runs a passing PAP login for alice as session sid, so authorizations
@@ -426,7 +427,8 @@ func TestAProtocolErrorClosesAtOnceDespiteADelayedSession(t *testing.T) {
 	inDelay(t, ts, 1)
 	start := time.Now()
 	c.sid, c.seq = 2, 3 // a CONTINUE for a session this connection never started
-	c.send(t, wire.TypeAuthen, wire.AuthenContinue{UserMsg: []byte("alice")}.Encode(), 0)
+	cont := wire.AuthenContinue{UserMsg: []byte("p49_cont_secret")}.Encode()
+	c.send(t, wire.TypeAuthen, cont, 0)
 
 	c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	n, err := c.conn.Read(make([]byte, 1))
@@ -434,7 +436,9 @@ func TestAProtocolErrorClosesAtOnceDespiteADelayedSession(t *testing.T) {
 	if n != 0 || err == nil || errors.Is(err, os.ErrDeadlineExceeded) || took >= laneDelay/2 {
 		t.Fatalf("read %d bytes, err %v after %v: want the connection closed at once with no reply", n, err, took)
 	}
-	assertProtocolErrorRecorded(t, log)
+	hc := wire.Header{MajorVersion: 0xc, Type: wire.TypeAuthen, SeqNo: 3, SessionID: 2, Length: uint32(len(cont))}
+	assertProtocolErrorRecorded(t, log, wantRecord{typ: wire.TypeAuthen, seq: 3, sid: 2, length: uint32(len(cont)),
+		keyRef: "prod_key", version: 2}, cont, wire.Obfuscate(hc, c.key, cont))
 	open := ts.metrics.Connections.WithLabelValues("open")
 	if !waitFor(t, func() bool { return testutil.ToFloat64(open) == 0 }) {
 		t.Fatal("the connection's goroutines did not end after its delayed session")
