@@ -3,6 +3,8 @@ package port49d
 import (
 	"context"
 	"errors"
+	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -98,4 +100,60 @@ func TestADirectoryStoreOpenedLateSaysItIsFull(t *testing.T) {
 		t.Fatalf("the directory write was %v, want a full etcd", err)
 	}
 	waitWithin(t, &out, "port49-broker: store: etcd, the directory store, is full", 5*time.Second)
+}
+
+// episodeGoroutines is how many brokerWrites episodes are probing now.
+func episodeGoroutines() int {
+	buf := make([]byte, 1<<22)
+	buf = buf[:runtime.Stack(buf, true)]
+	return strings.Count(string(buf), "port49d.(*brokerWrites).episode")
+}
+
+// A directory store that opens late, fails its check and is closed, again and
+// again through a long outage, says nothing of a full etcd and leaves no
+// episode behind. Only the store that is kept says it, once, at its first
+// refused write.
+func TestRetriesOfTheLateDirectoryLeaveOneLineAndOneEpisode(t *testing.T) {
+	var out syncBuffer
+	p := writeProbeEvery
+	t.Cleanup(func() { writeProbeEvery = p })
+	writeProbeEvery = time.Minute // no probe in the test: the count does not wait on time
+	f := splitFleet(t)
+	dsrv, _ := rolesMemberScopedOpts(t, etcd.ScopeDirectory, etcdtest.Options{TLS: true, QuotaBytes: 2 << 20})
+	f.twoStoresOn(t, dsrv)
+	f.judged(t)
+	cfg, _ := loadBroker(t, f.broker)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	before := episodeGoroutines()
+	fails := 0
+	dir := &dirHandle{}
+	check := func(s *etcd.Store) error {
+		if fails == 3 {
+			return nil
+		}
+		fails++
+		// Full after the open, as the check's own write finds it; made room again so that the next open can pass.
+		fillEtcd(t, f.dsrv)
+		_ = s.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:bob@example.com", At: time.Now()})
+		makeRoomInEtcd(t, f.dsrv)
+		disarmEtcd(t, f.dsrv)
+		return fmt.Errorf("%w: the check met an outage", store.ErrUnavailable)
+	}
+	if err := openDirectoryLater(ctx, cfg, metrics.New(prometheus.NewRegistry()), &out, dir, "port49-broker", check); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(dir.close)
+	if n := count(out.String(), "port49-broker: store: etcd, the directory store, is full"); n != 0 {
+		t.Fatalf("%d lines from stores that were closed:\n%s", n, out.String())
+	}
+	fillEtcd(t, f.dsrv)
+	_ = dir.get().PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:bob@example.com", At: time.Now()})
+	_ = dir.get().PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:carol@example.com", At: time.Now()})
+	if n := count(out.String(), "port49-broker: store: etcd, the directory store, is full"); n != 1 {
+		t.Fatalf("%d lines, want 1:\n%s", n, out.String())
+	}
+	if got := episodeGoroutines() - before; got != 1 {
+		t.Fatalf("%d episodes running after the retries, want 1", got)
+	}
 }

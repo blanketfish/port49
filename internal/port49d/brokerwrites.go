@@ -92,6 +92,9 @@ func (w *brokerWrites) words(c writeCause) string {
 	if c != causeCorrupt {
 		line += " port49-broker needs no restart."
 	}
+	if c == causeRole {
+		line += " No line follows when it is fixed."
+	}
 	return line
 }
 

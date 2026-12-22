@@ -295,6 +295,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		switch {
 		case derr == nil:
 			sayUnenforced(out, cfg, directoryRef(cfg))
+			hookBrokerWrites(ctx, cfg, out, dirRaw, directoryRef(cfg))
 		case errors.Is(derr, store.ErrUnavailable):
 			ceiling := snapshotCeiling(cfg)
 			v, ok, serr := loadSnapshots(ctx, b, keys, true, ceiling, 4*e.CallTimeout, out, "port49-broker")
@@ -1078,8 +1079,17 @@ func runBroker(parent context.Context, cfgPath string) error {
 	return runErr
 }
 
-// sayBrokerWrites has st's refused writes said once by brokerWrites. attempt
-// calls it for every store a broker's start opens, so none is missed.
+// hookBrokerWrites has the refused writes of a store a broker keeps said by
+// brokerWrites. Each place that keeps one calls it, after its checks have
+// passed: a store that is closed after a failed check must leave no episode
+// behind. A port49d's stores are not hooked.
+func hookBrokerWrites(ctx context.Context, cfg config.Config, out io.Writer, st *etcdstore.Store, ref storeRef) {
+	if cfg.Role == config.RoleBroker {
+		sayBrokerWrites(ctx, out, st, ref)
+	}
+}
+
+// sayBrokerWrites has st's refused writes said once by brokerWrites.
 func sayBrokerWrites(ctx context.Context, out io.Writer, st *etcdstore.Store, ref storeRef) {
 	name, effect := brokerStoreWords(ref.dir)
 	w := &brokerWrites{ctx: ctx, out: out, store: name, effect: effect, timeout: ref.cfg.Etcd.CallTimeout, every: writeProbeEvery,

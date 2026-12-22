@@ -98,7 +98,7 @@ func TestBrokerWritesSaysEachCauseInItsOwnWords(t *testing.T) {
 			"so nobody can get a token. Compacting does not help: see " + storesPage + "#etcd-corrupt\n"},
 		{etcd.ErrRefused, "port49-broker: store: etcd, the session store, refuses port49-broker's identity or its role, " +
 			"so nobody can get a token. Give its role the grants 'port49d store-roles' prints. " +
-			"port49-broker needs no restart.\n"},
+			"port49-broker needs no restart. No line follows when it is fixed.\n"},
 	} {
 		var out syncBuffer
 		var mu sync.Mutex
