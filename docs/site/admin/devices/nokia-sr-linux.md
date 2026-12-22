@@ -1,19 +1,31 @@
 ---
 title: Nokia SR Linux
-description: Configuring Nokia SR Linux to authenticate logins through port49, and what it does not send.
-platforms:
-  - nokia_srlinux
+description: Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
 ---
 
 # Nokia SR Linux
 
-SR Linux sends no command authorization to port49, so port49's command policy does not apply on it: a command the policy would deny still runs, and the roles configured on the device decide what a user may run. Accounting start and stop records still reach port49 ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell e; [L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)). Measured on SR Linux 26.7.2-519, over TACACS+ on port 49 only: there is no TLS reference file for this platform.
+## What you'll have and what you need
 
-## Reference configuration
+This page sets up a Nokia SR Linux device so people log in through port49. port49 decides who gets in and at which privilege level, 1 or 15. It takes about ten minutes.
 
-Load [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli) and replace each placeholder (the [placeholders table](index.md#placeholders) says what each is). Set the password of the [break-glass](../../concepts/index.md#glossary) account (the device's local login) by hand: no file holds one.
+!!! warning "SR Linux sends no command authorization to port49"
+    port49's command policy does not apply on SR Linux. A command the policy would deny still runs, and the roles on the device decide what a user may run. Accounting start and stop records still reach port49.
 
-SR Linux needs a `platforms:` block in the port49 policy file, or every login is refused, because platform set 1.4.0 has no `nokia_srlinux` adapter and the generic adapter sends no priv-lvl ([QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md)). The block is [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml); [Platform sets](../platform-sets.md) says how platform sets work. The lines that matter most, quoted from the file:
+You need:
+
+- SSH access, and a local [break-glass](../../concepts/index.md#glossary) account: the device's own login for when port49 can't answer.
+- Two running port49d servers, with the device in the inventory.
+- A `platforms:` block for SR Linux in your policy file.
+- We tested SR Linux 26.7.2-519 in a container, over TACACS+ on port 49 only. There is no TLS file for this platform. We haven't tested other releases or hardware.
+
+## The configuration to load
+
+Load [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli) and replace each placeholder. The [placeholders table](index.md#placeholders) says what each one is.
+
+Then add the [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml) block to your policy file. Without it every login is refused, because platform set 1.4.0 has no `nokia_srlinux` adapter. [Platform sets](../platform-sets.md) says how platform sets work.
+
+These lines do the work:
 
 ```text
 authentication {
@@ -45,51 +57,56 @@ server-group port49 {
 }
 ```
 
-## What the lab measured
+Keep three settings. `priv-lvl-authorization true`: the default is false, and then the device asks port49 nothing, so every user gets what the device grants. `exit-on-reject true`: a port49 deny is then final, and costs one thing: the break-glass account is refused while port49 is up. `services [ cli ]` on every role you map: a role with no service grants nothing, and the session closes.
 
-- With `priv-lvl-authorization true` the device asks port49 for the session's privilege level and for nothing per command, whatever the user types ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell b).
-- With `exit-on-reject true` a port49 deny is final. With the default, false, a person port49 denies still gets in if the device has a local account for them ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell d).
-- Break-glass logs in with port49d stopped (50 ms), with port49d's listeners closed (2.4 s, and a command ran), and during a store hang (first login at once, 2.9 s). All three held with `exit-on-reject true` ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cells b, c, d; [L87-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L87-nokia_srlinux.md), cell b).
-- With the first server resetting every connection at accept, a token login reached the second server in 2.3 s ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell f).
-- A command port49's policy denies on other platforms ran and printed output; port49 received no command authorization ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell e).
-- The operator level maps to priv-lvl 1, so an operator is read-only here: only levels 1 and 15 were measured ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)).
+The operator level maps to priv-lvl 1, so an operator is read-only here. We measured only levels 1 and 15.
 
-- At 3am break-glass logs in whether port49d is stopped (50 ms), has closed its listeners (2.4 s) or is hung (2.9 s) ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)); the one case it is refused is while port49 is up and denies it, as above. [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the rest.
+## Paste it, step by step
 
-## Traps
+1. Set the break-glass account's password by hand. No file holds one.
+2. Set `source-address` to an address configured on an interface of the network instance. The device's management address is learned by DHCP, and the commit refuses it. In the lab, one commit deleted the dhcp-client and set a static address.
+3. Load the file and `commit`.
+4. Add the device to the inventory on every port49d it uses.
 
-- `priv-lvl-authorization` defaults to false, and then the device sends port49 no authorization at all (0 requests): every user port49 authenticates gets whatever the device grants without it. Set it `true` ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), section i).
-- A local role grants no service unless `services` lists one, and a user whose roles grant none is refused and the session closed. List `services [ cli ]` on every role you map ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md)).
-- `source-address` must be an address configured on an interface of the network instance. The management address is DHCP-learned and the commit refused it; the lab deleted the dhcp-client and set a static address in one commit ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)).
-- `exit-on-reject true` makes a port49 deny final, and costs one thing: the break-glass account is refused while port49 is up and denies it ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell l).
+We haven't tested a paste that stops partway, or a device that already has the file.
 
-## Unmeasured
+## Check that it works
 
-!!! warning "Unmeasured: TLS on SR Linux"
-    Whether SR Linux speaks RFC 9887 is unknown ([L92](../../reference/lab-register.md#l92), open). The schema has `server tls-profile`. One observation on 26.7.2: with a profile set and port 300 the client sent plain TACACS+ (first byte `0xc0`, not `0x16`) and the device logged no error and no TLS line in its aaa log, while the login failed ([the TLS observation](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux-tls.md)). That is not a finding that the device cannot do TLS, and it is not a promise that it can. Keep SR Linux on port 49 with the shared key, and do not count on a profile for confidentiality.
+1. Log in over SSH as a port49 user. You should get in at the level your policy gives.
+2. Try break-glass over SSH. While port49 is up and denies it, the device refuses it. That is correct.
 
-!!! warning "Unmeasured: a port49d whose machine gives no answer"
-    A power cut or a dead link, where the device's connection gets no answer at all, is not measured on SR Linux.
-    [When port49d's machine gives no answer](index.md#no-answer) has the other platforms.
+## Locked out partway
 
-!!! warning "Unmeasured: the console"
-    What the SR Linux console does with this file was not measured. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.
+We haven't tested a lockout after the commit. Keep a session open until a port49 user has logged in. If you are locked out, stop every port49d the device uses: break-glass logs in then.
 
-!!! warning "Unmeasured: a paste that stops partway, and taking port49 off"
-    The lab's runs used the whole file, already in place. A paste that stops partway, a lockout after the commit, and removing the lines again were not measured.
+!!! warning "Stopping port49d takes port49 away from every device it serves"
+    Do it in a maintenance window.
 
-!!! warning "Unmeasured: a timeout line, other releases and hardware"
-    Every wait on this page was measured with the file as it ships, on SR Linux 26.7.2-519 in a container. What a timeout setting changes, and what other releases and hardware do, is unknown.
+## What happens when port49 is down
 
-!!! warning "Unmeasured: a reload"
-    The reference README reports that SR Linux has no single-connection setting in its schema, so a reload has no shared connection to reset. This page cannot confirm it against a note line; what SR Linux does across a key reload is unknown.
+Break-glass logs in in every case we measured, except one: it is refused while port49 is up and denies it.
 
-!!! warning "Unmeasured: commands in sessions already open"
-    What SR Linux does with a session that is already open when port49 stops is unknown: the lab did not run it.
+| What you see | How long | What to do |
+|---|---|---|
+| port49d is stopped. Break-glass logs in in 50 ms. | Until port49d runs | Use break-glass. Start port49d. |
+| port49d has closed its listeners. Break-glass logs in in 2.4 seconds, and a command runs. | Until the store is back | Use break-glass. |
+| The store is hung. Break-glass logs in at once, in 2.9 seconds. | Until the store is back | Use break-glass. |
+| No port49d answers at all (power cut, dead link). | Not measured | We haven't tested this on SR Linux. |
 
-!!! warning "Unmeasured: the default is full admin"
-    That `priv-lvl-authorization false` grants full admin comes from the image's own YANG, not from a run: the lab measured only reads as that user ([the SR Linux privilege note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), section i). Treat it as true and set the option.
+We haven't tested the console, or a session that was already open when port49 stopped. [Troubleshooting](../../operate/troubleshooting/index.md#break-glass-does-not-work) has the rest.
 
-## Lab evidence
+## Turning it off again
 
---8<-- "docs/site/_snippets/evidence/nokia-sr-linux.md"
+We haven't tested taking port49 off an SR Linux device. Take the device out of the inventory first, and keep a session open.
+
+## Problems you may see
+
+| What you see | Why | What to do |
+|---|---|---|
+| Every login is refused. | The policy has no `platforms:` block for SR Linux, or a role has no `services`. | Add the block, and `services [ cli ]` on each role. |
+| A user gets more than the policy allows. | `priv-lvl-authorization` is false, so the device asks port49 nothing. We haven't measured what that grants, but the image's own YANG says full admin. | Set it to `true`. |
+| A person port49 denies still gets in. | `exit-on-reject` is false and the device has a local account for them. | Set `exit-on-reject true`. |
+| The commit refuses `source-address`. | The management address is learned by DHCP. | Set a static address in the same commit that deletes the dhcp-client. |
+| A TLS profile sends plain TACACS+ to the TLS port. | We saw it on 26.7.2, with no error logged. | Stay on port 49 with the shared key. |
+
+For the measurements behind this page, see [How Nokia SR Linux behaves, and how we tested it](nokia-sr-linux-details.md).

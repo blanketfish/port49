@@ -169,7 +169,9 @@ nav:
           - Juniper Junos:
               - Set up Juniper Junos: admin/devices/juniper-junos.md
               - How Juniper Junos behaves: admin/devices/juniper-junos-details.md
-          - Nokia SR Linux: admin/devices/nokia-sr-linux.md
+          - Nokia SR Linux:
+              - Set up Nokia SR Linux: admin/devices/nokia-sr-linux.md
+              - How Nokia SR Linux behaves: admin/devices/nokia-sr-linux-details.md
           - Other platforms: admin/devices/other-platforms.md
   - Automation:
       - Python library: automation/python.md
