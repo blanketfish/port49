@@ -2329,6 +2329,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#nobody-can-log-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A device that nobody can log in to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-deliberate-large-removal" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4317,6 +4328,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#nobody-can-log-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A device that nobody can log in to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#a-deliberate-large-removal" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5016,7 +5038,8 @@ site. One with no site has no region.</p>
   <code>site.region.top</code> instead, or shorten the slugs. The sync fails the same way for a slug that is empty or holds anything
   but letters, digits, <code>-</code> and <code>_</code>, since a <code>/</code> in one would give two regions one path.</li>
 <li>Changing a value on a running system changes every device's value. Don't change <code>region</code> from <code>top</code> to <code>path</code> in place:
-  add the new one under another name first, as <a href="#site-above-a-room">for <code>site</code></a>.</li>
+  add the new one under another name first, as <a href="#site-above-a-room">for <code>site</code></a>. port49 refuses the change if it leaves
+  many devices that nobody can log in to (<a href="#nobody-can-log-in">why</a>).</li>
 <li>To go back to an older port49-inventory, take these <code>map</code> entries out first: it refuses to start with a path it doesn't
   read.</li>
 <li><strong>Nautobot has no regions or site groups</strong> beyond its tree of locations. <code>location_type.Region</code> is the nearest location
@@ -5222,10 +5245,32 @@ stale.</p>
 <h2 id="the-removal-bound-max_removed_percent">The removal bound: <code>max_removed_percent</code><a class="headerlink" href="#the-removal-bound-max_removed_percent" title="Permanent link">&para;</a></h2>
 <p>A partly available source, a mistyped filter or a short NetBox page would otherwise silently deauthorize the fleet. So
 every sync, and every inventory reload in port49d, is <strong>refused</strong> when it takes more than <code>max_removed_percent</code> of the
-devices in force out of service: removed, newly refused admission, or left with no address. The default is <strong>10</strong>, on
+devices in force out of service: removed, newly refused admission, left with no address, or <a href="#nobody-can-log-in">left with no scope that a
+grant uses</a>. The default is <strong>10</strong>, on
 the service (<a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, or a source's own <code>safety:</code>) and in port49d (<a href="../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a>).
 <code>0</code> refuses every removal and <code>100</code> turns the bound off.</p>
 <p>It doesn't count a device that gets another shared key, transport or address. Those are <a href="#held-changes">held</a>.</p>
+<h3 id="nobody-can-log-in">A device that nobody can log in to<a class="headerlink" href="#nobody-can-log-in" title="Permanent link">&para;</a></h3>
+<p>A device can lose every grant without leaving the inventory. Its platform or an attribute such as <code>site</code> or <code>region</code>
+changes in NetBox or Nautobot, and no scope that a grant uses selects it any more. Nothing is wrong with the device, but nobody can
+log in to it through port49. port49 says so, once for the change:</p>
+<div class="highlight"><pre><span></span><code>! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
+</code></pre></div>
+<p>The line is in <a href="../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a>, in the log of port49-inventory and of port49d, and in the answer of
+<a href="../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> (<code>no_access</code> in <code>--json</code>). With many devices it counts them and names the first ten.</p>
+<p>A few devices are published. Many are refused, as a removal is: such a device counts toward <code>max_removed_percent</code>, on the
+service and in port49d, each device under one reason only. The refusal names them:</p>
+<div class="highlight"><pre><span></span><code>the new inventory removes 12 of 400 devices and refuses 0 more, and nobody could log in to 40 more (13%), more than inventory.max_removed_percent (10%); nobody could log in to: mx01, mx02, mx03, mx04, mx05 and 35 more, because no scope with a grant selects them now; ...
+</code></pre></div>
+<p>What to do: check the device's platform and attributes in the source of truth. If the change is a mistake, fix it
+there. If you took the device out of every scope on purpose, nothing more is needed.</p>
+<p>These never count:</p>
+<ul>
+<li>a device that had no grant before;</li>
+<li>a device port49d could not serve, because it was refused or had no address;</li>
+<li>a device whose grant expired;</li>
+<li>a device that a policy edit alone left without a grant. <a href="../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> shows those.</li>
+</ul>
 <p>A refused change keeps the last good snapshot serving and raises <code>port49_inventory_sync_refused</code> on the service, or
 <code>port49_inventory_file_refused</code> or <code>port49_inventory_bundle_refused</code> in port49d. An empty inventory, and one the policy
 admits no device of, are refused whatever the bound says.</p>
