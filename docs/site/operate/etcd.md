@@ -33,13 +33,12 @@ When you see it, set `quota-backend-bytes`, turn on auto-compaction (`auto-compa
 `auto-compaction-retention`), then [compact and defragment](../fix/etcd.md#etcd-make-room).
 
 etcd before 3.6 does not report its size limit (we checked 3.5.21; 3.6 reports it). For such a member
-port49d says how big its database is, only when that is more than 80% of etcd's 2 GiB default, and says it
-cannot see the member's limit. Check `--quota-backend-bytes` on the member first:
+port49d says nothing until its database passes 80% of etcd's 2 GiB default. Then it says how big the
+database is, and that it cannot see the member's limit. Check `--quota-backend-bytes` on the member first:
 
 - If the database is under 80% of it, there is nothing to do.
 - If not, raise it, then [compact and defragment](../fix/etcd.md#etcd-make-room).
 
-Below that size port49d says nothing.
 
 ## Next
 

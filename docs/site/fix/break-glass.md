@@ -72,7 +72,7 @@ so some sessions stop sooner than others.
 
 Use the first of these that your platform allows. They are in order of what they cost.
 
-1. **Use the console, only where you turned the console lines on (EOS, or IOS XE).** Break-glass works there
+1. **Use the console, where you turned the console lines on (EOS, or IOS XE).** Break-glass works there
    while port49d runs, and no other device loses anything
    ([Enable and the console](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)).
    As shipped, the IOS XE, XR and NX-OS consoles refuse it while port49d is healthy.

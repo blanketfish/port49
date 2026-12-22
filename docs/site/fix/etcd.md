@@ -124,8 +124,10 @@ broker's `/readyz` never shows a store outage.
 !!! warning "Some devices refuse break-glass in the first seconds"
     Before port49d closes its listeners, it answers `ERROR`. IOS XE and Junos with
     `authentication-order tacplus` alone treat that as final and refuse the local account until the listener
-    closes. IOS XE and IOS XR consoles are no way in as their files ship: wait, or stop port49d. IOS XR also
-    refuses break-glass over SSH until port49d stops listening. See
+    closes.
+
+    IOS XE and IOS XR consoles are no way in as their files ship: wait, or stop port49d. IOS XR also refuses
+    break-glass over SSH until port49d stops listening. See
     [A device refuses its local login](break-glass.md),
     [The IOS XE console](../admin/devices/cisco-ios-xe.md#the-console) and
     [IOS XE and a down store](../operate/tls.md#ios-xe-and-a-down-store).
