@@ -20,6 +20,7 @@ If you must lock someone out now and can't fix it at once, ask another admin to 
 | `the broker refused the touch: the touch slot's attestation does not verify` | The broker doesn't know the maker of your key. | [Add the maker's certificate](#attestation-roots). |
 | `no attestation roots are loaded` | The broker's file with makers' certificates is missing or can't be read. | [Put the file back](#attestation-roots). |
 | `store_unavailable`, or `the store did not answer` | etcd is down, so nothing was saved. | [Bring etcd back](etcd.md), then run it again. |
+| `the broker could not confirm it` | etcd stopped answering. The command may have worked. | [Bring etcd back](etcd.md), and look at `port49 revoke --list` before you run it again. |
 | `the broker did not answer` | The broker is down. It may have run the command first. | [Start the broker](nobody-can-log-in.md#start-port49d), then check with `port49 revoke --list`. |
 
 If `port49 login` fails because your identity provider is down and your certificate has expired, another admin must run the command.
@@ -46,7 +47,7 @@ the copy.
 
 === "Containers"
 
-    The shipped file is in the image. Save a copy of your own as `broker/attestation-roots.pem` in your `PORT49_COMPOSE_LOCAL` folder, and set
+    The shipped file is in the image. Save a copy of your own as `local/broker/attestation-roots.pem`, and set
     `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`:
 
     ```sh title="On the broker server, in the Compose folder"

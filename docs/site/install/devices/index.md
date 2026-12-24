@@ -12,7 +12,7 @@ port49 answers only the devices on its list, the inventory. This page helps you 
 | Your devices are in NetBox 4.x, or Nautobot 2.x or 3.x | `port49-inventory`, a service that reads them every 10 minutes | [From NetBox or Nautobot](netbox-nautobot.md) |
 | A lab, a pilot or a small network | One YAML file | [From a file](file.md) |
 
-You can start with the file and [move later](../../operate/devices/start-a-sync.md#moving-from-a-file). port49d takes one of the two:
+You can start with the file and [move later](move-from-a-file.md#moving-from-a-file). port49d takes one of the two:
 [`inventory_file`](../../reference/config/port49d.md#inventory_file) or
 [`inventory.service`](../../reference/config/port49d.md#inventory-service-url). It doesn't start with both.
 

@@ -51,7 +51,7 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
         Edit `config/inventory.yaml`, then:
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose up -d
+        docker compose run --rm setup
         ```
 
     === "Helm"

@@ -57,7 +57,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	nb := shapetest.NewNetBox(t, s.gateway, "18443")
 	nb.Serve(2, s.gateway)
 	page := s.newPageCommands(t, readFile(t, filepath.Join(s.root, "docs/site/install/devices/netbox-nautobot.md"))+
-		readFile(t, filepath.Join(s.root, "docs/site/operate/devices/start-a-sync.md"))+
+		readFile(t, filepath.Join(s.root, "docs/site/operate/devices/start-a-sync.md"))+readFile(t, filepath.Join(s.root, "docs/site/install/devices/move-from-a-file.md"))+
 		readFile(t, filepath.Join(s.root, "docs/site/fix/inventory-key.md")))
 	home := func(name string) string { return filepath.Join(page.home, "port49-inventory", name) }
 	page.run("mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing ~/port49-inventory-tls\n")

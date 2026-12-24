@@ -83,4 +83,7 @@ Start the platform page's wait, such as one minute, when every port49d has the d
 
 ## The files
 
+Does the device use another TACACS+ server now? Leave its server lines. Our file's login lists name only port49, so the device no longer asks
+the old server. We tested this on Arista EOS only.
+
 --8<-- "deploy/device-aaa/README.md:reference"

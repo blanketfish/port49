@@ -41,6 +41,7 @@
 - [Reason codes: every case](https://blanketfish.github.io/port49/latest/agents/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.
 - [Requirements: every case](https://blanketfish.github.io/port49/latest/agents/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [Servers: every case](https://blanketfish.github.io/port49/latest/agents/servers/): What port49d sees as a device's address, what the Helm chart needs and mounts, every check on a secret file, and which secret agents pass it.
 - [Sign-in and TLS: every case](https://blanketfish.github.io/port49/latest/agents/sign-in/): Every rule, limit, log line and measurement behind the pages on how people, scripts and devices prove who they are.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, what each does when it fails, and every rule for tokens, receipts, contexts and revocations.
 
@@ -74,6 +75,7 @@
 - [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, on a new install or a running one.
 - [What the sync reads](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/): Which fields port49 reads from NetBox or Nautobot, when you need a custom field, and how to read sites, regions and virtual machines.
 - [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a pilot or a small network.
+- [Move from a file](https://blanketfish.github.io/port49/latest/install/devices/move-from-a-file/): Compare your inventory file with the list from NetBox or Nautobot before port49 switches to it, and go back to a file.
 - [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with a small one of your own, test it, and see port49 use it.
 - [Before you change a device](https://blanketfish.github.io/port49/latest/install/device/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
 - [Arista EOS](https://blanketfish.github.io/port49/latest/install/device/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
@@ -111,7 +113,7 @@
 - [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Raise port49's limit on removed devices for one planned change, and put it back afterwards.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a device a key of its own, so that an edit in NetBox or a reused address can't open it to the wrong people.
 - [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the shared key to TLS one at a time, with the old server left on the device until the new one works.
-- [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, let a webhook do it at every change, and move between a file and the inventory service.
+- [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, or let a webhook do it at every change.
 - [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices, through a directory group or in the policy, and check that it works.
 - [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone set up a new authenticator, clear a sign-in lock, or end access after a lost hardware key.

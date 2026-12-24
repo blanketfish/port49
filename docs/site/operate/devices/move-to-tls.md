@@ -12,8 +12,8 @@ You need:
 - port49d's [TLS listener, turned on](../../install/tls.md#turn-the-listener-on);
 - a CA that gives the device a certificate, listed in
   [`client_ca_file`](../../reference/config/port49d.md#tls_listener-client_ca_file);
-- the device's console and its local account. On IOS XR the console
-  [refuses that account too](../../agents/platforms/cisco-ios-xr.md#break-glass-while-port49d-answers) while port49d answers.
+- the device's console and its local account. While port49d answers, the device
+  [refuses that account](../../install/device/index.md#break-glass), on the console too, so keep a session open.
 
 ## With NetBox or Nautobot: make a field for it {#synced-transport}
 

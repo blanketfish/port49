@@ -25,6 +25,7 @@ For anything else, find what you see:
 | A sync from NetBox or Nautobot fails | [A sync fails](sync-fails.md) |
 | A device is missing from port49 | [Devices port49 leaves out](devices-left-out.md) |
 | The inventory service's key is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
+| A backup job failed | [If a backup fails](../install/backups.md#backup-fails) |
 | An alert fired | [Alerts](../reference/alerts.md) |
 | A line in the log you don't recognise | [Log lines](../reference/log-lines.md) |
 

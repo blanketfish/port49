@@ -45,4 +45,13 @@ func helmTab(page, heading string) string {
 	return tab.String()
 }
 
-const sealingKeyHeading = "## Do it"
+// helmTabs is every Helm tab of a page, one after the other, for a page whose steps have a tab set each.
+func helmTabs(page string) string {
+	const start = "\n=== \"Helm\"\n"
+	var tabs strings.Builder
+	for i := strings.Index(page, start); i >= 0; i = strings.Index(page, start) {
+		tabs.WriteString(helmTab("\n# x\n"+page[i:], "# x"))
+		page = page[i+len(start):]
+	}
+	return tabs.String()
+}

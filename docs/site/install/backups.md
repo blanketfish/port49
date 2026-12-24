@@ -147,18 +147,34 @@ Copy these off the server too, on the same schedule as the snapshot:
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
-| The sealing key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
+| The encryption key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
 | Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key. | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
 | port49d's accounting records that aren't sent yet | `/var/spool/port49d` | volume `port49d-spool` | each port49d's volume |
 | Your config, policy and other keys | `/etc/port49` | `config/`, `local/`, `.env` | `values.yaml`, the policy and the Secrets |
 | Only with port49-inventory: its signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar` | Secret `port49-inventory` |
 
 !!! warning "Guard these copies like the originals"
-    With the sealing key and a snapshot, someone can read every record. With a broker's state folder, they can issue certificates that let
+    With the encryption key and a snapshot, someone can read every record. With a broker's state folder, they can issue certificates that let
     them in. Whoever can write port49d's folder can choose the policy it starts with.
 
-Keep an old sealing key for as long as you keep a backup from its time
+Keep an old encryption key for as long as you keep a backup from its time
 ([why](../operate/keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records)).
+
+## If a backup fails {#backup-fails}
+
+=== "systemd"
+
+    `systemctl list-timers 'port49-*'` shows the last runs. Read the log with `sudo journalctl -u port49-etcd-snapshot.service` or
+    `-u port49-enrollments-export.service`. It is usually etcd's root certificate or a full disk. Fix it, and start the service once.
+
+=== "Containers"
+
+    Check the job you made.
+
+=== "Helm"
+
+    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. If it names a `.new` file, delete that file from
+    a temporary pod that mounts the backup volume.
 
 **Next:** [Turn on monitoring](monitoring.md).
 

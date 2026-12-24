@@ -69,10 +69,11 @@ etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/r
     sudo systemctl enable --now etcd@etcd-1
     ```
 
-To check, put `root.pem` and `root-key.pem` on one etcd server, in `/root/port49-etcd` (mode 0700). As root, run this there.
+To check, copy `root.pem` and `root-key.pem` to one etcd server. As root, run this in the folder where they are.
 Step 5 uses the same variables:
 
 ```sh title="On an etcd server"
+install -d -m 0700 /root/port49-etcd && install -m 0400 root.pem root-key.pem /root/port49-etcd/
 export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
        ETCDCTL_CERT=/root/port49-etcd/root.pem ETCDCTL_KEY=/root/port49-etcd/root-key.pem
 etcdctl endpoint health --cluster
@@ -84,7 +85,7 @@ etcdctl endpoint health --cluster
 
 Every secret is a file. Do this step on the port49d server.
 
-1. Make the sealing key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+1. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server"
@@ -216,7 +217,7 @@ until the roles are in and etcd's login check is on.
 2. There, as root with step 2's variables, run them and turn on etcd's login check:
 
     ```sh title="On an etcd server"
-    sh roles.sh
+    sh ~<your-user>/roles.sh
     etcdctl user add root --no-password
     etcdctl user grant-role root root
     etcdctl auth enable
@@ -329,7 +330,7 @@ Do this before any restart: a new port49d can refuse to start for a grant the ol
 
 1. On one port49d server, install the new package (the first command of step 4). Nothing restarts.
 2. Print the roles with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and run them as etcd's root,
-   as in points 1 to 3 of [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles). `already exists` errors are normal.
+   as in points 1 and 2 of [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles). `already exists` errors are normal.
 
 ## 4. Upgrade one server
 
@@ -382,7 +383,7 @@ If you run two separate groups, for example a lab and production, upgrade one gr
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use their local login. Run every
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
 command here on the server that fails.
 
 ## Find the cause

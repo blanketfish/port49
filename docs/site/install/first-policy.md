@@ -12,7 +12,7 @@ list of your own, and set the devices up in the next step.
 
 ## 1. Write a test inventory
 
-The test commands read your devices from a file. Create a folder for your policy, best a git repository, and write
+The test commands read your devices from a file, also when your devices come from NetBox or Nautobot. Create a folder for your policy, best a git repository, and write
 `inventory.yaml` in it with the first two devices you will set up:
 
 ```yaml title="inventory.yaml"
@@ -65,7 +65,7 @@ keys:
     current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
-  - {subject: alice, device: leaf1, command: "write memory", expect: permit}
+  - {principal: "user:alice@example.com", device: leaf1, level: admin}
   - {principal: "user:bob@example.com", device: leaf1, level: readonly}
   - {subject: bob, device: router1, command: "configure terminal", expect: deny}
 ```
@@ -107,7 +107,7 @@ that.
 
 ```text title="You should see"
 platform_set: 1.4.0
-PASS alice on leaf1: "write memory" -> permit permit_dominates
+PASS user:alice@example.com on leaf1: session -> level admin, max_privilege none, priv_lvl 15, enable none
 PASS user:bob@example.com on leaf1: session -> level readonly, max_privilege none, priv_lvl 1, enable none
 PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
@@ -118,7 +118,7 @@ information. If something is wrong, the command exits with code 1:
 
 | The line says | Do this |
 |---|---|
-| `FAIL ... want permit` | The policy decided something else than the test wants. Correct one of them. |
+| `FAIL ... want ...` | The policy decided something else than the test wants. Correct one of them. |
 | `device "leaf1" is not in the inventory` | Use the same name in `inventory.yaml` and in the policy. |
 | `keys: ... refuses the policy` | The key file is in a folder port49d doesn't allow. Correct the path, or add `--config` with systemd. |
 

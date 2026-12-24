@@ -17,18 +17,24 @@ const (
 )
 
 // ownLimit are the task pages that get more than taskWords. A server is installed from one page, a device page holds the
-// whole configuration with what keeps people from being locked out, and a restore or a lost inventory key has the commands of three deployments on one page.
+// whole configuration with what keeps people from being locked out, and a restore, a lost inventory key or the inventory sync has the commands of three
+// deployments on one page. On a page about a start that fails, a person reads the one entry that has their log line.
 var ownLimit = map[string]int{
-	"install/systemd.md":              1800,
-	"install/containers.md":           1800,
-	"install/helm.md":                 1800,
-	"install/device/arista-eos.md":    1300,
-	"install/device/cisco-ios-xe.md":  1500,
-	"install/device/cisco-ios-xr.md":  1300,
-	"install/device/cisco-nx-os.md":   1300,
-	"install/device/juniper-junos.md": 1300,
-	"operate/servers/restore.md":      1600,
-	"fix/inventory-key.md":            1750,
+	"install/systemd.md":                 1800,
+	"install/containers.md":              1800,
+	"install/helm.md":                    1800,
+	"install/device/arista-eos.md":       1300,
+	"install/device/cisco-ios-xe.md":     1500,
+	"install/device/cisco-ios-xr.md":     1300,
+	"install/device/cisco-nx-os.md":      1300,
+	"install/device/juniper-junos.md":    1300,
+	"operate/servers/restore.md":         1600,
+	"operate/keys/encryption-key.md":     1100,
+	"fix/inventory-key.md":               1750,
+	"fix/wont-start-systemd.md":          1100,
+	"fix/wont-start-containers.md":       1100,
+	"fix/wont-start-helm.md":             1100,
+	"install/devices/netbox-nautobot.md": 1050,
 }
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its

@@ -32,9 +32,8 @@ own sign-in come with a real [install](../install/index.md).
     stop working on this switch too, because the switch no longer asks that server.
 
     **To get back in, stop port49d** on the host: `docker compose stop port49d` in the Compose folder. The switch
-    then gets no answer and lets its local account in again, after a wait of up to about a minute
-    ([how long, per platform](../fix/break-glass.md#no-answer)). Nothing else uses this port49d, so stopping it
-    costs nothing.
+    then gets a refused connection and lets its local account in at once. Nothing else uses this port49d, so
+    stopping it costs nothing.
 
     Before you change the switch: know its local account and password, and keep your current session on the switch
     open until you have logged in through port49.
@@ -88,13 +87,13 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
 
 1. Build and start the containers:
 
-    ```sh title="On the port49d server"
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose up -d --build
     ```
 
 2. Wait a minute, then check:
 
-    ```sh title="On the port49d server"
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose ps
     curl 127.0.0.1:9049/readyz
     ```
@@ -127,7 +126,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
       as the [placeholders table](../install/device/index.md#placeholders) says.
     - `<KEY>` is the switch's key. Read it where nobody can see your screen, and clear the terminal afterwards:
 
-        ```sh title="On the port49d server"
+        ```sh title="On the port49d server, in the Compose folder"
         cat local/keys/tacacs_v1
         ```
 
@@ -144,7 +143,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
           - {name: sw1, platform: arista_eos, addresses: [192.0.2.21]}
         ```
 
-        ```sh title="On the port49d server"
+        ```sh title="On the port49d server, in the Compose folder"
         docker compose up -d
         docker compose logs port49d | grep 'inventory reloaded'
         ```
@@ -156,7 +155,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
 
 3. Check that port49d saw your login:
 
-    ```sh title="On the port49d server"
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose logs port49d | grep '"event":"redeem"'
     ```
 
@@ -166,16 +165,16 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
 
 The setup pages tell you to take the switch out of the inventory to get break-glass back. With one switch, that
 doesn't work: port49d refuses an inventory with no device, keeps serving the switch, and logs `the new inventory
-names no device; an empty inventory admits nothing, so it is never loaded`. A restart doesn't help either: port49d
+names no device; an empty inventory admits nothing, so it is never loaded; to take the last device off port49, stop port49d`. A restart doesn't help either: port49d
 starts again with the switch it had.
 
 Stop port49d instead:
 
-```sh title="On the port49d server"
+```sh title="On the port49d server, in the Compose folder"
 docker compose stop port49d
 ```
 
-The switch now gets a refused connection and uses its local account, after the wait its platform takes. Log in
+The switch now gets a refused connection and uses its local account at once. Log in
 with break-glass, fix what went wrong, and start port49d again with `docker compose start port49d`.
 
 While port49d is stopped, don't run `docker compose up`: it starts port49d again.
@@ -194,7 +193,7 @@ While port49d is stopped, don't run `docker compose up`: it starts port49d again
 
 4. Remove the containers, their data and the trial certificates, and undo your changes to the files:
 
-    ```sh title="On the port49d server"
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose down -v
     rm -rf local .env
     git checkout -- config
@@ -202,13 +201,14 @@ While port49d is stopped, don't run `docker compose up`: it starts port49d again
 
     **You should see** `docker compose ps` list nothing.
 
-## What we haven't tested
+## What we tested
 
-- This page with a real switch. We ran it with a stand-in: a container with its own address on the stack's
-  network that sent a real TACACS+ login with a token, and was refused for a local account. A real switch reaches
-  port49d through the published port. The lab measured that port49d sees the switch's own address that way, on
-  Arista EOS.
-- The setup files on a switch that also has another TACACS+ server configured.
-- What happens when the trial certificates end. To be safe, go back before then, or stop port49d.
+We followed this page from start to end with a virtual Arista switch (cEOS 4.36.3M) that still had an old TACACS+ server's lines. The login
+through port49 worked, break-glass got in within seconds after port49d was stopped, and the way back left only the new enable password on the
+switch. We haven't tested:
+
+- this page with a hardware switch or another platform
+- an old TACACS+ server that answers. Ours was switched off.
+- what happens when the trial certificates end. To be safe, go back before then, or stop port49d.
 
 Next: [Before you start](../install/index.md) the real install, with the servers, certificates and sign-in it needs.
