@@ -12,7 +12,7 @@ description: What port49 needs, what it costs to run, what we haven't tested yet
 Look for something else, for now, if one of these is you:
 
 - Most people who log in to devices work only on Windows.
-- Nobody can look after etcd and its certificates.
+- Nobody can look after etcd, the database port49 uses, and its certificates.
 - NAT you can't remove sits between your devices and port49d.
 - You need a support contract or a stable configuration.
 - Your platforms aren't listed and you can't test them.
@@ -33,7 +33,7 @@ An optional program reads NetBox or Nautobot.
 
 | Method | Machines | One failure stops logins? |
 |---|---|---|
-| systemd | three for etcd, two more each running port49d and the broker | no |
+| systemd | three for etcd, and two that each run port49d and the broker (you can start with one) | no |
 | Containers | one Docker host, one port49d | yes |
 | Helm | your Kubernetes cluster: two port49d, two brokers, etcd | no |
 
@@ -44,7 +44,7 @@ You look after etcd's backups and fast disk, NTP, and certificate renewals.
 A container trial makes them all. For production:
 
 - A new CA for etcd, and six certificates from it: three members, and logins for port49d, the broker and you.
-- A TLS certificate for the broker, from a CA your people's computers trust.
+- A TLS certificate for the broker, from any CA. You give people that CA's file.
 - Your people's CA, if they sign in with certificates.
 - The TACACS+ key on your devices.
 
@@ -92,4 +92,4 @@ goes unnoticed until an emergency. [Test it](../install/device/index.md#break-gl
 The first beta will be v0.1.0; until 1.0.0, configuration may change ([Versions](../reference/versions.md)).
 Devices you haven't moved stay on your old TACACS+ server.
 
-Next: [A small pilot](pilot.md), one switch beside your old TACACS+ server.
+Next: [How a login works](how-a-login-works.md). In a hurry? Go to [a small pilot](pilot.md), one switch beside your old TACACS+ server.

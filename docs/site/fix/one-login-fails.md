@@ -20,7 +20,7 @@ If it says they have access, find what happened at the device.
 
 ## Find the attempt {#find-the-attempt}
 
-Each decision is one JSON line in the log. Search by the device's address, or by the person:
+Each decision is one JSON line in the log. You need the program `jq` to search it. Search by the device's address, or by the person:
 
 === "systemd"
 

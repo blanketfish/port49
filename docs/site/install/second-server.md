@@ -40,8 +40,8 @@ The new server needs the same keys, certificates and config.
     ```sh title="On the port49d server, the new one"
     sudo tar -C /etc -xpf port49-etc.tar && shred -u port49-etc.tar
     ```
-4. In the new server's config, change any setting that holds the first server's own address, such as
-   [`metrics_listen`](../reference/config/port49d.md#metrics_listen).
+4. If a setting in the new server's config holds the first server's own address, such as
+   [`listen`](../reference/config/port49d.md#listen), change it.
 5. If people sign in with OIDC or a directory password, copy the issuing CA too. Copy these two files and nothing else: the rest of the folder
    belongs to the first broker.
 

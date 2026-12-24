@@ -69,10 +69,11 @@ etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/r
     sudo systemctl enable --now etcd@etcd-1
     ```
 
-To check, put `root.pem` and `root-key.pem` on one etcd server, in `/root/port49-etcd` (mode 0700). As root, run this there.
+To check, copy `root.pem` and `root-key.pem` to one etcd server. As root, run this in the folder where they are.
 Step 5 uses the same variables:
 
 ```sh title="On an etcd server"
+install -d -m 0700 /root/port49-etcd && install -m 0400 root.pem root-key.pem /root/port49-etcd/
 export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
        ETCDCTL_CERT=/root/port49-etcd/root.pem ETCDCTL_KEY=/root/port49-etcd/root-key.pem
 etcdctl endpoint health --cluster
@@ -216,7 +217,7 @@ until the roles are in and etcd's login check is on.
 2. There, as root with step 2's variables, run them and turn on etcd's login check:
 
     ```sh title="On an etcd server"
-    sh roles.sh
+    sh ~<your-user>/roles.sh
     etcdctl user add root --no-password
     etcdctl user grant-role root root
     etcdctl auth enable

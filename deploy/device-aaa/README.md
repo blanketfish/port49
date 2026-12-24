@@ -21,7 +21,7 @@ the break-glass account by hand.
 | Placeholder | What it is |
 |---|---|
 | `<PORT49_1>`, `<PORT49_2>` | The addresses of your port49d servers. With one server, set `<PORT49_1>` and delete every line that names `<PORT49_2>` or `port49-2`: on IOS XE the whole `tacacs server port49-2` block, and on SR Linux the whole `server <PORT49_2> { ... }` block. While it is stopped, only break-glass works ([what one costs](https://blanketfish.github.io/port49/latest/install/#choose-how-to-run-it)). |
-| `<KEY>` | The key port49d has for this device. Only in the TCP files. |
+| `<KEY>` | The shared secret you made in step 3 of your install guide. With systemd, `sudo cat /etc/port49/keys/example-v1` shows it: do that where nobody else sees your screen. Only in the TCP files. |
 | `<SOURCE_INTERFACE>` | EOS, IOS XE, NX-OS and XR: the interface the device connects from. Its address must be the one in your inventory. |
 | `<SOURCE_ADDRESS>` | Junos and SR Linux: the address the device connects from, the one in your inventory. |
 | `<MGMT_VRF>` | The management VRF or routing instance (`management`, `mgmt_junos`, `Mgmt-intf`...). |

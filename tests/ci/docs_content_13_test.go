@@ -5,8 +5,8 @@ func init() {
 	mustSay["install/index.md"] = append(mustSay["install/index.md"],
 		"externalTrafficPolicy: Local", "port49-broker", "Nothing warns about the etcd members'",
 	)
-	// The memory-store steps are on the trial page.
-	mustSay["start/try-it.md"] = append(mustSay["start/try-it.md"],
+	// The memory-store steps are on the stores page for agents.
+	mustSay["agents/stores.md"] = append(mustSay["agents/stores.md"],
 		"init-revocations",
 		"`broker.revocations_file` itself",
 	)

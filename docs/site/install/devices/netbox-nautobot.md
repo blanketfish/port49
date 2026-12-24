@@ -5,8 +5,8 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 
 # From NetBox or Nautobot
 
-After these steps, port49 knows a device within ten minutes after you add it in NetBox or Nautobot. The service
-`port49-inventory` reads your devices and gives port49d and the broker a signed list. While it is down, logins go on
+At the end, port49 knows a device within ten minutes after you add it in NetBox or Nautobot. `port49-inventory`
+gives port49d and the broker a signed device list. While it is down, logins go on
 with the last list.
 
 You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or 3.x.
@@ -14,7 +14,7 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
 - **New install:** do steps 1 to 4 now, and step 5 with your first device.
 - **Devices from a file already:** [compare the two lists](../../operate/devices/start-a-sync.md#moving-from-a-file) before step 5.
 
-Only one host runs the service. With containers, work in `deploy/compose/`. With Helm, work in a copy of the port49 repository.
+Only one host runs it. With containers, work in `deploy/compose/`, and with Helm in a copy of the port49 repository.
 
 ## 1. Prepare NetBox or Nautobot
 
@@ -39,7 +39,7 @@ Only one host runs the service. With containers, work in `deploy/compose/`. With
 
 === "systemd"
 
-    In `/etc/port49-inventory/`, put the certificate for this host's name as `server.pem`, its key as `server-key.pem` (mode 0400, owner
+    Use any host with `port49-server`, such as port49d's. In `/etc/port49-inventory/`, put the certificate for this host's name as `server.pem`, its key as `server-key.pem` (mode 0400, owner
     `port49-inventory`), and `source-ca.pem`. This host also needs port49d's `/etc/port49/policy.yaml` and `/etc/port49/etcd/ca.pem`.
 
     ```sh title="On the inventory sync server"

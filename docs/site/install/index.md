@@ -42,7 +42,7 @@ You need these files before step 3 of the guide. The script below makes the firs
 | `etcd-1.pem`, `etcd-2.pem`, `etcd-3.pem` | one for each etcd member | its host name, and `127.0.0.1` for a restore |
 | `port49d.pem`, `port49-broker.pem` | how each program logs in to etcd | common names `port49d` and `port49-broker` |
 | `root.pem` | how you log in to etcd, to set it up and back it up | common name `root` |
-| `broker.pem` | the broker's HTTPS certificate, from a CA that people's computers trust, not etcd's | the name people type, as `DNS:`, or an address, as `IP:` |
+| `broker.pem` | the broker's HTTPS certificate, from any CA but etcd's. You give people that CA's file, so their computers needn't trust it already | the name people type, as `DNS:`, or an address, as `IP:` |
 | `client-ca.pem` | the CA of your people's certificates, only if they sign in with one | |
 
 Every certificate except the two CAs has its key beside it, such as `root-key.pem`.
