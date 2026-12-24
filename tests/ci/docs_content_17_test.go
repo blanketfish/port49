@@ -3,15 +3,20 @@ package ci
 // Task 17: backup and restore. Each string is a fact the page owes the person reading it mid-restore.
 func init() {
 	mustSay["install/backups.md"] = append(mustSay["install/backups.md"],
+		"export-enrollments",
+		"encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records",
+		"never beside the snapshots",
+		"Nothing warns you when a backup fails",
+		"restores.md#what-each-backup-holds",
+	)
+	// What each backed-up file is for moved to agents/restores.md.
+	mustSay["agents/restores.md"] = append(mustSay["agents/restores.md"],
 		"restore.json",
 		"marks.json",
 		"witness.json",
 		"enrollments.json",
 		"issuing-ca.key",
-		"revocations_file",
 		"init-enrollments",
-		"export-enrollments",
-		"encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records",
 		"directory holding [`broker.revocations_file`]",
 		"the key current at export time",
 	)
@@ -37,7 +42,9 @@ func init() {
 		"L35-restore-arista_eos.md",
 	)
 	mustSay["install/velero.md"] = append(mustSay["install/velero.md"],
-		"--8<-- \"deploy/helm/port49/examples/velero/README.md", "L89-kind.md",
+		"examples/velero/README.md#restore", "L89-kind.md",
+		"Whoever reads the bucket gets every key", "brings back access that you revoked",
+		"README.md:velero_hostpath\"", "README.md:velero_claims\"",
 	)
 	// The lines and metrics a restore leaves moved to the log-lines page with their entry.
 	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
