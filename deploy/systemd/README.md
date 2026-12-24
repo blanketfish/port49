@@ -523,45 +523,38 @@ old, check it as in the upgrade step, then stop the old one. Upgrade one host at
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. Start with the first section: it finds the cause in one run. Every command here
-runs on the `port49d` or broker server that fails.
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use their local login. Run every
+command here on the server that fails.
 
 ## Find the cause
 
-1. Read the unit's log. The last error names the file, setting or key that is wrong:
+1. Read the log. The last error names the file, setting or key that is wrong:
 
     ```sh title="On the port49d and broker servers"
-    journalctl -u port49d -b
-    journalctl -u port49-broker -b
+    sudo journalctl -u port49d -b -n 50 --no-pager
+    sudo journalctl -u port49-broker -b -n 50 --no-pager
     ```
-2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running service:
+2. To see every mistake in the config at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It changes nothing and needs no etcd:
 
     ```sh title="On the port49d and broker servers"
     sudo -u port49d port49d check-config
     sudo -u port49-broker port49-broker check-config
     ```
-3. Fix the cause. You don't need to restart the unit: it has no start limit, so a failed start is tried again every ten seconds
-   (`Restart=on-failure`, `RestartSec=10s`). journald rate-limits a repeated line.
-
-A `port49d` whose etcd is down at boot comes back on its own when etcd does.
-
-Find your line below. Each case gives the message, what it means and what to do.
+3. Find the line below and fix the cause. You don't need to restart anything: systemd tries again every ten seconds.
 
 ## A secret file is missing or unreadable
 
-In `journalctl -u port49d -b`, one of:
-
 ```text title="What the log says"
 config: encryption.current.secret_ref (id "e1") file:/etc/port49/secrets/encryption.key: lstat ...
-config: encryption.current.secret_ref (id "e1") file:/etc/port49/secrets/encryption.key: open ...
 config: keys.k version 1 secret_ref file:...: ...
 ```
 
-`lstat` means the file is missing. `open` means port49d can't read it. The `keys.` line names a key file for devices.
+`lstat` means the file is missing, and `open` means the service can't read it. A line with `keys.` names a device's key.
 
-1. Restore the file from backup, with the owner and mode in the [step 3 table](https://blanketfish.github.io/port49/latest/install/systemd/#3-make-the-secrets).
-2. For `encryption.key`, a copy from another port49 host on the same store works too. Every host needs the same key.
-3. Make a new sealing key only for a new installation: a new key can't read what port49 has already stored.
+1. Restore the file from a backup, with the owner and mode in the [install's table](https://blanketfish.github.io/port49/latest/install/systemd/#3-make-the-secrets).
+2. For `encryption.key`, a copy from another port49 server on the same etcd works too.
+
+Never make a new encryption key to get past this. port49 can't read what it stored under the old one.
 
 ## A key file is missing after a restart
 
@@ -577,23 +570,23 @@ Restore the file under `/etc/port49/keys`, or take the policy line that names it
 ...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 ```
 
-port49d refuses a key file when someone else could swap it. Run `chmod go-w` on the directory the line names, or on a directory above it.
+Someone else could swap the key. Run `sudo chmod go-w` on the directory the line names.
 
 ## A key file is readable by a group the service isn't in
 
 ```text title="What the log says"
-...is group-readable by gid N, which this process is not in (gid M); members of that group could read the secret too - chgrp it to the service's group ...
+...is group-readable by gid N, which this process is not in (gid M); ... chgrp it to the service's group ...
 ```
 
-Run `chgrp port49d` (or `chgrp port49-broker`) on the file the line names. Run `chmod 0600` only if the service's user owns the file: on the shipped `root:port49d 0440` file it leaves the key readable by root alone. A group such as Debian's `ssl-cert` is refused.
+Run `sudo chgrp port49d` (or `port49-broker`) on the file the line names.
 
 ## A secret file has an access-list entry for someone else
 
 ```text title="What the log says"
-...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; it could read the secret too - remove it with setfacl -x u:N on the file (setfacl -b clears every extended entry)
+...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; ... remove it with setfacl -x u:N on the file ...
 ```
 
-Run the `setfacl` the line prints on the file it names (`-x u:N` or `g:N` for a named entry; `-m g::-` or `-m o::-` for a base one), or run `setfacl -b` on it. port49d reads the ACL, not the mode's group bits (they are the ACL mask): a file with `group::---` and only port49d named is accepted.
+Run the `setfacl` command the line prints, on the file it names.
 
 ## etcd is too old
 
@@ -605,78 +598,74 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-```text title="What the log says"
-a store refusal after start_timeout (30 s unless you set it), then the unit restarts
-```
-
-Nothing to fix in port49. It tries again every ten seconds. Start etcd.
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and systemd starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
 
 ## The broker refuses its issuing CA
 
-All three lines are in `journalctl -u port49-broker -b`.
+The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
+
+!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
+    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-This broker holds a different CA than the store records. Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that holds the right one.
+Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts.
+
+```text title="What the log says"
+issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
+```
+
+This broker missed a change of the CA. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from the broker the line names.
+
+Put the files in `/var/lib/port49-broker/`, owned by `port49-broker` and with mode 0600. The broker then starts by itself. See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers wrote the record at once. Start it again.
-
-```text title="What the log says"
-issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
-```
-
-This broker missed a CA rotation. Copy the three files from the broker the line names into `/var/lib/port49-broker/`, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the steps.
+Two brokers started at once. Wait: systemd starts it again.
 
 ## The broker can't write its state directory
 
 ```text title="What the log says"
-broker.state_dir <dir> cannot be written by this process (uid N): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown N:G <dir> and chmod 0700 <dir>
+broker.state_dir <dir> cannot be written by this process (uid N): permission denied; ...
 ```
 
-Someone changed the directory's owner, or `state_dir` points outside `StateDirectory=`.
+1. Give the directory back to the broker:
 
-1. Run `sudo chown port49-broker: <dir> && sudo chmod 0700 <dir>` on the directory the line names. Or point `state_dir` back at `/var/lib/port49-broker`.
-2. A `read-only file system` line means the unit's sandbox (`ProtectSystem`) makes that path read-only. Keep `state_dir` inside `StateDirectory=`.
-
-`sudo -u port49-broker port49-broker check-config` shows an ownership fault. A sandbox fault shows only under the unit.
+    ```sh title="On the broker server"
+    sudo chown port49-broker: /var/lib/port49-broker
+    sudo chmod 0700 /var/lib/port49-broker
+    ```
+2. If the line says `read-only file system`, `state_dir` is outside the folder that systemd lets the broker write. Set [`broker.state_dir`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-state_dir) back to `/var/lib/port49-broker`.
 
 ## store-roles refuses and prints no commands
 
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) names one of three causes:
 
-1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
-2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
-3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
+1. **`port49d` and the broker share a certificate name.** etcd takes the common name as the login, so they need different ones, such as `port49d` and `port49-broker`.
+2. **Their configs name different prefixes.** Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. **A name holds a character that is unsafe in a shell.** Use letters, digits, `-`, `_` and `.`.
 
 ## etcd's roles are not in force
 
 ```text title="What the log says"
-stores.directory.etcd.daemon: its identity (CN=port49d): etcd: a store identity reaches past its role: ... etcd's roles for port49 are not in force (auth disabled, ...)
+stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 ```
 
-`port49d` refuses to start while etcd's authentication is off, because then any certificate can read and write everything. `roles.sh` makes the roles but doesn't turn authentication on.
+While etcd's authentication is off, any certificate can read and write everything, so `port49d` doesn't start.
 
-1. On an etcd server, as etcd's root (the `ETCDCTL_*` variables of [step 2 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#2-set-up-etcd)), run `etcdctl auth status`.
-2. If it says `Authentication Status: false`, run these once:
+1. On an etcd server, with the `ETCDCTL_*` variables of [the install](https://blanketfish.github.io/port49/latest/install/systemd/#2-set-up-etcd), run `etcdctl auth status`.
+2. If it says `Authentication Status: false`, turn it on:
 
     ```sh title="On an etcd server"
     etcdctl user add root --no-password
     etcdctl user grant-role root root
     etcdctl auth enable
     ```
-3. If it says `true`, the roles are missing or wrong. Apply `port49d store-roles` as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles).
-
-`port49d` starts again by itself within ten seconds. The broker doesn't notice this fault.
-
-## More
-
-- [Install overview](https://blanketfish.github.io/port49/latest/install/)
+3. If it says `true`, a role is missing or wrong. [Give port49 its roles](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) again.
 <!-- --8<-- [end:troubleshoot] -->
 
 ## More

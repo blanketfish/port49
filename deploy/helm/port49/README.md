@@ -606,31 +606,27 @@ Secrets and their own etcd. They share nothing. Upgrade one release, check it, t
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when a `port49d` or `port49-broker` pod won't start or won't become `Ready`. Start with the first section: it finds the
-cause in one run. Every command here runs where you run `kubectl`.
+Use this page when a `port49d` or `port49-broker` pod won't start or doesn't become `Ready`. While port49d is down, devices use
+their local login. Run every command here where you run `kubectl`.
 
 ## Find the cause
 
-1. See which pod is unhappy and how:
+1. See which pod is in trouble:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get pods
     ```
-2. For a pod in `CrashLoopBackOff`, read the log of its last start. The error names the file, field or reference that is wrong, never a value:
+2. If it says `CrashLoopBackOff`, read the log of its last start. The last error names the file or setting that is wrong:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs --previous <pod>
     ```
-3. For a pod stuck in `ContainerCreating`, `Pending` or `Init:...`, read its events:
+3. If it says `ContainerCreating`, `Pending` or `Init:...`, read its events:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 describe pod <pod>
     ```
-4. Fix the cause. You don't need to restart the pod: Kubernetes starts it again by itself.
-
-A `port49d` whose etcd is down at boot comes back on its own when etcd does.
-
-Find your line below. Each case gives the message, what it means and what to do.
+4. Find the line below and fix the cause. You don't need to restart anything: Kubernetes tries again.
 
 ## A secret file is missing or unreadable
 
@@ -638,28 +634,27 @@ Find your line below. Each case gives the message, what it means and what to do.
 config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
-The Secret `port49-device-keys` is there and has no entry of that name. Recreate the Secret with a `--from-file` entry for every
-version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
+The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
 
-A pod that stays in `ContainerCreating` for minutes is missing a Secret or ConfigMap it names. That is a kubelet event in `kubectl describe pod`, never a port49 line. Make the Secret from [step 3 of the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
+A pod that stays in `ContainerCreating` misses a whole Secret or ConfigMap. `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
+
+Never make a new encryption key to get past this. port49 can't read what it stored under the old one.
 
 ## A key file is missing after a restart
 
-On Helm this is the same case as above. The device keys come from one Secret, so a missing file means a missing entry. If you sync them
-from Vault, `kubectl get externalsecret` shows `SecretSyncedError`: the external secrets operator can't reach its store or a remote key. The Secret keeps its last data, so a new key
-version never appears and port49d names the missing `secret_ref`. Run `kubectl describe externalsecret <name>` to see why.
+This is the same case as above. If you sync the keys from Vault, `kubectl -n port49 describe externalsecret <name>` says why the entry didn't arrive.
 
 ## A directory above a key file can be written by others
 
-Kubernetes mounts a Secret read-only with the mode the chart sets, so this does not happen on Helm.
+This can't happen with Helm: Kubernetes mounts the Secret read-only.
 
 ## A key file is readable by a group the service isn't in
 
-The chart mounts the device keys mode 0440 under `fsGroup`, so this does not happen on Helm.
+This can't happen with Helm: the chart sets the group.
 
 ## A secret file has an access-list entry for someone else
 
-Kubernetes mounts a Secret itself, so this does not happen on Helm.
+This can't happen with Helm: Kubernetes mounts the Secret itself.
 
 ## etcd is too old
 
@@ -667,102 +662,95 @@ Kubernetes mounts a Secret itself, so this does not happen on Helm.
 etcd at <url> is version <v>, below the floor port49 needs (3.4.24, 3.5.8 or 3.6): ...
 ```
 
-Upgrade the etcd member that the line names. Every member is listed and checked.
+Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-```text title="What the log says"
-a store refusal after start_timeout (30 s unless you set it)
-```
-
-`port49d` is not `Ready`, or restarts right after an install or a node restart. etcd was unreachable at the start. The pod starts again by itself. Bring etcd up.
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Kubernetes starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
 
 ## The broker refuses its issuing CA
 
-All lines are in `kubectl -n port49 logs --previous <broker pod>`.
+The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
+
+!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
+    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-The brokers disagree on the CA. Copy from a broker that holds the CA the store records, onto one that holds none: `copy-issuer.sh <ns> <release> --from <ordinal> --to <ordinal>`. The script never overwrites a CA: onto a broker that holds a different one it refuses and names both. Never run `init-issuer` again, and not `forget-issuer`.
+If this broker's volume is empty, copy the CA from a broker that starts:
+
+```sh title="Where you run kubectl and helm"
+deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from <number> --to <number>
+```
+
+The script never replaces a CA. If this broker holds a different one, it stops and names both.
+
+```text title="What the log says"
+issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
+```
+
+This broker missed a change of the CA, and the script can't fix that. Copy the files by hand. We haven't tested these steps.
+
+1. Find the two volume claims, `data-port49-broker-<number>`: one of the broker the line names, one of this broker.
+2. Start a debug pod with a shell, such as `alpine`, for each claim. Set its `nodeName` to the node of the broker pod that uses the claim, and mount the source `readOnly: true`.
+3. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from the folder `state/` of the source to `state/` of this broker, owned by 65532:65532 and with mode 0600.
+4. Delete the debug pods. The broker starts by itself. Every broker's log must show the same `issuing as ... (sha256:<fingerprint>)`.
+
+See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers wrote the record at once. Nothing to do: the pod starts again by itself.
-
-```text title="What the log says"
-issuance: this broker's issuing CA (<fingerprint>) is behind a promotion: the store records <fingerprint>, promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
-```
-
-This broker missed a CA rotation. `copy-issuer.sh` can't fix it: it never overwrites a broker's CA, and this broker holds the old one. Copy the three files by hand:
-
-1. Find the broker the line names, and the two PVCs. The chart's StatefulSet is `<release>-broker`. It makes one claim per ordinal, `data-<release>-broker-<ordinal>`, and the files live in `state/` inside it.
-2. Start a throwaway debug pod for each PVC. The claims are `ReadWriteOnce`, which only one node can mount: set each debug pod's `nodeName` to the node of the broker pod that holds that claim, or the debug pod stays pending. The port49 image has no shell, so use an image that has one, such as a throwaway alpine pod.
-3. Read the three files off the source broker's claim, mounted `readOnly: true`. `kubectl exec ... -- tar c -C /s/state issuing-ca.pem issuing-ca.key issuing-ca-previous.pem` streams them. Write them into `state/` on the crash-looping broker's claim, with owner 65532:65532 and mode 0600.
-4. Delete the debug pods and let the broker start. Compare the `issuing as ... (sha256:<fingerprint>)` line on every broker. The fingerprints must be identical.
-
-Do not run `init-issuer` on this broker: it would make a different CA. Do not run `forget-issuer`: every certificate the old CA issued would stop working. The [key rotation page](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the other refusals.
+Two brokers started at once. Wait: Kubernetes starts it again.
 
 ## The broker can't write its state directory
 
 ```text title="What the log says"
 broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...
-broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): ... read-only file system; ...
 ```
 
-For `no space left on device`, the volume is full. Grow `broker.state.size` if the storage class allows expansion, or free space. For `read-only file system`, the volume or its mount is read-only: use a read-write one. A volume with the wrong owner never gets this far: the init container fails the pod with `Init:Error` (below).
+1. The volume is full. Free space, or raise `broker.state.size` if your storage class can grow a volume.
+2. If the line says `read-only file system`, the volume is mounted read-only. Use one the broker can write.
 
 ## store-roles refuses and prints no commands
 
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) names one of three causes:
 
-1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
-2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
-3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
+1. **`port49d` and the broker share a certificate name.** etcd takes the common name as the login, so they need different ones, such as `port49d` and `port49-broker`.
+2. **Their configs name different prefixes.** Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. **A name holds a character that is unsafe in a shell.** Use letters, digits, `-`, `_` and `.`.
 
 ## No pod is ever created
 
-The StatefulSet's events say `violates PodSecurity`. See them with:
+`kubectl -n port49 describe statefulset port49-port49d` says `violates PodSecurity`. The first container of each pod runs as root to prepare the volume, so the namespace must allow `baseline`:
 
 ```sh title="Where you run kubectl and helm"
-kubectl -n <ns> describe statefulset <name>
-```
-
-The namespace enforces `restricted`. The data-dir init runs as root (it makes the volume's root 3770 and the data directory 0700), so the namespace must be `baseline`:
-
-```sh title="Where you run kubectl and helm"
-kubectl label --overwrite ns <ns> pod-security.kubernetes.io/enforce=baseline
+kubectl label --overwrite ns port49 pod-security.kubernetes.io/enforce=baseline
 ```
 
 ## A pod is Pending
 
-A named PVC is missing or unbound, or nothing can be scheduled. `kubectl describe pod <pod>` says which.
+A volume claim is missing, or no node has room. `kubectl -n port49 describe pod <pod>` says which.
 
 ## A pod shows Init:Error or Init:CrashLoopBackOff
 
-`kubectl describe` shows only the exit code. Read the init container's log:
+Read the logs of the two containers that prepare the volume:
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 logs <pod> -c data-dir
 kubectl -n port49 logs <pod> -c data-dir-owner
 ```
 
-- `data-dir-owner` names a path: a file in the data directory belongs to another uid. Run the `chown -R 65532:65532 ...` it prints.
-- It names a directory that may be mode 0000: run `chmod u+rwx` on it as root on the volume, then restart.
-- `data-dir` says the data directory is a symlink: someone replaced it. Inspect and remove the link.
-- Otherwise the root init failed and its log names the command: usually a PVC that refuses chown, or a namespace policy that drops its capabilities.
+- **It prints a `chown` or `chmod` command:** run that as root on the volume, for example after a restore done as root.
+- **It says the folder is a symlink:** someone replaced it. Find out who, then remove the link.
+- **Anything else:** usually the volume refuses `chown`, or a namespace policy forbids it.
 
 ## A pod is running but not Ready
 
-Ask it why. The body says (`starting`, `waiting for the store`, `draining`). It does not name the store: `port49d store-status` does.
-
-```sh title="Where you run kubectl and helm"
-kubectl -n port49 port-forward port49-port49d-0 9049:9049 &
-curl 127.0.0.1:9049/readyz
-```
+[Ask port49d why](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/#check-port49d). The answer says what it waits for.
 <!-- --8<-- [end:troubleshoot] -->
 
 ## More
