@@ -1649,6 +1649,38 @@ Match the unit names in the expression, if you renamed them.
 node_systemd_unit_state{name=~"port49-(etcd-snapshot|enrollments-export)\\.service", state="failed"} == 1
 ```
 
+### port49_broker_crl_next_update_passed {#port49_broker_crl_next_update_passed}
+
+**Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
+
+A certificate revocation list (CRL) that the broker uses for people's and workloads' certificates expires within an hour, or has already expired (the crl label says which). Once it expires, the broker cannot use it to check certificates. By default (`broker.certificate_status.on_unavailable: refuse`) it then refuses to issue tokens to certificates it cannot check, and with `allow` it issues them unchecked.
+
+Make sure the CA has published a new list and that the broker can download or read it: its log says which fetch failed.
+
+**Do:** See that the CA has published a new list and that the broker can get it. Its log says which fetch failed.
+
+**Why this threshold:** An hour is time to fetch a new list. A list that cannot be fetched also ends here once its next update passes, so this covers an unreachable CRL server as well as an expired list. A broker with no CRL configured exports no series, and the rule stays quiet.
+
+```promql title="expr in port49.rules.yaml"
+time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
+```
+
+### port49_broker_cert_status_unavailable {#port49_broker_cert_status_unavailable}
+
+**Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
+
+The broker could not check whether a certificate it was shown has been revoked. By default (`broker.certificate_status.on_unavailable: refuse`) it refuses that certificate, so the person or workload gets no token. With `allow` it lets the certificate in unchecked. Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired.
+
+Its log says which check failed.
+
+**Do:** Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed.
+
+**Why this threshold:** One is enough: with the default `refuse` it is someone who was turned away, and with `allow` it is a certificate let in unchecked.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
 ### etcd_no_leader {#etcd_no_leader}
 
 **Severity:** page. **For:** 1m. **Family:** [etcd](#etcd).

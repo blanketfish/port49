@@ -613,6 +613,18 @@ groups:
         annotations:
           summary: "A port49 backup unit failed: the etcd snapshot or the enrollments export (the name label says which). It stays failed until a run succeeds, so the newest backup is older than it should be, and a restore loses what changed since. On that host, run `journalctl -u <unit>` to see why. This alert needs node_exporter started with `--collector.systemd`: without it, it never fires. It watches units named port49-etcd-snapshot.service and port49-enrollments-export.service, and does not notice a timer that is disabled or a host that is switched off (`systemctl list-timers` shows both)."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_backup_unit_failed"
+      - alert: port49_broker_crl_next_update_passed
+        expr: "time() - port49_crl_next_update_timestamp_seconds{component=\"broker\"} > -3600"
+        labels: {severity: ticket}
+        annotations:
+          summary: "A certificate revocation list (CRL) that the broker uses for people's and workloads' certificates expires within an hour, or has already expired (the crl label says which). Once it expires, the broker cannot use it to check certificates. By default (`broker.certificate_status.on_unavailable: refuse`) it then refuses to issue tokens to certificates it cannot check, and with `allow` it issues them unchecked. Make sure the CA has published a new list and that the broker can download or read it: its log says which fetch failed."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_crl_next_update_passed"
+      - alert: port49_broker_cert_status_unavailable
+        expr: "increase(port49_cert_status_unavailable_total{component=\"broker\"}[10m]) > 0"
+        labels: {severity: ticket}
+        annotations:
+          summary: "The broker could not check whether a certificate it was shown has been revoked. By default (`broker.certificate_status.on_unavailable: refuse`) it refuses that certificate, so the person or workload gets no token. With `allow` it lets the certificate in unchecked. Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired. Its log says which check failed."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_cert_status_unavailable"
   - name: etcd
     rules:
       - alert: etcd_no_leader

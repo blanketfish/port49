@@ -389,6 +389,14 @@ port49_backup_unit_failed:
   family: backups
   short: "The etcd snapshot or the enrollments export failed on a host, and no run has succeeded since. Until one does, your newest backup is older than it should be."
   do: "On that host, run `journalctl -u <unit>`. Needs node_exporter with `--collector.systemd`, and units named `port49-etcd-snapshot.service` or `port49-enrollments-export.service`: otherwise it never fires. It does not notice a timer that is disabled or a host that is off."
+port49_broker_crl_next_update_passed:
+  family: broker-certificates
+  short: "A revocation list for people's or workloads' certificates expires within an hour, or has expired; the `crl` label says which. By default the broker then refuses tokens to certificates it can't check."
+  do: "See that the CA has published a new list and that the broker can get it. Its log says which fetch failed."
+port49_broker_cert_status_unavailable:
+  family: broker-certificates
+  short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token."
+  do: "Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed."
 etcd_no_leader:
   family: etcd
   short: "An etcd member has lost contact with the others. If most members still work, port49 goes on. If not, that store has stopped, and devices may use their local accounts."

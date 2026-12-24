@@ -608,6 +608,28 @@ time() - port49_crl_next_update_timestamp_seconds{component="tls_listener"} > -3
 increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0
 ```
 
+## Broker certificates {#broker-certificates}
+
+### port49_broker_crl_next_update_passed {#port49_broker_crl_next_update_passed}
+
+**ticket**, at once. A revocation list for people's or workloads' certificates expires within an hour, or has expired; the `crl` label says which. By default the broker then refuses tokens to certificates it can't check.
+
+**Do:** See that the CA has published a new list and that the broker can get it. Its log says which fetch failed.
+
+```promql title="expr in port49.rules.yaml"
+time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
+```
+
+### port49_broker_cert_status_unavailable {#port49_broker_cert_status_unavailable}
+
+**ticket**, at once. The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token.
+
+**Do:** Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
 ## Identity providers and restores {#identity-providers-and-restores}
 
 ### port49_oidc_keys_stale {#port49_oidc_keys_stale}
