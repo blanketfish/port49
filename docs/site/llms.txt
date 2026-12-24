@@ -20,6 +20,7 @@
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [Sign-in and TLS: every case](https://blanketfish.github.io/port49/latest/agents/sign-in/): Every rule, limit, log line and measurement behind the pages on how people, scripts and devices prove who they are.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
 
 ## Home
@@ -43,10 +44,10 @@
 - [Containers](https://blanketfish.github.io/port49/latest/install/containers/): Install port49 with Docker Compose, step by step, with a check after each step.
 - [Helm](https://blanketfish.github.io/port49/latest/install/helm/): Install port49 on Kubernetes with the Helm chart, step by step, with a check after each step.
 - [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/): Pick OIDC, client certificates or a directory password by what your company already has.
-- [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/): Register port49 with an OIDC provider, turn on certificate issuance and back-channel logout, and recover when a logout did not land.
-- [Client certificate](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/): Trust a CA for client certificates and set how port49 checks certificate status with OCSP or CRLs.
-- [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/): Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
-- [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/): Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
+- [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/): Let people sign in to port49 on your company's sign-in page, with the settings for Keycloak, Microsoft Entra ID and Okta.
+- [Client certificate](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/): Let people sign in with a certificate from your company's CA, and make port49 refuse the ones the CA has revoked.
+- [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/): Let people sign in with their Active Directory or LDAP password and a code from an authenticator app.
+- [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/): Connect port49 to Active Directory or LDAP, so that your policy can give access to a group.
 - [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/): Install the port49 client on your own computer, tell it where the broker is, and sign in once, before you set up devices and policy.
 - [File or NetBox?](https://blanketfish.github.io/port49/latest/install/devices/): Telling port49 which devices exist, from NetBox, Nautobot or a file, and who may change that list.
 - [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
@@ -61,16 +62,16 @@
 - [Juniper Junos](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/): Set up a Juniper Junos device so people log in through port49, and what to do when you are locked out partway.
 - [Nokia SR Linux](https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/): Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
 - [Other platforms](https://blanketfish.github.io/port49/latest/install/device/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
-- [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
+- [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Choose at least two people who may run port49 revoke and port49 directory, give them the right, and set up their security keys.
 - [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/): Schedule the etcd and enrollment backups, and keep the other things a restore needs, for systemd, containers and Helm.
 - [Turn on monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/): Scrape port49's metrics with Prometheus and load its alert rules, for systemd, containers and Helm.
 - [A second server](https://blanketfish.github.io/port49/latest/install/second-server/): Run a second port49d and broker on the same etcd, so that logins go on when one server is down.
-- [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
+- [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Let devices reach port49d over TLS with a certificate in place of a shared key, beside the port they use today.
 - [Several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
-- [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
+- [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a touch on a hardware key or a fresh sign-in at your identity provider each time someone logs in to chosen devices.
 - [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put the sealing key in a systemd credential, a Compose secret, or a Vault or External Secrets file, and which of these port49 accepts.
 - [Back up with Velero](https://blanketfish.github.io/port49/latest/install/velero/): Back up and restore a Helm release of port49 with Velero.
-- [Scripts and services](https://blanketfish.github.io/port49/latest/install/scripts-and-services/): Giving a cron job or a pod its own identity at the device, with a workload certificate or a Kubernetes token, and grouping workloads in a directory.
+- [Scripts and services](https://blanketfish.github.io/port49/latest/install/scripts-and-services/): Give a backup job, a cron job or a pod its own login to devices, with a workload certificate or a Kubernetes token.
 
 ## Use
 
