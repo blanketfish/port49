@@ -16,6 +16,20 @@ const (
 	pageWords = 2000
 )
 
+// ownLimit are the task pages that get more than taskWords. A server is installed from one page, a device page holds the
+// whole configuration with what keeps people from being locked out, and a restore has three deployments on one page.
+var ownLimit = map[string]int{
+	"install/systemd.md":              1800,
+	"install/containers.md":           1800,
+	"install/helm.md":                 1800,
+	"install/device/arista-eos.md":    1300,
+	"install/device/cisco-ios-xe.md":  1300,
+	"install/device/cisco-ios-xr.md":  1300,
+	"install/device/cisco-nx-os.md":   1300,
+	"install/device/juniper-junos.md": 1300,
+	"operate/servers/restore.md":      1600,
+}
+
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
 // limit, take it off the list. The list has to become empty.
 var stillOver = map[string]int{
@@ -33,7 +47,6 @@ var stillOver = map[string]int{
 	"install/device/arista-eos.md":           1550,
 	"install/device/cisco-ios-xe.md":         1814,
 	"install/device/cisco-ios-xr.md":         1419,
-	"install/device/cisco-nx-os.md":          1159,
 	"install/device/index.md":                1881,
 	"install/device/juniper-junos.md":        1771,
 	"install/devices/netbox-nautobot.md":     4076,
@@ -102,6 +115,9 @@ func wordsOf(t *testing.T, page string) int {
 
 // wordLimit is the most words a page may have, and whether it has a limit.
 func wordLimit(page string) (int, bool) {
+	if n, ok := ownLimit[page]; ok {
+		return n, true
+	}
 	area, _, _ := strings.Cut(page, "/")
 	switch area {
 	case "agents", "reference":
