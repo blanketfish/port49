@@ -1,25 +1,26 @@
 ---
 title: Example policies
-description: A complete policy to copy, where network admins may run everything and helpdesk may only run show commands.
+description: "Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read."
 ---
 
 # Example policies
 
-Copy the example, change the names, and test it before you put it in place.
+Copy the example closest to what you need, change the names, and [try it](#try-it). Each one is a whole policy that works as it stands.
 
-If you know tac_plus or ISE: a **role** is a command set plus a privilege level, a **subject** is a user group, a **scope** is a
-device group, and a **grant** ties the three together.
+If you know tac_plus or ISE: a **role** is a command set with a privilege level, a **subject** is a user or a user group, a **scope** is
+a device group, and a **grant** ties the three together.
 
-## Network admins and helpdesk
+In every example, keep the `key_groups:` and `keys:` of the policy you run now, and use device names from your own inventory in `tests:`.
 
-Two teams reach every device. Network admins may run every command at full privilege. Helpdesk may run `show` commands and
-nothing else.
+## A small team
+
+Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` commands. Everyone is listed by name, so you need no directory.
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
 
 scopes:
-  - name: all_devices            # no match: every device in the inventory
+  - name: all_devices            # no match: every device
 
 roles:
   - name: network_admin
@@ -27,21 +28,19 @@ roles:
     permit: ["**"]               # every command
     max_session_age: 12h
   - name: helpdesk
-    privilege: readonly          # level 1
-    permit: ["show **", "terminal length *"]
-    max_session_age: 4h          # anything not permitted is denied
+    privilege: readonly          # level 1 on Cisco and Arista
+    permit: ["show **", "terminal length *"]   # the rest is denied
+    max_session_age: 4h
 
 subjects:
-  - name: network_admins
-    group: "cn=network-admins,ou=groups,dc=example,dc=com"
-    token_ttl: 300s
-  - name: helpdesk
-    group: "cn=helpdesk,ou=groups,dc=example,dc=com"
-    token_ttl: 300s
+  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 5m}
+  - {name: carol, identity: ["user:carol@example.com"], username: carol, token_ttl: 5m}
+  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 5m}
 
 grants:
-  - {subject: network_admins, scope: all_devices, roles: [network_admin]}
-  - {subject: helpdesk, scope: all_devices, roles: [helpdesk]}
+  - {subject: alice, scope: all_devices, roles: [network_admin]}
+  - {subject: carol, scope: all_devices, roles: [network_admin]}
+  - {subject: bob, scope: all_devices, roles: [helpdesk]}
 
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
 keys:
@@ -49,80 +48,158 @@ keys:
     current: {version: 1, secret_ref: "file:/run/port49/keys/example-v1"}
 
 tests:
-  - {subject: network_admins, device: core1, command: "configure terminal", expect: permit}
-  - {subject: network_admins, device: core1, priv_lvl: 15}
-  - {subject: helpdesk, device: core1, command: "show ip interface brief", expect: permit}
-  - {subject: helpdesk, device: core1, command: "configure terminal", expect: deny}
-  - {subject: helpdesk, device: leaf1, command: "reload", expect: deny}
-  - {subject: helpdesk, device: core1, priv_lvl: 1}
+  - {principal: "user:alice@example.com", device: core1, level: admin}
+  - {principal: "user:carol@example.com", device: core1, level: admin}
+  - {principal: "user:bob@example.com", device: core1, level: readonly}
+  - {subject: bob, device: core1, command: "show ip interface brief", expect: permit}
+  - {subject: bob, device: leaf1, command: "reload", expect: deny}
 ```
 
-The keys that matter:
+If your broker has a directory, delete each [`username:`](../../reference/config/policy.md#subjects-username), or use groups as in the next example.
 
-- [`scopes`](../../reference/config/policy.md#scopes-name): a scope with no `match` selects every device.
-- [`roles.privilege`](../../reference/config/policy.md#roles-privilege): `readonly`, `operator` or `admin`. port49 turns it into
-  each platform's own level.
-- [`roles.permit`](../../reference/config/policy.md#roles-permit): `**` is any number of words, `*` is exactly one.
-- [`subjects.group`](../../reference/config/policy.md#subjects-group): a group in your directory.
-- [`grants`](../../reference/config/policy.md#grants-subject): who gets which role on which devices.
-- [`tests`](../../reference/config/policy.md#tests-subject): what the policy must decide. They run on every change.
+### Hide the configuration from the helpdesk {#hide-the-configuration}
 
-Keep the `key_groups:` and `keys:` of the policy you already run. Use device names from your own inventory in `tests:`.
-
-### No directory?
-
-`group:` needs a [directory](../../install/sign-in/groups.md). Without one, list each person by the name they sign in with:
+`show **` includes the running configuration. To hide it, permit only the commands the helpdesk needs:
 
 ```yaml title="policy.yaml"
-subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 300s}
-  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 300s}
-
-grants:
-  - {subject: alice, scope: all_devices, roles: [network_admin]}
-  - {subject: bob, scope: all_devices, roles: [helpdesk]}
+roles:
+  - name: helpdesk
+    privilege: readonly
+    permit: ["show version", "show interface **", "show interfaces **", "show ip **", "show route **", "terminal length *"]
+    max_session_age: 4h
 ```
 
-Each person gets a subject of their own, because [`username`](../../reference/config/policy.md#subjects-username) is the name the
-device logs and must be unique. Change the subjects in `tests:` too.
+!!! warning "Don't deny `show running-config **` instead"
+    On Junos, that deny makes port49 refuse the helpdesk every command. On other platforms it misses commands that also print the
+    configuration, such as `show tech-support`.
 
-### Test it
+## Teams per site, with an on-call group
+
+Each team may do everything at its own site and only read at the other one. The on-call group may do everything everywhere. The teams are groups in your
+directory, so you add a person there and leave the policy alone. You need a [directory](../../install/sign-in/groups.md) and a `site` on each
+device in your [inventory](../../install/devices/index.md).
+
+!!! warning "Be in one of the groups before you use it"
+    Only members of the three groups get in. If you aren't in one, you lose your own access.
+
+```yaml title="policy.yaml"
+platform_set: 1.4.0
+
+scopes:
+  - name: all_devices
+  - name: amsterdam
+    match: {site: ams}           # a device with no site is not in here
+  - name: dublin
+    match: {site: dub}
+
+roles:
+  - name: network_admin
+    privilege: admin
+    permit: ["**"]
+    max_session_age: 12h
+  - name: read_only
+    privilege: readonly
+    permit: ["show **", "terminal length *"]
+    max_session_age: 12h
+
+subjects:
+  - {name: amsterdam_team, group: "cn=net-amsterdam,ou=groups,dc=example,dc=com", token_ttl: 5m}
+  - {name: dublin_team, group: "cn=net-dublin,ou=groups,dc=example,dc=com", token_ttl: 5m}
+  - {name: on_call, group: "cn=net-on-call,ou=groups,dc=example,dc=com", token_ttl: 5m}
+
+grants:
+  - {subject: amsterdam_team, scope: amsterdam, roles: [network_admin]}
+  - {subject: amsterdam_team, scope: all_devices, roles: [read_only]}
+  - {subject: dublin_team, scope: dublin, roles: [network_admin]}
+  - {subject: dublin_team, scope: all_devices, roles: [read_only]}
+  - {subject: on_call, scope: all_devices, roles: [network_admin]}
+
+key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
+keys:
+  example:
+    current: {version: 1, secret_ref: "file:/run/port49/keys/example-v1"}
+
+tests:                           # core1 is in Amsterdam, leaf2 in Dublin
+  - {subject: amsterdam_team, device: core1, level: admin}
+  - {subject: amsterdam_team, device: leaf2, level: readonly}
+  - {subject: amsterdam_team, device: leaf2, command: "configure terminal", expect: deny}
+  - {subject: dublin_team, device: leaf2, level: admin}
+  - {subject: dublin_team, device: core1, command: "configure terminal", expect: deny}
+  - {subject: on_call, device: core1, level: admin}
+  - {subject: on_call, device: leaf2, level: admin}
+```
+
+Someone in two groups gets both. For access that ends by itself, add [`expires`](../../reference/config/policy.md#grants-expires) to a grant, such as
+`expires: "2027-03-01"`.
+
+## A backup account that can only read
+
+A backup job logs in as itself and may only run the commands that Oxidized uses. It proves who it is with a
+[certificate of its own](../../install/scripts-and-services.md).
+
+!!! warning "Add this to the policy you have"
+    As your only policy it lets the backup job in and nobody else. Copy its scopes, roles, subject, grants and tests into your own file.
+
+```yaml title="policy.yaml"
+platform_set: 1.4.0
+
+scopes:
+  - name: backup_cli
+    match: {platform: [arista_eos, cisco_iosxe, cisco_nxos]}
+  - name: backup_junos
+    match: {platform: juniper_junos}
+
+roles:
+  - name: config_backup
+    privilege: admin             # show running-config needs it
+    permit:                      # and these are all it may run
+      - "show running-config **"
+      - "show startup-config"
+      - "show inventory"
+      - "show inventory all"
+      - "show version"
+      - "show vtp status"
+      - "terminal length *"
+      - "terminal width *"
+  - name: config_backup_junos
+    privilege: readonly
+    permit: ["show **"]
+    pipe: {permit: ["display omit"]}
+
+subjects:
+  - name: svc_backup
+    identity: ["spiffe://example.com/host/backup-01"]
+    username: svc-backup
+    token_ttl: 15m
+
+grants:
+  - {subject: svc_backup, scope: backup_cli, roles: [config_backup]}
+  - {subject: svc_backup, scope: backup_junos, roles: [config_backup_junos]}
+
+key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
+keys:
+  example:
+    current: {version: 1, secret_ref: "file:/run/port49/keys/example-v1"}
+
+tests:
+  - {principal: "spiffe://example.com/host/backup-01", device: core1, level: admin}
+  - {subject: svc_backup, device: core1, command: "show running-config", expect: permit}
+  - {subject: svc_backup, device: core1, command: "configure terminal", expect: deny}
+  - {subject: svc_backup, device: edge1, command: "show configuration", expect: permit}
+  - {subject: svc_backup, device: edge1, command: "configure", expect: deny}
+```
+
+`policy test` prints `fallback_exposure` for this account: if port49 can't answer, a device may let its open session run more than these commands.
+We tested the commands with Oxidized 0.37.0 on these four platforms.
+
+## Try it
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-On systemd, add `--config port49d.yaml` ([why](../../install/first-policy.md#3-test-it)). You should see six `PASS` lines and this last line:
-
-```text title="You should see"
-6 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
-```
-
-Lines that start with `report:` are notes. Two say that the group subjects need the directory to log anyone in.
-[`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) has the rest.
-
-### Hide the configuration from helpdesk
-
-On Cisco and Arista, add a deny. A deny needs a scope with
-[`on_missing: exclude`](../../reference/config/policy.md#scopes-on_missing) when the scope has a `match`:
-
-```yaml title="policy.yaml"
-scopes:
-  - name: cisco_and_arista
-    match: {platform: [cisco_iosxe, cisco_nxos, arista_eos]}
-    on_missing: exclude
-roles:
-  - name: helpdesk
-    privilege: readonly
-    permit: ["show **", "terminal length *"]
-    deny: ["show running-config **", "show startup-config **"]
-```
-
-Then point the helpdesk grant at `cisco_and_arista`.
-
-!!! warning "On Junos, don't use this deny"
-    Junos gets its rules at login, in one reply. With this role `port49 policy test` fails with `projection_refused`, and helpdesk is
-    refused every command on Junos. Give helpdesk a role without a deny there: it can then read the configuration. A longer Junos deny list can
-    make [a reply over 255 bytes](../../install/device/juniper-junos.md#junos-reply-size), which may lock people out.
+With systemd, add `--config port49d.yaml` ([why](../../install/first-policy.md#3-test-it)). You should see a `PASS` line for each test and
+`0 failed`. Lines that start with `report:` or `note:` are information. Reference:
+[`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
 
 Next: [Put a policy in place](put-in-place.md).
