@@ -12,8 +12,8 @@
 {{- fail "backup.enrollments.enabled is true, but config.broker.broker.identity.humans has no directory_password verifier, so there is no enrollment store to export: add the verifier (and broker.directory), or set backup.enrollments.enabled to false" -}}
 {{- end -}}
 # The sealed enrollment store (`port49-broker export-enrollments --out`), daily, into the PVC named
-# backup.enrollments.claimName: a stale-check that fails loudly, an export into `enrollments.new`, then a
-# finish step that does umask 077, renames to a dated name and prunes after 14 days. The pod mounts
+# backup.enrollments.claimName: a stale-check that removes a leftover `enrollments.new` over a day old
+# and fails loudly on a younger one, an export into `enrollments.new`, then a finish step that does umask 077, renames to a dated name and prunes after 14 days. The pod mounts
 # what the broker's does (port49.brokerMounts), with an emptyDir for the data volume. Neither the
 # port49 image nor etcd's has a shell, hence the alpine steps. `--out` creates the file with O_EXCL
 # and mode 0600, syncs it and removes it on failure, so the export never touches a log. Restore with
@@ -61,11 +61,19 @@ spec:
                 - -c
                 - |
                   set -eu
-                  [ ! -e /backup/enrollments.new ] || { echo "/backup/enrollments.new is left from a run that did not finish: check it, remove it, and the next run proceeds" >&2; exit 1; }
+                  f=/backup/enrollments.new
+                  [ -e "$f" ] || exit 0
+                  if [ -n "$(find "$f" -mmin +1440)" ]; then
+                    echo "$f is left from a run that did not finish and is over a day old: removing it" >&2
+                    rm -f "$f"
+                  else
+                    echo "$f is left from a run that did not finish, less than a day ago: check it. A run removes it once it is a day old, or remove it yourself and the next run proceeds" >&2
+                    exit 1
+                  fi
               securityContext:
                 {{- include "port49.containerSecurity" . | nindent 16 }}
               volumeMounts:
-                - {name: backups, mountPath: /backup, readOnly: true}
+                - {name: backups, mountPath: /backup}
             - name: export
               image: {{ include "port49.image" . }}
               imagePullPolicy: {{ .Values.image.pullPolicy }}
