@@ -7,11 +7,11 @@ description: "Every value of the port49 Helm chart, with its default and what it
 
 # Helm chart
 
-This page lists everything you can set when you install port49 with Helm: the two scripts that come with the chart, and every value with its default and what it does. Use it to look up one value. The steps to install are in [Install with Helm](../install/helm.md).
+Every value of the chart, and its two scripts. To install, follow [Install with Helm](../install/helm.md).
 
-Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it.
+Put your values in a file and pass it with `helm install -f my-values.yaml`. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself and name it here.
 
-Every Secret is one you create and name here: no secret is a value in this file, and none is in a container's environment.
+Every case of a value is in the [complete entries](../agents/reference/helm-chart.md), under the same anchor.
 
 ## Scripts
 
@@ -90,9 +90,9 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-initImage"></a>`initImage` | `"alpine:3.22@sha256:<digest>"` | The image of the short-lived init containers that make each data folder private (mode 0700) before port49 starts. They run as root, so the namespace needs the Pod Security level `baseline`. The enrollment backup job uses it too. The default names its image by digest, shown here as `<digest>`. |
-| <a id="value-policy"></a>`policy` | `""` | The text of the policy file. Pass it with `--set-file policy=policy.yaml`. Changing it doesn't restart the pods: port49d and the broker read it again by themselves, and port49d keeps the one in force if it refuses the new one. |
-| <a id="value-inventory"></a>`inventory` | `""` | The text of the inventory file, passed the same way. It isn't used while the inventory service is on, though you can leave it in for the way back. |
+| <a id="value-initImage"></a>`initImage` | `"alpine:3.22@sha256:<digest>"` | The image that prepares each data folder before port49 starts, and that runs the enrollment backup. It runs as root, so the namespace needs the Pod Security level `baseline`. |
+| <a id="value-policy"></a>`policy` | `""` | The policy file, passed with `--set-file policy=policy.yaml`. A change needs no restart. |
+| <a id="value-inventory"></a>`inventory` | `""` | The inventory file, passed the same way. Not used while the inventory service is on. |
 
 ### `port49d`
 
@@ -100,9 +100,9 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-port49d-replicas"></a>`port49d.replicas` | `2` | How many port49d pods run. Ignored while `autoscaling.enabled` is `true`: the autoscaler decides. |
 | <a id="value-port49d-resources"></a>`port49d.resources` | `{}` | CPU and memory requests and limits of the port49d container, written as in any Kubernetes pod. Empty sets none. |
-| <a id="value-port49d-preStopSeconds"></a>`port49d.preStopSeconds` | `15` | How long a stopping pod keeps serving before port49d closes its listeners, so that the route to the pod is withdrawn first. `0` turns it off. It needs Kubernetes 1.30 or later: on an older cluster set `0`. `service.anycast` needs at least `15`. |
-| <a id="value-port49d-terminationGracePeriodSeconds"></a>`port49d.terminationGracePeriodSeconds` | `60` | How long Kubernetes waits for a stopping port49d pod before it kills it. It must be at least `preStopSeconds` plus 30, because port49d's own drain takes up to 25 seconds. The chart refuses a smaller number. |
-| <a id="value-port49d-spool-size"></a>`port49d.spool.size` | `"1Gi"` | The size of the volume that holds port49d's accounting spool, the records waiting to be sent. Each pod has its own. Scaling down keeps the volume, so unsent records are there when you scale up. |
+| <a id="value-port49d-preStopSeconds"></a>`port49d.preStopSeconds` | `15` | How long a stopping pod keeps serving, so that traffic moves away first. On Kubernetes before 1.30 set `0`. `service.anycast` needs at least `15`. |
+| <a id="value-port49d-terminationGracePeriodSeconds"></a>`port49d.terminationGracePeriodSeconds` | `60` | How long Kubernetes waits for a stopping pod. At least `preStopSeconds` plus 30. |
+| <a id="value-port49d-spool-size"></a>`port49d.spool.size` | `"1Gi"` | The size of each pod's volume for accounting records that wait to be sent. |
 | <a id="value-port49d-spool-storageClassName"></a>`port49d.spool.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
 
 ### `broker`
@@ -111,44 +111,44 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-broker-replicas"></a>`broker.replicas` | `2` | How many broker pods run. |
 | <a id="value-broker-resources"></a>`broker.resources` | `{}` | CPU and memory requests and limits of the broker container, written as in any Kubernetes pod. Empty sets none. |
-| <a id="value-broker-state-size"></a>`broker.state.size` | `"1Gi"` | The size of the volume that holds each broker's `broker.state_dir`: its revocation marks, its restore witness and, when the broker issues certificates, the issuing CA. Each pod has its own, never shared. |
+| <a id="value-broker-state-size"></a>`broker.state.size` | `"1Gi"` | The size of each broker's own volume. It holds revocations and the issuing CA. |
 | <a id="value-broker-state-storageClassName"></a>`broker.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
-| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `""` | Required. The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`) and the CA that signed your people's client certificates (`ca.crt`). |
-| <a id="value-broker-site"></a>`broker.site` | `""` | The directory site this release's brokers run in, passed to each as `PORT49_SITE`. The same for every replica. Only directory sign-in uses it: directory servers in the same site are preferred ([`broker.directory.site`](config/port49d.md#broker-directory-site)). |
-| <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. To trust other keys too, put Yubico's certificates and yours in that file. It replaces the image's file. |
-| <a id="value-broker-directory-keytabSecret"></a>`broker.directory.keytabSecret` | `""` | The name of a Secret with the directory bind keytab and `krb5.conf`, mounted in the broker at `/etc/port49/directory`. Only for directory sign-in. |
+| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `""` | Required. The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`). |
+| <a id="value-broker-site"></a>`broker.site` | `""` | The directory site the brokers are in. Servers of that site are used first ([`broker.directory.site`](config/port49d.md#broker-directory-site)). |
+| <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | A ConfigMap with `attestation-roots.pem`, to trust other security keys than YubiKeys. It replaces the image's file, so put Yubico's certificates in it too. |
+| <a id="value-broker-directory-keytabSecret"></a>`broker.directory.keytabSecret` | `""` | The Secret with the Kerberos keytab and `krb5.conf` for the directory. |
 
 ### `keys`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The name of the Secret that holds your device keys: one entry for each key version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/run/port49/keys`. A version you add to the Secret reaches port49d without a restart. |
+| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The Secret with your device keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart. |
 
 ### `encryption`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-encryption-id"></a>`encryption.id` | `"c1"` | The name of the current encryption key, written to `encryption.current.id`. Give every new key a new name. |
-| <a id="value-encryption-key"></a>`encryption.key` | `"encryption.key"` | The file in `encryption.existingSecret` that holds the current key's 32 bytes. |
-| <a id="value-encryption-existingSecret"></a>`encryption.existingSecret` | `""` | Required. The name of the Secret with the encryption keys. Both pods mount it, and both need the same 32 bytes. |
-| <a id="value-encryption-previous-id"></a>`encryption.previous.id` | `""` | The name of the old key, only while you rotate. It needs `previous.key` and must differ from `encryption.id`. |
-| <a id="value-encryption-previous-key"></a>`encryption.previous.key` | `""` | The file in the same Secret that holds the old key. It must be another file than `encryption.key`. Empty it again when the rotation is done. |
+| <a id="value-encryption-id"></a>`encryption.id` | `"c1"` | The name of the encryption key. Give every new key a new name. |
+| <a id="value-encryption-key"></a>`encryption.key` | `"encryption.key"` | The entry of `encryption.existingSecret` with the key's 32 bytes. |
+| <a id="value-encryption-existingSecret"></a>`encryption.existingSecret` | `""` | Required. The Secret with the encryption keys, for port49d and the broker. |
+| <a id="value-encryption-previous-id"></a>`encryption.previous.id` | `""` | The old key's name, only while you replace it. Set `previous.key` with it. |
+| <a id="value-encryption-previous-key"></a>`encryption.previous.key` | `""` | The entry of the same Secret with the old key. Empty it when the change is done. |
 
 ### `etcd`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-etcd-endpoints"></a>`etcd.endpoints` | `[]` | Required. The URL of every member of port49's own etcd, never the control plane's: at least three, each starting with `https://`. List each member and not a Service or a virtual address, because port49d prints every member's version at start and refuses one below the minimum. |
-| <a id="value-etcd-caSecret"></a>`etcd.caSecret` | `""` | Required. The name of the Secret with `ca.crt`, the CA that issued the etcd certificates. Both pods mount it. |
-| <a id="value-etcd-port49d-existingSecret"></a>`etcd.port49d.existingSecret` | `""` | Required. The name of the Secret with port49d's etcd client certificate and key (`tls.crt`, `tls.key`). Only port49d's pod mounts it. |
-| <a id="value-etcd-broker-existingSecret"></a>`etcd.broker.existingSecret` | `""` | Required. The name of the Secret with the broker's etcd client certificate and key (`tls.crt`, `tls.key`). Only the broker's pod mounts it. |
+| <a id="value-etcd-endpoints"></a>`etcd.endpoints` | `[]` | Required. The URL of every member of port49's own etcd, at least three, each starting with `https://`. Never the control plane's etcd, and not a Service. |
+| <a id="value-etcd-caSecret"></a>`etcd.caSecret` | `""` | Required. The Secret with `ca.crt`, the CA of etcd's certificates. |
+| <a id="value-etcd-port49d-existingSecret"></a>`etcd.port49d.existingSecret` | `""` | Required. The Secret with port49d's certificate and key for etcd (`tls.crt`, `tls.key`). |
+| <a id="value-etcd-broker-existingSecret"></a>`etcd.broker.existingSecret` | `""` | Required. The Secret with the broker's certificate and key for etcd (`tls.crt`, `tls.key`). |
 
 ### `tlsListener`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-tlsListener-enabled"></a>`tlsListener.enabled` | `false` | Turns on the TACACS+ over TLS listener for devices that use it. It needs `tlsListener.existingSecret`. |
-| <a id="value-tlsListener-existingSecret"></a>`tlsListener.existingSecret` | `""` | The name of the Secret with `tls.crt`, `tls.key` and `ca.crt` (the CA of your devices' certificates). Needed when the listener is on. Only port49d's pod mounts it. |
+| <a id="value-tlsListener-enabled"></a>`tlsListener.enabled` | `false` | Turns on TACACS+ over TLS. Needs `tlsListener.existingSecret`. |
+| <a id="value-tlsListener-existingSecret"></a>`tlsListener.existingSecret` | `""` | The Secret with `tls.crt`, `tls.key` and `ca.crt`, the CA of your devices' certificates. |
 | <a id="value-tlsListener-port"></a>`tlsListener.port` | `300` | The port of the TLS listener, `1` to `65535`. |
 
 ### `service`
@@ -156,9 +156,9 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | Value | Default | What it does |
 |---|---|---|
 | <a id="value-service-type"></a>`service.type` | `"LoadBalancer"` | The kind of Service that gives devices an address for port 49: `LoadBalancer`, `NodePort` or `ClusterIP`. |
-| <a id="value-service-externalTrafficPolicy"></a>`service.externalTrafficPolicy` | `"Local"` | `Local` or `Cluster`, for a `LoadBalancer` or `NodePort` Service. `Local` keeps the device's source address when the device dials a node that runs a pod. `Cluster` does not, and port49 admits a device by its source address, so keep `Local`. |
+| <a id="value-service-externalTrafficPolicy"></a>`service.externalTrafficPolicy` | `"Local"` | Keep `Local`: port49 knows a device by its address, and `Cluster` hides it. |
 | <a id="value-service-annotations"></a>`service.annotations` | `{}` | Annotations added to the port49d Service, for your load balancer. |
-| <a id="value-service-anycast-enabled"></a>`service.anycast.enabled` | `false` | Advertise one address from MetalLB in BGP mode. It adds MetalLB's address annotation to the Service and nothing else: MetalLB, its address pool and the BGP peers are yours. It needs `service.type` `LoadBalancer`, `service.externalTrafficPolicy` `Local` and `port49d.preStopSeconds` of at least `15`, and the chart refuses to render without them. |
+| <a id="value-service-anycast-enabled"></a>`service.anycast.enabled` | `false` | Announces one address with MetalLB in BGP mode. MetalLB itself is yours to set up. Needs a `LoadBalancer` with `Local`. |
 | <a id="value-service-anycast-address"></a>`service.anycast.address` | `""` | The address MetalLB advertises. Needed when `service.anycast.enabled` is `true`. |
 
 ### `brokerService`
@@ -172,43 +172,43 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-autoscaling-enabled"></a>`autoscaling.enabled` | `false` | Adds a HorizontalPodAutoscaler for port49d that scales on connections per pod (the metric `port49_connections`), never on CPU. It needs a custom-metrics adapter that serves that metric. We render and test it, but haven't run it against a real adapter. |
+| <a id="value-autoscaling-enabled"></a>`autoscaling.enabled` | `false` | Adds an autoscaler for port49d that counts connections. It needs a custom-metrics adapter. We haven't run it against a real one. |
 | <a id="value-autoscaling-minReplicas"></a>`autoscaling.minReplicas` | `2` | The fewest port49d pods the autoscaler keeps. |
 | <a id="value-autoscaling-maxReplicas"></a>`autoscaling.maxReplicas` | `6` | The most port49d pods the autoscaler starts. |
-| <a id="value-autoscaling-averageConnections"></a>`autoscaling.averageConnections` | `50` | The average number of connections per pod the autoscaler aims for. The default came from our load test, in which one pod peaked at 62 connections. |
+| <a id="value-autoscaling-averageConnections"></a>`autoscaling.averageConnections` | `50` | The connections per pod the autoscaler aims for. |
 
 ### `prometheusRule`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-prometheusRule-enabled"></a>`prometheusRule.enabled` | `false` | Installs the alert rules as a Prometheus Operator PrometheusRule, and a PodMonitor for each workload's metrics port. The PodMonitors set the job names the rules use: `port49d`, `port49-broker` and, with the inventory service, `port49-inventory`. It needs the operator's custom resource definitions. The rules are on the [Alerts](alerts.md) page. |
+| <a id="value-prometheusRule-enabled"></a>`prometheusRule.enabled` | `false` | Installs the [alert rules](alerts.md) and lets Prometheus scrape port49. It needs the Prometheus Operator. |
 | <a id="value-prometheusRule-labels"></a>`prometheusRule.labels` | `{}` | Labels added to the PrometheusRule and the PodMonitors, so that your Prometheus selects them. |
 
 ### `issuerDiscovery`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-issuerDiscovery-enabled"></a>`issuerDiscovery.enabled` | `false` | Lets the broker read this cluster's service-account signing keys without a credential, by binding the cluster role `system:service-account-issuer-discovery` to `system:unauthenticated`. Anyone who can reach the cluster's API server can then read the issuer discovery document and its keys. They are public keys. Turn it on in one release per cluster. |
+| <a id="value-issuerDiscovery-enabled"></a>`issuerDiscovery.enabled` | `false` | Lets the broker read this cluster's service account keys. They are public, and anyone who reaches the API server can then read them. Turn it on in one release per cluster. |
 
 ### `backup`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-backup-enrollments-enabled"></a>`backup.enrollments.enabled` | `false` | Adds a CronJob that exports people's second factors every day, encrypted, to a file `enrollments-<date>.json` on your volume, and deletes exports older than 14 days. The chart refuses it unless `config.broker.broker.identity.humans` has a `directory_password` verifier, because there is nothing to export without one. |
-| <a id="value-backup-enrollments-claimName"></a>`backup.enrollments.claimName` | `""` | The name of an existing PersistentVolumeClaim that receives the exports. The chart doesn't create it. |
+| <a id="value-backup-enrollments-enabled"></a>`backup.enrollments.enabled` | `false` | Saves people's second factors every day, encrypted, and keeps them 14 days. Only with directory password sign-in. |
+| <a id="value-backup-enrollments-claimName"></a>`backup.enrollments.claimName` | `""` | An existing PersistentVolumeClaim for these files. |
 | <a id="value-backup-enrollments-schedule"></a>`backup.enrollments.schedule` | `"23 2 * * *"` | When the export runs, as a cron schedule. The default is every day at 02:23. |
 
 ### `inventoryService`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-inventoryService-sync"></a>`inventoryService.sync` | `[]` | The sources the inventory service reads, as under [`sync`](config/port49-inventory.md#sync-name) in port49-inventory.yaml. A list with entries turns the service on, and then `inventoryService.existingSecret`, `.tls.existingSecret` and `.signingPublicKey` are needed. The files of `existingSecret` are in `/etc/port49/inventory`. |
-| <a id="value-inventoryService-startOnly"></a>`inventoryService.startOnly` | `false` | `true` starts the service alone. port49d and the brokers stay on `inventory`, so that you can compare the two before you switch. |
-| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `""` | The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
-| <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `""` | The name of the Secret with `tls.crt` and `tls.key` for the name `<release>-inventory.<namespace>.svc`, issued by the CA in `etcd.caSecret`. |
-| <a id="value-inventoryService-signingPublicKey"></a>`inventoryService.signingPublicKey` | `""` | The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key. |
-| <a id="value-inventoryService-backupSigningPublicKey"></a>`inventoryService.backupSigningPublicKey` | `""` | The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it. |
-| <a id="value-inventoryService-url"></a>`inventoryService.url` | `""` | Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8443`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`. |
+| <a id="value-inventoryService-sync"></a>`inventoryService.sync` | `[]` | The sources of the inventory service, as in [`sync`](config/port49-inventory.md#sync-name). A list with entries turns the service on; then set `inventoryService.existingSecret`, `.tls.existingSecret` and `.signingPublicKey` too. |
+| <a id="value-inventoryService-startOnly"></a>`inventoryService.startOnly` | `false` | `true` starts the service while port49d and the brokers stay on `inventory`, so that you can compare the two. |
+| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `""` | The Secret with `signing.key` and each source's token and CA. Whoever has `signing.key` can make an inventory that port49d accepts. Make it with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
+| <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `""` | The Secret with `tls.crt` and `tls.key` for `<release>-inventory.<namespace>.svc`, from the CA in `etcd.caSecret`. |
+| <a id="value-inventoryService-signingPublicKey"></a>`inventoryService.signingPublicKey` | `""` | The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. |
+| <a id="value-inventoryService-backupSigningPublicKey"></a>`inventoryService.backupSigningPublicKey` | `""` | The old `signing.pub`, while you replace the signing key. Only the service uses it. |
+| <a id="value-inventoryService-url"></a>`inventoryService.url` | `""` | Where port49d and the brokers ask the service. Leave it empty unless the service needs another name. |
 | <a id="value-inventoryService-resources"></a>`inventoryService.resources` | `{}` | CPU and memory requests and limits of the inventory service container. Empty sets none. |
 | <a id="value-inventoryService-state-size"></a>`inventoryService.state.size` | `"1Gi"` | The size of the volume that holds the service's saved inventory and its record of changes. |
 | <a id="value-inventoryService-state-storageClassName"></a>`inventoryService.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
@@ -217,6 +217,6 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-config-port49d"></a>`config.port49d` | `{}` | Settings merged into the port49d.yaml the chart writes. Maps merge and your values win. A list you give replaces the chart's list. Write the keys as in the [port49d reference](config/port49d.md). |
-| <a id="value-config-broker"></a>`config.broker` | `{}` | Settings merged into the port49-broker.yaml the chart writes, the same way. For example, a `broker.identity` of your own replaces the chart's sign-in list. |
-| <a id="value-config-inventory"></a>`config.inventory` | `{}` | Settings merged into the port49-inventory.yaml the chart writes, the same way. Used with `inventoryService.sync`. |
+| <a id="value-config-port49d"></a>`config.port49d` | `{}` | Your own settings for port49d.yaml, written as in the [reference](config/port49d.md). They win over the chart's, and a list replaces the chart's list. |
+| <a id="value-config-broker"></a>`config.broker` | `{}` | The same for port49-broker.yaml. |
+| <a id="value-config-inventory"></a>`config.inventory` | `{}` | The same for port49-inventory.yaml. |

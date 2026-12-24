@@ -121,8 +121,8 @@ func pageMeta(docs, path string, generated map[string]string) (title, descriptio
 var startHere = []string{"agents/index.md", "agents/rules.md", "agents/set-up-port49.md"}
 
 // agentPages is every page of the agent area (docs/site/agents), which the menu does not show: startHere, then the
-// rest by path.
-func agentPages(docs string) ([]string, error) {
+// rest by path. A page this run writes counts too, though it may not be on the disk yet.
+func agentPages(docs string, generated map[string]string) ([]string, error) {
 	out := slices.Clone(startHere)
 	err := filepath.WalkDir(filepath.Join(docs, "agents"), func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
@@ -134,6 +134,12 @@ func agentPages(docs string) ([]string, error) {
 		}
 		return err
 	})
+	for p := range generated {
+		if rel, ok := strings.CutPrefix(p, siteRoot+"/"); ok && strings.HasPrefix(rel, "agents/") && !slices.Contains(out, rel) {
+			out = append(out, rel)
+		}
+	}
+	slices.Sort(out[len(startHere):])
 	return out, err
 }
 
@@ -172,7 +178,7 @@ func LLMsTxt(mkdocsYAML []byte, docs string, generated map[string]string) (strin
 		return nil
 	}
 	b.WriteString("\n## For AI agents\n\n")
-	agents, err := agentPages(docs)
+	agents, err := agentPages(docs, generated)
 	if err != nil {
 		return "", err
 	}

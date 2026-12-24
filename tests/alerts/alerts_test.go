@@ -299,9 +299,9 @@ func TestEveryRunbookAnchorExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := docgen.AlertsPage(as, []byte(read(t, "deploy/alerts/README.md")))
-	if err != nil {
-		t.Fatal(err)
+	page := read(t, "docs/site/reference/alerts.md")
+	if len(as) == 0 {
+		t.Fatal("no rule found")
 	}
 	for _, r := range allRules(t) {
 		_, frag, _ := strings.Cut(r.Annotations["runbook_url"], "#")

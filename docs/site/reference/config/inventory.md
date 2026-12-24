@@ -7,27 +7,40 @@ description: "Every key of a device inventory file, the file that tells port49d 
 
 # Inventory file
 
-An inventory file lists the devices port49 serves: their names, platforms, addresses, attributes and the key that admits each. It is one YAML document; an unknown key (a typo such as `keyref:` for `key_ref:`) or a second document is refused, so a mistyped `key_ref:` can't leave a device on its group's key without an error.
+An inventory file lists the devices port49 serves. [From a file](../../install/devices/file.md) shows how to make one.
 
-The `key_groups:` block is read from the policy file, where key assignment is reviewed. A block here still loads, with a notice, until it is moved; where both files have one, the policy file's wins.
+`[]` is an item of a list. An unknown key is refused. `key_groups:` belongs in the policy file now: a block here still loads, and the policy file's wins.
 
-Paths below use `[]` for an item of a list.
+Every case and limit of a setting is in the [complete entries](../../agents/reference/config/inventory.md), under the same anchor.
 
 ## `devices`
 
-| Key | Type | Description |
-|---|---|---|
-| <a id="devices-name"></a>`devices.[].name` | string | The device's name, which policy scopes, tests and the log use. |
-| <a id="devices-platform"></a>`devices.[].platform` | string | The device's platform, lowercase letters, digits and `_`, for example `cisco_iosxe`. `port49 platform list` prints the ones port49 ships. A platform that neither port49 nor your policy file knows gets generic settings. |
-| <a id="devices-addresses"></a>`devices.[].addresses` | list of string | The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address. |
-| <a id="devices-attributes"></a>`devices.[].attributes` | map of string | Free key and value pairs, such as `site`, `role` and `os_version`, that scopes match on and key groups can match on. |
-| <a id="devices-key_ref"></a>`devices.[].key_ref` | string | The name of the shared key this device uses. It wins over a key group that matches by `cidr` or `attributes`. If a key group matches the device by `name` with another key, port49d refuses the device. Ignored with `transport: tls`. The name must be in the policy file's `keys:` block (or port49d's). Never put the secret itself here. |
-| <a id="devices-transport"></a>`devices.[].transport` | string | How the device speaks TACACS+: `tcp` (default), obfuscated under a shared key, or `tls`, mutual TLS with no shared key. With any other value, port49d refuses that device and loads the rest of the file. |
+One entry for each device.
+
+```yaml title="inventory.yaml"
+devices:
+  - name: leaf1
+    platform: arista_eos
+    addresses: [10.0.0.5]
+    attributes: {site: ams1, role: switch}
+    key_ref: leafs
+```
+
+| Key | Type | Default | What it is for |
+|---|---|---|---|
+| <a id="devices-name"></a>`devices.[].name` | string |  | The device's name, which policy scopes, tests and the log use. |
+| <a id="devices-platform"></a>`devices.[].platform` | string |  | The device's platform, for example `cisco_iosxe`. `port49 platform list` prints the names. An unknown one gets generic settings. |
+| <a id="devices-addresses"></a>`devices.[].addresses` | list of string |  | The addresses the device connects from, as a list. port49d knows the device by them. |
+| <a id="devices-attributes"></a>`devices.[].attributes` | map of string |  | Your own key and value pairs, such as `site` and `role`, for scopes and key groups. |
+| <a id="devices-key_ref"></a>`devices.[].key_ref` | string |  | The name of the device's shared key, from the policy file's `keys:`. Never the secret itself. Leave it out to use a key group. |
+| <a id="devices-transport"></a>`devices.[].transport` | string | `tcp` | `tcp` with a shared key, or `tls` with certificates. |
 
 ## `key_groups`
 
-| Key | Type | Description |
-|---|---|---|
-| <a id="key_groups-match-cidr"></a>`key_groups.[].match.cidr` | string | Matches the devices whose address is in this prefix, written without host bits. A group needs `cidr` or `attributes`; one with neither is refused. |
-| <a id="key_groups-match-attributes"></a>`key_groups.[].match.attributes` | map of string | Matches the devices whose attributes equal all of these pairs. |
-| <a id="key_groups-key_ref"></a>`key_groups.[].key_ref` | string | The name of the key that devices in the group use. Required. A key name is lowercase letters, digits and `_`, starting with a letter, at most 64, and not the reserved `single_device`. |
+Write new ones in the [policy file](policy.md#key_groups-match-cidr).
+
+| Key | Type | Default | What it is for |
+|---|---|---|---|
+| <a id="key_groups-match-cidr"></a>`key_groups.[].match.cidr` | string |  | The devices with an address in this range. |
+| <a id="key_groups-match-attributes"></a>`key_groups.[].match.attributes` | map of string |  | The devices with all of these attributes. |
+| <a id="key_groups-key_ref"></a>`key_groups.[].key_ref` | string | required | The name of the key they use. |

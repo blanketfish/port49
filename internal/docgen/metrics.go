@@ -14,7 +14,11 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 )
 
-const metricsPage = "docs/site/reference/metrics.md"
+const (
+	metricsPage = "docs/site/reference/metrics.md"
+	// metricsDesc is the short text of the metrics whose first sentence is not enough.
+	metricsDesc = "internal/docgen/descriptions/metrics.yaml"
+)
 
 // Metric is one series name port49 registers: its kind, its help text and its label names.
 type Metric struct {
@@ -224,23 +228,51 @@ func alertsOn(m Metric, as []Alert) []string {
 	return out
 }
 
-// section is the second word of a metric name: port49_store_calls_total is in "store".
-func section(name string) string {
-	parts := strings.Split(name, "_")
-	if len(parts) < 2 {
-		return name
-	}
-	return parts[1]
+// metricFamilies is the page's sections, in order, each with the starts of the names it holds after "port49_". The
+// longest start that fits decides.
+var metricFamilies = []struct {
+	Title  string
+	Starts []string
+}{
+	{"Connections and requests", []string{"connection", "connections", "request", "requests", "authentication", "unvalidated"}},
+	{"Decisions and sessions", []string{"decisions", "session", "blob", "ceiling", "context", "contexts", "revocations", "policy", "per_login_mfa",
+		"admin"}},
+	{"Tokens and the broker", []string{"token", "tokens", "broker", "certificates_issued", "workload"}},
+	{"Devices and inventory", []string{"devices", "inventory", "connection_changes", "start_took"}},
+	{"Device keys and encryption", []string{"key", "crypt", "issuing"}},
+	{"Stores", []string{"store", "ledger", "redemption"}},
+	{"Identity provider, directory and passwords", []string{"oidc", "directory", "sign"}},
+	{"TLS and certificate checks", []string{"tls", "cert", "crl"}},
+	{"Accounting and the decision log", []string{"accounting", "decision_log"}},
 }
 
-// MetricsPage is the reference page for the metrics: one section per second word of the name, one row per
-// series. The process collector's process_* series are one line.
-func MetricsPage(ms []Metric, as []Alert) string {
-	var order []string
-	groups := map[string][]Metric{}
+// familyOf is the index in metricFamilies of the metric name, or -1.
+func familyOf(name string) int {
+	rest := strings.TrimPrefix(name, "port49_")
+	best, long := -1, 0
+	for i, f := range metricFamilies {
+		for _, s := range f.Starts {
+			if strings.HasPrefix(rest, s+"_") || rest == s {
+				if len(s) > long {
+					best, long = i, len(s)
+				}
+			}
+		}
+	}
+	return best
+}
+
+// MetricsPage is the reference page for the metrics in its two forms: one section per family, one row per series. The
+// page for people has the first sentence of a metric's help, or desc's text for it. The process collector's process_*
+// series are one line. It fails on a metric in no family and on a text for no metric.
+func MetricsPage(ms []Metric, as []Alert, desc map[string]Text) (Renders, error) {
+	groups := map[int][]Metric{}
 	process := false
 	var processStart Metric
+	var problems []string
+	known := map[string]bool{}
 	for _, m := range ms {
+		known[m.Name] = true
 		if strings.HasPrefix(m.Name, "process_") {
 			process = true
 			if m.Name == "process_start_time_seconds" {
@@ -248,45 +280,76 @@ func MetricsPage(ms []Metric, as []Alert) string {
 			}
 			continue
 		}
-		s := section(m.Name)
-		if _, ok := groups[s]; !ok {
-			order = append(order, s)
+		f := familyOf(m.Name)
+		if f < 0 {
+			problems = append(problems, m.Name+" is in no family of metricFamilies")
 		}
-		groups[s] = append(groups[s], m)
+		groups[f] = append(groups[f], m)
 	}
-	sort.Strings(order)
+	for k := range desc {
+		if !known[k] {
+			problems = append(problems, "no metric for description "+k)
+		}
+	}
+	if len(problems) > 0 {
+		sort.Strings(problems)
+		return Renders{}, fmt.Errorf("metrics: %s", strings.Join(problems, "; "))
+	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: Metrics\ndescription: %s\n---\n\n%s\n\n# Metrics\n\n"+
-		"Every metric port49d, port49-broker and port49-inventory export on `/metrics`. The sections follow the "+
-		"second word of the name, such as `accounting` in `port49_accounting_spool_depth`. The last column "+
-		"links each shipped [alert](alerts.md) that uses the metric. No metric has a label that names a device.\n\n"+
-		"Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it "+
-		"removes expired records, applies policy changes and revocations to open sessions, and looks people up "+
-		"in the directory again on a schedule. If it stops, another broker takes over. "+
-		"`port49_store_keyspace_held` shows which one it is.\n",
-		jsonString("Every metric port49 exports, with its type, labels and meaning."), Header)
-	for _, s := range order {
-		fmt.Fprintf(&b, "\n## %s\n\n| Metric | Type | Labels | Meaning | Alerts |\n|---|---|---|---|---|\n", s)
-		for _, m := range groups[s] {
+	const what = "Every metric port49 exports, with its type, labels and meaning."
+	var people, agents strings.Builder
+	fmt.Fprintf(&people, "---\ntitle: Metrics\ndescription: %s\n---\n\n%s\n\n# Metrics\n\n"+
+		"port49d, the broker and the inventory service answer with these on `/metrics`. [Turn on monitoring](../install/monitoring.md) "+
+		"says how to collect them. No metric names a device: look that up in the [decision log](decision-log.md).\n\n"+
+		"Some rows mention the broker that runs the store's upkeep. One broker at a time does that work, and "+
+		"`port49_store_keyspace_held` is 1 on it. The value of each label is in the [complete entries](%s).\n",
+		jsonString(what), Header, fullLink(metricsPage))
+	agents.WriteString(agentsHead("Metrics", metricsPage, what,
+		"Every metric port49d, port49-broker and port49-inventory export on `/metrics`. The last column "+
+			"links each shipped [alert](alerts.md) that uses the metric. No metric has a label that names a device.\n\n"+
+			"Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it "+
+			"removes expired records, applies policy changes and revocations to open sessions, and looks people up "+
+			"in the directory again on a schedule. If it stops, another broker takes over. "+
+			"`port49_store_keyspace_held` shows which one it is."))
+	for i, f := range metricFamilies {
+		if len(groups[i]) == 0 {
+			continue
+		}
+		for _, b := range []*strings.Builder{&people, &agents} {
+			fmt.Fprintf(b, "\n## %s\n\n| Metric | Type | Labels | Meaning | Alerts |\n|---|---|---|---|---|\n", f.Title)
+		}
+		for _, m := range groups[i] {
 			labels := ""
 			if len(m.Labels) > 0 {
 				labels = "`" + strings.Join(m.Labels, "`, `") + "`"
 			}
-			fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %s |\n", m.Name, m.Kind, labels, cell(m.Help),
-				strings.Join(alertsOn(m, as), ", "))
+			row := func(b *strings.Builder, text string) {
+				fmt.Fprintf(b, "| <a id=\"%s\"></a>`%s` | %s | %s | %s | %s |\n", m.Name, m.Name, m.Kind, labels, cell(text),
+					strings.Join(alertsOn(m, as), ", "))
+			}
+			short := desc[m.Name].Full
+			if short == "" {
+				if s := sentences(oneLine(m.Help)); len(s) > 0 {
+					short = s[0]
+				}
+			}
+			row(&people, short)
+			row(&agents, m.Help)
 		}
 	}
 	if process {
-		b.WriteString("\n## process\n\nThe standard Prometheus process collector adds the `process_*` series " +
+		var b strings.Builder
+		b.WriteString("\n## Process\n\nThe standard Prometheus process collector adds the `process_*` series " +
 			"(CPU time, open file descriptors, memory, start time).")
 		if links := alertsOn(processStart, as); len(links) > 0 {
 			fmt.Fprintf(&b, " These alerts use `process_start_time_seconds` to allow for a process that has "+
 				"just started: %s.", joinAnd(links))
 		}
 		b.WriteString("\n")
+		people.WriteString(b.String())
+		agents.WriteString(b.String())
 	}
-	return b.String()
+	return Renders{People: people.String(), Agents: agents.String()}, nil
 }
 
 // joinAnd is items as prose: "a", "a and b", "a, b and c".

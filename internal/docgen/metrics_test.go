@@ -23,6 +23,24 @@ func metricByName(t *testing.T, name string) Metric {
 	return Metric{}
 }
 
+// metricsPeople is the metrics page for people, with no texts of its own.
+func metricsPeople(t *testing.T, ms []Metric, as []Alert) string {
+	t.Helper()
+	r, err := MetricsPage(ms, as, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.People
+}
+
+// A metric that no section would show, and a text for a metric that is gone, both fail the page.
+func TestMetricsPageNamesWhatItCannotPlace(t *testing.T) {
+	_, err := MetricsPage([]Metric{{Name: "port49_brandnew_total", Help: "h"}}, nil, texts("port49_gone", "x"))
+	if err == nil || !strings.Contains(err.Error(), "port49_brandnew_total") || !strings.Contains(err.Error(), "port49_gone") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestMetricsFindsTheKnownSeries(t *testing.T) {
 	c := metricByName(t, "port49_store_calls_total")
 	if c.Kind != "counter" || !slices.Contains(c.Labels, "outcome") {
@@ -70,7 +88,7 @@ func TestStaleKindOverridesFail(t *testing.T) {
 func TestProcessParagraphLinksTheAlertsThatReadStartTime(t *testing.T) {
 	ms := []Metric{{Name: "process_start_time_seconds", Kind: "collector"}}
 	as := []Alert{{Name: "uses_it", Expr: "time() - process_start_time_seconds > 1"}, {Name: "not_it", Expr: "x"}}
-	page := MetricsPage(ms, as)
+	page := metricsPeople(t, ms, as)
 	if !strings.Contains(page, "[uses_it](alerts.md#uses_it)") || strings.Contains(page, "not_it") {
 		t.Errorf("the process paragraph does not link exactly the alerts on process_start_time_seconds:\n%s", page)
 	}
@@ -136,10 +154,10 @@ func TestMetricsPageLinksAlertsAndCollapsesProcessSeries(t *testing.T) {
 		{Name: "process_cpu_seconds_total", Kind: "collector", Help: "CPU."},
 	}
 	as := []Alert{{Name: "port49_near_cap", Expr: "x / on(instance) port49_connections_max > 0.8"}}
-	page := MetricsPage(ms, as)
+	page := metricsPeople(t, ms, as)
 	for _, want := range []string{
-		Header, "## store", "## connections",
-		"| `port49_store_calls_total` | counter | `outcome` | Store calls. |  |",
+		Header, "## Stores", "## Connections and requests",
+		"`port49_store_calls_total` | counter | `outcome` | Store calls. |  |",
 		"[port49_near_cap](alerts.md#port49_near_cap)",
 	} {
 		if !strings.Contains(page, want) {
@@ -158,7 +176,7 @@ func TestMetricsPageLinksAlertsAndCollapsesProcessSeries(t *testing.T) {
 func TestAlertMatchIsByWholeName(t *testing.T) {
 	ms := []Metric{{Name: "port49_store_calls", Kind: "counter", Help: "h"}}
 	as := []Alert{{Name: "a", Expr: "rate(port49_store_calls_total[5m]) > 0"}}
-	if strings.Contains(MetricsPage(ms, as), "[a](alerts.md#a)") {
+	if strings.Contains(metricsPeople(t, ms, as), "[a](alerts.md#a)") {
 		t.Error("alert on port49_store_calls_total linked to port49_store_calls")
 	}
 }
@@ -180,8 +198,8 @@ func TestMetricsPageIsCurrent(t *testing.T) {
 	if !ok {
 		t.Fatalf("Pages has no %s", metricsPage)
 	}
-	if !strings.Contains(got, "## store") {
-		t.Errorf("the metrics page has no store section")
+	if !strings.Contains(got, "## Stores") {
+		t.Errorf("the metrics page has no Stores section")
 	}
 	b, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(metricsPage)))
 	if err != nil {

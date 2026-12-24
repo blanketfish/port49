@@ -10,6 +10,9 @@ import (
 // check-config: the reference section is its one home; the policy and inventory pages carry their fixes.
 func init() {
 	mustSay["reference/config/port49d.md"] = append(mustSay["reference/config/port49d.md"],
+		"port49d check-config", "port49-broker check-config", "not checked", "0 refusals",
+	)
+	mustSay["agents/reference/config/port49d.md"] = append(mustSay["agents/reference/config/port49d.md"],
 		"port49d check-config", "port49-broker check-config", "--as-root", "not checked", "a start would fail",
 		"0 refusals", "do not match", "33 or 34 bytes", "newline", "`notice:`", "scrape",
 	)

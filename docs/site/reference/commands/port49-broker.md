@@ -9,8 +9,6 @@ description: "Every command of port49-broker, with its flags and exit codes."
 
 The broker, as a program of its own that keeps its records in etcd. With no command it runs the broker.
 
-This page is written from the program's code. A command or flag that is not here does not exist.
-
 The two scripts that come with the Helm chart are in the [Helm chart reference](../helm-chart.md#scripts).
 
 | Command | What it does |

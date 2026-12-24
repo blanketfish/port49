@@ -136,7 +136,7 @@ func TestEnumeratedValuesAreTheLoadersValues(t *testing.T) {
 		}
 		// The page names each accepted value, and every backticked word is one or a listed non-value.
 		var named []string
-		for _, m := range backticked.FindAllStringSubmatch(d, -1) {
+		for _, m := range backticked.FindAllStringSubmatch(d.Full, -1) {
 			named = append(named, m[1])
 		}
 		for _, v := range e.accept {

@@ -9,8 +9,6 @@ description: "Every command of port49d, with its flags and exit codes."
 
 The TACACS+ server. With no command it runs the server. Its commands do one job on the server's host and exit.
 
-This page is written from the program's code. A command or flag that is not here does not exist.
-
 | Command | What it does |
 |---|---|
 | [`port49d`](#port49d-running) | The TACACS+ server that your devices ask about logins and commands. |
