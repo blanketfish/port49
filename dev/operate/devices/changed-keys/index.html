@@ -6233,6 +6233,7 @@
 <p>This page is the detail behind <a href="../held-changes/">Allow a held change</a>. Read it when a change is refused by port49d,
 after a restore, or to find out what counts as a change.</p>
 <h2 id="what-counts-as-a-change">What counts as a change<a class="headerlink" href="#what-counts-as-a-change" title="Permanent link">&para;</a></h2>
+<p>These two do <strong>not</strong> count as a change of a key:</p>
 <ul>
 <li>A new version of the same key, and a key set that accepts every key of the old one under the same <code>secret_ref</code>. So you can
   move a site without failed logins: list the old key under <code>accept</code> in the new key set first

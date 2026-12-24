@@ -6181,7 +6181,11 @@ force out of service. A device counts when it is removed, newly refused admissio
 </ul>
 <h2 id="a-deliberate-large-removal">Remove many devices on purpose<a class="headerlink" href="#a-deliberate-large-removal" title="Permanent link">&para;</a></h2>
 <p>Decommissioning more than a tenth of the fleet is a planned change. Do it in daytime, with the source's owner reachable.
-Raise <strong>both</strong> limits, in this order. The service has one, and port49d and the broker each have one:</p>
+Raise <strong>both</strong> limits, in this order. The service has one, and port49d and the broker each have one.</p>
+<div class="admonition warning">
+<p class="admonition-title">Put the limits back afterwards</p>
+<p>While they are at 100, one wrong edit can take every device out of port49, and nobody can log in through it. Step 4 puts them back.</p>
+</div>
 <ol>
 <li>If the devices come from the service, raise <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> (or the source's own) in
    <code>port49-inventory.yaml</code> and restart the service.</li>
@@ -6208,12 +6212,10 @@ docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">ki
 <p><strong>You should see</strong> in the log of both: <code>SIGHUP: inventory.max_removed_percent is now 100% (was 10%)</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Save this as <code>limit.yaml</code> and upgrade:</p>
-<div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">port49d</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">inventory</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">max_removed_percent</span><span class="p">:</span><span class="w"> </span><span class="nv">100</span><span class="p p-Indicator">}}</span>
-<span class="w">  </span><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">inventory</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">max_removed_percent</span><span class="p">:</span><span class="w"> </span><span class="nv">100</span><span class="p p-Indicator">}}</span>
-</code></pre></div>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span>-f<span class="w"> </span>limit.yaml
+<p>A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Your other values stay:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>config.port49d.inventory.max_removed_percent<span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>config.broker.inventory.max_removed_percent<span class="o">=</span><span class="m">100</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
 </code></pre></div>
@@ -6224,7 +6226,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <li>
 <p>Make the change, as <a href="../../policy/change/">Change the policy or the inventory file</a> says, and watch every process apply it.</p>
 </li>
-<li><strong>Lower both back</strong>, and make both read the lower limit. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with <code>helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10</code>.</li>
+<li><strong>Lower both back</strong>, and make both read the lower limit. In the service, set its limit back and restart it. With systemd, take the line out of both files in <code>/etc/port49/</code> and run <code>sudo systemctl reload port49d port49-broker</code> again. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with <code>helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10</code>.</li>
 </ol>
 <p>Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to. So port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.</p>
 <h2 id="check-a-change-before-it-ships">Check a change before it ships<a class="headerlink" href="#check-a-change-before-it-ships" title="Permanent link">&para;</a></h2>

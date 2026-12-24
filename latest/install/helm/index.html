@@ -6432,7 +6432,7 @@ haven't tested either way on a cluster.</p>
 <p>To type the device key into a device, read it with the command below. Each device in the group gets the same one.</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cat<span class="w"> </span>~/port49-secrets/core_v1
 </code></pre></div>
-<p>Then save <code>~/port49-secrets</code> with your other secrets, and delete it here.</p>
+<p>Keep <code>~/port49-secrets</code> until the check in step 5 passes: that step reads the certificates in it. Then save it with your other secrets, and delete it here.</p>
 <p>To sync the device keys from Vault instead, use <code>examples/external-secret.yaml</code>: one Secret key per version
 (<code>core_v1</code>, <code>core_v2</code>), each from its own remote key, so adding a version adds a remote key and an entry.</p>
 <div class="admonition warning">
@@ -6491,7 +6491,7 @@ needs it. The provider's own side is on the page for each choice.</p>
 <ul>
 <li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer"><code>issuer</code></a>: your provider's issuer address</li>
 <li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id"><code>client_id</code></a>: a name you will register at the provider</li>
-<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim"><code>principal_claim</code></a>: the token claim that names the person. Its value must be <code>name@domain</code>, with the domain in <code>principal_domains</code>, and with <code>email</code> the provider must send <code>email_verified: true</code>. Keycloak's <code>preferred_username</code> is a bare name by default, and port49 refuses it.</li>
+<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim"><code>principal_claim</code></a>: the token claim that names the person. Its value must be <code>name@domain</code>, with the domain in <code>principal_domains</code>, and with <code>email</code> the provider must send <code>email_verified: true</code>. Keycloak's <code>preferred_username</code> is a bare name by default, and port49 refuses it. For Microsoft Entra ID, use <code>preferred_username</code> (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up">why</a>).</li>
 <li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains"><code>principal_domains</code></a>: the domains whose people may sign in</li>
 </ul>
 <p><strong>Directory password only.</strong> In <code>values.yaml</code>:</p>

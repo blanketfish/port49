@@ -6142,8 +6142,9 @@ container image prints the same string as the package. <code>make build</code> f
 without the <code>v</code>, marked <code>-dirty</code> when the tree has changes, and a plain <code>go build</code> prints <code>dev</code>.</p>
 <h2 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">&para;</a></h2>
 <p>Read the release notes for config changes before a <code>0.x</code> upgrade. The upgrade steps are on
-<a href="systemd/">systemd</a>, <a href="containers/">containers</a> and <a href="helm/">Helm</a>. After an
-upgrade that changes the etcd roles, apply them again by hand: port49 never does it for you (see
+<a href="systemd/">systemd</a>, <a href="containers/">containers</a> and <a href="helm/">Helm</a>. If the
+release notes say that the etcd roles changed, apply them again by hand before you restart port49d: a new port49d can refuse to start
+without them. Each guide has the step. Only the Compose stack applies them for you (see
 <a href="../../../how-it-works/stores/">Stores</a>).</p>
 
 

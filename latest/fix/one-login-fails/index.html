@@ -6240,7 +6240,7 @@ Token records (<code>mint</code>, <code>revoke</code>) are in the broker's log. 
 <p>Find the records of one device (by its address as port49 saw it) or one person. Use <code>-u port49-broker</code> on the broker
 server for token records:</p>
 <div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5")'</span>
-sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "alice@example.com")'</span>
+sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-b<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -6251,7 +6251,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"
 </code></pre></div>
 <p>Find the records of one device (by its address as port49 saw it) or one person. Use <code>port49-broker</code> for token records:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5")'</span>
-docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "alice@example.com")'</span>
+docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -6263,7 +6263,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </code></pre></div>
 <p>Find the records of one device (by its address as port49 saw it) or one person. Use <code>port49-broker-0</code> for token records:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5")'</span>
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "alice@example.com")'</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
 </code></pre></div>
 </div>
 </div>

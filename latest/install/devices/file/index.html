@@ -6197,7 +6197,7 @@ true of every device in the file, port49d refuses the whole file: <code>the new 
 </ul>
 </li>
 <li>
-<p>Make sure <code>port49d.yaml</code> and <code>port49-broker.yaml</code> name the file in <a href="../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, and leave <code>inventory.service</code> out: each takes only one of them. The shipped configs already name it: <code>/etc/port49/inventory.yaml</code> with systemd, containers and Helm.</p>
+<p>Make sure <code>port49d.yaml</code> and <code>port49-broker.yaml</code> name the file in <a href="../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, and leave <code>inventory.service</code> out: each takes only one of them. The shipped configs already name it: <code>/etc/port49/inventory.yaml</code> with systemd and containers. With Helm the chart writes the path itself.</p>
 </li>
 <li>Put the file in place for your install method, as in step 2 of <a href="../../../operate/policy/change/">Change the policy or the inventory file</a>. With systemd, that is a copy to <code>/etc/port49/</code> on every port49d and broker server, then <code>sudo systemctl reload port49d port49-broker</code>. With containers, edit <code>config/inventory.yaml</code> and run <code>docker compose up -d</code>, which copies it into the volumes. With Helm, <code>helm upgrade</code> with <code>--set-file inventory=inventory.yaml</code>. Look for <code>inventory reloaded</code> in the log of port49d and of the broker.</li>
 </ol>

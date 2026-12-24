@@ -6207,7 +6207,7 @@ tar<span class="w"> </span>-xzf<span class="w"> </span><span class="s2">"port49_
 </code></pre></div>
 <p>To build it from source instead, for a release that isn't published yet, run this in a checkout of the release you install. It needs Go. The
 file it writes is the client, and step 2 installs it:</p>
-<div class="highlight"><span class="filename">In a checkout of the port49 repository</span><pre><span></span><code>go<span class="w"> </span>build<span class="w"> </span>-o<span class="w"> </span>port49<span class="w"> </span>./cmd/port49
+<div class="highlight"><span class="filename">In a checkout of the port49 repository</span><pre><span></span><code>go<span class="w"> </span>build<span class="w"> </span>-tags<span class="w"> </span>hwkey_dlopen<span class="w"> </span>-o<span class="w"> </span>port49<span class="w"> </span>./cmd/port49
 </code></pre></div>
 <h2 id="2-install-it-with-mode-0755">2. Install it with mode 0755<a class="headerlink" href="#2-install-it-with-mode-0755" title="Permanent link">&para;</a></h2>
 <p>Install <code>port49</code> with mode <code>0755</code>, owned by root, with no setgid bit and no file capabilities. The

@@ -6689,7 +6689,7 @@ allow that. port49d and the brokers reach the service inside the cluster.</p>
 <li>
 <p><strong>Key groups that cover your devices.</strong> In the policy, <a href="../../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> must match each device by address, site, role or
    name. A device that none of them matches has no shared key, so its logins fail, and when none of your devices matches, the service publishes
-   nothing. The shipped policy has <code>192.0.2.0/24</code>: replace it with the network your devices connect from, on every port49d and broker host and on this one.</p>
+   nothing. The shipped policy has an example network (<code>192.0.2.0/24</code> with systemd, <code>172.30.49.0/24</code> with containers): replace it with the network your devices connect from, on every port49d and broker host and on this one.</p>
 </li>
 </ol>
 <p>Each device needs its own name and its own address. port49 tells devices apart by them, but NetBox allows the same name in two

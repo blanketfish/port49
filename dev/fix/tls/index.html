@@ -6117,8 +6117,8 @@ port49d says, and what to do about it. Each row is one case.</p>
 </tr>
 <tr>
 <td>The device CA rotated</td>
-<td><code>unknown_ca</code> per device once <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> lost the old CA. Open connections close at their next packet.</td>
-<td>Keep both CAs in <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a> until every device has re-enrolled and <code>outcome="unknown_ca"</code> is at zero.</td>
+<td><code>unknown_ca</code> per device once <a href="../../reference/config/port49d/#tls_listener-client_ca_file"><code>client_ca_file</code></a> lost the old CA. Open connections close at their next packet.</td>
+<td>In <code>port49d.yaml</code>, keep both CAs in <a href="../../reference/config/port49d/#tls_listener-client_ca_file"><code>tls_listener.client_ca_file</code></a> until every device has re-enrolled and <code>outcome="unknown_ca"</code> is at zero.</td>
 </tr>
 <tr>
 <td>The CRL is unreachable</td>

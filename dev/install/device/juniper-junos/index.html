@@ -6294,14 +6294,14 @@ that you shouldn't use on a production device. We haven't tested the documented 
 <li><strong>What port49 hears:</strong> an accounting destination for each server, so records leave the device. It needs the routing instance too.</li>
 <li><strong>The break-glass account</strong> has <code>class super-user</code>. You set its password by hand.</li>
 </ul>
-<p>The login classes and the remote template user are not in the files. Step 4 below prints them with <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes</code></a>. It runs inside the port49d server or its container, where the command and <code>port49d.yaml</code> are. It prints <code>set</code> and <code>delete</code> lines on standard output, and no secret is read.</p>
-<h3 id="if-you-use-tls-do-this-first">If you use TLS, do this first<a class="headerlink" href="#if-you-use-tls-do-this-first" title="Permanent link">&para;</a></h3>
-<p>The TLS file needs trust files and a client key on the device, and we have no tested way to install them (see the warning at the top). If you try the PKI store anyway, the file's own comments say what to create first. Always set the port in the file to port49d's TLS port: without it the device dials 49.</p>
-<p>If you set <a href="../../../reference/config/port49d/#tls_listener-server_names"><code>tls_listener.server_names</code></a> on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.</p>
 <div class="admonition warning">
 <p class="admonition-title">A reply over 255 bytes may lock people out</p>
 <p>On hardware, a longer reply locked users out. port49 does not cap the total reply: <a href="../../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> only warns when one is over 255 bytes. Fix every such warning, and test long policies on your own hardware before you rely on them. <a href="../../../operate/policy/junos-reply-size/">A Junos reply over 255 bytes</a> explains it.</p>
 </div>
+<p>The login classes and the remote template user are not in the files. Step 4 below prints them with <a href="../../../reference/commands/#port49-platform-export"><code>port49 platform export --classes</code></a>. It runs inside the port49d server or its container, where the command and <code>port49d.yaml</code> are. It prints <code>set</code> and <code>delete</code> lines on standard output, and no secret is read.</p>
+<h3 id="if-you-use-tls-do-this-first">If you use TLS, do this first<a class="headerlink" href="#if-you-use-tls-do-this-first" title="Permanent link">&para;</a></h3>
+<p>The TLS file needs trust files and a client key on the device, and we have no tested way to install them (see the warning at the top). If you try the PKI store anyway, the file's own comments say what to create first. Always set the port in the file to port49d's TLS port: without it the device dials 49.</p>
+<p>If you set <a href="../../../reference/config/port49d/#tls_listener-server_names"><code>tls_listener.server_names</code></a> on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.</p>
 <h2 id="paste-it-step-by-step">Paste it, step by step<a class="headerlink" href="#paste-it-step-by-step" title="Permanent link">&para;</a></h2>
 <ol>
 <li>

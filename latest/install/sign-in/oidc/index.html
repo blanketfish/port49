@@ -6219,15 +6219,24 @@
 
 <h1 id="oidc-sign-in">OIDC sign-in<a class="headerlink" href="#oidc-sign-in" title="Permanent link">&para;</a></h1>
 <p>This page connects port49 to an OIDC provider such as Keycloak, Entra ID or Okta. At the end people sign in at the
-provider, the broker checks the sign-in and issues a short-lived certificate, and a logout at the provider ends their port49
-sessions. <a href="../../../how-it-works/identities/">Identities</a> explains how that certificate becomes a login.</p>
+provider, the broker checks the sign-in and issues a short-lived certificate, and with a provider that sends back-channel logouts, such as Keycloak, a logout there ends
+their port49 sessions. <a href="../../../how-it-works/identities/">Identities</a> explains how that certificate becomes a login.</p>
 <h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
-<p class="admonition-title">Unmeasured</p>
-<p>Hosted providers, Microsoft Entra ID and Okta, are unmeasured (lab register entry <a href="../../../reference/lab-register/#l47">L47</a>, open). Whether they send
-<code>email_verified</code>, what their tokens carry in <code>idtyp</code> and <code>scp</code>, and which <code>aud</code> their v2 tokens use are unknown
-until a run measures them. Keycloak is the measured provider. Check a hosted provider's token on a test account
-before relying on it.</p>
+<p class="admonition-title">Entra ID and Okta: read this first</p>
+<p>We have tested port49 with Keycloak only. Try any other provider with a test account before people depend on it.</p>
+<p><strong>Microsoft Entra ID</strong></p>
+<ul>
+<li>Set <code>principal_claim: preferred_username</code>. With <code>email</code>, port49 needs <code>email_verified: true</code> in the token, and Entra's
+  <a href="https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration">list of supported claims</a> doesn't have it, so expect
+  every sign-in to be refused.</li>
+<li>Set <code>issuer: https://login.microsoftonline.com/&lt;your tenant id&gt;/v2.0</code>, with your own tenant's id and never <code>common</code>.</li>
+<li>Signing someone out or disabling them in Entra does <strong>not</strong> end their port49 access: the same list offers no back-channel logout. Their
+  access goes on until their port49 certificate expires, up to 12 hours by default. To end it now, run
+  <a href="../../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> (<a href="../../../operate/people/revoke/">how</a>).</li>
+</ul>
+<p><strong>Okta:</strong> we don't know whether its tokens carry <code>email_verified</code>, or whether it sends a back-channel logout. Check both. Until you have,
+revoke people with <a href="../../../reference/commands/#port49-revoke"><code>port49 revoke</code></a> too.</p>
 </div>
 <ol>
 <li>
@@ -6343,7 +6352,7 @@ to act as the person.</p>
 sign the request, or a thief gets <code>sign_in_not_bound</code>. A sign-in is exchanged once; a second exchange gets
 <code>sign_in_spent</code>. <code>max_token_age</code> is 2h by default and <code>clock_skew</code> is 1m.</p>
 <h2 id="back-channel-logout">Back-channel logout<a class="headerlink" href="#back-channel-logout" title="Permanent link">&para;</a></h2>
-<p>When a person signs out at the provider, or an administrator ends their session there, the provider tells the broker and
+<p>With a provider that supports it, when a person signs out there or an administrator ends their session, the provider tells the broker and
 the broker ends the person's port49 sessions. The body is form-encoded, at most 16 KiB.</p>
 <p>A logout token that carries both <code>sid</code> and <code>sub</code> is handled as two logouts. So every session of that <code>sub</code> ends, not only
 the one that signed out. Both sessions' ID tokens were refused <code>credential_revoked</code>.</p>
