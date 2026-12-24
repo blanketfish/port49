@@ -571,3 +571,12 @@ func TestASyncedDevicesRefusalSaysWhatToWrite(t *testing.T) {
 		}
 	}
 }
+
+// A file device that writes TLS in capitals is refused with the fix, not
+// only the fact: the same words the synced sources give (spec §10).
+func TestAFileDevicesWrongCaseTransportSaysWhatToWrite(t *testing.T) {
+	r := Resolve(Device{Name: "leaf-01", Transport: "TLS"}, nil)
+	if r.Refusal != RefusedTransport || !strings.Contains(r.Refused, "write one of them, in lower case") {
+		t.Errorf("%+v", r)
+	}
+}
