@@ -23,12 +23,12 @@ func init() {
 		"rpc_entry_denies", "view-configuration",
 	)
 	mustSay["install/second-factor-per-login.md"] = append(mustSay["install/second-factor-per-login.md"],
-		"per_login_mfa_weakened", "new or changed", "core_access", "Do not put the requirement on an `on_missing: exclude` scope",
+		"Someone without the proof can't log in", "on_missing: include", "would switch the proof off", "port49 refuses a grant on an `include` scope",
 	)
 	mustSay["operate/people/revoke.md"] = append(mustSay["operate/people/revoke.md"],
 		"--cert-serial", "reference/commands/port49.md#exit-codes-revoke",
 	)
 	mustSay["install/sign-in/client-certificate.md"] = append(mustSay["install/sign-in/client-certificate.md"],
-		"certificate_status_unavailable", "issuer_file", "disabled: true", "admitted with its revocation status unchecked",
+		"certificate_status_unavailable", "issuer_file", "disabled: true", "on_unavailable",
 	)
 }

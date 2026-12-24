@@ -5,21 +5,17 @@ description: Pick OIDC, client certificates or a directory password by what your
 
 # Which one is yours?
 
-Pick by what your company already has. Most teams use their identity provider.
+Take the first row that is true for your people.
 
-| You have | Choose | Know this first |
+| Your people | Choose | Know this first |
 |---|---|---|
-| An identity provider, such as Keycloak, Entra ID or Okta | [OIDC](oidc.md) | We have tested Keycloak only. With Entra ID, a logout there doesn't end port49 access. |
-| A CA that gives people certificates | [Client certificate](client-certificate.md) | port49 must be able to ask whether a certificate was revoked: the CA needs an OCSP responder or a CRL. |
-| Only an LDAP directory or Active Directory | [Directory password](directory-password.md) | People also enter a code from an authenticator app. |
+| sign in to company apps on one web page, such as Microsoft Entra ID, Okta or Keycloak | [OIDC](oidc.md), the standard behind that page | We have tested Keycloak only. |
+| have a personal certificate from your company, on a laptop or a smart card | [Client certificate](client-certificate.md) | Your CA must publish which certificates it has revoked. |
+| have only an Active Directory or LDAP password | [Directory password](directory-password.md) | They also type a code from an authenticator app. |
 
-You can offer more than one. The same domain can't sign in by password and by OIDC: the broker refuses that config, because an
-attacker would choose the password.
+You can add a second way later.
 
-To give access by group, port49 needs a directory whichever way people sign in. It doesn't read the identity provider's groups. See
-[Groups from your directory](groups.md). Without a directory, list each person in the policy.
-
-You set the choice in the broker's config at step 4 of the install. If you haven't, go back to it:
-[systemd](../systemd.md#how-people-sign-in), [containers](../containers.md#how-people-sign-in) or [Helm](../helm.md#how-people-sign-in).
+**Do you want to give access by group?** Then you also need Active Directory or LDAP, whichever row you took: port49 can't read
+groups from Entra ID or Okta. See [Groups from your directory](groups.md). Without one, you list each person in the policy.
 
 Next: the page of your choice.

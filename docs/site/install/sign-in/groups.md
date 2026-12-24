@@ -1,178 +1,132 @@
 ---
 title: Groups from your directory
-description: Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
+description: Connect port49 to Active Directory or LDAP, so that your policy can give access to a group.
 ---
 
 # Groups from your directory
 
-This page connects port49 to a directory (LDAP or Active Directory). At the end the broker can find the people behind your
-`group:` subjects and the [`username_attribute`](../../reference/config/port49d.md#broker-directory-username_attribute) a device login uses. The directory is also where
-[directory password sign-in](directory-password.md) checks passwords. It is off until you configure
-`broker.directory`. Every key is in the [port49d reference](../../reference/config/port49d.md).
+At the end, the broker can look people up in Active Directory or LDAP, so your policy can give access to a group. You need this
+to name groups in the policy, or if people sign in with a [directory password](directory-password.md). port49 can't read groups from Entra ID or Okta.
 
-A [principal](../../reference/words-we-use.md) is the name port49 gives a person after checking their credential.
+You need:
 
-## Connect it
+- **The CA's certificate** that signs your directory servers' certificates.
+- **An account that port49 can search with.** It only reads.
+- **The same name in both places.** A person signs in as `alice@example.com`, and exactly one directory entry must hold that name. port49 looks in
+  `userPrincipalName`, and in another field if you set [`principal_attribute`](../../reference/config/port49d.md#broker-directory-principal_attribute).
 
-1. Describe the directory in the broker config. `deploy/compose/config/port49-broker.yaml`
-   has a commented `broker.directory:` block to start from. A minimal Active Directory block with a Kerberos bind looks like this:
+## 1. Choose how the broker signs in to the directory
 
-    ```yaml title="port49-broker.yaml"
-    broker:
-      directory:
-        servers:
-          - {uri: "ldaps://dc1.example.com", site: hq, priority: 10}
-        ca_file: /etc/port49/directory/ca.pem
-        bind:
-          mechanism: gssapi
-          principal: svc-port49@EXAMPLE.COM
-          keytab_file: /etc/port49/directory/svc-port49.keytab
-          krb5_conf: /etc/port49/directory/krb5.conf
-        base_dn: dc=example,dc=com
-        nested_groups: in_chain
-    ```
-
-    The keys that matter:
-
-    - [`servers.uri`](../../reference/config/port49d.md#broker-directory-servers-uri): the directory server to ask
-    - [`servers.site`](../../reference/config/port49d.md#broker-directory-servers-site): which site the server is in; the broker prefers its own
-    - [`servers.priority`](../../reference/config/port49d.md#broker-directory-servers-priority): which server first, within a site
-    - [`ca_file`](../../reference/config/port49d.md#broker-directory-ca_file): the CA that signs the directory's certificate
-    - [`bind.mechanism`](../../reference/config/port49d.md#broker-directory-bind-mechanism): how the broker proves itself to the directory
-    - [`bind.keytab_file`](../../reference/config/port49d.md#broker-directory-bind-keytab_file): the Kerberos key for the bind
-    - [`base_dn`](../../reference/config/port49d.md#broker-directory-base_dn): where in the directory to search
-    - [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups): how groups inside groups count
-
-    The broker prefers servers in its own site, then the highest `priority`, then file order. A plain `ldap://` server
-    needs `start_tls: true`.
-
-2. Give the broker its site, and place the bind's files if it needs any.
-
-    === "systemd"
-
-        Put the keytab at `/etc/port49/directory/svc-port49.keytab` (0600, owned by `port49-broker`) with the `krb5.conf`
-        beside it. Set the site with `sudo systemctl edit port49-broker`:
-
-        ```ini title="/etc/systemd/system/port49-broker.service.d/override.conf"
-        [Service]
-        Environment=PORT49_SITE=hq
-        ```
-
-        It is not a secret, and brokers in different sites set different values.
-
-    === "Containers"
-
-        Put `ca.pem`, and for a Kerberos bind the keytab and `krb5.conf`, in `local/directory/`, beside `compose.yaml`. `setup` copies them to
-        `/etc/port49/directory/` in the broker's volume at every `docker compose run --rm setup` and `up`, the keytab for the broker's user alone. Set `PORT49_SITE` in the broker service's `environment:`. It is not a
-        secret, and replicas in different sites set different values.
-
-    === "Helm"
-
-        Set `broker.site` (the same for every replica of a release) and, for a Kerberos bind, `broker.directory.keytabSecret`:
-        a Secret holding the keytab and `krb5.conf`, mounted at `/etc/port49/directory`.
-
-3. Restart the broker, then read `port49_directory_server_up` on the broker's metrics port. Look for 1 on each server:
-   port49 is still sending that server queries. A keytab that cannot be read, or holds no key for the principal, stops
-   the start, and the log names the key.
-
-### When the directory is unreachable
-
-A directory outage never makes `/readyz` fail. What keeps working depends on how long it lasts:
-
-1. For `grace` (4h by default), a session on a stored membership goes on.
-2. Past `grace`, a [mint](../../reference/words-we-use.md) (a new token) or refresh is refused `directory_unavailable`.
-3. Past [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) (4h by default), a command is denied `context_stale`.
-
-[Troubleshooting](../../fix/index.md) shows what a stale copy looks like.
-
-### A server that stops answering {#a-server-that-stops-answering}
-
-A firewall that dropped its state can leave a directory server open but silent. Each query then waits
-[`broker.directory.query_timeout`](../../reference/config/port49d.md#broker-directory-query_timeout), and the broker dials a new connection. You see a brief burst of slow mints, with
-`port49_directory_server_up` still 1, counted by `port49_directory_queries_total{outcome="fault"}`.
-
-If a server keeps timing out, port49 stops sending it queries until a probe, every `circuit_breaker.probe_interval` (1m), finds it answering. That happens after
-`circuit_breaker.failure_threshold` faults in a row, and `port49_directory_server_up` then drops to 0.
-
-## Bind
-
-`bind.mechanism` is one of three:
-
-- `gssapi` uses a Kerberos keytab (`principal`, `keytab_file`, `krb5_conf`). It is only a way to bind to the
-  directory. port49 has no Kerberos sign-in for people.
-- `external` binds with a TLS client certificate (`tls_cert_file`, `tls_key_file`).
-- `simple` binds with `bind_dn` and `password_secret_ref`. It is the weakest. Name the password as `file:/path`, read
-  when the directory opens and never printed. Use a file, not `env:NAME`, which a container's `docker inspect` shows.
-
-| Directory | Use | Notes |
+| Directory | [`mechanism`](../../reference/config/port49d.md#broker-directory-bind-mechanism) | Know this first |
 |---|---|---|
-| OpenLDAP | `external`, mapped by `olcAuthzRegexp`, with `nested_groups: recursive` | `in_chain` answers empty there, so nobody matches a group and access is refused |
-| Samba AD | `simple` or `gssapi` | SASL EXTERNAL is refused (LDAP result 1), which port49 counts as a server fault: it stops sending queries to every server and `port49_directory_server_up` drops to 0. `gssapi` needs `ldap server require strong auth = allow_sasl_over_tls`. `in_chain` works |
-| Windows AD | `external` over `ldap://` with `start_tls: true` | `ldaps://` gets result 7. Result 49 means the certificate is unmapped or that DC's KDC is down. `gssapi` is refused under `LdapEnforceChannelBinding = 2` |
+| Windows AD | `gssapi` (a Kerberos keytab) | Refused if your servers enforce channel binding (`LdapEnforceChannelBinding = 2`). Then use `external`, a client certificate, over `ldap://` with `start_tls: true`. We tested Windows Server 2025 only. |
+| Samba AD | `gssapi` | Needs `ldap server require strong auth = allow_sasl_over_tls` in Samba. `external` doesn't work. |
+| OpenLDAP | `external`, mapped by `olcAuthzRegexp` | Set `nested_groups: recursive`. With `in_chain`, nobody is in any group. |
 
-We tested the Windows row on Windows Server 2025 only. We haven't tested older Windows Server releases.
+`simple`, a name and a password, works too. It is the weakest: the password is in a file on the broker.
 
-??? info "How we tested this"
-    Windows AD: [L44](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L44-windows_ad.md). OpenLDAP:
-    [L42](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L42-openldap.md). Samba:
-    [L43](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L43-samba_ad.md).
+## 2. Describe the directory
 
-## Who a person is
+This is an Active Directory with a Kerberos keytab:
 
-[`principal_attribute`](../../reference/config/port49d.md#broker-directory-principal_attribute) and [`username_attribute`](../../reference/config/port49d.md#broker-directory-username_attribute) must be writable only by directory administrators, and need a
-case-insensitive matching rule. Whoever can write them chooses who a person is.
-
-port49 ties a principal to the directory entry it first saw, by the entry's immutable id (`entryUUID` or `objectGUID`), so a
-rename is followed. Two entries claiming one principal are refused `identity_ambiguous`. A username that two entries claim is
-refused `username_collision`.
-
-When a person's entry is rebuilt with a new id, run [`port49 directory forget <principal>`](../../reference/commands/port49.md#port49-directory-forget) on your workstation, through your
-agent. It releases the tie, and needs the `forget_principals` right and a touch.
-
-[`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups) is `in_chain` (Active Directory's chain matching), `recursive` or `direct`. `prewarm` looks up group
-members ahead of a person's first login. [`broker.refresh_interval`](../../reference/config/port49d.md#broker-refresh_interval) (5m by default) re-verifies every live principal.
-
-## Certificate mapping
-
-[`certificate_mapping`](../../reference/config/port49d.md#broker-directory-certificate_mapping-kind) says how a client certificate finds its directory entry:
-
-1. The certificate must match exactly one entry. No match is refused `identity_unmapped`, and more than one is refused
-   `identity_ambiguous`. port49 never picks one.
-2. `kind` says which field is compared: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`.
-3. `issuer_serial` and `sid` are strong. Only your PKI can produce a certificate that matches: `issuer_serial` is the
-   exact certificate stored in the entry, and `sid` is the Windows SID in the certificate, which must equal the entry's `objectSid`.
-4. The other kinds match a name, and any CA the broker trusts could issue a certificate with that name. So they need
-   `allow_weak: true` and `issuers` (the CAs you accept).
-
-### Windows AD with `external` bind
-
-The directory finds a person's entry from the certificate through `altSecurityIdentities`, so each entry holds the string
-for its certificate. port49 computes the same string Windows does:
-
-```text title="altSecurityIdentities value"
-X509:<I>DC=com,DC=corp,CN="corp, ""east"" CA"<SR>11AC0000000012
+```yaml title="port49-broker.yaml"
+broker:
+  directory:
+    servers:
+      - {uri: "ldaps://dc1.example.com", site: hq, priority: 10}
+    ca_file: /etc/port49/directory/ca.pem
+    bind:
+      mechanism: gssapi
+      principal: svc-port49@EXAMPLE.COM
+      keytab_file: /etc/port49/directory/svc-port49.keytab
+      krb5_conf: /etc/port49/directory/krb5.conf
+    base_dn: dc=example,dc=com
+    user_filter: "(&(objectClass=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
+    nested_groups: in_chain
 ```
 
-That is the value for an issuer `DC=com, DC=corp, CN=corp, "east" CA`. `<I>` is the issuer's RDNs, most significant
-first, and `<SR>` is the serial's bytes reversed in upper-case hex.
+- [`servers`](../../reference/config/port49d.md#broker-directory-servers-uri): list more than one. The broker prefers its own
+  [`site`](../../reference/config/port49d.md#broker-directory-servers-site), then the highest `priority`.
+- [`user_filter`](../../reference/config/port49d.md#broker-directory-user_filter): this one leaves out accounts disabled in Active Directory, so
+  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps the access it has. We haven't tested this filter. Test it with one
+  account. With OpenLDAP, leave the line out.
+- [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups): `in_chain` for Active Directory, `recursive`
+  elsewhere, `direct` if no group holds another group.
 
-??? info "How a value is quoted, and what is unmeasured"
-    A value is quoted as Windows' CertNameToStr quotes it: if it is empty, contains any of `,+="<>#;` or a newline, or
-    has leading or trailing white space, with an inner `"` doubled. A backslash and a slash are not quoted.
+If people sign in with client certificates, the broker also needs
+[`certificate_mapping`](../../reference/config/port49d.md#broker-directory-certificate_mapping-kind), which says how a certificate finds its entry
+([how to choose](../../agents/sign-in.md#certificate-mapping)).
 
-    We tested a comma, a plus, an inner quote and a leading space. We haven't tested an empty value, trailing white space,
-    `=`, `<`, `>`, `#`, `;`, a newline and white space other than a plain space. If a certificate's issuer holds one,
-    test it first.
+## 3. Put the files in place
 
-A multi-valued relative distinguished name in the issuer has no one string, so port49 does not guess one. The mapping is
-empty and the certificate is refused `identity_unmapped`.
+=== "systemd"
 
-### When a certificate is refused `identity_unmapped`
+    Put the files in `/etc/port49/directory/`, the keytab with mode 0600 and owned by `port49-broker`. Name the server's site with
+    `sudo systemctl edit port49-broker`:
 
-Read the broker's detail line. It names the cause:
+    ```ini title="/etc/systemd/system/port49-broker.service.d/override.conf"
+    [Service]
+    Environment=PORT49_SITE=hq
+    ```
 
-| The line says | Cause and fix |
-|---|---|
-| `directory: identity_unmapped: no entry under <BaseDN>` | No entry holds the string. Compute it as above from the certificate's issuer and serial, or read it from the entry that should hold it. The line does not print the value it searched for. |
-| `the certificate's issuer "<issuer>" is not one broker.directory.certificate_mapping.issuers pins` | The CA is not in `issuers`. Add it, or the certificate is not one you accept. |
-| `the certificate carries <n> UPN SANs; exactly one maps` | The certificate has several UPN SANs. Reissue it with one. |
+=== "Containers"
+
+    Put the files in `local/directory/`, beside `compose.yaml`. Set `PORT49_SITE: hq` in the broker service's `environment:`.
+
+=== "Helm"
+
+    Put the keytab, `krb5.conf` and `ca.pem` in one Secret, and name it with `broker.directory.keytabSecret`. Set `broker.site: hq`. Put the block of step 2 under
+    `config.broker` in `values.yaml`.
+
+## 4. Take the usernames out of the policy
+
+!!! warning "Do this before the restart"
+    With a directory, a person's username comes from their entry
+    ([`username_attribute`](../../reference/config/port49d.md#broker-directory-username_attribute)). The broker refuses to start with a policy that
+    still has `username:` on a person. Leave it on scripts and services.
+
+[Put the changed policy in place](../../operate/policy/put-in-place.md). Then check the config
+([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
+
+--8<-- "docs/site/_snippets/restart-broker.md"
+
+## 5. Check it
+
+=== "systemd"
+
+    ```sh title="On the broker server"
+    curl -s 127.0.0.1:9050/metrics | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
+    ```
+
+=== "Containers"
+
+    ```sh title="On the broker server"
+    curl -s 127.0.0.1:9050/metrics | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
+    ```
+
+=== "Helm"
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl get --raw "/api/v1/namespaces/port49/pods/port49-broker-0:9050/proxy/metrics" | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
+    ```
+
+You should see `port49_directory_server_up` at `1` for each server, and no `port49_directory_queries_total` line with `outcome="refused"` above 0. A
+refusal means that the directory didn't accept the broker's own sign-in. [Give someone access](../../operate/people/give-access.md) shows a group in the policy.
+
+## Who can change an entry
+
+!!! warning "Whoever can write these fields can become someone else"
+    Only directory administrators may write `principal_attribute` and `username_attribute`. If people can edit their own `mail`, for example, don't use it.
+
+port49 remembers which entry a name belongs to. If you delete someone's entry and make it again, port49 refuses them until you
+[confirm the new one](../../operate/people/recreated-directory-entry.md).
+
+## If the directory goes down {#a-server-that-stops-answering}
+
+port49 works on for 4 hours with what it knows. After that it refuses new logins and then commands. If a firewall drops the connection
+silently, logins are slow for a moment until the broker connects again.
+
+Next: go back to the page of your sign-in way ([OIDC](oidc.md), [client certificate](client-certificate.md), [directory password](directory-password.md)),
+or [set up your own client](../your-client.md).
+
+When you need it: [every case](../../agents/sign-in.md#directory).
