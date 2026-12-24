@@ -5,43 +5,74 @@ description: Find what you see, and go to the page that says what is wrong and w
 
 # What do you see?
 
-Find what you see in the table. Each page says what is wrong and what to do. If nobody can log in, start with
-the two checks below.
+Start here when something is wrong. If logins fail, first find out whether it is everyone.
+
+| Who can't log in? | Go to |
+|---|---|
+| Everyone, or devices ask for a local password | [Nobody can log in](nobody-can-log-in.md) |
+| One person, or one device | [One person or one device cannot log in](one-login-fails.md) |
+| You must get into a device now, and it refuses its local account | [Get in with break-glass](break-glass.md) |
+| Nobody is refused, but logins or commands take many seconds | [Logins are slow](nobody-can-log-in.md#slow-logins) |
+
+For anything else, find what you see:
 
 | You see | Go to |
 |---|---|
-| Every login fails, or devices ask for a local password | [Nobody can log in](nobody-can-log-in.md) |
-| One person, or one device, cannot log in | [One person or one device cannot log in](one-login-fails.md) |
-| A device refuses its local account | [Get in with break-glass](break-glass.md) |
-| etcd is down, full, corrupt, or takes no writes | [etcd is down, full or damaged](etcd.md) |
-| A login was refused `store_unavailable` | [A login was refused store_unavailable](etcd.md#a-login-was-refused-with-store_unavailable) |
-| [`port49 revoke`](../reference/commands/port49.md#port49-revoke), `port49 directory` or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
-| port49-inventory's key or certificate is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
-| A sync from NetBox or Nautobot fails, or says devices are held | [A sync fails](sync-fails.md#when-a-sync-fails) |
+| port49d or the broker won't start | [systemd](wont-start-systemd.md), [containers](wont-start-containers.md) or [Helm](wont-start-helm.md) |
+| A message says etcd is full, corrupt, or takes no writes | [etcd is down, full or damaged](etcd.md) |
+| A device that uses TLS can't connect | [TLS problems](tls.md) |
+| [`port49 revoke`](../reference/commands/port49.md#port49-revoke) or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
+| A sync from NetBox or Nautobot fails | [A sync fails](sync-fails.md) |
+| A device is missing from port49 | [Devices port49 leaves out](devices-left-out.md) |
+| The inventory service's key is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
 | An alert fired | [Alerts](../reference/alerts.md) |
-| A line in port49's log you do not recognise | [Log lines](../reference/log-lines.md) |
-| A process will not start | [systemd](wont-start-systemd.md), [containers](wont-start-containers.md) or [Helm](wont-start-helm.md) |
-| What each device does when a part of port49 is down | [Failure matrix](../agents/failure-matrix.md) |
+| A line in the log you don't recognise | [Log lines](../reference/log-lines.md) |
 
 ## Check port49d {#check-port49d}
 
+This asks port49d whether it answers devices. Run it on the port49d server, because it listens only there.
+
 --8<-- "docs/site/_snippets/check-port49d.md"
+
+`serving` means port49d is up. [What every other answer means](nobody-can-log-in.md#what-the-check-tells-you).
 
 ## Read port49's log {#read-the-log}
 
-Most pages here say "the log says". This is where to read it, and how to find one device or one person in it.
+port49d's log has the logins and commands. The broker's log has the tokens and revocations.
 
---8<-- "docs/site/_snippets/read-the-log.md"
+=== "systemd"
 
-## Ask each store
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b -n 100 --no-pager
+    ```
 
-[`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) prints each store's state and exits 3
-when one does not answer. [How to run it per deployment](../operate/check-health.md#store-status).
+    ```sh title="On the broker server"
+    sudo journalctl -u port49-broker -b -n 100 --no-pager
+    ```
 
-```sh title="On the port49d server"
-port49d store-status
-```
+    ```sh title="On the inventory sync server"
+    sudo journalctl -u port49-inventory -b -n 100 --no-pager
+    ```
 
-To see what port49 would do for one person on one device, have the person run
-[`port49 explain --device <device>`](../reference/commands/port49.md#port49-explain) on their own computer. It asks
-the broker and names the grant and the reason.
+=== "Containers"
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose logs --tail 100 port49d
+    docker compose logs --tail 100 port49-broker
+    docker compose logs --tail 100 port49-inventory
+    ```
+
+=== "Helm"
+
+    Each pod has its own log. The second pod's name ends in `-1`.
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 logs --tail 100 port49-port49d-0
+    kubectl -n port49 logs --tail 100 port49-broker-0
+    kubectl -n port49 logs --tail 100 port49-inventory-0
+    ```
+
+To find one person or one device in it, see [Find the attempt](one-login-fails.md#find-the-attempt).
+
+The Helm commands in this area use the release `port49` in the namespace `port49`. With another release name, replace
+`port49-` at the start of each name.
