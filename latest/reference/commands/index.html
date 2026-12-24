@@ -8382,7 +8382,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--max-removed-percent</code></td>
 <td><code>N</code></td>
-<td>Refuse a new inventory that takes more than this percent of the devices out of service. port49d does the same, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10.</td>
+<td>Refuse a new inventory that takes more than this percent of the devices out of service, except that one device always goes while another stays (0 refuses even one). port49d does the same for an inventory file, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10.</td>
 </tr>
 <tr>
 <td><code>--new-policy</code></td>

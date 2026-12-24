@@ -6441,7 +6441,7 @@ port49<span class="w"> </span>ssh<span class="w"> </span>&lt;ROUTER&gt;<span cla
 <p><strong>No.</strong> Take the router out of port49's hands, and use break-glass:</p>
 <ol>
 <li>Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the router back. port49 users can't log in until you put it back.</li>
-<li>Wait for <code>inventory reloaded</code> in each port49d's log (see step 1 of the paste), then wait a minute. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise <code>inventory.max_removed_percent</code> for this change</a>.</li>
+<li>Wait for <code>inventory reloaded</code> in each port49d's log (see step 1 of the paste), then wait a minute. With an inventory file, one removal always passes. With NetBox or Nautobot in a fleet of fewer than ten devices, the sync's 10% limit refuses it, so <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limits for this change</a>.</li>
 <li>
 <p>Log in as break-glass. Remove the line that locked you out, and commit.</p>
 <div class="highlight"><span class="filename">On the device</span><pre><span></span><code>configure

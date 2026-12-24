@@ -6420,7 +6420,7 @@ port49<span class="w"> </span>ssh<span class="w"> </span>&lt;ROUTER&gt;<span cla
 <p><strong>No.</strong> Use break-glass, which means taking the router out of port49's hands:</p>
 <ol>
 <li>Take the router out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the router back. port49 users can't log in until you put it back.</li>
-<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise <code>inventory.max_removed_percent</code> for this change</a>. Then wait 1 minute over TCP, or 2 minutes over TLS.</li>
+<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. With an inventory file, one removal always passes. With NetBox or Nautobot in a fleet of fewer than ten devices, the sync's 10% limit refuses it, so <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limits for this change</a>. Then wait 1 minute over TCP, or 2 minutes over TLS.</li>
 <li>Log in over SSH with break-glass, type <code>configure terminal</code>, and paste the whole file again. For the TLS file, start at <code>aaa new-model</code>.</li>
 <li>Put the router back in the inventory, and lower the limit again. Then go on with step 4 of the paste.</li>
 </ol>

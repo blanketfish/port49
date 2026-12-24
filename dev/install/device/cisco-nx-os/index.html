@@ -6407,7 +6407,7 @@ copy running-config startup-config
 <p><strong>No.</strong> Take the switch out of port49's hands, and use break-glass:</p>
 <ol>
 <li>Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the switch back. port49 users can't log in until you put it back.</li>
-<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise <code>inventory.max_removed_percent</code> for this change</a>.</li>
+<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. With an inventory file, one removal always passes. With NetBox or Nautobot in a fleet of fewer than ten devices, the sync's 10% limit refuses it, so <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limits for this change</a>.</li>
 <li>Log in over SSH with break-glass, type <code>configure terminal</code>, paste the whole file again, and save. The lab did this over SSH only.</li>
 <li>Put the switch back in the inventory, and lower the limit again.</li>
 </ol>

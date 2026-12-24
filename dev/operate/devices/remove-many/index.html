@@ -6173,11 +6173,14 @@ force out of service. A device counts when it is removed, newly refused admissio
 <li>The default is <strong>10</strong>, on the service (<a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, or a source's own <code>safety:</code>) and in port49d
   (<a href="../../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a>).</li>
 <li><code>0</code> refuses every removal. <code>100</code> turns the limit off.</li>
+<li>One device in a reload of an inventory file always passes while another stays, so a fleet of fewer than ten devices can still
+  remove one. From two devices on, the percentage decides. The sync and the reload of the service's document have no such
+  exception: they run unattended, and one device per sync would empty a fleet step by step.</li>
 <li>A device that gets another shared key, transport or address doesn't count here. Those are
   <a href="../held-changes/">held</a>.</li>
 <li>A refused change keeps the last good snapshot serving. It raises <code>port49_inventory_sync_refused</code> on the service, or
   <code>port49_inventory_file_refused</code> or <code>port49_inventory_bundle_refused</code> in port49d. An empty inventory, and one the policy
-  admits no device of, are refused whatever the limit says.</li>
+  admits no device of, are refused whatever the limit says. To take the last device off port49, stop port49d: the device then uses its local account.</li>
 </ul>
 <h2 id="a-deliberate-large-removal">Remove many devices on purpose<a class="headerlink" href="#a-deliberate-large-removal" title="Permanent link">&para;</a></h2>
 <p>Decommissioning more than a tenth of the fleet is a planned change. Do it in daytime, with the source's owner reachable.

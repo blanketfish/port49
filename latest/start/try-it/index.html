@@ -6146,7 +6146,7 @@ start at <a href="../../install/">Install</a>.</p>
 <p>The trial runs the whole stack on one host with a PKI that protects nothing real.</p>
 <h2 id="1-start-it">1. Start it<a class="headerlink" href="#1-start-it" title="Permanent link">&para;</a></h2>
 <p>On the port49d server (the Docker host), from the repository root:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>go<span class="w"> </span>run<span class="w"> </span>./tests/compose/cmd/compose-pki<span class="w">        </span><span class="c1"># writes deploy/compose/local/ (valid 24h, git-ignored)</span>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>go<span class="w"> </span>run<span class="w"> </span>./tests/compose/cmd/compose-pki<span class="w">        </span><span class="c1"># writes deploy/compose/local/ (valid 24h unless you add -valid 72h, up to 720h; git-ignored)</span>
 docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>deploy/compose/compose.yaml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
 </code></pre></div>
 <p>Bring the whole stack up the first time, or run <code>docker compose build</code> first: only <code>setup</code> and

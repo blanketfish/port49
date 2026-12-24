@@ -6363,7 +6363,7 @@ name devices that nobody can log in to any more.</p>
    <a href="../protect/">one key per device</a>.</li>
 <li>If your policy names the old switch, change it there too, in the same merge. A rule for <code>leaf-07</code> doesn't cover
    <code>leaf-07b</code>: after the swap, nobody with that grant can log in, or a deny stops applying.</li>
-<li>A removal is refused if it is more than a tenth of the fleet, which with nine devices or fewer is every removal. In that case
+<li>A removal is refused if it is more than a tenth of the fleet. An inventory file lets one removal pass while another device stays. With NetBox or Nautobot and nine devices or fewer, every removal is refused. In that case
    <a href="../remove-many/#a-deliberate-large-removal">raise the limit on purpose</a> before you edit.</li>
 <li>In one edit, add the new device and remove or rename the old one.<ul>
 <li><strong>NetBox or Nautobot:</strong> make the edit, then run the sync (<a href="#how-you-see-that-a-change-went-through">how</a>).</li>
@@ -6386,8 +6386,8 @@ name devices that nobody can log in to any more.</p>
 </ol>
 <h2 id="remove-a-device">Remove a device<a class="headerlink" href="#remove-a-device" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Check the size of the removal first. port49 refuses a removal of more than a tenth of the fleet. With nine or fewer
-   devices, that is any removal. Then <a href="../remove-many/#a-deliberate-large-removal">raise the limit on purpose</a>
+<li>Check the size of the removal first. port49 refuses a removal of more than a tenth of the fleet. With NetBox or Nautobot and nine or fewer
+   devices, that is any removal (an inventory file lets one through). Then <a href="../remove-many/#a-deliberate-large-removal">raise the limit on purpose</a>
    before you edit, or the sync stops with your edit in NetBox.</li>
 <li>Take the device out of the list. In NetBox or Nautobot, remove the device or the tag that selects it. In a file, delete
    its entry.</li>
