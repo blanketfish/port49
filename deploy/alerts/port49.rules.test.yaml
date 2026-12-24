@@ -2122,6 +2122,79 @@ tests:
       - eval_time: 5m
         alertname: port49_sign_ins_enrollment_store_lost
         exp_alerts: []
+  # port49_backup_job_failed
+  - interval: 1m
+    input_series:
+      - {series: "kube_job_status_start_time{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1000+0x30"}
+      - {series: "kube_job_owner{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\",owner_kind=\"CronJob\",owner_name=\"port49-etcd-snapshot\"}", values: "1+0x30"}
+      - {series: "kube_job_status_failed{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_job_failed
+        exp_alerts:
+          - exp_labels: {namespace: "n", owner_name: "port49-etcd-snapshot", severity: "ticket"}
+            exp_annotations:
+              summary: "The newest run of a port49 backup CronJob failed, and no run has succeeded since: the etcd snapshot or the enrollments export (the owner_name label says which). Until a run succeeds, the newest backup is older than it should be, and a restore loses what changed since. Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file less than a day old makes the first step fail on purpose, and a run removes it once it is a day old. This alert needs kube-state-metrics: without it, it never fires. It matches CronJob names ending in `etcd-snapshot` or `enrollments-export`: if you named yours otherwise, change the expression."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_backup_job_failed"
+  - interval: 1m
+    input_series:
+      - {series: "kube_job_status_start_time{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1000+0x30"}
+      - {series: "kube_job_owner{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\",owner_kind=\"CronJob\",owner_name=\"port49-etcd-snapshot\"}", values: "1+0x30"}
+      - {series: "kube_job_status_failed{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1+0x30"}
+      - {series: "kube_cronjob_status_last_successful_time{namespace=\"n\",cronjob=\"port49-etcd-snapshot\"}", values: "5000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_job_failed
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "kube_job_status_start_time{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1000+0x30"}
+      - {series: "kube_job_owner{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\",owner_kind=\"CronJob\",owner_name=\"port49-etcd-snapshot\"}", values: "1+0x30"}
+      - {series: "kube_job_status_failed{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "0+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_job_failed
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "kube_job_status_start_time{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1000+0x30"}
+      - {series: "kube_job_owner{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\",owner_kind=\"CronJob\",owner_name=\"port49-etcd-snapshot\"}", values: "1+0x30"}
+      - {series: "kube_job_status_failed{namespace=\"n\",job_name=\"port49-etcd-snapshot-1\"}", values: "1+0x30"}
+      - {series: "kube_cronjob_status_last_successful_time{namespace=\"n\",cronjob=\"port49-etcd-snapshot\"}", values: "500+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_job_failed
+        exp_alerts:
+          - exp_labels: {namespace: "n", owner_name: "port49-etcd-snapshot", severity: "ticket"}
+            exp_annotations:
+              summary: "The newest run of a port49 backup CronJob failed, and no run has succeeded since: the etcd snapshot or the enrollments export (the owner_name label says which). Until a run succeeds, the newest backup is older than it should be, and a restore loses what changed since. Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file less than a day old makes the first step fail on purpose, and a run removes it once it is a day old. This alert needs kube-state-metrics: without it, it never fires. It matches CronJob names ending in `etcd-snapshot` or `enrollments-export`: if you named yours otherwise, change the expression."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_backup_job_failed"
+  # port49_backup_unit_failed
+  - interval: 1m
+    input_series:
+      - {series: "node_systemd_unit_state{instance=\"h\",name=\"port49-etcd-snapshot.service\",state=\"failed\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_unit_failed
+        exp_alerts:
+          - exp_labels: {instance: "h", name: "port49-etcd-snapshot.service", state: "failed", severity: "ticket"}
+            exp_annotations:
+              summary: "A port49 backup unit failed: the etcd snapshot or the enrollments export (the name label says which). It stays failed until a run succeeds, so the newest backup is older than it should be, and a restore loses what changed since. On that host, run `journalctl -u <unit>` to see why. This alert needs node_exporter started with `--collector.systemd`: without it, it never fires. It watches units named port49-etcd-snapshot.service and port49-enrollments-export.service, and does not notice a timer that is disabled or a host that is switched off (`systemctl list-timers` shows both)."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_backup_unit_failed"
+  - interval: 1m
+    input_series:
+      - {series: "node_systemd_unit_state{instance=\"h\",name=\"port49-etcd-snapshot.service\",state=\"failed\"}", values: "0+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_unit_failed
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "node_systemd_unit_state{instance=\"h\",name=\"sshd.service\",state=\"failed\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_backup_unit_failed
+        exp_alerts: []
   # etcd_no_leader
   - interval: 1m
     input_series:

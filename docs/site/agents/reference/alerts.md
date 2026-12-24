@@ -1613,6 +1613,42 @@ If nobody meant the change, correct the device in the source of truth, and the n
 increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
+### port49_backup_job_failed {#port49_backup_job_failed}
+
+**Severity:** ticket. **For:** none. **Family:** [Backups](#backups).
+
+The newest run of a port49 backup CronJob failed, and no run has succeeded since: the etcd snapshot or the enrollments export (the owner_name label says which). Until a run succeeds, the newest backup is older than it should be, and a restore loses what changed since. Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`).
+
+A leftover `.new` file less than a day old makes the first step fail on purpose, and a run removes it once it is a day old. This alert needs kube-state-metrics: without it, it never fires. It matches CronJob names ending in `etcd-snapshot` or `enrollments-export`: if you named yours otherwise, change the expression.
+
+**Do:** Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file under a day old stops the run on purpose and is removed once it is a day old. Needs kube-state-metrics, and CronJob names ending in `etcd-snapshot` or `enrollments-export`: otherwise it never fires.
+
+**Why this threshold:** A failed Job stays in the cluster until the next failure replaces it, so the rule compares it with the CronJob's last success and clears itself at the next good run. It does not see a CronJob that is suspended or that never creates a Job.
+
+Match your own CronJob names in the expression, if you named them otherwise.
+
+```promql title="expr in port49.rules.yaml"
+max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)) unless on (namespace, owner_name) (label_replace(kube_cronjob_status_last_successful_time, "owner_name", "$1", "cronjob", "(.*)") >= on (namespace, owner_name) max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)))
+```
+
+### port49_backup_unit_failed {#port49_backup_unit_failed}
+
+**Severity:** ticket. **For:** none. **Family:** [Backups](#backups).
+
+A port49 backup unit failed: the etcd snapshot or the enrollments export (the name label says which). It stays failed until a run succeeds, so the newest backup is older than it should be, and a restore loses what changed since. On that host, run `journalctl -u <unit>` to see why.
+
+This alert needs node_exporter started with `--collector.systemd`: without it, it never fires. It watches units named port49-etcd-snapshot.service and port49-enrollments-export.service, and does not notice a timer that is disabled or a host that is switched off (`systemctl list-timers` shows both).
+
+**Do:** On that host, run `journalctl -u <unit>`. Needs node_exporter with `--collector.systemd`, and units named `port49-etcd-snapshot.service` or `port49-enrollments-export.service`: otherwise it never fires. It does not notice a timer that is disabled or a host that is off.
+
+**Why this threshold:** A unit stays failed until a later run succeeds, so the alert follows the next good backup by itself. It does not see a timer that is disabled or a host that is off. An `OnFailure=` unit would also miss both, and needs a mail or webhook path that port49 can't provide for you.
+
+Match the unit names in the expression, if you renamed them.
+
+```promql title="expr in port49.rules.yaml"
+node_systemd_unit_state{name=~"port49-(etcd-snapshot|enrollments-export)\\.service", state="failed"} == 1
+```
+
 ### etcd_no_leader {#etcd_no_leader}
 
 **Severity:** page. **For:** 1m. **Family:** [etcd](#etcd).

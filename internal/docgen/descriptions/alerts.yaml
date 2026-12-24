@@ -381,6 +381,14 @@ port49_inventory_served_device_lost:
   family: inventory
   short: "A device that worked before lost its address or was left out. Logins on it fail."
   do: "The inventory service's log names it (`no longer serves it`). If nobody meant it, correct the device in the source of truth. The next sync brings it back."
+port49_backup_job_failed:
+  family: backups
+  short: "The newest run of the etcd snapshot or the enrollments export failed, and none has succeeded since. Until one does, your newest backup is older than it should be."
+  do: "Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file under a day old stops the run on purpose and is removed once it is a day old. Needs kube-state-metrics, and CronJob names ending in `etcd-snapshot` or `enrollments-export`: otherwise it never fires."
+port49_backup_unit_failed:
+  family: backups
+  short: "The etcd snapshot or the enrollments export failed on a host, and no run has succeeded since. Until one does, your newest backup is older than it should be."
+  do: "On that host, run `journalctl -u <unit>`. Needs node_exporter with `--collector.systemd`, and units named `port49-etcd-snapshot.service` or `port49-enrollments-export.service`: otherwise it never fires. It does not notice a timer that is disabled or a host that is off."
 etcd_no_leader:
   family: etcd
   short: "An etcd member has lost contact with the others. If most members still work, port49 goes on. If not, that store has stopped, and devices may use their local accounts."

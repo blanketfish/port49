@@ -1005,6 +1005,28 @@ port49_inventory_devices_hidden > 0
 increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
 ```
 
+## Backups {#backups}
+
+### port49_backup_job_failed {#port49_backup_job_failed}
+
+**ticket**, at once. The newest run of the etcd snapshot or the enrollments export failed, and none has succeeded since. Until one does, your newest backup is older than it should be.
+
+**Do:** Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file under a day old stops the run on purpose and is removed once it is a day old. Needs kube-state-metrics, and CronJob names ending in `etcd-snapshot` or `enrollments-export`: otherwise it never fires.
+
+```promql title="expr in port49.rules.yaml"
+max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)) unless on (namespace, owner_name) (label_replace(kube_cronjob_status_last_successful_time, "owner_name", "$1", "cronjob", "(.*)") >= on (namespace, owner_name) max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)))
+```
+
+### port49_backup_unit_failed {#port49_backup_unit_failed}
+
+**ticket**, at once. The etcd snapshot or the enrollments export failed on a host, and no run has succeeded since. Until one does, your newest backup is older than it should be.
+
+**Do:** On that host, run `journalctl -u <unit>`. Needs node_exporter with `--collector.systemd`, and units named `port49-etcd-snapshot.service` or `port49-enrollments-export.service`: otherwise it never fires. It does not notice a timer that is disabled or a host that is off.
+
+```promql title="expr in port49.rules.yaml"
+node_systemd_unit_state{name=~"port49-(etcd-snapshot|enrollments-export)\\.service", state="failed"} == 1
+```
+
 ## etcd {#etcd}
 
 ### etcd_no_leader {#etcd_no_leader}

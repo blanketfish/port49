@@ -599,6 +599,20 @@ groups:
         annotations:
           summary: "A device that port49 served has lost its address in the source of truth, or the inventory service had to leave it out, for example because it has no platform. Logins through port49 fail on that device. The inventory service's log names it and gives the reason. If nobody meant the change, correct the device in the source of truth, and the next sync brings it back."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_served_device_lost"
+  - name: port49_backups
+    rules:
+      - alert: port49_backup_job_failed
+        expr: "max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind=\"CronJob\", owner_name=~\".*(etcd-snapshot|enrollments-export)\"}) and on (namespace, job_name) (kube_job_status_failed > 0)) unless on (namespace, owner_name) (label_replace(kube_cronjob_status_last_successful_time, \"owner_name\", \"$1\", \"cronjob\", \"(.*)\") >= on (namespace, owner_name) max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind=\"CronJob\", owner_name=~\".*(etcd-snapshot|enrollments-export)\"}) and on (namespace, job_name) (kube_job_status_failed > 0)))"
+        labels: {severity: ticket}
+        annotations:
+          summary: "The newest run of a port49 backup CronJob failed, and no run has succeeded since: the etcd snapshot or the enrollments export (the owner_name label says which). Until a run succeeds, the newest backup is older than it should be, and a restore loses what changed since. Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file less than a day old makes the first step fail on purpose, and a run removes it once it is a day old. This alert needs kube-state-metrics: without it, it never fires. It matches CronJob names ending in `etcd-snapshot` or `enrollments-export`: if you named yours otherwise, change the expression."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_backup_job_failed"
+      - alert: port49_backup_unit_failed
+        expr: "node_systemd_unit_state{name=~\"port49-(etcd-snapshot|enrollments-export)\\\\.service\", state=\"failed\"} == 1"
+        labels: {severity: ticket}
+        annotations:
+          summary: "A port49 backup unit failed: the etcd snapshot or the enrollments export (the name label says which). It stays failed until a run succeeds, so the newest backup is older than it should be, and a restore loses what changed since. On that host, run `journalctl -u <unit>` to see why. This alert needs node_exporter started with `--collector.systemd`: without it, it never fires. It watches units named port49-etcd-snapshot.service and port49-enrollments-export.service, and does not notice a timer that is disabled or a host that is switched off (`systemctl list-timers` shows both)."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_backup_unit_failed"
   - name: etcd
     rules:
       - alert: etcd_no_leader
