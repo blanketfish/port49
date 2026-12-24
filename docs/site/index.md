@@ -22,6 +22,8 @@ password, with no changes to the devices.
 
 ## Where to start
 
+New here? [Is port49 right for you?](start/is-it-for-you.md) says what it takes to run and what isn't tested yet.
+
 - **Something is broken:** [Fix a problem](fix/index.md) finds the page for what you see.
 - **See what it does:** [Concepts](start/how-a-login-works.md) follows one engineer's login, start to finish.
 - **Sign in and reach a device:** [Use port49](use/index.md) covers [signing in](use/login.md) and

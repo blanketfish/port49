@@ -93,6 +93,7 @@ validation:
 nav:
   - Home: index.md
   - Start here:
+      - Is port49 right for you?: start/is-it-for-you.md
       - How a login works: start/how-a-login-works.md
       - Try it on one machine: start/try-it.md
       - Words we use: start/words-we-use.md
