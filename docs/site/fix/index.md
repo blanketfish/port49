@@ -17,8 +17,8 @@ the two checks below.
 | A login was refused `store_unavailable` | [A login was refused store_unavailable](etcd.md#a-login-was-refused-with-store_unavailable) |
 | [`port49 revoke`](../reference/commands/port49.md#port49-revoke), `port49 directory` or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
 | port49-inventory's key or certificate is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
-| A sync from NetBox or Nautobot fails, or says devices are held | [When a sync fails](sync-fails.md#when-a-sync-fails) |
-| An alert fired | [An alert fired](../reference/alerts.md) |
+| A sync from NetBox or Nautobot fails, or says devices are held | [A sync fails](sync-fails.md#when-a-sync-fails) |
+| An alert fired | [Alerts](../reference/alerts.md) |
 | A line in port49's log you do not recognise | [Log lines](../reference/log-lines.md) |
 | A process will not start | [systemd](wont-start-systemd.md), [containers](wont-start-containers.md) or [Helm](wont-start-helm.md) |
 | What each device does when a part of port49 is down | [Failure matrix](../agents/failure-matrix.md) |

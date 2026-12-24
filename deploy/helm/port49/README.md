@@ -198,7 +198,7 @@ Helm values and two files.
 1. Write `policy.yaml`. Without a policy `port49d` refuses to start. The example policy is a starting point. You write your own in a later Install step.
 2. Write `inventory.yaml` with one line, `devices: []`, an empty list. Don't list a device yet. A device goes in at the step of its own
    [device page](https://blanketfish.github.io/port49/latest/install/device/), so that `port49d` doesn't answer it while you paste its configuration
-   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list. `check-config` and the start print a warning that it lists no devices, and port49d's log says `0 devices admitted`. That is right until the first device page. If your devices are in NetBox or Nautobot, leave the list empty too: [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
+   ([why](https://blanketfish.github.io/port49/latest/install/devices/#set-up-later)). Both programs start with the empty list. `check-config` and the start print a warning that it lists no devices, and port49d's log says `0 devices admitted`. That is right until the first device page. If your devices are in NetBox or Nautobot, leave the list empty too: [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) says when to switch.
 3. Name your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
    [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know). Put this in a values file and add it to the install with `-f`. Set [`decision_log.local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames):
 
@@ -453,7 +453,7 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install
   listen on every pod address: admit only your Prometheus and the kubelet with a NetworkPolicy. The chart
   renders none.
 - **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
-  in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [First sync](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/)
+  in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/)
   has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
   [held changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/).
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
@@ -466,7 +466,7 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install
 
 Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
-Rotating the `encryption:` key: [Which key do I rotate?](https://blanketfish.github.io/port49/latest/operate/keys/).
+Rotating the `encryption:` key: [What you have and when it expires](https://blanketfish.github.io/port49/latest/operate/keys/).
 
 Mounts, the secret-file rule and the secret agents that were measured: [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 
@@ -500,7 +500,7 @@ comm -23 \
 
 [L89](https://blanketfish.github.io/port49/latest/agents/lab-register/#l89) runs these two commands verbatim, from this file, in CI after its backup (lab-kind run 41870212174): each printed nothing on a good backup, and with a claim no pod mounts the second printed exactly that claim.
 
-Break-glass revoke with no broker reachable: [Revoke access and give it back](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
+Break-glass revoke with no broker reachable: [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
 <!-- --8<-- [start:upgrade] -->
 This page upgrades a Helm install of port49. At the end every pod runs the new version. A device that lists a second `port49d` uses it while the first restarts.

@@ -3,7 +3,7 @@
 #
 #   COMPOSE_FILE=compose.yaml:compose.inventory.yaml
 #
-# The page "First sync" of the docs has the steps. Without the line, the stack is as before.
+# The page "From NetBox or Nautobot" of the docs has the steps. Without the line, the stack is as before.
 
 services:
   # setup makes the service's volume, and writes inventory.service in place of inventory_file into

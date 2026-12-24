@@ -57,7 +57,7 @@ Find your install method, then the line the command printed. The table has the c
       [The attestation roots](../install/admin-access.md).
 
 If every broker is down, no broker can take the call. Use the break-glass revoke in
-[Revoke access and give it back](../operate/people/revoke.md#break-glass).
+[Someone left or lost a laptop](../operate/people/revoke.md#break-glass).
 
 **Don't:** retry a refused touch in a loop.
 [port49_admin_touch_refused](../reference/alerts.md#port49_admin_touch_refused) pages on a run of them.

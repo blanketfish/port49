@@ -179,7 +179,7 @@ admitted with its revocation status unchecked.
 A certificate a CRL or OCSP lists as revoked, or one under a revoked issuing CA, is refused with `credential_revoked` at
 login and at every mint. If it holds a connection, a device session or an unspent token, port49d also marks it as
 [`port49 revoke --cert`](../../reference/commands/port49.md#port49-revoke) would, with origin `crl <name>` or `ocsp <responder>`. A revoked issuing CA is refused and not
-marked. [Revoke access and give it back](../../operate/people/revoke.md#lifting) says why lifting such a mark does not help.
+marked. [Someone left or lost a laptop](../../operate/people/revoke.md#lifting) says why lifting such a mark does not help.
 
 Freshness follows the broker's clock, so an NTP step forward can make a fresh list stale. Keep time synchronized on every
 broker host.

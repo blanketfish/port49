@@ -33,7 +33,7 @@ Follow the install steps in this order. Each row says what the agent does and wh
 | 3. Choose how people sign in | [OIDC](../install/sign-in/oidc.md), [certificates](../install/sign-in/client-certificate.md), [directory password](../install/sign-in/directory-password.md), [the directory](../install/sign-in/groups.md) | Drafts the broker settings | Which sign-in to use, and the identity provider's credentials |
 | 4. Tell port49 about your devices | [From NetBox or Nautobot](../install/devices/netbox-nautobot.md) or [devices in a file](../install/devices/file.md) | Writes the inventory file, or drafts the sync settings | Access to NetBox or Nautobot, and its token |
 | 5. Write your first policy | [Write your first policy](../install/first-policy.md) | Writes the agent's read-only policy, as in the [worked example](../use/ai-agents.md#the-worked-example-one-read-only-agent) | Merging it |
-| 6. Set up a device | [Devices](../install/device/index.md) | Drafts the lines, with `<KEY>` as the key | Applying anything to a device |
+| 6. Set up a device | [Before you change a device](../install/device/index.md) | Drafts the lines, with `<KEY>` as the key | Applying anything to a device |
 | 7. Set up admin access | [Set up admin access](../install/admin-access.md) | Reads it | Security keys and who becomes an admin |
 | 8. Turn on backups and monitoring | [Turn on backups](../install/backups.md) and [Turn on monitoring](../install/monitoring.md) | Drafts the settings | Where backups go and who gets alerts |
 

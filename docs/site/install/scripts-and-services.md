@@ -16,7 +16,7 @@ is granted, logged and [revoked](../reference/words-we-use.md) apart from any pe
 
 Neither is required. The concepts are on [Identities](../start/background/identities.md) and
 [Trust domains](../start/background/identities.md#trust-domains). How a workload becomes a subject, and why it gets its own device login,
-is on [Roles and grants](../operate/policy/roles-scopes-grants.md#machine_group). The workloads' trust anchor and the people's trust anchor
+is on [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#machine_group). The workloads' trust anchor and the people's trust anchor
 must be in unrelated hierarchies, so that nothing a workload CA signs can be read as a person.
 
 A static host with no workload certificate yet gets one from step-ca or SPIRE, with its SPIFFE ID as a URI SAN. It then
@@ -69,7 +69,7 @@ The keys that matter:
 
 [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) reports `group_subject` for the first and `workload_no_username` for a subject with no
 `username`, which then mints only under `broker.identity.machines[].directory`
-([Roles and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
+([Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
 
 ### Opting in
 

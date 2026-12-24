@@ -10,7 +10,7 @@ attributes your policy can match, such as `site`. This page helps you choose whe
 
 A device that isn't in the list gets no answer at all (`device_unknown`), so the inventory controls access, as the policy
 does. [How port49 uses the inventory](../../start/background/identities.md#how-port49-uses-the-inventory) explains why. The policy is a separate file
-([Policy](../../operate/policy/roles-scopes-grants.md)).
+([Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md)).
 
 port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
 
@@ -18,7 +18,7 @@ port49 supports NetBox 4.x and Nautobot 2.x and 3.x.
 
 | Your situation | Use | Start here |
 |---|---|---|
-| NetBox or Nautobot holds your devices | The inventory service, which reads them | [First sync](netbox-nautobot.md) |
+| NetBox or Nautobot holds your devices | The inventory service, which reads them | [From NetBox or Nautobot](netbox-nautobot.md) |
 | A lab, a small fleet, or CI | One YAML file | [Devices from a file](file.md) |
 
 Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inventory.service` with no `inventory_file`. Naming both is refused at start. The
@@ -28,7 +28,7 @@ Both need a policy. port49d takes exactly one of them: `inventory_file`, or `inv
 
 | I want to | Page |
 |---|---|
-| Read my devices from NetBox or Nautobot | [First sync](netbox-nautobot.md) |
+| Read my devices from NetBox or Nautobot | [From NetBox or Nautobot](netbox-nautobot.md) |
 | Choose which NetBox devices the sync reads | [Choose what is read](what-the-sync-reads.md#choose-what-is-read) |
 | Know which settings need a custom field | [What the sync reads](what-the-sync-reads.md) |
 | Use the site above a room, or a NetBox region | [Site, region and room](what-the-sync-reads.md#site-region-and-room) |
@@ -50,7 +50,7 @@ configuration, and port49d then refuses break-glass in the middle of the paste. 
 - **NetBox or Nautobot:** make a tag, and name it in
   [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags) ([how](what-the-sync-reads.md#filter-devices)). Give the tag to a device at its page's
   [adding step](../device/index.md#add-to-the-inventory). A device without the tag stays out. On a new install, port49d and the broker keep reading
-  `inventory_file` until your first device has its tag ([First sync](netbox-nautobot.md#point-at-service)).
+  `inventory_file` until your first device has its tag ([From NetBox or Nautobot](netbox-nautobot.md#point-at-service)).
 
 ## Who may write the inventory
 

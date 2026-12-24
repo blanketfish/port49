@@ -71,9 +71,9 @@ Four more blocks do other jobs:
 
 - [`keys:`](../../reference/config/policy.md#keys-name-current-version) and
   [`key_groups:`](../../reference/config/policy.md#key_groups-key_ref) say which shared secret admits which device
-  ([Which key do I rotate?](../keys/index.md) covers them).
+  ([What you have and when it expires](../keys/index.md) covers them).
 - [`tests:`](../../reference/config/policy.md#tests-subject) says what the policy should decide, so a later edit can't change it
-  unnoticed ([Test the policy](test-and-review.md)).
+  unnoticed ([Test and review a change](test-and-review.md)).
 - [`platform_set:`](../../reference/config/policy.md#platform_set) pins the version of the platform knowledge
   ([Move to a newer platform set](platform-sets.md)).
 
@@ -97,7 +97,7 @@ A rule matches the whole command. `show bgp summary` does not match `show bgp su
 ## Writing tests
 
 The `tests:` block states what the policy should decide. [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) reads passing tests as evidence that a
-widening is intended. [Test the policy](test-and-review.md) has the keys and a worked example.
+widening is intended. [Test and review a change](test-and-review.md) has the keys and a worked example.
 
 ## Checking a change
 
@@ -268,7 +268,7 @@ it applies to and grant it.
 - A **subject** is who.
 - A **grant** gives a subject some roles in a scope.
 
-Every key is in the [policy reference](../../reference/config/policy.md). [Policy](roles-scopes-grants.md) shows how the pieces fit.
+Every key is in the [policy reference](../../reference/config/policy.md). [Roles, scopes and grants](roles-scopes-grants.md) shows how the pieces fit.
 
 ### Roles
 

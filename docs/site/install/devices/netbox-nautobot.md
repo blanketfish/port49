@@ -15,7 +15,8 @@ The steps are the same for NetBox 4.x and for Nautobot 2.x and 3.x. Where they d
 !!! note "On a new install, nothing is published until a device has its tag"
     The service publishes a list only when at least one device is in it. On a new install no device has the tag yet: each
     device gets it at the step of its [device page](../device/index.md#add-to-the-inventory) that adds it. So steps 1 to 4 end with a read that
-    works and no list. Step 6 comes after your first device page. If port49 serves devices already, do all the steps at once.
+    works and no list. Step 5 comes after your first device page. If port49 serves devices already, do
+    [Move from an inventory file](../../operate/devices/start-a-sync.md#moving-from-a-file) between steps 4 and 5.
 
 If port49-inventory or your source is down, logins go on with the last devices.
 
@@ -52,11 +53,11 @@ Each step says where it runs. In short:
 
 | Install | Where |
 |---|---|
-| systemd | Steps 2 to 4 on the host that runs port49-inventory. Step 5 on one port49d host. Step 6 on each host of port49d and the broker. |
+| systemd | Steps 2 to 4 on the host that runs port49-inventory. Step 5 on each host of port49d and the broker. |
 | Containers | Everything on the Docker host of port49, in `deploy/compose/`. |
 | Helm | Everything on your own computer, with `kubectl` and `helm` for the cluster, in a copy of the port49 repository. `~` there means your home directory on that computer. |
 
-Step 1 is in the web pages of NetBox or Nautobot. Step 7 is on any computer with the `port49` client.
+Step 1 is in the web pages of NetBox or Nautobot. Step 6 is on any computer with the `port49` client.
 
 ## 1. Make a token
 
@@ -293,7 +294,7 @@ strips, are only left out.
     ```
 
     You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
-    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
+    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 5 waits for your first device.
 
     **If port49 serves devices already,** wait for the first sync ([`healthcheck`](../../reference/commands/port49-inventory.md#port49-inventory-healthcheck)). That takes under a minute, and
     longer for thousands of devices:
@@ -339,7 +340,7 @@ strips, are only left out.
     ```
 
     You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
-    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
+    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 5 waits for your first device.
 
     **If port49 serves devices already,** wait for the first sync. That takes under a minute, and longer for thousands of devices:
 
@@ -382,7 +383,7 @@ strips, are only left out.
     ```
 
     You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
-    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
+    token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 5 waits for your first device.
 
     **If port49 serves devices already,** wait for the first sync:
 

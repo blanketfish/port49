@@ -27,7 +27,7 @@ port49d and the broker save the last inventory they applied in
 [`state_dir`](../../reference/config/port49d.md#inventory-service-state_dir), so a restart needs no service. A file `sequence_went_back` there means that the service
 [was restored or lost its state](held-changes.md#changed-keys). port49d removes it.
 
-[First sync](../../install/devices/netbox-nautobot.md) has the setup steps: the token, the certificate, the signing key and the configs.
+[From NetBox or Nautobot](../../install/devices/netbox-nautobot.md) has the setup steps: the token, the certificate, the signing key and the configs.
 
 ## When does it sync?
 
@@ -168,14 +168,14 @@ Skip this on a new install.
 
 3. Keep your inventory file for the [way back](#going-back).
 
-You don't have to move all hosts at once. After step 6, port49d and the broker go on with the old devices until they have compared them with the new ones. If
+You don't have to move all hosts at once. After [step 5 of From NetBox or Nautobot](../../install/devices/netbox-nautobot.md#point-at-service), port49d and the broker go on with the old devices until they have compared them with the new ones. If
 too many devices would go or change, they keep the old ones, the alert
 [port49_inventory_bundle_refused](../../reference/alerts.md#port49_inventory_bundle_refused) fires, and the log names the devices and says what
 to do.
 
 ## Going back to a file {#going-back}
 
-If devices changed in NetBox since the move, save them first with `port49 inventory export` as in [step 5](#moving-from-a-file). Otherwise take your
+If devices changed in NetBox since the move, save them first with `port49 inventory export` as in [Move from an inventory file](#moving-from-a-file). Otherwise take your
 old file.
 
 === "systemd"
@@ -192,7 +192,7 @@ old file.
 
 === "Containers"
 
-    1. Put the file in place as `config/inventory.yaml`. An export from step 5 is in `local/netbox.yaml`.
+    1. Put the file in place as `config/inventory.yaml`. An export is in `local/netbox.yaml`.
     2. Take the `COMPOSE_FILE` line out of `.env`.
     3. Run `docker compose up -d --remove-orphans`. It starts port49d and the broker with the file, and removes the service's container. Its
        volumes stay.
@@ -204,5 +204,5 @@ old file.
       --set-file inventory=inventory.yaml --set-json 'inventoryService.sync=[]'
     ```
 
-    `inventory.yaml` is your old file, or an export from step 5. port49d and the brokers restart with it, one pod after the other, and the service's pod goes.
+    `inventory.yaml` is your old file, or an export. port49d and the brokers restart with it, one pod after the other, and the service's pod goes.
     Its Secrets and its volume claim `data-port49-inventory-0` stay.

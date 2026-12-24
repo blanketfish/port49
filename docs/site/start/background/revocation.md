@@ -109,7 +109,7 @@ A workload certificate renews under the same SPIFFE ID, so a mark on one certifi
 renewal. Revoke the workload's principal ([`port49 revoke --principal spiffe://…`](../../reference/commands/port49.md#port49-revoke)). Also revoke the
 certificate at its CA, so it can't renew.
 
-Who may revoke is policy. See [Policy](../../operate/policy/roles-scopes-grants.md).
+Who may revoke is policy. See [Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md).
 
 ??? info "How we tested this"
     The Junos behavior was measured on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 with an interval of

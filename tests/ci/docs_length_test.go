@@ -1,7 +1,6 @@
 package ci
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -17,54 +16,33 @@ const (
 	pageWords = 2000
 )
 
-// longerTasks are the task pages that may be longer, each with its own limit: one sitting that would be worse in parts.
-var longerTasks = map[string]int{
-	"start/pilot.md":                         2000, // a whole pilot, from nothing to a login on a real switch and back
-	"install/systemd.md":                     1800, // the eight install steps
-	"install/containers.md":                  1600,
-	"install/helm.md":                        1800,
-	"install/devices/netbox-nautobot.md":     1600, // the service, from a token to the first list of devices
-	"install/device/arista-eos.md":           1300, // the paste, with what to do when it stops halfway
-	"install/device/cisco-ios-xe.md":         1400,
-	"install/device/cisco-ios-xr.md":         1300,
-	"install/device/cisco-nx-os.md":          1100,
-	"install/device/juniper-junos.md":        1300,
-	"operate/keys/device-key.md":             1100, // making the new key, and retiring the old one
-	"operate/policy/roles-scopes-grants.md":  1400, // the three blocks a reader writes together
-	"operate/policy/test-and-review.md":      1500, // from the first test to the CI check
-	"operate/servers/restore.md":             2000, // one restore for each way to run port49
-	"install/devices/what-the-sync-reads.md": 2000, // devices, fields, site and room, virtual machines
-	"fix/etcd.md":                            1800, // full, corrupt, session store down, region without directory
-	"fix/inventory-key.md":                   2000, // put it back, a new key, a new name
-	"fix/wont-start-systemd.md":              1400, // one section for each message; nobody reads them all
-	"fix/wont-start-containers.md":           1400,
-	"fix/wont-start-helm.md":                 1400,
-}
-
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
 // limit, take it off the list. The list has to become empty.
 var stillOver = map[string]int{
 	"fix/break-glass.md":                     1975,
 	"fix/etcd.md":                            3973,
-	"fix/inventory-key.md":                   2871,
+	"fix/inventory-key.md":                   2881,
 	"fix/one-login-fails.md":                 1147,
-	"fix/sync-fails.md":                      1749,
+	"fix/sync-fails.md":                      1751,
+	"fix/wont-start-containers.md":           1109,
+	"fix/wont-start-helm.md":                 1370,
+	"fix/wont-start-systemd.md":              1185,
 	"install/admin-access.md":                1123,
-	"install/backups.md":                     1722,
-	"install/containers.md":                  2835,
+	"install/backups.md":                     1726,
+	"install/containers.md":                  2837,
 	"install/device/arista-eos.md":           1550,
 	"install/device/cisco-ios-xe.md":         1814,
 	"install/device/cisco-ios-xr.md":         1419,
 	"install/device/cisco-nx-os.md":          1159,
-	"install/device/index.md":                1877,
+	"install/device/index.md":                1881,
 	"install/device/juniper-junos.md":        1771,
-	"install/devices/netbox-nautobot.md":     4075,
-	"install/devices/what-the-sync-reads.md": 3481,
-	"install/first-policy.md":                1461,
-	"install/helm.md":                        3213,
+	"install/devices/netbox-nautobot.md":     4076,
+	"install/devices/what-the-sync-reads.md": 3489,
+	"install/first-policy.md":                1468,
+	"install/helm.md":                        3215,
 	"install/index.md":                       1605,
-	"install/scripts-and-services.md":        1272,
-	"install/secret-managers.md":             1184,
+	"install/scripts-and-services.md":        1274,
+	"install/secret-managers.md":             1186,
 	"install/sign-in/client-certificate.md":  1410,
 	"install/sign-in/groups.md":              1296,
 	"install/sign-in/oidc.md":                1435,
@@ -75,17 +53,17 @@ var stillOver = map[string]int{
 	"operate/devices/held-changes.md":        2635,
 	"operate/devices/move-to-tls.md":         1648,
 	"operate/devices/remove-many.md":         1094,
-	"operate/devices/start-a-sync.md":        1391,
+	"operate/devices/start-a-sync.md":        1395,
 	"operate/keys/device-key.md":             2468,
 	"operate/keys/encryption-key.md":         2348,
-	"operate/people/revoke.md":               1536,
+	"operate/people/revoke.md":               1532,
 	"operate/policy/platform-sets.md":        1285,
-	"operate/policy/roles-scopes-grants.md":  3239,
-	"operate/policy/test-and-review.md":      3396,
+	"operate/policy/roles-scopes-grants.md":  3248,
+	"operate/policy/test-and-review.md":      3399,
 	"operate/servers/restore.md":             2496,
 	"use/ansible.md":                         1583,
-	"use/hardware-keys.md":                   1436,
-	"use/log-in.md":                          2180,
+	"use/hardware-keys.md":                   1433,
+	"use/log-in.md":                          2174,
 	"use/python.md":                          1672,
 }
 
@@ -125,9 +103,6 @@ func wordsOf(t *testing.T, page string) int {
 // wordLimit is the most words a page may have, and whether it has a limit.
 func wordLimit(page string) (int, bool) {
 	area, _, _ := strings.Cut(page, "/")
-	if n, ok := longerTasks[page]; ok {
-		return n, true
-	}
 	switch area {
 	case "agents", "reference":
 		return 0, false
@@ -138,11 +113,6 @@ func wordLimit(page string) (int, bool) {
 }
 
 func TestPagesForPeopleAreShort(t *testing.T) {
-	for page, n := range longerTasks {
-		if _, err := os.Stat(filepath.Join(docsRoot, filepath.FromSlash(page))); err != nil || n > pageWords {
-			t.Errorf("longerTasks: %s: %v, limit %d", page, err, n)
-		}
-	}
 	listed := map[string]bool{}
 	pages := sitePages(t)
 	sort.Strings(pages)

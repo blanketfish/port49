@@ -201,7 +201,7 @@ Nothing tells you about any other new device that someone added without permissi
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the devices.
 
-If not, undo it. Do this before other held changes ([Allow a held change](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
+If not, undo it. Do this before other held changes ([A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address, `change.from` the device that held it and `change.to` the device that holds it now.
 
@@ -1337,7 +1337,7 @@ increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|
 
 **Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert.
 
-A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not.
+A change made while port49 was restarting is also seen, by every process that had saved its earlier inventory ([File or NetBox?](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_address_moved {#port49_inventory_address_moved}
 
@@ -1351,7 +1351,7 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 
 **Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too.
 
-A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([Inventory](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not.
+A move made in two steps, where the address is removed in one change and added to a new device in a later one, raises the ticket `port49_inventory_privilege_changes` instead. A change made while port49 was restarting is seen by every process that had saved its earlier inventory ([File or NetBox?](https://blanketfish.github.io/port49/latest/install/devices/#who-may-write-the-inventory)); a first start is not.
 
 ### port49_inventory_devices_hidden {#port49_inventory_devices_hidden}
 

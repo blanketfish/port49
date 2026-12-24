@@ -64,5 +64,5 @@ When a login is refused, ask which step said no. The log names the step and give
 ## Read next
 
 - [Words we use](../reference/words-we-use.md): each term in one line.
-- [How it works](how-a-login-works.md): why port49 behaves the way it does.
+- [How a login works](how-a-login-works.md): why port49 behaves the way it does.
 - [Sign in and connect](../use/log-in.md): do it yourself.

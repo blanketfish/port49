@@ -20,6 +20,6 @@ To give access by group, port49 needs a directory whichever way people sign in. 
 [Groups from your directory](groups.md). Without a directory, list each person in the policy.
 
 You set the choice in the broker's config at step 4 of the install. If you haven't, go back to it:
-[systemd](../systemd.md#how-people-sign-in), [containers](../containers.md) or [Helm](../helm.md).
+[systemd](../systemd.md#how-people-sign-in), [containers](../containers.md#how-people-sign-in) or [Helm](../helm.md#how-people-sign-in).
 
 Next: the page of your choice.

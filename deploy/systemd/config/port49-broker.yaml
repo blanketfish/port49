@@ -1,7 +1,7 @@
 # port49-broker on a systemd host (plan 12b): /etc/port49/port49-broker.yaml.
 metrics_listen: "127.0.0.1:9050"
 inventory_file: /etc/port49/inventory.yaml
-# To read the devices from NetBox or Nautobot, see the page "First sync" of the docs. Then remove
+# To read the devices from NetBox or Nautobot, see the page "From NetBox or Nautobot" of the docs. Then remove
 # the line above and uncomment this block.
 # inventory:
 #   service:

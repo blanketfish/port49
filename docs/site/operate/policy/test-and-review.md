@@ -186,7 +186,7 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml [--config por
 
 It loads the policy against the inventory as port49d does, so every load error is a failure. Then it prints the platform
 set, the key check, the reports, the shadowed-deny report, one line per test and a summary. For the policy on
-[Policy](roles-scopes-grants.md), against an inventory whose `leaf1` is an `arista_eos` device with `site: dc1` and `role: leaf`:
+[Roles, scopes and grants](roles-scopes-grants.md), against an inventory whose `leaf1` is an `arista_eos` device with `site: dc1` and `role: leaf`:
 
 ```text title="You should see"
 platform_set: 1.4.0

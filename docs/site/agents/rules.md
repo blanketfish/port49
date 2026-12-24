@@ -15,7 +15,7 @@ This page is for the agent. The person who sets the agent up starts at [Let an A
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
    (`system:serviceaccount:<namespace>:<name>`) or a machine OIDC client (`app:<client_id>`). Give it a
    read-only role first, and widen it only when a human decides to ([Scripts and services](../install/scripts-and-services.md),
-   [Roles and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
+   [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
 
 3. **The tooling [mints](../reference/words-we-use.md) and presents the token. The token never enters the
    agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
@@ -44,7 +44,7 @@ This page is for the agent. The person who sets the agent up starts at [Let an A
 7. **The agent never calls `Workload.tokens()` or prints its result:** `res.tokens` holds tokens.
 8. **The agent never changes its own access or a device.** It never widens its own policy, grant or role.
    It never runs a command that prints the device's configuration unsanitized. It never touches a device's
-   AAA configuration: that is a human's change ([Devices](../install/device/index.md)).
+   AAA configuration: that is a human's change ([Before you change a device](../install/device/index.md)).
 
 ## How a refusal reaches the agent
 
@@ -58,7 +58,7 @@ from the tooling it already runs:
 | The Python library | a `Denied` whose message is `port49: <device>: <sentence> (<reason>)` | `.reason` and `.code`; match on those, not on the message |
 | The Ansible lookup | the failed task's error, `port49: <device>: <sentence> (<reason>)` | the message, by ansible-core version (below) |
 
-The exit codes are in [Client exit codes and JSON](../reference/commands/port49.md#exit-codes-and-json).
+The exit codes are in [Client commands](../reference/commands/port49.md#exit-codes-and-json).
 
 - **A line starting `port49 ssh:` means the agent ran a person's path** (rule 1): stop, and tell a human.
 - **On ansible-core 2.16 to 2.18 the code is in the warning.** Those versions censor the message of a failed
@@ -73,7 +73,7 @@ The exit codes are in [Client exit codes and JSON](../reference/commands/port49.
 ## `per_login_mfa_required` devices stay human
 
 A device can require a proof at each login: a touch on a hardware key, or a fresh sign-in at the identity
-provider ([Roles and grants](../install/second-factor-per-login.md#per_login_mfa)). Keep those devices for people.
+provider ([Second factor per login](../install/second-factor-per-login.md#per_login_mfa)). Keep those devices for people.
 
 - **A machine is exempt from the requirement by default.** A `per_login_mfa` level applies to a workload
   only when it says `applies_to_machines: true`. So a requirement alone does **not** keep an agent off the
@@ -165,7 +165,7 @@ table above says where the code is on each ansible-core version.
 
 **Always give all four of `broker`, `broker_ca`, `cert` and `key`.** Leave out any one, and the lookup
 would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
-human's setup ([Workloads](../install/scripts-and-services.md#kubernetes-service-accounts)).
+human's setup ([Scripts and services](../install/scripts-and-services.md#kubernetes-service-accounts)).
 
 ### Or run it from Python
 

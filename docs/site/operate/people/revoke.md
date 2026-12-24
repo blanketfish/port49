@@ -7,7 +7,7 @@ description: Revoke a person, a certificate or a session, close what revocation 
 
 To [revoke](../../reference/words-we-use.md) is to end access already granted: a person everywhere, one certificate, or one device login. To lift is to undo a revoke.
 [Revocation](../../start/background/revocation.md) explains what happens and what it cannot do. Below are the commands and how to
-read the answer. Checking your CA's revocation lists is on [Client certificate sign-in](../../install/sign-in/client-certificate.md).
+read the answer. Checking your CA's revocation lists is on [Client certificate](../../install/sign-in/client-certificate.md).
 
 ## What you need
 
@@ -56,7 +56,7 @@ or `ocsp <responder>` for a CA's revocation.
   names each, with `revocation.by` of `self`, `key` or a logout.
 - A revocation does not expire, and the agent reconnects with the same key on its own, so only a lift undoes it.
 
-Exit codes, and how to read exit 1 and 3: [Client exit codes and JSON](../../reference/commands/port49.md#exit-codes-revoke).
+Exit codes, and how to read exit 1 and 3: [Client commands](../../reference/commands/port49.md#exit-codes-revoke).
 
 ### Name a certificate by file
 

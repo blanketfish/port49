@@ -9,7 +9,7 @@ Use this page when `port49_inventory_sync_failing` fires or a sync says it chang
 logins are affected (they usually aren't) and what to fix. Logins go on with the last good inventory.
 
 If the log says devices are **held**, nothing is wrong with the sync: port49 waits for you to allow a change of key,
-transport or address. Go to [Allow a held change](../operate/devices/held-changes.md#allow-a-held-change). If it says the
+transport or address. Go to [A sync is held or refused](../operate/devices/held-changes.md#allow-a-held-change). If it says the
 sync is **refused**, see [A sync is refused](#a-sync-is-refused).
 
 ## What happens

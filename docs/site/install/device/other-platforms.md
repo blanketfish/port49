@@ -23,7 +23,7 @@ port49 still serves a device it has no adapter for, as long as the device is in 
 | A metric | `port49_devices_generic_platform` (devices the bundle in force serves with the generic adapter), and `port49_inventory_generic_platform_devices` from the inventory service ([metrics](../../reference/metrics.md)). |
 | An alert | [`port49_devices_generic_platform`](../../reference/alerts.md#port49_devices_generic_platform), severity ticket, after 5 minutes. |
 
-Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](../devices/index.md) says how a platform slug is translated, and `platform_aliases:` maps the slugs your source reports onto the ones port49 knows.
+Treat a nonzero count as a mapping to fix, not a state to live in: [File or NetBox?](../devices/index.md) says how a platform slug is translated, and `platform_aliases:` maps the slugs your source reports onto the ones port49 knows.
 
 ## What to do
 

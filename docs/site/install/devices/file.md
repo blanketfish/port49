@@ -52,7 +52,7 @@ is therefore the usual one-address-on-two-devices refusal. A key group `cidr` in
 ## Attributes
 
 `attributes:` are free keys that policy scopes match on, such as `site` and `role`. A scope that matches an attribute the
-device lacks is decided by the scope's `on_missing:` ([Policy](../../operate/policy/roles-scopes-grants.md)).
+device lacks is decided by the scope's `on_missing:` ([Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md)).
 
 ## Changing the file
 
@@ -77,5 +77,5 @@ A file that doesn't load, or that a limit refuses, leaves the previous inventory
 
 ## Next
 
-- To read devices from NetBox or Nautobot later, see [The inventory service](../../operate/devices/start-a-sync.md#from-a-file-to-the-service).
+- To read devices from NetBox or Nautobot later, see [Start a sync by hand](../../operate/devices/start-a-sync.md#from-a-file-to-the-service).
 - Who may edit the file matters as much as who may edit the policy: [Who may write the inventory](index.md#who-may-write-the-inventory).

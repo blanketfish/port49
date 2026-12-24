@@ -60,7 +60,7 @@ Each later line is a check, `ok` or `FAIL` with a reason. The names are `session
 `attestation_roots`, `session_attested`, `touch_attested`, `touch_policy` and `same_token`. `status` alone
 also runs `config_issued_key`, `config_touch_key`, `issued_certificate`, `certificate_expiry` and `agent`.
 A serial is always shown masked. The exit codes are in
-[Client exit codes and JSON](../reference/commands/port49.md#exit-codes).
+[Client commands](../reference/commands/port49.md#exit-codes).
 
 If the roots can't be fetched, the command exits 2 and names the way out:
 

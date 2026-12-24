@@ -73,8 +73,8 @@ while you paste ([why](../devices/index.md#set-up-later)).
         sudo journalctl -u port49-inventory -b | grep 'published bundle'
         ```
 
-        For containers and Helm, use the `sync` command of [step 4 of First sync](../devices/netbox-nautobot.md#4-start-it) for your method.
-    3. **If port49d and the broker still read `inventory_file` (a new install),** do [step 6 of First sync](../devices/netbox-nautobot.md#point-at-service)
+        For containers and Helm, use the `sync` command of [step 4 of From NetBox or Nautobot](../devices/netbox-nautobot.md#4-start-it) for your method.
+    3. **If port49d and the broker still read `inventory_file` (a new install),** do [step 5 of From NetBox or Nautobot](../devices/netbox-nautobot.md#point-at-service)
        now, and the check at its end replaces the next one.
     4. Wait until the bundle number goes up on every port49d host. It takes up to 30 seconds. For systemd:
 

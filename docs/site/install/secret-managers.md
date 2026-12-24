@@ -74,7 +74,7 @@ that you type into each device.
 2. Prefer a `file:` secret. An `env:` secret shows in `docker inspect`.
 3. A mount, a package or a secret agent puts the file on disk.
 
-Rotation is on [Which key do I rotate?](../operate/keys/index.md).
+Rotation is on [What you have and when it expires](../operate/keys/index.md).
 
 ### How a policy names a secret
 

@@ -234,7 +234,7 @@ short-lived certificate from it. That certificate is the only thing port49 issue
 
 ## How port49 uses the inventory
 
-This page explains why the inventory matters for access. It has no steps. For steps, see [Inventory](../../install/devices/index.md).
+This page explains why the inventory matters for access. It has no steps. For steps, see [File or NetBox?](../../install/devices/index.md).
 
 ### A device is named by where it connects from
 

@@ -9,7 +9,7 @@ This page replaces the starting policy your install put in place with a small on
 configure two devices, lets a second person only read them, your tests pass, and every port49d and broker runs the file. You need a running port49
 ([Install the servers](index.md)), your own client ([Set up your own client](your-client.md)), and your devices in the
 [inventory](devices/index.md). The device itself is set up in the next step, so you can't log in to it here, and it isn't in the inventory yet.
-[Policy](../operate/policy/roles-scopes-grants.md) explains every block.
+[Roles, scopes and grants](../operate/policy/roles-scopes-grants.md) explains every block.
 
 ## 1. Get your inventory as a file
 
@@ -28,7 +28,7 @@ The test commands read your devices from a file.
     ```
 
     You should see no output, and a new `inventory.yaml`. If you keep devices out of the sync until their device pages ([why](devices/index.md#set-up-later)), the file lacks `leaf1` and `router1`. Add them to this copy, for the tests only: `- {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}`. With containers or Helm, use the first command of
-    [step 5 of First sync](../operate/devices/start-a-sync.md#moving-from-a-file) for your method, and keep its output as `inventory.yaml`.
+    [Move from an inventory file](../operate/devices/start-a-sync.md#moving-from-a-file) for your method, and keep its output as `inventory.yaml`.
 
 === "A file"
 
@@ -53,7 +53,7 @@ else with the blocks below. Change `leaf1` and `router1` to your devices, `alice
 `bob@example.com` to a colleague's. Where the starting policy has a subject for the same person, keep its `name`: the example keeps `alice`.
 
 You need an admin role now. Setting up a device means saving its configuration while you are signed in as a port49 user, and the device refuses
-break-glass from then on ([Set up a device](device/index.md)). Narrow your role later, when the devices are set up ([Roles and grants](../operate/policy/roles-scopes-grants.md#roles-and-grants)). Your colleague gets a role that
+break-glass from then on ([Set up a device](device/index.md)). Narrow your role later, when the devices are set up ([Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#roles-and-grants)). Your colleague gets a role that
 can only read, so that the tests below show both a permit and a deny.
 
 ```yaml title="policy.yaml"
@@ -106,7 +106,7 @@ The keys that matter:
 - [`tests`](../reference/config/policy.md#tests-subject): the three checks that run on every change
 
 The key file is `/etc/port49/keys/example-v1` with systemd, `/run/port49/keys/tacacs_v1` with containers and
-`/run/port49/keys/core_v1` with Helm. A group of people instead of one name is in [Policy](../operate/policy/roles-scopes-grants.md#the-pieces).
+`/run/port49/keys/core_v1` with Helm. A group of people instead of one name is in [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#the-pieces).
 
 ## 3. Test it
 

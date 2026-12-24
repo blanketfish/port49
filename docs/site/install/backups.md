@@ -177,7 +177,7 @@ and each region's session etcd. The paths differ by method, and the rest is the 
 | [`broker.state_dir`](../reference/config/port49d.md#broker-state_dir) of **every** broker | `/var/lib/port49-broker` | the `broker-state` volume | one PVC per broker replica, `state/` inside it |
 | port49d's accounting spool and `<accounting.spool_path>.restore.json` | `/var/spool/port49d` | the `port49d-spool` volume | the port49d PVC (`/var/spool/port49d/data`) |
 | port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir) (optional) | `/var/lib/port49-inventory` | the `inventory-state` volume | the claim `data-<release>-inventory-0` |
-| port49-inventory's signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar`, from [First sync](devices/netbox-nautobot.md#4-start-it) | `signing.key` in the Secret `port49-inventory` |
+| port49-inventory's signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar`, from [From NetBox or Nautobot](devices/netbox-nautobot.md#4-start-it) | `signing.key` in the Secret `port49-inventory` |
 | Memory store only: the directory holding [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) | the directory of `broker.revocations_file` | same | same |
 | The enrollment store of a `directory_password` verifier | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run [`port49-broker export-enrollments --out FILE`](../reference/commands/port49-broker.md#port49-broker-export-enrollments) from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
 
@@ -202,7 +202,7 @@ and each region's session etcd. The paths differ by method, and the rest is the 
     - **port49-inventory's `state_dir`:** optional. It has the last inventory and the record of changes that
       port49-inventory compares the next sync with. Without it, the service reads all devices again:
       [If port49-inventory doesn't start](../fix/inventory-key.md#service-does-not-start). After a restore, start the
-      service only when it can read NetBox or Nautobot: [Allow a held change](../operate/devices/held-changes.md#held-changes) says why.
+      service only when it can read NetBox or Nautobot: [A sync is held or refused](../operate/devices/held-changes.md#held-changes) says why.
     - **The signing key:** port49-inventory signs each device list with it, and port49d and the broker take only
       lists signed with it. Without a copy, a lost key means [a new one](../fix/inventory-key.md#new-signing-key). Keep
       it in another place than the key of the service's certificate, because whoever has both can give port49d

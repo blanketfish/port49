@@ -71,7 +71,7 @@ crls() { # the directory that holds the lists, the broker's directory in its vol
 }
 need() { # file, what it is
   [ -s "$1" ] && return 0
-  echo "setup: ${1#/src/} is missing or empty: $2. The stack stays as it is until you put it there (the page \"First sync\" of the docs)" >&2
+  echo "setup: ${1#/src/} is missing or empty: $2. The stack stays as it is until you put it there (the page \"From NetBox or Nautobot\" of the docs)" >&2
   exit 1
 }
 # The key that signs the inventory is made once. With another one, the service can't open its saved
@@ -95,7 +95,7 @@ newkey() { # the key's directory
   chown "$U:$U" "$1.new/signing.key" "$1.new/signing.pub"
   rm -rf "$1"
   mv "$1.new" "$1"
-  echo "setup: made a signing key for port49-inventory; save a copy with your other secrets (the page \"First sync\" of the docs)"
+  echo "setup: made a signing key for port49-inventory; save a copy with your other secrets (the page \"From NetBox or Nautobot\" of the docs)"
 }
 # port49d and the broker accept two public keys, the current one and the one before. They are the same
 # file except while the key is being replaced.

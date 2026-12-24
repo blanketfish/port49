@@ -13,11 +13,11 @@ or `tls.key`). Logins go on with the devices that port49d and the broker have, s
 | The signing key is lost, and you have a copy | [Put it back](#put-it-back) |
 | The signing key is lost, and you have no copy | [Make a new signing key](#new-signing-key) |
 | The signing key leaked | [Make a new signing key](#new-signing-key) |
-| The certificate's key is lost | Issue a new certificate, and put it in place as in [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). The service reads it without a restart. |
+| The certificate's key is lost | Issue a new certificate, and put it in place as in [From NetBox or Nautobot](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). The service reads it without a restart. |
 | The certificate's key leaked | [Give the inventory service a new name](#new-name) |
 | Both leaked, with systemd or containers | [Make a new signing key](#new-signing-key) first. Then [give the service a new name](#new-name). |
 | Both leaked, with Helm | [Give the inventory service a new name](#new-name) first. Then [make a new signing key](#new-signing-key). |
-| The token leaked too | Delete it in NetBox or Nautobot, and put a new one in its place, as in [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). |
+| The token leaked too | Delete it in NetBox or Nautobot, and put a new one in its place, as in [From NetBox or Nautobot](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). |
 | port49-inventory doesn't start | [If port49-inventory doesn't start](#service-does-not-start) |
 
 With systemd and containers, don't restart port49d and the broker before you are done, unless a step says so.
@@ -262,7 +262,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
         docker compose kill -s HUP port49d port49-broker
         ```
 
-    6. Save the new key as in [First sync, step 4](../install/devices/netbox-nautobot.md#4-start-it).
+    6. Save the new key as in [From NetBox or Nautobot, step 4](../install/devices/netbox-nautobot.md#4-start-it).
 
     Both `setup.sh` commands print which keys port49d and the broker accept before and after the SIGHUP, and the two log them as well. If the
     new key leaks too, do step 5 if you haven't, and start again at step 2.
@@ -270,7 +270,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
 === "Helm"
 
     Put your saved `~/port49-inventory` back first. If you have none, put the token and NetBox's CA there again, as in
-    [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place).
+    [From NetBox or Nautobot](../install/devices/netbox-nautobot.md#2-put-the-files-in-place).
 
     1. Make the key, and save the old public key:
 
@@ -314,7 +314,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
 
         If a pod doesn't get ready, the other one goes on with logins. Its [log](index.md#read-the-log) says why.
 
-    5. Put the new key in the place of the old one, and save it as in [First sync, step 4](../install/devices/netbox-nautobot.md#4-start-it). The old public key
+    5. Put the new key in the place of the old one, and save it as in [From NetBox or Nautobot, step 4](../install/devices/netbox-nautobot.md#4-start-it). The old public key
        stays in the directory, in case the service's volume [comes back from a backup](#service-does-not-start):
 
         ```sh title="Where you run kubectl and helm"

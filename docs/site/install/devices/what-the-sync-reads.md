@@ -119,7 +119,7 @@ Rules for the field:
   the policy.
 - Fields that hold a list or link to another record don't work.
 - If the field is empty on a device, the attribute is unset there, and the scope's `on_missing:` decides
-  ([Policy](../../operate/policy/roles-scopes-grants.md)).
+  ([Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md)).
 
 ## When your platform names differ {#platform-aliases}
 
@@ -243,7 +243,7 @@ names the field, some of the devices and the permission to add. Logins go on wit
     A device that you remove from NetBox or Nautobot stays in port49 until the sync works again. Fix the token soon.
 
 If you don't need an attribute such as `role`, leave it out of `map`, and you don't need its permission. What the log says,
-and what port49 does for a few new devices the token can't see, is on [When a sync fails](../../fix/sync-fails.md#token-cant-see).
+and what port49 does for a few new devices the token can't see, is on [A sync fails](../../fix/sync-fails.md#token-cant-see).
 
 ### Check after the first sync
 
@@ -323,7 +323,7 @@ The keys that matter:
 - [`on_missing`](../../reference/config/policy.md#scopes-on_missing): what to do with a device that has no site
 
 - The last device in the table has no site above it. The log names such devices, and the scope's `on_missing:` decides
-  about them ([Policy](../../operate/policy/roles-scopes-grants.md#on_missing)).
+  about them ([Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md#on_missing)).
 - If Nautobot has no type of that name, the sync fails, and the log lists the types there are.
 - Two sites with the same name are still one `site`.
 
@@ -394,7 +394,7 @@ site. One with no site has no region.
 - **`site.region.slug` is refused.** NetBox lets two regions have one slug under different parents, so a scope for it could
   give access to both. Use `top`, or `path`.
 - A device with no value is counted in the log, and the scope's `on_missing:` decides about it
-  ([Policy](../../operate/policy/roles-scopes-grants.md#on_missing)).
+  ([Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md#on_missing)).
 - The token needs `dcim.region`, or `dcim.sitegroup`, **for every one**. If it can't see a region above a device's site,
   the sync fails and names the permission. Nothing is published with an empty value, and the last good inventory stays in
   use. A device removed from NetBox stays in port49 until you add the permission.
