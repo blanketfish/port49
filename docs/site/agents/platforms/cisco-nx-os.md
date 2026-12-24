@@ -77,6 +77,7 @@ More from the same measurement, on Nexus 9300v 10.6(2)F. [L80-cisco_nxos.md](htt
 
 Measured on Nexus 9300v 10.6(2)F on 2026-10-18 ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md)):
 
+- The lab's enrolment, in order: the RSA key, `crypto ca trustpoint` for the root and for the device's own certificate (with `rsakeypair`, and `revocation-check none` on both, because its CAs publish no CRL), `crypto ca authenticate` for the root and then for the device's trustpoint with the intermediate followed by the root, `crypto ca enroll`, `crypto ca import`. The shipped file has the device's trustpoint only, so the setup page creates both first ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md)).
 - With no port configured the device dials 49, not 300, and it sends no server name ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md), cells a and c).
 - Every packet has the unencrypted flag set: port49d recorded no `obfuscated_over_tls` records ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md), cell b).
 - It sends its leaf and its intermediate certificate, and negotiates TLS 1.3 with TLS_AES_128_GCM_SHA256. It offered no session ticket ([L73-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md), cells e, f and g).

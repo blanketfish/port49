@@ -35,6 +35,10 @@ This page holds the measurements behind the [Nokia SR Linux setup page](../../in
 - With `exit-on-reject true`, break-glass logged in in 70 ms with port49d stopped ([L76-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), cell l). Under the reference over a pty SSH login it took 50 ms ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell b).
 - No single-connection setting exists in the device's schema (`tree flat system aaa server-group`), so a reload has no shared connection to reset ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md), cell g, observed).
 
+### Loading the file
+
+- A script fed `enter candidate`, the file's lines and `commit now` to `sr_cli` as the container's root, and `sr_cli` took them. The device's startup config already had most of those lines ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)).
+
 ### The source address
 
 - `source-address` must be an address configured on an interface of the network instance. The management address is DHCP-learned and the commit refused it. The lab deleted the dhcp-client and set a static address in one commit, and its harness restores the dhcp-client at the end of the run ([L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md)).
@@ -60,7 +64,7 @@ This page holds the measurements behind the [Nokia SR Linux setup page](../../in
     What the SR Linux console does with this file was not measured. Every result on this page is over SSH. Test a break-glass login on the console before you count on it.
 
 !!! warning "Unmeasured: a paste that stops partway, and taking port49 off"
-    The lab's runs used the whole file, already in place. A paste that stops partway, a lockout after the commit, and removing the lines again were not measured.
+    Nobody pasted the file over SSH. A paste that stops partway, a lockout after the commit, and removing the lines again were not measured. Neither was taking the device out of the inventory to get break-glass in.
 
 !!! warning "Unmeasured: a timeout line, other releases and hardware"
     Every wait on this page was measured with the file as it ships, on SR Linux 26.7.2-519 in a container. What a timeout setting changes, and what other releases and hardware do, is unknown.

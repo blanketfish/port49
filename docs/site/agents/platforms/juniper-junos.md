@@ -70,6 +70,16 @@ This page holds the measurements behind the [Juniper Junos setup page](../../ins
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 
+## The size a policy test prints
+
+[`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) prints the size of each reply to a device that gets its rules at login. It counts the whole body: 6 bytes, 1 for each attribute, and the attributes. The production report behind the limit does not say which total counts. port49 does not cap the total: it warns over 255 bytes and sends the reply.
+
+- On platform set 1.4.0, a readonly role with `permit: ["show **"]` and `deny: ["show configuration **"]` gives 272 bytes. `permit: ["show version", "show interfaces **", "show route **"]` gives 118. On set 1.0.0 port49 sends nothing for either.
+- `the reply is at least` means that the reply holds a name the test can't know, such as the user name of someone in a directory group. Its length comes on top.
+- If `port49d.yaml` lists `juniper_junos`, or a Junos platform of your own, under [`session.ceiling_warning_platforms`](../../reference/config/port49d.md#session-ceiling_warning_platforms), port49 adds a warning of up to 52 bytes to a login shortly before the session ends. With `--config port49d.yaml` the test counts it. Junos didn't show that warning in the lab, so nothing is lost by taking Junos off that list.
+- Someone who matches several subjects gets one reply made from all of them, and the test can't add it up. In a scratch copy of the policy, add one made-up subject with an `identity:` and a `username:` as long as that person's, copy every grant of those subjects to it, and run the test. Don't deploy that copy.
+- To try a reply over 255 bytes, use a broker and a store of its own and one hardware device, with another session open and the console at hand. A second port49d on the live store proves nothing, because the live broker decides what is sent.
+
 ## Unmeasured
 
 !!! warning "Unmeasured: a reply over 255 bytes on hardware"
