@@ -152,7 +152,16 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	}
 	for name, sub := range p.subs {
 		if len(p.Grants(name)) == 0 {
-			add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block", name)
+			if len(sub.API) > 0 {
+				// Spec §5.1.5: a block with no grants is still reported. An
+				// api: subject may be API-only on purpose, so it is not told
+				// to go; its rights are reported by api_rights as well.
+				add(FindingGrantlessSubject, "subject %q has no grant, so it cannot log in to any device; it holds "+
+					"api: rights only. If it is an API-only subject, leave it; if it should log in to devices, add a grant",
+					name)
+			} else {
+				add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block", name)
+			}
 		}
 		if sub.Domain == DomainMachines && len(sub.Identity) > 0 && sub.Username == "" && allSPIFFE(sub.Identity) &&
 			len(p.Grants(name)) > 0 {
