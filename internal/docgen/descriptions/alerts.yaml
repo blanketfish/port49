@@ -397,6 +397,19 @@ port49_broker_cert_status_unavailable:
   family: broker-certificates
   short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token."
   do: "Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed."
+port49_store_member_cert_expiring:
+  family: stores
+  short: "The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail."
+  do: "Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one."
+port49_store_ca_cert_expiring:
+  family: stores
+  short: "A CA certificate above etcd's member certificates expires within 90 days. After that, port49 refuses every member and the store is unreachable."
+  do: "Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one."
+  dont: "Wait until the last month: every etcd member and every port49 process changes."
+port49_broker_tls_certificate_expiring:
+  family: broker-certificates
+  short: "The broker's own HTTPS certificate expires within 30 days. After that, clients refuse to connect, and nobody gets a new token."
+  do: "Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time."
 etcd_no_leader:
   family: etcd
   short: "An etcd member has lost contact with the others. If most members still work, port49 goes on. If not, that store has stopped, and devices may use their local accounts."

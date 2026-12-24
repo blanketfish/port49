@@ -736,7 +736,7 @@ tests:
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_client_cert_expiring"
   - interval: 1m
     input_series:
-      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "7776000+0x30"}
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "3456000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_client_cert_expiring
@@ -2246,6 +2246,63 @@ tests:
     alert_rule_test:
       - eval_time: 15m
         alertname: port49_broker_cert_status_unavailable
+        exp_alerts: []
+  # port49_store_member_cert_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_store_member_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\",member=\"2\"}", values: "1728000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_store_member_cert_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", component: "daemon", member: "2", severity: "ticket"}
+            exp_annotations:
+              summary: "The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1. Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. The alert clears once this process connects again, so restart it too, one replica at a time."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_member_cert_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_store_member_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\",member=\"2\"}", values: "3456000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_store_member_cert_expiring
+        exp_alerts: []
+  # port49_store_ca_cert_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_store_ca_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "6912000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_store_ca_cert_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", component: "daemon", severity: "ticket"}
+            exp_annotations:
+              summary: "A CA certificate above etcd's member certificates expires within 90 days, or has already expired, as this port49 process saw it (the component label says whose view it is). Once it expires, port49 can no longer check etcd's members and refuses them all, so the store is unreachable: logins, tokens and revocations fail. Replacing a CA changes every certificate under it. Plan it now: give every port49 process and every etcd member the new CA beside the old in their CA files, renew the certificates, then restart one by one. The alert clears once this process connects again."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_ca_cert_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_store_ca_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "8640000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_store_ca_cert_expiring
+        exp_alerts: []
+  # port49_broker_tls_certificate_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_broker_tls_certificate_expiry_timestamp_seconds{instance=\"a\"}", values: "1728000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_broker_tls_certificate_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 days, or has already expired. Once it expires, clients refuse to connect to the broker, so nobody gets a new token. Tokens already issued still work. Put the renewed certificate and key in the files and restart the broker, one replica at a time: the broker reads them only at its start."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_tls_certificate_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_broker_tls_certificate_expiry_timestamp_seconds{instance=\"a\"}", values: "3456000+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_broker_tls_certificate_expiring
         exp_alerts: []
   # etcd_no_leader
   - interval: 1m

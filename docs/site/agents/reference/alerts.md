@@ -29,7 +29,9 @@ There are two severities, in the `severity` label. Use it to decide who gets the
 
 Those two rules stay quiet as long as Prometheus scrapes any port49d or any broker. If one Prometheus watches several port49 installs, add a namespace matcher to both expressions.
 
-No alert names a device, because port49's metrics don't. To find out which devices are affected, read the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`, `feed`, `pool` and `component`.
+No alert names a device, because port49's metrics don't. To find out which devices are affected, read the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`, `feed`, `pool`, `component` and `member`. `member` is the place of an etcd member in `etcd.endpoints`, counting from 1, never its address.
+
+The two backup rules also carry the labels of the exporter they read: `namespace` and `owner_name` (kube-state-metrics), or `name`, the unit's name (node_exporter).
 
 Each alert below carries a `runbook_url` annotation that points at its section on the page for people. The metrics each rule reads are in the [metrics reference](metrics.md).
 
@@ -1679,6 +1681,56 @@ Its log says which check failed.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_store_member_cert_expiring {#port49_store_member_cert_expiring}
+
+**Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
+
+The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1.
+
+Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. The alert clears once this process connects again, so restart it too, one replica at a time.
+
+**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+
+**Why this threshold:** The same 30 days as `port49_store_client_cert_expiring`. The value is read when the process connects to etcd, so it clears after a restart, not at the renewal. Only members that answered have a series.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+### port49_store_ca_cert_expiring {#port49_store_ca_cert_expiring}
+
+**Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
+
+A CA certificate above etcd's member certificates expires within 90 days, or has already expired, as this port49 process saw it (the component label says whose view it is). Once it expires, port49 can no longer check etcd's members and refuses them all, so the store is unreachable: logins, tokens and revocations fail.
+
+Replacing a CA changes every certificate under it. Plan it now: give every port49 process and every etcd member the new CA beside the old in their CA files, renew the certificates, then restart one by one. The alert clears once this process connects again.
+
+**Do:** Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one.
+
+**Don't:** wait until the last month: every etcd member and every port49 process changes.
+
+**Why this threshold:** Ninety days, as for `port49_issuing_ca_expiring`: replacing a CA touches every etcd member and every port49 process, so it needs time. The value is read when the process connects to etcd, so it clears after a restart.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400
+```
+
+### port49_broker_tls_certificate_expiring {#port49_broker_tls_certificate_expiring}
+
+**Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
+
+The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 days, or has already expired. Once it expires, clients refuse to connect to the broker, so nobody gets a new token. Tokens already issued still work.
+
+Put the renewed certificate and key in the files and restart the broker, one replica at a time: the broker reads them only at its start.
+
+**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time.
+
+**Why this threshold:** A month is time to renew and to restart each replica. The broker reads the file once, at its start, so the alert clears after the restart.
+
+```promql title="expr in port49.rules.yaml"
+port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
 ### etcd_no_leader {#etcd_no_leader}

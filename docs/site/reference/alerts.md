@@ -534,6 +534,28 @@ increase(port49_store_health_checks_total{outcome="fail"}[10m]) > 60
 increase(port49_context_cache_lookups_total{outcome="stale"}[5m]) > 0
 ```
 
+### port49_store_member_cert_expiring {#port49_store_member_cert_expiring}
+
+**ticket**, at once. The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail.
+
+**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+### port49_store_ca_cert_expiring {#port49_store_ca_cert_expiring}
+
+**ticket**, at once. A CA certificate above etcd's member certificates expires within 90 days. After that, port49 refuses every member and the store is unreachable.
+
+**Do:** Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one.
+
+**Don't:** wait until the last month: every etcd member and every port49 process changes.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400
+```
+
 ## TLS (RFC 9887) {#tls-rfc-9887}
 
 ### port49_tls_handshake_failures {#port49_tls_handshake_failures}
@@ -628,6 +650,16 @@ time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_broker_tls_certificate_expiring {#port49_broker_tls_certificate_expiring}
+
+**ticket**, at once. The broker's own HTTPS certificate expires within 30 days. After that, clients refuse to connect, and nobody gets a new token.
+
+**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time.
+
+```promql title="expr in port49.rules.yaml"
+port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
 ## Identity providers and restores {#identity-providers-and-restores}
