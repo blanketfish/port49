@@ -673,6 +673,22 @@ func (p *Policy) Reach(platformName string, now time.Time) (devices, subjects in
 	return devices, len(holds)
 }
 
+// SubjectsWithAccess is the names of the subjects that hold a grant on at
+// least one device of the inventory at now, sorted. `policy diff` compares two
+// of these to say when a change leaves nobody, or a subject, with no access.
+func (p *Policy) SubjectsWithAccess(now time.Time) []string {
+	var out []string
+	for _, name := range sortedKeys(p.subs) {
+		for _, d := range p.env.Devices {
+			if len(p.compose(p.subs[name], d, now).grants) > 0 {
+				out = append(out, name)
+				break
+			}
+		}
+	}
+	return out
+}
+
 // onGeneric reports whether a platform's adapter is the generic one, or a
 // block merged over it.
 func (p *Policy) onGeneric(name string) bool {

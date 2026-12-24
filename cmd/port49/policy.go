@@ -534,6 +534,9 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	errOut.learn(before, after)
 	stdout = out
 	now := time.Now()
+	// First, before the lines about single changes: a change after which
+	// nobody can log in to any device. The exit code is not touched by it.
+	printLostAccess(stdout, before.SubjectsWithAccess(now), after.SubjectsWithAccess(now), len(after.Devices()))
 	d := policy.Compare(before, after, now)
 	// A key_groups edit that refuses devices the old policy admitted is the
 	// edit port49d's reload bound catches (bundle.CheckAdmission): CI fails
@@ -808,6 +811,30 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// printLostAccess says first and plainly when the new policy gives no subject
+// a grant on any device, and otherwise which subjects lose every grant they had.
+func printLostAccess(w io.Writer, was, is []string, devices int) {
+	if len(was) == 0 || devices == 0 {
+		return
+	}
+	if len(is) == 0 {
+		fmt.Fprintf(w, "NO ACCESS LEFT: after this change no subject has a grant on any of the %s in the inventory, "+
+			"so nobody can log in to any device. %d subject(s) have access today. If that is not the intent, put "+
+			"back the grants (or the scope or inventory match they use) that this edit removed\n", devicesText(devices), len(was))
+		return
+	}
+	var gone []string
+	for _, n := range was {
+		if !slices.Contains(is, n) {
+			gone = append(gone, n)
+		}
+	}
+	if len(gone) > 0 {
+		fmt.Fprintf(w, "LOSES ALL ACCESS: %d subject(s) have no grant on any device after this change: %s\n",
+			len(gone), strings.Join(gone[:min(len(gone), 10)], ", "))
+	}
 }
 
 func devicesText(n int) string {

@@ -262,6 +262,43 @@ func TestPolicyDiffGatesAnExpansionPastADeny(t *testing.T) {
 	}
 }
 
+// A change that leaves nobody with a grant says so in its first line, and
+// the exit code is the one the rest of the diff gives.
+func TestPolicyDiffSaysFirstWhenNobodyKeepsAccess(t *testing.T) {
+	oldPol, inv := policyFixture(t)
+	raw := string(readFile(t, oldPol))
+	newPol := filepath.Join(t.TempDir(), "policy.yaml")
+	i, j := strings.Index(raw, "grants:\n"), strings.Index(raw, "keys:")
+	if i < 0 || j < 0 {
+		t.Fatalf("fixture changed:\n%s", raw)
+	}
+	none := raw[:i] + "grants: []\n" + raw[j:]
+	none = strings.Replace(none, "tests:\n  - {subject: noc, device: leaf-01, command: \"show version\", expect: permit}\n", "tests:\n", 1)
+	if err := os.WriteFile(newPol, []byte(none), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb)
+	first, _, _ := strings.Cut(out.String(), "\n")
+	if !strings.HasPrefix(first, "NO ACCESS LEFT: after this change no subject has a grant on any of the 1 device") {
+		t.Fatalf("code %d, first line %q\n%s%s", code, first, out.String(), errb.String())
+	}
+	if code != 0 {
+		t.Errorf("the exit code changed: %d", code)
+	}
+	// One subject losing its grants is named, not called everyone.
+	one := strings.Replace(raw, "  - {subject: ops, scope: all_devices, roles: [admin]}\n", "", 1)
+	if err := os.WriteFile(newPol, []byte(one), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb)
+	first, _, _ = strings.Cut(out.String(), "\n")
+	if first != "LOSES ALL ACCESS: 1 subject(s) have no grant on any device after this change: ops" {
+		t.Errorf("first line %q", first)
+	}
+}
+
 // A mint the broker would refuse permits nothing, so `policy test` fails a
 // test that expects permit there and names the mint item error, and `policy
 // diff` fails a change that locks a subject out at the mint (spec §12).

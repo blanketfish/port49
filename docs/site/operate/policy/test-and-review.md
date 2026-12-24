@@ -28,7 +28,7 @@ Both exit with code 1 if something needs you.
 
 !!! warning "A passing diff still needs a reader"
     `policy diff` fails when a protection gets weaker. It passes when someone gets a new grant or a new command, and when someone loses access,
-    you too. It also passes when a shared key stops working. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
+    you too. It also passes when a shared key stops working. If a change leaves nobody with a grant, the first line says `NO ACCESS LEFT`; one that strips a subject of every grant says `LOSES ALL ACCESS`. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
 
     ```text title="You should see"
     access: bob gains every grant on leaf1
