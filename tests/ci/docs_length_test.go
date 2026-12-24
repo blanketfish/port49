@@ -17,7 +17,7 @@ const (
 )
 
 // ownLimit are the task pages that get more than taskWords. A server is installed from one page, a device page holds the
-// whole configuration with what keeps people from being locked out, and a restore has three deployments on one page.
+// whole configuration with what keeps people from being locked out, and a restore or a lost inventory key has the commands of three deployments on one page.
 var ownLimit = map[string]int{
 	"install/systemd.md":              1800,
 	"install/containers.md":           1800,
@@ -28,6 +28,7 @@ var ownLimit = map[string]int{
 	"install/device/cisco-nx-os.md":   1300,
 	"install/device/juniper-junos.md": 1300,
 	"operate/servers/restore.md":      1600,
+	"fix/inventory-key.md":            1750,
 }
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
