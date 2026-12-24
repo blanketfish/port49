@@ -360,3 +360,22 @@ func TestACombinedReloadIsBoundedOnThePolicysEffect(t *testing.T) {
 		t.Fatalf("the policy's quarantine: %s", out)
 	}
 }
+
+// A policy and an inventory file that change together are judged by the combined bound, which lets one device of two go
+// as the inventory file alone does (bundle.OverLimit): the pair is not refused for it.
+func TestACombinedReloadMayDropOneDeviceOfASmallFleet(t *testing.T) {
+	rig := newReloadRig(t, policyWithGroups)
+	rig.writeInventory(t, withoutGroups)
+	rig.pollTwice()
+	rig.write(t, strings.Replace(policyWithGroups, "cidr: 10.0.0.0/8", "cidr: 11.0.0.0/8", 1))
+	rig.writeInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [11.0.0.1]}\n")
+	rig.sighupWithBound(t, 10)
+	out := rig.out.String()
+	if !strings.Contains(out, "port49d: policy and inventory reloaded together (SIGHUP)") ||
+		strings.Contains(out, " refused; ") || strings.Contains(out, "refused together") {
+		t.Fatalf("%s", out)
+	}
+	if _, ok := rig.b.Policy.Load().Device("leaf2"); ok {
+		t.Fatal("leaf2 is still in force")
+	}
+}
