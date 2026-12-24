@@ -100,9 +100,26 @@ func TestEveryBlockSaysWhereItRunsOrWhatItIs(t *testing.T) {
 }
 
 func TestEveryCommandInABlockLinksItsReferenceEntry(t *testing.T) {
-	for page, text := range guidePages(t) {
+	pages := guidePages(t)
+	for page, text := range pages {
 		if strings.HasPrefix(page, "docs/site/reference/") {
 			continue // the entries themselves, and the pages generated beside them
+		}
+		if strings.HasPrefix(page, "docs/site/_snippets/") {
+			// Nobody reads a snippet by itself: each page that includes it needs the link.
+			users := 0
+			for user, with := range pages {
+				if !strings.Contains(with, `--8<-- "`+page+`"`) {
+					continue
+				}
+				users++
+				for _, f := range commandLinkFindings(user, with+"\n"+text, docgen.CommandsWithAPlace()) {
+					t.Errorf("%s (through %s)", f, page)
+				}
+			}
+			if users > 0 {
+				continue
+			}
 		}
 		for _, f := range commandLinkFindings(page, text, docgen.CommandsWithAPlace()) {
 			t.Error(f)

@@ -37,7 +37,7 @@ the copy.
 === "systemd"
 
     The shipped file is `/usr/share/port49/yubico-piv-attestation-roots.pem`. If it is missing,
-    [put it back](../install/admin-access.md#set-it-up). Save a copy of your own as `/etc/port49/broker/attestation-roots.pem`, name it in
+    [put it back](../agents/sign-in.md#attestation-roots). Save a copy of your own as `/etc/port49/broker/attestation-roots.pem`, name it in
     `/etc/port49/port49-broker.yaml`, and restart the broker:
 
     ```sh title="On the broker server"
