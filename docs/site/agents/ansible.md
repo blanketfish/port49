@@ -44,7 +44,7 @@ A failed lookup raises `port49: <device>: <sentence> (<code>)`. It never carries
   on 2.16, 2.17 and 2.18. On 2.19 to 2.21 the error itself is printed.
 - The lookup retries nothing beyond what the library does for a person's agent: a running revocation or a changed connection, three
   tries. It never reruns a workload run. The codes are on
-  [Client and Python library: every case](python-host-keys.md#errors).
+  [Client and Python library: every case](client.md#errors).
 
 ## Host keys {#host-keys}
 

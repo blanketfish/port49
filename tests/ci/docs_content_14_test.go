@@ -15,7 +15,7 @@ func init() {
 		"Run `port49 login` to log in again", "Never lend them", "We haven't run `port49 hwkey` itself on a real key",
 	)
 	// How the client behaves in detail, and what is measured on a hardware key.
-	mustSay["agents/python-host-keys.md"] = append(mustSay["agents/python-host-keys.md"],
+	mustSay["agents/client.md"] = append(mustSay["agents/client.md"],
 		"agent.log", "XDG_RUNTIME_DIR", "max_session_age", "`port49 ssh:`", "accept-new", "known_hosts",
 		"roots: from broker", "roots: --roots", "!!! warning \"Unmeasured\"", "L60", "L63", "L91",
 	)

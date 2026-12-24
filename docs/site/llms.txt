@@ -7,7 +7,8 @@
 - [For AI agents](https://blanketfish.github.io/port49/latest/agents/): Where an AI agent starts, and the pages that hold every case and every measurement behind the short pages people read.
 - [Rules for an agent at a device](https://blanketfish.github.io/port49/latest/agents/rules/): What an AI agent that runs commands on network devices may never do, and what it reads when port49 refuses it.
 - [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/agents/set-up-port49/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
-- [Ansible collection: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, its options and errors, and when it asks for a new token.
+- [Ansible collection: every case](https://blanketfish.github.io/port49/latest/agents/ansible/): What the port49.client lookup does about host keys in each case, its options and errors, and when it asks for a new token.
+- [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/client/): How the port49 client and port49 ssh behave in each case, what we measured on a hardware key, and every error of the Python library.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
 - [Device list: every case](https://blanketfish.github.io/port49/latest/agents/inventory/): Every case of the sync from NetBox and Nautobot, held changes, the removal limit, TLS per device and the inventory service's keys.
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
@@ -22,7 +23,6 @@
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Policy: every case](https://blanketfish.github.io/port49/latest/agents/policy/): Every rule of the policy engine and of policy diff that the short policy pages leave out, for an AI agent or a deep investigation.
 - [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
-- [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): How the port49 client and port49 ssh behave in each case, what we measured on a hardware key, and every error of the Python library.
 - [Alerts: every case](https://blanketfish.github.io/port49/latest/agents/reference/alerts/): Every shipped alert rule: its severity, its expression and why its threshold is what it is.
 - [port49-broker commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-broker/): Every command of port49-broker, with its flags and exit codes.
 - [port49-inventory commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-inventory/): Every command of port49-inventory, with its flags and exit codes.

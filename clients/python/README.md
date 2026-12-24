@@ -75,7 +75,7 @@ Every error is a `Port49Error`. Its message says what happened, `.device` names 
 | `Temporary` | The broker didn't answer, or something changed on the way. Run the script again later. |
 
 The library never repeats a job's run by itself, because the first run may already have made passwords. Every code, and what is
-retried, is on [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/#errors).
+retried, is on [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/client/#errors).
 
 ## Keep the passwords safe
 
@@ -96,4 +96,4 @@ old one:
 ssh-keygen -R leaf1
 ```
 
-The other refusals are on [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/#host-keys).
+The other refusals are on [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/client/#host-keys).

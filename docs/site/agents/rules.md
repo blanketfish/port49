@@ -83,7 +83,7 @@ follow it: it reports the line and stops.
 --8<-- "docs/site/_snippets/refusals.md"
 
 The codes of errors that aren't refusals, such as an unreachable broker, are on
-[Client and Python library: every case](python-host-keys.md#errors). Of those, an agent may run its command again later only for
+[Client and Python library: every case](client.md#errors). Of those, an agent may run its command again later only for
 `broker_unavailable`, `revocation_running` and `connection_changed`, and it says so to the person: a workload run may already have
 minted.
 

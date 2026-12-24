@@ -9,7 +9,7 @@ This page puts your port49 key on a YubiKey, so a stolen laptop isn't enough to 
 policy asks for a touch. At the end [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) prints `ready`.
 
 We've tested one model, a YubiKey 5C Nano FIPS, on Linux. We haven't run `port49 hwkey` itself on a real key, and we haven't tested a
-YubiKey on a Mac ([what we measured](../agents/python-host-keys.md#hardware-keys)).
+YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
 
 !!! warning "Some devices may accept only a touch"
     If a device's policy accepts only `hardware_key_touch`, you can't log in to it with a key kept in a file or in your computer's TPM.

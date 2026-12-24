@@ -19,5 +19,5 @@ func init() {
 		"with mode `0755`, and no setgid bit or file capabilities", "port49-server", "-tags hwkey_dlopen", "SHA256SUMS",
 	)
 	mustSay["use/hardware-keys.md"] = append(mustSay["use/hardware-keys.md"], "--module", "libykcs11")
-	mustSay["agents/python-host-keys.md"] = append(mustSay["agents/python-host-keys.md"], "On macOS nothing is probed.")
+	mustSay["agents/client.md"] = append(mustSay["agents/client.md"], "On macOS nothing is probed.")
 }

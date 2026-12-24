@@ -103,7 +103,7 @@ ssh-keygen -R 10.0.0.11
 ```
 
 Every other case, all options and what we measured are on
-[Ansible collection: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/).
+[Ansible collection: every case](https://blanketfish.github.io/port49/latest/agents/ansible/).
 <!-- --8<-- [end:use] -->
 
 ## Tests
