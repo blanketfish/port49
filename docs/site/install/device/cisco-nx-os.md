@@ -5,65 +5,72 @@ description: Set up a Cisco NX-OS switch so people log in through port49, and wh
 
 # Cisco NX-OS
 
-## Before you start
+At the end people log in to the switch through port49, and your policy decides which commands they may run.
 
-This page sets up a Cisco NX-OS switch so people log in through port49, and port49 decides what each may run. It is the [Set up a device](index.md) step of the install and ends when the switch works.
+## Before you start
 
 You need:
 
-- SSH access to the switch.
-- One running port49d server, or two. Leave the switch out of the inventory until the step that adds it ([why and how](../devices/index.md#set-up-later)).
-- NX-OS 10.6(1)F or later for TLS. Plain TCP works on older releases.
-- The break-glass account's name in [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames) in `port49d.yaml`. Without it, port49's log leaves that name out.
+- An admin login over SSH, and a copy of the running configuration to go back to.
+- port49d running, and a [policy](../first-policy.md) that lets you configure this switch.
+- The switch [out of the inventory](../devices/index.md#set-up-later) until step 4 adds it.
+- A name and password for [break-glass](index.md#break-glass), the switch's own local account. Put the name in
+  [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames), or port49's log leaves it out.
+- For TLS, NX-OS 10.6(1)F or later.
 
 !!! warning "While port49 answers, the switch refuses break-glass"
-    [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse logins for a while, break-glass included. [Get in with break-glass](../../fix/break-glass.md) has what to do.
+    It does so [on purpose](index.md#break-glass), over SSH and on the console. To use it, take the switch out of the inventory or stop
+    port49d: [Get in with break-glass](../../fix/break-glass.md).
 
 ## Load the configuration
 
-Load one file from `deploy/device-aaa/`:
+Take one file and replace every [placeholder](index.md#placeholders):
 
 - [`cisco_nxos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos.cfg) uses TACACS+ on port 49.
 - [`cisco_nxos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos-tls.cfg) uses TLS.
 
-Replace every placeholder first. The [placeholders table](index.md#placeholders) says what each one is, and which lines to delete if you have one port49d server.
+What the file does:
 
-What the file does, in the order it does it:
+- **Who may log in:** port49 decides. Local accounts count only when no port49d answers.
+- **What they may run:** port49 is asked about every command and every configuration line.
+- **What port49 records:** what the switch reports as run. You will also see records for the user `admin` with no address. The switch sends
+  those by itself.
+- **The console** asks port49 too. We found no line that lets break-glass in there at all times.
 
-- **Who may log in:** the switch asks port49 for every login. It uses its own accounts only when no port49d answers.
-- **What they may run:** every command is asked of port49 first, then local if no port49d answers.
-- **What port49 hears:** the switch sends port49 an accounting record of what runs.
-- **Configuration commands:** once `aaa authorization config-commands` is on, port49 decides every configuration line.
-- **The console** follows the login list, so port49 refuses break-glass there too.
-
-Keep the file's order. The accounting line must come before `aaa authorization config-commands`. Once that line is on, a later accounting line is refused, and the switch is left without accounting records.
-
-The file has no `deadtime` line. [What you gain and lose if you add one](../../agents/platforms/cisco-nx-os.md#deadtime). With a single port49d, leave it out.
+Keep the file's order. The accounting line must come before `aaa authorization config-commands`. After that line the switch refuses it and
+stays without accounting.
 
 ### If you use TLS, do this first
 
-The TLS file needs a device certificate on the switch, and a port.
-
-1. Make the key.
+1. Set `port` in the file to port49d's TLS port. Without it the switch dials 49.
+2. In configuration mode, make the key and the two trustpoints. Set `revocation-check` in both to match what your CA publishes.
 
     ```text title="On the device"
     crypto key generate rsa label <CERT_ID> exportable modulus 2048
+    crypto ca trustpoint port49-root
+    exit
+    crypto ca trustpoint <CERT_ID>
+    rsakeypair <CERT_ID>
+    exit
     ```
 
-2. Authenticate your root and your intermediate with `crypto ca authenticate`, then run `crypto ca enroll <CERT_ID>`. Name `<SERVER_NAME>` as the alternate subject name.
-3. Have your CA sign the request, then load the answer.
+3. Load your root, then your intermediate with the root below it. After each paste, type `END OF INPUT`.
 
     ```text title="On the device"
+    crypto ca authenticate port49-root
+    crypto ca authenticate <CERT_ID>
+    ```
+
+4. Ask for the certificate, with `<SERVER_NAME>` as the alternate subject name. Load what your CA signed.
+
+    ```text title="On the device"
+    crypto ca enroll <CERT_ID>
     crypto ca import <CERT_ID> certificate
     ```
 
-4. Always set the port in the file to port49d's TLS port: without it the switch dials 49.
-
 ## Paste it, step by step
 
-On a switch that doesn't use port49 yet:
-
-1. Log in with the admin account you use today, and create the break-glass account.
+1. Create the break-glass account.
 
     ```text title="On the device"
     configure terminal
@@ -71,86 +78,83 @@ On a switch that doesn't use port49 yet:
     end
     ```
 
-2. Log in over SSH with break-glass.
-
-    ```sh title="On your workstation"
-    ssh <BREAKGLASS_USER>@<SWITCH>
-    ```
-
-3. Type `configure terminal`, paste the whole file, in its order, and look for an error line. The prompt stays at `(config)#` after `end` for break-glass. That is expected.
+2. Log in over SSH with break-glass from a second window, and keep that session open until the end.
+3. Type `configure terminal` and paste the whole file, in its order. Then look for an error line. The prompt stays at `(config)#` after
+   `end`, which is normal for break-glass.
+    - If a command is refused, go to [Locked out partway](#locked-out-partway).
+    - If a line was wrong, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)).
-5. Save as a port49 user: log in ([`port49 login`](../../reference/commands/port49.md#port49-login)), then over SSH ([`port49 ssh`](../../reference/commands/port49.md#port49-ssh)), then save. Until then the new configuration is only in memory.
+5. Log in as a port49 user, and save: run [`port49 login`](../../reference/commands/port49.md#port49-login) and
+   [`port49 ssh <SWITCH>`](../../reference/commands/port49.md#port49-ssh), then type `copy running-config startup-config` on the switch.
+   Break-glass can't save. Once port49 serves the switch, it refuses break-glass's commands, also in the session you pasted in.
 
-    ```sh title="On your workstation"
-    port49 login
-    port49 ssh <SWITCH>
-    ```
-
-    ```text title="On the device"
-    copy running-config startup-config
-    ```
-
-On a switch that uses port49 already, paste with a port49 login that may configure it. port49 also gets accounting records for the user `admin`, with no address. They are not changes of yours.
-
-The paste steps were tested over plain TCP only.
+We tested these steps over plain TCP only. On a switch that uses port49 already, paste with a port49 login that may configure it.
 
 ## Check that it works
 
-1. Check that the accounting line is there. With the switch in the inventory and port49d answering, do this as a port49 user: break-glass's commands are refused by then.
-
-    ```sh title="On your workstation"
-    port49 login
-    port49 ssh <SWITCH> -- show running-config aaa
-    ```
-
-    The output must show `aaa accounting default group port49`. If it doesn't, the switch has the old order, or the line was refused. port49 still decided every command. Add the line:
-
-    ```text title="On the device"
-    configure terminal
-    aaa accounting default group port49
-    end
-    copy running-config startup-config
-    ```
-
-    To find such switches in your backups, look for `aaa authorization config-commands default group port49 local` without `aaa accounting default group port49`.
-
-2. Check that port49d saw the login. Look for a `redeem` record with `"verdict":"permit"` (with containers or Helm, read the port49d container's log instead).
+1. In the port49 session, type `show running-config aaa`. The output must have `aaa accounting default group port49`. If it doesn't, paste
+   the whole file again in that session, and save.
+2. Find the login in port49's log: a line with `"verdict":"permit"` and your switch's name.
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
     ```
 
-3. Check that the switch refuses break-glass while port49d answers, over SSH and on the console. That is correct. Also test that it gets you in when port49d is stopped, before you need it: [how to test it](index.md#break-glass-password).
+    Containers: `docker compose logs port49d` instead of `journalctl`. Helm:
+    `kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1`.
+
+3. Log in with break-glass. The switch must refuse it now. Also
+   [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+
+### When port49 can't answer
+
+- **port49d is stopped:** break-glass logs in at once, over SSH and on the console.
+- **port49d can't reach its store:** over SSH break-glass logs in, but the switch refuses every command until port49d stops listening. That
+  takes about 5 seconds, at most 11. On the console it works at once.
+- **No server answers at all,** as after a power cut: a login takes about 13 seconds and each command 11.
+- **One of two servers doesn't answer:** each login takes 6 to 10 seconds and each command about 6, until that server is back.
+  [`deadtime 1`](../../agents/platforms/cisco-nx-os.md#deadtime) removes that wait. In return, after an outage of all servers the switch
+  refuses users for about a minute more. With one server, leave it out.
+- **Sessions already open** run commands without asking port49 once it has stopped listening.
+- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
 
 ## Locked out partway
 
-You are locked out when your session can run nothing more, or a port49 user can't log in. Break-glass is refused while port49d answers, over SSH and on the console.
-
 **Can you log in with a port49 account that may configure this switch?**
 
-**Yes.** Log in over SSH, type `configure terminal`, and paste the whole file again.
+**Yes.** Log in with it over SSH, type `configure terminal`, and paste the whole file again.
 
-**No.** Take the switch out of port49's hands, and use break-glass:
+**No.** Use break-glass:
 
-1. Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the switch back. port49 users can't log in until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal).
-3. Log in over SSH with break-glass, type `configure terminal`, paste the whole file again, and save. The lab did this over SSH only.
-4. Put the switch back in the inventory, and lower the limit again.
+1. Take the switch out of the inventory on every port49d it uses. If it comes from NetBox or Nautobot, change it there, or the next sync
+   puts the switch back.
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices,
+   [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait a minute.
+3. Log in over SSH with break-glass, type `configure terminal`, paste the whole file again, and save.
+4. Put the switch back in the inventory, and lower the limit again if you raised it.
 
-If a paste stopped after the login list, the pasting session could still run a command. If it stopped after the `commands` line or the `config-commands` line, its next command was refused.
+### If you can't take it out of the inventory
 
-### If you can't leave port49d running
-
-Stopping port49d takes port49 away from every device it serves. If you can't take the switch out of the inventory, stop every port49d the switch uses. Break-glass then gets in, over SSH and on the console. The lab pasted the file again over SSH only.
+Stop every port49d the switch uses, paste the file with break-glass, and save. port49 then works for none of their devices, so do this only
+if port49d can't reach its store, or if the switch is the only device in the inventory: port49d refuses an empty one.
 
 ## Turn it off again
 
-We haven't tested taking port49 off an NX-OS switch. Before you try, take the switch out of the inventory so break-glass can log in, and keep a session open.
+!!! warning "We haven't tested taking port49 off an NX-OS switch"
+    Keep your session open until break-glass has logged in again, over SSH and on the console.
+
+1. Take the switch out of the inventory and wait, as in steps 1 and 2 of [Locked out partway](#locked-out-partway). We tested this part:
+   break-glass logs in and can configure.
+2. Log in over SSH with break-glass. Undo the file's lines from the last to the first, so that command authorization goes first.
+3. Put your old AAA lines back from the copy you saved.
+4. Check that break-glass and your old login work over SSH and on the console. Then save.
 
 ## What we haven't tested
 
-- Pasting the TLS file. The paste order was tested over plain TCP.
-- Taking port49 off the switch.
-- Other releases. We tested Nexus 9300v 10.4(2)F over plain TCP and 10.6(2)F over both.
+- Hardware. We ran a Nexus 9300v on 10.4(2)F over plain TCP, and on 10.6(2)F over TCP and TLS.
+- Pasting the TLS file step by step, or on a switch that already has a finished file.
+- Turning port49 off.
 
-[How Cisco NX-OS behaves, and how we tested it](../../agents/platforms/cisco-nx-os.md) has every measurement behind this page.
+[Every measurement for Cisco NX-OS](../../agents/platforms/cisco-nx-os.md).
+
+Next: [Set up admin access](../admin-access.md).

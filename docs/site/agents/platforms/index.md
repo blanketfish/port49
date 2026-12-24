@@ -13,23 +13,19 @@ Each platform has a page with every fact the lab measured, sorted by topic, with
 
 ## How to read a device page
 
-Each setup page has the same sections in the same order:
-
-1. Before you start
-2. Load the configuration
-3. Paste it, step by step
-4. Check that it works
-5. Locked out partway
-6. Turn it off again
-7. What we haven't tested
-
-If something doesn't exist on a platform, the section says so in one sentence. What happens when port49 is down is not on these pages: [Get in with break-glass](../../fix/break-glass.md) has it for every platform.
+Every setup page has the same sections in the same order: Before you start, Load the configuration, Paste it step by step, Check that it
+works, Locked out partway, Turn it off again, What we haven't tested. If something doesn't exist on a platform, the section says so.
+Each setup page has that platform's behavior when port49 can't answer, and [Get in with break-glass](../../fix/break-glass.md) compares them all.
 
 The details page lists every measured fact, sorted by topic, with the release it was measured on and a link to the lab note. A fact is measured when a linked results note shows it. A fact is unmeasured when it appears only in a yellow "Unmeasured" box.
 
 A box that says a device is "reported" to do something means a person saw it and the lab did not measure it. Treat that as an expectation, not a limit.
 
 A result for one release is not a result for another release or hardware family the page does not name. A platform not listed was not tested.
+
+## Qualified platforms {#qualified-platforms}
+
+--8<-- "docs/qualified-platforms.md:3"
 
 ## What the status column means
 
