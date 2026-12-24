@@ -112,6 +112,7 @@ nav:
           - "Containers": install/containers.md
           - "Helm": install/helm.md
       - "Choose how people sign in":
+          - "Which one is yours?": install/sign-in/which-one-is-yours.md
           - "OIDC": install/sign-in/oidc.md
           - "Client certificate": install/sign-in/client-certificate.md
           - "Directory password": install/sign-in/directory-password.md
@@ -136,6 +137,7 @@ nav:
       - "Turn on backups": install/backups.md
       - "Turn on monitoring": install/monitoring.md
       - "Optional":
+          - "A second server": install/second-server.md
           - "TACACS+ over TLS": install/tls.md
           - "Several regions": install/several-regions.md
           - "A second factor at each device login": install/second-factor-per-login.md
@@ -159,10 +161,12 @@ nav:
           - "Move devices to TLS": operate/devices/move-to-tls.md
           - "Start a sync by hand": operate/devices/start-a-sync.md
       - "People":
+          - "Give someone access": operate/people/give-access.md
           - "Someone left or lost a laptop": operate/people/revoke.md
           - "Reset a second factor": operate/people/reset-second-factor.md
           - "A directory entry was re-created": operate/people/recreated-directory-entry.md
       - "Policy":
+          - "Example policies": operate/policy/examples.md
           - "Roles, scopes and grants": operate/policy/roles-scopes-grants.md
           - "Test and review a change": operate/policy/test-and-review.md
           - "Put a policy in place": operate/policy/put-in-place.md

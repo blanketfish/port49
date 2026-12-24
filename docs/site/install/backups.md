@@ -5,12 +5,12 @@ description: Schedule the etcd and enrollment backups, and keep the other things
 
 # Turn on backups
 
-This page makes sure you can recover from a lost host and hear about a problem before your devices do. At the end, backups run
-on a schedule and each has produced a first file, Prometheus scrapes port49, and the alert rules are loaded. Do it after
+This page makes sure you can recover from a lost host. At the end, backups run on a schedule and each has produced a first
+file. Do it after
 [Set up admin access](admin-access.md), and before people depend on port49.
 
-Without backups, a lost host loses the revocations, the enrolled second factors and the issuing CA. Without monitoring, no alert tells you that
-etcd's disk is slow or that port49d has stopped. Step 3 lists what each backup holds, and [Restore from a backup](../operate/servers/restore.md) says how to restore.
+Without backups, a lost host loses the revocations, the enrolled second factors and the issuing CA.
+Step 3 lists what each backup holds, and [Restore from a backup](../operate/servers/restore.md) says how to restore.
 
 === "systemd"
 
@@ -229,3 +229,5 @@ and your secrets manager. Three cautions:
 
 On Helm, [Back up with Velero](velero.md) covers the volumes. [Restore from a backup](../operate/servers/restore.md) says how to put them back. To restore the enrollment store from an export, see
 [Restore the enrollment store](../operate/servers/restore.md#restore-the-enrollment-store).
+
+Next: [Turn on monitoring](monitoring.md).

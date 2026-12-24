@@ -42,6 +42,7 @@
 - [systemd](https://blanketfish.github.io/port49/latest/install/systemd/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
 - [Containers](https://blanketfish.github.io/port49/latest/install/containers/): Install port49 with Docker Compose, step by step, with a check after each step.
 - [Helm](https://blanketfish.github.io/port49/latest/install/helm/): Install port49 on Kubernetes with the Helm chart, step by step, with a check after each step.
+- [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/): Pick OIDC, client certificates or a directory password by what your company already has.
 - [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/): Register port49 with an OIDC provider, turn on certificate issuance and back-channel logout, and recover when a logout did not land.
 - [Client certificate](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/): Trust a CA for client certificates and set how port49 checks certificate status with OCSP or CRLs.
 - [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/): Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
@@ -63,6 +64,7 @@
 - [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
 - [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/): Schedule the etcd and enrollment backups, and keep the other things a restore needs, for systemd, containers and Helm.
 - [Turn on monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/): Scrape port49's metrics with Prometheus and load its alert rules, for systemd, containers and Helm.
+- [A second server](https://blanketfish.github.io/port49/latest/install/second-server/): Run a second port49d and broker on the same etcd, so that logins go on when one server is down.
 - [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 - [Several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
 - [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
@@ -88,9 +90,11 @@
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
 - [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept on the device until the new one works.
 - [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Start a sync from NetBox or Nautobot now, see when the next one comes, and move between a file and the inventory service.
+- [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices by adding them to a directory group or to the policy, and check that it works.
 - [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 - [A directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
+- [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): A complete policy to copy, where network admins may run everything and helpdesk may only run show commands.
 - [Roles, scopes and grants](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/): The blocks of a policy file: who, where and what, how a permit and a deny combine, and how a grant ties them together.
 - [Test and review a change](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/): Test a policy, see what a change gives to whom before it ships, and ask why port49 decided something.
 - [Put a policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
