@@ -39,6 +39,9 @@ What the file does, in the order it does it:
 - **What port49 hears:** an accounting destination for each server, so records leave the device. It needs the routing instance too.
 - **The break-glass account** has `class super-user`. You set its password by hand.
 
+!!! warning "A reply over 255 bytes may lock people out"
+    On hardware, a longer reply locked users out. port49 does not cap the total reply: `port49 policy test` only warns when one is over 255 bytes. Fix every such warning, and test long policies on your own hardware before you rely on them. [A Junos reply over 255 bytes](../../operate/policy/junos-reply-size.md) explains it.
+
 The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). It runs inside the port49d server or its container, where the command and `port49d.yaml` are. It prints `set` and `delete` lines on standard output, and no secret is read.
 
 ### If you use TLS, do this first
@@ -46,9 +49,6 @@ The login classes and the remote template user are not in the files. Step 4 belo
 The TLS file needs trust files and a client key on the device, and we have no tested way to install them (see the warning at the top). If you try the PKI store anyway, the file's own comments say what to create first. Always set the port in the file to port49d's TLS port: without it the device dials 49.
 
 If you set [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names) on port49d, list every address the device may dial, or leave it unset. The device sends the server's address as the name, and port49d refuses a name it wasn't given.
-
-!!! warning "A reply over 255 bytes may lock people out"
-    On hardware, a longer reply locked users out. port49 does not cap the total reply: `port49 policy test` only warns when one is over 255 bytes. Fix every such warning, and test long policies on your own hardware before you rely on them. [A Junos reply over 255 bytes](../../operate/policy/junos-reply-size.md) explains it.
 
 ## Paste it, step by step
 

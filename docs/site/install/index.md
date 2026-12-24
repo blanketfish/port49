@@ -25,7 +25,8 @@ Your devices stay as they are. They don't need new software.
 
 ## Choose how to run it
 
-Pick the one your team already runs. All three give you the same result.
+Pick the one your team already runs. With systemd and Helm you can run two copies of port49d, so logins go on while one restarts. The
+containers guide runs one: while it restarts, nobody can log in through port49, only with the device's local account.
 
 | Method | You need | Guide |
 |---|---|---|

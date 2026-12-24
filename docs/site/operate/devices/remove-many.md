@@ -27,7 +27,11 @@ force out of service. A device counts when it is removed, newly refused admissio
 ## Remove many devices on purpose {#a-deliberate-large-removal}
 
 Decommissioning more than a tenth of the fleet is a planned change. Do it in daytime, with the source's owner reachable.
-Raise **both** limits, in this order. The service has one, and port49d and the broker each have one:
+Raise **both** limits, in this order. The service has one, and port49d and the broker each have one.
+
+!!! warning "Put the limits back afterwards"
+    While they are at 100, one wrong edit can take every device out of port49, and nobody can log in through it. Step 4 puts them back.
+
 
 1. If the devices come from the service, raise [`safety.max_removed_percent`](../../reference/config/port49-inventory.md#safety-max_removed_percent) (or the source's own) in
    `port49-inventory.yaml` and restart the service.
@@ -61,22 +65,18 @@ Raise **both** limits, in this order. The service has one, and port49d and the b
 
     === "Helm"
 
-        A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Save this as `limit.yaml` and upgrade:
-
-        ```yaml title="values.yaml"
-        config:
-          port49d: {inventory: {max_removed_percent: 100}}
-          broker: {inventory: {max_removed_percent: 100}}
-        ```
+        A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Your other values stay:
 
         ```sh title="Where you run kubectl and helm"
-        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f limit.yaml
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+          --set config.port49d.inventory.max_removed_percent=100 \
+          --set config.broker.inventory.max_removed_percent=100
         kubectl -n port49 rollout status statefulset/port49-port49d
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
 3. Make the change, as [Change the policy or the inventory file](../policy/change.md) says, and watch every process apply it.
-4. **Lower both back**, and make both read the lower limit. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with `helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10`.
+4. **Lower both back**, and make both read the lower limit. In the service, set its limit back and restart it. With systemd, take the line out of both files in `/etc/port49/` and run `sudo systemctl reload port49d port49-broker` again. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with `helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10`.
 
 Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to. So port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.
 

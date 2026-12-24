@@ -49,7 +49,7 @@ To build it from source instead, for a release that isn't published yet, run thi
 file it writes is the client, and step 2 installs it:
 
 ```sh title="In a checkout of the port49 repository"
-go build -o port49 ./cmd/port49
+go build -tags hwkey_dlopen -o port49 ./cmd/port49
 ```
 
 ## 2. Install it with mode 0755

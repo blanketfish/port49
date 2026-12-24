@@ -78,7 +78,7 @@ The [`platforms` entry](../../reference/config/policy.md#platforms) in the polic
 
 5. [Add the device to the inventory](index.md#add-to-the-inventory) on every port49d it uses.
 
-These steps were tested with the whole file in place.
+We haven't tested pasting these lines. Our lab started the device with the whole file already in its config, and that worked. So keep your session open until the check below passes.
 
 ## Check that it works
 

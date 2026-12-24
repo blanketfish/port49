@@ -40,7 +40,7 @@ holds `devices: []`, an empty list, as the install left it ([why](index.md#set-u
     - [`addresses`](../../reference/config/inventory.md#devices-addresses): every address it may connect from
     - [`attributes`](../../reference/config/inventory.md#devices-attributes): free keys that policy scopes match on
 
-2. Make sure `port49d.yaml` and `port49-broker.yaml` name the file in [`inventory_file`](../../reference/config/port49d.md#inventory_file), and leave `inventory.service` out: each takes only one of them. The shipped configs already name it: `/etc/port49/inventory.yaml` with systemd, containers and Helm.
+2. Make sure `port49d.yaml` and `port49-broker.yaml` name the file in [`inventory_file`](../../reference/config/port49d.md#inventory_file), and leave `inventory.service` out: each takes only one of them. The shipped configs already name it: `/etc/port49/inventory.yaml` with systemd and containers. With Helm the chart writes the path itself.
 3. Put the file in place for your install method, as in step 2 of [Change the policy or the inventory file](../../operate/policy/change.md). With systemd, that is a copy to `/etc/port49/` on every port49d and broker server, then `sudo systemctl reload port49d port49-broker`. With containers, edit `config/inventory.yaml` and run `docker compose up -d`, which copies it into the volumes. With Helm, `helm upgrade` with `--set-file inventory=inventory.yaml`. Look for `inventory reloaded` in the log of port49d and of the broker.
 
 Every key is in the [inventory file reference](../../reference/config/inventory.md). port49d refuses the whole file for an

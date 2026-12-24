@@ -10,6 +10,8 @@ after a restore, or to find out what counts as a change.
 
 ## What counts as a change
 
+These two do **not** count as a change of a key:
+
 - A new version of the same key, and a key set that accepts every key of the old one under the same `secret_ref`. So you can
   move a site without failed logins: list the old key under `accept` in the new key set first
   ([Rotate a device key](../keys/device-key.md)).

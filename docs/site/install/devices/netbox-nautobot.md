@@ -262,7 +262,7 @@ Two settings of your own go in before the first start:
 
 2. **Key groups that cover your devices.** In the policy, [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) must match each device by address, site, role or
    name. A device that none of them matches has no shared key, so its logins fail, and when none of your devices matches, the service publishes
-   nothing. The shipped policy has `192.0.2.0/24`: replace it with the network your devices connect from, on every port49d and broker host and on this one.
+   nothing. The shipped policy has an example network (`192.0.2.0/24` with systemd, `172.30.49.0/24` with containers): replace it with the network your devices connect from, on every port49d and broker host and on this one.
 
 Each device needs its own name and its own address. port49 tells devices apart by them, but NetBox allows the same name in two
 sites and the same address in two VRFs.
