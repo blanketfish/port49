@@ -16,6 +16,7 @@
 - [Is port49 right for you?](https://blanketfish.github.io/port49/latest/start/is-it-for-you/): What port49 needs, what it costs to run, what we haven't tested yet, and when it is the wrong choice.
 - [How a login works](https://blanketfish.github.io/port49/latest/start/how-a-login-works/): What port49 is, its parts, and what happens when someone logs in to a device.
 - [Try it on one machine](https://blanketfish.github.io/port49/latest/start/try-it/): Run the whole of port49 on one host with Docker Compose, using a throwaway certificate authority, and sign in to it.
+- [A small pilot](https://blanketfish.github.io/port49/latest/start/pilot/): Log in to one real switch through port49, beside your current TACACS+ server, on one Linux host, and go back when you are done.
 - [Words we use](https://blanketfish.github.io/port49/latest/start/words-we-use/): The terms the port49 docs use, each in one line: principal, token, broker, break-glass and the rest.
 
 ## Install
