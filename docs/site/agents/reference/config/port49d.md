@@ -33,13 +33,13 @@ Paths are read as written: a relative path resolves against port49d's working di
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
-Run the check as the service's user, after every edit and before a restart:
+Run [`port49d check-config`](../commands/port49d.md#port49d-check-config) as the service's user, after every edit and before a restart:
 
 ```sh title="On the port49d server"
 sudo -u port49d port49d check-config --config /etc/port49/port49d.yaml
 ```
 
-The broker has its own check, on the broker server:
+The broker has its own check, [`port49-broker check-config`](../commands/port49-broker.md#port49-broker-check-config), on the broker server:
 
 ```sh title="On the broker server"
 sudo -u port49-broker port49-broker check-config --config /etc/port49/port49-broker.yaml

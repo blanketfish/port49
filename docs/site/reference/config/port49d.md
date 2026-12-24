@@ -18,7 +18,7 @@ port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both ha
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
-After every edit, run the check as the service's user:
+After every edit, run [`port49d check-config`](../commands/port49d.md#port49d-check-config) or [`port49-broker check-config`](../commands/port49-broker.md#port49-broker-check-config), as the service's user:
 
 ```sh title="On the port49d server"
 sudo -u port49d port49d check-config --config /etc/port49/port49d.yaml
