@@ -387,101 +387,91 @@ Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades a Compose install of port49. At the end the containers run the new version. The stack is one host, so
-**no login is answered on it while port49d restarts. Have break-glass ready** (the device's local account).
+This page upgrades a Docker Compose install of port49. At the end the containers run the new version.
 
-Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/reference/versions/) first. They say whether
-the release changes the roles, the config or the sealing key.
+!!! warning "Nobody can log in on this host while port49d restarts"
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+
+Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
+([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
 
 ## 1. Check out the release
 
-Build a release, never a branch: `main` holds code that no release has. Use the version from the release notes.
+Use a release, never a branch, which can hold unreleased code:
 
 ```sh title="On the port49d server, in the Compose folder"
 git fetch --tags
 git checkout v<version>
 ```
 
-If git says your edits to `config/` would be overwritten, copy those files aside first, check out, then put them back.
-We haven't tested this.
+If git says that it would overwrite your edits in `config/`, copy those files aside, check out, and put them back.
 
 ## 2. Take a snapshot
 
-Before the roles or the containers change, take a snapshot of etcd, as in
-[Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/). Copy your
-`config/` folder and `.env` aside too. They are how you go back. They hold no secrets: the keys are in `local/`, which git
-doesn't touch, and in the volumes.
+[Save etcd](https://blanketfish.github.io/port49/latest/install/backups/). Then save your config, which holds no secrets:
 
 ```sh title="On the port49d server, in the Compose folder"
 cp -a config config.before-upgrade
 cp -a .env .env.before-upgrade        # if you have one
 ```
 
-## 3. Re-apply the roles when the release notes say so
+## 3. Apply the etcd roles when the release notes say so
 
-Do this before the containers are recreated: a new port49d can refuse to start for a grant the old roles lack. Run
-`docker compose build` first, so that you print the roles with the new release's `port49d`. The build leaves the running
-containers alone. `etcd-init` applies
-`port49d store-roles`' output once and finds auth enabled on every later `up`. When a release changes the roles, apply the
-new output by hand as etcd's root. port49d does not apply it for you. It names `port49d store-roles` in its refusal for
-some missing grants, but it does not check every grant.
+Do this before the containers restart: a new port49d can refuse to start for a grant the old roles lack. The stack applies the roles only once, at the
+install.
 
-## 4. Rebuild and recreate
+The first two commands build the new version and print its roles with
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles). The third applies them as etcd's root. `already exists` errors are normal.
 
-On the Docker host, in the Compose folder:
+```sh title="On the port49d server, in the Compose folder"
+docker compose build
+docker compose run --rm setup
+docker compose run --rm --no-deps \
+  -e ETCDCTL_ENDPOINTS=https://etcd-1:2379,https://etcd-2:2379,https://etcd-3:2379 \
+  -e ETCDCTL_CACERT=/etcd-root/ca.pem -e ETCDCTL_CERT=/etcd-root/root.pem -e ETCDCTL_KEY=/etcd-root/root-key.pem \
+  --entrypoint sh etcd-init /etcd-root/roles.sh
+```
+
+## 4. Rebuild and restart
+
+Build the new version and check your config with it. Nothing restarts yet:
 
 ```sh title="On the port49d server, in the Compose folder"
 docker compose build
 docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
-docker compose up -d
 ```
 
-Each check ends `0 refusals`; the image runs as 65532, so the root refusal never applies. What it checks is in the
-[configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart).
-An `up -d` after the image was rebuilt recreates port49d and the broker, so a policy edit in the same
-change arrives by a restart, not a reload. Rebuild and `up -d` as one change, then make policy edits
-with a plain `up -d`.
-
-To check, run this on the Docker host, in the Compose folder:
+Each check must end with `0 refusals`. If not, [fix what it names](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart) first. Then restart, which ends the
+sessions in flight:
 
 ```sh title="On the port49d server, in the Compose folder"
+docker compose up -d
 docker compose ps
 docker compose exec port49d port49d --version
-curl 127.0.0.1:9049/readyz
 ```
 
-Both containers are `healthy`, the version is the new one, and `/readyz` answers `200`.
+You should see `healthy` for both, and the new version.
 
-The recreate closes the sessions in flight, and no login is answered on this host until port49d is
-`healthy` again.
-
-With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
-before the `up` and after it, on the Docker host, in the Compose folder ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config)):
+If you run port49-inventory, the same `up -d` restarts it. [Check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) its config before, and its version
+after. Logins go on meanwhile:
 
 ```sh title="On the inventory sync server, in the Compose folder"
-docker compose run --rm --no-deps port49-inventory check-config      # before: ends "the offline checks pass"
-docker compose exec port49-inventory port49-inventory --version     # after: the new version
+docker compose run --rm --no-deps port49-inventory check-config
+docker compose exec port49-inventory port49-inventory --version
 ```
+
+Then [check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/).
 
 ## 5. Go back if the new version won't start
 
-Check out the old tag, put your copies of `config/` and `.env` back, then rebuild and recreate. A new config or policy can
-name keys the old port49d refuses, so the copies matter. If the notes say the sealing key changed, follow their way back, not this one. We haven't tested going back.
-
-The `/*` after the copy's name matters: without it, `cp` puts the copy inside `config/`, exits 0 and changes nothing. Files
-the new version added stay in place.
+Check out the old release, put your copies back, and rebuild. Keep the `/*` in the `cp` line: without it nothing is replaced, and `cp` gives no error. If the
+release notes say that the encryption key changed, follow them instead. We haven't tested going back.
 
 ```sh title="On the port49d server, in the Compose folder"
 git checkout v<old-version>
 cp -a config.before-upgrade/* config/
 cp -a .env.before-upgrade .env        # if you made one
-```
-
-Then build and recreate, as in step 4:
-
-```sh title="On the port49d server, in the Compose folder"
 docker compose build
 docker compose run --rm --no-deps port49d check-config
 docker compose run --rm --no-deps port49-broker check-config
@@ -490,9 +480,7 @@ docker compose up -d
 
 ## 6. Two groups of servers
 
-The stack is one host with its own etcd. Two groups of servers, for example a lab and production, are two
-hosts that each run the stack with their own secrets. They share nothing. Upgrade one host, check it, then
-the other.
+If you run two separate stacks, for example a lab and production, upgrade one, check it, then the other.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

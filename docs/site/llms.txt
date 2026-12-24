@@ -83,33 +83,33 @@
 
 ## Operate
 
-- [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and the stores are healthy.
+- [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and etcd are healthy.
 - [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/devices/change/): Add a device to port49, give it a new address or name, replace a switch, or take a device out, and see that port49 took the change.
 - [A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What to do when a sync or a policy edit would give many devices another key or address, and port49 holds or refuses it.
 - [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
 - [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept on the device until the new one works.
 - [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Start a sync from NetBox or Nautobot now, see when the next one comes, and move between a file and the inventory service.
-- [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices by adding them to a directory group or to the policy, and check that it works.
-- [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
-- [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
-- [A directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
+- [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices, through a directory group or in the policy, and check that it works.
+- [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
+- [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone set up a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
+- [A directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Let a person sign in again after their entry in LDAP or Active Directory was deleted and made again.
 - [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): A complete policy to copy, where network admins may run everything and helpdesk may only run show commands.
 - [Roles, scopes and grants](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/): The blocks of a policy file: who, where and what, how a permit and a deny combine, and how a grant ties them together.
 - [Test and review a change](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/): Test a policy, see what a change gives to whom before it ships, and ask why port49 decided something.
 - [Put a policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
 - [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
-- [What you have and when it expires](https://blanketfish.github.io/port49/latest/operate/keys/): Which of port49's keys rotate, and which page to follow for each, so nobody is locked out.
-- [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new shared key for your devices, switch to it, and retire the old one, without locking any device out.
-- [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): Replace the key that seals port49's stored records, in three steps, without making any record unreadable.
-- [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/): Keep every broker on the same certificate authority, and replace it with an overlap so issued certificates stay valid.
-- [Rotate the inventory signing key](https://blanketfish.github.io/port49/latest/operate/keys/inventory-signing-key/): Change the key the inventory service signs bundles with, while port49d accepts both until the switch is done.
-- [etcd's certificates](https://blanketfish.github.io/port49/latest/operate/keys/etcd-certificates/): Replace the certificate authority that signs etcd's certificates, without losing etcd for port49d, the broker or the inventory service.
+- [What you have and when it expires](https://blanketfish.github.io/port49/latest/operate/keys/): Every key and certificate port49 uses, how long each lasts, what warns you before it ends, and how to replace it.
+- [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new shared key for your devices, move the devices to it, and take the old one away, without locking any device out.
+- [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): Replace the key that encrypts port49's stored records, in three steps, without losing a record.
+- [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/): Replace the certificate authority inside the broker, with an overlap so that people stay signed in.
+- [Rotate the inventory signing key](https://blanketfish.github.io/port49/latest/operate/keys/inventory-signing-key/): Give port49-inventory a new signing key, while port49d and the broker accept both until the switch is done.
+- [etcd's certificates](https://blanketfish.github.io/port49/latest/operate/keys/etcd-certificates/): Renew the certificates that etcd, port49d and the broker use between them, and replace the CA that signs them, without losing etcd.
 - [Upgrade with systemd](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/systemd/): Upgrade a systemd deployment of port49 one server group at a time.
 - [Upgrade with containers](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/containers/): Upgrade a Docker Compose deployment of port49.
 - [Upgrade with Helm](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/helm/): Upgrade a Helm release of port49 without dropping device logins.
 - [Restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/): The steps to restore etcd from a snapshot without letting a revoked person back in.
-- [Look after etcd](https://blanketfish.github.io/port49/latest/operate/servers/etcd/): Turn on auto-compaction, set the quota and watch the size, so that etcd does not fill up.
+- [Look after etcd](https://blanketfish.github.io/port49/latest/operate/servers/etcd/): Keep port49's etcd from filling up, and know what else it needs from you.
 
 ## Fix
 
