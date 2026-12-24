@@ -32,5 +32,8 @@ you find one, tell the person who asked you.
 - [Client and Python library: every case](python-host-keys.md): the client's session, `port49 ssh`, hardware keys, and the library's
   errors, retries and host keys.
 - [Ansible collection: every case](ansible-host-keys.md): the lookup's options, errors and host keys.
+- [Sign-in and TLS: every case](sign-in.md)
+- [Python host keys: every case](python-host-keys.md)
+- [Ansible host keys: every case](ansible-host-keys.md)
 - [What the stores do](stores.md)
 - [What a restore does](restores.md)

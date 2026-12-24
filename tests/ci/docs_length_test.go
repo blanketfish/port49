@@ -34,23 +34,17 @@ var ownLimit = map[string]int{
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
 // limit, take it off the list. The list has to become empty.
 var stillOver = map[string]int{
-	"install/admin-access.md":               1123,
-	"install/backups.md":                    1726,
-	"install/containers.md":                 2837,
-	"install/helm.md":                       3215,
-	"install/index.md":                      1605,
-	"install/scripts-and-services.md":       1274,
-	"install/secret-managers.md":            1186,
-	"install/sign-in/client-certificate.md": 1410,
-	"install/sign-in/groups.md":             1296,
-	"install/sign-in/oidc.md":               1435,
-	"install/systemd.md":                    3225,
-	"install/tls.md":                        1322,
-	"install/velero.md":                     2552,
-	"operate/keys/device-key.md":            2468,
-	"operate/keys/encryption-key.md":        2348,
-	"operate/people/revoke.md":              1532,
-	"operate/servers/restore.md":            2496,
+	"install/backups.md":             1726,
+	"install/containers.md":          2837,
+	"install/helm.md":                3215,
+	"install/index.md":               1605,
+	"install/secret-managers.md":     1186,
+	"install/systemd.md":             3225,
+	"install/velero.md":              2552,
+	"operate/keys/device-key.md":     2468,
+	"operate/keys/encryption-key.md": 2348,
+	"operate/people/revoke.md":       1532,
+	"operate/servers/restore.md":     2496,
 }
 
 var (

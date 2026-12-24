@@ -1,68 +1,49 @@
 ---
 title: A second factor at each device login
-description: Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
+description: Require a touch on a hardware key or a fresh sign-in at your identity provider each time someone logs in to chosen devices.
 ---
 
 # A second factor at each device login {#per_login_mfa}
 
-Use this page to make chosen devices ask for a second factor at every login. At the end a login to those devices needs a
-touch on a hardware key, or a fresh sign-in with a second factor at your identity provider. The requirement is a proof at the
-device login, not the daily sign-in.
+At the end, a login to the devices you choose needs a fresh proof: a touch on the person's hardware key, or a new sign-in with a
+second factor at your identity provider. The daily sign-in stays as it is.
 
-A policy may ask for a second factor at each login to the devices it marks. This is a proof at the device login, not the
-daily sign-in. Write `per_login_mfa:` on `defaults:`, a role or a scope:
+!!! warning "Someone without the proof can't log in"
+    Before you turn this on, everyone who needs these devices must have a [YubiKey set up](../use/hardware-keys.md), or your provider must be ready
+    (below). A person whose session key is in a file can't use the touch.
+
+## 1. Mark the devices in the policy
+
+This asks for a touch on every device whose `tier` is `core`:
 
 ```yaml title="policy.yaml"
-defaults:
-  per_login_mfa: {accept: [hardware_key_touch, idp_mfa], reuse_for: 15m}
 scopes:
   - name: core
     match: {tier: core}
-    on_missing: include             # the requirement holds on a device the inventory cannot describe
+    on_missing: include
     security_log: true
     per_login_mfa: {accept: [hardware_key_touch], reuse_for: 5m}
-  - name: core_access
-    match: {tier: core}
-    on_missing: exclude             # the grant is earned by data
 ```
 
-The keys that matter:
+- [`accept`](../reference/config/policy.md#scopes-per_login_mfa-accept): `hardware_key_touch`, `idp_mfa` (the provider), or both.
+- [`reuse_for`](../reference/config/policy.md#scopes-per_login_mfa-reuse_for): how long one proof counts, 15 minutes unless you set it.
+- [`on_missing: include`](../reference/config/policy.md#scopes-on_missing): a device with no `tier` needs the proof too. With `exclude`, a sync that
+  loses the `tier` would switch the proof off.
 
-- [`defaults.per_login_mfa`](../reference/config/policy.md#defaults-per_login_mfa-accept): the requirement for every device
-- [`scopes.per_login_mfa`](../reference/config/policy.md#scopes-per_login_mfa-accept): the requirement for one scope
-- [`on_missing`](../reference/config/policy.md#scopes-on_missing): `include` keeps the requirement on a device the inventory can't describe
-- [`reuse_for`](../reference/config/policy.md#scopes-per_login_mfa-reuse_for): how long one proof counts
+Use this scope only for the proof. port49 refuses a grant on an `include` scope, so your grants stay on other scopes.
 
-The scope that carries the requirement is `include`, so a device whose `tier` is missing is still held to it. A grant on an
-include scope is refused, so the grant goes on `core_access`, a second scope with the same match. [`port49 explain`](../reference/commands/port49.md#port49-explain) on
-`core1` prints `per_login_mfa accept hardware_key_touch (defaults ∩ scope core); reuse_for 5m (scope core); applies to humans`.
+## 2. Test it and put it in place
 
-!!! warning "Don't put the requirement on an exclude scope"
-    Do not put the requirement on an `on_missing: exclude` scope to be able to grant on it. [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) reports
-    `per_login_mfa_on_missing_exclude`, because a sync that drops `tier` lifts the proof from the device.
+`port49 explain` ([reference](../reference/commands/port49.md#port49-explain)) shows what a login needs:
 
-The keys:
-
-- `accept` is `hardware_key_touch` (a touch on the token holding the session key), `idp_mfa` (a fresh
-  identity-provider sign-in showing a second factor) or both.
-- `reuse_for` runs from `0m` to `8h` (`15m` by default).
-- Leaving the block out means no requirement. There is no `none`.
-
-How the levels combine and what a refusal looks like:
-
-1. The strictest level wins. On a device the requirement is the intersection of the `accept` lists of every level that
-   applies, with the least `reuse_for`. An empty intersection is a load error.
-2. A scope that selects by an attribute other than `name` must declare [`on_missing`](../reference/config/policy.md#scopes-on_missing) and `security_log: true`.
-3. A machine principal is exempt unless a level sets `applies_to_machines: true`, and then it proves with
-   `hardware_key_touch` alone.
-4. An unmet requirement answers `deny` with `per_login_mfa_required`, or `per_login_mfa_unavailable` when no method this
-   broker can verify satisfies it.
-5. It gates logins and refreshes, never a live session. Adding one revokes nothing.
-
-[`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff) fails, as `per_login_mfa_weakened`, on a weakening that no session test asserts. The test must be
-new or changed against the old file. Widening the scope above to `accept: [hardware_key_touch, idp_mfa]` prints this and
-exits 1:
-
-```text title="You should see"
-per_login_mfa_weakened: netops on core1: accept [hardware_key_touch] reuse_for 5m (defaults ∩ scope core) -> accept [hardware_key_touch, idp_mfa] reuse_for 5m (defaults ∩ scope core); no session test asserts it: add {subject: netops, device: core1, per_login_mfa: {accept: [hardware_key_touch, idp_mfa], reuse_for: 5m}}
+```sh title="In your policy repository"
+port49 explain --policy policy.yaml --inventory inventory.yaml --principal user:alice@example.com --device core1 --command "show version"
 ```
+
+You should see `per_login_mfa accept hardware_key_touch`. Then [put the policy in place](../operate/policy/put-in-place.md). Open sessions go on. Scripts
+and services need no proof, unless you set [`applies_to_machines`](../reference/config/policy.md#defaults-per_login_mfa-applies_to_machines).
+
+## The provider instead of a touch
+
+`idp_mfa` needs an [OIDC](sign-in/oidc.md) provider whose sign-in says `mfa` in the token's `amr` claim. Keycloak doesn't by
+default: [what to set](../agents/sign-in.md#per-login). We haven't tested another provider.
