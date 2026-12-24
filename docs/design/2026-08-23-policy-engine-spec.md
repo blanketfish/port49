@@ -4402,7 +4402,7 @@ images, none wider than port49 permits, and the commit checker took every wire r
 renders.
 
 **As built (plan 5b).** The projection ships in platform set **1.1.0**; a policy that pins
-none renders with 1.0.0 and Junos gets nothing, as before, so turning it on is a pin move
+none is refused, and a policy on 1.0.0 gets Junos nothing, as before, so turning it on is a pin move
 `port49 policy diff` gates like any adapter edit. `internal/projection` renders each
 composition, and proves the reply before it is sent: every command the device would run under
 it is one port49 permits. It reads the device as the lab measured it (L11): a command runs
@@ -4977,10 +4977,14 @@ platform ships only if the device's commit checker takes every wire regex shape 
 renders** (§8, "The device validates configuration but not wire attributes"; L9): if it rejects
 one, that set ships Junos unprojected, which fails closed, rather than send a regex the device
 may ignore or read otherwise. **A
-policy that pins none renders with 1.0.0, the first set, on every binary** — so a policy
-written before pinning existed never changes on upgrade, and moves forward only by pinning a
-newer set. A start, a reload, `check-config` and `policy test` print a notice that such a policy
-pins none, and how many Junos devices its rules are not sent to. The policies port49 ships pin the
+policy that pins none is refused at load, by every tool and daemon that loads one.** (Ruling 2026-12-24. Until then a policy
+that pinned none rendered with 1.0.0, the first set, which gave an operator old device settings without their knowing, and
+Junos none of its command rules.) The refusal says what is missing, why, the line to write (the newest set the binary ships)
+and how to see what the move changes; where the inventory has devices that 1.0.0 sends no command rules to and the newest
+does (Junos), it also says why the newest set cannot simply be added to a policy in use (§12), and offers `platform_set: 1.0.0`
+as the line that changes nothing. `port49 platform upgrade` reads a file with no line as set 1.0.0, so it stays the way out.
+A port49d whose policy file lacks the line does not start on a new binary, and one already running keeps the policy it has until
+a reload, which refuses the file as any other refused policy. The policies port49 ships pin the
 newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and

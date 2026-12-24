@@ -9,12 +9,12 @@ A platform set is a numbered version of what port49 knows about each platform: w
 sends and how its privilege is written. Your policy pins one with `platform_set:`. This page shows how to move to a newer
 set as a reviewed change. At the end the policy names a set, and you know what changed.
 
-A policy that pins none uses `1.0.0` on every later binary, so upgrading port49 never changes what a policy renders.
+A policy must pin one: without `platform_set:` it is refused. The pin means upgrading port49 never changes what a policy renders.
 [`port49 platform list`](../../reference/commands.md#port49-platform-list) and `show` print the newest set unless you pass `--set` or the policy.
 
 ## Do you need to move?
 
-A policy with no `platform_set:` misses these things, compared with the newest set, `1.4.0`:
+A policy on `1.0.0` misses these things, compared with the newest set, `1.4.0`:
 
 | Platform | What `1.0.0` lacks |
 |---|---|
@@ -25,8 +25,8 @@ A policy with no `platform_set:` misses these things, compared with the newest s
 
 A platform port49 ships no settings for gets the same generic ones in every set.
 
-port49d and the broker print a notice at start and at each reload while the policy names no set. `check-config` and
-[`port49 policy test`](../../reference/commands.md#port49-policy-test) print it too. It refuses nothing.
+port49d, the broker and the policy commands refuse a policy with no set. The error names the line to write. To see what a move
+changes first, run [`port49 platform upgrade`](../../reference/commands.md#port49-platform-upgrade) with `--to`. It works on a file with no set, and compares the move with `1.0.0`.
 
 - **No Junos devices:** move when you like, with the steps below.
 - **A new deployment with Junos:** put `platform_set: 1.4.0` in the policy from the start, before you add Junos devices.
