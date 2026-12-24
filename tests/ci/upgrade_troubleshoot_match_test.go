@@ -200,6 +200,7 @@ var sharedTroubles = []trouble{
 		lacks: map[string]string{systemdReadme: "the files are in a folder on the server", composeReadme: "the files are in a volume on the Docker host"}},
 	{what: "never to run init-issuer or forget-issuer for a CA that differs",
 		anyOf: []string{"Don't run `init-issuer` or `forget-issuer`"}},
+	{what: "etcd's roles that are not in force", anyOf: []string{"are not in force"}},
 	{what: "an etcd below the version port49 needs", anyOf: []string{"below the floor"}},
 	{what: "an etcd that cannot be reached at the start", anyOf: []string{"start_timeout"}},
 	{what: "a broker that cannot write its state directory", anyOf: []string{"cannot be written by this process"}},

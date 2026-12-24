@@ -56,6 +56,8 @@ Look at `reason`, or at `unvalidated.diagnosis`:
 | `no_grants_matched` | The policy gives them no access to this device. | [Give access](../operate/people/give-access.md), or correct the device's site or platform in the inventory. |
 | `token_not_found`, with `credential_unrecognized: true` | They typed a password. The device takes only port49 tokens. | Log in with [`port49 ssh`](../reference/commands/port49.md#port49-ssh). |
 | `token_not_found` or `token_spent` | The token expired, was used before, or is for another device. | Get a new one with [`port49 token`](../reference/commands/port49.md#port49-token). |
+| `identity_unmapped` | Their directory entry is missing, or was deleted and made again. | [A directory entry was re-created](../operate/people/recreated-directory-entry.md) |
+| `sign_in_throttled` or `enrollment_closed` | Too many wrong tries, or no authenticator yet. | [Reset a second factor](../operate/people/reset-second-factor.md) |
 | `no_known_key_matches` or `matches_retired` | The device has a wrong or old shared key. | [Put the current key on it](../operate/keys/device-key.md). |
 | `unadmitted_source` | The device connects from an address port49 doesn't know. `unvalidated.source` shows it. | Correct [the address](../operate/devices/change.md) in the inventory, or set the source interface on the device. |
 | `transport_mismatch` | The device uses the TCP port and should use the TLS one, or the other way round. | Correct the port on the device. |

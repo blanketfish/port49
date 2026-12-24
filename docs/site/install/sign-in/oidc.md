@@ -110,7 +110,7 @@ Put your provider's values in the `oidc` entry you made in step 4 of your instal
 | Containers | `local/broker/idp-ca.pem` | `/etc/port49/broker/idp-ca.pem` |
 | Helm | key `idp-ca.crt` of the Secret `port49-broker-tls` | `/etc/port49/broker/idp-ca.crt` |
 
-Then check the config ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
+With Helm, put the block under `config.broker` in `values.yaml`. Then check the config ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
 
 --8<-- "docs/site/_snippets/restart-broker.md"
 

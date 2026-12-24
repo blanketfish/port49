@@ -5,7 +5,7 @@ description: What to do when a store does not answer, is full, is corrupt or tak
 
 # etcd is down, full or damaged
 
-etcd is port49's database. When it fails, port49d closes its TACACS+ port, so devices use their local login. It opens again by
+etcd is port49's database. When it fails, port49d closes its TACACS+ port, so devices use [break-glass](break-glass.md). It opens again by
 itself. **Fix etcd and don't restart port49d.**
 
 [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) shows which store is down
@@ -58,11 +58,11 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
 
 === "systemd"
 
-    Use the root certificate from [the install](../install/systemd.md):
+    As root, use the certificate from [the install](../install/systemd.md#2-set-up-etcd):
 
     ```sh title="On an etcd server"
     export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
-           ETCDCTL_CERT=<root-client.pem> ETCDCTL_KEY=<root-client-key.pem>
+           ETCDCTL_CERT=/root/port49-etcd/root.pem ETCDCTL_KEY=/root/port49-etcd/root-key.pem
     ```
 
 === "Containers"

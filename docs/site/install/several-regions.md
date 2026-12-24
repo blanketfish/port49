@@ -60,7 +60,7 @@ stores:
 
 - [`endpoints`](../reference/config/port49d.md#stores-directory-etcd-endpoints): every member, because port49 doesn't find members by itself
 - [`call_timeout`](../reference/config/port49d.md#stores-directory-etcd-call_timeout): at least four times the round trip between your regions
-- [`encryption`](../reference/config/port49d.md#encryption): the same sealing key in every region. port49 doesn't start with another one.
+- [`encryption`](../reference/config/port49d.md#encryption): the same encryption key in every region. port49 doesn't start with another one.
 
 ## 3. Switch over
 

@@ -83,7 +83,8 @@ stays without accounting.
    `end`, which is normal for break-glass.
     - If a command is refused, go to [Locked out partway](#locked-out-partway).
     - If a line was wrong, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
-4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)).
+4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)). Then wait 1 minute over TCP, or 2
+   minutes over TLS.
 5. Log in as a port49 user, and save: run [`port49 login`](../../reference/commands/port49.md#port49-login) and
    [`port49 ssh <SWITCH>`](../../reference/commands/port49.md#port49-ssh), then type `copy running-config startup-config` on the switch.
    Break-glass can't save. Once port49 serves the switch, it refuses break-glass's commands, also in the session you pasted in.
@@ -104,7 +105,7 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
     `kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1`.
 
 3. Log in with break-glass. The switch must refuse it now. Also
-   [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+   [test that it gets you in, before you need it](index.md#break-glass-password).
 
 ### When port49 can't answer
 
@@ -129,7 +130,8 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 1. Take the switch out of the inventory on every port49d it uses. If it comes from NetBox or Nautobot, change it there, or the next sync
    puts the switch back.
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices,
-   [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait a minute.
+   [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
+   minutes over TLS.
 3. Log in over SSH with break-glass, type `configure terminal`, paste the whole file again, and save.
 4. Put the switch back in the inventory, and lower the limit again if you raised it.
 

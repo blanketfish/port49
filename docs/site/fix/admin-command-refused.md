@@ -46,7 +46,7 @@ the copy.
 
 === "Containers"
 
-    The shipped file is in the image. Save a copy of your own as `broker/attestation-roots.pem` in your `PORT49_COMPOSE_LOCAL` folder, and set
+    The shipped file is in the image. Save a copy of your own as `local/broker/attestation-roots.pem`, and set
     `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`:
 
     ```sh title="On the broker server, in the Compose folder"

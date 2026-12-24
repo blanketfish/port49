@@ -95,7 +95,7 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
     `kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1`.
 
 3. Log in with break-glass. The switch must refuse it now. Also
-   [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+   [test that it gets you in, before you need it](index.md#break-glass-password).
 
 ### When port49 can't answer
 

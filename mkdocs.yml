@@ -123,6 +123,7 @@ nav:
           - "From NetBox or Nautobot": install/devices/netbox-nautobot.md
           - "What the sync reads": install/devices/what-the-sync-reads.md
           - "From a file": install/devices/file.md
+          - "Move from a file": install/devices/move-from-a-file.md
       - "Write your first policy": install/first-policy.md
       - "Set up a device":
           - "Before you change a device": install/device/index.md

@@ -94,7 +94,7 @@ Everyone can end their own sessions. To revoke someone else's access or ask what
 
 ```yaml title="policy.yaml"
 subjects:
-  - {name: on_call, group: "cn=net-on-call,ou=groups,dc=example,dc=com", token_ttl: 5m, api: [revoke_others, explain_others]}
+  - {name: alice_admin, identity: ["user:alice@example.com"], token_ttl: 5m, api: [revoke_others, explain_others]}
 ```
 
 Everything that changes something also needs a touch of the person's security key ([Set up admin access](../../install/admin-access.md)).

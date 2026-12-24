@@ -121,3 +121,7 @@ certificates from [step-ca](https://smallstep.com/docs/step-ca). Use its certifi
 ## Kubernetes service accounts
 
 The [Kubernetes guide](https://github.com/blanketfish/port49/blob/main/examples/kubernetes/README.md) has a complete CronJob, what the cluster needs, and what each refusal means.
+
+## AI agents
+
+An agent can log in to devices with an identity of its own: [Give an AI agent access](../use/ai-agents.md).

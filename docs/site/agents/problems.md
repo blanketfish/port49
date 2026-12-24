@@ -25,7 +25,7 @@ port49d whose store is failing closes its listeners after about 5 seconds (at mo
 | NX-OS | At once when port49d is stopped. After about a second when its store is failing. | Refused while port49d is healthy. Works when port49d is stopped or its store is failing. |
 | EOS | At once when port49d is stopped. After about 5 seconds when its store is failing. Full control. | With the console lines off, it can't log in while port49d runs. Once port49d is stopped or its store is failing it logs in at level 1 only, and `enable` is refused. Turn the console lines on, and it gives full control at all times. |
 | IOS XR | At once when port49d is stopped. After about 6 seconds when its store is failing. If it is still refused after 15 seconds, stop port49d. | Refused while port49d answers or its store is failing. Works once port49d is stopped. After the listeners close: not tested. |
-| Junos | At once when port49d is stopped. After about 5 seconds when its store is failing (at most 11). | Not tested. Test it before you rely on it. |
+| Junos | At once when port49d is stopped. After about 7 seconds when its store is failing (at most 11). | Not tested. Test it before you rely on it. |
 | SR Linux | At once when port49d is stopped. After about 2 seconds when its store is failing. | Not tested. Test it before you rely on it. |
 
 Notes:

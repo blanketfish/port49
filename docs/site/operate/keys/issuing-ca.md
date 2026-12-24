@@ -77,9 +77,6 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
         docker compose restart port49-broker
         ```
 
-    If you added a second broker, copy the files that the command names into its volume before each restart, as in
-    [step 7 of the install](../../install/containers.md#7-make-the-issuing-ca), and delete `issuing-ca-next.pem` there in step 2.
-
 === "Helm"
 
     The broker's image has no shell, so a small pod opens each broker's volume. These commands are for two brokers and the release

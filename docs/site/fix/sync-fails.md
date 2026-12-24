@@ -85,19 +85,3 @@ port49 keeps the devices of the source that fails, and goes on with the others.
   for it.
 - **It can't open its saved inventory:** go to
   [If port49-inventory doesn't start](inventory-key.md#service-does-not-start).
-
-## A backup job fails
-
-=== "systemd"
-
-    `systemctl list-timers 'port49-*'` shows the last runs. Read the log with `sudo journalctl -u port49-etcd-snapshot.service` or
-    `-u port49-enrollments-export.service`. It is usually etcd's root certificate or a full `/var/backups`. Fix it, and start the service once by hand.
-
-=== "Containers"
-
-    port49 ships no backup job for containers. Check the one you made.
-
-=== "Helm"
-
-    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. If it names a `.new` file, an earlier run didn't finish. Delete that file from
-    a temporary pod that mounts the backup volume, and the next run works.

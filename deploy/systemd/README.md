@@ -85,7 +85,7 @@ etcdctl endpoint health --cluster
 
 Every secret is a file. Do this step on the port49d server.
 
-1. Make the sealing key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+1. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server"
@@ -330,7 +330,7 @@ Do this before any restart: a new port49d can refuse to start for a grant the ol
 
 1. On one port49d server, install the new package (the first command of step 4). Nothing restarts.
 2. Print the roles with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and run them as etcd's root,
-   as in points 1 to 3 of [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles). `already exists` errors are normal.
+   as in points 1 and 2 of [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles). `already exists` errors are normal.
 
 ## 4. Upgrade one server
 
@@ -383,7 +383,7 @@ If you run two separate groups, for example a lab and production, upgrade one gr
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use their local login. Run every
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
 command here on the server that fails.
 
 ## Find the cause

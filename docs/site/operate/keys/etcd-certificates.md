@@ -62,7 +62,7 @@ that.
 
     === "Helm"
 
-        Put the new files in your saved `~/port49-secrets`, and make each Secret again with the command that made it
+        Put the new files in `~/port49-pki`, and make each Secret again with the command that made it
         ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)). Add `--dry-run=client -o yaml | kubectl apply -f -` at its end,
         because the Secret exists. The backup job has its own `port49-etcd-root` in the namespace `port49`.
 

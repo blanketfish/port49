@@ -18,8 +18,8 @@ Run this first, on each port49d server your devices use:
 
 | The answer | What is wrong | What to do |
 |---|---|---|
-| None, or connection refused | port49d is not running. Devices use their local login. | [Start port49d](#start-port49d). |
-| `waiting for the store` | etcd, port49's database, doesn't answer. port49d has closed its TACACS+ port, so devices use their local login. | [Bring etcd back](etcd.md#when-the-session-store-is-the-one-that-is-down). |
+| None, or connection refused | port49d is not running. Devices use [break-glass](break-glass.md). | [Start port49d](#start-port49d). |
+| `waiting for the store` | etcd, port49's database, doesn't answer. port49d has closed its TACACS+ port, so devices use [break-glass](break-glass.md). | [Bring etcd back](etcd.md#when-the-session-store-is-the-one-that-is-down). |
 | etcd `is full` | etcd takes no writes, so no token works. port49d has closed its port. | [Make room in etcd](etcd.md#etcd-make-room). |
 | etcd `reports corruption`, or a line about port49d's role or its writes | The same. | [etcd takes no writes](etcd.md#etcd-takes-no-writes). |
 | `waiting for a first bundle` | A new port49d has no device list yet. | [Fix the sync](sync-fails.md). |
