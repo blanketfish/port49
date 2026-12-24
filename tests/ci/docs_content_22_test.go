@@ -13,13 +13,14 @@ import (
 func init() {
 	mustSay["use/ai-agents.md"] = append(mustSay["use/ai-agents.md"],
 		"applies_to_machines", "no_grants_matched", "authorize_command", "show running-config **",
-		"!!! warning \"Unmeasured\"", "L21-arista_eos.md", "never eAPI", "Never let an agent use a person's login.",
+		"never eAPI", "We haven't tested the other two", "Never let an agent use a person's login.", "don't use `show **`",
 	)
 	mustSay["agents/rules.md"] = append(mustSay["agents/rules.md"],
 		"per_login_mfa_required", "port49 ssh:", "per_login_mfa_unavailable", "applies_to_machines",
 		"no_grants_matched", "no_log: true", "port49.Workload", "Never use `port49.Agent`",
 		"An agent runs neither it nor ", "\n      register: out\n", "[WARNING]",
-		"connect(\"leaf1\", workload=workload)", "never call `connect` without `workload=`",
+		"L21-arista_eos.md",
+		"connect(\"leaf1\", workload=workload)", "never call `connect` without `workload=`", "Never eAPI",
 	)
 	mustSay["agents/set-up-port49.md"] = append(mustSay["agents/set-up-port49.md"],
 		"port49 policy test", "## Stop and ask a human", "merging a policy that grants access",

@@ -16,10 +16,8 @@ func init() {
 		"| `1.0.0` | The compatibility promise.",
 	)
 	mustSay["use/install-client.md"] = append(mustSay["use/install-client.md"],
-		"0755", "setgid",
-		"with mode `0755`, owned by root, with no setgid bit and no file capabilities",
-		"--module", "libykcs11",
-		"No path is probed.",
-		"the libykcs11.dylib of your yubico-piv-tool install",
+		"with mode `0755`, and no setgid bit or file capabilities", "port49-server", "-tags hwkey_dlopen", "SHA256SUMS",
 	)
+	mustSay["use/hardware-keys.md"] = append(mustSay["use/hardware-keys.md"], "--module", "libykcs11")
+	mustSay["agents/python-host-keys.md"] = append(mustSay["agents/python-host-keys.md"], "On macOS nothing is probed.")
 }

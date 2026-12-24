@@ -211,7 +211,7 @@ def readme_play(fake):
     """The README's mint-once play, split into (the play up to `vars:`, the vars lines), the mint
     pointed at the fake port49."""
     with open(README, encoding="utf-8") as f:
-        section = f.read().split("## Use: mint once per host per play", 1)[1]
+        section = f.read().split("## Write the play", 1)[1]
     play = re.search(r"```yaml[^\n]*\n(.*?)```", section, re.S).group(1)
     if play.count("enable=true)") != 1 or "  vars:\n" not in play or "  tasks:\n" not in play:
         raise AssertionError("the README's mint-once play changed shape; update readme_play")

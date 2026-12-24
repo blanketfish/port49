@@ -5,13 +5,18 @@ package ci
 // (_snippets/client-output.md, the end of the client's command page).
 func init() {
 	mustSay["use/log-in.md"] = append(mustSay["use/log-in.md"],
-		"agent.log", "XDG_RUNTIME_DIR", "max_session_age",
-	)
-	mustSay["use/log-in.md"] = append(mustSay["use/log-in.md"],
-		"port49 ssh:", "accept-new", "known_hosts", "../reference/reason-codes.md",
+		"port49 login", "port49 ssh core-sw01", "no agent at", "`port49 ssh: core-sw01:`",
+		"Check the new key before you remove the old one", "ssh-keygen -R", "They can end your access everywhere",
+		"install -m 600",
 	)
 	mustSay["use/hardware-keys.md"] = append(mustSay["use/hardware-keys.md"],
-		"port49 hwkey setup", "port49 hwkey status", "roots: from broker", "roots: --roots", "--roots",
-		"Unmeasured", "L60", "L63", "log in again", "install-client.md",
+		"port49 hwkey setup", "port49 hwkey status", "Take that file only from whoever runs port49", "install-client.md",
+		"replaces the key in the slot", "you can't log in to it with a key kept in a file", "Too many wrong PINs lock the key",
+		"Run `port49 login` to log in again", "Never lend them", "We haven't run `port49 hwkey` itself on a real key",
+	)
+	// How the client behaves in detail, and what is measured on a hardware key.
+	mustSay["agents/python-host-keys.md"] = append(mustSay["agents/python-host-keys.md"],
+		"agent.log", "XDG_RUNTIME_DIR", "max_session_age", "`port49 ssh:`", "accept-new", "known_hosts",
+		"roots: from broker", "roots: --roots", "!!! warning \"Unmeasured\"", "L60", "L63", "L91",
 	)
 }
