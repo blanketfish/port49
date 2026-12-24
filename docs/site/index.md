@@ -25,6 +25,8 @@ port49 ssh edge-rtr-1 -- show version    # or one command
 [`port49 ssh`](reference/commands/port49.md#port49-ssh) gets a temporary password that is good for that one device, and
 types it for them.
 
+[How a login works](start/how-a-login-works.md) shows it step by step.
+
 ## What you get
 
 - **People log in as themselves.** When someone leaves, [one command](operate/people/revoke.md) stops their logins on every
