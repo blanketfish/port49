@@ -10,13 +10,10 @@ import (
 	"strings"
 )
 
-// Reference is the address of the command reference. Each program has its own page under it.
-const Reference = "https://blanketfish.github.io/port49/latest/reference/commands/"
-
-// Page is the page of the command's program, which a help text ends with.
+// Page is the page of the command's program in the command reference, which a help text ends with.
 func Page(name string) string {
 	program, _, _ := strings.Cut(name, " ")
-	return Reference + program + "/"
+	return "https://blanketfish.github.io/port49/latest/" + "reference/commands/" + program + "/"
 }
 
 // width is the longest line the help wraps its words to. A usage or an example is printed as written.

@@ -360,7 +360,7 @@ If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfi
 
 ??? info "How we tested this"
     On kind, with kube-proxy in iptables mode, a device outside every node and a NodePort Service
-    ([L39](https://blanketfish.github.io/port49/latest/reference/lab-register/#l39)):
+    ([L39](https://blanketfish.github.io/port49/latest/agents/lab-register/#l39)):
 
     | Setting, and where the device dials | Result |
     |---|---|
@@ -370,8 +370,8 @@ If a pod does not start, see [Fix: port49 won't start on Helm](https://blanketfi
     | `Local`, a node not running the pod | times out, and port49d logs nothing |
 
     MetalLB in BGP mode advertises the address only from nodes with a ready pod
-    ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85)). The mounted key files' mode under
-    `fsGroup` was measured on kind in [L82](https://blanketfish.github.io/port49/latest/reference/lab-register/#l82).
+    ([L85](https://blanketfish.github.io/port49/latest/agents/lab-register/#l85)). The mounted key files' mode under
+    `fsGroup` was measured on kind in [L82](https://blanketfish.github.io/port49/latest/agents/lab-register/#l82).
 
 ## 7. Make the issuing CA
 
@@ -498,7 +498,7 @@ comm -23 \
 ```
 <!-- l89:claims:end -->
 
-[L89](https://blanketfish.github.io/port49/latest/reference/lab-register/#l89) runs these two commands verbatim, from this file, in CI after its backup (lab-kind run 41870212174): each printed nothing on a good backup, and with a claim no pod mounts the second printed exactly that claim.
+[L89](https://blanketfish.github.io/port49/latest/agents/lab-register/#l89) runs these two commands verbatim, from this file, in CI after its backup (lab-kind run 41870212174): each printed nothing on a good backup, and with a claim no pod mounts the second printed exactly that claim.
 
 Break-glass revoke with no broker reachable: [Revoke access and give it back](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
@@ -593,8 +593,8 @@ Kubernetes 1.30 or later. On an older cluster set `port49d.preStopSeconds: 0`.
 
 ??? info "How we tested this"
     With MetalLB over BGP the route left the router 6.6 s after the listener closed
-    ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) c, on kind). A rolling restart
-    without the wait lost one login of 42 past its retry ([L85](https://blanketfish.github.io/port49/latest/reference/lab-register/#l85) d). With the 15 s wait it lost none (55 of 55).
+    ([L85](https://blanketfish.github.io/port49/latest/agents/lab-register/#l85) c, on kind). A rolling restart
+    without the wait lost one login of 42 past its retry ([L85](https://blanketfish.github.io/port49/latest/agents/lab-register/#l85) d). With the 15 s wait it lost none (55 of 55).
 
 `port49d.terminationGracePeriodSeconds` (default 60) must be at least the sleep plus 30, port49d's longest
 drain. The chart refuses a smaller value.

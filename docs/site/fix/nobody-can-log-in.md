@@ -30,7 +30,7 @@ These alerts can also be firing: [port49_target_down](../reference/alerts.md#por
 [port49_target_absent](../reference/alerts.md#port49_target_absent) and
 [port49_store_health_failures_close](../reference/alerts.md#port49_store_health_failures_close).
 
-The [failure matrix](../reference/failure-matrix.md#at-3am) says what each device does in each case.
+The [failure matrix](../agents/failure-matrix.md#at-3am) says what each device does in each case.
 
 **Don't:**
 

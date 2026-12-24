@@ -159,4 +159,4 @@ token, and the broker verifies it against the cluster's published keys. The step
 !!! warning "Unmeasured"
     Managed Kubernetes services (GKE, EKS, AKS) are unmeasured: whether their token issuers, discovery and key
     endpoints behave as the kind cluster did is unknown until they are measured (lab register entry
-    [L70](../../reference/lab-register.md#l70), open). The Kubernetes guide is measured on kind only.
+    [L70](../../agents/lab-register.md#l70), open). The Kubernetes guide is measured on kind only.

@@ -6,7 +6,7 @@ description: The steps to restore etcd from a snapshot without letting a revoked
 # Restore from a backup
 
 Use these steps to restore etcd from a snapshot, on any deployment. You will end with etcd restored, every
-revocation back in force, and no restored token usable. [What a restore does](../../how-it-works/restore.md)
+revocation back in force, and no restored token usable. [What a restore does](../../agents/restores.md)
 explains why the steps run in this order.
 
 A restore is the one routine operation that can admit a person you [revoked](../../start/words-we-use.md).
@@ -350,5 +350,5 @@ An export sealed under a key the broker does not hold is refused, and the messag
 ## Restoring with Velero
 
 A Velero restore that includes `port49-etcd` is a store restore. It cannot use `--bump-revision`, so
-[the 5-minute window](../../how-it-works/restore.md#the-revision-bump-and-the-5-minute-band) applies and step 3's delete is required. The
+[the 5-minute window](../../agents/restores.md#the-revision-bump-and-the-5-minute-band) applies and step 3's delete is required. The
 procedure, the bucket warning and the evidence are on [Back up with Velero](../../install/velero.md).

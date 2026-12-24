@@ -646,7 +646,7 @@ func TestTheIOSXEConsoleListsShipOff(t *testing.T) {
 	}
 	// The device page gives the same lines, and sends nobody to the console while port49 works.
 	// The lines are on the details page, with the rest of what the lab measured about the console's own lists.
-	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "reference", "platforms", "cisco-ios-xe.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot(), "docs", "site", "agents", "platforms", "cisco-ios-xe.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// DevicePage is one page of docs/site/reference/platforms and the results-note suffixes that belong to it.
+// DevicePage is one page of docs/site/agents/platforms and the results-note suffixes that belong to it.
 type DevicePage struct {
 	Slug, Title string
 	Suffixes    []string
@@ -280,7 +280,7 @@ func EvidenceTable(ev []Evidence, reg map[string]LabRow) (string, error) {
 	var b strings.Builder
 	b.WriteString(Header + "\n\n| Entry | Platform | Image | Date | Note |\n|---|---|---|---|---|\n")
 	for _, e := range ev {
-		entry, err := RenderLabIDs(e.ID, reg, RegisterLinkFrom("reference/platforms/x.md"))
+		entry, err := RenderLabIDs(e.ID, reg, RegisterLinkFrom("agents/platforms/x.md"))
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", e.File, err)
 		}

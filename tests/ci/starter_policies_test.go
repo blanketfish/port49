@@ -164,8 +164,8 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 	// The messages link to sections that are there, and the page names the newest set where it says what to move to.
 	_, anchor, _ := strings.Cut(policy.JunosSetPage, "#")
 	// The messages link to the Junos pages, and each anchor is there.
-	for _, pg := range []struct{ file, id string }{{"platform-sets-junos.md", anchor}, {"junos-reply-size.md", "junos-reply-size"}} {
-		text, err := os.ReadFile(filepath.Join(docsRoot, "operate", "policy", pg.file))
+	for _, pg := range []struct{ file, id string }{{"agents/platform-sets-junos.md", anchor}, {"operate/policy/junos-reply-size.md", "junos-reply-size"}} {
+		text, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(pg.file)))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -8,6 +8,9 @@ docs_dir: docs/site
 # The evidence tables are included into the device pages; they are not pages of their own.
 exclude_docs: |
   _snippets/
+# The area for AI agents: every case and every measurement. The menu leaves it out; the search and llms.txt have it.
+not_in_nav: |
+  /agents/
 strict: true
 
 # Listing a plugin replaces the default list, so search stays named. Every version's canonical link names
@@ -161,7 +164,6 @@ nav:
           - See why port49 decided something: operate/policy/explain.md
           - An edit that changes many keys: operate/policy/key-changes.md
           - Move to a newer platform set: operate/policy/platform-sets.md
-          - Move Junos devices to a newer set: operate/policy/platform-sets-junos.md
           - A Junos reply over 255 bytes: operate/policy/junos-reply-size.md
       - People:
           - Revoke access and give it back: operate/people/revoke.md
@@ -215,11 +217,8 @@ nav:
       - Hardware keys: use/hardware-keys.md
   - Automate:
       - Python library: automate/python.md
-      - "Python host keys: every case": automate/python-host-keys.md
       - Ansible collection: automate/ansible.md
-      - "Ansible host keys: every case": automate/ansible-host-keys.md
-      - AI agents: automate/ai-agents.md
-      - Let an AI agent set port49 up: automate/ai-agents-setup.md
+      - Let an AI agent run commands: automate/ai-agents.md
   - How it works:
       - how-it-works/index.md
       - Identities: how-it-works/identities.md
@@ -227,8 +226,6 @@ nav:
       - Trust domains: how-it-works/trust-domains.md
       - Revocation: how-it-works/revocation.md
       - How port49 uses the inventory: how-it-works/the-inventory.md
-      - What the stores do: how-it-works/stores.md
-      - What a restore does: how-it-works/restore.md
       - How port49 reads secret files: how-it-works/secret-files.md
       - What happens at the connection limit: how-it-works/connection-limit.md
   - Reference:
@@ -246,17 +243,8 @@ nav:
           - port49-inventory: reference/config/port49-inventory.md
           - Client configuration: reference/config/client.md
       - Helm chart: reference/helm-chart.md
-      - How each platform behaves:
-          - Arista EOS: reference/platforms/arista-eos.md
-          - Cisco IOS XE: reference/platforms/cisco-ios-xe.md
-          - Cisco NX-OS: reference/platforms/cisco-nx-os.md
-          - Cisco IOS XR: reference/platforms/cisco-ios-xr.md
-          - Juniper Junos: reference/platforms/juniper-junos.md
-          - Nokia SR Linux: reference/platforms/nokia-sr-linux.md
       - Health checks: reference/health-checks.md
-      - Failure matrix: reference/failure-matrix.md
       - Reason codes: reference/reason-codes.md
       - Decision log: reference/decision-log.md
       - Metrics: reference/metrics.md
       - Alerts: reference/alerts.md
-      - Lab register: reference/lab-register.md

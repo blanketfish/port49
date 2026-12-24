@@ -91,7 +91,7 @@ Follow these rules, or the play fails or leaks the token:
 
 ??? info "How we tested this"
     Measured on ansible-core 2.21.4 with EOS, NX-OS, IOS-XE, vJunos-router and vSRX
-    ([L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66),
+    ([L66](https://blanketfish.github.io/port49/latest/agents/lab-register/#l66),
     `tests/lab/results/L66-<platform>.md`). The collection's real-ansible test runs this play.
 
     - With the lookup in `ansible_password` and `ansible_user`, a ten-task play minted 10 tokens for its
@@ -180,7 +180,7 @@ ssh-keygen -R 10.0.0.11
 ```
 
 The other cases, and what was measured, are on
-[Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automate/ansible-host-keys/).
+[Ansible host keys: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/).
 
 ## Tests
 

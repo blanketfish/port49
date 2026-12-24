@@ -15,7 +15,7 @@ on `1.3.0`. On `1.0.0` port49 sends nothing for it.
 !!! warning "Unmeasured: a reply over 255 bytes on hardware"
     The limit comes from a production report on Junos hardware, and we don't know which total counts. port49 counts the whole
     body of the reply: 6 bytes, 1 for each attribute, and the attributes. We saw no lock-out on two virtual images
-    ([L78](../../reference/lab-register.md#l78), open).
+    ([L78](../../agents/lab-register.md#l78), open).
 
 ## Shorten the role
 

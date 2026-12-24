@@ -238,14 +238,23 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 			links = append(links, l)
 		}
 	}
-	if len(links) < 2 || !strings.Contains(links[0], "("+base+"automate/ai-agents-setup/)") ||
-		!strings.Contains(links[1], "("+base+"automate/ai-agents/)") {
-		t.Fatalf("Read this first must list the runbook, then the quick start; got %q", links[:2])
+	// The agent area comes first, once, with its index at the top.
+	agents, err := agentPages("../../docs/site")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if lines[4] != "## Read this first" {
+	if len(agents) < 10 || len(links) < len(agents) {
+		t.Fatalf("found %d agent pages and %d links", len(agents), len(links))
+	}
+	for i, p := range agents {
+		if !strings.Contains(links[i], "("+pageURL(base, p)+")") {
+			t.Errorf("link %d is %q, want %s", i, links[i], p)
+		}
+	}
+	if lines[4] != "## For AI agents" {
 		t.Errorf("the first section is %q", lines[4])
 	}
-	// every nav page appears once after Read this first
+	// every nav page appears once after the agent area
 	_, secs, err := parseNav(yml)
 	if err != nil {
 		t.Fatal(err)
@@ -260,7 +269,7 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 		t.Fatalf("parsed %d nav pages", len(nav))
 	}
 	count := map[string]int{}
-	for _, l := range links[2:] {
+	for _, l := range links[len(agents):] {
 		count[l[strings.Index(l, "](")+2:strings.Index(l, "):")]]++
 	}
 	for _, p := range nav {
@@ -282,7 +291,7 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 			sections = append(sections, l)
 		}
 	}
-	wantSecs := []string{"## Read this first", "## Home", "## Start here", "## Install", "## Operate", "## Fix a problem", "## Sign in and connect", "## Automate", "## How it works", "## Reference"}
+	wantSecs := []string{"## For AI agents", "## Home", "## Start here", "## Install", "## Operate", "## Fix a problem", "## Sign in and connect", "## Automate", "## How it works", "## Reference"}
 	if strings.Join(sections, "|") != strings.Join(wantSecs, "|") {
 		t.Errorf("sections %q, want %q", sections, wantSecs)
 	}

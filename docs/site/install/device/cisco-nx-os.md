@@ -38,7 +38,7 @@ What the file does, in the order it does it:
 
 Keep the file's order. The accounting line must come before `aaa authorization config-commands`. Once that line is on, a later accounting line is refused, and the switch is left without accounting records.
 
-The file has no `deadtime` line. [What you gain and lose if you add one](../../reference/platforms/cisco-nx-os.md#deadtime). With a single port49d, leave it out.
+The file has no `deadtime` line. [What you gain and lose if you add one](../../agents/platforms/cisco-nx-os.md#deadtime). With a single port49d, leave it out.
 
 ### If you use TLS, do this first
 
@@ -153,4 +153,4 @@ We haven't tested taking port49 off an NX-OS switch. Before you try, take the sw
 - Taking port49 off the switch.
 - Other releases. We tested Nexus 9300v 10.4(2)F over plain TCP and 10.6(2)F over both.
 
-[How Cisco NX-OS behaves, and how we tested it](../../reference/platforms/cisco-nx-os.md) has every measurement behind this page.
+[How Cisco NX-OS behaves, and how we tested it](../../agents/platforms/cisco-nx-os.md) has every measurement behind this page.

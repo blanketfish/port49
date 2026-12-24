@@ -168,7 +168,7 @@ Sign-in, mint and refresh fail for that principal.
 |---|---|
 | An unknown key (`ErrUnknownKey`) | A key was retired while it still encrypted the pin. Put the retired key back as `previous` and restart. This deletes nothing, and the next pass re-encrypts the pin. |
 | The record does not match its seal | It was changed outside port49, and no key helps. Run [`port49 directory forget <principal>`](../reference/commands/port49.md#port49-directory-forget). |
-| The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../how-it-works/stores.md)). |
+| The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../agents/stores.md)). |
 
 Any admin with `forget_principals` whose own pin opens can run `forget`. There is no offline forget on
 `port49-broker`.

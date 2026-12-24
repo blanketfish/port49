@@ -167,4 +167,4 @@ We haven't tested taking port49 off a Junos device, and we haven't tested whethe
 - A readonly user can write a file with `| save`. Keep that in mind when you grant readonly.
 - Hardware and other releases. We tested vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual.
 
-[How Juniper Junos behaves, and how we tested it](../../reference/platforms/juniper-junos.md) has every measurement behind this page.
+[How Juniper Junos behaves, and how we tested it](../../agents/platforms/juniper-junos.md) has every measurement behind this page.

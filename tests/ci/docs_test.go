@@ -195,7 +195,10 @@ func TestTheNavAndThePagesAgree(t *testing.T) {
 	onDisk := map[string]bool{}
 	for _, p := range sitePages(t) {
 		onDisk[p] = true
-		if !inNav[p] {
+		switch agents := strings.HasPrefix(p, "agents/"); {
+		case agents && inNav[p]:
+			t.Errorf("mkdocs.yml: nav lists docs/site/%s: the agent area stays out of the menu", p)
+		case !agents && !inNav[p]:
 			t.Errorf("docs/site/%s is a page the nav does not list", p)
 		}
 	}

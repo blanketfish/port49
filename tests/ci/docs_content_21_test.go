@@ -5,19 +5,19 @@ func init() {
 	mustSay["install/device/nokia-sr-linux.md"] = append(mustSay["install/device/nokia-sr-linux.md"],
 		"sends no command authorization", "priv-lvl-authorization true", "services [ cli ]",
 	)
-	mustSay["reference/platforms/juniper-junos.md"] = append(mustSay["reference/platforms/juniper-junos.md"],
+	mustSay["agents/platforms/juniper-junos.md"] = append(mustSay["agents/platforms/juniper-junos.md"],
 		"authentication-order tacplus", "server_names", "sni_mismatch", "Unmeasured",
 	)
 	mustSay["install/device/cisco-ios-xr.md"] = append(mustSay["install/device/cisco-ios-xr.md"],
 		"policy-platforms.yaml",
 	)
-	mustSay["reference/platforms/cisco-ios-xr.md"] = append(mustSay["reference/platforms/cisco-ios-xr.md"],
+	mustSay["agents/platforms/cisco-ios-xr.md"] = append(mustSay["agents/platforms/cisco-ios-xr.md"],
 		"domain name",
 	)
 	mustSay["install/device/cisco-ios-xe.md"] = append(mustSay["install/device/cisco-ios-xe.md"],
 		"break-glass",
 	)
-	mustSay["reference/platforms/cisco-nx-os.md"] = append(mustSay["reference/platforms/cisco-nx-os.md"],
+	mustSay["agents/platforms/cisco-nx-os.md"] = append(mustSay["agents/platforms/cisco-nx-os.md"],
 		"single-connect",
 	)
 }

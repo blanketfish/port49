@@ -2,10 +2,25 @@
 
 > port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+ password, with no changes to the devices.
 
-## Read this first
+## For AI agents
 
-- [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/automate/ai-agents-setup/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
-- [AI agents quick start](https://blanketfish.github.io/port49/latest/automate/ai-agents/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
+- [For AI agents](https://blanketfish.github.io/port49/latest/agents/): Where an AI agent starts, and the pages that hold every case and every measurement behind the short pages people read.
+- [Rules for an agent at a device](https://blanketfish.github.io/port49/latest/agents/rules/): What an AI agent that runs commands on network devices may never do, and what it reads when port49 refuses it.
+- [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/agents/set-up-port49/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
+- [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
+- [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
+- [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
+- [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
+- [How Arista EOS behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
+- [How Cisco IOS XE behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xe/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
+- [How Cisco IOS XR behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xr/): Every measured fact about Cisco IOS XR and port49, with the release it was measured on and a link to the lab note.
+- [How Cisco NX-OS behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/cisco-nx-os/): Every measured fact about Cisco NX-OS and port49, with the release it was measured on and a link to the lab note.
+- [How each platform behaves](https://blanketfish.github.io/port49/latest/agents/platforms/): How to read the platform pages: what is measured, what the status words mean, and how port49 shares one connection.
+- [How Juniper Junos behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/juniper-junos/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
+- [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
+- [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
+- [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
 
 ## Home
 
@@ -77,7 +92,6 @@
 - [See why port49 decided something](https://blanketfish.github.io/port49/latest/operate/policy/explain/): Ask port49 what it would decide for one subject, device and command, and re-run the decisions in a log against the policy.
 - [An edit that changes many keys](https://blanketfish.github.io/port49/latest/operate/policy/key-changes/): What port49d does when a policy edit would give more than three devices another shared key, and how to allow it or undo it.
 - [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
-- [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
 - [A Junos reply over 255 bytes](https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/): Why a long login reply can lock a user out of Junos hardware, how to check it, and how to shorten a role.
 - [Revoke access and give it back](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 - [Reset a lost authenticator or hardware key](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
@@ -131,11 +145,8 @@
 ## Automate
 
 - [Python library](https://blanketfish.github.io/port49/latest/automate/python/): Get a port49 token from Python code, Nornir or Netmiko.
-- [Python host keys: every case](https://blanketfish.github.io/port49/latest/automate/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [Ansible collection](https://blanketfish.github.io/port49/latest/automate/ansible/): Run Ansible against network devices with port49 tokens from the port49.client lookup.
-- [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/automate/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
-- [AI agents](https://blanketfish.github.io/port49/latest/automate/ai-agents/): Letting an AI agent operate network devices through port49 with its own identity, and what it reads back when a device refuses it.
-- [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/automate/ai-agents-setup/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
+- [Let an AI agent run commands](https://blanketfish.github.io/port49/latest/automate/ai-agents/): Let an AI agent operate network devices through port49 with its own identity and a read-only role.
 
 ## How it works
 
@@ -145,8 +156,6 @@
 - [Trust domains](https://blanketfish.github.io/port49/latest/how-it-works/trust-domains/): What a trust domain is and what port49 trusts inside and outside one.
 - [Revocation](https://blanketfish.github.io/port49/latest/how-it-works/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
 - [How port49 uses the inventory](https://blanketfish.github.io/port49/latest/how-it-works/the-inventory/): Why port49d names a device by its source address, why write access to the inventory is a privilege, and what quarantine means.
-- [What the stores do](https://blanketfish.github.io/port49/latest/how-it-works/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
-- [What a restore does](https://blanketfish.github.io/port49/latest/how-it-works/restore/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
 - [How port49 reads secret files](https://blanketfish.github.io/port49/latest/how-it-works/secret-files/): How a policy names a secret, which files port49 accepts, and why it refuses the others.
 - [What happens at the connection limit](https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/): How port49d sheds connections when its pool of slots is full, and which alerts say so.
 
@@ -163,16 +172,8 @@
 - [port49-inventory](https://blanketfish.github.io/port49/latest/reference/config/port49-inventory/): Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle.
 - [Client configuration](https://blanketfish.github.io/port49/latest/reference/config/client/): Every key of the client's config.yaml, which gives port49 login its broker, its certificate or its identity provider.
 - [Helm chart](https://blanketfish.github.io/port49/latest/reference/helm-chart/): Every value of the port49 Helm chart, with its default and what it does, and the two scripts that come with the chart.
-- [Arista EOS](https://blanketfish.github.io/port49/latest/reference/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
-- [Cisco IOS XE](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xe/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
-- [Cisco NX-OS](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-nx-os/): Every measured fact about Cisco NX-OS and port49, with the release it was measured on and a link to the lab note.
-- [Cisco IOS XR](https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xr/): Every measured fact about Cisco IOS XR and port49, with the release it was measured on and a link to the lab note.
-- [Juniper Junos](https://blanketfish.github.io/port49/latest/reference/platforms/juniper-junos/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
-- [Nokia SR Linux](https://blanketfish.github.io/port49/latest/reference/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
-- [Failure matrix](https://blanketfish.github.io/port49/latest/reference/failure-matrix/): What a device login does when each part of port49 is down.
 - [Reason codes](https://blanketfish.github.io/port49/latest/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.
 - [Decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): The fields of the decision log, one line per decision, and how to query it.
 - [Metrics](https://blanketfish.github.io/port49/latest/reference/metrics/): Every metric port49 exports, with its type, labels and meaning.
 - [Alerts](https://blanketfish.github.io/port49/latest/reference/alerts/): Every shipped alert rule: its severity, its expression and why its threshold is what it is.
-- [Lab register](https://blanketfish.github.io/port49/latest/reference/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.

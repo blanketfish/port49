@@ -82,5 +82,5 @@ With no port set, and with a mixed list of a TLS server and a plain one, the pla
     served, but its header is on the wire.
 
 ??? info "How we tested this"
-    The table comes from the lab runs of [L73](../../reference/lab-register.md#l73), and the certificate-name rule above
+    The table comes from the lab runs of [L73](../../agents/lab-register.md#l73), and the certificate-name rule above
     from the same runs.

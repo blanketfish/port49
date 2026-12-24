@@ -8,7 +8,7 @@ description: Start port49d with the memory store for a trial, and keep its revoc
 This page is for a trial on one machine, with no etcd. At the end port49d runs with the memory store and keeps revocations in a
 file that survives a restart. Do not use it in production: the memory store lives in one process's RAM and is lost when that process
 stops. An etcd install, which is what the install guides set up, sets no `broker.revocations_file` and does not run this command.
-What each store holds is on [What the stores do](../how-it-works/stores.md).
+What each store holds is on [What the stores do](../agents/stores.md).
 
 ## 1. Create the revocations file
 

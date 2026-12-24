@@ -2,8 +2,10 @@ package docgen
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -115,12 +117,29 @@ func pageMeta(docs, path string, generated map[string]string) (title, descriptio
 	return fm.Title, oneLine(fm.Description), nil
 }
 
-// startHere is the first section of llms.txt, in this order.
-var startHere = []string{"automate/ai-agents-setup.md", "automate/ai-agents.md"}
+// startHere is where the first section of llms.txt starts, in this order.
+var startHere = []string{"agents/index.md", "agents/rules.md", "agents/set-up-port49.md"}
+
+// agentPages is every page of the agent area (docs/site/agents), which the menu does not show: startHere, then the
+// rest by path.
+func agentPages(docs string) ([]string, error) {
+	out := slices.Clone(startHere)
+	err := filepath.WalkDir(filepath.Join(docs, "agents"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+		rel, err := filepath.Rel(docs, p)
+		if rel = filepath.ToSlash(rel); err == nil && !slices.Contains(out, rel) {
+			out = append(out, rel)
+		}
+		return err
+	})
+	return out, err
+}
 
 // LLMsTxt is docs/site/llms.txt in the llmstxt.org shape: the site's name, a summary from index.md's
-// description, a "Read this first" section for an agent, then one section per nav section, in nav order.
-// docs is the docs directory (docs/site); generated holds the pages this run writes, by repository path. A start-here page is listed again in its own nav section.
+// description, a "For AI agents" section with the agent area, then one section per nav section, in nav order.
+// docs is the docs directory (docs/site); generated holds the pages this run writes, by repository path.
 func LLMsTxt(mkdocsYAML []byte, docs string, generated map[string]string) (string, error) {
 	siteURL, sections, err := parseNav(mkdocsYAML)
 	if err != nil {
@@ -152,8 +171,12 @@ func LLMsTxt(mkdocsYAML []byte, docs string, generated map[string]string) (strin
 		fmt.Fprintf(&b, "- [%s](%s): %s\n", label, pageURL(siteURL, path), desc)
 		return nil
 	}
-	b.WriteString("\n## Read this first\n\n")
-	for _, p := range startHere {
+	b.WriteString("\n## For AI agents\n\n")
+	agents, err := agentPages(docs)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range agents {
 		if err := line("", p); err != nil {
 			return "", err
 		}

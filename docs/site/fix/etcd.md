@@ -187,7 +187,7 @@ broker's `/readyz` never shows a store outage.
     IOS XE and IOS XR consoles are no way in as their files ship: wait, or stop port49d. IOS XR also refuses
     break-glass over SSH until port49d stops listening. See
     [A device refuses its local login](break-glass.md),
-    [The IOS XE console](../reference/platforms/cisco-ios-xe.md#the-console) and
+    [The IOS XE console](../agents/platforms/cisco-ios-xe.md#the-console) and
     [IOS XE and a down store](tls.md#ios-xe-and-a-down-store).
 
 ??? info "When port49d stops asking the store"
@@ -300,9 +300,9 @@ This table comes from port49d's code, not from a test.
 
 ??? info "How we tested this"
     - A full etcd, the 10-second and 56-second timings, and commands answered until port49d closes:
-      [L104](../reference/lab-register.md#l104).
-    - IOS XR refuses break-glass over SSH while port49d reports a problem: [L93](../reference/lab-register.md#l93).
-    - NX-OS and EOS run commands in open sessions without asking port49, measured with a permitted command: [L41](../reference/lab-register.md#l41).
+      [L104](../agents/lab-register.md#l104).
+    - IOS XR refuses break-glass over SSH while port49d reports a problem: [L93](../agents/lab-register.md#l93).
+    - NX-OS and EOS run commands in open sessions without asking port49, measured with a permitted command: [L41](../agents/lab-register.md#l41).
     - The three-region runs, where a region that could not reach the directory permitted an open session's
       command, are in
       [L74](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L74-regions.md) and

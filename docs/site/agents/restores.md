@@ -5,6 +5,8 @@ description: What happens to revocations and tokens when etcd goes back to a sna
 
 # What a restore does
 
+This page is for AI agents and for anyone who needs every case. For a task, use the menu.
+
 This page explains what happens when etcd is restored from a snapshot, and why port49 refuses some tokens
 afterwards. It has no steps. To restore, follow [Restore from a backup](../operate/servers/restore.md).
 
@@ -18,7 +20,6 @@ A restore puts the store back to the moment of its snapshot. Two things follow, 
 port49 defends against both on its own. It still asks you for steps, because some restores it cannot see.
 The steps keep an order: the token delete comes before anything reaches the store, and the revocations are
 re-issued before any broker starts.
-
 
 ## Why a restored token is refused {#the-restore-floor}
 

@@ -5,6 +5,8 @@ description: What a device login does when each part of port49 is down.
 
 # Failure matrix
 
+This page is for AI agents and for anyone who needs every case. For a task, use the menu.
+
 This page says what a device does when each part of port49 is down, what you see, and what to do. Start with
 "At 3am", the table of the failures that cost a login. If you begin from a report, an alert or a log line
 instead, use [Troubleshooting](../fix/index.md).

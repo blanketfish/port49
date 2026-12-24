@@ -32,7 +32,7 @@ start line names every member it checked, for example `etcd https://etcd-1.examp
 or above the floor (3.4.24, 3.5.8 or 3.6)`. Every config names every member's URL, never a load
 balancer or a VIP.
 
-The memory store is one process and is for a trial only. See [Stores](../how-it-works/stores.md).
+The memory store is one process and is for a trial only. See [Stores](../agents/stores.md).
 
 ## etcd disk
 
@@ -68,7 +68,7 @@ volume that survives a restart, and back it up ([what to back up](../install/bac
 
 | File | Who writes it, and where | If you lose it |
 |---|---|---|
-| `restore.json` | port49d, beside the accounting spool: [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.restore.json`. | After a restore, port49d can't tell that a token it gets back was spent. Delete the unspent tokens before port49d reaches the restored store ([why](../how-it-works/restore.md#the-restore-floor)). |
+| `restore.json` | port49d, beside the accounting spool: [`accounting.spool_path`](config/port49d.md#accounting-spool_path) plus `.restore.json`. | After a restore, port49d can't tell that a token it gets back was spent. Delete the unspent tokens before port49d reaches the restored store ([why](../agents/restores.md#the-restore-floor)). |
 | `marks.json` | Each broker, in its `broker.state_dir`. It copies the revocations. | The broker can't put back a revocation that a restore lost, and logs `had no marks.json at this start`. If no broker's copy survived, make every revocation since the snapshot again. |
 | `witness.json` | Each broker, in its `broker.state_dir`. It records the store's last state. | The broker can't tell a restore, so the first time it takes over the store's records it deletes every unspent token. Each person asks for a new token once. |
 

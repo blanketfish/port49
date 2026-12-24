@@ -24,6 +24,6 @@ func init() {
 	)
 	// The platform table and its warning left tls.md for the page that moves a device.
 	mustSay["operate/devices/move-to-tls.md"] = append(mustSay["operate/devices/move-to-tls.md"],
-		"A device may still send a plain header", "| IOS XE | 6049 |", "reference/lab-register.md#l73",
+		"A device may still send a plain header", "| IOS XE | 6049 |", "agents/lab-register.md#l73",
 	)
 }

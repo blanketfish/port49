@@ -61,8 +61,8 @@ permit the command. It exits 0 for permit and deny alike, and nonzero when a pol
 
 On a platform that authorizes sessions only, the note says a session ceiling, a revocation, a username change and the
 ceiling warning act at the next authorization request. On Junos the device makes one after login only if
-`authorization-time-interval` is set ([Junos](../../reference/platforms/juniper-junos.md#sessions-classes-and-replies)). On any other session-only
+`authorization-time-interval` is set ([Junos](../../agents/platforms/juniper-junos.md#sessions-classes-and-replies)). On any other session-only
 platform the device is not known to make one, and the note says not to rely on these controls.
 
 !!! warning "Only one re-authorization"
-    Junos re-authorizes an open session once, one interval after login. A control made after that first check does not reach the session, so don't rely on these controls to end a live Junos session. Close it on the device instead, for example with `request system logout user <name>` (a Junos command we haven't tested). [How we tested this](../../reference/lab-register.md#l40)
+    Junos re-authorizes an open session once, one interval after login. A control made after that first check does not reach the session, so don't rely on these controls to end a live Junos session. Close it on the device instead, for example with `request system logout user <name>` (a Junos command we haven't tested). [How we tested this](../../agents/lab-register.md#l40)

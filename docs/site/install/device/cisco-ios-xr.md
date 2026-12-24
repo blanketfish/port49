@@ -191,4 +191,4 @@ We haven't tested taking port49 off an XR router. Before you try, take the route
 - Commands in sessions that were already open when port49d stopped.
 - A `timeout` or `holddown-time` line, and other releases. We don't know the oldest release with the TLS client.
 
-[How Cisco IOS XR behaves, and how we tested it](../../reference/platforms/cisco-ios-xr.md) has every measurement behind this page, including [break-glass on the console at all times](../../reference/platforms/cisco-ios-xr.md#console-lines).
+[How Cisco IOS XR behaves, and how we tested it](../../agents/platforms/cisco-ios-xr.md) has every measurement behind this page, including [break-glass on the console at all times](../../agents/platforms/cisco-ios-xr.md#console-lines).

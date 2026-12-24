@@ -31,7 +31,7 @@ func init() {
 		"suspend every GitOps controller",
 		"restart every port49d only after",
 	)
-	mustSay["how-it-works/restore.md"] = append(mustSay["how-it-works/restore.md"],
+	mustSay["agents/restores.md"] = append(mustSay["agents/restores.md"],
 		"token_spent",
 		"port49_redemption_restored_refused_total",
 		"L35-restore-arista_eos.md",

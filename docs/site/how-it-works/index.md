@@ -26,9 +26,9 @@ To do something, use the Install, Operate or Fix a problem pages. If you are new
 
 ## Stores, secrets and restores
 
-- [What the stores do](stores.md): what do the directory store and the session store hold, and what does each do
+- [What the stores do](../agents/stores.md): what do the directory store and the session store hold, and what does each do
   when it fails?
-- [What a restore does](restore.md): what happens to revocations and tokens when etcd goes back to a snapshot, and
+- [What a restore does](../agents/restores.md): what happens to revocations and tokens when etcd goes back to a snapshot, and
   why is a restored token refused?
 - [How port49 reads secret files](secret-files.md): how does a policy name a secret, which files does port49
   accept, and why does it refuse the others?

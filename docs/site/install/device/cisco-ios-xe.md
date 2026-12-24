@@ -212,4 +212,4 @@ The `CONSOLE` lines are for a router with the console's own lists on. After the 
 - Taking port49 off: saving, a reload, or the TLS file. The list leaves the TLS trustpoints.
 - Other releases and hardware. We tested a Catalyst 8000V on 17.13.01a and 17.18.02.
 
-[How Cisco IOS XE behaves, and how we tested it](../../reference/platforms/cisco-ios-xe.md) has every measurement behind this page.
+[How Cisco IOS XE behaves, and how we tested it](../../agents/platforms/cisco-ios-xe.md) has every measurement behind this page.

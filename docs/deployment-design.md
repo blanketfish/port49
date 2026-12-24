@@ -48,7 +48,7 @@ The files port49 checks this way (policy, inventory, device keys, the sealing ke
 A cluster that forbids root init containers needs a volume root provisioned 3770 `root:65532` instead.
 If `data-dir` fails, the pod sits in `Init:` and `kubectl describe pod` says why, so nothing starts with
 the wrong permissions. That the key Secret volume is readable under `fsGroup` was measured in
-[L82](https://blanketfish.github.io/port49/latest/reference/lab-register/#l82).
+[L82](https://blanketfish.github.io/port49/latest/agents/lab-register/#l82).
 
 ## Helm: the Service and the pod's ports
 

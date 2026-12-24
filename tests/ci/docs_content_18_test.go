@@ -35,7 +35,7 @@ func init() {
 	)
 	mustSay["reference/decision-log.md"] = append(mustSay["reference/decision-log.md"], "task_id")
 	mustSay["how-it-works/connection-limit.md"] = append(mustSay["how-it-works/connection-limit.md"], "global_cap")
-	mustSay["reference/failure-matrix.md"] = append(mustSay["reference/failure-matrix.md"],
+	mustSay["agents/failure-matrix.md"] = append(mustSay["agents/failure-matrix.md"],
 		`--8<-- "deploy/failure-matrix.md:3"`,
 	)
 }

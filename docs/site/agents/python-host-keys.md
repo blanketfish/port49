@@ -5,8 +5,10 @@ description: "Every host-key refusal the port49 Python library can raise, with i
 
 # Python host keys: every case
 
+This page is for AI agents and for anyone who needs every case. For a task, use the menu.
+
 This page lists every host-key refusal that `port49.netmiko.connect` can raise, and how a reconnect checks the
-key. For the normal case, see [Python library](python.md#netmiko-and-host-keys). Open this page when
+key. For the normal case, see [Python library](../automate/python.md#netmiko-and-host-keys). Open this page when
 `connect` raises a `HostKeyError`.
 
 Refused, with the setting named, and never filed past:

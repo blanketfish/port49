@@ -5,8 +5,10 @@ description: "What the port49.client lookup does about host keys in each case, a
 
 # Ansible host keys: every case
 
+This page is for AI agents and for anyone who needs every case. For a task, use the menu.
+
 This page lists every host-key case for the Ansible collection and what to do about each. For the normal
-setup, see [Ansible collection](ansible.md#host-keys). Open this page when the lookup fails with
+setup, see [Ansible collection](../automate/ansible.md#host-keys). Open this page when the lookup fails with
 `host_key_changed`, `host_key_revoked` or `host_key_uncheckable`, or when a device's address changed.
 
 port49 stores no host key. Ansible keeps them its own way: `network_cli` files a device's key under its
@@ -107,7 +109,7 @@ ssh-keygen -R 10.0.0.11
 ??? info "How we tested this"
     Measured with ansible-core 2.21.4, ansible.netcommon 8.7.1, ansible-pylibssh 1.4.0 (libssh 0.12.0) and
     paramiko 5.0.0. Each platform gave the same reading: EOS, NX-OS, IOS-XE, vJunos-router and vSRX (lab entry
-    [L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66),
+    [L66](https://blanketfish.github.io/port49/latest/agents/lab-register/#l66),
     `tests/lab/results/L66-<platform>.md`). It is the client's behavior, not the device's.
 
     - **Address keying.** Both ssh types filed the first contact under the address.

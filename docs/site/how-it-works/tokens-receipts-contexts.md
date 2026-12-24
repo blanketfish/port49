@@ -77,7 +77,7 @@ A receipt works as a window that a reused token keeps open:
 Client libraries differ in how often they authenticate, so one task can use several logins.
 
 !!! warning "Unmeasured"
-    We haven't tested every library or platform ([L15](../reference/lab-register.md#l15), open). Don't
+    We haven't tested every library or platform ([L15](../agents/lab-register.md#l15), open). Don't
     size [`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl) on a count you haven't measured for your own client. What we did measure:
 
     - Arista EOS, pyeapi: one authentication per task, 10 `authorize_session` records for ten tasks

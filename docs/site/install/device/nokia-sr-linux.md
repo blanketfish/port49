@@ -118,4 +118,4 @@ We haven't tested taking port49 off an SR Linux device, and we haven't tested wh
 - TLS. A `tls-profile` with port 300 sent plain TACACS+ on 26.7.2, with no error logged. Stay on port 49 with the shared key.
 - A port49d machine that gives no answer, a `timeout` line, other releases and hardware. We tested SR Linux 26.7.2-519 in a container.
 
-[How Nokia SR Linux behaves, and how we tested it](../../reference/platforms/nokia-sr-linux.md) has every measurement behind this page.
+[How Nokia SR Linux behaves, and how we tested it](../../agents/platforms/nokia-sr-linux.md) has every measurement behind this page.

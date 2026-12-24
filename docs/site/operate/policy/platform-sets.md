@@ -30,7 +30,7 @@ port49d and the broker print a notice at start and at each reload while the poli
 
 - **No Junos devices:** move when you like, with the steps below.
 - **A new deployment with Junos:** put `platform_set: 1.4.0` in the policy from the start, before you add Junos devices.
-- **Junos devices already in use:** don't edit the pin first. Follow [Moving Junos devices](platform-sets-junos.md). In the
+- **Junos devices already in use:** don't edit the pin first. Follow [Moving Junos devices](../../agents/platform-sets-junos.md). In the
   wrong order, the change can lock people out of those devices or give them more rights than before.
 
 ## What each set adds
@@ -120,13 +120,13 @@ device's configuration.
 
 ??? info "How we tested this"
     The [Junos page](../../install/device/juniper-junos.md) lists the two images these were measured on and links each note.
-    [Moving Junos devices](platform-sets-junos.md) to `1.4.0` and back was measured on the same two, the steps in the right
-    and in the wrong order ([L101](../../reference/lab-register.md#l101), closed). There, on `1.0.0`, someone whose role denies
+    [Moving Junos devices](../../agents/platform-sets-junos.md) to `1.4.0` and back was measured on the same two, the steps in the right
+    and in the wrong order ([L101](../../agents/lab-register.md#l101), closed). There, on `1.0.0`, someone whose role denies
     `show snmp **` could run `show snmp statistics`.
 
     Under set 1.2.0's reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed. A user with the
     measured bits (`view`, `view-configuration`, `clear`, `network`, `trace`) could not read `/config` over `scp`, `sftp` or
-    `ftp`, with or without the deny ([L59](../../reference/lab-register.md#l59), closed). A readonly can still write a file
+    `ftp`, with or without the deny ([L59](../../agents/lab-register.md#l59), closed). A readonly can still write a file
     with `| save` or the pager's `s`.
 
     `port49 devices check-config` passes `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` under set 1.2.0 or later. It

@@ -146,11 +146,11 @@ again ([the session](../how-it-works/tokens-receipts-contexts.md#the-session)).
 !!! warning "Unmeasured"
     - We haven't run [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) and `setup` against a real YubiKey, so we don't know how they
       behave there. We also don't know whether `libykcs11` lists a slot's key when the slot holds no
-      certificate ([L91](../reference/lab-register.md#l91), open). Read `ykman piv info` before and after.
+      certificate ([L91](../agents/lab-register.md#l91), open). Read `ykman piv info` before and after.
     - We measured the touch timeout, the low-tries warnings and the wrong-PIN behavior on one YubiKey 5C
       Nano FIPS only. Other tokens, firmware and libykcs11 versions are unknown
-      ([L60](../reference/lab-register.md#l60), open).
-    - Also unknown ([L60](../reference/lab-register.md#l60)):
+      ([L60](../agents/lab-register.md#l60), open).
+    - Also unknown ([L60](../agents/lab-register.md#l60)):
         - whether a `port49 login` to the running agent puts it back on the key after a wrong PIN typed in
           another process
         - whether `port49 token` still mints on the held connection after that
@@ -158,7 +158,7 @@ again ([the session](../how-it-works/tokens-receipts-contexts.md#the-session)).
         - whether parallel forks sharing one agent, such as Ansible workers, are asked for one touch or
           several when a device requires `hardware_key_touch`
     - How the macOS Secure Enclave key store behaves on a Mac is unknown
-      ([L63](../reference/lab-register.md#l63), open). It is experimental and opt-in.
+      ([L63](../agents/lab-register.md#l63), open). It is experimental and opt-in.
     - We haven't tested a YubiKey on a Mac. `port49` accepts a PKCS#11 module the `admin` group can write,
       because Homebrew's prefix is group-writable by `admin`. Without that rule a CI run refused
       Homebrew's `libykcs11.dylib`. We don't know whether a Homebrew Mac signs in end to end.

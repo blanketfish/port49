@@ -114,9 +114,9 @@ Who may revoke is policy. See [Policy](../operate/policy/index.md).
 ??? info "How we tested this"
     The Junos behavior was measured on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15 with an interval of
     15 minutes. One re-authorization came at the interval. No second request came within 20 minutes.
-    - [L36](../reference/lab-register.md#l36), closed:
+    - [L36](../agents/lab-register.md#l36), closed:
       [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L36-juniper_vjunos-router.md),
       [vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L36-juniper_vsrx.md)
-    - [L40](../reference/lab-register.md#l40), closed:
+    - [L40](../agents/lab-register.md#l40), closed:
       [vJunos-router](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vjunos-router.md),
       [vSRX](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L40-juniper_vsrx.md)

@@ -67,12 +67,12 @@ func TestTheDeviceTaskPagesLinkNoLabNotes(t *testing.T) {
 		}
 		page := filepath.Join(docsRoot, "install", "device", p.Slug+".md")
 		text := readFile(t, page)
-		if strings.Contains(text, "tests/lab/results") || strings.Contains(text, "reference/lab-register.md") {
+		if strings.Contains(text, "tests/lab/results") || strings.Contains(text, "agents/lab-register.md") {
 			t.Errorf("%s links a lab note or a register entry. The task page says what to do. Move the evidence to "+
-				"reference/platforms/%s.md, which has the lab notes and the evidence table.", page, p.Slug)
+				"agents/platforms/%s.md, which has the lab notes and the evidence table.", page, p.Slug)
 		}
-		if !strings.Contains(text, "reference/platforms/"+p.Slug+".md") {
-			t.Errorf("%s does not link its details page reference/platforms/%s.md", page, p.Slug)
+		if !strings.Contains(text, "agents/platforms/"+p.Slug+".md") {
+			t.Errorf("%s does not link its details page agents/platforms/%s.md", page, p.Slug)
 		}
 	}
 }

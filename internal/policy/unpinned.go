@@ -16,7 +16,7 @@ const (
 
 // JunosSetPage says how to move Junos devices already in use on the oldest set. In the wrong order people can run
 // nothing or get more rights than before (L101), so a message links to the steps and gives no command.
-const JunosSetPage = "https://blanketfish.github.io/port49/latest/operate/policy/platform-sets-junos/#junos-from-1-0-0"
+const JunosSetPage = "https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/#junos-from-1-0-0"
 
 // PlatformSetNotice says which platform set a policy that names none gets, and what that costs the devices the
 // inventory has; "" for a policy that names one. It refuses nothing: such a policy renders the same on every

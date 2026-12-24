@@ -21,7 +21,7 @@ the two checks below.
 | An alert fired | [An alert fired](alerts.md) |
 | A line in port49's log you do not recognise | [Log lines](log-lines.md) |
 | A process will not start | [systemd](wont-start-systemd.md), [containers](wont-start-containers.md) or [Helm](wont-start-helm.md) |
-| What each device does when a part of port49 is down | [Failure matrix](../reference/failure-matrix.md) |
+| What each device does when a part of port49 is down | [Failure matrix](../agents/failure-matrix.md) |
 
 ## Check port49d {#check-port49d}
 

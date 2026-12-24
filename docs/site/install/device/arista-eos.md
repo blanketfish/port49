@@ -20,7 +20,7 @@ You need:
     [Break-glass](index.md#break-glass) is the switch's own local account, and port49 refuses it on purpose, so that everyone logs in under their own name. If port49 has a problem, the switch can refuse every login for a few seconds, break-glass included. Wait ten seconds and try again. [Get in with break-glass](../../fix/break-glass.md) has what to do when port49 is down.
 
 !!! warning "A switch on the earlier enable list is open"
-    The earlier reference file had `aaa authentication enable default group port49 local`. With no enable password set, anyone at the console can get full control. Set an enable password now, then change the list to the reference's. [The details](../../reference/platforms/arista-eos.md#still-on-the-earlier-enable-list).
+    The earlier reference file had `aaa authentication enable default group port49 local`. With no enable password set, anyone at the console can get full control. Set an enable password now, then change the list to the reference's. [The details](../../agents/platforms/arista-eos.md#still-on-the-earlier-enable-list).
 
 ## Load the configuration
 
@@ -40,7 +40,7 @@ What the file does, in the order it does it:
 
 Keep the file's order. Its last line turns on command authorization, and from then on port49 refuses break-glass's commands.
 
-The file also carries two console lines, commented out. Leave them off: [why, and how to turn them on](../../reference/platforms/arista-eos.md#turn-on-the-console-lines).
+The file also carries two console lines, commented out. Leave them off: [why, and how to turn them on](../../agents/platforms/arista-eos.md#turn-on-the-console-lines).
 
 ### If you use TLS, do this first
 
@@ -184,4 +184,4 @@ Stopping port49d takes port49 away from every device it serves. In two cases onl
 - The source-interface clause, and a `timeout` or dead-time line.
 - Other releases and hardware. We tested vEOS-lab 4.31.2F over plain TCP and cEOS-lab 4.36.3M over both.
 
-[How Arista EOS behaves, and how we tested it](../../reference/platforms/arista-eos.md) has every measurement behind this page.
+[How Arista EOS behaves, and how we tested it](../../agents/platforms/arista-eos.md) has every measurement behind this page.
