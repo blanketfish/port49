@@ -48,7 +48,8 @@ A container trial makes them all. For production:
 - Your people's CA, if they sign in with certificates.
 - The TACACS+ key on your devices.
 
-port49 makes the rest. It alerts before its own etcd logins expire, not before the members' certificates do
+port49 makes the rest. It alerts before its own etcd logins expire, not before the etcd members' certificates or the broker's TLS
+certificate do
 ([the full list](../install/index.md#the-certificates)).
 
 The people who administer port49 itself need a security key (YubiKey), for example to revoke someone's access. Everyone else needs one only
@@ -61,7 +62,8 @@ if your policy asks for a touch at login.
 - **Client certificates** from your CA.
 - **A directory password** and authenticator code, against LDAP or Active Directory.
 
-Disabling someone in Entra ID doesn't end their port49 access: it lasts up to 12 hours more. `port49 revoke` ends it now.
+Disabling someone in Entra ID doesn't end their port49 access: it lasts up to 12 hours more.
+[`port49 revoke`](../operate/people/revoke.md) ends it now.
 The broker needn't be reachable from the internet, except for
 [back-channel logout](../install/sign-in/oidc.md#back-channel-logout), which Entra doesn't offer.
 
@@ -89,7 +91,4 @@ goes unnoticed until an emergency. [Test it](../install/device/index.md#break-gl
 The first beta will be v0.1.0; until 1.0.0, configuration may change ([Versions](../reference/versions.md)).
 Devices you haven't moved stay on your old TACACS+ server.
 
-## Next
-
-<!-- Link to pilot.md once it exists. -->
-A small pilot: one switch, beside your old TACACS+ server.
+Next: [A small pilot](pilot.md), one switch beside your old TACACS+ server.
