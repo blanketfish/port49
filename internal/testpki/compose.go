@@ -19,14 +19,29 @@ import (
 // the device key as keys/tacacs_v1, and each component's sealing key as
 // secrets/encryption.key and secrets/broker-encryption.key (the names port49d key sealing writes; files,
 // never an env file: nothing secret may show in a container's environment).
-// Valid 24h, as WriteLab's. Nothing it writes protects anything real: a trial and the
+// Valid 24h, as WriteLab's (WriteComposeValid asks for another time). Nothing it writes protects anything real: a trial and the
 // tests use it, never a deployment.
 func WriteCompose(dir, email string, now time.Time) error {
+	return WriteComposeValid(dir, email, now, labValid)
+}
+
+// The shortest and the longest time WriteComposeValid takes.
+const (
+	MinComposeValid = time.Hour
+	MaxComposeValid = 720 * time.Hour
+)
+
+// WriteComposeValid is WriteCompose with every certificate, the CAs' included, valid for valid from now (they start
+// an hour before now, for clock skew). valid must be between 1h and 720h.
+func WriteComposeValid(dir, email string, now time.Time, valid time.Duration) error {
+	if valid < MinComposeValid || valid > MaxComposeValid {
+		return fmt.Errorf("testpki: the validity %v is outside the allowed range; it must be between 1h and 720h", valid)
+	}
 	var ms []member
 	for _, m := range []string{"etcd-1", "etcd-2", "etcd-3"} {
 		ms = append(ms, member{m, []string{m, "localhost"}, Loopback()})
 	}
-	return writeStack(dir, email, now, ms, nil)
+	return writeStack(dir, email, now, ms, nil, valid)
 }
 
 // member is one etcd member's certificate: its file name and the names it answers to.
@@ -54,16 +69,16 @@ func WriteKind(dir, namespace string, members int, email string, now time.Time) 
 		ms = append(ms, member{n, []string{host, host + ".cluster.local"}, nil})
 	}
 	// The broker's Service is <release>-broker in this namespace: any release name answers.
-	return writeStack(dir, email, now, ms, []string{"*." + namespace + ".svc", "*." + namespace + ".svc.cluster.local"})
+	return writeStack(dir, email, now, ms, []string{"*." + namespace + ".svc", "*." + namespace + ".svc.cluster.local"}, labValid)
 }
 
-func writeStack(dir, email string, now time.Time, members []member, brokerDNS []string) error {
+func writeStack(dir, email string, now time.Time, members []member, brokerDNS []string, valid time.Duration) error {
 	for _, d := range []string{dir, filepath.Join(dir, "etcd"), filepath.Join(dir, "keys"), filepath.Join(dir, "secrets")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return err
 		}
 	}
-	if err := writeLab(filepath.Join(dir, "broker"), email, []string{ComposeOperator, ComposeBob}, brokerDNS, nil, now); err != nil {
+	if err := writeLab(filepath.Join(dir, "broker"), email, []string{ComposeOperator, ComposeBob}, brokerDNS, nil, now, valid); err != nil {
 		return err
 	}
 	// The trial's one CA signs the people's certificates too: the stack's client CA file is a copy of it.
@@ -72,7 +87,7 @@ func writeStack(dir, email string, now time.Time, members []member, brokerDNS []
 	} else if err := writeFresh(filepath.Join(dir, "broker", "client-ca.pem"), b); err != nil {
 		return err
 	}
-	from, until := now.Add(-time.Hour), now.Add(24*time.Hour)
+	from, until := now.Add(-time.Hour), now.Add(valid)
 	ca, err := NewCA("port49 compose etcd CA", from, until)
 	if err != nil {
 		return err

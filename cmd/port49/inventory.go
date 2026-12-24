@@ -38,7 +38,8 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	newPol := fs.String("new-policy", "", "The policy file to check the new inventory with, when the policy changes too. "+
 		"Default: --policy.")
 	maxRemoved := fs.Int("max-removed-percent", 10, "Refuse a new inventory that takes more than this percent of "+
-		"the devices out of service. port49d does the same, so use the number in your port49d.yaml "+
+		"the devices out of service, except that one device always goes while another stays (0 refuses even one). "+
+		"port49d does the same for an inventory file, so use the number in your port49d.yaml "+
 		"(inventory.max_removed_percent).")
 	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
 		"shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
