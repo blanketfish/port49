@@ -8,7 +8,7 @@ description: What the directory store and the session store hold, what each does
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
 It explains what port49 keeps in its two stores, and what happens when one fails. It has no steps. To set
-the stores up, see [Several regions](../install/several-regions.md) or [Run a trial without etcd](../start/try-it.md#run-a-trial-without-etcd). When a store is down now, go to
+the stores up, see [Several regions](../install/several-regions.md) or [Run a trial without etcd](#run-a-trial-without-etcd). When a store is down now, go to
 [etcd is down, full or damaged](../fix/etcd.md).
 
 ## The two roles
@@ -274,3 +274,20 @@ renewal. Revoke the workload's principal ([`port49 revoke --principal spiffe://â
 certificate at its CA, so it can't renew.
 
 Who may revoke is policy. See [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md).
+
+## Run a trial without etcd
+
+You can also run port49d alone, with everything in its memory. This is for tests only: when port49d stops, every session is gone.
+You set it up through [`stores`](../reference/config/port49d.md#stores) and a `broker:` block in `port49d.yaml`.
+
+Only revocations outlive a restart, in the file that
+[`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) names. Create it once, before the first start, with
+[`port49d init-revocations`](../reference/commands/port49d.md#port49d-init-revocations):
+
+```sh title="On the port49d server"
+sudo -u port49d port49d init-revocations
+```
+
+!!! warning "Never run `init-revocations` from a unit's `ExecStartPre=`"
+    port49d never creates `broker.revocations_file` itself, and won't start without it. Otherwise a lost file would come back
+    empty, and everyone you had revoked could log in again.

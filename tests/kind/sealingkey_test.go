@@ -13,10 +13,10 @@ import (
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
-// Cell 11: a new sealing key, with the commands of the Helm tab on the page "Key rotation". It is the last cell: it leaves the
+// Cell 11: a new sealing key, with the commands of the Helm tabs on the page "Rotate the encryption key". It is the last cell: it leaves the
 // release on e2, and the old file is out of the Secret, so a cell that installs with the stack's values (c1) after it breaks.
 func (s *smoke) cellSealingKey(t *testing.T) {
-	tab := s.newPageCommands(t, helmTab(readFile(t, filepath.Join(s.root, "docs", "site", "operate", "keys", "encryption-key.md")), sealingKeyHeading))
+	tab := s.newPageCommands(t, helmTabs(readFile(t, filepath.Join(s.root, "docs", "site", "operate", "keys", "encryption-key.md"))))
 	login := func(when string) shapetest.Device {
 		t.Helper()
 		dev := s.device("t-port49d-0")
@@ -56,7 +56,7 @@ func (s *smoke) cellSealingKey(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(tab.home, "port49-secrets"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	tab.run("port49d key sealing")
+	// One block: it makes the key and puts it into the Secret.
 	if out := tab.run("create secret generic"); strings.Count(out, "32 bytes") != 2 {
 		t.Fatalf("the page's describe doesn't show two keys of 32 bytes: %s", kindtest.Filter(out))
 	}

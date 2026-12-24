@@ -11,7 +11,7 @@ bucket. Keep the [etcd snapshots](backups.md) too: they are the better way to re
 ## 1. Protect the bucket
 
 !!! warning "Whoever reads the bucket gets every key"
-    Velero stores Kubernetes Secrets unencrypted: your TACACS+ keys, the sealing key and the etcd certificates. The volumes also hold the
+    Velero stores Kubernetes Secrets unencrypted: your TACACS+ keys, the encryption key and the etcd certificates. The volumes also hold the
     issuing CA's key.
 
 Turn on encryption in the bucket, and give access to Velero alone.

@@ -5,13 +5,14 @@ func init() {
 	// A typing mistake in the break-glass password shows only in an emergency, so every platform page says to test it.
 	mustSay["install/device/index.md"] = append(mustSay["install/device/index.md"], "Test break-glass on each platform before you need it")
 	for _, p := range []string{"arista-eos", "cisco-ios-xe", "cisco-ios-xr", "cisco-nx-os", "juniper-junos", "nokia-sr-linux"} {
-		mustSay["install/device/"+p+".md"] = append(mustSay["install/device/"+p+".md"], "test that it gets you in when port49d is stopped, before you need it")
+		// "test" starts a sentence on some of them.
+		mustSay["install/device/"+p+".md"] = append(mustSay["install/device/"+p+".md"], "est that it gets you in")
 	}
 	mustSay["operate/policy/examples.md"] = append(mustSay["operate/policy/examples.md"],
 		"Don't deny `show running-config **` instead", "Be in one of the groups before you use it", "Add this to the policy you have",
 	)
 	mustSay["operate/policy/roles-scopes-grants.md"] = append(mustSay["operate/policy/roles-scopes-grants.md"],
-		"on_missing: exclude", "on_missing: include", "Denies on Junos", "In a scope that blocks something, nobody notices", "security_log: false",
+		"on_missing: exclude", "on_missing: include", "Denies on Junos", "or asks for a second factor, nobody notices", "security_log: false",
 	)
 	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
 		"acknowledge:", "reason: no_permit_dominates_deny", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",

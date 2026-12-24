@@ -107,7 +107,7 @@ Every secret is a file under `local/`, which git ignores. Step 6 copies each int
     ```
 
     If people sign in with a certificate, copy `client-ca.pem` to `local/broker/` too.
-2. Make the sealing key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -404,7 +404,7 @@ If you run two separate stacks, for example a lab and production, upgrade one, c
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use their local login. Run every
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
 command here on the Docker host, in the Compose folder.
 
 ## Find the cause
@@ -500,13 +500,14 @@ The issuing CA signs the certificates the broker gives people. Every broker must
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts.
+Copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up).
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
 ```
 
-This broker missed a change of the CA. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from the broker the line names.
+This broker missed a change of the CA. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from
+[your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up).
 
 Put the files in this broker's `broker-state` volume, owned by 65532 and with mode 0600. The broker then starts by itself. See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
 
@@ -536,6 +537,15 @@ broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 6
 1. **`port49d` and the broker share a certificate name.** etcd takes the common name as the login, so they need different ones, such as `port49d` and `port49-broker`.
 2. **Their configs name different prefixes.** Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
 3. **A name holds a character that is unsafe in a shell.** Use letters, digits, `-`, `_` and `.`.
+
+## etcd's roles are not in force
+
+```text title="What the log says"
+stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+```
+
+While etcd's login check is off, any certificate can read and write everything, so port49d doesn't start. The `etcd-init` container sets the roles, and
+`docker compose logs etcd-init` says why it didn't.
 
 ## setup stops and names a key file
 

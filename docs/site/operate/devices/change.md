@@ -53,9 +53,10 @@ name at an old address. That is expected here.
 
 ## Remove a device {#remove-a-device}
 
-1. Take the TACACS+ configuration off the device, or make sure you know a local account on it. After step 2 port49 doesn't answer it.
+1. Make sure you know a local account on the device. After step 2 port49 doesn't answer it.
 2. Remove it from the list, or take its tag away in NetBox or Nautobot.
 3. [Check it](#check-that-port49-took-it).
+4. Take the TACACS+ lines off the device last, as "Turn it off again" on its [platform page](../../install/device/index.md) says.
 
 port49 limits how many devices can go at once:
 

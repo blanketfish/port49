@@ -5,7 +5,7 @@ description: Let a person sign in again after their entry in LDAP or Active Dire
 
 # A directory entry was re-created
 
-Use this page when someone's entry in LDAP or Active Directory was deleted and made again, and port49 now refuses them with `identity_ambiguous`. At the end
+Use this page when someone's entry in LDAP or Active Directory was deleted and made again, and port49 now refuses them with `identity_unmapped`. At the end
 they can sign in.
 
 port49 remembers which directory entry belongs to a person, by the entry's internal id. That stops someone else from taking over a name. A renamed entry keeps

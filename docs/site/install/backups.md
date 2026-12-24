@@ -10,17 +10,17 @@ them, people whose access you revoked can get back in, and everyone's second fac
 
 !!! warning "What warns you when a backup fails"
     With [monitoring](monitoring.md) on, a failed backup raises a ticket alert on Helm and on systemd, not on containers. No alert
-    notices a timer that is off or a server that is down, so look at the date of the newest file every week. etcd's `root` certificate
-    also expires, after 365 days if you made it with our script. port49 can't see it: a failed backup is how you find out.
+    notices a timer that is off or a server that is down, so look at the date of the newest file every week. port49
+    can't see when etcd's `root` certificate expires (after 365 days, if our script made it). A failed backup is how you find out.
 
 ## 1. Back up etcd
 
-A snapshot is one file with everything in etcd. It lists your people and devices in readable form, so keep it private and off the etcd servers.
+A snapshot holds everything in etcd, with your people and devices in readable form. Keep it private and off the etcd servers.
 
 === "systemd"
 
-    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour, and keeps one file for each of the
-    last 14 days.
+    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour and keeps
+    one file for each of the last 14 days.
 
     1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
     2. As root, install the timer and tell it how to log in to etcd. Use this server's own name:
@@ -47,13 +47,13 @@ A snapshot is one file with everything in etcd. It lists your people and devices
         ```
 
         **You should see:** one file `etcd-<date>.db`.
-    4. Copy `/var/backups/port49/` to another computer every day, with a job of your own.
+    4. Copy `/var/backups/port49/` to another computer every day.
 
     A failed run raises [port49_backup_unit_failed](../reference/alerts.md#port49_backup_unit_failed), if node_exporter runs with `--collector.systemd`.
 
 === "Containers"
 
-    The stack has no backup job, so you schedule this yourself. No alert covers it: set `MAILTO=` in the crontab.
+    The stack has no backup job, so you schedule this yourself. Set `MAILTO=` in the crontab.
 
     1. Take a snapshot:
 
@@ -71,8 +71,8 @@ A snapshot is one file with everything in etcd. It lists your people and devices
 
 === "Helm"
 
-    The example job runs every 6 hours and keeps 14 days. It needs a volume, a PersistentVolumeClaim named `port49-backups` in the namespace
-    `port49`, that only the backup jobs use.
+    The example job runs every 6 hours and keeps 14 days. It needs a PersistentVolumeClaim of its own, named `port49-backups`,
+    in the namespace `port49`.
 
     1. Give the job etcd's root certificate:
 
@@ -89,16 +89,15 @@ A snapshot is one file with everything in etcd. It lists your people and devices
         ```
 
         **You should see:** `condition met`.
-    3. Copy the volume's files out of the cluster every day, with a job of your own.
+    3. Copy the volume's files out of the cluster every day.
 
-    A failed run raises [port49_backup_job_failed](../reference/alerts.md#port49_backup_job_failed), if kube-state-metrics runs. `kubectl -n port49 get jobs` shows it too.
-    A `.new` file that a failed run left stops the next runs until it is a day old, and then the job removes it.
+    A failed run raises [port49_backup_job_failed](../reference/alerts.md#port49_backup_job_failed), if kube-state-metrics runs.
 
 ## 2. Back up the enrollment store
 
-Only if people sign in with a directory password. This keeps everyone's second factor in a file of its own, for 14 days. It uses
+Only if people sign in with a directory password. This keeps everyone's second factor in a file, for 14 days, with
 [`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We haven't tested it with
-enrolled people in the store, so try a restore before you rely on it.
+enrolled people in the store, so try a restore first.
 
 === "systemd"
 
@@ -117,7 +116,7 @@ enrolled people in the store, so try a restore before you rely on it.
 
 === "Containers"
 
-    Make a volume that the broker may write, then export into it every day from cron. Copy the files to another computer, and delete the old ones.
+    Make a volume that the broker may write, then export into it daily from cron. Copy the files elsewhere, and delete old ones.
 
     ```sh title="On the broker server, in the Compose folder"
     docker volume create port49-exports
@@ -143,26 +142,42 @@ enrolled people in the store, so try a restore before you rely on it.
         kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
         ```
 
-        **You should see:** `condition met`. The alert of step 1 covers it.
+        **You should see:** `condition met`.
 
 ## 3. Keep the other things a restore needs {#what-to-back-up}
 
-Copy these off the server too, on the same schedule as the snapshot:
+Copy these off the server as often as the snapshot:
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
-| The sealing key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
+| The encryption key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
 | Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key. | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
 | port49d's accounting records that aren't sent yet | `/var/spool/port49d` | volume `port49d-spool` | each port49d's volume |
 | Your config, policy and other keys | `/etc/port49` | `config/`, `local/`, `.env` | `values.yaml`, the policy and the Secrets |
 | Only with port49-inventory: its signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar` | Secret `port49-inventory` |
 
 !!! warning "Guard these copies like the originals"
-    With the sealing key and a snapshot, someone can read every record. With a broker's state folder, they can issue certificates that let
+    With the encryption key and a snapshot, someone can read every record. With a broker's state folder, they can issue certificates that let
     them in. Whoever can write port49d's folder can choose the policy it starts with.
 
-Keep an old sealing key for as long as you keep a backup from its time
+Keep an old encryption key for as long as you keep a backup from its time
 ([why](../operate/keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records)).
+
+## If a backup fails {#backup-fails}
+
+=== "systemd"
+
+    `systemctl list-timers 'port49-*'` shows the last runs. Read the log with `sudo journalctl -u port49-etcd-snapshot.service` or
+    `-u port49-enrollments-export.service`. It is usually etcd's root certificate or a full disk. Fix it and start the service.
+
+=== "Containers"
+
+    Check the job you made.
+
+=== "Helm"
+
+    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. A failed run can leave a `.new` file,
+    which stops the next runs until it is a day old. To go on sooner, delete it from a temporary pod that mounts the backup volume.
 
 **Next:** [Turn on monitoring](monitoring.md).
 

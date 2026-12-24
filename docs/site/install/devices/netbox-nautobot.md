@@ -5,16 +5,16 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 
 # From NetBox or Nautobot
 
-After these steps, port49 knows a device within ten minutes after you add it in NetBox or Nautobot. The service
-`port49-inventory` reads your devices and gives port49d and the broker a signed list. While it is down, logins go on
+At the end, port49 knows a device within ten minutes after you add it in NetBox or Nautobot. `port49-inventory`
+gives port49d and the broker a signed device list. While it is down, logins go on
 with the last list.
 
 You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or 3.x.
 
 - **New install:** do steps 1 to 4 now, and step 5 with your first device.
-- **Devices from a file already:** [compare the two lists](../../operate/devices/start-a-sync.md#moving-from-a-file) before step 5.
+- **Devices from a file already:** [compare the two lists](move-from-a-file.md#moving-from-a-file) before step 5.
 
-Only one host runs the service. With containers, work in `deploy/compose/`. With Helm, work in a copy of the port49 repository.
+Only one host runs it. With containers, work in `deploy/compose/`, and with Helm in a copy of the port49 repository.
 
 ## 1. Prepare NetBox or Nautobot
 
@@ -39,7 +39,7 @@ Only one host runs the service. With containers, work in `deploy/compose/`. With
 
 === "systemd"
 
-    In `/etc/port49-inventory/`, put the certificate for this host's name as `server.pem`, its key as `server-key.pem` (mode 0400, owner
+    Use any host with `port49-server`, such as port49d's. In `/etc/port49-inventory/`, put the certificate for this host's name as `server.pem`, its key as `server-key.pem` (mode 0400, owner
     `port49-inventory`), and `source-ca.pem`. This host also needs port49d's `/etc/port49/policy.yaml` and `/etc/port49/etcd/ca.pem`.
 
     ```sh title="On the inventory sync server"
@@ -55,7 +55,7 @@ Only one host runs the service. With containers, work in `deploy/compose/`. With
     Put the certificate for the name `port49-inventory` at `local/etcd/port49-inventory.pem`, its key at
     `local/etcd/port49-inventory-key.pem`, and `source-ca.pem` in `local/inventory/`. The signing key is made at the first start.
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory sync server, in the Compose folder"
     mkdir -p local/inventory
     install -m 0600 /dev/stdin local/inventory/source-token
     ```
@@ -139,20 +139,20 @@ example. Nobody can log in to a device that no key group covers.
     Put `COMPOSE_FILE=compose.yaml:compose.inventory.yaml` in the file `.env`. From then on, leave out `-f compose.yaml`: it would go
     back to the file.
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory sync server, in the Compose folder"
     docker compose build
     docker compose run --rm setup /usr/local/bin/setup.sh inventory
     docker compose run --rm --no-deps port49-inventory check-config
     docker compose up -d --no-deps port49-inventory
     ```
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory sync server, in the Compose folder"
     docker compose exec port49-inventory port49-inventory sync --dry-run
     ```
 
     Save the signing key, and move it off this host:
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory sync server, in the Compose folder"
     (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > local/port49-signing.tar)
     ```
 
@@ -207,7 +207,7 @@ example. Nobody can log in to a device that no key group covers.
 
 === "Containers"
 
-    ```sh title="On the port49d server"
+    ```sh title="On the port49d server, in the Compose folder"
     docker compose up -d
     curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
     ```

@@ -13,7 +13,7 @@ talk to Vault or any other manager itself: something must write each secret to a
 
 === "systemd"
 
-    systemd can hand port49d the sealing key so that no other user can read it. We tested this for port49d only, so leave the broker's key as it is.
+    systemd can hand port49d the encryption key so that no other user can read it. We tested this for port49d only, so leave the broker's key as it is.
 
     1. Run `sudo systemctl edit port49d` and add:
 
@@ -33,8 +33,8 @@ talk to Vault or any other manager itself: something must write each secret to a
 
 === "Containers"
 
-    Compose's `secrets:` can carry the sealing key. The file on the host must belong to `root:65532` with mode 0440, because Compose ignores
-    `uid`, `gid` and `mode`. We haven't tested this for the sealing key by itself.
+    Compose's `secrets:` can carry the encryption key. The file on the host must belong to `root:65532` with mode 0440, because Compose ignores
+    `uid`, `gid` and `mode`. We haven't tested this for the encryption key by itself.
 
     Keep the TACACS+ keys as the install made them. As Compose secrets, each new one would restart port49d.
 
@@ -42,7 +42,7 @@ talk to Vault or any other manager itself: something must write each secret to a
 
     Let a manager fill the Secrets that the [install](helm.md#3-make-the-secrets) made by hand. What works:
 
-    | Tool | TACACS+ keys | Sealing key |
+    | Tool | TACACS+ keys | Encryption key |
     |---|---|---|
     | External Secrets | yes | yes |
     | Vault Agent injector | no: a new key needs new pods | yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` |
@@ -66,8 +66,10 @@ A config or policy never holds a secret, only its place, as `secret_ref`:
 - `file:/etc/port49/keys/core-v1` is a file. Prefer this.
 - `env:PORT49_KEY_CORE_V1` is an environment variable. A new one needs a restart, and `docker inspect` shows it.
 
+If you pasted a secret there by mistake, change that secret.
+
 A policy can take keys only from [`key_secret_refs.file_dir`](../reference/config/port49d.md#key_secret_refs-file_dir), or from a variable that starts
-with [`env_prefix`](../reference/config/port49d.md#key_secret_refs-env_prefix). So keep the sealing key outside that folder.
+with [`env_prefix`](../reference/config/port49d.md#key_secret_refs-env_prefix). So keep the encryption key outside that folder.
 
 ### The secret-file rule
 
@@ -88,8 +90,8 @@ owner` means: run `chmod go-w /etc/port49`, and restart port49d.
 Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps the old key, and the alert
 [`port49_key_secret_files_changed`](../reference/alerts.md#port49_key_secret_files_changed) fires.
 
-**Next:** [Rotate a TACACS+ key](../operate/keys/device-key.md).
+**Next:** [Rotate a device key](../operate/keys/device-key.md).
 
-When you need it: how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
+When you need it: [every check on a secret file](../agents/servers.md#secret-file-checks), and how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
 [External Secrets and `subPath`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), and
 [Vault and the CSI driver](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).

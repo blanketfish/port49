@@ -110,7 +110,7 @@ Put your provider's values in the `oidc` entry you made in step 4 of your instal
 | Containers | `local/broker/idp-ca.pem` | `/etc/port49/broker/idp-ca.pem` |
 | Helm | key `idp-ca.crt` of the Secret `port49-broker-tls` | `/etc/port49/broker/idp-ca.crt` |
 
-Then check the config ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
+With Helm, put the block under `config.broker` in `values.yaml`. Then check the config ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
 
 --8<-- "docs/site/_snippets/restart-broker.md"
 
@@ -123,7 +123,8 @@ You try the sign-in on the next page. If it is refused, the broker's log says wh
     device session that is open can last longer. [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) ends it now
     ([how](../../operate/people/revoke.md)).
 
-With Keycloak, a logout also ends the person's port49 sessions. Keycloak must reach the broker for that, and it tries only once. If
+With Keycloak, a logout also ends the person's port49 sessions. For that, Keycloak must reach the broker and trust the
+CA of its certificate (Keycloak's `--truststore-paths`), and it tries only once. If
 the broker couldn't act on it, [its log prints the commands to run](../../reference/log-lines.md#a-logout-did-not-land). Entra ID sends no such logout. We don't know whether Okta does.
 
 While the provider is down, nobody can sign in, and people who have a certificate keep working until it ends.

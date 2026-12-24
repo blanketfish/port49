@@ -29,14 +29,14 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
 === "systemd"
 
     ```sh title="On the port49d server"
-    sudo port49d key device core-v2
+    sudo port49d key device example-v2
     ```
 
-    Save a copy with your other secrets. Then put the file on every other port49d server, under the same name:
+    Save a copy with your other secrets, and put the file on every other port49d server:
 
     ```sh title="On the port49d server"
-    sudo cat /etc/port49/keys/core-v2 | ssh host 'umask 077; cat > core-v2'     # on the first host
-    ssh -t host 'sudo install -o root -g port49d -m 0440 core-v2 /etc/port49/keys/core-v2 && shred -u core-v2'
+    sudo cat /etc/port49/keys/example-v2 | ssh host 'umask 077; cat > example-v2'     # on the first host
+    ssh -t host 'sudo install -o root -g port49d -m 0440 example-v2 /etc/port49/keys/example-v2 && shred -u example-v2'
     ```
 
 === "Containers"
@@ -46,7 +46,7 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
       key device tacacs_v2 --dir /k --device-owner 0 --device-group 65532
     ```
 
-    In the policy its path is `/run/port49/keys/tacacs_v2`. Save a copy, and move it to your other secrets:
+    In the policy its path is `/run/port49/keys/tacacs_v2`. Save a copy with your other secrets:
 
     ```sh title="On the port49d server, in the Compose folder"
     (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
@@ -73,14 +73,14 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
     A port49d that restarts while the policy names a missing file doesn't start (`lstat ...: no such file`)
     ([systemd](../../fix/wont-start-systemd.md#a-key-file-is-missing-after-a-restart), [containers](../../fix/wont-start-containers.md#a-key-file-is-missing-after-a-restart), [Helm](../../fix/wont-start-helm.md#a-key-file-is-missing-after-a-restart)).
 
-The new key becomes `current`. The old one moves to `accept`, with the last day it may be used:
+The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`:
 
 ```yaml title="policy.yaml"
 keys:
-  core:
-    current: {version: 2, secret_ref: "file:/etc/port49/keys/core-v2"}
+  example:
+    current: {version: 2, secret_ref: "file:/etc/port49/keys/example-v2"}
     accept:
-      - {version: 1, secret_ref: "file:/etc/port49/keys/core-v1", retire_after: "2027-01-31"}
+      - {version: 1, secret_ref: "file:/etc/port49/keys/example-v1", retire_after: "2027-01-31"}
 ```
 
 - [`secret_ref`](../../reference/config/policy.md#keys-name-current-secret_ref): the key's file
@@ -94,7 +94,7 @@ and tries again every 30 seconds.
 
 ## 4. Change the devices
 
-Read the key from its file, and set it on each device, as its [device page](../../install/device/index.md) shows.
+Read the key from its file, and set it on each device ([device pages](../../install/device/index.md)).
 [Ansible](../../use/ansible.md) does many at once. [`port49 keys show`](../../reference/commands/port49.md#port49-keys-show) says which key a device needs.
 
 ## 5. See who still has the old key {#phase-out-the-old-version}
@@ -122,7 +122,7 @@ Read the key from its file, and set it on each device, as its [device page](../.
         Do the same for each other port49d pod.
 
 2. Give all the files to [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
-   [export the inventory](../devices/start-a-sync.md#moving-from-a-file) first.
+   [export the inventory](../../install/devices/move-from-a-file.md#moving-from-a-file) first.
 
     ```sh title="In your policy repository"
     port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-b.log
@@ -150,7 +150,7 @@ It lists the version that each device used last:
     === "systemd"
 
         ```sh title="On the port49d server"
-        sudo rm /etc/port49/keys/core-v1
+        sudo rm /etc/port49/keys/example-v1
         ```
 
     === "Containers"

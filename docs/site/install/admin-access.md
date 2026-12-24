@@ -22,7 +22,7 @@ subjects:
 - [`identity`](../reference/config/policy.md#subjects-identity) names the person. If they are already in the policy, add `api:` to that
   subject. port49 refuses a second one with the same name.
 - [`api`](../reference/config/policy.md#subjects-api) lists the rights: `revoke_others` ends someone's access and `lift_revocations` undoes that.
-  With directory passwords, add `reset_second_factor` and `unlock_sign_in`. [All rights](../operate/policy/roles-scopes-grants.md#api-rights).
+  With directory passwords, add `reset_second_factor` and `unlock_sign_in`. [All rights](../reference/config/policy.md#subjects-api).
 
 !!! warning "Name at least two admins by `identity:`"
     A `group:` can hold these rights too, but port49 looks a group up in your directory, and that may be down when you need an admin.

@@ -76,7 +76,7 @@ Every secret is a file in a Kubernetes Secret.
     ```sh title="Where you run kubectl and helm"
     mkdir -m 0700 ~/port49-secrets
     ```
-2. Make the sealing key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
    keeps in etcd:
 
     ```sh title="Where you run kubectl and helm"
@@ -418,7 +418,7 @@ helm -n port49 history port49
 Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.
 
 1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
-   [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in points 1 and 2 of
+   [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in point 1 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
 2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can do this too, but a Job runs once: replace the ConfigMap `port49-etcd-roles` with the new `roles.sh`, delete the Job
    `etcd-init`, and apply
@@ -478,7 +478,7 @@ If you run two separate releases, for example a lab and production, upgrade one,
 
 <!-- --8<-- [start:troubleshoot] -->
 Use this page when a `port49d` or `port49-broker` pod won't start or doesn't become `Ready`. While port49d is down, devices use
-their local login. Run every command here where you run `kubectl`.
+[break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every command here where you run `kubectl`.
 
 ## Find the cause
 
@@ -593,6 +593,14 @@ broker.state_dir /var/lib/port49-broker/state cannot be written by this process 
 1. **`port49d` and the broker share a certificate name.** etcd takes the common name as the login, so they need different ones, such as `port49d` and `port49-broker`.
 2. **Their configs name different prefixes.** Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
 3. **A name holds a character that is unsafe in a shell.** Use letters, digits, `-`, `_` and `.`.
+
+## etcd's roles are not in force
+
+```text title="What the log says"
+stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+```
+
+While etcd's login check is off, any certificate can read and write everything, so port49d doesn't start. [Give port49 its roles](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
 
 ## No pod is ever created
 

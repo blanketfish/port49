@@ -263,7 +263,8 @@ those that were made while every broker was down. If you lost every broker's `st
         kubectl -n port49 scale statefulset/port49-broker --replicas=1
         ```
 
-3. **Check** its [log](../../fix/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If it says
+3. **Check** its [log](../../fix/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If it doesn't, stop the broker and do
+   [step 3](#3-delete-the-old-tokens) again. If it says
    `had no marks.json at this start`, its list was empty: stop it, and revoke everything on your list from step 4.
 4. Start the other brokers, then every port49d, in the same way. With Helm, scale both to the numbers you wrote down.
 5. [Check that everything is healthy](../check-health.md).
