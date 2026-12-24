@@ -22,8 +22,11 @@ func init() {
 		"sha256sum ", "grep -E 'policy (and inventory )?reload|is the policy in force again'",
 		"reference/alerts.md#port49_policy_file_refused", "Never restart port49d", "NetBox or",
 	)
-	// The platform table and its warning left tls.md for the page that moves a device.
+	// The platform table and its warning are on the agent page of the device list. A person sets the port, and needs neither.
+	mustSay["agents/inventory.md"] = append(mustSay["agents/inventory.md"],
+		"A device may still send a plain header", "| IOS XE | 6049 |", "lab-register.md#l73",
+	)
 	mustSay["operate/devices/move-to-tls.md"] = append(mustSay["operate/devices/move-to-tls.md"],
-		"A device may still send a plain header", "| IOS XE | 6049 |", "agents/lab-register.md#l73",
+		"**set its port to 300**", "agents/inventory.md#tls",
 	)
 }

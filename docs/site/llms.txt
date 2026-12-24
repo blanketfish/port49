@@ -9,6 +9,7 @@
 - [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/agents/set-up-port49/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 - [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
+- [The device list: every case](https://blanketfish.github.io/port49/latest/agents/inventory/): Every case of the sync from NetBox and Nautobot, held changes, the removal limit, TLS per device and the inventory service's keys.
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
 - [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
 - [How Arista EOS behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
@@ -48,10 +49,10 @@
 - [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/): Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
 - [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/): Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
 - [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/): Install the port49 client on your own computer, tell it where the broker is, and sign in once, before you set up devices and policy.
-- [File or NetBox?](https://blanketfish.github.io/port49/latest/install/devices/): Telling port49 which devices exist, from NetBox, Nautobot or a file, and who may change that list.
-- [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
-- [What the sync reads](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/): What port49-inventory reads from NetBox or Nautobot: which devices, which fields, the site and room, and virtual machines.
-- [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
+- [File or NetBox?](https://blanketfish.github.io/port49/latest/install/devices/): Choose where port49 gets its list of devices, from NetBox, Nautobot or a file, and who may change that list.
+- [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, on a new install or a running one.
+- [What the sync reads](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/): Which fields port49 reads from NetBox or Nautobot, when you need a custom field, and how to read sites, regions and virtual machines.
+- [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a pilot or a small network.
 - [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
 - [Before you change a device](https://blanketfish.github.io/port49/latest/install/device/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
 - [Arista EOS](https://blanketfish.github.io/port49/latest/install/device/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
@@ -84,12 +85,12 @@
 ## Operate
 
 - [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and the stores are healthy.
-- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/devices/change/): Add a device to port49, give it a new address or name, replace a switch, or take a device out, and see that port49 took the change.
-- [A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What to do when a sync or a policy edit would give many devices another key or address, and port49 holds or refuses it.
-- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.
-- [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a crown-jewel device a key of its own, so that nobody can reach it with a shared key by editing the inventory.
-- [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move one device from the shared key on the TACACS+ port to TLS, with the old server kept on the device until the new one works.
-- [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Start a sync from NetBox or Nautobot now, see when the next one comes, and move between a file and the inventory service.
+- [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/devices/change/): Add a device to port49, give it a new address or name, replace it or take it out, and see that port49 took the change.
+- [A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What to do when port49 holds or refuses a change that gives many devices another key, address or transport.
+- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Raise port49's limit on removed devices for one planned change, and put it back afterwards.
+- [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a device a key of its own, so that an edit in NetBox or a reused address can't open it to the wrong people.
+- [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the shared key to TLS one at a time, with the old server left on the device until the new one works.
+- [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, let a webhook do it at every change, and move between a file and the inventory service.
 - [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices by adding them to a directory group or to the policy, and check that it works.
 - [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
@@ -123,8 +124,8 @@
 - [port49 won't start (Helm)](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/): What to do when a Helm release of port49 will not start or an admin command is refused.
 - [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/fix/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
 - [An admin command is refused](https://blanketfish.github.io/port49/latest/fix/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
-- [A sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when a NetBox, Nautobot or file source fails to sync, and what happens to logins meanwhile.
-- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/fix/devices-left-out/): Why a device is not served, and what to do about devices that are left out, share a name, or are quarantined.
+- [A sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when port49 can't read NetBox or Nautobot, refuses what it read, or the inventory service isn't healthy.
+- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/fix/devices-left-out/): What to do when a device from NetBox or Nautobot isn't in port49, shares a name or address, or is quarantined.
 - [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/fix/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
 
 ## Reference
