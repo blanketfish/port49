@@ -6,7 +6,6 @@ description: Check what a policy change gives to whom before it ships, write a t
 # Test and review a change
 
 With this page you check a policy change before it reaches a device: that it still decides what you want, and who gains or loses access.
-Both commands only read files, so you can run them anywhere.
 
 ## Check a change {#review-a-policy-change}
 
@@ -29,7 +28,7 @@ Both exit with code 1 if something needs you.
 
 !!! warning "A passing diff still needs a reader"
     `policy diff` fails when a protection gets weaker. It passes when someone gets a new grant or a new command, and when someone loses access,
-    you too. Read every `access:`, `widens:` and `narrows:` line:
+    you too. It also passes when a shared key stops working. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
 
     ```text title="You should see"
     access: bob gains every grant on leaf1
@@ -63,7 +62,7 @@ It fails until you show that you mean the change. Mostly you do that with a test
 RAISES: bob on core1: level readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, level: operator}
 ```
 
-If the change is right, put that line under `tests:` and run both commands again. If not, change the policy.
+If the change is right, put that line under `tests:` and run both commands again.
 
 | The line starts with | What changed | If you mean it |
 |---|---|---|
@@ -77,6 +76,8 @@ If the change is right, put that line under `tests:` and run both commands again
 | `ADAPTER` | port49's settings for a platform changed | [acknowledge it](#acknowledge) |
 | `KEYS` | many devices get another shared key | [see below](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | port49 would stop serving a device or a person | correct the policy. No test clears it |
+
+If your test clears nothing, [every case](../../agents/policy.md#what-clears-a-policy-diff-label) has the exact rules.
 
 ### Acknowledge a change that no test can show {#acknowledge}
 
@@ -103,7 +104,7 @@ acknowledge:
 
 ## Run the checks on every pull request {#run-the-checks-in-ci}
 
-This is a GitHub Actions job. Any CI that runs a shell can do the same. It needs no password or key. Keep a copy of `port49d.yaml` and an up-to-date
+This is a GitHub Actions job; other CI works the same. It needs no password or key. Keep a copy of `port49d.yaml` and an up-to-date
 `inventory.yaml` in the repository.
 
 ```yaml title=".github/workflows/policy.yml"
@@ -116,7 +117,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install port49
         env:
-          PORT49_VERSION: "0.1.0"
+          PORT49_VERSION: "0.1.0"   # raise it when you upgrade
         run: |
           base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
           cd "$RUNNER_TEMP"
@@ -134,8 +135,6 @@ jobs:
           git show FETCH_HEAD:policy.yaml > "$RUNNER_TEMP/old-policy.yaml"
           port49 policy diff --old "$RUNNER_TEMP/old-policy.yaml" --new policy.yaml --inventory inventory.yaml
 ```
-
-Raise `PORT49_VERSION` when you upgrade port49.
 
 ## Ask why {#port49-explain}
 

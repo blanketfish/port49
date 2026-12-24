@@ -11,7 +11,7 @@ func init() {
 		"Don't deny `show running-config **` instead", "Be in one of the groups before you use it", "Add this to the policy you have",
 	)
 	mustSay["operate/policy/roles-scopes-grants.md"] = append(mustSay["operate/policy/roles-scopes-grants.md"],
-		"on_missing: exclude", "on_missing: include", "Denies on Junos", "In a scope that blocks something, nobody notices",
+		"on_missing: exclude", "on_missing: include", "Denies on Junos", "In a scope that blocks something, nobody notices", "security_log: false",
 	)
 	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
 		"acknowledge:", "reason: no_permit_dominates_deny", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",
@@ -19,6 +19,9 @@ func init() {
 	)
 	mustSay["operate/policy/platform-sets.md"] = append(mustSay["operate/policy/platform-sets.md"],
 		"don't just change the number", "agents/platform-sets-junos.md",
+	)
+	mustSay["agents/policy.md"] = append(mustSay["agents/policy.md"],
+		"deny_scope_unlogged", "no match key", "acknowledge_stale", "is refused at load, whatever its roles carry",
 	)
 	mustSay["agents/platform-sets-junos.md"] = append(mustSay["agents/platform-sets-junos.md"],
 		"rpc_entry_denies", "view-configuration", "First the login classes on every device, then the policy",

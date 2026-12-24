@@ -128,6 +128,7 @@ roles:
 
 [`attached_roles`](../../reference/config/policy.md#scopes-attached_roles-humans) adds the role for every person who already has access there. It gives nobody access. Whoever can edit the version in the
 inventory can lift such a block, so port49 [logs](../../reference/config/policy.md#scopes-security_log) each device that joins or leaves the scope.
+Don't turn that off with `security_log: false`: a lifted block would then leave no trace.
 
 ### A value no device has {#a-value-no-device-has}
 
