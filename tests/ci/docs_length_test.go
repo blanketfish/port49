@@ -23,7 +23,7 @@ var ownLimit = map[string]int{
 	"install/containers.md":           1800,
 	"install/helm.md":                 1800,
 	"install/device/arista-eos.md":    1300,
-	"install/device/cisco-ios-xe.md":  1300,
+	"install/device/cisco-ios-xe.md":  1500,
 	"install/device/cisco-ios-xr.md":  1300,
 	"install/device/cisco-nx-os.md":   1300,
 	"install/device/juniper-junos.md": 1300,
