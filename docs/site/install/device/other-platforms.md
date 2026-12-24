@@ -5,48 +5,45 @@ description: What to expect from a TACACS+ client port49 has not been qualified 
 
 # Other platforms
 
-port49 still serves a device it has no adapter for, as long as the device is in your inventory, so its source address is known. It uses the platform set's **generic adapter**. The generic adapter permits the login and sends no attribute, so the device gets no privilege level. Some devices then refuse the login: SR Linux did. This page says what port49 does. What your device makes of it is not known until you test it.
+port49 answers any device in your inventory, also one of a platform it doesn't know. It then sends the least it can, and some of those
+devices refuse the login. This page gets such a device to work, or shows you that it doesn't.
 
-## What the generic adapter does
+We have tested none of this on a platform outside [the list](index.md). Keep a way in that doesn't need port49 until you have.
 
-- It answers the `shell` service alone, with a permit that carries no `priv-lvl`. A device that asks for another service is refused, and so is the login on a device that needs a privilege level from the server.
-- It does not assume the device asks port49 about each command (`supports: [session]`). If the device asks, the policy's command rules answer. If it never asks, they have no effect there.
-- It does not know the device's dialect: whether commands end in `<cr>`, whether a denial's message is displayed, which attributes the device treats as privilege. Those defaults come from the generic adapter and are unmeasured for your device.
-- It raises an alarm that does not go away until you fix the inventory.
+## What port49 does for an unknown platform
 
-## What you see
+- It permits the login but sends no privilege level. SR Linux refused every login for that reason. IOS XR let people in and refused every
+  command.
+- It answers only the TACACS+ service `shell`. A device that asks for another service is refused.
+- If the device asks about each command, your policy's command rules count. If it doesn't ask, they do nothing.
 
-| Where | What |
-|---|---|
-| The decision log | One `generic_platform` record per such device per bundle, at start and at each bundle swap, with the reason `platform_unknown`. It carries no verdict ([decision log](../../reference/decision-log.md)). |
-| The start and reload lines, and [`port49 devices check-config`](../../reference/commands/port49.md#port49-devices-check-config) | `platform "arista" (2 devices) is unknown, so port49 sends no privilege level and answers only the shell service. Some logins fail. Did you mean arista_eos? If so, correct the inventory; if not, define it under platforms: in the policy`. With no near name, the line lists the platforms port49 knows. It names no device: the decision log's records do. |
-| A metric | `port49_devices_generic_platform` (devices the bundle in force serves with the generic adapter), and `port49_inventory_generic_platform_devices` from the inventory service ([metrics](../../reference/metrics.md)). |
-| An alert | [`port49_devices_generic_platform`](../../reference/alerts.md#port49_devices_generic_platform), severity ticket, after 5 minutes. |
+You notice it here:
 
-Treat a nonzero count as a mapping to fix, not a state to live in: [File or NetBox?](../devices/index.md) says how a platform slug is translated, and `platform_aliases:` maps the slugs your source reports onto the ones port49 knows.
+- [`port49 devices check-config`](../../reference/commands/port49.md#port49-devices-check-config) and port49d's log at each start and reload
+  say `platform "..." (2 devices) is unknown`, and name the platform you may have meant.
+- The [`port49_devices_generic_platform`](../../reference/alerts.md#port49_devices_generic_platform) alert opens a ticket after 5 minutes.
+- The [decision log](../../reference/decision-log.md) has one `generic_platform` record for each such device.
 
-## What to do
+## Make it known
 
-1. Check whether the device is one of the [qualified platforms](index.md#qualified-platforms) under another name. If it is, map its slug in the inventory and the count falls to zero.
-2. If it is not, keep the true name: a wrong label makes port49 send another vendor's attributes. Define its adapter in your policy file's [`platforms:`](../../reference/config/policy.md#platforms) block, as [Nokia SR Linux](nokia-sr-linux.md) and [Cisco IOS XR](cisco-ios-xr.md) do for `priv-lvl` ([Move to a newer platform set](../../operate/policy/platform-sets.md) says how platform sets and blocks work).
+1. **Is it a platform from the list under another name?** Then correct the name in your inventory file, or map it with
+   [`platform_aliases`](../devices/what-the-sync-reads.md#platform-aliases) if the devices come from NetBox or Nautobot. You are done, and
+   its setup page applies.
+2. **If it isn't, keep its true name.** With a wrong one, port49 sends it another vendor's attributes. Describe the platform in your policy
+   under [`platforms:`](../../reference/config/policy.md#platforms). [Nokia SR Linux](nokia-sr-linux.md#policy-block) has an example.
+    - If it runs Junos, write `based_on: juniper_junos` in the block, or every login is refused. Then check for
+      [replies over 255 bytes](juniper-junos.md#junos-reply-size).
+    - If Oxidized backs it up with our example script,
+      [tell the script the new name first](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#5b-a-platform-of-your-own).
+      Otherwise the backup skips the device.
+3. Configure TACACS+ on one device that nobody depends on, with a second session open. Follow the order the platform pages share:
+   break-glass account first, command authorization last, and the device out of the inventory until the end.
+4. Test before you rely on it:
+    - a login, and a command your policy denies
+    - break-glass while port49d answers, and while it is stopped
 
-    If the device runs Junos, write `based_on: juniper_junos` in the block. Junos asks for the service `junos-exec`, and a platform defined from nothing accepts only `shell`, so every login would be refused. [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) and [`port49 devices check-config`](../../reference/commands/port49.md#port49-devices-check-config) report this as `junos_logins_refused`. If your policy uses platform set 1.1.0 or newer, read [Junos and the platform set](../../agents/platform-sets-junos.md#junos-from-1-0-0) first: the devices then get other replies.
+    If a login is refused, read port49's log and the device's own AAA debug output.
 
-    If Oxidized backs up the device with [our example script](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#5b-a-platform-of-your-own), tell the script about the new name **before you change the device's platform**. Otherwise the script skips the device, and it isn't backed up. Set `OXIDIZED_MODELS` in the cron job's environment, with the platform's name and the Oxidized model. This one is for a platform named `junos_trial`:
+If it works, you can [help add it to the list](https://github.com/blanketfish/port49/blob/main/docs/qualification.md).
 
-    ```text title="Where your agent runs"
-    OXIDIZED_MODELS="junos_trial=junos"
-    ```
-
-    The name is the one port49 has for the device: from NetBox the platform's slug, from Nautobot its network driver (after any [`platform_aliases`](../../reference/config/port49-inventory.md#sync-platform_aliases)).
-
-    The run names each device it skips in one line on stderr. When it ends, its last line says how many it skipped (other lines may name more). It then exits 1.
-3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
-4. If you can measure the device, [qualification](https://github.com/blanketfish/port49/blob/main/docs/qualification.md) says how to add it to the list.
-
-!!! warning "Unmeasured: an unqualified device"
-    What port49 does for a device that is not on the qualified list is unknown until someone runs it. The generic adapter can't tell you three things. Does the device's TACACS+ client honor single-connect? Does it fall to its local method when port49 answers ERROR? Does it send command authorization at all?
-
-## Lab evidence
-
---8<-- "docs/site/_snippets/evidence/other-platforms.md"
+Next: [Set up admin access](../admin-access.md).
