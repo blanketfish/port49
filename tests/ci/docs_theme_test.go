@@ -113,7 +113,7 @@ func TestTheOutdatedNoticeOverrideHardCodesNoColor(t *testing.T) {
 	if cfg.Extra.Version.Provider != "mike" || cfg.Extra.Version.Default != "latest" {
 		t.Errorf("mkdocs.yml extra.version is %+v, want provider mike and default latest", cfg.Extra.Version)
 	}
-	// the one stylesheet sets the page width; a color in it would need its own dark rules
+	// the one stylesheet sets the page width and marks the tab of the current area
 	if len(cfg.ExtraCSS) != 1 || cfg.ExtraCSS[0] != "stylesheets/extra.css" {
 		t.Fatalf("mkdocs.yml extra_css is %v, want only stylesheets/extra.css", cfg.ExtraCSS)
 	}
@@ -122,9 +122,18 @@ func TestTheOutdatedNoticeOverrideHardCodesNoColor(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := string(css)
-	for _, bad := range []string{"color", "background", "border", "shadow", "fill", "rgb(", "hsl(", "@import", "url("} {
+	for _, bad := range []string{"@import", "url(", "hsl(", "shadow", "fill"} {
 		if strings.Contains(c, bad) {
-			t.Errorf("stylesheets/extra.css holds %q: it sets the page width only", bad)
+			t.Errorf("stylesheets/extra.css holds %q: it sets the page width and marks the current tab, no more", bad)
+		}
+	}
+	// The mark on the current tab reads the same in light and dark: it takes the theme's text color, or white over the
+	// header's own color.
+	followsTheTheme := map[string]bool{"transparent": true, "currentcolor": true, "rgb(255 255 255 / 16%)": true}
+	for _, m := range regexp.MustCompile(`(?m)^\s*(?:[a-z-]*color|background|border[a-z-]*):\s*(.+);$`).FindAllStringSubmatch(c, -1) {
+		color := regexp.MustCompile(`^[\d.]+rem solid `).ReplaceAllString(m[1], "")
+		if !followsTheTheme[color] {
+			t.Errorf("stylesheets/extra.css sets the color %q, which does not follow the theme", m[1])
 		}
 	}
 	if hex := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`).FindString(c); hex != "" {

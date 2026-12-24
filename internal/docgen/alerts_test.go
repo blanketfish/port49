@@ -53,14 +53,14 @@ func TestAlertsPageHasOneAnchoredSectionPerRuleInOrder(t *testing.T) {
 	}
 }
 
-// An operator reaches the reference from a fired alert's runbook_url; the way back is the 3am index.
-func TestAlertsPageLinksBackToTheTroubleshootingIndex(t *testing.T) {
+// An operator reaches the page from a fired alert's runbook_url. The table of families leads from the alert to what to do.
+func TestAlertsPageHoldsTheTableOfFamilies(t *testing.T) {
 	page, err := AlertsPage([]Alert{{Name: "first_alert"}}, []byte(fakeReadme))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "[An alert fired](../fix/alerts.md)"; !strings.Contains(page, want) {
-		t.Errorf("the page does not link back to the index with %q:\n%s", want, page)
+	if want := `--8<-- "` + alertFamilies + `"`; !strings.Contains(page, want) {
+		t.Errorf("the page does not include the table of families, %q:\n%s", want, page)
 	}
 }
 

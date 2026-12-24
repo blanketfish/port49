@@ -1,9 +1,9 @@
 ---
-title: When a sync fails
+title: A sync fails
 description: What to do when a NetBox, Nautobot or file source fails to sync, and what happens to logins meanwhile.
 ---
 
-# When a sync fails {#when-a-sync-fails}
+# A sync fails {#when-a-sync-fails}
 
 Use this page when `port49_inventory_sync_failing` fires or a sync says it changed nothing. At the end you know whether
 logins are affected (they usually aren't) and what to fix. Logins go on with the last good inventory.
@@ -93,7 +93,7 @@ serve these devices, so this sync changed nothing. A device removed from NetBox 
 In NetBox, give the token's user view permission on dcim.platform.
 ```
 
-1. Add the permission it names ([the list](../install/devices/what-is-read.md#token-permissions)).
+1. Add the permission it names ([the list](../install/devices/what-the-sync-reads.md#token-permissions)).
 2. If you can't change the token now and the devices are new, keep them out with the source's `filter`, for example by
    status. The next sync then goes on, and removals work again. This doesn't help with `role` and `site` on NetBox: it
    refuses the whole list, whatever the filter says.
@@ -137,7 +137,7 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
     | You see | Look at | Cause and action |
     |---|---|---|
     | [`port49-inventory healthcheck --ready`](../reference/commands/port49-inventory.md#port49-inventory-healthcheck) does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-    | port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
+    | port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](inventory-key.md#service-does-not-start). Logins go on. |
     | A backup timer's last run failed (`systemctl list-timers 'port49-*'`, `systemctl status port49-etcd-snapshot.service`) | `journalctl -u port49-etcd-snapshot.service` or `-u port49-enrollments-export.service` | The log has the command's own error: usually etcd's root certificate in the drop-in, or a full `/var/backups`. Fix it and run the service once by hand with `systemctl start`. |
 
 === "Containers"
@@ -145,7 +145,7 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
     | You see | Look at | Cause and action |
     |---|---|---|
     | `port49-inventory` is not `healthy` in `docker compose ps` | `docker compose logs port49-inventory` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
-    | port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
+    | port49-inventory says it can't open its saved inventory | `docker compose logs port49-inventory` | Follow [If port49-inventory doesn't start](inventory-key.md#service-does-not-start). Logins go on. |
 
     The stack ships no backup job, so there is none to fail here: check the ones you set up in the install.
 
@@ -156,5 +156,5 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
     | You see | Look at | Cause and action |
     |---|---|---|
     | `port49-inventory-0` is not Ready | `kubectl -n port49 logs port49-inventory-0` | It has no devices yet, because no sync has worked. The log says why. On a running install, logins go on. On a new one, port49d and the brokers wait for it. |
-    | port49-inventory says it can't open its saved inventory | `kubectl -n port49 logs port49-inventory-0` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
+    | port49-inventory says it can't open its saved inventory | `kubectl -n port49 logs port49-inventory-0` | Follow [If port49-inventory doesn't start](inventory-key.md#service-does-not-start). Logins go on. |
     | A backup Job failed | `kubectl logs job/<name> -c stale-check` | A `.new` file is left from a run that did not finish, and the log names it. Neither backup image has a shell: remove it from a throwaway alpine pod that mounts the backups PVC (`kubectl run`, `rm /backup/<name>.new`), and the next run proceeds. |

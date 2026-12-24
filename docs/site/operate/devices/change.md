@@ -6,7 +6,7 @@ description: Add a device to port49, give it a new address or name, replace a sw
 # Add, change or remove a device
 
 Use this page when a device is racked, renumbered, renamed, replaced or retired. At the end port49 serves the new list, and you
-have seen it do so. Your devices come from [NetBox or Nautobot](../../install/devices/what-is-read.md) or from
+have seen it do so. Your devices come from [NetBox or Nautobot](../../install/devices/what-the-sync-reads.md#choose-what-is-read) or from
 [a file](../../install/devices/file.md). Each step says what to do for both.
 
 !!! warning "A device that port49 doesn't know gets no answer"
@@ -73,7 +73,7 @@ You edit the source, then port49 syncs it, then port49d reads the result. Look f
    accounts, whatever the inventory says.
 2. Add it where your list lives. Each device needs a name without spaces, a platform and a primary IP.
     - **NetBox or Nautobot:** add the device, with the tag that
-      [selects devices for port49](../../install/devices/what-is-read.md#filter-devices) if you use one.
+      [selects devices for port49](../../install/devices/what-the-sync-reads.md#filter-devices) if you use one.
     - **A file:** add an entry as in [Devices from a file](../../install/devices/file.md).
 3. Check that port49 took it, as above.
 4. Log in with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). You should get a session.

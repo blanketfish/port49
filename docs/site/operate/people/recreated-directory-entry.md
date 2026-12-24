@@ -1,9 +1,9 @@
 ---
-title: Someone's directory entry was re-created
+title: A directory entry was re-created
 description: Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
 ---
 
-# Someone's directory entry was re-created
+# A directory entry was re-created
 
 Use this page when a person's entry in your directory (LDAP or Active Directory) was deleted and made again, so it has a new
 id. At the end the person can sign in against the new entry. Until then they are refused, because port49 ties a person to

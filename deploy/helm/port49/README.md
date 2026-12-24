@@ -214,7 +214,7 @@ Helm values and two files.
 Pick the way your people sign in, and put it in the values file `values.yaml` now: a broker with the wrong choice won't start, and step 7
 needs it. The provider's own side is on the page for each choice.
 
-**Client certificates only.** Add nothing. The chart trusts `ca.crt` from the Secret `port49-broker-tls` (step 3). See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+**Client certificates only.** Add nothing. The chart trusts `ca.crt` from the Secret `port49-broker-tls` (step 3). See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/).
 
 **OIDC only.** In `values.yaml`:
 
@@ -249,7 +249,7 @@ The keys:
 
 1. Add the values below, with [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
 2. Leave `ca.crt` out of the Secret.
-3. Add the `broker.directory` block from [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/) under `config.broker.broker`. For a Kerberos bind, also set [`broker.directory.keytabSecret`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/values.yaml).
+3. Add the `broker.directory` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) under `config.broker.broker`. For a Kerberos bind, also set [`broker.directory.keytabSecret`](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/values.yaml).
 4. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
 
 See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
@@ -270,7 +270,7 @@ config:
 
 !!! warning "Before the first certificate sign-in"
     If your CA has no OCSP responder, set `crls:` under `config.broker.broker.certificate_status` first.
-    See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+    See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/).
 
 ## 5. Give port49 its etcd roles
 
@@ -430,13 +430,13 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
 2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
 3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot (`inventoryService`), or from a file.
 4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
 5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
 6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+7. [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/), then [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/) (`tlsListener.enabled`), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/) from Vault or another store. Chart settings are under
 [Chart options](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options) in the chart README.
@@ -470,7 +470,7 @@ Rotating the `encryption:` key: [Which key do I rotate?](https://blanketfish.git
 
 Mounts, the secret-file rule and the secret agents that were measured: [Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 
-Backup CronJobs and Velero: [Backup and restore](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#what-to-back-up).
+Backup CronJobs and Velero: [Backup and restore](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up).
 
 ## Velero checks
 
@@ -506,7 +506,7 @@ Break-glass revoke with no broker reachable: [Revoke access and give it back](ht
 This page upgrades a Helm install of port49. At the end every pod runs the new version. A device that lists a second `port49d` uses it while the first restarts.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
+[Versions and upgrades](https://blanketfish.github.io/port49/latest/reference/versions/) first. They say whether
 the release changes the roles, the values or the sealing key.
 
 ## 1. Check out the release
@@ -522,7 +522,7 @@ git checkout v<version>
 ## 2. Take a snapshot
 
 Before the roles or the pods change, take a snapshot of etcd, as in
-[Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Note the
+[Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/). Note the
 revision to go back to:
 
 ```sh title="Where you run kubectl and helm"

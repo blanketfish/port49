@@ -84,7 +84,7 @@ needs to check the key itself.
         ConfigMap's contents, restart them yourself with `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
 
         A broker that starts with a file it can't use answers every admin call with a 503: see
-        [Troubleshoot Helm](../fix/wont-start-helm.md).
+        [port49 won't start (Helm)](../fix/wont-start-helm.md).
 
 2. Grant the right in the policy, on subjects that name the admins by `identity:`:
 
@@ -99,7 +99,7 @@ needs to check the key itself.
     - [`identity`](../reference/config/policy.md#subjects-identity): who the subject is: literal names
     - [`api`](../reference/config/policy.md#subjects-api): the admin rights this subject gets
 
-    The rights are listed under [`api:` rights](../operate/policy/roles-and-grants.md#api-rights).
+    The rights are listed under [`api:` rights](../operate/policy/roles-scopes-grants.md#api-rights).
 
     If an admin is already a subject, such as `me` from [your first policy](first-policy.md), add `api: [revoke_others, lift_revocations]` to that subject
     instead of a second one. A second subject with the same `identity` is refused: `identity "user:alice@example.com" is listed by both subject "me" and subject "oncall_a"`.
@@ -108,7 +108,7 @@ needs to check the key itself.
 
     === "systemd"
 
-        Test the file and copy it to every port49d and broker host first, as in [Change the policy](../operate/policy/change.md). Then, on each host:
+        Test the file and copy it to every port49d and broker host first, as in [Change the policy](../operate/policy/put-in-place.md). Then, on each host:
 
         ```sh title="On the port49d and broker servers"
         sudo systemctl reload port49d port49-broker

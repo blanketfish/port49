@@ -148,7 +148,7 @@ class RealAnsible(unittest.TestCase):
             self.assertNotIn(LOGIN, f.read())  # nor in the CLI's argv
 
     def test_a_registered_no_log_result_keeps_the_real_output(self):
-        # automate/ai-agents.md relies on this: the command task is no_log (it receives the password), `register`
+        # agents/rules.md relies on this: the command task is no_log (it receives the password), `register`
         # keeps the real result, and a `debug` of one key prints that key and no token.
         path = os.path.join(self.tmp, "register.yml")
         with open(path, "w", encoding="utf-8") as f:

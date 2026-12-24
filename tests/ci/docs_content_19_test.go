@@ -7,16 +7,16 @@ func init() {
 	for _, p := range []string{"arista-eos", "cisco-ios-xe", "cisco-ios-xr", "cisco-nx-os", "juniper-junos", "nokia-sr-linux"} {
 		mustSay["install/device/"+p+".md"] = append(mustSay["install/device/"+p+".md"], "test that it gets you in when port49d is stopped, before you need it")
 	}
-	mustSay["operate/policy/index.md"] = append(mustSay["operate/policy/index.md"],
+	mustSay["operate/policy/roles-scopes-grants.md"] = append(mustSay["operate/policy/roles-scopes-grants.md"],
 		"on_missing: exclude", "acknowledge:",
 	)
-	mustSay["operate/policy/rules.md"] = append(mustSay["operate/policy/rules.md"],
+	mustSay["operate/policy/roles-scopes-grants.md"] = append(mustSay["operate/policy/roles-scopes-grants.md"],
 		"on_missing: exclude", "deny_scope_unlogged", "no match key",
 	)
-	mustSay["operate/policy/tests.md"] = append(mustSay["operate/policy/tests.md"],
+	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
 		"acknowledge:", "reason: no_permit_dominates_deny",
 	)
-	mustSay["operate/policy/review.md"] = append(mustSay["operate/policy/review.md"],
+	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
 		"acknowledge:", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",
 	)
 	mustSay["operate/policy/platform-sets.md"] = append(mustSay["operate/policy/platform-sets.md"],
@@ -28,7 +28,7 @@ func init() {
 	mustSay["operate/people/revoke.md"] = append(mustSay["operate/people/revoke.md"],
 		"--cert-serial", "reference/commands/port49.md#exit-codes-revoke",
 	)
-	mustSay["install/sign-in/client-certificates.md"] = append(mustSay["install/sign-in/client-certificates.md"],
+	mustSay["install/sign-in/client-certificate.md"] = append(mustSay["install/sign-in/client-certificate.md"],
 		"certificate_status_unavailable", "issuer_file", "disabled: true", "admitted with its revocation status unchecked",
 	)
 }

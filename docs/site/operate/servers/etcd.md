@@ -39,8 +39,7 @@ database is, and that it cannot see the member's limit. Check `--quota-backend-b
 - If the database is under 80% of it, there is nothing to do.
 - If not, raise it, then [compact and defragment](../../fix/etcd.md#etcd-make-room).
 
-
 ## Next
 
-- [Check that everything is healthy](check-health.md)
+- [Check that everything is healthy](../check-health.md)
 - [Restore from a backup](restore.md)

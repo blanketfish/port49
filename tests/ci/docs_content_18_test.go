@@ -21,7 +21,7 @@ func init() {
 	mustSay["fix/nobody-can-log-in.md"] = append(mustSay["fix/nobody-can-log-in.md"],
 		"store_unavailable", "../reference/alerts.md#port49_target_absent",
 	)
-	mustSay["fix/log-lines.md"] = append(mustSay["fix/log-lines.md"],
+	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
 		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed",
 		"the session store was restored from a snapshot",
 	)
@@ -29,12 +29,12 @@ func init() {
 	mustSay["reference/health-checks.md"] = append(mustSay["reference/health-checks.md"],
 		"`retries` from 3 to 6",
 	)
-	mustSay["install/backups-and-monitoring.md"] = append(mustSay["install/backups-and-monitoring.md"],
+	mustSay["install/monitoring.md"] = append(mustSay["install/monitoring.md"],
 		"10 ms", "etcd_disk_slow", "port49_accounting_spool_disk_slow",
 		"load-beehive-gates.md", "job_name: port49-broker",
 	)
 	mustSay["reference/decision-log.md"] = append(mustSay["reference/decision-log.md"], "task_id")
-	mustSay["how-it-works/connection-limit.md"] = append(mustSay["how-it-works/connection-limit.md"], "global_cap")
+	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"], "global_cap")
 	mustSay["agents/failure-matrix.md"] = append(mustSay["agents/failure-matrix.md"],
 		`--8<-- "deploy/failure-matrix.md:3"`,
 	)
@@ -42,8 +42,9 @@ func init() {
 
 const (
 	indexPage    = "fix/nobody-can-log-in.md"
-	logLinesPage = "fix/log-lines.md"
-	alertsPage   = "fix/alerts.md"
+	logLinesPage = "reference/log-lines.md"
+	// alertFamilies is the table of alerts by family, which the alerts page includes
+	alertFamilies = "_snippets/alert-families.md"
 )
 
 // goStringLiterals is every string literal in non-test Go under internal/ and cmd/, and every run of
@@ -120,8 +121,7 @@ var (
 	wildcard    = `(?:%[svdq]|[^ ]+)`
 )
 
-// quotedLinesOf is the code span of each "**You see:**" in the "Log lines" section of the 3am
-// index, and the lines of that section that start a "**You see:**" without a whole code span on the same
+// quotedLinesOf is the code span of each "**You see:**" in the "Log lines" page, and the lines of that section that start a "**You see:**" without a whole code span on the same
 // line (a wrapped span would otherwise be skipped).
 func quotedLinesOf(text string) (spans, bad []string) {
 	in := false
@@ -207,7 +207,7 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 	}
 	// An alert is in the families table, or in the log-line entry its line belongs to.
 	var b []byte
-	for _, page := range []string{alertsPage, logLinesPage} {
+	for _, page := range []string{alertFamilies, logLinesPage} {
 		pb, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(page)))
 		if err != nil {
 			t.Fatal(err)
@@ -219,8 +219,8 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 		if a.Severity == "page" {
 			pages++
 		}
-		if want := "../reference/alerts.md#" + a.Name + ")"; !strings.Contains(string(b), want) {
-			t.Errorf("%s does not link alert %s (%s)", alertsPage+" or "+logLinesPage, a.Name, want)
+		if want := "#" + a.Name + ")"; !strings.Contains(string(b), want) {
+			t.Errorf("%s does not link alert %s (%s)", alertFamilies+" or "+logLinesPage, a.Name, want)
 		}
 	}
 	if pages == 0 {

@@ -8,7 +8,7 @@ description: "What the port49.client lookup does about host keys in each case, a
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
 This page lists every host-key case for the Ansible collection and what to do about each. For the normal
-setup, see [Ansible collection](../automate/ansible.md#host-keys). Open this page when the lookup fails with
+setup, see [Ansible collection](../use/ansible.md#host-keys). Open this page when the lookup fails with
 `host_key_changed`, `host_key_revoked` or `host_key_uncheckable`, or when a device's address changed.
 
 port49 stores no host key. Ansible keeps them its own way: `network_cli` files a device's key under its

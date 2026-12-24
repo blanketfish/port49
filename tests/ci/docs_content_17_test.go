@@ -2,7 +2,7 @@ package ci
 
 // Task 17: backup and restore. Each string is a fact the page owes the person reading it mid-restore.
 func init() {
-	mustSay["install/backups-and-monitoring.md"] = append(mustSay["install/backups-and-monitoring.md"],
+	mustSay["install/backups.md"] = append(mustSay["install/backups.md"],
 		"restore.json",
 		"marks.json",
 		"witness.json",
@@ -11,11 +11,11 @@ func init() {
 		"revocations_file",
 		"init-enrollments",
 		"export-enrollments",
-		"encryption-key-waits.md",
+		"encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records",
 		"directory holding [`broker.revocations_file`]",
 		"the key current at export time",
 	)
-	// The restore steps moved to operate/servers/restore.md, and why a restored token is refused to how-it-works/restore.md.
+	// The restore steps moved to operate/servers/restore.md, and why a restored token is refused to agents/restores.md.
 	mustSay["operate/servers/restore.md"] = append(mustSay["operate/servers/restore.md"],
 		"port49 directory import",
 		"restore-unspent",
@@ -40,7 +40,7 @@ func init() {
 		"--8<-- \"deploy/helm/port49/examples/velero/README.md", "L89-kind.md",
 	)
 	// The lines and metrics a restore leaves moved to the log-lines page with their entry.
-	mustSay["fix/log-lines.md"] = append(mustSay["fix/log-lines.md"],
+	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
 		"port49_redemption_restore_unjudged", "port49_store_restore_detected",
 		"port49_store_restore_detected_timestamp_seconds", "the session store was restored from a snapshot",
 		"port49_broker_mint_gate_closed",

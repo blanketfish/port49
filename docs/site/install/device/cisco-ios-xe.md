@@ -1,5 +1,5 @@
 ---
-title: Cisco IOS XE
+title: Set up Cisco IOS XE
 description: Set up a Cisco IOS XE router so people log in through port49, and what to do when you are locked out partway.
 ---
 

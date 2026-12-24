@@ -20,7 +20,7 @@ devices:
 
 !!! note "Devices from NetBox or Nautobot"
     To move one device at a time, use a custom field. To move all devices of a source at once, set `transport: tls` on
-    the source ([how](../operate/devices/move-synced-to-tls.md#synced-transport)).
+    the source ([how](../operate/devices/move-to-tls.md#synced-transport)).
 
 | Listener | Config key | Default | Device record |
 |---|---|---|---|

@@ -53,7 +53,7 @@ func checkSignInChoices(t *testing.T, r renderer) {
 		if name == "directory password" {
 			// the guide has the reader add the directory block from The directory page
 			var block string
-			for _, b := range docblocks.Lang(read(t, "docs/site/install/sign-in/directory.md"), "yaml") {
+			for _, b := range docblocks.Lang(read(t, "docs/site/install/sign-in/groups.md"), "yaml") {
 				if strings.Contains(b.Body, "servers:") && strings.Contains(b.Body, "directory:") {
 					block = b.Body
 				}

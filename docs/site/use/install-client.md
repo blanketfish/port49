@@ -106,5 +106,5 @@ If no module is found, the command exits 2:
 
 ## The Python library and the Ansible collection
 
-Automation that drives `port49` has two more packages: the [Python library](../automate/python.md) and
-the [Ansible collection](../automate/ansible.md).
+Automation that drives `port49` has two more packages: the [Python library](python.md) and
+the [Ansible collection](ansible.md).

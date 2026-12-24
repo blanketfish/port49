@@ -9,11 +9,11 @@ Use these steps to restore etcd from a snapshot, on any deployment. You will end
 revocation back in force, and no restored token usable. [What a restore does](../../agents/restores.md)
 explains why the steps run in this order.
 
-A restore is the one routine operation that can admit a person you [revoked](../../start/words-we-use.md).
+A restore is the one routine operation that can admit a person you [revoked](../../reference/words-we-use.md).
 Do the steps in order. A step marked **Check** is a stop: do not go on until the check passes. If you restore
 Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
-**First, find the snapshot.** It is the file you restore from. See [Turn on backups and monitoring](../../install/backups-and-monitoring.md) for how each install makes it.
+**First, find the snapshot.** It is the file you restore from. See [Turn on backups](../../install/backups.md) for how each install makes it.
 
 === "systemd"
 
@@ -313,7 +313,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
 
 7.  **Run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again** for every principal you forgot since the snapshot: a restore
     brings the old link to its directory entry back
-    ([Someone's directory entry was re-created](../people/recreated-directory-entry.md)).
+    ([A directory entry was re-created](../people/recreated-directory-entry.md)).
 
 8.  If a replay fails `token_not_found` with the log line
     `etcd: superseded record "<prefix>v1/meta/superseded_all" does not decode`, delete that one key as
@@ -325,7 +325,7 @@ ended is denied again at once by the marks. One that a self or key revocation en
 live again until its idle TTL: revoke it again.
 
 The lines and metrics a restore leaves, and what to do about each, are in
-[Log lines](../../fix/log-lines.md#the-session-store-was-restored-from-a-snapshot).
+[Log lines](../../reference/log-lines.md#the-session-store-was-restored-from-a-snapshot).
 
 ## Restore the enrollment store {#restore-the-enrollment-store}
 

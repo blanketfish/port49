@@ -1,13 +1,13 @@
 ---
-title: Revoke access and give it back
+title: Someone left or lost a laptop
 description: Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 ---
 
-# Revoke access and give it back
+# Someone left or lost a laptop
 
-To [revoke](../../start/words-we-use.md) is to end access already granted: a person everywhere, one certificate, or one device login. To lift is to undo a revoke.
-[Revocation](../../how-it-works/revocation.md) explains what happens and what it cannot do. Below are the commands and how to
-read the answer. Checking your CA's revocation lists is on [Client certificate sign-in](../../install/sign-in/client-certificates.md).
+To [revoke](../../reference/words-we-use.md) is to end access already granted: a person everywhere, one certificate, or one device login. To lift is to undo a revoke.
+[Revocation](../../start/background/revocation.md) explains what happens and what it cannot do. Below are the commands and how to
+read the answer. Checking your CA's revocation lists is on [Client certificate sign-in](../../install/sign-in/client-certificate.md).
 
 ## What you need
 
@@ -40,9 +40,9 @@ What to expect from `--principal`:
 
 1. On a terminal, it asks `revoke <principal> everywhere? ... [y/N]` first. `--yes` skips the question, and a script
    with no terminal is not asked.
-2. The answer begins with a `target:` line naming the policy subject the [principal](../../start/words-we-use.md) belongs to.
+2. The answer begins with a `target:` line naming the policy subject the [principal](../../reference/words-we-use.md) belongs to.
 3. If that line says `no subject in the policy in force names it`, check the spelling. The mark is written anyway, so a
-   typo of a colleague's address revokes nobody. The spellings are on [Identities](../../how-it-works/identities.md).
+   typo of a colleague's address revokes nobody. The spellings are on [Identities](../../start/background/identities.md).
 
 A revocation does not close a session that is already open on a device that never asks port49 about commands (Junos
 and others). The report names those sessions: close them with the device's own tools
@@ -97,7 +97,7 @@ If the laptop is yours, ask another admin to do this.
 1. [`port49 revoke --principal user:alice@example.com`](../../reference/commands/port49.md#port49-revoke) now. It stops every mint, closes the person's held connections
    and refuses the agent's next request.
 2. Close the device sessions the report names, with the device's own tools. Why TACACS+ cannot do it is on
-   [Revocation](../../how-it-works/revocation.md); [Junos](../../install/device/juniper-junos.md) says what it does on its own:
+   [Revocation](../../start/background/revocation.md); [Junos](../../install/device/juniper-junos.md) says what it does on its own:
 
     ```text title="You should see"
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
@@ -129,16 +129,16 @@ login with a token minted after the lift joins them. On a principal that is not 
 
 ## Where marks are kept
 
-A standing mark is kept in the [directory store](../../start/words-we-use.md) and is read by every broker.
+A standing mark is kept in the [directory store](../../reference/words-we-use.md) and is read by every broker.
 
 - A broker on etcd (the normal split) keeps each mark in the store and a copy in [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir), which puts a mark
-  back after a store restore. Back that directory up ([Backup and restore](../../install/backups-and-monitoring.md#what-to-back-up)).
+  back after a store restore. Back that directory up ([Backup and restore](../../install/backups.md#what-to-back-up)).
 - A single-process port49d on the memory store also writes every mark to [`broker.revocations_file`](../../reference/config/port49d.md#broker-revocations_file)
-  ([The memory store](../../install/memory-store.md)).
+  ([The memory store](../../start/try-it.md#run-a-trial-without-etcd)).
 
 When the file could not be written, the report says `NOT saved to broker.revocations_file`, [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) exits 3 and
 `port49_revocations_file_failed` is 1. Revoke again once the disk is fixed
-([Revocations file failed](../../fix/log-lines.md#revocations-file-failed)).
+([Revocations file failed](../../reference/log-lines.md#revocations-file-failed)).
 
 ## When every broker is down {#break-glass}
 

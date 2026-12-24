@@ -8,7 +8,7 @@ description: Replace the key that seals port49's stored records, in three steps,
 This page replaces the `encryption:` key. At the end every record is sealed under the new key and the old key is gone. It
 takes three configuration changes, each followed by a restart, in every region.
 
-port49 seals tokens, [receipts](../../start/words-we-use.md), [contexts](../../start/words-we-use.md), directory
+port49 seals tokens, [receipts](../../reference/words-we-use.md), [contexts](../../reference/words-we-use.md), directory
 memberships, directory pins (the record that ties a principal to its directory entry) and second-factor records at rest
 under `encryption.current`. `encryption.previous` is an optional second key that records can still be opened with, which is
 what makes rotation possible. Both are 32 bytes ([reference](../../reference/config/port49d.md#encryption)). Every region holds
@@ -26,14 +26,14 @@ Finish each step in every region, on every port49d and every port49-broker, befo
    every process can now open what either key seals.
 2. **Swap.** The new key becomes `current` and the old key `previous`, everywhere. A process that hasn't swapped yet can
    still open the new records, because step 1 gave it the key.
-3. **Remove `previous`** everywhere, only when [the waits](encryption-key-waits.md) are over.
+3. **Remove `previous`** everywhere, only when [the waits](#before-step-3) are over.
 
 The order can't change. In step 1 no process seals under the new key. In step 2 every process holds both keys, so the swap
 can go one process at a time. Step 3 is the only step that makes records unreadable, so it is last.
 
 !!! warning "Step 3 is the only step that loses data"
     Run early, a process that dropped `previous` can't open what a not-yet-swapped neighbor still seals under the old key.
-    [What to wait for, and what breaks if you don't](encryption-key-waits.md).
+    [What to wait for, and what breaks if you don't](#before-step-3).
 
 ## Do it
 
@@ -50,7 +50,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
     3. For step 2, swap `current:` and `previous:` in both files. For step 3, remove `previous:` and the old file.
 
     Keep your saved copy of the old key:
-    [backups made before the rotation need it](encryption-key-waits.md#backups-and-exports-need-every-key-that-sealed-their-records).
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Containers"
 
@@ -74,7 +74,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
         ```
 
     Setup skips a sealing key that is in neither place. Once the config no longer names the old file, every later `up` starts clean and the old key stays gone. Keep a saved copy of the old key off the host:
-    [backups made before the rotation need it](encryption-key-waits.md#backups-and-exports-need-every-key-that-sealed-their-records).
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
 === "Helm"
 
@@ -130,7 +130,7 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
     The chart refuses a `previous` with no file, the same id, or the same file as `current`.
 
-    **Step 3.** After [the waits](encryption-key-waits.md), empty both values. Nothing follows the `=`:
+    **Step 3.** After [the waits](#before-step-3), empty both values. Nothing follows the `=`:
 
     ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
@@ -166,9 +166,9 @@ can go one process at a time. Step 3 is the only step that makes records unreada
 
     If you upgrade with a values file of your own, make the same changes in it at each step, or the next upgrade brings the
     old key back. Keep your saved copy of the old key:
-    [backups made before the rotation need it](encryption-key-waits.md#backups-and-exports-need-every-key-that-sealed-their-records).
+    [backups made before the rotation need it](#backups-and-exports-need-every-key-that-sealed-their-records).
 
-A process whose keys lack the id the [directory store](../../start/words-we-use.md) currently holds refuses to start,
+A process whose keys lack the id the [directory store](../../reference/words-we-use.md) currently holds refuses to start,
 naming the store and the id. See also [Stores](../../agents/stores.md#one-set-of-encryption-keys-everywhere).
 
 ## If a process lacks the session store's key
@@ -199,3 +199,79 @@ naming the store and the id. See also [Stores](../../agents/stores.md#one-set-of
     process that refuses those sessions. Finish step 1 everywhere.
 
     Two store blocks reaching one etcd cluster at one prefix are refused.
+
+## Before you remove the old encryption key {#before-step-3}
+
+This page belongs to step 3 of [Rotate the encryption key](encryption-key.md). Don't remove `previous` until every
+record sealed under the old key is gone or re-sealed. At the end you know it is safe to run step 3.
+
+Second factors and pins are re-sealed by the broker's scheduled directory pass, every `refresh_interval`. Tokens, receipts and
+contexts expire.
+
+!!! warning "Step 3 is the only step that loses data"
+    Records still under the old key after step 3 don't open. A token is dropped and counted in
+    `port49_crypt_open_failures_total{record="token"}`. A session's context is denied `store_unavailable`. A second factor is
+    never treated as "not enrolled", so its owner can't sign in with a password.
+
+    To recover, put the old key back as `previous` and restart the broker. Only if the key is gone, run
+    [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor) for each person. That replaces the record for good.
+
+### What to wait for
+
+After step 2 has finished everywhere, check each kind of record:
+
+| Record | Wait for |
+|---|---|
+| Second factors | One pass to complete after step 2 (below) |
+| Tokens, receipts, contexts | The longest of the times below |
+| Directory pins | A pass that ended after the last step-2 restart, with `port49_directory_pins_sealed_previous` at 0 |
+
+??? info "Second factors"
+    With directory password sign-in, second-factor records and the enrollment mark are re-sealed by the scheduled pass. Wait
+    for a pass to complete after step 2. If the broker says `the re-seal could not open N second factors;
+    encryption.previous cannot be retired while they are sealed under it`, do not run step 3.
+
+??? info "Tokens, receipts and contexts"
+    The scheduled pass doesn't re-seal these. After step 2 has finished everywhere, wait for the **largest** of:
+
+    - [`session.max_session_age_default`](../../reference/config/port49d.md#session-max_session_age_default) plus [`session.grace_window`](../../reference/config/port49d.md#session-grace_window) (12 hours plus 10 minutes by default; a policy role can
+      only lower it);
+    - `receipt_max_age` (2 hours by default);
+    - [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) (4 hours by default, the longest port49 will serve from a saved copy);
+    - 20 minutes (a token lives at most 15, and the idempotency records that carry minted tokens are kept under 20);
+    - the **directory membership lease** (24 hours: [`broker.directory.grace`](../../reference/config/port49d.md#broker-directory-grace) is capped at 24 hours, and the lease is the
+      larger of the two).
+
+    The lease counts because every verify reads a principal's membership record before it rewrites it. A record sealed under the old key keeps failing for that principal until its lease runs out. This holds on a single shared store too.
+    Tokens are also purged at every start on etcd.
+
+??? info "Directory pins"
+    Pins (on a directory store of its own: a split, or more than one region) are re-sealed by the same pass. A pin has no
+    expiry, so it never ages out. After step 2 has finished everywhere, wait for a pass that ended after the last step-2
+    restart (`port49_directory_pins_reseal_last_complete_timestamp_seconds` later than that restart) **with
+    `port49_directory_pins_sealed_previous` at 0.**
+
+    - Read both on the replica that holds the store's records for its region (`port49_store_keyspace_held` 1). A replica
+      that handed them to another process keeps its last pass's values until it restarts. Any region's holder will do.
+    - The gauges are absent until the process that re-seals pins completes its first pass after it starts. They are also
+      absent on a single shared store, where a membership record has a lease and there is no pin to re-seal.
+
+    Its budget is half `refresh_interval`, so a large fleet can take several intervals to finish its first pass. While step 2
+    rolls out, regions on different `current` keys move pins back and forth: finish step 2 promptly. The lines the pass prints
+    are in the [3am index](../../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
+
+??? info "A pin that opens under neither key"
+    A key was retired while it still sealed pins: `port49_directory_pins_unopenable` counts them, and bind, mint and refresh
+    fail for that principal. The fix is in the
+    [3am index](../../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
+
+### Rotating again {#rotating-again}
+
+There is one `previous` slot, so a rotation's step 1 drops whatever key `previous` held. Begin a rotation only after the last
+one's step 3. Only pins have a gauge. A second factor is under `current` once a pass has completed without the `could not
+open N second factors` line and without `sign-in: the re-seal of second factors stopped`.
+
+### Backups and exports need every key that sealed their records {#backups-and-exports-need-every-key-that-sealed-their-records}
+
+Keep every old key file, offline, as long as any backup that holds its records is kept
+([Backup and restore](../../install/backups.md#what-to-back-up)).

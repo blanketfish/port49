@@ -7,7 +7,7 @@ description: Install the port49 client on your own computer, tell it where the b
 
 This page installs the `port49` client on your own computer and signs you in once. At the end `port49 login` works for you, and you
 know what to give the other people who will use port49. You need the broker running ([Install the servers](index.md)) and the
-sign-in you chose ([OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md)).
+sign-in you chose ([OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificate.md) or [directory password](sign-in/directory-password.md)).
 
 ## 1. Install the client
 
@@ -52,7 +52,7 @@ port49 login
 ```
 
 You should see `port49: logged in to <broker>; the session ends at <time>`. This checks the broker, its CA and your sign-in. It needs no
-policy and no device. If it fails, [Log in](../use/login.md) lists what each message means.
+policy and no device. If it fails, [Log in](../use/log-in.md#sign-in) lists what each message means.
 
 There is no sign-out command. To end the session now, stop the agent: `kill <pid>`, with the `agent pid` that `port49 login` printed. The agent's socket and
 log follow `XDG_RUNTIME_DIR`, not your home folder.
@@ -63,7 +63,7 @@ Everyone who will use port49 needs the same three things. Hand them over once:
 
 1. The broker's address and the CA file from step 2.
 2. A config file like the one above, with their own `cert` and `key` if they use certificates. One copy at `/etc/port49/config.yaml` on a shared computer serves everyone on it.
-3. The pages [Install the client](../use/install-client.md) and [Log in](../use/login.md).
+3. The pages [Install the client](../use/install-client.md) and [Log in](../use/log-in.md#sign-in).
 
 ## Next
 

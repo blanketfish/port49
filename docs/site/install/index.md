@@ -144,7 +144,7 @@ Decide this now: step 4 of your install guide has you set it up in the broker co
 | If people sign in with | You need |
 |---|---|
 | [OIDC](sign-in/oidc.md) (your identity provider) | the provider's issuer address, and a client you register there for port49 |
-| [Client certificates](sign-in/client-certificates.md) | the CA that issued their certificates, and its revocation list or OCSP responder |
+| [Client certificates](sign-in/client-certificate.md) | the CA that issued their certificates, and its revocation list or OCSP responder |
 | A [directory password](sign-in/directory-password.md) | the directory's address and a service account to bind with |
 
 OIDC and directory password need the broker to issue certificates, so you make an issuing CA in step 7 of your install guide with
@@ -167,12 +167,12 @@ Have these ready for the step after the install:
 Do these in order:
 
 1. Install the servers: [with systemd](systemd.md), [with containers](containers.md) or [with Helm](helm.md).
-2. Choose how people sign in: [OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md).
+2. Choose how people sign in: [OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificate.md) or [directory password](sign-in/directory-password.md).
 3. [Set up your own client](your-client.md).
 4. [Tell port49 about your devices](devices/netbox-nautobot.md) from NetBox or Nautobot, or from a file.
 5. [Write your first policy](first-policy.md).
 6. [Set up a device](device/index.md).
 7. [Set up admin access](admin-access.md).
-8. [Turn on backups and monitoring](backups-and-monitoring.md).
+8. [Turn on backups](backups.md).
 
 Optional: [TACACS+ over TLS](tls.md) and [several regions](several-regions.md).

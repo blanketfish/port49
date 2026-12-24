@@ -190,7 +190,7 @@ func HelmChartPage(valuesYAML, schemaJSON []byte, desc map[string]string) (strin
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: Helm chart reference\ndescription: %s\n---\n\n%s\n\n# Helm chart reference\n\n%s\n",
+	fmt.Fprintf(&b, "---\ntitle: Helm chart reference\ndescription: %s\n---\n\n%s\n\n# Helm chart\n\n%s\n",
 		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
 
 	b.WriteString("\n## Scripts\n\nTwo scripts come with the chart, in `deploy/helm/port49/scripts/` of the port49 repository.\n")

@@ -19,7 +19,7 @@ source netbox: 500 devices have no address, so port49 can't serve them: pdu-001,
 ```
 
 1. To see every device, run [`port49-inventory sync --show-left-out`](../reference/commands/port49-inventory.md#port49-inventory-sync) on the service's host.
-2. Ignore the ones nobody logs in to, such as PDUs. To keep them out for good, [tag the devices you serve](../install/devices/what-is-read.md#filter-devices).
+2. Ignore the ones nobody logs in to, such as PDUs. To keep them out for good, [tag the devices you serve](../install/devices/what-the-sync-reads.md#filter-devices).
 3. Fix the rest: give each a primary IP, a platform, or a name port49 can print.
 
 When a device that port49 served loses its address or is left out, the log names it and the ticket alert
@@ -49,7 +49,7 @@ A longer list is cut. [`port49-inventory sync --show-left-out`](../reference/com
     - For a device on TLS, look at its certificate first. It must have
       [the device's name or address](../install/tls.md#how-a-device-is-identified). If it has only the one you change,
       port49d refuses the device until it has a new certificate.
-- **Nobody logs in to one of them.** Keep it out with [`filter.tags`](../install/devices/what-is-read.md#filter-devices). First tag every
+- **Nobody logs in to one of them.** Keep it out with [`filter.tags`](../install/devices/what-the-sync-reads.md#filter-devices). First tag every
   device that port49 should serve.
 - **It is one device in two sources.** Take it out of one.
 

@@ -1,9 +1,9 @@
 ---
-title: First sync from NetBox or Nautobot
+title: Devices from NetBox or Nautobot
 description: Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
 ---
 
-# First sync from NetBox or Nautobot
+# From NetBox or Nautobot
 
 This page makes port49 take its devices from NetBox or Nautobot. At the end, a device you add there can log in through
 port49 within ten minutes, and nobody handles a key or a certificate for it. It takes about 20 minutes. You need a
@@ -63,7 +63,7 @@ Step 1 is in the web pages of NetBox or Nautobot. Step 7 is on any computer with
 In NetBox's or Nautobot's web pages:
 
 1. Make a user for port49 with **view** permission on
-   [these objects](what-is-read.md#token-permissions), and nothing else.
+   [these objects](what-the-sync-reads.md#token-permissions), and nothing else.
 2. Make a token for that user. It needs no write access.
 3. Give each device that people log in to a platform and a primary IP, the address from which it connects to port49d.
 4. Make a tag named `port49`, and give it to no device yet. A device gets it at its device page's adding step ([why](index.md#set-up-later)). Make
@@ -254,7 +254,7 @@ ignores a name that is only in the common name (CN).
 Two settings of your own go in before the first start:
 
 1. **Only tagged devices.** Under the source, at the same indent as `url`, add [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags)
-   with the tag from step 1. A device without the tag stays out ([more](what-is-read.md#filter-devices)):
+   with the tag from step 1. A device without the tag stays out ([more](what-the-sync-reads.md#filter-devices)):
 
     ```text title="Under the source, in the service's config"
     filter: {tags: [port49]}
@@ -358,7 +358,7 @@ strips, are only left out.
     (umask 077; docker compose cp port49-inventory:/etc/port49-inventory/signing - > local/port49-signing.tar)
     ```
 
-    Without it, a lost key means [a new one](../../fix/inventory-key-new-signing.md#new-signing-key). Then move the file off this host, to where you keep your
+    Without it, a lost key means [a new one](../../fix/inventory-key.md#new-signing-key). Then move the file off this host, to where you keep your
     other secrets. Beside `local/etcd/port49-inventory-key.pem`, whoever reads `local/` has both keys and can give port49d other devices.
 
     To change a setting of the service later, edit `config/port49-inventory.yaml`, run the `check-config` line again, and then
@@ -396,7 +396,7 @@ strips, are only left out.
     `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync`.
 
     Save `~/port49-inventory` with your other secrets, then delete it here when you are done with this page. Without the signing key in it, a lost Secret means
-    [a new key](../../fix/inventory-key-new-signing.md#new-signing-key).
+    [a new key](../../fix/inventory-key.md#new-signing-key).
 
     To change a setting of the service later, edit `values.yaml` and run
     `helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f ~/port49-inventory/values.yaml`. The service restarts by itself.
@@ -435,66 +435,7 @@ port49-inventory asks NetBox again every 10 minutes, so a new device can take th
 [`webhook_listen`](../../reference/config/port49-inventory.md#webhook_listen) and
 [`webhook_secret_ref`](../../reference/config/port49-inventory.md#sync-webhook_secret_ref) here.
 
-## 5. Moving from an inventory file {#moving-from-a-file}
-
-Skip this on a new install.
-
-1. Look for three things that a file can have and NetBox can't give port49:
-
-    - **`key_ref` on a device.** Add a key group with the device's name to the policy: `{match: {name: edge-sw1}, key_ref: example}`.
-    - **`key_groups` in the file.** Move them to the policy.
-    - **`transport: tls`.** [Set the field in NetBox](../../operate/devices/move-synced-to-tls.md#synced-transport) first, or the device goes back to its shared key
-      and its logins fail.
-
-    With systemd, roll each change of the policy out to every port49d host and to the service's host, and run `sudo systemctl reload port49d`.
-    With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
-    for the comparison. With Helm, [upgrade with the changed policy](../../operate/policy/change.md), and wait until it is in force.
-
-2. Compare the two lists, with [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export) and [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
-
-    === "systemd"
-
-        On a port49d host:
-
-        ```sh title="On the port49d server"
-        sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
-          --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-          --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
-        port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
-          /etc/port49/inventory.yaml netbox.yaml
-        ```
-
-    === "Containers"
-
-        ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
-          --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-          --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
-        docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
-          /etc/port49/inventory.yaml /dev/stdin < local/netbox.yaml
-        ```
-
-    === "Helm"
-
-        ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8443 \
-          --ca /etc/port49/etcd-ca/ca.crt --cert /etc/port49/etcd/tls.crt --key /etc/port49/etcd/tls.key \
-          --verify-key /dev/stdin < ~/port49-inventory/signing/signing.pub > ~/port49-inventory/netbox.yaml
-        kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory diff --policy /etc/port49/config/policy.yaml \
-          --config /etc/port49/config/port49d.yaml /etc/port49/config/inventory.yaml /dev/stdin < ~/port49-inventory/netbox.yaml
-        ```
-
-    If a device is removed in this list, its logins will stop. Add it to NetBox, or make sure that you don't need it.
-    If the last line says `refused`, port49d would refuse the move too.
-
-3. Keep your inventory file for the [way back](#going-back).
-
-You don't have to move all hosts at once. After step 6, port49d and the broker go on with the old devices until they have compared them with the new ones. If
-too many devices would go or change, they keep the old ones, the alert
-[port49_inventory_bundle_refused](../../reference/alerts.md#port49_inventory_bundle_refused) fires, and the log names the devices and says what
-to do.
-
-## 6. Point port49d and the broker at it {#point-at-service}
+## 5. Point port49d and the broker at it {#point-at-service}
 
 **On a new install, do this step after the adding step of your first [device page](../device/index.md#add-to-the-inventory).** That step tags one
 device and runs a sync, and the service's log then says `published bundle`. Before that, port49d and the broker would keep their TACACS+ port and
@@ -572,7 +513,7 @@ their API closed. Until then they keep `inventory_file`.
     It prints a number above 0 for each pod when they have the devices from NetBox. That takes up to 30 seconds after the restart. If one stays at 0, read
     its log with `kubectl -n port49 logs`.
 
-## 7. Log in
+## 6. Log in
 
 On a new install, you did this at your first device. On an install that works already, run [`port49 ssh`](../../reference/commands/port49.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
 
@@ -582,41 +523,7 @@ port49 ssh leaf-01 -- show version
 
 Use a device that is only in NetBox, if you have one.
 
-Then add `port49-inventory` to [Prometheus](../backups-and-monitoring.md#4-let-prometheus-scrape-port49). Without it, no alert tells you that a sync fails.
-
-## Going back to a file {#going-back}
-
-If devices changed in NetBox since the move, save them first with `port49 inventory export` as in [step 5](#moving-from-a-file). Otherwise take your
-old file.
-
-=== "systemd"
-
-    1. On each host of port49d and the broker, put the file in place:
-
-        ```sh title="On the port49d and broker servers"
-        sudo install -m 0644 netbox.yaml /etc/port49/inventory.yaml
-        ```
-
-    2. In both configs, remove `service:` and its lines, and set `inventory_file: /etc/port49/inventory.yaml` again.
-    3. Run `check-config` for both and restart them, one host after the other.
-    4. On the host that runs port49-inventory, stop the service: `sudo systemctl disable --now port49-inventory`.
-
-=== "Containers"
-
-    1. Put the file in place as `config/inventory.yaml`. An export from step 5 is in `local/netbox.yaml`.
-    2. Take the `COMPOSE_FILE` line out of `.env`.
-    3. Run `docker compose up -d --remove-orphans`. It starts port49d and the broker with the file, and removes the service's container. Its
-       volumes stay.
-
-=== "Helm"
-
-    ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-      --set-file inventory=inventory.yaml --set-json 'inventoryService.sync=[]'
-    ```
-
-    `inventory.yaml` is your old file, or an export from step 5. port49d and the brokers restart with it, one pod after the other, and the service's pod goes.
-    Its Secrets and its volume claim `data-port49-inventory-0` stay.
+Then add `port49-inventory` to [Prometheus](../monitoring.md#1-let-prometheus-scrape-port49). Without it, no alert tells you that a sync fails.
 
 ## What next
 
@@ -626,9 +533,9 @@ The devices now come from your source. Next:
 2. [Write your first policy](../first-policy.md), if you have not.
 3. [Set up a device](../device/index.md).
 4. [Set up admin access](../admin-access.md).
-5. [Turn on backups and monitoring](../backups-and-monitoring.md).
-6. [Check which device fields the sync reads](custom-fields.md).
-7. [Choose which NetBox devices the sync reads](what-is-read.md#filter-devices).
+5. [Turn on backups](../backups.md).
+6. [Check which device fields the sync reads](what-the-sync-reads.md).
+7. [Choose which NetBox devices the sync reads](what-the-sync-reads.md#filter-devices).
 8. [See which devices the sync leaves out, and why](../../fix/devices-left-out.md).
 9. [Fix a sync that fails or shows nothing](../../fix/sync-fails.md).
 10. [Let a held change through](../../operate/devices/held-changes.md).

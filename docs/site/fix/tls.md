@@ -25,7 +25,7 @@ port49d says, and what to do about it. Each row is one case.
 
 !!! warning "A store outage can lock out the local account"
     On IOS XE and XRd over TLS, a store outage that makes port49d tell the device it has a problem also locks out
-    the device's local [break-glass](../start/words-we-use.md) account. The console is no way in on IOS XE as its
+    the device's local [break-glass](../reference/words-we-use.md) account. The console is no way in on IOS XE as its
     file ships, and on IOS XR the console is refused too. Wait, or stop port49d: [Get in with break-glass](break-glass.md).
 
 port49d reports the problem only until it closes its listeners, about 5.5 seconds at the defaults. After that

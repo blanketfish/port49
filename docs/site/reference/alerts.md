@@ -27,7 +27,13 @@ Those two rules stay quiet as long as Prometheus scrapes any port49d or any brok
 
 No alert names a device, because port49's metrics don't. To find out which devices are affected, read the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`, `feed`, `pool` and `component`.
 
-Each alert below carries a `runbook_url` annotation that points at its section here. The metrics each rule reads are in the [metrics reference](metrics.md). An alert that has just fired: start at [An alert fired](../fix/alerts.md), which lists the alerts of severity `page`, and read the do and don't for the family under Notes.
+Each alert below carries a `runbook_url` annotation that points at its section here. The metrics each rule reads are in the [metrics reference](metrics.md).
+
+## Which family is your alert in?
+
+An alert that has just fired: find it here, then read the do and don't of its family.
+
+--8<-- "docs/site/_snippets/alert-families.md"
 
 ## Thresholds and defaults
 
@@ -79,17 +85,17 @@ Each family below is a group of rules in the file, in the same order.
 
 **Do this:** check the process (`systemctl status`, `docker compose ps`, `kubectl get pods`) and `curl :9049/readyz`, and that the Prometheus job names are `port49d` and `port49-broker`.
 
-**Don't:** read `port49_target_absent` as "port49d is down" before you check the scrape config: a wrong job name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#4-let-prometheus-scrape-port49)).
+**Don't:** read `port49_target_absent` as "port49d is down" before you check the scrape config: a wrong job name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#1-let-prometheus-scrape-port49)).
 
 #### Connections
 
-**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/fix/log-lines/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with `unvalidated.diagnosis: unadmitted_source` in the [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): each carries the address in `unvalidated.source`.
+**Do this:** for the two alerts about the connection limit, see [Shedding](https://blanketfish.github.io/port49/latest/reference/log-lines/#shedding). For `port49_unadmitted_source`, find the `unvalidated` records with `unvalidated.diagnosis: unadmitted_source` in the [decision log](https://blanketfish.github.io/port49/latest/reference/decision-log/): each carries the address in `unvalidated.source`.
 
 Either that address belongs to a device the inventory does not list, or a listed device now connects from another address: it has no `source-interface` and an uplink failed over, its loopback has a new address, or it uses the wrong VRF.
 
 Set the device's source interface (see the [device reference configuration](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/README.md)) or put the new address in the source of truth.
 
-**Don't:** restart port49d to clear it: a restart closes every open connection and does not change the limit ([monitoring](https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/)).
+**Don't:** restart port49d to clear it: a restart closes every open connection and does not change the limit ([monitoring](https://blanketfish.github.io/port49/latest/reference/log-lines/#what-happens-at-the-connection-limit)).
 
 #### Keys and the issuing CA
 
@@ -121,7 +127,7 @@ Don't read `port49_policy_file_refused` as "the change took effect".
 
 #### Stores
 
-**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-cut-region-at-3am). While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access there now, remove their grants from the policy file that region loads, or stop its port49d.
+**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-region-loses-the-directory). While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access there now, remove their grants from the policy file that region loads, or stop its port49d.
 
 For `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For `port49_crypt_store_key_unknown` and `port49_crypt_context_open_failures`, compare `encryption.current` on every port49 process before you change a key (a wrong `PORT49_ENC_V1` is one cause).
 
@@ -158,7 +164,7 @@ For a lost enrollment store, restore the file or run `port49 directory import` f
 
 When the broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
-If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped answering ([Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/#a-server-that-stops-answering)).
+If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped answering ([Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a routine fix.
 
@@ -203,7 +209,7 @@ Two separate edits, one that removes the address and a later one that adds it el
 
 Replacing a device or giving it a new address raises the alert too. For your most important devices, use `transport: tls` or give each one its own key by name: the other device then can't log in as them.
 
-For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer ([The token's permissions](https://blanketfish.github.io/port49/latest/install/devices/what-is-read/#token-permissions)).
+For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer ([The token's permissions](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/#token-permissions)).
 
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its address or its platform in the source of truth. The next sync brings it back.
 
@@ -213,7 +219,7 @@ The alert doesn't see a device that was deleted, or that a filter dropped: with 
 
 #### etcd
 
-**Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see [monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#5-load-the-alert-rules).
+**Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#2-load-the-alert-rules).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under 10 ms.
 
@@ -977,7 +983,7 @@ Follow Restoring etcd from a snapshot in the backup and restore guide, and check
 (port49_store_restore_detected_timestamp_seconds > 0) and (time() - port49_store_restore_detected_timestamp_seconds < 86400)
 ```
 
-**Why this threshold:** It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/#what-to-back-up).
+**Why this threshold:** It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up).
 
 ### port49_directory_refresh_stale {#port49_directory_refresh_stale}
 

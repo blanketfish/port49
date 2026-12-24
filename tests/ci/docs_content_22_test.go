@@ -11,7 +11,7 @@ import (
 // Task 22: the pages for AI agents. Each string is a fact the page owes the agent that reads it and acts
 // on it.
 func init() {
-	mustSay["automate/ai-agents.md"] = append(mustSay["automate/ai-agents.md"],
+	mustSay["use/ai-agents.md"] = append(mustSay["use/ai-agents.md"],
 		"applies_to_machines", "no_grants_matched", "authorize_command", "show running-config **",
 		"!!! warning \"Unmeasured\"", "L21-arista_eos.md", "never eAPI", "Never let an agent use a person's login.",
 	)
@@ -27,7 +27,7 @@ func init() {
 }
 
 // agentTokenPages are the pages an agent reads before it runs a command.
-var agentTokenPages = []string{"automate/ai-agents.md", "agents/index.md", "agents/rules.md", "agents/set-up-port49.md"}
+var agentTokenPages = []string{"use/ai-agents.md", "agents/index.md", "agents/rules.md", "agents/set-up-port49.md"}
 
 // fencedBlocks is each fenced code block of text: its lines, without the fences.
 func fencedBlocks(text string) [][]string {

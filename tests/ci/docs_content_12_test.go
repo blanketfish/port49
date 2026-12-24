@@ -6,12 +6,12 @@ func init() {
 		"port49 gives people and workloads their own identity on network devices that only speak TACACS+.",
 		"Two things follow from how a login works.",
 	}
-	mustSay["start/words-we-use.md"] = []string{"## Glossary {#glossary}"}
-	mustSay["how-it-works/tokens-receipts-contexts.md"] = []string{
+	mustSay["reference/words-we-use.md"] = []string{"## Glossary {#glossary}"}
+	mustSay["start/background/tokens-and-sessions.md"] = []string{
 		"receipt_idle_ttl", "receipt_max_age", "token_spent", "(nas, username)",
 		"## The session", "**Logging in again joins it.**", "**It belongs to one principal.**",
 		"session.replaced_ctx_id", "never from anything the device sends",
 	}
-	mustSay["how-it-works/revocation.md"] = []string{"port49 revoke", "credential_revoked"}
-	mustSay["how-it-works/trust-domains.md"] = []string{"trust_domain_unresolved"}
+	mustSay["start/background/revocation.md"] = []string{"port49 revoke", "credential_revoked"}
+	mustSay["start/background/identities.md"] = []string{"trust_domain_unresolved"}
 }

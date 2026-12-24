@@ -28,7 +28,7 @@ This is her login, in order.
 
 1. **She signs in once.** On her laptop she runs [`port49 login --oidc`](../reference/commands/port49.md#port49-login). Her identity provider asks for her
    password and a second factor. The broker checks the answer and issues her laptop a certificate that
-   lasts hours. The agent on her laptop keeps it. ([Identities](../how-it-works/identities.md) covers the other ways to
+   lasts hours. The agent on her laptop keeps it. ([Identities](background/identities.md) covers the other ways to
    sign in.)
 2. **She asks for the router.** She runs [`port49 ssh edge-rtr-1`](../reference/commands/port49.md#port49-ssh). The request goes to the broker over the
    connection the agent already holds, so she signs in nothing again.
@@ -46,7 +46,7 @@ This is her login, in order.
    of her login, using the policy the broker prepared. If she types a command her role does not allow,
    port49d says no and the router refuses it.
 
-See [Tokens, receipts and contexts](../how-it-works/tokens-receipts-contexts.md) for what is saved, and for how long.
+See [Tokens and sessions](background/tokens-and-sessions.md) for what is saved, and for how long.
 
 ## What this means when something breaks
 
@@ -63,6 +63,6 @@ When a login is refused, ask which step said no. The log names the step and give
 
 ## Read next
 
-- [Words we use](words-we-use.md): each term in one line.
-- [How it works](../how-it-works/index.md): why port49 behaves the way it does.
-- [Sign in and connect](../use/index.md): do it yourself.
+- [Words we use](../reference/words-we-use.md): each term in one line.
+- [How it works](how-a-login-works.md): why port49 behaves the way it does.
+- [Sign in and connect](../use/log-in.md): do it yourself.

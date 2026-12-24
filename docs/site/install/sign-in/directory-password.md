@@ -1,19 +1,19 @@
 ---
-title: Directory password sign-in
+title: Sign in with a directory password
 description: Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
 ---
 
-# Directory password sign-in
+# Directory password
 
 For a site with no identity provider and no PKI. A person signs in with their directory password and a time-based
 code from an authenticator app, and the broker issues the same short-lived certificate as the other backends
-([Identities](../../how-it-works/identities.md)).
+([Identities](../../start/background/identities.md)).
 
 ## Set it up
 
-1. Turn on `broker.directory` ([Connect the directory](directory.md)).
+1. Turn on `broker.directory` ([Groups from your directory](groups.md)).
 
-2. In the broker config, add the [verifier](../../start/words-we-use.md) (the configured way to check this credential) and
+2. In the broker config, add the [verifier](../../reference/words-we-use.md) (the configured way to check this credential) and
    turn on issuance. `principal_domains` must not overlap an `oidc` verifier's. A password beside a provider that
    enforces stronger sign-in is a downgrade an attacker would pick, so the config refuses it.
 
@@ -135,7 +135,7 @@ If the store is missing or unreadable:
    Otherwise restore the store from backup with [`port49 directory import`](../../reference/commands/port49.md#port49-directory-import). With no backup, run
    [`port49 directory reset-second-factor --all`](../../reference/commands/port49.md#port49-directory-reset-second-factor) and let everyone enroll again.
 3. [`port49-broker export-enrollments`](../../reference/commands/port49-broker.md#port49-broker-export-enrollments) writes a copy for the backup
-   ([Backup and restore](../backups-and-monitoring.md#what-to-back-up)).
+   ([Backup and restore](../backups.md#what-to-back-up)).
 
 The operator commands are [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget), `unlock` and `reset-second-factor`. Run them on your workstation,
 through your agent. Each needs its `api:` right and a press of your security key

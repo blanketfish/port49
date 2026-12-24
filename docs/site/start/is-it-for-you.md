@@ -1,5 +1,5 @@
 ---
-title: Is port49 right for you?
+title: "Is port49 right for you?"
 description: What port49 needs, what it costs to run, what we haven't tested yet, and when it is the wrong choice.
 ---
 
@@ -86,7 +86,7 @@ goes unnoticed until an emergency. [Test it](../install/device/index.md#break-gl
 
 ## It is pre-release
 
-The first beta will be v0.1.0; until 1.0.0, configuration may change ([Versions](../operate/servers/upgrade/index.md)).
+The first beta will be v0.1.0; until 1.0.0, configuration may change ([Versions](../reference/versions.md)).
 Devices you haven't moved stay on your old TACACS+ server.
 
 ## Next

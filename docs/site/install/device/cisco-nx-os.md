@@ -1,5 +1,5 @@
 ---
-title: Cisco NX-OS
+title: Set up Cisco NX-OS
 description: Set up a Cisco NX-OS switch so people log in through port49, and what to do when you are locked out partway.
 ---
 

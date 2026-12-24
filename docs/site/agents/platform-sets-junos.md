@@ -33,7 +33,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 - Read what each role permits. On `1.0.0` the class on the device was the limit, so nobody may have noticed that a role
   permits everything.
 - On each device, keep a session open that may change the configuration, and don't close it until you're done.
-  [Break-glass](../start/words-we-use.md) won't help while port49 is running: with `authentication-order tacplus`
+  [Break-glass](../reference/words-we-use.md) won't help while port49 is running: with `authentication-order tacplus`
   alone, Junos refuses the local account as long as it reaches port49.
 - Leave the old template users, such as `netops`, on the devices until the end.
 
@@ -60,7 +60,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
     Each `RAISES:` line shows a person's old reply and the new one. Where the old reply is `[]`, the class of the device's
     `remote` user was the limit until now. If a line is right, add the test it prints. For each `ADAPTER:` line, add the
-    [`acknowledge:`](../operate/policy/review.md#acknowledge) entry. Run it again until it passes.
+    [`acknowledge:`](../operate/policy/test-and-review.md#acknowledge) entry. Run it again until it passes.
 
     Then look at the size of the replies, which the diff doesn't show:
 
@@ -72,7 +72,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
     `port49d.yaml` is a copy of the file port49d reads (`/etc/port49/port49d.yaml` with systemd).
 
-    If it reports a reply over 255 bytes, [shorten that role first](../operate/policy/junos-reply-size.md). On Junos hardware,
+    If it reports a reply over 255 bytes, [shorten that role first](../install/device/juniper-junos.md#junos-reply-size). On Junos hardware,
     that person may be locked out. When the diff passes and no reply is too long, have the copy reviewed.
 
 3. **Print the classes.** On the workstation, with your `port49d.yaml`:
@@ -112,7 +112,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
   they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
 - People whose grant sets `local-user-name` keep working as before until step 6.
 - People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) names them.
-- An [Oxidized](../install/workloads/oxidized.md) backup no longer has the two lines for the TACACS+ keys, so the first new backup shows
+- An [Oxidized](../install/scripts-and-services.md#oxidized-and-step-ca) backup no longer has the two lines for the TACACS+ keys, so the first new backup shows
   them as removed. They are still on the device. The keys were never in the backup: before, Junos showed `/* SECRET-DATA */`
   in their place. Keep them somewhere else, because a device you restore needs them.
 

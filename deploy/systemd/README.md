@@ -88,7 +88,7 @@ The example files are in `/usr/share/doc/port49-server/examples/systemd/` (`depl
     sudo systemctl enable --now etcd@etcd-1       # etcd-2, etcd-3 on the others
     ```
 
-To check, put etcd's `root` client certificate and key on one etcd server, in a folder only root can read, and run this there as root. Step 5 uses the same `ETCDCTL_*` variables again, and so does the snapshot timer in [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/):
+To check, put etcd's `root` client certificate and key on one etcd server, in a folder only root can read, and run this there as root. Step 5 uses the same `ETCDCTL_*` variables again, and so does the snapshot timer in [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/):
 
 ```sh title="On an etcd server"
 export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
@@ -211,7 +211,7 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 Pick the way your people sign in, and set it up in `/etc/port49/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
 needs it. The provider's own side is on the page for each choice.
 
-**Client certificates only.** Keep the file as shipped. Its `x509` line trusts the CA in `client-ca.pem` from step 3. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+**Client certificates only.** Keep the file as shipped. Its `x509` line trusts the CA in `client-ca.pem` from step 3. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/).
 
 **OIDC only.** In `/etc/port49/port49-broker.yaml`:
 
@@ -246,7 +246,7 @@ The keys:
 1. Replace the whole `humans:` list with the one below.
 2. Add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
 3. Delete the `certificate_status` line.
-4. Add the `broker.directory` block from [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/).
+4. Add the `broker.directory` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/).
 5. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
 
 You don't need `client-ca.pem` either. See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
@@ -266,7 +266,7 @@ broker:
 !!! warning "Before the first certificate sign-in"
     If your client CA has no OCSP responder (AD CS and step-ca often have none), set `certificate_status` to `crls:` first.
     The shipped setting refuses every certificate whose CA names no responder. Never set `disabled: true` outside a trial.
-    See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+    See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/).
 
 To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) in step 6.
 
@@ -405,13 +405,13 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
 2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
 3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
 4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
 5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
 6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+7. [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/), then [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/).
 
 Optional: [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [TLS for devices](https://blanketfish.github.io/port49/latest/install/tls/), and the sealing key through `LoadCredential=` ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 
@@ -423,7 +423,7 @@ installs, and `.goreleaser.yaml` lists where each goes. Development work uses `m
 This page upgrades port49 on systemd, one host at a time. At the end every host runs the new version. A device that lists a second `port49d` uses it while the first restarts. With one port49d host, **no login is answered on it while it restarts. Have break-glass ready** (the device's local account).
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
+[Versions and upgrades](https://blanketfish.github.io/port49/latest/reference/versions/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
 ## 1. Download the release
@@ -434,7 +434,7 @@ branch. Keep the old package file: it is how you go back.
 ## 2. Take a snapshot
 
 Take a snapshot of etcd before the roles or the services change, as in
-[Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Run this on an etcd server:
+[Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/). Run this on an etcd server:
 
 ```sh title="On an etcd server"
 sudo systemctl start port49-etcd-snapshot.service

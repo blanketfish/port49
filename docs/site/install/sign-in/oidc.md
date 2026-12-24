@@ -1,13 +1,13 @@
 ---
-title: OIDC sign-in
+title: Sign in with OIDC
 description: Register port49 with an OIDC provider, turn on certificate issuance and back-channel logout, and recover when a logout did not land.
 ---
 
-# OIDC sign-in
+# OIDC
 
 This page connects port49 to an OIDC provider such as Keycloak, Entra ID or Okta. At the end people sign in at the
 provider, the broker checks the sign-in and issues a short-lived certificate, and with a provider that sends back-channel logouts, such as Keycloak, a logout there ends
-their port49 sessions. [Identities](../../how-it-works/identities.md) explains how that certificate becomes a login.
+their port49 sessions. [Identities](../../start/background/identities.md) explains how that certificate becomes a login.
 
 ## Set it up
 

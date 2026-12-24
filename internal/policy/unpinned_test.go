@@ -194,7 +194,7 @@ func TestTheReplySizeSaysThatAnotherSubjectChangesIt(t *testing.T) {
 		workload = "  - {name: t, identity: [\"spiffe://example.com/backup\"], username: w, token_ttl: 60s}\n"
 		onFour   = "  - {subject: s, scope: four, roles: [r]}\n"
 		says     = "; someone who also matches another subject gets another reply, which can be longer"
-		page     = ": see https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/#junos-reply-size"
+		page     = ": see https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-reply-size"
 	)
 	for _, c := range []struct {
 		name, subjects, grants string

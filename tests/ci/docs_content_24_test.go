@@ -14,7 +14,7 @@ const siteURL = "https://blanketfish.github.io/port49/"
 
 func init() {
 	mustSay["index.md"] = append(mustSay["index.md"],
-		"## Why port49", "systemd", "Helm", "Apache-2.0", siteURL, "install/device/", "CONTRIBUTING.md",
+		"## What you get", "systemd", "Helm", "Apache-2.0", "install/device/", "CONTRIBUTING.md",
 	)
 }
 

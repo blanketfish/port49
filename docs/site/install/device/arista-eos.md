@@ -1,5 +1,5 @@
 ---
-title: Arista EOS
+title: Set up Arista EOS
 description: Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
 ---
 

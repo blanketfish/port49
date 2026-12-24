@@ -1,9 +1,9 @@
 ---
-title: Devices
+title: Set up a device
 description: Set up a network device to log people in through port49, what every device needs, and the page for each platform.
 ---
 
-# Devices
+# Before you change a device
 
 port49 serves network devices without changing their software. This section tells you how to set up each platform, and what the device does when port49 can't answer.
 

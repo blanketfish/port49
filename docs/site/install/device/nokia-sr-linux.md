@@ -1,5 +1,5 @@
 ---
-title: Nokia SR Linux
+title: Set up Nokia SR Linux
 description: Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
 ---
 

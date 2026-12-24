@@ -5,7 +5,7 @@ func init() {
 	mustSay["operate/people/recreated-directory-entry.md"] = append(mustSay["operate/people/recreated-directory-entry.md"],
 		"port49 directory forget", "--bump-revision",
 	)
-	mustSay["operate/servers/check-health.md"] = append(mustSay["operate/servers/check-health.md"],
+	mustSay["operate/check-health.md"] = append(mustSay["operate/check-health.md"],
 		"port49d store-status", "port49-broker store-status", "logouts pending",
 	)
 	// The outage sections are on fix/etcd.md.
@@ -18,7 +18,7 @@ func init() {
 		"We don't know whether these three check",
 	)
 	// The "Change the policy or the inventory" sections left the three upgrade guides for this page.
-	mustSay["operate/policy/change.md"] = append(mustSay["operate/policy/change.md"],
+	mustSay["operate/policy/put-in-place.md"] = append(mustSay["operate/policy/put-in-place.md"],
 		"sha256sum ", "grep -E 'policy (and inventory )?reload|is the policy in force again'",
 		"reference/alerts.md#port49_policy_file_refused", "Never restart port49d", "NetBox or",
 	)

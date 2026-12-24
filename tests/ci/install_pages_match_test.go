@@ -34,7 +34,7 @@ var whatNextLinks = []struct{ what, target string }{
 	{"your first policy", "/install/first-policy/"},
 	{"setting up a device", "/install/device/"},
 	{"admin access", "/install/admin-access/"},
-	{"backups and monitoring", "/install/backups-and-monitoring/"},
+	{"backups, then monitoring", "/install/backups/"},
 }
 
 // optionalLinks are what the "Optional:" line of "What next" links to.

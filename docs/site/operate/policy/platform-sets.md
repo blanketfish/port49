@@ -73,7 +73,7 @@ Sets 1.1.0 to 1.3.0 change only `juniper_junos`. Set 1.4.0 changes what [`port49
 3. Read what the move changes. The command writes nothing unless you add `--write`, which rewrites the pin and nothing else.
 4. Run [`port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml`](../../reference/commands/port49.md#port49-policy-diff). It fails on the move until each
    gated key is acknowledged.
-5. Add the [`acknowledge:`](review.md#acknowledge) entries it asks for, each with a reason a reviewer can read.
+5. Add the [`acknowledge:`](test-and-review.md#acknowledge) entries it asks for, each with a reason a reviewer can read.
 6. Run `port49 policy diff` again and look for a pass.
 7. Have the copy reviewed, then deploy it as the policy.
 

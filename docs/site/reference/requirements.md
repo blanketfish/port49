@@ -64,7 +64,7 @@ with the host. Each broker has its own.
 ## State files {#state-files}
 
 port49 writes three small files so that it can tell after an etcd restore what the restore lost. Keep each on a
-volume that survives a restart, and back it up ([what to back up](../install/backups-and-monitoring.md#what-to-back-up)).
+volume that survives a restart, and back it up ([what to back up](../install/backups.md#what-to-back-up)).
 
 | File | Who writes it, and where | If you lose it |
 |---|---|---|
@@ -96,7 +96,7 @@ must differ by far less than that.
     - **A session's end time.** A session ends at its `auth_time` plus `max_session_age`. For a
       certificate login `auth_time` is the broker's own clock, and for OIDC the provider's, capped at the
       broker's current time. Skew moves the end time by the skew.
-    - **A [context](../start/words-we-use.md)'s verification time.** It is capped at port49d's
+    - **A [context](words-we-use.md)'s verification time.** It is capped at port49d's
       clock: a broker behind makes a context look staler (`context_stale` sooner), and one ahead cannot
       push it into the future.
 

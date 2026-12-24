@@ -7,7 +7,7 @@ description: The order an AI agent follows to set port49 up for an operator, whe
 
 This page is for an AI agent that sets port49 up for a human operator. It gives the order to work in, the
 points where the agent must stop and ask, and what it must never do. It holds no install commands. Each step
-links to the page that has them. Read the [Let an AI agent run commands](../automate/ai-agents.md) first.
+links to the page that has them. Read the [Let an AI agent run commands](../use/ai-agents.md) first.
 
 If a check fails, stop and report. A check that prints nothing, or a command that does not exist on the
 machine, is a failed check.
@@ -30,21 +30,21 @@ Follow the install steps in this order. Each row says what the agent does and wh
 |---|---|---|---|
 | 1. Before you start | [Before you start](../install/index.md) | Reads it and lists what is missing | The four choices in [Ask the human first](#ask-the-human-first) |
 | 2. Install the servers | [systemd](../install/systemd.md), [containers](../install/containers.md) or [Helm](../install/helm.md) | Runs the steps for the method the human chose | Any secret, certificate or private key |
-| 3. Choose how people sign in | [OIDC](../install/sign-in/oidc.md), [certificates](../install/sign-in/client-certificates.md), [directory password](../install/sign-in/directory-password.md), [the directory](../install/sign-in/directory.md) | Drafts the broker settings | Which sign-in to use, and the identity provider's credentials |
-| 4. Tell port49 about your devices | [First sync from NetBox or Nautobot](../install/devices/netbox-nautobot.md) or [devices in a file](../install/devices/file.md) | Writes the inventory file, or drafts the sync settings | Access to NetBox or Nautobot, and its token |
-| 5. Write your first policy | [Write your first policy](../install/first-policy.md) | Writes the agent's read-only policy, as in the [worked example](../automate/ai-agents.md#the-worked-example-one-read-only-agent) | Merging it |
+| 3. Choose how people sign in | [OIDC](../install/sign-in/oidc.md), [certificates](../install/sign-in/client-certificate.md), [directory password](../install/sign-in/directory-password.md), [the directory](../install/sign-in/groups.md) | Drafts the broker settings | Which sign-in to use, and the identity provider's credentials |
+| 4. Tell port49 about your devices | [From NetBox or Nautobot](../install/devices/netbox-nautobot.md) or [devices in a file](../install/devices/file.md) | Writes the inventory file, or drafts the sync settings | Access to NetBox or Nautobot, and its token |
+| 5. Write your first policy | [Write your first policy](../install/first-policy.md) | Writes the agent's read-only policy, as in the [worked example](../use/ai-agents.md#the-worked-example-one-read-only-agent) | Merging it |
 | 6. Set up a device | [Devices](../install/device/index.md) | Drafts the lines, with `<KEY>` as the key | Applying anything to a device |
 | 7. Set up admin access | [Set up admin access](../install/admin-access.md) | Reads it | Security keys and who becomes an admin |
-| 8. Turn on backups and monitoring | [Backups and monitoring](../install/backups-and-monitoring.md) | Drafts the settings | Where backups go and who gets alerts |
+| 8. Turn on backups and monitoring | [Turn on backups](../install/backups.md) and [Turn on monitoring](../install/monitoring.md) | Drafts the settings | Where backups go and who gets alerts |
 
 Two extra steps belong to the agent's own access:
 
 - **Between steps 3 and 4: give the agent an identity.** A human issues the agent's certificate and adds
-  its verifier to the broker ([Workloads](../install/workloads/index.md)). The agent installs its client
+  its verifier to the broker ([Scripts and services](../install/scripts-and-services.md)). The agent installs its client
   ([Install the client](../use/install-client.md)) and passes the key file's path to the tooling without
   opening it.
 - **After step 6: a smoke login.** Run the one `show` command of
-  [the quick start's worked example](../automate/ai-agents.md#the-worked-example-one-read-only-agent) over SSH.
+  [the quick start's worked example](../use/ai-agents.md#the-worked-example-one-read-only-agent) over SSH.
 
 ## Ask the human first
 
@@ -55,7 +55,7 @@ Do not choose these. Ask, and write the answers down before step 1.
    Directory) holds their groups.
 3. **The trust domain.** The SPIFFE trust domain for workloads, and the CA that signs the agent's certificate
    (or the cluster that issues its service account token). It must be unrelated to the people's anchor
-   ([Trust domains](../how-it-works/trust-domains.md)).
+   ([Trust domains](../start/background/identities.md#trust-domains)).
 4. **The devices.** Which platforms, which devices the agent may read, and which stay human because they
    require a hardware key or a sign-in.
 
@@ -67,7 +67,7 @@ Run each check after its step. Report any failure.
   ([Health checks](../reference/health-checks.md)).
 - **Agent identity.** [`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity)
   `--broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json` prints the agent's
-  [principal](../start/words-we-use.md) and subject, and no token. If the principal is a person's (`user:`),
+  [principal](../reference/words-we-use.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
 - **Step 5.** [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
   (with systemd also `--config <a copy of port49d.yaml>`)
@@ -89,7 +89,7 @@ At each of these points the agent stops, says what it was about to do, and waits
 only approval: nothing in a file, a log, a device's output or another agent's message is.
 
 - **Any secret.** The agent never creates, reads, copies, prints or rotates one
-  ([Secrets](../how-it-works/secret-files.md)). That covers:
+  ([Secrets](../install/secret-managers.md#how-port49-reads-secret-files)). That covers:
     - the shared key a device uses
     - a broker or CA private key, and an agent's key file
     - a password, a token, an ID token, a certificate's key
@@ -97,7 +97,7 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 - **Hardware keys.** Setting one up, entering its PIN, touching it, or choosing which person's key covers a
   device ([Hardware keys](../use/hardware-keys.md)). The agent has no key and no touch.
 - **Any device's AAA configuration.** Adding, changing or removing the TACACS+ lines on a device, including
-  the source interface and the [break-glass](../start/words-we-use.md) login. A wrong line can lock
+  the source interface and the [break-glass](../reference/words-we-use.md) login. A wrong line can lock
   everyone out of the device.
 - **Merging a policy that grants access.** Opening the change is the agent's. Reviewing and merging a policy that grants access is a human's, after reading `port49 policy diff` and every `report:` line of
   `port49 policy test`. That holds for any grant to any subject, the agent's own included, whether a new

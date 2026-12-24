@@ -1,5 +1,5 @@
 ---
-title: Cisco IOS XR
+title: Set up Cisco IOS XR
 description: Set up a Cisco IOS XR router so people log in through port49, and what to do when you are locked out partway.
 ---
 

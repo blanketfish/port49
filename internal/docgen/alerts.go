@@ -8,6 +8,9 @@ import (
 
 const alertsPage = "docs/site/reference/alerts.md"
 
+// alertFamilies is the hand-written table of the alerts by family, which the page includes.
+const alertFamilies = "docs/site/_snippets/alert-families.md"
+
 const (
 	introStart = "<!-- --8<-- [start:intro] -->"
 	introEnd   = "<!-- --8<-- [end:intro] -->"
@@ -68,9 +71,10 @@ func AlertsPage(as []Alert, readme []byte) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "---\ntitle: Alerts\ndescription: %s\n---\n\n%s\n\n# Alerts\n\n%s\n\n"+
 		"Each alert below carries a `runbook_url` annotation that points at its section here. "+
-		"The metrics each rule reads are in the [metrics reference](metrics.md). "+
-		"An alert that has just fired: start at [An alert fired](../fix/alerts.md), "+
-		"which lists the alerts of severity `page`, and read the do and don't for the family under Notes.\n\n"+
+		"The metrics each rule reads are in the [metrics reference](metrics.md).\n\n"+
+		"## Which family is your alert in?\n\n"+
+		"An alert that has just fired: find it here, then read the do and don't of its family.\n\n"+
+		"--8<-- \""+alertFamilies+"\"\n\n"+
 		"## Thresholds and defaults\n\n%s\n\n## Notes\n\n%s\n\n## The rules\n",
 		jsonString("Every shipped alert rule: its severity, its expression and why its threshold is what it is."),
 		Header, proseBlocks(intro), proseBlocks(thresholds), proseBlocks(notes))

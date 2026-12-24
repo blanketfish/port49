@@ -125,7 +125,7 @@ and all are true.
 - **`projection` and `projection_netconf_closed` on `juniper_junos`**, with platform set 1.1.0 or
   newer, which the starter policies use. port49 sends Junos the rules of `config_backup_junos` at
   login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
-  [may lock a user out on Junos hardware](https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/#junos-reply-size).
+  [may lock a user out on Junos hardware](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-reply-size).
   The user has no NETCONF session, which Oxidized does not need.
 - **`unenforced_rules` on `juniper_junos`**, with platform set 1.0.0, which a policy that names no
   `platform_set` gets. There the rules of `config_backup_junos` are not sent, and the device's own

@@ -12,7 +12,7 @@ in the same change, so plan a window where you have the device's console.
 Why this matters: on an RFC 8907 device whose key comes from a shared address range or attribute, port49d names the
 connection by its source address alone. Someone who can add or move an address could then use that device's grants from other
 hardware. A key tied to the device's name closes this. See
-[How port49 uses the inventory](../../how-it-works/the-inventory.md).
+[How port49 uses the inventory](../../start/background/identities.md#how-port49-uses-the-inventory).
 
 You can instead move the device to [TLS](move-to-tls.md), where its certificate names it.
 
@@ -59,7 +59,7 @@ You can instead move the device to [TLS](move-to-tls.md), where its certificate 
     You should see the key set `leaf1`, matched by name, `provision version 2 (current)` and `also accepted: version 1`.
 
 4. Deploy the policy first, then change the device. Deploy as in
-   [Change the policy or the inventory file](../policy/change.md). The device still uses its old key, and port49d admits it
+   [Put a policy in place](../policy/put-in-place.md). The device still uses its old key, and port49d admits it
    as the old version of `leaf1`, so logins go on. Order matters: if you change the device first, its packets use a key port49d
    doesn't know yet, and port49d logs `no_known_key_matches` and doesn't answer. Logins then fall to the device's local
    accounts until port49d has the policy ([break-glass](../../install/device/index.md#break-glass)).

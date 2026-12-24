@@ -64,7 +64,7 @@ var upgradeSteps = []struct {
 		{what: "that it is a release, never a branch", anyOf: []string{"never a branch", "Never install a build from a branch"}},
 	}},
 	{"a snapshot", regexp.MustCompile(`(?i)^take a snapshot\b`), []need{
-		{what: "the backups page", link: "/install/backups-and-monitoring/"},
+		{what: "the backups page", link: "/install/backups/"},
 	}},
 	{"the roles", regexp.MustCompile(`\broles\b.* when the release notes say so$`), []need{
 		{what: "the command that prints the roles", anyOf: []string{"port49d store-roles"}},
@@ -87,7 +87,7 @@ var upgradeSteps = []struct {
 // upgradeNeeds are what every upgrade section says somewhere, whatever the step.
 var upgradeNeeds = []need{
 	{what: "the release notes", link: "/port49/releases"},
-	{what: "Versions and upgrades", link: "/operate/servers/upgrade/"},
+	{what: "Versions and upgrades", link: "/reference/versions/"},
 	{what: "what the upgrade does to logins in flight", anyOf: []string{"sessions in flight", "Keep a login from dropping"}},
 }
 

@@ -11,7 +11,7 @@ need a working [install](index.md) in one region, and an etcd member in each reg
 
 port49 keeps its state in two stores. The directory store holds what every region must agree on: revocations, second factors and
 the link from each person to their directory entry. The session store holds the rest: tokens, receipts and open sessions. A region
-that loses the directory keeps serving ([what happens](../fix/etcd.md#a-cut-region-at-3am)).
+that loses the directory keeps serving ([what happens](../fix/etcd.md#a-region-loses-the-directory)).
 
 With one site, leave `stores.session` out: the session store is then the directory store, and its records live under one prefix. A
 `stores.session` you do name must reach a different cluster, or the same one with the same keys in both blocks. Two blocks that reach one

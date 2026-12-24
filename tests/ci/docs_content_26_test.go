@@ -13,7 +13,7 @@ func init() {
 		"port49d check-config", "port49-broker check-config", "--as-root", "not checked", "a start would fail",
 		"0 refusals", "do not match", "33 or 34 bytes", "newline", "`notice:`", "scrape",
 	)
-	mustSay["operate/policy/index.md"] = append(mustSay["operate/policy/index.md"], "port49d check-config")
+	mustSay["operate/policy/roles-scopes-grants.md"] = append(mustSay["operate/policy/roles-scopes-grants.md"], "port49d check-config")
 }
 
 // snippetOf is the text of a README between its --8<-- start and end markers for name.

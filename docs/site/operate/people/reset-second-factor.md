@@ -1,9 +1,9 @@
 ---
-title: Reset a lost authenticator or hardware key
+title: Reset a second factor
 description: Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 ---
 
-# Reset a lost authenticator or hardware key
+# Reset a second factor
 
 Use this page when someone loses their authenticator app or hardware key, or is locked out of sign-in. At the end they can
 sign in again, and a lost key can no longer be used. Run these commands on your workstation, through your agent. Each needs

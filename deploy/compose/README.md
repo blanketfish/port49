@@ -190,7 +190,7 @@ The config files tell `port49d` and the broker where etcd is, which devices exis
 Pick the way your people sign in, and set it up in `config/port49-broker.yaml` now: a broker with the wrong choice won't start, and step 7
 needs it. The provider's own side is on the page for each choice.
 
-**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. To keep a list as a file, put it in `local/broker/` as `<name>.crl`: `setup` copies it into the broker's folder, and the config names it `file: /etc/port49/broker/<name>.crl` with `issuer_file: /etc/port49/broker/client-ca.pem`. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
+**Client certificates only.** Keep the `x509` line, which trusts `broker/client-ca.pem` from step 3, and replace the example's `certificate_status` (it sets `disabled`, which a deployment must not) with `ocsp:` or `crls:`. If your CA has no OCSP responder, use `crls:` before the first sign-in. To keep a list as a file, put it in `local/broker/` as `<name>.crl`: `setup` copies it into the broker's folder, and the config names it `file: /etc/port49/broker/<name>.crl` with `issuer_file: /etc/port49/broker/client-ca.pem`. See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/).
 
 **OIDC only.** In `config/port49-broker.yaml`:
 
@@ -225,7 +225,7 @@ The keys:
 1. Replace the whole `humans:` list with the one below.
 2. Add [`issuance: {}`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime).
 3. Delete the `certificate_status` line.
-4. Add the `broker.directory` block from [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/).
+4. Add the `broker.directory` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/).
 5. The directory supplies usernames, so delete `username:` from every subject in `policy.yaml`.
 
 You don't need `client-ca.pem` either. See [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
@@ -283,7 +283,7 @@ shows up before a restart loop.
     PORT49_BROKER_PUBLISH=192.0.2.10:8443
     ```
 
-    Use your host's address, not `192.0.2.10`. The metrics ports `9049` and `9050` stay on `127.0.0.1`: [monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/) says how to open them. The broker's TLS certificate must name what people type to reach it: an `IP:` entry for an address, a `DNS:` entry for a name ([the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates)). A device or a person who types an address the certificate lacks is refused.
+    Use your host's address, not `192.0.2.10`. The metrics ports `9049` and `9050` stay on `127.0.0.1`: [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/) says how to open them. The broker's TLS certificate must name what people type to reach it: an `IP:` entry for an address, a `DNS:` entry for a name ([the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates)). A device or a person who types an address the certificate lacks is refused.
 2. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
@@ -375,13 +375,13 @@ directory password sign-in. Skip it otherwise.
 
 port49d and the broker run. Do these in order:
 
-1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
+1. Finish how people sign in, with the provider's or directory's side: [OIDC](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/), [client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/) or [directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/).
 2. [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/), and sign in once.
 3. [Tell port49 about your devices](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) from NetBox or Nautobot, or from a file.
 4. [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/).
 5. [Set up a device](https://blanketfish.github.io/port49/latest/install/device/).
 6. [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/).
-7. [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/).
+7. [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/), then [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/).
 
 Optional: [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/), [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), and where each secret lives, and why Compose's own `secrets:` is not used for TACACS+ keys ([Secrets](https://blanketfish.github.io/port49/latest/install/secret-managers/)).
 <!-- --8<-- [end:install] -->
@@ -391,7 +391,7 @@ This page upgrades a Compose install of port49. At the end the containers run th
 **no login is answered on it while port49d restarts. Have break-glass ready** (the device's local account).
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/operate/servers/upgrade/) first. They say whether
+[Versions and upgrades](https://blanketfish.github.io/port49/latest/reference/versions/) first. They say whether
 the release changes the roles, the config or the sealing key.
 
 ## 1. Check out the release
@@ -409,7 +409,7 @@ We haven't tested this.
 ## 2. Take a snapshot
 
 Before the roles or the containers change, take a snapshot of etcd, as in
-[Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/). Copy your
+[Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/). Copy your
 `config/` folder and `.env` aside too. They are how you go back. They hold no secrets: the keys are in `local/`, which git
 doesn't touch, and in the volumes.
 

@@ -5,7 +5,7 @@ description: What an AI agent that runs commands on network devices may never do
 
 # Rules for an agent at a device
 
-This page is for the agent. The person who sets the agent up starts at [Let an AI agent run commands](../automate/ai-agents.md).
+This page is for the agent. The person who sets the agent up starts at [Let an AI agent run commands](../use/ai-agents.md).
 
 ## The rules
 
@@ -14,10 +14,10 @@ This page is for the agent. The person who sets the agent up starts at [Let an A
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
    (`system:serviceaccount:<namespace>:<name>`) or a machine OIDC client (`app:<client_id>`). Give it a
-   read-only role first, and widen it only when a human decides to ([Workloads](../install/workloads/index.md),
-   [Roles and grants](../operate/policy/roles-and-grants.md#machine_group)).
+   read-only role first, and widen it only when a human decides to ([Scripts and services](../install/scripts-and-services.md),
+   [Roles and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
 
-3. **The tooling [mints](../start/words-we-use.md) and presents the token. The token never enters the
+3. **The tooling [mints](../reference/words-we-use.md) and presents the token. The token never enters the
    agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
    else:
 
@@ -33,12 +33,12 @@ This page is for the agent. The person who sets the agent up starts at [Let an A
     Never print, log or `cat` a token, a key file, a password, an ID token, or a dump of the environment.
     Keep `no_log: true` on every Ansible task that holds one. The agent passes the key file's path to the
     tooling and never opens it. It never reads a file under the secrets directories
-    ([Secrets](../how-it-works/secret-files.md)).
+    ([Secrets](../install/secret-managers.md#how-port49-reads-secret-files)).
 
 4. **A refusal arrives as a reason code.** The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.
-5. **Every command is recorded under the agent's [principal](../start/words-we-use.md)**
-   ([what is recorded](../automate/ai-agents.md#3-what-is-recorded)).
+5. **Every command is recorded under the agent's [principal](../reference/words-we-use.md)**
+   ([what is recorded](../use/ai-agents.md#3-what-is-recorded)).
 6. **A device that asks for a person's second factor stays human: the agent's subject has no grant on it**
    ([per_login_mfa_required devices](#per_login_mfa_required-devices-stay-human)).
 7. **The agent never calls `Workload.tokens()` or prints its result:** `res.tokens` holds tokens.
@@ -89,7 +89,7 @@ On either code the agent stops, names the device and the code, and asks a human.
 
 ## Run a command
 
-The examples use the policy from [Let an AI agent run commands](../automate/ai-agents.md#the-worked-example-one-read-only-agent): one agent,
+The examples use the policy from [Let an AI agent run commands](../use/ai-agents.md#the-worked-example-one-read-only-agent): one agent,
 `netops-readonly`, that may run `show` commands on `leaf1` and nothing on `core1`.
 
 ### Check one command first
@@ -158,20 +158,20 @@ result, so the `debug` prints one key, the command's output, which holds no toke
 - Never drop `no_log` from the mint or the command task to see output.
 - Never `debug` `port49`, `out` or `ansible_password`.
 - Keep `gather_facts: false`, the mint first, and `| default(omit)` as shown, for the reasons on
-  [Ansible collection](../automate/ansible.md).
+  [Ansible collection](../use/ansible.md).
 
 If the mint is refused, the play stops for that host. Report the line that holds the code, and stop. The
 table above says where the code is on each ansible-core version.
 
 **Always give all four of `broker`, `broker_ca`, `cert` and `key`.** Leave out any one, and the lookup
 would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
-human's setup ([Workloads](../install/workloads/index.md#kubernetes-service-accounts)).
+human's setup ([Workloads](../install/scripts-and-services.md#kubernetes-service-accounts)).
 
 ### Or run it from Python
 
 Run this on the machine the agent runs on. `port49.netmiko.connect` with `workload=` mints through
 `port49 workload token` with the agent's certificate. It checks the device's host key under its inventory
-name before the token is sent ([Python library](../automate/python.md)). It returns a Netmiko connection.
+name before the token is sent ([Python library](../use/python.md)). It returns a Netmiko connection.
 
 **The token reaches no return value except the connection itself**, and is in no exception or traceback.
 Until `disconnect()`, the connection holds it as Netmiko's `password` and `secret`. Call `disconnect()`, or

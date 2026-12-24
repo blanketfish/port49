@@ -6,11 +6,11 @@ func init() {
 		"externalTrafficPolicy: Local", "`port49-broker init-issuer`", "port49-broker",
 	)
 	// The memory-store steps are on the trial page.
-	mustSay["install/memory-store.md"] = append(mustSay["install/memory-store.md"],
+	mustSay["start/try-it.md"] = append(mustSay["start/try-it.md"],
 		"init-revocations",
 		"`broker.revocations_file` itself",
 	)
-	mustSay["operate/servers/upgrade/index.md"] = append(mustSay["operate/servers/upgrade/index.md"],
+	mustSay["reference/versions.md"] = append(mustSay["reference/versions.md"],
 		"v0.1.0", "1.0.0", "--version",
 		"| `v0.1.0` | The beta. |",
 		"| `1.0.0` | The compatibility promise.",

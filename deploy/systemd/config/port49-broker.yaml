@@ -30,12 +30,12 @@ broker:
   state_dir: /var/lib/port49-broker
   # How a revoked client certificate is noticed: each certificate's own OCSP responder here.
   # Name your CA's CRLs instead with crls: (and leave on_unavailable at refuse); the page
-  # https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/ says how.
+  # https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/ says how.
   # Never set disabled: true outside a trial.
   certificate_status: {ocsp: {use_aia: true}}
   #
   # The directory (LDAP groups) is off. See deploy/compose/config/port49-broker.yaml for the
-  # full block, and https://blanketfish.github.io/port49/latest/install/sign-in/directory/ for PORT49_SITE
+  # full block, and https://blanketfish.github.io/port49/latest/install/sign-in/groups/ for PORT49_SITE
   # and the keytab.
 stores:
   directory:

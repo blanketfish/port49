@@ -1,9 +1,9 @@
 ---
-title: Ask for a second factor at each device login
+title: A second factor at each device login
 description: Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
 ---
 
-# Ask for a second factor at each device login {#per_login_mfa}
+# A second factor at each device login {#per_login_mfa}
 
 Use this page to make chosen devices ask for a second factor at every login. At the end a login to those devices needs a
 touch on a hardware key, or a fresh sign-in with a second factor at your identity provider. The requirement is a proof at the
@@ -66,4 +66,3 @@ exits 1:
 ```text title="You should see"
 per_login_mfa_weakened: netops on core1: accept [hardware_key_touch] reuse_for 5m (defaults ∩ scope core) -> accept [hardware_key_touch, idp_mfa] reuse_for 5m (defaults ∩ scope core); no session test asserts it: add {subject: netops, device: core1, per_login_mfa: {accept: [hardware_key_touch, idp_mfa], reuse_for: 5m}}
 ```
-

@@ -32,7 +32,6 @@ Raise **both** limits, in this order. The service has one, and port49d and the b
 !!! warning "Put the limits back afterwards"
     While they are at 100, one wrong edit can take every device out of port49, and nobody can log in through it. Step 4 puts them back.
 
-
 1. If the devices come from the service, raise [`safety.max_removed_percent`](../../reference/config/port49-inventory.md#safety-max_removed_percent) (or the source's own) in
    `port49-inventory.yaml` and restart the service.
 2. Raise the limit in `port49d.yaml` and in `port49-broker.yaml`, and make both read it. The setting is
@@ -75,7 +74,7 @@ Raise **both** limits, in this order. The service has one, and port49d and the b
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-3. Make the change, as [Change the policy or the inventory file](../policy/change.md) says, and watch every process apply it.
+3. Make the change, as [Put a policy in place](../policy/put-in-place.md) says, and watch every process apply it.
 4. **Lower both back**, and make both read the lower limit. In the service, set its limit back and restart it. With systemd, take the line out of both files in `/etc/port49/` and run `sudo systemctl reload port49d port49-broker` again. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with `helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10`.
 
 Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to. So port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.

@@ -3,10 +3,10 @@ title: Devices from a file
 description: List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
 ---
 
-# Devices from a file
+# From a file
 
 This page shows how to list your devices in one YAML file. At the end port49d serves those devices and re-reads the file
-when you change it. If your devices live in NetBox or Nautobot, use [that route](what-is-read.md) instead.
+when you change it. If your devices live in NetBox or Nautobot, use [that route](what-the-sync-reads.md#choose-what-is-read) instead.
 
 A device goes into the file at the step of its own [device page](../device/index.md) that adds it, not before. Until then the file
 holds `devices: []`, an empty list, as the install left it ([why](index.md#set-up-later)).
@@ -41,7 +41,7 @@ holds `devices: []`, an empty list, as the install left it ([why](index.md#set-u
     - [`attributes`](../../reference/config/inventory.md#devices-attributes): free keys that policy scopes match on
 
 2. Make sure `port49d.yaml` and `port49-broker.yaml` name the file in [`inventory_file`](../../reference/config/port49d.md#inventory_file), and leave `inventory.service` out: each takes only one of them. The shipped configs already name it: `/etc/port49/inventory.yaml` with systemd and containers. With Helm the chart writes the path itself.
-3. Put the file in place for your install method, as in step 2 of [Change the policy or the inventory file](../../operate/policy/change.md). With systemd, that is a copy to `/etc/port49/` on every port49d and broker server, then `sudo systemctl reload port49d port49-broker`. With containers, edit `config/inventory.yaml` and run `docker compose up -d`, which copies it into the volumes. With Helm, `helm upgrade` with `--set-file inventory=inventory.yaml`. Look for `inventory reloaded` in the log of port49d and of the broker.
+3. Put the file in place for your install method, as in step 2 of [Put a policy in place](../../operate/policy/put-in-place.md). With systemd, that is a copy to `/etc/port49/` on every port49d and broker server, then `sudo systemctl reload port49d port49-broker`. With containers, edit `config/inventory.yaml` and run `docker compose up -d`, which copies it into the volumes. With Helm, `helm upgrade` with `--set-file inventory=inventory.yaml`. Look for `inventory reloaded` in the log of port49d and of the broker.
 
 Every key is in the [inventory file reference](../../reference/config/inventory.md). port49d refuses the whole file for an
 unknown key, a second YAML document, a device without a name or named twice, or one address given to two devices.
@@ -52,7 +52,7 @@ is therefore the usual one-address-on-two-devices refusal. A key group `cidr` in
 ## Attributes
 
 `attributes:` are free keys that policy scopes match on, such as `site` and `role`. A scope that matches an attribute the
-device lacks is decided by the scope's `on_missing:` ([Policy](../../operate/policy/index.md)).
+device lacks is decided by the scope's `on_missing:` ([Policy](../../operate/policy/roles-scopes-grants.md)).
 
 ## Changing the file
 
@@ -62,7 +62,7 @@ an edit takes effect within two intervals. Write the file under a new name, then
 
 A file that doesn't load, or that a limit refuses, leaves the previous inventory serving. The alert is
 [port49_inventory_file_refused](../../reference/alerts.md#port49_inventory_file_refused). The limits are
-[removals](../../operate/devices/remove-many.md) and [changed keys](../../operate/devices/changed-keys.md#changed-keys).
+[removals](../../operate/devices/remove-many.md) and [changed keys](../../operate/devices/held-changes.md#changed-keys).
 
 ??? info "When port49 hides part of a device's name"
     A word such as `key`, `psk` or `bearer` inside a name often comes before a secret, so port49 prints what follows it
@@ -77,5 +77,5 @@ A file that doesn't load, or that a limit refuses, leaves the previous inventory
 
 ## Next
 
-- To read devices from NetBox or Nautobot later, see [The inventory service](../../operate/devices/inventory-service.md#from-a-file-to-the-service).
+- To read devices from NetBox or Nautobot later, see [The inventory service](../../operate/devices/start-a-sync.md#from-a-file-to-the-service).
 - Who may edit the file matters as much as who may edit the policy: [Who may write the inventory](index.md#who-may-write-the-inventory).
