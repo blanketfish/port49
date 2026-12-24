@@ -124,6 +124,7 @@ func TestASimpleBindIsSaidAsTheWeakest(t *testing.T) {
 // Group subjects with no directory: said, by name (Ruling 17).
 func TestGroupSubjectsWithoutADirectoryAreSaid(t *testing.T) {
 	body := `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
@@ -143,6 +144,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: netops, scope: 
 // directoryPolicy is minimalPolicy as a policy under a directory has it: the
 // directory supplies a human's username, so the subject declares none.
 const directoryPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], token_ttl: 60s}]

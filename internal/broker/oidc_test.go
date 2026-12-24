@@ -66,6 +66,7 @@ func TestAnOIDCPersonMints(t *testing.T) {
 }
 
 const machinePolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

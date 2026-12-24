@@ -77,7 +77,7 @@ func TestARefusalQuotesNothingFromTheFile(t *testing.T) {
 		{"a role_order value ranked twice", block("role_order: {roles: [Hunter2, Hunter2]}"),
 			"platforms.arista_eos.role_order.roles[1] is ranked twice"},
 	} {
-		_, err := Parse([]byte(tt.yaml), env())
+		_, err := parseSet([]byte(tt.yaml), env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(strings.ToLower(err.Error()), "hunt") {
 			t.Errorf("%s: %v", tt.name, err)
 		}
@@ -114,7 +114,7 @@ func testDecodeErrorCarriesNoKey(t *testing.T, key string) {
 	t.Helper()
 	for _, shape := range leakShapes {
 		body := roleOK + subjOK + "keys:\n  k:\n    current: " + strings.ReplaceAll(shape, "{KEY}", key) + "\n"
-		_, err := Parse([]byte(body), env())
+		_, err := parseSet([]byte(body), env())
 		if err == nil {
 			t.Errorf("%q parsed", shape)
 			continue

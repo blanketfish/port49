@@ -13,6 +13,8 @@
 # log in under it.
 #
 # `all_devices` is declared: since plan 4 it is an ordinary scope (spec §5.5).
+# The set this policy was read with before the line was required.
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

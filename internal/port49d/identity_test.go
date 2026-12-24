@@ -245,6 +245,7 @@ func TestTheStartNamesEveryClusterVouchingForANamespace(t *testing.T) {
 
 func TestServiceAccountsNoClusterCanGiveAreSaid(t *testing.T) {
 	pol, err := policy.Parse([]byte(`
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:

@@ -464,6 +464,7 @@ func TestAnUnpinnedConnectionIsTheDirectoryNotAnswering(t *testing.T) {
 }
 
 const groupPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: eos, match: {platform: arista_eos}, on_missing: exclude}

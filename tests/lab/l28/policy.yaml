@@ -1,5 +1,7 @@
 # L28's policy for `port49 keys status` only: port49d runs the lab without a
 # broker, so nothing mints from it.
+# The set this policy was read with before the line was required.
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: ["user:l28@example.com"], username: l28, token_ttl: 60s}]

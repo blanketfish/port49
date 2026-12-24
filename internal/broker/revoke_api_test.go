@@ -380,6 +380,7 @@ func TestALiftOnTheRevokeEndpointNamesTheLiftEndpoint(t *testing.T) {
 
 // A policy where carol, on call, holds revoke_others.
 const onCallPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

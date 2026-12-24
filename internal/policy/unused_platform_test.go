@@ -56,7 +56,7 @@ func TestAMovedSetAsksNothingOfAPlatformNobodyHas(t *testing.T) {
 			}
 			load := func(set, extra string) *Policy {
 				t.Helper()
-				p, err := Parse([]byte("platform_set: "+set+"\n"+extra+unusedPolicy), e)
+				p, err := parseSet([]byte("platform_set: "+set+"\n"+extra+unusedPolicy), e)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -94,7 +94,7 @@ func TestAMovedSetAlwaysAsksAboutTheGenericSettings(t *testing.T) {
 	e.Sets = map[string]map[string]platform.Dialect{"1.0.0": first, "1.1.0": first}
 	e.Generics = map[string]platform.Dialect{"1.0.0": g1, "1.1.0": g2}
 	load := func(set string) *Policy {
-		p, err := Parse([]byte("platform_set: "+set+"\n"+unusedPolicy), e)
+		p, err := parseSet([]byte("platform_set: "+set+"\n"+unusedPolicy), e)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +111,7 @@ func TestAnEntryForAnUnusedPlatformIsNotStale(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices[:0:0], deviceOn("juniper_junos", 1))
 	load := func(set, extra string) *Policy {
-		p, err := Parse([]byte("platform_set: "+set+"\n"+unusedPolicy+extra), e)
+		p, err := parseSet([]byte("platform_set: "+set+"\n"+unusedPolicy+extra), e)
 		if err != nil {
 			t.Fatal(err)
 		}

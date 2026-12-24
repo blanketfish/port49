@@ -642,6 +642,7 @@ func TestTheSettlePassKeepsATokenMintedUnderThePolicyInForce(t *testing.T) {
 // showOnlyTouch is showOnly under a per-login touch with reuse_for 0: an edit
 // that adds a requirement as it narrows.
 const showOnlyTouch = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}, per_login_mfa: {accept: [hardware_key_touch], reuse_for: 0m}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

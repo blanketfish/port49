@@ -142,6 +142,7 @@ func wirePlatformOf(t *testing.T, name, blocks string) admission.Resolved {
 	dev.Platform = name
 	p, err := policy.Parse([]byte(blocks+`
 privilege_levels: [{name: readonly}, {name: operator}, {name: admin}]
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: adm, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]

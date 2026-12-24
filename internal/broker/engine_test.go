@@ -71,6 +71,7 @@ func TestAQuarantinedDeviceIsRefusedAtMint(t *testing.T) {
 	f := newFixture(t, 8)
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	body := `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}, {name: eos, match: {platform: arista_eos}, on_missing: exclude}]
 roles: [{name: r, permit: ["**"], deny: [interface @loopback]}]
 subjects:
@@ -117,6 +118,7 @@ func TestASessionReplyThatWillNotFitIsRefusedAtMint(t *testing.T) {
 	f := newFixture(t, 8)
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	body := `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"], attributes: {arista_eos: ["home-directory*` + strings.Repeat("x", 225) + ` {principal}"]}}]
 subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]
@@ -146,6 +148,7 @@ func TestASessionReplyThatWouldCarryASeparatorIsRefusedAtMint(t *testing.T) {
 	f.devices[odd.Name] = odd
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	body := `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"], attributes: {arista_eos: ["home-directory*{device}"]}}]
 subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]

@@ -14,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -212,7 +213,12 @@ func TestThePolicyNamesTheCronJobsServiceAccount(t *testing.T) {
 	if len(pol.Subjects) != 1 || !slices.Equal(pol.Subjects[0].Identity, []string{want}) || pol.Subjects[0].Username == "" {
 		t.Fatalf("want one subject for %s with a username: %+v", want, pol.Subjects)
 	}
-	if _, err := policy.Load("policy.yaml", policy.Env{}); err != nil {
+	// The file is merged into a policy of the reader's own, which names the platform set.
+	raw, err := os.ReadFile("policy.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := policy.Parse(append(raw, "\nplatform_set: "+platform.DefaultSet+"\n"...), policy.Env{}); err != nil {
 		t.Fatal(err)
 	}
 }

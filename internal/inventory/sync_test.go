@@ -26,6 +26,7 @@ import (
 )
 
 const syncPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -814,6 +815,7 @@ func TestARestartContinuesTheSequence(t *testing.T) {
 
 const unmappedPolicy = `
 privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: unmapped, permit: ["show **"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -1354,6 +1356,7 @@ func TestACallCutShortAndStillOutIsAbandonedAtTheNextBound(t *testing.T) {
 
 // attrPolicy admits by attribute: an address-less device stays admitted.
 const attrPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -1630,6 +1633,7 @@ func TestTheBaselineIsGivenAfterACutShortFetchReturns(t *testing.T) {
 }
 
 const siteSyncPolicy = `
+platform_set: 1.0.0
 scopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

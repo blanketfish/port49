@@ -144,6 +144,7 @@ func TestRevokeCertFileForms(t *testing.T) {
 func TestRevokeCertWithADigitsOnlySerialIsNotTakenForDecimal(t *testing.T) {
 	policyFile := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(policyFile, []byte(`
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

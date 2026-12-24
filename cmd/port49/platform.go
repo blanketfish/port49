@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -299,6 +300,15 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	before, err := bundle.Parse(raw, inv, policy.Env{})
+	unpinned := errors.Is(err, policy.ErrNoPlatformSet)
+	if unpinned {
+		// A file with no platform_set is refused everywhere else, and this is the way out of it: the move is
+		// compared with set 1.0.0, the one such a file was read with before the line was required.
+		var pinned []byte
+		if pinned, err = policy.SetPlatformSet(raw, platform.OldestSet); err == nil {
+			before, err = bundle.Parse(pinned, inv, policy.Env{})
+		}
+	}
 	if err != nil {
 		// Nothing to compare against: a pin this binary no longer ships is
 		// moved by the binary that still ships it (spec §8).
@@ -325,6 +335,10 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(before, after)
 	errOut.learn(before, after)
+	if unpinned {
+		fmt.Fprintf(stdout, "the policy names no platform_set; the move is compared with set %s, the oldest\n",
+			platform.OldestSet)
+	}
 	d := upgradeReport(stdout, before, after, time.Now())
 	if *write {
 		if err := replaceFile(files.policy, moved); err != nil {
@@ -335,9 +349,6 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 		// port49d that reads it loads it within seconds.
 		if len(startsUnseen(d)) > 0 {
 			undo := "put platform_set back to " + before.PlatformSet() + " now"
-			if before.PlatformSetNotice() != "" { // the file named none
-				undo = "remove its platform_set line now"
-			}
 			fmt.Fprintf(stdout, "  %s is already changed. If you do have such devices and port49d reads this file, %s\n",
 				platform.Name(files.policy), undo)
 		}

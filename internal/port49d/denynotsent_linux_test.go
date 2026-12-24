@@ -12,20 +12,19 @@ func denying(s string) string {
 	return strings.Replace(s, `permit: ["**"]`, `permit: ["**"], deny: ["show snmp **"]`, 1)
 }
 
-// A start and check-config warn of a deny that the platform set does not send to Junos, whether the policy names the set
-// or not. The start goes on (warned fails the test otherwise), and the line names no device.
+// A start and check-config warn of a deny that the platform set does not send to Junos, as set 1.0.0 does not. The start goes on (warned fails the test otherwise), and the line names no device.
 func TestAStartAndCheckConfigSayADenyIsNotSent(t *testing.T) {
 	for _, c := range []struct {
 		name, set string
 		want      int
-	}{{"no set", "", 1}, {"set 1.0.0", "platform_set: 1.0.0\n", 1}, {"set 1.4.0", "platform_set: 1.4.0\n", 0}} {
+	}{{"set 1.0.0", "1.0.0", 1}, {"set 1.4.0", "1.4.0", 0}} {
 		t.Run(c.name, func(t *testing.T) {
 			d := newDriftTree(t)
 			d.setInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
 				"  - {name: srx1, platform: juniper_junos, addresses: [127.0.0.2]}\n"+
 				"  - {name: srx2, platform: juniper_junos, addresses: [127.0.0.3]}\n"+
 				"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
-			d.setPolicy(t, func(s string) string { return c.set + denying(s) })
+			d.setPolicy(t, func(s string) string { return pinned(denying(s), c.set) })
 			start, check := warned(t, d)
 			sameLines(t, "port49d", start, check)
 			if n := strings.Count(check, "check-config: warning: "+denyNotSentLine); n != c.want {
@@ -57,7 +56,7 @@ func TestAReloadSaysADenyIsNotSent(t *testing.T) {
 	if n := strings.Count(rig.out.String(), "port49d: "+denyNotSentLine); n != 1 {
 		t.Fatalf("%d lines:\n%s", n, rig.out.String())
 	}
-	swapTo(t, rig, "platform_set: 1.4.0\n"+denying(minimalPolicy))
+	swapTo(t, rig, pinned(denying(minimalPolicy), "1.4.0"))
 	if n := strings.Count(rig.out.String(), denyNotSentLine); n != 1 {
 		t.Fatalf("%d lines:\n%s", n, rig.out.String())
 	}

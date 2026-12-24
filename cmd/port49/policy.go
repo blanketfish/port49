@@ -208,7 +208,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// The set the policy renders with, first: a reviewer reading a rendering
 	// change needs to know which adapters produced it (spec §8).
 	fmt.Fprintf(stdout, "platform_set: %s\n", p.PlatformSet())
-	for _, n := range []string{p.PlatformSetNotice(), p.SessionWarningNotice()} {
+	for _, n := range []string{p.SessionWarningNotice()} {
 		if n != "" {
 			fmt.Fprintf(stdout, "notice: %s\n", n)
 		}
