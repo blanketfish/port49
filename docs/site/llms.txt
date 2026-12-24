@@ -10,6 +10,7 @@
 - [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
+- [Keys, people and servers: every case](https://blanketfish.github.io/port49/latest/agents/operate/): What port49 does with each key and certificate in every case, what a rotation waits for, and what we measured.
 - [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
 - [How Arista EOS behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
 - [How Cisco IOS XE behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xe/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.

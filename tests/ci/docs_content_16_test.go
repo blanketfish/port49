@@ -14,7 +14,7 @@ func init() {
 		"port49_key_secret_files_changed", "every 30 seconds", "port49 keys status",
 	)
 	// What port49d does with a key version in every case, and what the directory pins wait for, are on the agent page.
-	mustSay["agents/stores.md"] = append(mustSay["agents/stores.md"],
+	mustSay["agents/operate.md"] = append(mustSay["agents/operate.md"],
 		"single_device", "port49_key_version_devices", "held_refused",
 		"port49_directory_pins_unopenable", "finish step 2 promptly", "Begin one only after the last one's step 3",
 	)

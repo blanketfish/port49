@@ -140,7 +140,7 @@ It lists the version that each device used last:
 
 !!! warning "Don't go on with an incomplete report"
     If it couldn't read a line, or can't tell which device a record is from, a device with the old key may be hidden there. It says what to do
-    ([every case](../../agents/stores.md#device-keys)).
+    ([every case](../../agents/operate.md#device-keys)).
 
 ## 6. Take the old key away
 
