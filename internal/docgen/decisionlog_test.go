@@ -52,7 +52,7 @@ func TestEveryReasonHasASpecRowAndADescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(desc, "context_stale")
-	desc["no_such_code"] = "x"
+	desc["no_such_code"] = Text{Full: "x"}
 	_, err = ReasonPage(readSpec(t), desc)
 	if err == nil || !strings.Contains(err.Error(), "no description for context_stale") ||
 		!strings.Contains(err.Error(), "no code for description no_such_code") {
@@ -101,13 +101,13 @@ func TestDecisionLogPageNamesTheGaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	less := map[string]string{}
+	less := map[string]Text{}
 	for k, v := range desc {
 		if k != "session.username_redacted" {
 			less[k] = v
 		}
 	}
-	less["no.such.field"] = "x"
+	less["no.such.field"] = Text{Full: "x"}
 	_, err = DecisionLogPage(spec, less)
 	if err == nil || !strings.Contains(err.Error(), "no description for session.username_redacted") ||
 		!strings.Contains(err.Error(), "no field for description no.such.field") {
@@ -120,15 +120,16 @@ func TestTheDecisionLogPageNamesEveryTLSOutcome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := DecisionLogPage(readSpec(t), desc)
+	r, err := DecisionLogPage(readSpec(t), desc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(page, "{#tls_outcome}") {
+	page := r.Agents
+	if !strings.Contains(r.People, "{#tls_outcome}") || !strings.Contains(page, "{#tls_outcome}") {
 		t.Error("the page has no {#tls_outcome} anchor")
 	}
 	for _, o := range append([]devicecert.Outcome{devicecert.OK, devicecert.Resumed}, devicecert.Outcomes...) {
-		if !strings.Contains(page, "`"+string(o)+"`") {
+		if !strings.Contains(page, "`"+string(o)+"`") || !strings.Contains(r.People, "`"+string(o)+"`") {
 			t.Errorf("the page does not name the tls_outcome %q", o)
 		}
 	}

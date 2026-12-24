@@ -23,6 +23,23 @@
 - [Policy: every case](https://blanketfish.github.io/port49/latest/agents/policy/): Every rule of the policy engine and of policy diff that the short policy pages leave out, for an AI agent or a deep investigation.
 - [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
 - [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): How the port49 client and port49 ssh behave in each case, what we measured on a hardware key, and every error of the Python library.
+- [Alerts: every case](https://blanketfish.github.io/port49/latest/agents/reference/alerts/): Every shipped alert rule: its severity, its expression and why its threshold is what it is.
+- [port49-broker commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-broker/): Every command of port49-broker, with its flags and exit codes.
+- [port49-inventory commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-inventory/): Every command of port49-inventory, with its flags and exit codes.
+- [Client commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49/): Every command of port49, with its flags and exit codes.
+- [port49d commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49d/): Every command of port49d, with its flags and exit codes.
+- [Client: every case](https://blanketfish.github.io/port49/latest/agents/reference/config/client/): Every key of the client's config.yaml, which gives port49 login its broker, its certificate or its identity provider.
+- [Inventory file: every case](https://blanketfish.github.io/port49/latest/agents/reference/config/inventory/): Every key of a device inventory file, the file that tells port49d which devices exist and which key admits each.
+- [Policy file: every case](https://blanketfish.github.io/port49/latest/agents/reference/config/policy/): Every key of the policy file: platform set, platforms, privilege levels, scopes, roles, subjects, grants, tests, acknowledgments, key groups and keys.
+- [port49-inventory: every case](https://blanketfish.github.io/port49/latest/agents/reference/config/port49-inventory/): Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle.
+- [port49d and the broker: every case](https://blanketfish.github.io/port49/latest/agents/reference/config/port49d/): Every key of port49d.yaml and port49-broker.yaml, with its type, default, bound and what a change needs.
+- [Decision log: every case](https://blanketfish.github.io/port49/latest/agents/reference/decision-log/): The fields of the decision log, one line per decision, and how to query it.
+- [Health checks: every case](https://blanketfish.github.io/port49/latest/agents/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
+- [Helm chart: every case](https://blanketfish.github.io/port49/latest/agents/reference/helm-chart/): Every value of the port49 Helm chart, with its default and what it does, and the two scripts that come with the chart.
+- [Log lines: every case](https://blanketfish.github.io/port49/latest/agents/reference/log-lines/): What the lines port49 writes to its log mean, and what to do about each.
+- [Metrics: every case](https://blanketfish.github.io/port49/latest/agents/reference/metrics/): Every metric port49 exports, with its type, labels and meaning.
+- [Reason codes: every case](https://blanketfish.github.io/port49/latest/agents/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.
+- [Requirements: every case](https://blanketfish.github.io/port49/latest/agents/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
 - [Sign-in and TLS: every case](https://blanketfish.github.io/port49/latest/agents/sign-in/): Every rule, limit, log line and measurement behind the pages on how people, scripts and devices prove who they are.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, what each does when it fails, and every rule for tokens, receipts, contexts and revocations.
@@ -148,7 +165,7 @@
 - [Reason codes](https://blanketfish.github.io/port49/latest/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.
 - [Log lines](https://blanketfish.github.io/port49/latest/reference/log-lines/): What the lines port49 writes to its log mean, and what to do about each.
 - [Metrics](https://blanketfish.github.io/port49/latest/reference/metrics/): Every metric port49 exports, with its type, labels and meaning.
-- [Alerts](https://blanketfish.github.io/port49/latest/reference/alerts/): Every shipped alert rule: its severity, its expression and why its threshold is what it is.
+- [Alerts](https://blanketfish.github.io/port49/latest/reference/alerts/): What each port49 alert means and what to do about it.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
 - [Versions](https://blanketfish.github.io/port49/latest/reference/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.

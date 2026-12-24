@@ -32,7 +32,7 @@ func TestTheTroubleshootingPageQuotesTheOwnerRefusalTheFenceSays(t *testing.T) {
 	if !ok {
 		t.Fatalf("no refusal: %v", err)
 	}
-	raw, err := os.ReadFile("../../docs/site/reference/alerts.md")
+	raw, err := os.ReadFile("../../docs/site/agents/reference/alerts.md")
 	if err != nil {
 		t.Fatal(err)
 	}

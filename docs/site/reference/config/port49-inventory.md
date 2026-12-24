@@ -7,70 +7,108 @@ description: "Every key of port49-inventory.yaml, the configuration of the inven
 
 # port49-inventory
 
-`port49-inventory.yaml` configures the inventory service. It is read once, at start. The service does not start if the file has an unknown key, a key that port49 no longer uses, or a second document. That error names the line or the key, never a value.
+`port49-inventory.yaml` configures the inventory service, which collects your devices from NetBox, Nautobot or a file, signs the list and serves it. To sync is to read a source again and publish what changed.
 
-Nothing in the file is a secret: secrets are references (`env:NAME` or `file:/path`), and the keys are files.
+- **A change needs a restart.**
+- **Paths** are absolute, and **times** need a unit, for example `10m`.
+- **Secrets** are never in the file. A `secret_ref` says where one is.
+- **An unknown key** stops the start. The error names its line.
+- `[]` is an item of a list.
 
-The service collects devices from your sources, signs the list and serves it. That signed list is called the bundle below. To sync is to read a source again, check the result and, if it passes, publish what changed.
+Check the file with [`port49-inventory check-config`](../commands/port49-inventory.md#port49-inventory-check-config) before you restart.
 
-Every path must be absolute. Durations need a unit, for example `10m`. Paths below use `[]` for an item of a list.
+Every case and limit of a setting is in the [complete entries](../../agents/reference/config/port49-inventory.md), under the same anchor.
 
 ## Top-level keys
 
-| Key | Type | Description |
-|---|---|---|
-| <a id="listen"></a>`listen` | string | Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path. |
-| <a id="metrics_listen"></a>`metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9051`, beside port49d's 9049 and port49-broker's 9050. |
-| <a id="webhook_listen"></a>`webhook_listen` | string | Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook. |
-| <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string | Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`. |
-| <a id="webhook_tls_key_file"></a>`webhook_tls_key_file` | string | Private key for the webhook listener. Set with `webhook_tls_cert_file`. |
-| <a id="tls_cert_file"></a>`tls_cert_file` | string | Required. The API's server certificate. The service looks at this file and `tls_key_file` every minute, so a renewed certificate needs no restart. |
-| <a id="tls_key_file"></a>`tls_key_file` | string | Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write. |
-| <a id="client_ca_file"></a>`client_ca_file` | string | Required. The CA that issued the certificates of port49d and port49-broker for etcd. A certificate of this CA can read the inventory and nothing more, whatever `syncers` says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart. |
-| <a id="syncer_ca_file"></a>`syncer_ca_file` | string | The CA that issues the certificates of people and automation who may sync from another computer, such as the CA for `port49 login` with certificates. The file holds exactly one. Never use etcd's CA here: etcd would then take a person's certificate too.<br><br>The service refuses to start if this CA and one in `client_ca_file` are the same, or one signed the other. Without this key nobody can sync over the network, and [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host still works. Needs a restart. |
-| <a id="readers"></a>`readers` | list of string | Who may read the inventory, by the name in the certificate: `cn:` and the common name, a URI SAN such as `spiffe://...`, or `user:<email>` in lowercase. `user:` needs `syncer_ca_file`. Default: `cn:port49d` and `cn:port49-broker`. A list of your own replaces the default. Needs a restart. |
-| <a id="syncers"></a>`syncers` | list of string | Who may read the inventory, start a sync (`POST /v1/sync`), and [allow a held change](../../operate/devices/held-changes.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Names are `user:<email>` in lowercase or a URI SAN, and their certificates must come from `syncer_ca_file`, which this key needs. Default: nobody. Needs a restart. |
-| <a id="signing_key_file"></a>`signing_key_file` | string | Required. The private key that signs the bundle. |
-| <a id="verify_key_files"></a>`verify_key_files` | list of string | More public keys the service accepts when it reads its own `state_dir` and `mirror_dir`. During a signing key rotation, list the old key's public key here, so that the service can still read what it saved and keeps its sequence number and removal limit. It always accepts its own public key.<br><br>A change needs a restart; SIGHUP starts a sync and does not re-read this. |
-| <a id="sync_timeout"></a>`sync_timeout` | duration | How long one sync may run before the service stops it. Default `5m`; `10s` to `1h`. |
-| <a id="policy_file"></a>`policy_file` | string | Required. The policy file. The service checks each new inventory against it before it publishes it. |
-| <a id="state_dir"></a>`state_dir` | string | Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`. |
-| <a id="mirror_dir"></a>`mirror_dir` | string | Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`. |
-| <a id="interval"></a>`interval` | duration | How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. After a failure or a refused sync, sources are [read again](../../fix/sync-fails.md#when-a-sync-fails) after 5 minutes, if `interval` is longer. |
+What the service needs to run ([how to set it up](../../install/devices/netbox-nautobot.md)).
+
+```yaml title="port49-inventory.yaml"
+listen: ":8445"
+tls_cert_file: /etc/port49-inventory/server.pem
+tls_key_file: /etc/port49-inventory/server-key.pem
+client_ca_file: /etc/port49/etcd/ca.pem
+signing_key_file: /etc/port49-inventory/signing/signing.key
+policy_file: /etc/port49/policy.yaml
+state_dir: /var/lib/port49-inventory
+interval: 10m
+```
+
+| Key | Type | Default | What it is for |
+|---|---|---|---|
+| <a id="listen"></a>`listen` | string | required | Where the service answers port49d, the brokers and people, for example `127.0.0.1:8443`. |
+| <a id="metrics_listen"></a>`metrics_listen` | string | `:9051` | Where `/metrics`, `/healthz` and `/readyz` answer. |
+| <a id="webhook_listen"></a>`webhook_listen` | string |  | Where NetBox or Nautobot can tell the service about a change. Needed with `webhook_secret_ref`. |
+| <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string |  | The certificate for that address. Without it, the API's. |
+| <a id="webhook_tls_key_file"></a>`webhook_tls_key_file` | string |  | Its private key. Set it with `webhook_tls_cert_file`. |
+| <a id="tls_cert_file"></a>`tls_cert_file` | string | required | The service's certificate. A renewed file is picked up without a restart. |
+| <a id="tls_key_file"></a>`tls_key_file` | string | required | Its private key. Only the service's user or root may own it, and nobody else may read it. |
+| <a id="client_ca_file"></a>`client_ca_file` | string | required | The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory. |
+| <a id="syncer_ca_file"></a>`syncer_ca_file` | string |  | The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works. |
+| <a id="readers"></a>`readers` | list of string |  | Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`. |
+| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
+| <a id="signing_key_file"></a>`signing_key_file` | string | required | The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts. |
+| <a id="verify_key_files"></a>`verify_key_files` | list of string |  | The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it. |
+| <a id="sync_timeout"></a>`sync_timeout` | duration | `5m` | How long one sync may run, `10s` to `1h`. |
+| <a id="policy_file"></a>`policy_file` | string | required | The policy file. The service checks each new inventory against it. |
+| <a id="state_dir"></a>`state_dir` | string | required | Where the service keeps its state. Not inside `mirror_dir`. |
+| <a id="mirror_dir"></a>`mirror_dir` | string |  | A folder for a second copy, used when `state_dir` is empty or older. |
+| <a id="interval"></a>`interval` | duration | `10m` | How often each source is read, `1m` to `24h`. |
 
 ## `safety`
 
-| Key | Type | Description |
-|---|---|---|
-| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off.<br><br>There is no exception for one device, so with fewer than ten devices a source can remove none until you raise the limit; a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused.<br><br>It applies to every source without a limit of its own. |
-| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | How many devices may get another shared key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../operate/devices/held-changes.md#held-changes).<br><br>Default `3`; `0` holds every change. |
+Limits on what one sync may change.
+
+```yaml title="port49-inventory.yaml"
+safety:
+  max_removed_percent: 10
+  max_connection_changes: 3
+```
+
+| Key | Type | Default | What it is for |
+|---|---|---|---|
+| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of one source's devices, in percent, that a sync may take out of service. The service refuses more, so with fewer than ten devices raise it to remove even one. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md). |
+| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | `3` | How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [allows or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change. |
 
 ## `sync`
 
-| Key | Type | Description |
-|---|---|---|
-| <a id="sync-name"></a>`sync.[].name` | string | Required. The source's name: lowercase letters, digits and `_`, starting with a letter, unique. At least one source is required. |
-| <a id="sync-type"></a>`sync.[].type` | string | Required. `file`, `netbox` or `nautobot`. |
-| <a id="sync-path"></a>`sync.[].path` | string | `file` only, required: the absolute path of the inventory file the source reads. |
-| <a id="sync-interval"></a>`sync.[].interval` | duration | How often this source is synced. Default: the top-level `interval`; `1m` to `24h`. |
-| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer | This source's own removal limit, `0` to `100`. Default: the top-level limit. |
-| <a id="sync-url"></a>`sync.[].url` | string | `netbox` and `nautobot` only, required: the product's base URL. The service honors `HTTPS_PROXY` and `NO_PROXY` for the source, set on the service's unit or container, and says at start how it will fetch: `source <name> is fetched directly (no HTTPS_PROXY)` or `source <name> is fetched through the proxy <scheme>://<host> (with credentials) (HTTPS_PROXY)`.<br><br>An `HTTPS_PROXY` that does not parse as a proxy URL fails every sync of the source (percent-encode `#`, `/`, `?` and `%` in its password). A proxy that answers 407 fails it with `the egress proxy refused HTTPS_PROXY's credentials; the token was not sent`, and the token is never sent to a proxy that refused. |
-| <a id="sync-ca_file"></a>`sync.[].ca_file` | string | `netbox` and `nautobot` only, required: an absolute path to the CA bundle that issues the source's certificate (the host's own bundle file for a public one). |
-| <a id="sync-token_secret_ref"></a>`sync.[].token_secret_ref` | secret reference | `netbox` and `nautobot` only, required: where the API token is read from, `env:NAME` or `file:/absolute/path`. One to 512 printable characters with no space. |
-| <a id="sync-webhook_secret_ref"></a>`sync.[].webhook_secret_ref` | secret reference | `netbox` and `nautobot` only: where the secret that signs this source's webhook deliveries is read from. 32 to 255 printable characters with no space. Needs `webhook_listen`. |
-| <a id="sync-profile"></a>`sync.[].profile` | string | `netbox` and `nautobot` only: the product profile to read with, `netbox_4` or `nautobot_2`. Leave it unset for NetBox 4.x and for Nautobot 2.x and 3.x: the service picks the profile itself, and notes a minor release that port49's lab has not tested.<br><br>With a newer major release every sync fails until you set this, and the log says `<product> <version> is newer than the releases port49 has been tested with`, with the line to set. Any other name is refused at start.<br><br>While syncs fail, the last good inventory stays in use but new devices are not added, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The tests behind this are in the [lab register](../../agents/lab-register.md#l30). |
-| <a id="sync-api"></a>`sync.[].api` | string | `netbox` and `nautobot` only: `auto` (default), `graphql` or `rest`. `rest` cannot give interface addresses. |
-| <a id="sync-page_size"></a>`sync.[].page_size` | integer | `netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. If up to 256 devices are missing from a read, the service asks for each by name before it counts it as removed. If more are missing, it reads the whole list again, and the sync fails unless both reads list the same devices. |
-| <a id="sync-filter-status"></a>`sync.[].filter.status` | string or list of string | Statuses kept, a name or a list; an empty list is refused. Default `[active]`. |
-| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string | Only devices that have every one of these tags are kept. It does not apply to virtual machines. Write a tag's slug, or its name on Nautobot. |
-| <a id="sync-filter-has_primary_ip"></a>`sync.[].filter.has_primary_ip` | boolean | Set `true` to keep only devices that have a primary IP. |
-| <a id="sync-virtual_machines-filter-status"></a>`sync.[].virtual_machines.filter.status` | string or list of string | Statuses of virtual machines kept, a name or a list; an empty list is refused. Default `[active]`. |
-| <a id="sync-virtual_machines-filter-tags"></a>`sync.[].virtual_machines.filter.tags` | list of string | `netbox` and `nautobot` only: reads the source's virtual machines too, those that have every one of these tags. Required under `virtual_machines`; `[]` reads every virtual machine. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines). |
-| <a id="sync-virtual_machines-filter-has_primary_ip"></a>`sync.[].virtual_machines.filter.has_primary_ip` | boolean | Set `true` to keep only virtual machines that have a primary IP. |
-| <a id="sync-map"></a>`sync.[].map` | map of string | Where to read each device attribute in the product's record, for example `site: site.slug`, or `site: location_type.Site` for the nearest location of that type on Nautobot. On NetBox, `region: site.region.top` is the outermost region above the site and `region: site.region.path` the whole path, such as `emea/netherlands/amsterdam`; `site.group.top` and `site.group.path` do the same for site groups. Must include `platform`.<br><br>An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name` or `transport` (see `transport_field`). An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means. |
-| <a id="sync-addresses-primary"></a>`sync.[].addresses.primary` | boolean | Whether the device's primary IP is an address. Default `true`. |
-| <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string | Interface names whose addresses are also device addresses. Not with `all_interfaces`. |
-| <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean | Set `true` to take the addresses of every interface. Loopback (`127.0.0.0/8`, `::1`), link-local and multicast addresses are left out, here and under `interfaces`. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address. |
-| <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string | Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings.<br><br>`port49_inventory_generic_platform_devices` counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file. |
-| <a id="sync-transport"></a>`sync.[].transport` | string | `netbox` and `nautobot` only: how every device of this source speaks TACACS+. `tcp` (default) uses a shared key, and `tls` uses mutual TLS with no shared key. A change affects all its devices, except those with a value in `transport_field`. If that is more than `safety.max_connection_changes` allows in an hour, the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it.<br><br>With `transport_field` set, a device with an empty field isn't moved off TLS: it is refused until its field says `tls` or `tcp`. Removing the line doesn't move a device off TLS either: without `transport_field`, only a written `transport: tcp` does. |
-| <a id="sync-transport_field"></a>`sync.[].transport_field` | string | `netbox` and `nautobot` only: a custom field that gives one device its own transport, as `custom_fields.<key>`. Use a text field.<br><br>`tcp` or `tls` in it wins over `transport`, and an empty field means `transport`. port49d refuses a device whose field says anything else, and a device that was on TLS whose field was emptied while `transport` is `tcp`, until the field says `tls` or `tcp`. [How to move a fleet to TLS](../../operate/devices/move-to-tls.md#synced-transport). |
+Your sources. [What the sync reads](../../install/devices/what-the-sync-reads.md) explains the fields.
+
+```yaml title="port49-inventory.yaml"
+sync:
+  - name: netbox
+    type: netbox
+    url: https://netbox.example.com
+    ca_file: /etc/port49-inventory/source-ca.pem
+    token_secret_ref: file:/etc/port49-inventory/source-token
+    filter: {status: active, tags: [port49]}
+    map: {platform: platform.slug, site: site.slug, role: role.slug}
+```
+
+| Key | Type | Default | What it is for |
+|---|---|---|---|
+| <a id="sync-name"></a>`sync.[].name` | string | required | A name for the source: lowercase letters, digits and `_`. |
+| <a id="sync-type"></a>`sync.[].type` | string | required | `file`, `netbox` or `nautobot`. |
+| <a id="sync-path"></a>`sync.[].path` | string |  | `file`, required: the inventory file, as an absolute path. |
+| <a id="sync-interval"></a>`sync.[].interval` | duration |  | How often this source is read, `1m` to `24h`. Without it, the top-level `interval`. |
+| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer |  | This source's own removal limit, `0` to `100`. |
+| <a id="sync-url"></a>`sync.[].url` | string |  | Required for NetBox and Nautobot: its address. A proxy comes from `HTTPS_PROXY` in the service's environment. |
+| <a id="sync-ca_file"></a>`sync.[].ca_file` | string |  | Required for NetBox and Nautobot: the CA of its certificate, as an absolute path. |
+| <a id="sync-token_secret_ref"></a>`sync.[].token_secret_ref` | secret reference |  | Required for NetBox and Nautobot: where the API token is, as `env:NAME` or `file:/absolute/path`. |
+| <a id="sync-webhook_secret_ref"></a>`sync.[].webhook_secret_ref` | secret reference |  | Where the secret that signs webhooks is. 32 to 255 characters. Needs `webhook_listen`. |
+| <a id="sync-profile"></a>`sync.[].profile` | string |  | Leave it out. Set `netbox_4` or `nautobot_2` only when the log says that your NetBox or Nautobot is newer than port49 has been tested with: until then every sync fails. |
+| <a id="sync-api"></a>`sync.[].api` | string | `auto` | `auto`, `graphql` or `rest`. `rest` can't read interface addresses. |
+| <a id="sync-page_size"></a>`sync.[].page_size` | integer | `500` | Devices per request, `1` to `1000`. |
+| <a id="sync-filter-status"></a>`sync.[].filter.status` | string or list of string | `[active]` | Only devices with one of these statuses. |
+| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string |  | Only devices that have every one of these tags. |
+| <a id="sync-filter-has_primary_ip"></a>`sync.[].filter.has_primary_ip` | boolean |  | `true` reads only devices with a primary IP. |
+| <a id="sync-virtual_machines-filter-status"></a>`sync.[].virtual_machines.filter.status` | string or list of string | `[active]` | Only virtual machines with one of these statuses. |
+| <a id="sync-virtual_machines-filter-tags"></a>`sync.[].virtual_machines.filter.tags` | list of string |  | Read virtual machines too, those with every one of these tags. `[]` reads all of them. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines). |
+| <a id="sync-virtual_machines-filter-has_primary_ip"></a>`sync.[].virtual_machines.filter.has_primary_ip` | boolean |  | `true` reads only virtual machines with a primary IP. |
+| <a id="sync-map"></a>`sync.[].map` | map of string |  | Which field of NetBox or Nautobot fills each device attribute, for example `site: site.slug`. It must include `platform`. [What the sync reads](../../install/devices/what-the-sync-reads.md). |
+| <a id="sync-addresses-primary"></a>`sync.[].addresses.primary` | boolean | `true` | Whether the primary IP is an address of the device. |
+| <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string |  | Interfaces whose addresses also count, by name. |
+| <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean |  | `true` takes the addresses of every interface, except loopback, link-local and multicast ones. |
+| <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string |  | The policy's name for a platform slug, as `slug: platform_name`. port49 already knows the usual ones. |
+| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a shared key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
+| <a id="sync-transport_field"></a>`sync.[].transport_field` | string |  | A custom field with one device's own transport, as `custom_fields.<key>`: `tcp`, `tls` or empty. [Move devices to TLS](../../operate/devices/move-to-tls.md#synced-transport). |

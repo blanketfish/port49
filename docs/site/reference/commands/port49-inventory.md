@@ -9,8 +9,6 @@ description: "Every command of port49-inventory, with its flags and exit codes."
 
 The inventory service, an optional program that collects your devices from several sources for every port49d. With no command it runs the service.
 
-This page is written from the program's code. A command or flag that is not here does not exist.
-
 | Command | What it does |
 |---|---|
 | [`port49-inventory`](#port49-inventory-running) | The inventory service, which collects your devices and publishes one signed inventory. |

@@ -36,3 +36,20 @@ you find one, tell the person who asked you.
 - [Ansible collection: every case](ansible-host-keys.md): the lookup's options, errors and host keys.
 - [What the stores do](stores.md)
 - [What a restore does](restores.md)
+
+## The complete reference
+
+The reference in the menu is a short version of these pages. Both use the same anchors.
+
+- [Settings of port49d and the broker](reference/config/port49d.md)
+- [Policy](reference/config/policy.md)
+- [Inventory service](reference/config/port49-inventory.md)
+- [Alerts](reference/alerts.md)
+- [Log lines](reference/log-lines.md)
+- [Decision log](reference/decision-log.md)
+- [Metrics](reference/metrics.md)
+- [Reason codes](reference/reason-codes.md)
+- [Commands](reference/commands/port49.md)
+- [Helm chart](reference/helm-chart.md)
+- [Requirements](reference/requirements.md)
+- [Health checks](reference/health-checks.md)

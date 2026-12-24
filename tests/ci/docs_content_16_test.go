@@ -30,7 +30,12 @@ func init() {
 		"init-issuer", "rotate-issuer", "forget-issuer", "issuance: this broker's issuing CA",
 	)
 	// The pin re-seal lines and the forget steps moved to the log-lines page with their entry.
+	// What to do is on the page for people, and every line of the pass on the complete one.
 	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
+		"encryption.previous", "port49_directory_pins_sealed_previous", "port49 directory forget", "forget_principals",
+		"does not match its seal",
+	)
+	mustSay["agents/reference/log-lines.md"] = append(mustSay["agents/reference/log-lines.md"],
 		"ErrUnknownKey", "record=\"membership\"", "port49 directory forget", "forget_principals", "no offline forget",
 		"the re-seal of pins stopped", "ran out of its <budget> budget", "could not be written under the current key",
 		"the first 20 in sorted order", "does not match its seal",

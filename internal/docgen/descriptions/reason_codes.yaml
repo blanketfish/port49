@@ -2,69 +2,239 @@
 # definition; each entry here says the same thing for an operator, and leaves the detail to the spec.
 # `make docs` writes the page, and fails when a code has no entry or an entry has no code.
 _description: "Every reason code a decision can carry, what it means, and what to do about it."
-_intro: |
-  Every record of a decision in the [decision log](decision-log.md) has a `reason`, and it is always one of the
-  codes below. [Metrics](metrics.md) use the same codes, so you can count a denial or alert on it.
+_intro:
+  short: |
+    Every decision in the [decision log](decision-log.md) has a `reason`, and it is one of these. The [metrics](metrics.md) use the same words.
 
-  One code can appear on several events. Where its meaning differs, the entry names the event, such as `mint`
-  or `redeem`. The [events table](decision-log.md#events) says what each one is. To mint is to issue a
-  token. To redeem is to log in to a device with it. A context is port49's record of one open session on a
-  device.
+    `mint` is issuing a token, `redeem` is logging in to a device with it, and `refresh` is a check of an open session.
+  full: |
+    Every record of a decision in the [decision log](decision-log.md) has a `reason`, and it is always one of the
+    codes below. [Metrics](metrics.md) use the same codes, so you can count a denial or alert on it.
 
-  The list is closed: port49 never writes a code that is not below.
+    One code can appear on several events. Where its meaning differs, the entry names the event, such as `mint`
+    or `redeem`. The [events table](decision-log.md#events) says what each one is. To mint is to issue a
+    token. To redeem is to log in to a device with it. A context is port49's record of one open session on a
+    device.
 
-grants_matched: "At least one grant covers this person or workload on the device. On `mint`, a token was issued. On `refresh`, the open session got the current policy or was extended. On `identity`, the caller holds at least one grant that has not expired."
-no_grants_matched: "No grant covers this person or workload on the device. On `mint`, no token is issued. On `refresh`, they had a grant and no longer do, so the session is revoked. On `identity`, the caller holds no grant. A token request for a whole scope also gets this when it finds no devices: the scope does not exist, or the caller has no grant in it."
-username_collision: "Two identities would get the same device username, so port49 refuses the one that does not own it. The process log names both. On `refresh`, every open session of the refused identity is revoked. Give one of them another username, in the directory or in the policy."
-trust_domain_unresolved: "The broker could not accept the credential. The usual causes are an expired or wrongly signed token, a certificate from a CA the broker does not know, or a token from an issuer or client that is not in `broker.identity`. The API answers 401. It answers 503 instead, and the client can try again, when the broker can't tell whether the certificate is revoked (with `on_unavailable: refuse`) or can't get the identity provider's signing keys. On `refresh`, the proof that the caller is still the same person failed. On `issue`, the sign-in could not be exchanged for a certificate, for example because it was too old or already used."
-candidate_cap_reached: "This device and username already have as many unused tokens as `token.candidate_cap` allows, so the broker issues no more. The tokens already issued still work. Use one, or wait for them to expire, which takes at most 15 minutes."
-identity_unmapped: "The credential is good, but port49 can't work out which person or workload it belongs to. Examples: the certificate matches no directory entry, the token's domain is not in `principal_domains`, the namespace is not in `namespaces`, or the directory entry has no usable username. It also appears when an identity is tied to an older directory entry, after an account was deleted and made again: check that the new entry is the right one, then run `port49 directory forget`. The API answers 401. On `refresh`, the directory entry is gone, so every open session of that identity is revoked."
-identity_ambiguous: "Two or more directory entries match one identity, and port49 never picks one. Alert on this code: someone who can create a second matching entry could pass as another person. Find the entries and fix the duplicate. On `refresh`, every open session of that identity is revoked."
-directory_unavailable: "No directory server answered in time, and the saved group membership is missing, is older than `broker.directory.grace`, or records a refusal. Nothing is issued or extended. The API answers 503 and the client can try again. Open sessions keep working until `session.staleness_ceiling`, and are then denied with `context_stale`. A password sign-in always needs the directory, so it is refused at once. It is also refused this way when the directory rejects the broker's own search: check the broker's bind account and `base_dn`."
-composition_refused: "The person matches several subjects in the policy, and their grants together give something this device can't take, such as a reply over 255 bytes or an attribute the platform refuses. Only this person on this device is refused. On `refresh`, the session is revoked. The process log names the subjects and the problem."
-token_redeemed: "The token was good and unused. The login is accepted."
-token_not_found: "The token was made for this device, but no unused token for this device and username matches it. It has expired, was already used, was mistyped, or was revoked. Get a new one with `port49 token`."
-token_spent: "The token was used before, and the time in which the device may send it again is over (`receipt_idle_ttl` and `receipt_max_age`), or the session it opened is gone. It also appears when the store was restored from a backup that brought old tokens back. The device only sees a failed login. Get a new token."
-device_mismatch: "The token was made for another device. With CHAP, port49 can't see that, and the reason is `token_not_found`."
-credential_mismatch: "On `redeem`, the store answered with a record port49 did not ask for, which is a fault in the store. On `escalate`, the enable token belongs to someone other than the person logged in: a wrong or stolen token, and the store is fine."
-receipt_replayed: "The device sent the same login again, and port49 gave the same answer again. This is normal."
-token_kind_mismatch: "A login token was used at the enable prompt, or an enable token at login."
-store_unavailable: "port49 could not get an answer from the store, so it refuses. The device gets an error for a login or an accounting record, and a denial for a command, even from a break-glass account. On etcd, port49d then closes its listeners, after about 5 seconds by default, so that devices use their local login. See [when the session store is down](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down) and [break-glass does not work](../fix/break-glass.md). On `mint` it can also mean that a broker issues no tokens for a short time after it starts or its policy changes (`port49_broker_mint_gate_closed` is 1). The store is fine then, and clients can try again. On `redeem` or `escalate` it can also mean that port49d can't tell whether the store was restored from a backup (`port49_redemption_restore_unjudged` is 1). On `mint`, when a call to the store failed, the record's `store_call` and `store_outcome` say which call and how it ended: see [A login was refused with store_unavailable](../fix/etcd.md#a-login-was-refused-with-store_unavailable)."
-context_matched: "port49 found the open session and sent the device its attributes."
-escalation_granted: "The person may have the privilege level they asked for with enable."
-permit_dominates: "A permit rule allows the command. If a deny rule matched too, the permit was more specific."
-pipe_stage_denied: "The command has a filter after a pipe that no `pipe.permit` rule allows."
-service_unsupported: "The device asked for a service port49 does not handle on this platform. If you renamed the service on your devices, list the new name in `platforms.<name>.session_services`. On `redeem`, the device used a kind of login port49 does not support. It supports ASCII, PAP and CHAP."
-enable_refused: "The person tried to enable, and their subject in the policy has `enable: none`."
-ceiling_exceeded: "The person asked enable for a higher privilege level than their grants allow (`max_privilege`)."
-no_rule_matched: "No rule in the person's roles matches the command, and port49 denies what no rule permits. A request with a command's arguments but no command also gets this."
-no_permit_dominates_deny: "A deny rule matches the command, and no permit rule is more specific than it. The record's `policy` block shows the rule, under `matched_deny`."
-context_missing: "port49 has no open session for this username on this device, so port49 did not log this person in under this name. The session may have ended, or the person logged in with a local account."
-username_mismatch: "The username in the request is not the one that logged in. Expect it only on an enable request. On a command, it means the store answered with another person's record, which is a fault in the store."
-rem_addr_mismatch: "The enable request came from a different client address than the login."
-privilege_exceeded: "The command was run at a higher privilege level than the session has. `session.privilege` in the record is the level asked for, and `session.held_privilege` is the level the session has."
-session_expired: "The session has reached its longest allowed life. Run `port49 refresh`. If that is refused with the same code, the time in which you can refresh is over: log in again. On `redeem`, the token's session had already ended, so the login fails and the token is not used up. On `mint`, if your sign-in is older than `session.max_session_age_default`, run `port49 login` instead. A workload needs a new token or a new connection."
-context_stale: "The broker has not re-checked this session for longer than `session.staleness_ceiling` (4 hours by default). Either the brokers are down or the directory does not answer. Commands are denied until a re-check works. The session is kept."
-credential_revoked: "The session, the person or the certificate was revoked. An operator may have run `port49 revoke`, the certificate may be on a revocation list, the identity provider may have logged the person out, or the person may have lost their last grant on the device or their directory entry. The `refresh` or `revoke` record before it says which. Nothing is issued or extended. On a `revoke` event, this is the record of the revocation itself."
-device_unknown: "The address is not a device port49 serves. Either it is not in the inventory, or it is and port49d refuses it, for example because no key group matches, two match equally, or port49d has no key for its `key_ref`. On `mint`, no token is issued. On `refresh`, its open sessions are revoked. On an `unvalidated` record, an inventory or policy change removed or changed the device while its connection was open."
-platform_unknown: "port49 does not know the device's platform, so it uses generic settings. port49d writes this once for each such device after a start or a change of policy or inventory. It is a notice; nothing was denied. Check the platform's spelling against `port49 platform list`."
-blob_unavailable: "port49 could not read the compiled policy for this session, or the policy no longer fits it, for example because a filled-in attribute is over 255 bytes. This is a fault, so alert on it. On `refresh`, the session is revoked, and the process log says why."
-blob_platform_mismatch: "The session's policy was compiled for another platform than the one the inventory gives the device now. The platform changed since the token was issued, or the broker and port49d read different inventories. Alert on this code."
-device_quarantined: "The policy can't work on this device, so port49 does not answer it until the policy or the inventory is fixed. `port49 policy test` shows the problem. On `refresh`, open sessions stay as they are until the quarantine ends."
-projection_fail_closed: "The device takes its command rules at login (Junos), and port49 can't put this person's rules in a form the device applies correctly. The login works, but the person can run only what port49 is sure the rules allow. `port49 policy test` fails and names the rules."
-revocation_lifted: "An operator lifted a revocation. The person or certificate can get tokens again. Sessions that were revoked stay revoked until the person logs in again with a new token."
-api_right_missing: "The caller asked for something that needs a right their subject does not have, such as revoking another person's sessions. The API answers 403 and nothing is done. Rights are in `subjects[].api` in the policy."
-certificate_issued: "The person signed in, and the broker issued them a short-lived certificate."
-per_login_mfa_required: "The device asks for a second factor at every login, and the person has not given one recently enough. No token is issued, or the session is not extended, until they do. The client asks for it."
-per_login_mfa_proved: "The second factor for a login was accepted."
-per_login_mfa_refused: "The second factor for a login was refused, for example because the challenge had expired, the hardware key is not one the broker trusts, or the identity token was for someone else. The API answers 401 with the cause. A forged or expired identity token is logged as `trust_domain_unresolved` instead."
-per_login_mfa_unavailable: "The device asks for a second factor that this broker can't check. This is a configuration fault, so alert on it: set `broker.identity.per_login_mfa` for a method the policy accepts."
-admin_touch_required: "An admin command needs a touch on a hardware key, and the request had none. Nothing is done yet. The client asks for the touch."
-admin_touch_proved: "The touch for an admin command was accepted. The command's own record follows."
-admin_touch_refused: "The touch for an admin command was refused, or the caller has no client certificate to prove it with. The API answers 401 with the cause. Alert on this code: someone who can sign in may be trying admin commands without the key."
-admin_touch_unavailable: "The broker can't check hardware key touches, because `attestation_roots_file` is not loaded, so admin commands that need one don't work. The API answers 503. This is a configuration fault, so alert on it."
-sign_in_refused: "A password sign-in failed. `sign_in.failed` in the record says which check failed: the name, the password, the code or the state of the account. The person is told only that the sign-in failed, so an attacker learns nothing. The API answers 401. The failure counts toward the limits in `rate_limits`."
-sign_in_throttled: "Too many failed password sign-ins for this person or from this address. Nothing was checked. The API answers 429 and says when to try again. Alert on a rise: someone may be guessing passwords."
-enrollment_closed: "The person has no authenticator enrolled, and they may not enroll one now. An operator can allow it with `port49 directory reset-second-factor`. The API answers 403."
-enrollment_store_lost: "The broker can't read the store that holds people's authenticators, so nobody can sign in with a password. Certificates already issued, tokens and sign-in at an identity provider still work. `port49_directory_enrollment_store_ok` is 0, so alert on that. On a new install, run `port49-broker init-enrollments`. Otherwise restore the file or the etcd snapshot (`port49 directory import`). `port49 directory reset-second-factor --all` is the last choice: everyone must enroll again."
-second_factor_enrolled: "A person enrolled an authenticator. Alert on it when you are not enrolling people: someone with a stolen password could enroll their own."
+    The list is closed: port49 never writes a code that is not below.
+
+grants_matched:
+  short: "A grant covers this person or workload on the device."
+  do: "Nothing."
+  full: "At least one grant covers this person or workload on the device. On `mint`, a token was issued. On `refresh`, the open session got the current policy or was extended. On `identity`, the caller holds at least one grant that has not expired."
+no_grants_matched:
+  short: "No grant covers this person or workload on the device. If they had one before, their session ends."
+  do: "Check their group and the policy with `port49 explain`. For a whole scope: check that the scope exists."
+  full: "No grant covers this person or workload on the device. On `mint`, no token is issued. On `refresh`, they had a grant and no longer do, so the session is revoked. On `identity`, the caller holds no grant. A token request for a whole scope also gets this when it finds no devices: the scope does not exist, or the caller has no grant in it."
+username_collision:
+  short: "Two identities would get the same username on devices. port49 refuses the one that doesn't own it."
+  do: "Give one of them another username, in the directory or the policy. The process log names both."
+  full: "Two identities would get the same device username, so port49 refuses the one that does not own it. The process log names both. On `refresh`, every open session of the refused identity is revoked. Give one of them another username, in the directory or in the policy."
+trust_domain_unresolved:
+  short: "The broker doesn't accept the credential: it has expired, is signed wrongly, or comes from a CA, issuer or client that is not in `broker.identity`. With a 503, the broker couldn't check it."
+  do: "Check the credential's issuer and expiry against `broker.identity`. After a 503, try again."
+  full: "The broker could not accept the credential. The usual causes are an expired or wrongly signed token, a certificate from a CA the broker does not know, or a token from an issuer or client that is not in `broker.identity`. The API answers 401. It answers 503 instead, and the client can try again, when the broker can't tell whether the certificate is revoked (with `on_unavailable: refuse`) or can't get the identity provider's signing keys. On `refresh`, the proof that the caller is still the same person failed. On `issue`, the sign-in could not be exchanged for a certificate, for example because it was too old or already used."
+candidate_cap_reached:
+  short: "This device and username have too many unused tokens (`token.candidate_cap`)."
+  do: "Use one, or wait at most 15 minutes for them to expire."
+  full: "This device and username already have as many unused tokens as `token.candidate_cap` allows, so the broker issues no more. The tokens already issued still work. Use one, or wait for them to expire, which takes at most 15 minutes."
+identity_unmapped:
+  short: "The credential is good, but port49 can't tell whose it is: no directory entry matches it, or its domain or namespace isn't allowed. It also appears after an account was deleted and made again."
+  do: "Check the directory entry, `principal_domains` and `namespaces`. For an account made again, check that it is the right person, then run `port49 directory forget`."
+  full: "The credential is good, but port49 can't work out which person or workload it belongs to. Examples: the certificate matches no directory entry, the token's domain is not in `principal_domains`, the namespace is not in `namespaces`, or the directory entry has no usable username. It also appears when an identity is tied to an older directory entry, after an account was deleted and made again: check that the new entry is the right one, then run `port49 directory forget`. The API answers 401. On `refresh`, the directory entry is gone, so every open session of that identity is revoked."
+identity_ambiguous:
+  short: "Two or more directory entries match one identity, so port49 refuses it. Someone may be trying to pass as another person."
+  do: "Alert on it. Find the entries and fix the duplicate."
+  full: "Two or more directory entries match one identity, and port49 never picks one. Alert on this code: someone who can create a second matching entry could pass as another person. Find the entries and fix the duplicate. On `refresh`, every open session of that identity is revoked."
+directory_unavailable:
+  short: "No directory server answered in time, and there are no saved groups that are recent enough (`broker.directory.grace`). Open sessions go on until `session.staleness_ceiling`."
+  do: "Get a directory server working. If they do work, check the broker's bind account and `base_dn`."
+  full: "No directory server answered in time, and the saved group membership is missing, is older than `broker.directory.grace`, or records a refusal. Nothing is issued or extended. The API answers 503 and the client can try again. Open sessions keep working until `session.staleness_ceiling`, and are then denied with `context_stale`. A password sign-in always needs the directory, so it is refused at once. It is also refused this way when the directory rejects the broker's own search: check the broker's bind account and `base_dn`."
+composition_refused:
+  short: "The person's grants together give something this device can't take, such as a reply over 255 bytes."
+  do: "The process log names the subjects and the problem. Change their roles."
+  full: "The person matches several subjects in the policy, and their grants together give something this device can't take, such as a reply over 255 bytes or an attribute the platform refuses. Only this person on this device is refused. On `refresh`, the session is revoked. The process log names the subjects and the problem."
+token_redeemed:
+  short: "The token was good and unused. The login is accepted."
+  do: "Nothing."
+  full: "The token was good and unused. The login is accepted."
+token_not_found:
+  short: "No unused token for this device and username matches. It has expired, was used, was mistyped or was revoked."
+  do: "Get a new one with `port49 token`. If every new token fails, compare the servers' clocks."
+  full: "The token was made for this device, but no unused token for this device and username matches it. It has expired, was already used, was mistyped, or was revoked. Get a new one with `port49 token`."
+token_spent:
+  short: "The token was used before, and the device may no longer send it again. Also after the store was restored from a backup."
+  do: "Get a new one with `port49 token`."
+  full: "The token was used before, and the time in which the device may send it again is over (`receipt_idle_ttl` and `receipt_max_age`), or the session it opened is gone. It also appears when the store was restored from a backup that brought old tokens back. The device only sees a failed login. Get a new token."
+device_mismatch:
+  short: "The token was made for another device."
+  do: "Get one for this device."
+  full: "The token was made for another device. With CHAP, port49 can't see that, and the reason is `token_not_found`."
+credential_mismatch:
+  short: "On `redeem`, the store answered with the wrong record, which is a fault in the store. On `escalate`, the enable token belongs to someone else."
+  do: "On `redeem`, check etcd. On `escalate`, ask who used it: it may be stolen."
+  full: "On `redeem`, the store answered with a record port49 did not ask for, which is a fault in the store. On `escalate`, the enable token belongs to someone other than the person logged in: a wrong or stolen token, and the store is fine."
+receipt_replayed:
+  short: "The device sent the same login again and got the same answer. This is normal."
+  do: "Nothing."
+  full: "The device sent the same login again, and port49 gave the same answer again. This is normal."
+token_kind_mismatch:
+  short: "A login token was typed at the enable prompt, or an enable token at login."
+  do: "Use the other token."
+  full: "A login token was used at the enable prompt, or an enable token at login."
+store_unavailable:
+  short: "port49 got no answer from the store, so it refuses. Logins get an error and commands are denied, even for a break-glass account. After about 5 seconds port49d closes its listeners, and devices use their local login."
+  do: "See [when the session store is down](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down). If the store is fine, wait a minute and try again: a broker issues no tokens just after a start."
+  full: "port49 could not get an answer from the store, so it refuses. The device gets an error for a login or an accounting record, and a denial for a command, even from a break-glass account. On etcd, port49d then closes its listeners, after about 5 seconds by default, so that devices use their local login. See [when the session store is down](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down) and [break-glass does not work](../fix/break-glass.md). On `mint` it can also mean that a broker issues no tokens for a short time after it starts or its policy changes (`port49_broker_mint_gate_closed` is 1). The store is fine then, and clients can try again. On `redeem` or `escalate` it can also mean that port49d can't tell whether the store was restored from a backup (`port49_redemption_restore_unjudged` is 1). On `mint`, when a call to the store failed, the record's `store_call` and `store_outcome` say which call and how it ended: see [A login was refused with store_unavailable](../fix/etcd.md#a-login-was-refused-with-store_unavailable)."
+context_matched:
+  short: "port49 found the open session and sent the device its attributes."
+  do: "Nothing."
+  full: "port49 found the open session and sent the device its attributes."
+escalation_granted:
+  short: "The person may have the level they asked for with enable."
+  do: "Nothing."
+  full: "The person may have the privilege level they asked for with enable."
+permit_dominates:
+  short: "A permit rule allows the command."
+  do: "Nothing."
+  full: "A permit rule allows the command. If a deny rule matched too, the permit was more specific."
+pipe_stage_denied:
+  short: "No `pipe.permit` rule allows the filter after the pipe."
+  do: "Add one to the role, if they should have it."
+  full: "The command has a filter after a pipe that no `pipe.permit` rule allows."
+service_unsupported:
+  short: "The device asked for a TACACS+ service, or used a kind of login, that port49 doesn't handle there. port49 supports ASCII, PAP and CHAP."
+  do: "If you renamed the service on your devices, list it in `platforms.<name>.session_services`."
+  full: "The device asked for a service port49 does not handle on this platform. If you renamed the service on your devices, list the new name in `platforms.<name>.session_services`. On `redeem`, the device used a kind of login port49 does not support. It supports ASCII, PAP and CHAP."
+enable_refused:
+  short: "The person used enable, and the policy says `enable: none` for them."
+  do: "Change `enable`, if they should have it."
+  full: "The person tried to enable, and their subject in the policy has `enable: none`."
+ceiling_exceeded:
+  short: "The person asked enable for a higher level than their grants allow (`max_privilege`)."
+  do: "Change the grant, if they should have it."
+  full: "The person asked enable for a higher privilege level than their grants allow (`max_privilege`)."
+no_rule_matched:
+  short: "No rule in the person's roles allows the command."
+  do: "Add a `permit` rule, if they should have it."
+  full: "No rule in the person's roles matches the command, and port49 denies what no rule permits. A request with a command's arguments but no command also gets this."
+no_permit_dominates_deny:
+  short: "A deny rule matches the command, and no permit rule is more specific."
+  do: "`matched_deny` in the record shows the rule."
+  full: "A deny rule matches the command, and no permit rule is more specific than it. The record's `policy` block shows the rule, under `matched_deny`."
+context_missing:
+  short: "port49 has no open session for this username on this device. The session has ended, or the person used a local account."
+  do: "Log in again with a new token."
+  full: "port49 has no open session for this username on this device, so port49 did not log this person in under this name. The session may have ended, or the person logged in with a local account."
+username_mismatch:
+  short: "The username in the request is not the one that logged in. Expect it only with enable."
+  do: "On a command, check etcd: the store answered with another person's record."
+  full: "The username in the request is not the one that logged in. Expect it only on an enable request. On a command, it means the store answered with another person's record, which is a fault in the store."
+rem_addr_mismatch:
+  short: "The enable request came from another address than the login."
+  do: "Log in again and use enable from the same place."
+  full: "The enable request came from a different client address than the login."
+privilege_exceeded:
+  short: "The command was run at a higher level than the session has."
+  do: "Compare `session.privilege` with `session.held_privilege` in the record."
+  full: "The command was run at a higher privilege level than the session has. `session.privilege` in the record is the level asked for, and `session.held_privilege` is the level the session has."
+session_expired:
+  short: "The session reached its longest allowed life."
+  do: "Run `port49 refresh`. If that is refused too, run `port49 login` and log in again."
+  full: "The session has reached its longest allowed life. Run `port49 refresh`. If that is refused with the same code, the time in which you can refresh is over: log in again. On `redeem`, the token's session had already ended, so the login fails and the token is not used up. On `mint`, if your sign-in is older than `session.max_session_age_default`, run `port49 login` instead. A workload needs a new token or a new connection."
+context_stale:
+  short: "The broker has not re-checked this session for too long (`session.staleness_ceiling`, 4 hours by default). The session is kept."
+  do: "Get the brokers and the directory working. Commands work again after a re-check."
+  full: "The broker has not re-checked this session for longer than `session.staleness_ceiling` (4 hours by default). Either the brokers are down or the directory does not answer. Commands are denied until a re-check works. The session is kept."
+credential_revoked:
+  short: "The session, the person or the certificate was revoked, or the person lost their last grant."
+  do: "Look at the `refresh` or `revoke` record before it. Undo a revocation with `port49 revoke --lift`."
+  full: "The session, the person or the certificate was revoked. An operator may have run `port49 revoke`, the certificate may be on a revocation list, the identity provider may have logged the person out, or the person may have lost their last grant on the device or their directory entry. The `refresh` or `revoke` record before it says which. Nothing is issued or extended. On a `revoke` event, this is the record of the revocation itself."
+device_unknown:
+  short: "port49 doesn't serve a device at this address. It is not in the inventory, or port49d refuses it, for example because it has no key for it."
+  do: "Add the device or correct its address. If it is there, port49d's log says why it is refused."
+  full: "The address is not a device port49 serves. Either it is not in the inventory, or it is and port49d refuses it, for example because no key group matches, two match equally, or port49d has no key for its `key_ref`. On `mint`, no token is issued. On `refresh`, its open sessions are revoked. On an `unvalidated` record, an inventory or policy change removed or changed the device while its connection was open."
+platform_unknown:
+  short: "port49 doesn't know the device's platform and uses generic settings. Nothing was denied."
+  do: "Check the spelling against `port49 platform list`."
+  full: "port49 does not know the device's platform, so it uses generic settings. port49d writes this once for each such device after a start or a change of policy or inventory. It is a notice; nothing was denied. Check the platform's spelling against `port49 platform list`."
+blob_unavailable:
+  short: "port49 couldn't read or use the policy saved for this session. This is a fault."
+  do: "Alert on it. The process log says why."
+  full: "port49 could not read the compiled policy for this session, or the policy no longer fits it, for example because a filled-in attribute is over 255 bytes. This is a fault, so alert on it. On `refresh`, the session is revoked, and the process log says why."
+blob_platform_mismatch:
+  short: "The device's platform changed since the token was issued, or the broker and port49d read different inventories."
+  do: "Alert on it. Give both the same inventory, then log in again."
+  full: "The session's policy was compiled for another platform than the one the inventory gives the device now. The platform changed since the token was issued, or the broker and port49d read different inventories. Alert on this code."
+device_quarantined:
+  short: "The policy can't work on this device, so port49 doesn't answer it."
+  do: "Run `port49 policy test`, which shows the problem."
+  full: "The policy can't work on this device, so port49 does not answer it until the policy or the inventory is fixed. `port49 policy test` shows the problem. On `refresh`, open sessions stay as they are until the quarantine ends."
+projection_fail_closed:
+  short: "This device takes its rules at login (Junos), and port49 can't send this person's rules exactly. They can run only what port49 is sure they may."
+  do: "Run `port49 policy test`, which names the rules."
+  full: "The device takes its command rules at login (Junos), and port49 can't put this person's rules in a form the device applies correctly. The login works, but the person can run only what port49 is sure the rules allow. `port49 policy test` fails and names the rules."
+revocation_lifted:
+  short: "Someone undid a revocation. New tokens work again."
+  do: "Nothing. The person logs in again."
+  full: "An operator lifted a revocation. The person or certificate can get tokens again. Sessions that were revoked stay revoked until the person logs in again with a new token."
+api_right_missing:
+  short: "The caller has no right to do this, such as ending another person's sessions. Nothing was done."
+  do: "Add the right under `subjects[].api`, if they should have it."
+  full: "The caller asked for something that needs a right their subject does not have, such as revoking another person's sessions. The API answers 403 and nothing is done. Rights are in `subjects[].api` in the policy."
+certificate_issued:
+  short: "The person signed in and got a certificate from the broker."
+  do: "Nothing."
+  full: "The person signed in, and the broker issued them a short-lived certificate."
+per_login_mfa_required:
+  short: "The device asks for a second factor at each login, and there is no recent one."
+  do: "The client asks for it."
+  full: "The device asks for a second factor at every login, and the person has not given one recently enough. No token is issued, or the session is not extended, until they do. The client asks for it."
+per_login_mfa_proved:
+  short: "The second factor was accepted."
+  do: "Nothing."
+  full: "The second factor for a login was accepted."
+per_login_mfa_refused:
+  short: "The second factor was refused: it was too late, the security key isn't trusted, or it was someone else's."
+  do: "Try again. If it happens often, ask the person."
+  full: "The second factor for a login was refused, for example because the challenge had expired, the hardware key is not one the broker trusts, or the identity token was for someone else. The API answers 401 with the cause. A forged or expired identity token is logged as `trust_domain_unresolved` instead."
+per_login_mfa_unavailable:
+  short: "The device asks for a second factor that this broker can't check."
+  do: "Alert on it. Set `broker.identity.per_login_mfa` for a method the policy accepts."
+  full: "The device asks for a second factor that this broker can't check. This is a configuration fault, so alert on it: set `broker.identity.per_login_mfa` for a method the policy accepts."
+admin_touch_required:
+  short: "An admin command needs a touch on the security key. Nothing is done yet."
+  do: "The client asks for it."
+  full: "An admin command needs a touch on a hardware key, and the request had none. Nothing is done yet. The client asks for the touch."
+admin_touch_proved:
+  short: "The touch was accepted. The command's own record follows."
+  do: "Nothing."
+  full: "The touch for an admin command was accepted. The command's own record follows."
+admin_touch_refused:
+  short: "The touch was refused, or the caller has no client certificate. Someone may have an admin's login without the key."
+  do: "Alert on it, and ask the person."
+  full: "The touch for an admin command was refused, or the caller has no client certificate to prove it with. The API answers 401 with the cause. Alert on this code: someone who can sign in may be trying admin commands without the key."
+admin_touch_unavailable:
+  short: "The broker can't check security keys, so admin commands that need one don't work."
+  do: "Set `attestation_roots_file` on the broker."
+  full: "The broker can't check hardware key touches, because `attestation_roots_file` is not loaded, so admin commands that need one don't work. The API answers 503. This is a configuration fault, so alert on it."
+sign_in_refused:
+  short: "A password sign-in failed."
+  do: "`sign_in.failed` says what was wrong: the name, the password, the code or the account."
+  full: "A password sign-in failed. `sign_in.failed` in the record says which check failed: the name, the password, the code or the state of the account. The person is told only that the sign-in failed, so an attacker learns nothing. The API answers 401. The failure counts toward the limits in `rate_limits`."
+sign_in_throttled:
+  short: "Too many failed password sign-ins for this person or address."
+  do: "Wait, or run `port49 directory unlock` for the person. Alert on a rise: someone may be guessing."
+  full: "Too many failed password sign-ins for this person or from this address. Nothing was checked. The API answers 429 and says when to try again. Alert on a rise: someone may be guessing passwords."
+enrollment_closed:
+  short: "The person has no authenticator and may not set one up now."
+  do: "Check who is asking, then run `port49 directory reset-second-factor`."
+  full: "The person has no authenticator enrolled, and they may not enroll one now. An operator can allow it with `port49 directory reset-second-factor`. The API answers 403."
+enrollment_store_lost:
+  short: "The broker can't read its store of second factors, so nobody can sign in with a password."
+  do: "On a new install, run `port49-broker init-enrollments`. Otherwise [restore it](../operate/servers/restore.md): `init-enrollments` would make everyone enroll again."
+  full: "The broker can't read the store that holds people's authenticators, so nobody can sign in with a password. Certificates already issued, tokens and sign-in at an identity provider still work. `port49_directory_enrollment_store_ok` is 0, so alert on that. On a new install, run `port49-broker init-enrollments`. Otherwise restore the file or the etcd snapshot (`port49 directory import`). `port49 directory reset-second-factor --all` is the last choice: everyone must enroll again."
+second_factor_enrolled:
+  short: "Someone set up an authenticator."
+  do: "Alert on it when you are not enrolling people: a stolen password is enough to do it."
+  full: "A person enrolled an authenticator. Alert on it when you are not enrolling people: someone with a stolen password could enroll their own."

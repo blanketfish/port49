@@ -239,7 +239,7 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 		}
 	}
 	// The agent area comes first, once, with its index at the top.
-	agents, err := agentPages("../../docs/site")
+	agents, err := agentPages("../../docs/site", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

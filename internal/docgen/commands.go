@@ -25,7 +25,9 @@ import (
 
 const (
 	// clientOutput is the hand-written end of the client's page: the exit codes and the JSON a script reads.
-	clientOutput = "docs/site/_snippets/client-output.md"
+	// clientOutputFull is the same with every case, for the complete page.
+	clientOutput     = "docs/site/_snippets/client-output.md"
+	clientOutputFull = "docs/site/_snippets/client-output-full.md"
 	// LinksPath is the file the mkdocs hook (docs/hooks/links.py) reads: where each full config key and
 	// each command is documented. It is written here so the hook never scrapes HTML.
 	LinksPath = "docs/hooks/links.json"
@@ -786,12 +788,20 @@ func flagSetMatches(pattern, name, bare string) bool {
 
 // --- the page ---
 
-// CommandsPage is the command reference of one program.
-func CommandsPage(bn binary, cs []Command) string {
+// CommandsPage is the command reference of one program in its two forms. They have the same entries, because each flag and
+// each note is something its reader looks up; the complete page of the client has every case of its exit codes and JSON.
+func CommandsPage(bn binary, cs []Command) Renders {
+	page := commandsPage(bn.Name)
+	what := "Every command of " + bn.Name + ", with its flags and exit codes."
+	const fromCode = "This page is written from the program's code. A command or flag that is not here does not exist."
+	people := fmt.Sprintf("---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n", bn.Title, jsonString(what), Header, bn.Title, bn.Intro)
+	return Renders{People: people + commandEntries(bn, cs, clientOutput),
+		Agents: agentsHead(bn.Title, page, what, bn.Intro+"\n\n"+fromCode) + commandEntries(bn, cs, clientOutputFull)}
+}
+
+// commandEntries is a command page from its table of commands on. output is the file that ends the client's page.
+func commandEntries(bn binary, cs []Command, output string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n\n"+
-		"This page is written from the program's code. A command or flag that is not here does not exist.\n",
-		bn.Title, jsonString("Every command of "+bn.Name+", with its flags and exit codes."), Header, bn.Title, bn.Intro)
 	if bn.Name == "port49" {
 		b.WriteString("\nA script should read a command's exit code, not its text: the words are for a person and may change. " +
 			"See [Exit codes and JSON](#exit-codes-and-json).\n")
@@ -840,7 +850,7 @@ func CommandsPage(bn binary, cs []Command) string {
 		}
 	}
 	if bn.Name == "port49" {
-		fmt.Fprintf(&b, "\n## Exit codes and JSON\n\n--8<-- \"%s\"\n", clientOutput)
+		fmt.Fprintf(&b, "\n## Exit codes and JSON\n\n--8<-- \"%s\"\n", output)
 	}
 	return b.String()
 }
@@ -853,6 +863,10 @@ func exitList(exit string) string {
 	var b strings.Builder
 	for _, item := range strings.Split(exitSplit.ReplaceAllString(exit, ";\n$1"), ";\n") {
 		code, meaning, _ := strings.Cut(item, " ")
+		if _, err := strconv.Atoi(code); err != nil {
+			fmt.Fprintf(&b, "- %s\n", item) // "ssh's own status"
+			continue
+		}
 		fmt.Fprintf(&b, "- `%s`: %s\n", code, meaning)
 	}
 	return b.String()

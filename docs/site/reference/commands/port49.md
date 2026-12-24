@@ -9,8 +9,6 @@ description: "Every command of port49, with its flags and exit codes."
 
 The operator's client. `port49 login` starts the agent that holds your session; the commands that mint, revoke or ask about you go through it. The policy and inventory commands read files and need no broker. A server's own commands are port49d's and port49-broker's.
 
-This page is written from the program's code. A command or flag that is not here does not exist.
-
 A script should read a command's exit code, not its text: the words are for a person and may change. See [Exit codes and JSON](#exit-codes-and-json).
 
 | Command | What it does |
@@ -217,7 +215,7 @@ port49 ssh leaf1 -- show version
 
 Exit codes:
 
-- `ssh's`: own status
+- ssh's own status
 - `255`: the connection failed
 - `1`: port49 stopped before it ran ssh
 - `2`: the flags or the device name are wrong.

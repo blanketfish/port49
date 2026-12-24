@@ -6,10 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/config"
@@ -65,40 +64,90 @@ const (
 )
 
 // LoadDescriptions reads s's descriptions file under root.
-func LoadDescriptions(root string, s Schema) (map[string]string, error) {
-	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(s.Descriptions)))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	if err := yaml.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.Descriptions, err)
-	}
-	return out, nil
+func LoadDescriptions(root string, s Schema) (map[string]Text, error) {
+	return loadText(root, s.Descriptions)
 }
 
-// ConfigPage is the reference page for s: every key of its root, in field order, with its type and the
-// description desc holds. It fails, naming them all, if a key has no description, a description has no
-// key, or an entry is still a DRAFT.
-func ConfigPage(s Schema, desc map[string]string) (string, error) {
+// groupKey names the text a page shows under the heading of a group of keys: what it is for, an example and where to
+// read on. Every group of the page for people has one, except the top-level keys and a group that is only a pointer.
+const groupKey = "_group."
+
+// subGroups are the blocks that get a heading of their own, because the block they are in is too long to scan.
+var subGroups = []string{"broker.identity.humans", "broker.identity.machines", "broker.identity", "broker.directory",
+	"broker.certificate_status", "stores.directory", "stores.session", "inventory.service"}
+
+// groupOf is the heading a key is listed under: its longest subGroup, else its first word, or "" for a top-level key.
+func groupOf(p string) string {
+	best := ""
+	for _, g := range subGroups {
+		if (p == g || strings.HasPrefix(p, g+".")) && len(g) > len(best) {
+			best = g
+		}
+	}
+	if best != "" {
+		return best
+	}
+	if i := strings.Index(p, "."); i >= 0 {
+		return strings.TrimSuffix(p[:i], ".")
+	}
+	return ""
+}
+
+var (
+	defaultValue = regexp.MustCompile("[Dd]efault:? (`[^`]+`)(?:[.,;]| \\(|$)|(`[^`]+`) \\(default\\)")
+	requiredWord = regexp.MustCompile(`(?:^|[.:] )Required[.:]`)
+)
+
+// defaultOf is what the page for people shows in a setting's Default cell, read from its complete entry: the value after
+// the word "default", "required" where the entry starts a sentence with that word, else nothing.
+func defaultOf(t Text) string {
+	if t.Default != "" {
+		return t.Default
+	}
+	if m := defaultValue.FindStringSubmatch(t.Full); m != nil {
+		return m[1] + m[2]
+	}
+	if requiredWord.MatchString(t.Full) {
+		return "required"
+	}
+	return ""
+}
+
+// ConfigPage is the reference page for s in its two forms: every key of its root, in field order, with its type and what
+// desc says. It fails, naming them all, if a key has no description, a description has no key, or an entry is still a
+// DRAFT.
+func ConfigPage(s Schema, desc map[string]Text) (Renders, error) {
 	if err := checkExtras(Schemas()); err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	keys := Entries(s)
+	var order []string
+	groups := map[string][]Key{}
+	for _, k := range keys {
+		g := groupOf(k.Path)
+		if _, ok := groups[g]; !ok {
+			order = append(order, g)
+		}
+		groups[g] = append(groups[g], k)
+	}
+
 	var problems []string
 	have := map[string]bool{descDescription: true, descIntro: true}
+	for _, g := range order {
+		have[groupKey+g] = true
+	}
 	for _, k := range keys {
 		have[k.Path] = true
 		d, ok := desc[k.Path]
 		switch {
-		case !ok || strings.TrimSpace(d) == "":
+		case !ok || strings.TrimSpace(d.Full) == "":
 			problems = append(problems, "no description for "+k.Path)
-		case strings.HasPrefix(strings.TrimSpace(d), draftPrefix):
+		case strings.HasPrefix(strings.TrimSpace(d.Full), draftPrefix):
 			problems = append(problems, k.Path+" is still a DRAFT")
 		}
 	}
 	for _, r := range []string{descDescription, descIntro} {
-		d := strings.TrimSpace(desc[r])
+		d := strings.TrimSpace(desc[r].Full)
 		if d == "" {
 			problems = append(problems, "no description for "+r)
 		} else if strings.HasPrefix(d, draftPrefix) {
@@ -116,36 +165,46 @@ func ConfigPage(s Schema, desc map[string]string) (string, error) {
 		problems = append(problems, "no key for description "+p)
 	}
 	if len(problems) > 0 {
-		return "", fmt.Errorf("%s: %s", s.Descriptions, strings.Join(problems, "; "))
+		return Renders{}, fmt.Errorf("%s: %s", s.Descriptions, strings.Join(problems, "; "))
 	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n", jsonString(s.HeadTitle),
-		jsonString(oneLine(desc[descDescription])), Header, s.Title, proseBlocks(strings.TrimSpace(desc[descIntro])))
+	var people, agents strings.Builder
+	fmt.Fprintf(&people, "---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n\nEvery case and limit of a setting is in "+
+		"the [complete entries](%s), under the same anchor.\n", jsonString(s.HeadTitle), jsonString(oneLine(desc[descDescription].Full)),
+		Header, s.Title, strings.TrimSpace(desc[descIntro].ForPeople()), fullLink(s.Page))
+	agents.WriteString(agentsHead(s.Title, s.Page, oneLine(desc[descDescription].Full), desc[descIntro].Full))
 
-	var order []string
-	groups := map[string][]Key{}
-	for _, k := range keys {
-		g := "Top-level keys"
-		if i := strings.Index(k.Path, "."); i >= 0 {
-			g = "`" + k.Path[:i] + "`"
-		}
-		if _, ok := groups[g]; !ok {
-			order = append(order, g)
-		}
-		groups[g] = append(groups[g], k)
-	}
+	linked := map[string]bool{}
 	for _, g := range order {
-		fmt.Fprintf(&b, "\n## %s\n\n| Key | Type | Description |\n|---|---|---|\n", g)
+		title := "Top-level keys"
+		if g != "" {
+			title = "`" + g + "`"
+		}
+		// A block with no keys of its own keeps its anchor, on the first group inside it.
+		if parent, _, ok := strings.Cut(g, "."); ok && len(groups[parent]) == 0 && !linked[parent] {
+			linked[parent] = true
+			title += " {#" + parent + "}"
+		}
+		for _, b := range []*strings.Builder{&people, &agents} {
+			fmt.Fprintf(b, "\n## %s\n", title)
+			if t := desc[groupKey+g]; t.Full != "" {
+				fmt.Fprintf(b, "\n%s\n", strings.TrimSpace(t.Full))
+			}
+		}
+		people.WriteString("\n| Key | Type | Default | What it is for |\n|---|---|---|---|\n")
+		agents.WriteString("\n| Key | Type | Description |\n|---|---|---|\n")
 		for _, k := range groups[g] {
 			label := k.Path
 			if e, ok := extraFor(s.Page, k.Path); ok {
 				label = e.label()
 			}
-			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", KeyAnchor(k.Path), label, k.Type, cell(desc[k.Path]))
+			d := desc[k.Path]
+			row := fmt.Sprintf("| <a id=\"%s\"></a>`%s` | %s |", KeyAnchor(k.Path), label, k.Type)
+			fmt.Fprintf(&people, "%s %s | %s |\n", row, cell(defaultOf(d)), cell(d.ForPeople()))
+			fmt.Fprintf(&agents, "%s %s |\n", row, cell(d.Full))
 		}
 	}
-	return b.String(), nil
+	return Renders{People: people.String(), Agents: agents.String()}, nil
 }
 
 // KeyAnchor is the id of a key's row on its reference page: the dotted path with its dots as hyphens and
@@ -162,10 +221,9 @@ func KeyAnchor(path string) string {
 func BrokerSection() string {
 	var b strings.Builder
 	b.WriteString("\n## port49-broker.yaml\n\n" +
-		"`port49-broker.yaml` has the schema above, read under the broker's role. The broker never speaks " +
-		"TACACS+ and never holds a device key, so the loader refuses the keys below by name: a file that " +
-		"names one does not load, and the error names the key. A few other keys are refused by the check of " +
-		"their own block rather than by this table; the entries above mark them \"port49d.yaml only\".\n\n" +
+		"The broker never speaks TACACS+ and never holds a device key. So `port49-broker.yaml` can't have the keys below: " +
+		"with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for " +
+		"`port49d.yaml`.\n\n" +
 		"| Refused key | Why |\n|---|---|\n")
 	for _, r := range config.BrokerRefusals() {
 		// The loader spells a block it refuses `keys:`; the table names the key.
@@ -177,6 +235,8 @@ func BrokerSection() string {
 // Pages is every generated file, from its repository-relative path to its contents.
 func Pages(root string) (map[string]string, error) {
 	out := map[string]string{}
+	full := map[string]string{} // the complete render, by the path of its page for people
+	add := func(page string, r Renders) { out[page], full[page] = r.People, r.Agents }
 	for _, s := range Schemas() {
 		if _, done := out[s.Page]; done {
 			continue
@@ -185,14 +245,15 @@ func Pages(root string) (map[string]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		page, err := ConfigPage(s, desc)
+		r, err := ConfigPage(s, desc)
 		if err != nil {
 			return nil, err
 		}
 		if s.File == "port49d.yaml" {
-			page += BrokerSection()
+			r.People += BrokerSection()
+			r.Agents += BrokerSection()
 		}
-		out[s.Page] = page
+		add(s.Page, r)
 	}
 	spec, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(specPath)))
 	if err != nil {
@@ -202,16 +263,18 @@ func Pages(root string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if out[reasonPage], err = ReasonPage(spec, desc); err != nil {
-		return nil, err
-	}
-	desc, err = LoadDecisionLogDescriptions(root)
+	r, err := ReasonPage(spec, desc)
 	if err != nil {
 		return nil, err
 	}
-	if out[decisionLogPage], err = DecisionLogPage(spec, desc); err != nil {
+	add(reasonPage, r)
+	if desc, err = LoadDecisionLogDescriptions(root); err != nil {
 		return nil, err
 	}
+	if r, err = DecisionLogPage(spec, desc); err != nil {
+		return nil, err
+	}
+	add(decisionLogPage, r)
 	ms, err := Metrics()
 	if err != nil {
 		return nil, err
@@ -224,14 +287,25 @@ func Pages(root string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out[metricsPage] = MetricsPage(ms, as)
+	if desc, err = loadText(root, metricsDesc); err != nil {
+		return nil, err
+	}
+	if r, err = MetricsPage(ms, as, desc); err != nil {
+		return nil, err
+	}
+	add(metricsPage, r)
 	readme, err := os.ReadFile(filepath.Join(root, "deploy/alerts/README.md"))
 	if err != nil {
 		return nil, err
 	}
-	if out[alertsPage], err = AlertsPage(as, readme); err != nil {
+	if desc, err = loadText(root, alertsDesc); err != nil {
 		return nil, err
 	}
+	if r, err = AlertsPage(as, readme, desc); err != nil {
+		return nil, err
+	}
+	add(alertsPage, r)
+	out[alertFamilies] = AlertFamilies(as, desc)
 
 	reg, err := LabRegister(spec)
 	if err != nil {
@@ -256,13 +330,25 @@ func Pages(root string) (map[string]string, error) {
 		return nil, err
 	}
 	for _, bn := range binaries() {
-		out[commandsPage(bn.Name)] = CommandsPage(bn, cs)
+		add(commandsPage(bn.Name), CommandsPage(bn, cs))
 	}
-	if out[helmChartPage], err = helmChart(root); err != nil {
+	if r, err = helmChart(root); err != nil {
 		return nil, err
 	}
+	add(helmChartPage, r)
 	if out[LinksPath], err = LinksJSON(cs); err != nil {
 		return nil, err
+	}
+	// The hand-written pages of the reference that have a complete one too.
+	hasFull := func(page string) bool {
+		if _, ok := full[page]; ok {
+			return true
+		}
+		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(agentsPage(page))))
+		return strings.HasPrefix(page, peopleDir) && err == nil
+	}
+	for page, text := range full {
+		out[agentsPage(page)] = relocate(text, page, hasFull)
 	}
 	mk, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
 	if err != nil {
@@ -271,9 +357,9 @@ func Pages(root string) (map[string]string, error) {
 	if out[llmsPage], err = LLMsTxt(mk, filepath.Join(root, "docs", "site"), out); err != nil {
 		return nil, err
 	}
-	// A paragraph over sixty words is cut after a sentence on every page of the reference but the lab register.
+	// A paragraph over sixty words is cut after a sentence on every page of the reference.
 	for path, text := range out {
-		if strings.HasPrefix(path, "docs/site/reference/") && path != LabRegisterPage {
+		if strings.HasPrefix(path, peopleDir) || strings.HasPrefix(path, agentsDir) {
 			out[path] = proseBlocks(text)
 		}
 	}

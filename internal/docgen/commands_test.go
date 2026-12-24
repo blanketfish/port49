@@ -166,7 +166,7 @@ func TestEveryCommandSaysWhereItRuns(t *testing.T) {
 	}
 	var page string
 	for _, bn := range binaries() {
-		page += CommandsPage(bn, cs)
+		page += CommandsPage(bn, cs).People
 	}
 	original := map[string][]PlaceUse{}
 	for k, v := range commandPlaces {

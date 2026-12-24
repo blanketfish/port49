@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -151,15 +152,27 @@ func TestAWrappedYouSeeIsAnError(t *testing.T) {
 
 func quotedLines(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(logLinesPage)))
-	if err != nil {
-		t.Fatal(err)
+	var spans [][]string
+	for _, page := range []string{logLinesPage, "agents/" + logLinesPage} {
+		b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(page)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, bad := quotedLinesOf(string(b))
+		for _, l := range bad {
+			t.Errorf("a **You see:** on %s has no whole code span on its line: %.60s", page, l)
+		}
+		spans = append(spans, s)
 	}
-	spans, bad := quotedLinesOf(string(b))
-	for _, l := range bad {
-		t.Errorf("a **You see:** in the log-line section has no whole code span on its line: %.60s", l)
+	// The page for people and the complete one have the same entries, in an order of their own.
+	for i, page := range []string{"agents/" + logLinesPage, logLinesPage} {
+		for _, s := range spans[i] {
+			if !slices.Contains(spans[1-i], s) {
+				t.Errorf("%s has no entry for the line %q", page, s)
+			}
+		}
 	}
-	return spans
+	return spans[1]
 }
 
 // lineRegexp is a quoted line as a pattern: each <...> is one word or a format verb (%s, %d, %v, %q),

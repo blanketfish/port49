@@ -414,7 +414,7 @@ func TestEveryAdviceForAFullEtcdLinksTheMakeRoomBlock(t *testing.T) {
 	for _, p := range []struct{ file, want string }{
 		{"../../docs/site/fix/etcd.md", "(#etcd-make-room)"},
 		{"../../docs/site/fix/nobody-can-log-in.md", "etcd.md#etcd-make-room"},
-		{"../../docs/site/reference/alerts.md", "fix/etcd/#etcd-make-room"},
+		{"../../docs/site/reference/alerts.md", "fix/etcd.md#etcd-make-room"},
 		{"../../deploy/alerts/port49.rules.yaml", "fix/etcd/#etcd-make-room"},
 		{"writable.go", `etcdPage + "#etcd-make-room."`}, // what port49d says on stderr
 		{"store.go", `etcdPage)`},                        // what the broker's start says

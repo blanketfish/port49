@@ -31,7 +31,7 @@ func Seed(root string) error {
 		}
 		seen[s.Descriptions] = true
 		path := filepath.Join(root, filepath.FromSlash(s.Descriptions))
-		desc := map[string]string{}
+		desc := map[string]Text{}
 		if _, err := os.Stat(path); err == nil {
 			if desc, err = LoadDescriptions(root, s); err != nil {
 				return err
@@ -48,7 +48,7 @@ func Seed(root string) error {
 			}
 			text := draftPrefix + " " + docs[lastSegment(p)]
 			fmt.Fprintf(&add, "%s: %s\n", jsonString(p), jsonString(strings.TrimSpace(text)))
-			desc[p] = text
+			desc[p] = Text{Full: text}
 		}
 		if add.Len() == 0 {
 			continue

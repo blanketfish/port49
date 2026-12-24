@@ -7,344 +7,199 @@ description: "Every metric port49 exports, with its type, labels and meaning."
 
 # Metrics
 
-Every metric port49d, port49-broker and port49-inventory export on `/metrics`. The sections follow the second word of the name, such as `accounting` in `port49_accounting_spool_depth`. The last column links each shipped [alert](alerts.md) that uses the metric. No metric has a label that names a device.
+port49d, the broker and the inventory service answer with these on `/metrics`. [Turn on monitoring](../install/monitoring.md) says how to collect them. No metric names a device: look that up in the [decision log](decision-log.md).
 
-Some rows mention the broker that runs the store's upkeep. One broker at a time does this work: it removes expired records, applies policy changes and revocations to open sessions, and looks people up in the directory again on a schedule. If it stops, another broker takes over. `port49_store_keyspace_held` shows which one it is.
+Some rows mention the broker that runs the store's upkeep. One broker at a time does that work, and `port49_store_keyspace_held` is 1 on it. The value of each label is in the [complete entries](../agents/reference/metrics.md).
 
-## accounting
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_accounting_attributions_total` | counter | `attribution` | Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 never saw start, on a device where it did see other sessions of the same user start. | [port49_accounting_foreign](alerts.md#port49_accounting_foreign) |
-| `port49_accounting_spool_depth` | gauge |  | Accounting records saved to disk and waiting to be written to the decision log. |  |
-| `port49_accounting_spool_drops_total` | counter | `stage` | Accounting records that did not reach the decision log, by stage. offer_refused: the device was told so and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the decision log could not encode the record. A file beside the spool, ending in .unencodable, has a line for it, often only its length and SHA-256. | [port49_accounting_spool_drops](alerts.md#port49_accounting_spool_drops) |
-| `port49_accounting_spool_quarantines_total` | counter |  | Accounting spool files port49d could not read and renamed, so that you can look at them. The records are still in the file. |  |
-| `port49_accounting_spool_sync_seconds` | histogram |  | Seconds it took to flush one batch of accounting records to disk. The device's answer to every record in the batch waits for it. | [port49_accounting_spool_disk_slow](alerts.md#port49_accounting_spool_disk_slow) |
-
-## admin
+## Connections and requests
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_admin_touch_total` | counter | `outcome` | Admin calls that need a hardware key touch, by outcome (required, proved, refused, unavailable). Alert on a run of refused: someone who can sign in is trying an admin call without the key. | [port49_admin_touch_refused](alerts.md#port49_admin_touch_refused) |
+| <a id="port49_authentication_failures_total"></a>`port49_authentication_failures_total` | counter |  | Failed authentications from devices port49d accepts. |  |
+| <a id="port49_connection_events_total"></a>`port49_connection_events_total` | counter | `event` | Connection lifecycle events by kind. |  |
+| <a id="port49_connections"></a>`port49_connections` | gauge | `state` | Connections by state. | [port49_connections_near_cap](alerts.md#port49_connections_near_cap) |
+| <a id="port49_connections_max"></a>`port49_connections_max` | gauge |  | The most TACACS+ connections port49d keeps open at once, across both listeners (limits.max_connections). | [port49_connections_near_cap](alerts.md#port49_connections_near_cap) |
+| <a id="port49_connections_shed_total"></a>`port49_connections_shed_total` | counter | `reason` | TACACS+ connections port49d closed as they arrived because it already had limits.max_connections open. | [port49_global_cap_shedding](alerts.md#port49_global_cap_shedding) |
+| <a id="port49_request_seconds"></a>`port49_request_seconds` | histogram | `exchange` | Seconds port49d took to handle an exchange, by exchange type. |  |
+| <a id="port49_requests_total"></a>`port49_requests_total` | counter | `exchange`, `outcome` | TACACS+ exchanges handled, by exchange type and outcome. |  |
+| <a id="port49_unvalidated_packets_total"></a>`port49_unvalidated_packets_total` | counter | `diagnosis` | Packets that no accepted shared key could validate, by diagnosis. | [port49_unadmitted_source](alerts.md#port49_unadmitted_source) |
 
-## authentication
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_authentication_failures_total` | counter |  | Failed authentications from devices port49d accepts. |  |
-
-## blob
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_blob_cache_lookups_total` | counter | `outcome` | Lookups in port49d's in-memory copies of compiled policy, by outcome. A miss costs one read of the store. |  |
-
-## broker
+## Decisions and sessions
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_broker_connection_events_total` | counter | `event` | Connections the broker refused or closed, by event. |  |
-| `port49_broker_connections` | gauge | `state` | Connections open to the broker now, by state: pending (the broker does not yet know who it is) or held (it does). |  |
-| `port49_broker_idempotency_refusals_total` | counter | `outcome` | Token requests refused because of their Idempotency-Key header, by outcome: conflict (the key was used for another request), in_progress (the first request is still running) or store_error. |  |
-| `port49_broker_item_errors_total` | counter | `error` | Token requests for one device that the broker could not decide, by API error code. |  |
-| `port49_broker_logouts_queue_full_total` | counter |  | Logouts from another region that arrived while this broker's queue for them was full. None is lost: the broker then goes through all the logouts on record. |  |
-| `port49_broker_mint_gate_closed` | gauge |  | 1 while this broker issues no tokens. That is normal for a moment after a start or a policy change, until the store's upkeep has caught up with this broker's policy, and while old tokens are cleared after a store restore.<br><br>Longer than a minute means the store does not answer or refuses the broker's write, or no broker is doing the upkeep with this policy. | [port49_broker_mint_gate_closed](alerts.md#port49_broker_mint_gate_closed) |
-| `port49_broker_tls_handshake_failures_total` | counter | `reason` | TLS handshakes the broker's listener did not complete, by reason. |  |
+| <a id="port49_admin_touch_total"></a>`port49_admin_touch_total` | counter | `outcome` | Admin calls that need a hardware key touch, by outcome (required, proved, refused, unavailable). | [port49_admin_touch_refused](alerts.md#port49_admin_touch_refused) |
+| <a id="port49_blob_cache_lookups_total"></a>`port49_blob_cache_lookups_total` | counter | `outcome` | Lookups in port49d's in-memory copies of compiled policy, by outcome. |  |
+| <a id="port49_ceiling_warnings_total"></a>`port49_ceiling_warnings_total` | counter |  | Permitted replies that carried the warning that the session is about to end (session.ceiling_warning). |  |
+| <a id="port49_context_cache_entries"></a>`port49_context_cache_entries` | gauge |  | Login contexts port49d holds a copy of in memory. |  |
+| <a id="port49_context_cache_lookups_total"></a>`port49_context_cache_lookups_total` | counter | `outcome` | Reads of port49d's own copies of sessions, by outcome: hit, miss or stale (used because the store failed). | [port49_context_cache_stale](alerts.md#port49_context_cache_stale) |
+| <a id="port49_context_refreshes_total"></a>`port49_context_refreshes_total` | counter | `outcome` | Open sessions (login contexts) port49 checked against a changed policy, by outcome. | [port49_context_refreshes_failed](alerts.md#port49_context_refreshes_failed) |
+| <a id="port49_contexts_reindex_failures_total"></a>`port49_contexts_reindex_failures_total` | counter |  | Open sessions with a missing index entry that port49 could neither repair nor end. | [port49_contexts_reindex_failures](alerts.md#port49_contexts_reindex_failures) |
+| <a id="port49_contexts_reindexed_total"></a>`port49_contexts_reindexed_total` | counter |  | Open sessions whose entry in the store's index was missing. Any increase means something else changed records in the store. | [port49_contexts_reindexed](alerts.md#port49_contexts_reindexed) |
+| <a id="port49_decisions_total"></a>`port49_decisions_total` | counter | `event`, `verdict`, `reason` | Decision log records, by event, verdict and reason. |  |
+| <a id="port49_per_login_mfa_total"></a>`port49_per_login_mfa_total` | counter | `method`, `outcome` | Second-factor checks for devices that ask for one at every login (per_login_mfa), by method (hardware_key_touch, idp_mfa, none) and outcome (required, proved, refused, reused, unavailable). | [port49_per_login_mfa_refused](alerts.md#port49_per_login_mfa_refused) |
+| <a id="port49_policy_bundle_matches_runner"></a>`port49_policy_bundle_matches_runner` | gauge |  | 1 while this process has the same policy as the broker that runs the store's upkeep. | [port49_policy_bundle_mismatch](alerts.md#port49_policy_bundle_mismatch) |
+| <a id="port49_policy_fail_closed_compositions"></a>`port49_policy_fail_closed_compositions` | gauge |  | Combinations of roles that port49 can't send in full to a device (Junos). `port49 policy test` names them. | [port49_policy_fail_closed_compositions](alerts.md#port49_policy_fail_closed_compositions) |
+| <a id="port49_policy_file_refused"></a>`port49_policy_file_refused` | gauge |  | 1 while port49 is using an older policy, because it refused the policy file on disk or the file keeps changing. | [port49_policy_file_refused](alerts.md#port49_policy_file_refused) |
+| <a id="port49_policy_refresh_pending"></a>`port49_policy_refresh_pending` | gauge |  | 1 from a policy change or a grant's expiry until every open session has it. | [port49_policy_refresh_pending](alerts.md#port49_policy_refresh_pending) |
+| <a id="port49_policy_reloads_total"></a>`port49_policy_reloads_total` | counter | `outcome` | Times port49 tried to load a changed policy file, by outcome: applied, unchanged or refused. |  |
+| <a id="port49_revocations_file_failed"></a>`port49_revocations_file_failed` | gauge |  | 1 while the broker can't write broker.revocations_file. A restart now would forget a revocation. |  |
+| <a id="port49_revocations_in_force"></a>`port49_revocations_in_force` | gauge | `by` | Revocations in force now, by what was revoked. |  |
+| <a id="port49_revocations_total"></a>`port49_revocations_total` | counter | `by`, `outcome` | Revocations, by what was revoked and outcome: principal (a person or workload), cert (a certificate), self (someone's own sessions) or key (one username on one device). |  |
+| <a id="port49_session_refreshes_total"></a>`port49_session_refreshes_total` | counter | `outcome` | Session refreshes (port49 refresh), by outcome. |  |
 
-## ceiling
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_ceiling_warnings_total` | counter |  | Permitted replies that carried the warning that the session is about to end (session.ceiling_warning). |  |
-
-## cert
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_cert_status_checks_total` | counter | `component`, `source`, `result` | Checks of whether a certificate is revoked, by component, the source that answered (crl, ocsp or none) and result. |  |
-| `port49_cert_status_unavailable_total` | counter | `component` | Checks that could not tell whether a certificate is revoked, by component. | [port49_tls_cert_status_unavailable](alerts.md#port49_tls_cert_status_unavailable) |
-
-## certificates
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_certificates_issued_total` | counter | `outcome` | Sign-ins exchanged for a port49-issued certificate, by outcome: issued, refused, unavailable. |  |
-
-## connection
+## Tokens and the broker
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_connection_changes_unconfirmed` | gauge |  | Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
-| `port49_connection_events_total` | counter | `event` | Connection lifecycle events by kind. |  |
+| <a id="port49_broker_connection_events_total"></a>`port49_broker_connection_events_total` | counter | `event` | Connections the broker refused or closed, by event. |  |
+| <a id="port49_broker_connections"></a>`port49_broker_connections` | gauge | `state` | Connections open to the broker now, by state: pending (the broker does not yet know who it is) or held (it does). |  |
+| <a id="port49_broker_idempotency_refusals_total"></a>`port49_broker_idempotency_refusals_total` | counter | `outcome` | Token requests refused because of their Idempotency-Key header, by outcome: conflict (the key was used for another request), in_progress (the first request is still running) or store_error. |  |
+| <a id="port49_broker_item_errors_total"></a>`port49_broker_item_errors_total` | counter | `error` | Token requests for one device that the broker could not decide, by API error code. |  |
+| <a id="port49_broker_logouts_queue_full_total"></a>`port49_broker_logouts_queue_full_total` | counter |  | Logouts from another region that arrived while this broker's queue was full. None is lost. |  |
+| <a id="port49_broker_mint_gate_closed"></a>`port49_broker_mint_gate_closed` | gauge |  | 1 while this broker issues no tokens. Normal for a moment after a start or a policy change. | [port49_broker_mint_gate_closed](alerts.md#port49_broker_mint_gate_closed) |
+| <a id="port49_broker_tls_handshake_failures_total"></a>`port49_broker_tls_handshake_failures_total` | counter | `reason` | TLS handshakes the broker's listener did not complete, by reason. |  |
+| <a id="port49_certificates_issued_total"></a>`port49_certificates_issued_total` | counter | `outcome` | Sign-ins exchanged for a port49-issued certificate, by outcome: issued, refused, unavailable. |  |
+| <a id="port49_token_minted_ahead_total"></a>`port49_token_minted_ahead_total` | counter |  | Tokens issued more than a second in the future by this host's clock: that broker's clock is ahead. | [port49_token_clock_skew](alerts.md#port49_token_clock_skew) |
+| <a id="port49_tokens_superseded_total"></a>`port49_tokens_superseded_total` | counter |  | Unused tokens deleted because a changed policy no longer allows them. |  |
+| <a id="port49_workload_certificates_renewal_late_total"></a>`port49_workload_certificates_renewal_late_total` | counter |  | Workload certificates used with less than a quarter of their life left. Alert on any increase. | [port49_workload_certificates_renewal_late](alerts.md#port49_workload_certificates_renewal_late) |
 
-## connections
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_connections` | gauge | `state` | Connections by state. | [port49_connections_near_cap](alerts.md#port49_connections_near_cap) |
-| `port49_connections_max` | gauge |  | The most TACACS+ connections port49d keeps open at once, across both listeners (limits.max_connections). | [port49_connections_near_cap](alerts.md#port49_connections_near_cap) |
-| `port49_connections_shed_total` | counter | `reason` | TACACS+ connections port49d closed as they arrived because it already had limits.max_connections open. The reason is global_cap. | [port49_global_cap_shedding](alerts.md#port49_global_cap_shedding) |
-
-## context
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_context_cache_entries` | gauge |  | Login contexts port49d holds a copy of in memory. |  |
-| `port49_context_cache_lookups_total` | counter | `outcome` | Reads of port49d's in-memory copies of login contexts, by outcome: hit, miss or stale. stale is a copy used past its time limit because the store failed. | [port49_context_cache_stale](alerts.md#port49_context_cache_stale) |
-| `port49_context_refreshes_total` | counter | `outcome` | Open sessions (login contexts) port49 checked against a changed policy, by outcome. | [port49_context_refreshes_failed](alerts.md#port49_context_refreshes_failed) |
-
-## contexts
+## Devices and inventory
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_contexts_reindex_failures_total` | counter |  | Open sessions with a missing index entry that port49 could neither repair nor end. It tries again on the next pass, and the process log names the device and username. | [port49_contexts_reindex_failures](alerts.md#port49_contexts_reindex_failures) |
-| `port49_contexts_reindexed_total` | counter |  | Open sessions whose entry in the store's index was missing. port49 adds the entry again, or ends the session if it cannot read it. Any increase means something deleted or changed records in the store. | [port49_contexts_reindexed](alerts.md#port49_contexts_reindexed) |
+| <a id="port49_connection_changes_unconfirmed"></a>`port49_connection_changes_unconfirmed` | gauge |  | Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
+| <a id="port49_devices_admission_refused"></a>`port49_devices_admission_refused` | gauge |  | Devices in the inventory that port49d does not serve, for example because no key group matches them, two match equally, or port49d has no key for their key_ref. |  |
+| <a id="port49_devices_by_transport"></a>`port49_devices_by_transport` | gauge | `transport` | Devices port49d serves, by transport (tcp or tls). |  |
+| <a id="port49_devices_generic_platform"></a>`port49_devices_generic_platform` | gauge |  | Devices served with port49's generic platform settings, because port49 does not know their platform. | [port49_devices_generic_platform](alerts.md#port49_devices_generic_platform) |
+| <a id="port49_devices_quarantined"></a>`port49_devices_quarantined` | gauge |  | Devices the policy quarantines now. port49d does not answer them. |  |
+| <a id="port49_inventory_api_refused_total"></a>`port49_inventory_api_refused_total` | counter | `reason` | API requests refused, by reason (untrusted, forbidden, bad_path). |  |
+| <a id="port49_inventory_bundle_refused"></a>`port49_inventory_bundle_refused` | gauge |  | 1 while port49d is refusing an inventory it was given: it could not be verified, or its contents were refused. port49d keeps using the one it has. | [port49_inventory_bundle_refused](alerts.md#port49_inventory_bundle_refused) |
+| <a id="port49_inventory_bundle_sequence"></a>`port49_inventory_bundle_sequence` | gauge |  | The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file. |  |
+| <a id="port49_inventory_changes_total"></a>`port49_inventory_changes_total` | counter | `kind` | Inventory changes that can affect who gets access to a device, by kind. | [port49_inventory_transport_changed](alerts.md#port49_inventory_transport_changed), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes), [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved) |
+| <a id="port49_inventory_devices"></a>`port49_inventory_devices` | gauge |  | Devices in the published inventory. |  |
+| <a id="port49_inventory_devices_held"></a>`port49_inventory_devices_held` | gauge |  | Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. | [port49_inventory_changes_held](alerts.md#port49_inventory_changes_held) |
+| <a id="port49_inventory_devices_hidden"></a>`port49_inventory_devices_hidden` | gauge |  | New devices the last sync left out, because the source's token can't see a field of theirs or port49 couldn't check whether it can. | [port49_inventory_devices_hidden](alerts.md#port49_inventory_devices_hidden) |
+| <a id="port49_inventory_devices_left_out"></a>`port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, for example because they have no platform. |  |
+| <a id="port49_inventory_devices_without_address"></a>`port49_inventory_devices_without_address` | gauge |  | Devices in the last sync that have no address, so port49 can't serve them. |  |
+| <a id="port49_inventory_fetches_total"></a>`port49_inventory_fetches_total` | counter | `outcome` | Times port49d asked the inventory service for the inventory, by outcome: unchanged, received, refused (the service still offers one port49d refused), invalid (it could not be verified) or failed (no answer). |  |
+| <a id="port49_inventory_file_refused"></a>`port49_inventory_file_refused` | gauge |  | 1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing. | [port49_inventory_file_refused](alerts.md#port49_inventory_file_refused) |
+| <a id="port49_inventory_generic_platform_devices"></a>`port49_inventory_generic_platform_devices` | gauge |  | Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings. |  |
+| <a id="port49_inventory_held_addresses_claimed"></a>`port49_inventory_held_addresses_claimed` | gauge |  | Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device. | [port49_inventory_held_address_claimed](alerts.md#port49_inventory_held_address_claimed) |
+| <a id="port49_inventory_last_good_sync_timestamp_seconds"></a>`port49_inventory_last_good_sync_timestamp_seconds` | gauge |  | The Unix time of the last sync that worked, whether or not it found a change. |  |
+| <a id="port49_inventory_mirror_behind"></a>`port49_inventory_mirror_behind` | gauge |  | 1 while the copy in the mirror directory differs from the published inventory. | [port49_inventory_mirror_behind](alerts.md#port49_inventory_mirror_behind) |
+| <a id="port49_inventory_mirror_unreadable"></a>`port49_inventory_mirror_unreadable` | gauge |  | 1 when port49d could not read the inventory copy in inventory.service.mirror_dir at its start. |  |
+| <a id="port49_inventory_mirror_write_failures_total"></a>`port49_inventory_mirror_write_failures_total` | counter |  | Failed writes of the inventory copy in the mirror directory. |  |
+| <a id="port49_inventory_persist_failed"></a>`port49_inventory_persist_failed` | gauge |  | 1 while port49d can't save the inventory to disk. A restart while the service is down would then start from an older copy, or none. | [port49_inventory_persist_failed](alerts.md#port49_inventory_persist_failed) |
+| <a id="port49_inventory_policy_mismatch"></a>`port49_inventory_policy_mismatch` | gauge |  | 1 while the inventory service built the current inventory with a different policy than port49d's. | [port49_inventory_policy_mismatch](alerts.md#port49_inventory_policy_mismatch) |
+| <a id="port49_inventory_published_sequence"></a>`port49_inventory_published_sequence` | gauge |  | The sequence number of the published inventory. |  |
+| <a id="port49_inventory_published_timestamp_seconds"></a>`port49_inventory_published_timestamp_seconds` | gauge |  | The Unix time the current inventory was published. |  |
+| <a id="port49_inventory_reloads_total"></a>`port49_inventory_reloads_total` | counter | `outcome` | Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused. |  |
+| <a id="port49_inventory_served_devices_lost_total"></a>`port49_inventory_served_devices_lost_total` | counter |  | Devices that port49 served until a sync found them without an address or had to leave them out. | [port49_inventory_served_device_lost](alerts.md#port49_inventory_served_device_lost) |
+| <a id="port49_inventory_server_cert_expiry_timestamp_seconds"></a>`port49_inventory_server_cert_expiry_timestamp_seconds` | gauge | `listener` | The Unix time when the inventory service's own certificate expires, by listener (api, webhook). | [port49_inventory_server_cert_expiring](alerts.md#port49_inventory_server_cert_expiring) |
+| <a id="port49_inventory_snapshot_age_seconds"></a>`port49_inventory_snapshot_age_seconds` | gauge |  | Seconds since port49d last confirmed its inventory. NaN while it has none. | [port49_inventory_snapshot_stale](alerts.md#port49_inventory_snapshot_stale) |
+| <a id="port49_inventory_source_errors_total"></a>`port49_inventory_source_errors_total` | counter | `source` | Failed fetches from an inventory source, by source. |  |
+| <a id="port49_inventory_source_hung"></a>`port49_inventory_source_hung` | gauge | `source` | 1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout. |  |
+| <a id="port49_inventory_sync_failing"></a>`port49_inventory_sync_failing` | gauge |  | 1 while any source's last read failed, or the policy file or the state directory did not work at the last sync. | [port49_inventory_sync_failing](alerts.md#port49_inventory_sync_failing) |
+| <a id="port49_inventory_sync_refused"></a>`port49_inventory_sync_refused` | gauge |  | 1 while the last sync that could read its sources was refused, so the service still publishes an older inventory. | [port49_inventory_sync_refused](alerts.md#port49_inventory_sync_refused) |
+| <a id="port49_inventory_syncs_total"></a>`port49_inventory_syncs_total` | counter | `trigger`, `outcome` | Syncs, by trigger and outcome. |  |
+| <a id="port49_inventory_webhooks_total"></a>`port49_inventory_webhooks_total` | counter | `source`, `outcome` | Webhook deliveries, by source and outcome. |  |
+| <a id="port49_start_took_refused_file"></a>`port49_start_took_refused_file` | gauge |  | 1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file. | [port49_start_took_refused_file](alerts.md#port49_start_took_refused_file) |
+| <a id="port49_start_took_unchecked_inventory"></a>`port49_start_took_unchecked_inventory` | gauge |  | 1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start. | [port49_start_took_unchecked_inventory](alerts.md#port49_start_took_unchecked_inventory) |
 
-## crl
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_crl_loads_total` | counter | `component`, `crl`, `outcome` | Loads of a certificate revocation list (CRL), by component, list and outcome: loaded, unchanged, failed (could not be fetched) or refused. |  |
-| `port49_crl_next_update_timestamp_seconds` | gauge | `component`, `crl` | The next-update time, in Unix seconds, of the certificate revocation list (CRL) in use. Past it, the list is out of date. | [port49_crl_next_update_passed](alerts.md#port49_crl_next_update_passed) |
-
-## crypt
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_crypt_open_failures_total` | counter | `record` | Stored records that would not decrypt, by record kind. | [port49_crypt_context_open_failures](alerts.md#port49_crypt_context_open_failures), [port49_crypt_token_open_failures](alerts.md#port49_crypt_token_open_failures) |
-| `port49_crypt_store_key_unknown` | gauge |  | 1 while the store's current encryption key is one this process does not hold, so it refuses sessions saved under that key. Also 1 when it could not read which key that is, and, until a restart, on a broker that replaced the store's key record with its own keys.<br><br>If the store does not answer, the value stays as it was. | [port49_crypt_store_key_unknown](alerts.md#port49_crypt_store_key_unknown) |
-
-## decision
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_decision_log_unknown_usernames_shown` | gauge |  | 1 while port49d writes usernames it does not know to the decision log, because decision_log.show_unknown_usernames_until is set. A password typed as a username is then readable there. |  |
-| `port49_decision_log_write_failures_total` | counter |  | Failed writes to the decision log. An accounting record is written again until it succeeds, and each failed try counts. | [port49_decision_log_write_failures](alerts.md#port49_decision_log_write_failures) |
-
-## decisions
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_decisions_total` | counter | `event`, `verdict`, `reason` | Decision log records, by event, verdict and reason. The values are the ones the log uses. |  |
-
-## devices
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_devices_admission_refused` | gauge |  | Devices in the inventory that port49d does not serve, for example because no key group matches them, two match equally, or port49d has no key for their key_ref. |  |
-| `port49_devices_by_transport` | gauge | `transport` | Devices port49d serves, by transport (tcp or tls). |  |
-| `port49_devices_generic_platform` | gauge |  | Devices served with port49's generic platform settings, because port49 does not know their platform. | [port49_devices_generic_platform](alerts.md#port49_devices_generic_platform) |
-| `port49_devices_quarantined` | gauge |  | Devices the policy quarantines now. port49d does not answer them. |  |
-
-## directory
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_directory_bind_holdoff_seconds` | gauge |  | Seconds until the broker tries to log in to a directory server again, after one refused its login (bind). It waits so that it does not lock its own account. 0 when it is not waiting. |  |
-| `port49_directory_enrollment_store_ok` | gauge |  | 1 while the store that holds second-factor enrollments is in use. 0 when it is lost or not yet set up, and password sign-in is refused. Absent without a directory_password verifier, and until the store first answers this broker. Alert on 0 and on absent(). | [port49_directory_enrollment_store_lost](alerts.md#port49_directory_enrollment_store_lost) |
-| `port49_directory_group_names_ambiguous` | gauge |  | Group names that match no one because two groups under groups_base_dn share them, seen in the last hour. | [port49_directory_group_names_ambiguous](alerts.md#port49_directory_group_names_ambiguous) |
-| `port49_directory_lookups_total` | counter | `outcome` | Lookups of a person or workload in the directory, by outcome: fresh (a server answered), grace (saved membership was used, within broker.directory.grace), unavailable, unmapped, ambiguous or collision. | [port49_directory_lookups_ambiguous](alerts.md#port49_directory_lookups_ambiguous) |
-| `port49_directory_password_configured` | gauge |  | 1 when this broker offers password sign-in (a directory_password verifier). Alert on port49_directory_enrollment_store_ok being 0 or absent where this is 1. | [port49_directory_enrollment_store_lost](alerts.md#port49_directory_enrollment_store_lost) |
-| `port49_directory_pins_reseal_last_complete_timestamp_seconds` | gauge |  | The Unix time the last complete pass that re-encrypts the directory pins ended. Absent before the first one. |  |
-| `port49_directory_pins_sealed_previous` | gauge |  | Pins (records that tie a principal to its directory entry) still encrypted with encryption.previous after the last complete re-encryption pass. Remove encryption.previous only when this is 0. Read it on the broker that runs the store's upkeep, from a pass that ended after the last restart of step 2 of the rotation.<br><br>Absent until a pass completes, and where the store holds no pins. |  |
-| `port49_directory_pins_unopenable` | gauge |  | Pins (records that tie a principal to its directory entry) that neither encryption key could open in the last complete re-encryption pass. Those people and workloads can't sign in, get a token or refresh. Alert above 0 where port49_store_keyspace_held is 1. | [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) |
-| `port49_directory_prewarm_last_success_timestamp_seconds` | gauge |  | The Unix time the last pre-warm pass finished; 0 before one has. |  |
-| `port49_directory_prewarm_principals` | gauge |  | People and workloads that the last pre-warm pass (broker.directory.prewarm) looked up and saved. |  |
-| `port49_directory_queries_total` | counter | `server`, `outcome` | Directory queries by server (host:port) and outcome: ok, fault (the server failed), error (the server answered the query with an error) or refused (the server refused the connection or the broker's login). |  |
-| `port49_directory_refresh_last_complete_timestamp_seconds` | gauge |  | The Unix time of the last scheduled refresh (broker.refresh_interval) that checked everyone against the directory. 0 before the first one, absent where no scheduled refresh runs. | [port49_directory_refresh_stale](alerts.md#port49_directory_refresh_stale), [port49_directory_refresh_half_ceiling](alerts.md#port49_directory_refresh_half_ceiling) |
-| `port49_directory_selected` | gauge | `server` | 1 for the directory server the broker sends queries to now. |  |
-| `port49_directory_server_up` | gauge | `server` | 1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds. | [port49_directory_server_down](alerts.md#port49_directory_server_down) |
-| `port49_directory_site_crossings_total` | counter |  | Times the broker switched to a directory server at another site. Group membership read there may be out of date until the directory replicates. |  |
-| `port49_directory_walks_truncated_total` | counter |  | Nested-group lookups that stopped at a limit (max_depth, or 2000 groups) before checking every group. The groups not checked give no access. |  |
-
-## inventory
+## Device keys and encryption
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_inventory_api_refused_total` | counter | `reason` | API requests refused, by reason (untrusted, forbidden, bad_path). |  |
-| `port49_inventory_bundle_refused` | gauge |  | 1 while port49d is refusing an inventory it was given: it could not be verified, or its contents were refused. port49d keeps using the one it has. | [port49_inventory_bundle_refused](alerts.md#port49_inventory_bundle_refused) |
-| `port49_inventory_bundle_sequence` | gauge |  | The sequence number of the inventory port49d is using from the inventory service. 0 with inventory_file. |  |
-| `port49_inventory_changes_total` | counter | `kind` | Inventory changes that can affect who gets access to a device, by kind. Each one is also an inventory_change record in the decision log. The scopes of a new or a removed device are records only. | [port49_inventory_transport_changed](alerts.md#port49_inventory_transport_changed), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes), [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved) |
-| `port49_inventory_devices` | gauge |  | Devices in the published inventory. |  |
-| `port49_inventory_devices_held` | gauge |  | Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. They keep working as before. | [port49_inventory_changes_held](alerts.md#port49_inventory_changes_held) |
-| `port49_inventory_devices_hidden` | gauge |  | New devices the last sync left out, because the source's token can't see a field of theirs or port49 couldn't check whether it can. | [port49_inventory_devices_hidden](alerts.md#port49_inventory_devices_hidden) |
-| `port49_inventory_devices_left_out` | gauge |  | Devices the last sync left out, because they have no platform, or because a name or another text of theirs holds characters that are not safe to print or pass on, or because they have the old address of a device whose change is held. |  |
-| `port49_inventory_devices_without_address` | gauge |  | Devices in the last sync that have no address, so port49 can't serve them. |  |
-| `port49_inventory_fetches_total` | counter | `outcome` | Times port49d asked the inventory service for the inventory, by outcome: unchanged, received, refused (the service still offers one port49d refused), invalid (it could not be verified) or failed (no answer). |  |
-| `port49_inventory_file_refused` | gauge |  | 1 while port49d is using an older inventory, because it refused the inventory file on disk or the file keeps changing. | [port49_inventory_file_refused](alerts.md#port49_inventory_file_refused) |
-| `port49_inventory_generic_platform_devices` | gauge |  | Devices in the last good sync whose platform port49 does not know, so they get its generic platform settings. |  |
-| `port49_inventory_held_addresses_claimed` | gauge |  | Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device. | [port49_inventory_held_address_claimed](alerts.md#port49_inventory_held_address_claimed) |
-| `port49_inventory_last_good_sync_timestamp_seconds` | gauge |  | The Unix time of the last sync that worked, whether or not it found a change. |  |
-| `port49_inventory_mirror_behind` | gauge |  | 1 while the copy in the mirror directory differs from the published inventory. | [port49_inventory_mirror_behind](alerts.md#port49_inventory_mirror_behind) |
-| `port49_inventory_mirror_unreadable` | gauge |  | 1 when port49d could not read the inventory copy in inventory.service.mirror_dir at its start. It stays 1 until the next start. |  |
-| `port49_inventory_mirror_write_failures_total` | counter |  | Failed writes of the inventory copy in the mirror directory. |  |
-| `port49_inventory_persist_failed` | gauge |  | 1 while port49d can't save the inventory it is using to inventory.service.state_dir. A restart while the inventory service is down would start from an older copy, or none. | [port49_inventory_persist_failed](alerts.md#port49_inventory_persist_failed) |
-| `port49_inventory_policy_mismatch` | gauge |  | 1 while the inventory service built the current inventory with a different policy than port49d's. Normal for a short time while you roll out a policy. | [port49_inventory_policy_mismatch](alerts.md#port49_inventory_policy_mismatch) |
-| `port49_inventory_published_sequence` | gauge |  | The sequence number of the published inventory. |  |
-| `port49_inventory_published_timestamp_seconds` | gauge |  | The Unix time the current inventory was published. |  |
-| `port49_inventory_reloads_total` | counter | `outcome` | Times port49d tried to load a changed inventory file, by outcome: applied, unchanged or refused. |  |
-| `port49_inventory_served_devices_lost_total` | counter |  | Devices that port49 served until a sync found them without an address or had to leave them out. A new device never counts. | [port49_inventory_served_device_lost](alerts.md#port49_inventory_served_device_lost) |
-| `port49_inventory_server_cert_expiry_timestamp_seconds` | gauge | `listener` | The Unix time when the inventory service's own certificate expires, by listener (api, webhook). | [port49_inventory_server_cert_expiring](alerts.md#port49_inventory_server_cert_expiring) |
-| `port49_inventory_snapshot_age_seconds` | gauge |  | Seconds since port49d last loaded its inventory or confirmed it is current. NaN while it has none, so alert on port49_inventory_snapshot_age_seconds > N or port49_inventory_snapshot_age_seconds != port49_inventory_snapshot_age_seconds. | [port49_inventory_snapshot_stale](alerts.md#port49_inventory_snapshot_stale) |
-| `port49_inventory_source_errors_total` | counter | `source` | Failed fetches from an inventory source, by source. |  |
-| `port49_inventory_source_hung` | gauge | `source` | 1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout. |  |
-| `port49_inventory_sync_failing` | gauge |  | 1 while any source's last read failed, or the policy file or the state directory did not work at the last sync. | [port49_inventory_sync_failing](alerts.md#port49_inventory_sync_failing) |
-| `port49_inventory_sync_refused` | gauge |  | 1 while the last sync that could read its sources was refused, so the service still publishes an older inventory. | [port49_inventory_sync_refused](alerts.md#port49_inventory_sync_refused) |
-| `port49_inventory_syncs_total` | counter | `trigger`, `outcome` | Syncs, by trigger and outcome. |  |
-| `port49_inventory_webhooks_total` | counter | `source`, `outcome` | Webhook deliveries, by source and outcome. |  |
+| <a id="port49_crypt_open_failures_total"></a>`port49_crypt_open_failures_total` | counter | `record` | Stored records that would not decrypt, by record kind. | [port49_crypt_context_open_failures](alerts.md#port49_crypt_context_open_failures), [port49_crypt_token_open_failures](alerts.md#port49_crypt_token_open_failures) |
+| <a id="port49_crypt_store_key_unknown"></a>`port49_crypt_store_key_unknown` | gauge |  | 1 while this process doesn't hold the store's encryption key, so it refuses the sessions saved under it. | [port49_crypt_store_key_unknown](alerts.md#port49_crypt_store_key_unknown) |
+| <a id="port49_issuing_ca_configured"></a>`port49_issuing_ca_configured` | gauge |  | 1 when this broker is configured to issue certificates. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
+| <a id="port49_issuing_ca_not_after_timestamp_seconds"></a>`port49_issuing_ca_not_after_timestamp_seconds` | gauge |  | The Unix time the CA for sign-in certificates expires. 0 when none is loaded. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
+| <a id="port49_key_retirement_seconds"></a>`port49_key_retirement_seconds` | gauge | `key_ref`, `version` | Seconds until a key version's retire_after passes; negative once it has. | [port49_key_retirement_within_7d](alerts.md#port49_key_retirement_within_7d), [port49_key_retirement_within_1d](alerts.md#port49_key_retirement_within_1d) |
+| <a id="port49_key_secret_files_changed"></a>`port49_key_secret_files_changed` | gauge |  | Shared keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded. | [port49_key_secret_files_changed](alerts.md#port49_key_secret_files_changed) |
+| <a id="port49_key_validations_total"></a>`port49_key_validations_total` | counter | `key_ref`, `version`, `outcome` | Results of checking a connection against a shared key, by key_ref, key version and outcome. |  |
+| <a id="port49_key_version_devices"></a>`port49_key_version_devices` | gauge | `key_ref`, `version` | Devices whose latest connection used this key version. A restart sets it back. | [port49_key_retirement_within_7d](alerts.md#port49_key_retirement_within_7d), [port49_key_retirement_within_1d](alerts.md#port49_key_retirement_within_1d) |
 
-## issuing
+## Stores
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_issuing_ca_configured` | gauge |  | 1 when this broker is configured to issue certificates. Alert on port49_issuing_ca_not_after_timestamp_seconds <= time() where this is 1. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
-| `port49_issuing_ca_not_after_timestamp_seconds` | gauge |  | The Unix time the CA that issues port49's certificates expires. 0 when none is loaded. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
+| <a id="port49_ledger_behind"></a>`port49_ledger_behind` | gauge |  | 1 while the broker doesn't receive session changes from the store. | [port49_ledger_behind](alerts.md#port49_ledger_behind) |
+| <a id="port49_ledger_pending"></a>`port49_ledger_pending` | gauge |  | Session changes not yet saved to the list that protects against old copies of a session. | [port49_ledger_pending](alerts.md#port49_ledger_pending) |
+| <a id="port49_redemption_restore_unjudged"></a>`port49_redemption_restore_unjudged` | gauge |  | 1 while port49d refuses every token, because it can't tell whether the store was restored from a backup. | [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) |
+| <a id="port49_redemption_restored_refused_total"></a>`port49_redemption_restored_refused_total` | counter |  | Tokens refused with token_spent because a restore brought them back. |  |
+| <a id="port49_store_call_seconds"></a>`port49_store_call_seconds` | histogram | `component`, `pool` | Seconds a call to the store took, by component and kind of request (pool). |  |
+| <a id="port49_store_calls_total"></a>`port49_store_calls_total` | counter | `component`, `pool`, `outcome` | Calls to the store, by component, kind of request (pool) and outcome. circuit_open and saturated are calls port49 did not send. | [port49_store_calls_refused](alerts.md#port49_store_calls_refused) |
+| <a id="port49_store_circuit_open"></a>`port49_store_circuit_open` | gauge | `component`, `pool` | 1 while port49 has paused this kind of request to the store because it kept failing. | [port49_store_circuit_open](alerts.md#port49_store_circuit_open) |
+| <a id="port49_store_client_cert_expiry_timestamp_seconds"></a>`port49_store_client_cert_expiry_timestamp_seconds` | gauge | `component` | When each component's etcd client certificate expires, in Unix seconds. | [port49_store_client_cert_expiring](alerts.md#port49_store_client_cert_expiring) |
+| <a id="port49_store_directory_confirmed_timestamp_seconds"></a>`port49_store_directory_confirmed_timestamp_seconds` | gauge |  | The Unix time this process last confirmed that its copy of the directory store is current. 0 before the first time. | [port49_store_directory_stale](alerts.md#port49_store_directory_stale) |
+| <a id="port49_store_directory_reachable"></a>`port49_store_directory_reachable` | gauge |  | 1 while the directory store answers this process. | [port49_store_directory_unreachable](alerts.md#port49_store_directory_unreachable) |
+| <a id="port49_store_fast_fail_total"></a>`port49_store_fast_fail_total` | counter | `reason` | Store calls that failed within 20 ms, by reason: no_leader, leader_changed, no_connection or other. |  |
+| <a id="port49_store_feed_legs_colocated"></a>`port49_store_feed_legs_colocated` | gauge | `feed` | 1 while both connections that watch the store for one feed are on the same etcd member. | [port49_store_feed_legs_colocated](alerts.md#port49_store_feed_legs_colocated) |
+| <a id="port49_store_feed_rescans_total"></a>`port49_store_feed_rescans_total` | counter | `feed` | Times port49 read all of a feed's records again because etcd had already discarded (compacted) the changes it missed, by feed. | [port49_store_feed_rescans](alerts.md#port49_store_feed_rescans) |
+| <a id="port49_store_feed_up"></a>`port49_store_feed_up` | gauge | `feed` | 1 while this process is receiving changes from the store, by what it watches (feed): contexts, marks (revocations), pins (directory entries) or logouts. | [port49_store_marks_feed_down](alerts.md#port49_store_marks_feed_down), [port49_store_feed_down](alerts.md#port49_store_feed_down) |
+| <a id="port49_store_fence_timeouts_total"></a>`port49_store_fence_timeouts_total` | counter |  | Session reads that failed because the latest changes had not arrived from the store in time. |  |
+| <a id="port49_store_grants_missing"></a>`port49_store_grants_missing` | gauge |  | Reads that etcd refuses port49d and that don't close its listeners. 0 is healthy. Above 0, a token used twice fails, and port49d won't start again. | [port49_store_grants_missing](alerts.md#port49_store_grants_missing) |
+| <a id="port49_store_health_checks_total"></a>`port49_store_health_checks_total` | counter | `outcome` | port49d's store health checks, by outcome (pass, fail). | [port49_store_health_check_failing](alerts.md#port49_store_health_check_failing) |
+| <a id="port49_store_health_failures"></a>`port49_store_health_failures` | gauge |  | Failed store checks in a row. At etcd.health.close_after port49d closes its listeners. | [port49_store_health_failures_close](alerts.md#port49_store_health_failures_close) |
+| <a id="port49_store_index_records_undecodable_total"></a>`port49_store_index_records_undecodable_total` | counter |  | Times port49 met a damaged index record in etcd and skipped it, used it without its contents, wrote over it or deleted it. |  |
+| <a id="port49_store_keyspace_held"></a>`port49_store_keyspace_held` | gauge |  | 1 on the broker that runs the store's upkeep, 0 on the other brokers. | [port49_store_keyspace_unheld](alerts.md#port49_store_keyspace_unheld), [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) |
+| <a id="port49_store_logouts_pending"></a>`port49_store_logouts_pending` | gauge |  | Logouts sent by the identity provider that this region accepted while the directory store did not answer, and has not yet passed on to it. | [port49_store_logouts_pending](alerts.md#port49_store_logouts_pending) |
+| <a id="port49_store_member_suspect_total"></a>`port49_store_member_suspect_total` | counter |  | Times port49 stopped using one etcd member for a while because a call to it timed out. |  |
+| <a id="port49_store_operations_total"></a>`port49_store_operations_total` | counter | `op`, `outcome` | Store operations, by operation and outcome. |  |
+| <a id="port49_store_restore_detected_timestamp_seconds"></a>`port49_store_restore_detected_timestamp_seconds` | gauge |  | The Unix time port49d last found that its session store was restored from a backup. 0 if never. | [port49_store_restore_detected](alerts.md#port49_store_restore_detected) |
+| <a id="port49_store_writable"></a>`port49_store_writable` | gauge |  | 1 while the session store takes port49d's writes. At 0 port49d closes its listeners, so devices use their local login. | [port49_store_refuses_writes](alerts.md#port49_store_refuses_writes) |
 
-## key
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_key_retirement_seconds` | gauge | `key_ref`, `version` | Seconds until a key version's retire_after passes; negative once it has. | [port49_key_retirement_within_7d](alerts.md#port49_key_retirement_within_7d), [port49_key_retirement_within_1d](alerts.md#port49_key_retirement_within_1d) |
-| `port49_key_secret_files_changed` | gauge |  | Shared keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded. | [port49_key_secret_files_changed](alerts.md#port49_key_secret_files_changed) |
-| `port49_key_validations_total` | counter | `key_ref`, `version`, `outcome` | Results of checking a connection against a shared key, by key_ref, key version and outcome. |  |
-| `port49_key_version_devices` | gauge | `key_ref`, `version` | Devices whose latest validated connection since start used this key version. | [port49_key_retirement_within_7d](alerts.md#port49_key_retirement_within_7d), [port49_key_retirement_within_1d](alerts.md#port49_key_retirement_within_1d) |
-
-## ledger
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_ledger_behind` | gauge |  | 1 while the broker that keeps the ledger (the saved list of session versions) is not receiving session changes from the store. The ledger then misses logins made elsewhere, even if port49_ledger_pending is 0. | [port49_ledger_behind](alerts.md#port49_ledger_behind) |
-| `port49_ledger_pending` | gauge |  | Sessions missing from the ledger, the saved list of session versions port49 uses to reject an old copy of a session put back into the store. If it stays above 0 for a minute, a restarted port49 could accept an old copy. | [port49_ledger_pending](alerts.md#port49_ledger_pending) |
-
-## oidc
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_oidc_keys_fetch_failures_total` | counter | `issuer` | Failed fetches of an OIDC or Kubernetes issuer's settings or signing keys, by configured issuer. |  |
-| `port49_oidc_keys_last_success_timestamp_seconds` | gauge | `issuer` | The Unix time the broker fetched the signing keys it now holds for an OIDC or Kubernetes issuer. Keys restored at a start keep the time they were first fetched. 0 before any. | [port49_oidc_keys_stale](alerts.md#port49_oidc_keys_stale) |
-| `port49_oidc_logouts_total` | counter | `outcome` | Logouts sent by the identity provider (back-channel logout), by outcome: applied, nothing (it matched no session or token), replayed, invalid, unavailable, store_error or partial. | [port49_oidc_logouts_failing](alerts.md#port49_oidc_logouts_failing) |
-| `port49_oidc_tokens_total` | counter | `issuer`, `outcome` | Identity tokens from an OIDC or Kubernetes issuer, by configured issuer and outcome: accepted, invalid, expired, unavailable, unmapped or logged_out. | [port49_oidc_tokens_unavailable](alerts.md#port49_oidc_tokens_unavailable) |
-
-## per
+## Identity provider, directory and passwords
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_per_login_mfa_total` | counter | `method`, `outcome` | Second-factor checks for devices that ask for one at every login (per_login_mfa), by method (hardware_key_touch, idp_mfa, none) and outcome (required, proved, refused, reused, unavailable). Alert on a run of refused. | [port49_per_login_mfa_refused](alerts.md#port49_per_login_mfa_refused) |
+| <a id="port49_directory_bind_holdoff_seconds"></a>`port49_directory_bind_holdoff_seconds` | gauge |  | Seconds until the broker tries to log in to a directory server again, after one refused its login (bind). |  |
+| <a id="port49_directory_enrollment_store_ok"></a>`port49_directory_enrollment_store_ok` | gauge |  | 1 while the store of second factors works. 0 when it is lost or not set up, and password sign-in is refused. | [port49_directory_enrollment_store_lost](alerts.md#port49_directory_enrollment_store_lost) |
+| <a id="port49_directory_group_names_ambiguous"></a>`port49_directory_group_names_ambiguous` | gauge |  | Group names that two directory groups share, seen in the last hour. They give nobody access. | [port49_directory_group_names_ambiguous](alerts.md#port49_directory_group_names_ambiguous) |
+| <a id="port49_directory_lookups_total"></a>`port49_directory_lookups_total` | counter | `outcome` | Lookups of a person or workload in the directory, by outcome: fresh (a server answered), grace (saved membership was used, within broker.directory.grace), unavailable, unmapped, ambiguous or collision. | [port49_directory_lookups_ambiguous](alerts.md#port49_directory_lookups_ambiguous) |
+| <a id="port49_directory_password_configured"></a>`port49_directory_password_configured` | gauge |  | 1 when this broker offers password sign-in (a directory_password verifier). | [port49_directory_enrollment_store_lost](alerts.md#port49_directory_enrollment_store_lost) |
+| <a id="port49_directory_pins_reseal_last_complete_timestamp_seconds"></a>`port49_directory_pins_reseal_last_complete_timestamp_seconds` | gauge |  | The Unix time of the last complete pass that encrypts those records again. |  |
+| <a id="port49_directory_pins_sealed_previous"></a>`port49_directory_pins_sealed_previous` | gauge |  | Records of who owns which directory entry that are still encrypted with encryption.previous. Remove encryption.previous only when this is 0, on the broker that runs the store's upkeep, after the last restart of step 2 of the rotation. |  |
+| <a id="port49_directory_pins_unopenable"></a>`port49_directory_pins_unopenable` | gauge |  | Records of who owns which directory entry that neither encryption key opens. Those people can't sign in. | [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) |
+| <a id="port49_directory_prewarm_last_success_timestamp_seconds"></a>`port49_directory_prewarm_last_success_timestamp_seconds` | gauge |  | The Unix time the last pre-warm pass finished; 0 before one has. |  |
+| <a id="port49_directory_prewarm_principals"></a>`port49_directory_prewarm_principals` | gauge |  | People and workloads that the last pre-warm pass (broker.directory.prewarm) looked up and saved. |  |
+| <a id="port49_directory_queries_total"></a>`port49_directory_queries_total` | counter | `server`, `outcome` | Directory queries by server (host:port) and outcome: ok, fault (the server failed), error (the server answered the query with an error) or refused (the server refused the connection or the broker's login). |  |
+| <a id="port49_directory_refresh_last_complete_timestamp_seconds"></a>`port49_directory_refresh_last_complete_timestamp_seconds` | gauge |  | The Unix time of the last scheduled refresh (broker.refresh_interval) that checked everyone against the directory. 0 before the first one, absent where no scheduled refresh runs. | [port49_directory_refresh_stale](alerts.md#port49_directory_refresh_stale), [port49_directory_refresh_half_ceiling](alerts.md#port49_directory_refresh_half_ceiling) |
+| <a id="port49_directory_selected"></a>`port49_directory_selected` | gauge | `server` | 1 for the directory server the broker sends queries to now. |  |
+| <a id="port49_directory_server_up"></a>`port49_directory_server_up` | gauge | `server` | 1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds. | [port49_directory_server_down](alerts.md#port49_directory_server_down) |
+| <a id="port49_directory_site_crossings_total"></a>`port49_directory_site_crossings_total` | counter |  | Times the broker switched to a directory server at another site. |  |
+| <a id="port49_directory_walks_truncated_total"></a>`port49_directory_walks_truncated_total` | counter |  | Nested-group lookups that stopped at a limit. The groups not checked give no access. |  |
+| <a id="port49_oidc_keys_fetch_failures_total"></a>`port49_oidc_keys_fetch_failures_total` | counter | `issuer` | Failed fetches of an OIDC or Kubernetes issuer's settings or signing keys, by configured issuer. |  |
+| <a id="port49_oidc_keys_last_success_timestamp_seconds"></a>`port49_oidc_keys_last_success_timestamp_seconds` | gauge | `issuer` | The Unix time the broker fetched an issuer's signing keys. 0 before any. | [port49_oidc_keys_stale](alerts.md#port49_oidc_keys_stale) |
+| <a id="port49_oidc_logouts_total"></a>`port49_oidc_logouts_total` | counter | `outcome` | Logouts sent by the identity provider (back-channel logout), by outcome: applied, nothing (it matched no session or token), replayed, invalid, unavailable, store_error or partial. | [port49_oidc_logouts_failing](alerts.md#port49_oidc_logouts_failing) |
+| <a id="port49_oidc_tokens_total"></a>`port49_oidc_tokens_total` | counter | `issuer`, `outcome` | Identity tokens from an OIDC or Kubernetes issuer, by configured issuer and outcome: accepted, invalid, expired, unavailable, unmapped or logged_out. | [port49_oidc_tokens_unavailable](alerts.md#port49_oidc_tokens_unavailable) |
+| <a id="port49_sign_ins_total"></a>`port49_sign_ins_total` | counter | `outcome` | Password sign-ins, by outcome. Alert on a rise of throttled, and on enrolled when you are not enrolling people. | [port49_sign_ins_throttled](alerts.md#port49_sign_ins_throttled), [port49_sign_ins_enrollment_store_lost](alerts.md#port49_sign_ins_enrollment_store_lost) |
 
-## policy
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_policy_bundle_matches_runner` | gauge |  | 1 while this process has the same policy as the broker that runs the store's upkeep. 0 on a broker: its policy file differs, so the tokens it issues and their sessions carry another policy until it reloads. If it stays 0 on a port49d after a policy change, that port49d's policy file differs from the brokers'.<br><br>This affects the devices it accepts or quarantines and what it hides in the log. | [port49_policy_bundle_mismatch](alerts.md#port49_policy_bundle_mismatch) |
-| `port49_policy_fail_closed_compositions` | gauge |  | Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only the commands port49 is sure their roles allow. `port49 policy test` names them. | [port49_policy_fail_closed_compositions](alerts.md#port49_policy_fail_closed_compositions) |
-| `port49_policy_file_refused` | gauge |  | 1 while port49 is using an older policy, because it refused the policy file on disk or the file keeps changing. | [port49_policy_file_refused](alerts.md#port49_policy_file_refused) |
-| `port49_policy_refresh_pending` | gauge |  | 1 from a policy change or a grant's expiry until every open session has it. | [port49_policy_refresh_pending](alerts.md#port49_policy_refresh_pending) |
-| `port49_policy_reloads_total` | counter | `outcome` | Times port49 tried to load a changed policy file, by outcome: applied, unchanged or refused. |  |
-
-## redemption
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_redemption_restore_unjudged` | gauge |  | 1 while this port49d refuses every token with store_unavailable, because it could not read the record (meta/witness) that tells it whether the store was restored from a backup. 0 otherwise. | [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) |
-| `port49_redemption_restored_refused_total` | counter |  | Tokens refused with token_spent because restoring the store from a backup brought them back. They may have been used already. |  |
-
-## request
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_request_seconds` | histogram | `exchange` | Seconds port49d took to handle an exchange, by exchange type. |  |
-
-## requests
+## TLS and certificate checks
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_requests_total` | counter | `exchange`, `outcome` | TACACS+ exchanges handled, by exchange type and outcome. |  |
+| <a id="port49_cert_status_checks_total"></a>`port49_cert_status_checks_total` | counter | `component`, `source`, `result` | Checks of whether a certificate is revoked, by component, the source that answered (crl, ocsp or none) and result. |  |
+| <a id="port49_cert_status_unavailable_total"></a>`port49_cert_status_unavailable_total` | counter | `component` | Checks that could not tell whether a certificate is revoked, by component. | [port49_tls_cert_status_unavailable](alerts.md#port49_tls_cert_status_unavailable) |
+| <a id="port49_crl_loads_total"></a>`port49_crl_loads_total` | counter | `component`, `crl`, `outcome` | Loads of a certificate revocation list (CRL), by component, list and outcome: loaded, unchanged, failed (could not be fetched) or refused. |  |
+| <a id="port49_crl_next_update_timestamp_seconds"></a>`port49_crl_next_update_timestamp_seconds` | gauge | `component`, `crl` | The next-update time, in Unix seconds, of the certificate revocation list (CRL) in use. | [port49_crl_next_update_passed](alerts.md#port49_crl_next_update_passed) |
+| <a id="port49_tls_device_certificate_lifetime_left_ratio"></a>`port49_tls_device_certificate_lifetime_left_ratio` | gauge |  | How much of its life the device certificate closest to expiry has left: 0.25 is a quarter. | [port49_tls_device_certificate_renewal_late](alerts.md#port49_tls_device_certificate_renewal_late) |
+| <a id="port49_tls_handshakes_total"></a>`port49_tls_handshakes_total` | counter | `outcome` | TLS handshakes on the TACACS+ over TLS (RFC 9887) listener, by outcome. | [port49_tls_handshake_failures](alerts.md#port49_tls_handshake_failures) |
+| <a id="port49_tls_server_certificate_lifetime_left_ratio"></a>`port49_tls_server_certificate_lifetime_left_ratio` | gauge |  | How much of its life port49d's own TLS certificate has left: 0.25 is a quarter. Below 0 it has expired. | [port49_tls_server_certificate_renewal_late](alerts.md#port49_tls_server_certificate_renewal_late), [port49_tls_server_certificate_expired](alerts.md#port49_tls_server_certificate_expired) |
 
-## revocations
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_revocations_file_failed` | gauge |  | 1 while the broker cannot write broker.revocations_file. A restart now would forget a revocation. |  |
-| `port49_revocations_in_force` | gauge | `by` | Revocations in force now, by what was revoked. |  |
-| `port49_revocations_total` | counter | `by`, `outcome` | Revocations, by what was revoked and outcome: principal (a person or workload), cert (a certificate), self (someone's own sessions) or key (one username on one device). |  |
-
-## session
+## Accounting and the decision log
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| `port49_session_refreshes_total` | counter | `outcome` | Session refreshes (port49 refresh), by outcome. One count for each login context: extended, revoked, past_grace, not_judged, per_login_mfa_required or per_login_mfa_unavailable. One count for the whole refresh: refused, store_error or too_soon. |  |
+| <a id="port49_accounting_attributions_total"></a>`port49_accounting_attributions_total` | counter | `attribution` | Accounting records accepted, by whose session each one belongs to (attribution). foreign is a session port49 never saw start, on a device where it did see other sessions of the same user start. | [port49_accounting_foreign](alerts.md#port49_accounting_foreign) |
+| <a id="port49_accounting_spool_depth"></a>`port49_accounting_spool_depth` | gauge |  | Accounting records saved to disk and waiting to be written to the decision log. |  |
+| <a id="port49_accounting_spool_drops_total"></a>`port49_accounting_spool_drops_total` | counter | `stage` | Accounting records that did not reach the decision log, by stage. offer_refused: the device was told so and may send the record again. drain_unparseable: the record is lost. drain_set_aside: the decision log could not encode the record. | [port49_accounting_spool_drops](alerts.md#port49_accounting_spool_drops) |
+| <a id="port49_accounting_spool_quarantines_total"></a>`port49_accounting_spool_quarantines_total` | counter |  | Accounting spool files port49d could not read and renamed, so that you can look at them. |  |
+| <a id="port49_accounting_spool_sync_seconds"></a>`port49_accounting_spool_sync_seconds` | histogram |  | Seconds it took to flush one batch of accounting records to disk. | [port49_accounting_spool_disk_slow](alerts.md#port49_accounting_spool_disk_slow) |
+| <a id="port49_decision_log_unknown_usernames_shown"></a>`port49_decision_log_unknown_usernames_shown` | gauge |  | 1 while port49d writes usernames it doesn't know to the log (decision_log.show_unknown_usernames_until). A password typed as a username is then readable there. |  |
+| <a id="port49_decision_log_write_failures_total"></a>`port49_decision_log_write_failures_total` | counter |  | Failed writes to the decision log. | [port49_decision_log_write_failures](alerts.md#port49_decision_log_write_failures) |
 
-## sign
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_sign_ins_total` | counter | `outcome` | Directory-password sign-ins by outcome: issued, refused, throttled, enrollment_started, enrolled, enrollment_closed, enrollment_store_lost, directory_unavailable or store_unavailable. Alert on a rise of throttled, on any enrollment_store_lost, and on enrolled when you are not enrolling people. | [port49_sign_ins_throttled](alerts.md#port49_sign_ins_throttled), [port49_sign_ins_enrollment_store_lost](alerts.md#port49_sign_ins_enrollment_store_lost) |
-
-## start
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_start_took_refused_file` | gauge |  | 1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file. | [port49_start_took_refused_file](alerts.md#port49_start_took_refused_file) |
-| `port49_start_took_unchecked_inventory` | gauge |  | 1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start. | [port49_start_took_unchecked_inventory](alerts.md#port49_start_took_unchecked_inventory) |
-
-## store
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_store_call_seconds` | histogram | `component`, `pool` | Seconds a call to the store took, by component and kind of request (pool). |  |
-| `port49_store_calls_total` | counter | `component`, `pool`, `outcome` | Calls to the store, by component, kind of request (pool) and outcome. circuit_open and saturated are calls port49 did not send. | [port49_store_calls_refused](alerts.md#port49_store_calls_refused) |
-| `port49_store_circuit_open` | gauge | `component`, `pool` | 1 while port49 has stopped sending this kind of request (pool) to the store because it kept failing. Those calls fail at once until a test call succeeds. | [port49_store_circuit_open](alerts.md#port49_store_circuit_open) |
-| `port49_store_client_cert_expiry_timestamp_seconds` | gauge | `component` | When each component's etcd client certificate expires, in Unix seconds. | [port49_store_client_cert_expiring](alerts.md#port49_store_client_cert_expiring) |
-| `port49_store_directory_confirmed_timestamp_seconds` | gauge |  | The Unix time this process last confirmed that its copy of the directory store is current. 0 before the first time. Absent with the memory store. | [port49_store_directory_stale](alerts.md#port49_store_directory_stale) |
-| `port49_store_directory_reachable` | gauge |  | 1 while the directory store answers this process. Absent with the memory store. | [port49_store_directory_unreachable](alerts.md#port49_store_directory_unreachable) |
-| `port49_store_fast_fail_total` | counter | `reason` | Store calls that failed within 20 ms, by reason: no_leader, leader_changed, no_connection or other. A call sent to two etcd members at once can count twice. A call port49 did not send is in port49_store_calls_total, outcome circuit_open or saturated. |  |
-| `port49_store_feed_legs_colocated` | gauge | `feed` | 1 while both connections that watch the store for one feed are on the same etcd member. If that member stops answering, changes stop arriving until port49 moves one of them. | [port49_store_feed_legs_colocated](alerts.md#port49_store_feed_legs_colocated) |
-| `port49_store_feed_rescans_total` | counter | `feed` | Times port49 read all of a feed's records again because etcd had already discarded (compacted) the changes it missed, by feed. | [port49_store_feed_rescans](alerts.md#port49_store_feed_rescans) |
-| `port49_store_feed_up` | gauge | `feed` | 1 while this process is receiving changes from the store, by what it watches (feed): contexts, marks (revocations), pins (directory entries) or logouts. | [port49_store_marks_feed_down](alerts.md#port49_store_marks_feed_down), [port49_store_feed_down](alerts.md#port49_store_feed_down) |
-| `port49_store_fence_timeouts_total` | counter |  | Session reads and store health checks that failed because the latest changes had not arrived from the store in time. If it climbs while etcd answers, the contexts feed is lagging. |  |
-| `port49_store_grants_missing` | gauge |  | How many reads port49d's etcd role is refused that do not close its listeners: ip/, is/, ic/ and b/ in the session store, checked every 10 seconds. 0 when the role has them all.<br><br>While above 0, logins work, but a login repeated with the same token gets ERROR, which fails every login after the first of a job on a certificate, and commands fail in sessions whose policy port49d has not loaded yet. port49d will not start again until it is fixed. Its stderr names the etcdctl command that fixes it. | [port49_store_grants_missing](alerts.md#port49_store_grants_missing) |
-| `port49_store_health_checks_total` | counter | `outcome` | port49d's store health checks, by outcome (pass, fail). | [port49_store_health_check_failing](alerts.md#port49_store_health_check_failing) |
-| `port49_store_health_failures` | gauge |  | port49d's failed store health checks in a row. When it reaches the session store's etcd.health.close_after, port49d closes every listener, so devices use their local login. | [port49_store_health_failures_close](alerts.md#port49_store_health_failures_close) |
-| `port49_store_index_records_undecodable_total` | counter |  | Times port49 met a damaged index record in etcd and skipped it, used it without its contents, wrote over it or deleted it. The process log names the record. |  |
-| `port49_store_keyspace_held` | gauge |  | 1 on the broker that runs the store's upkeep, 0 on the other brokers. Absent with the memory store, which needs no upkeep. | [port49_store_keyspace_unheld](alerts.md#port49_store_keyspace_unheld), [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) |
-| `port49_store_logouts_pending` | gauge |  | Logouts sent by the identity provider that this region accepted while the directory store did not answer, and has not yet passed on to it. | [port49_store_logouts_pending](alerts.md#port49_store_logouts_pending) |
-| `port49_store_member_suspect_total` | counter |  | Times port49 stopped using one etcd member for a while because a call to it timed out. It climbs while a member is paused or unreachable. |  |
-| `port49_store_operations_total` | counter | `op`, `outcome` | Store operations, by operation and outcome. |  |
-| `port49_store_restore_detected_timestamp_seconds` | gauge |  | The Unix time this port49d last found that its session store had been restored from a snapshot. 0 if never. It can tell because the store's revision, or the record port49 keeps in meta/witness, went backwards. | [port49_store_restore_detected](alerts.md#port49_store_restore_detected) |
-| `port49_store_writable` | gauge |  | 1 while the session store takes port49d's writes and answers the reads every token login makes, as far as port49d knows. 0 when etcd answers port49d's checks and refuses or does not finish those: it is full, reports corruption, port49d's role may not write or may not read what a login needs, or writes hang. port49d then closes every listener, so devices use their local login.<br><br>It stays 0 until the listeners open again. | [port49_store_refuses_writes](alerts.md#port49_store_refuses_writes) |
-
-## tls
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_tls_device_certificate_lifetime_left_ratio` | gauge |  | Of the device certificates checked in the last 24h, how much of its life the one closest to expiry has left, as a fraction: 0.25 is a quarter. 1 when there were none. | [port49_tls_device_certificate_renewal_late](alerts.md#port49_tls_device_certificate_renewal_late) |
-| `port49_tls_handshakes_total` | counter | `outcome` | TLS handshakes on the TACACS+ over TLS (RFC 9887) listener, by outcome. | [port49_tls_handshake_failures](alerts.md#port49_tls_handshake_failures) |
-| `port49_tls_server_certificate_lifetime_left_ratio` | gauge |  | How much of its life the TACACS+ over TLS (RFC 9887) listener's certificate has left, as a fraction: 0.25 is a quarter. Below 0 once it has expired. 1 with no such listener. | [port49_tls_server_certificate_renewal_late](alerts.md#port49_tls_server_certificate_renewal_late), [port49_tls_server_certificate_expired](alerts.md#port49_tls_server_certificate_expired) |
-
-## token
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_token_minted_ahead_total` | counter |  | Tokens issued more than a second in the future by this host's clock. The broker's clock is ahead of this port49d's, so that broker's tokens last longer here than they should. | [port49_token_clock_skew](alerts.md#port49_token_clock_skew) |
-
-## tokens
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_tokens_superseded_total` | counter |  | Unused tokens deleted because a changed policy no longer allows them, counted once per device and username. The person runs port49 token again. No session ends. |  |
-
-## unvalidated
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_unvalidated_packets_total` | counter | `diagnosis` | Packets that no accepted shared key could validate, by diagnosis. | [port49_unadmitted_source](alerts.md#port49_unadmitted_source) |
-
-## workload
-
-| Metric | Type | Labels | Meaning | Alerts |
-|---|---|---|---|---|
-| `port49_workload_certificates_renewal_late_total` | counter |  | Workload certificates used with less than a quarter of their life left, so their renewal is late. This broker counts each certificate once in 24h. Alert on any increase. | [port49_workload_certificates_renewal_late](alerts.md#port49_workload_certificates_renewal_late) |
-
-## process
+## Process
 
 The standard Prometheus process collector adds the `process_*` series (CPU time, open file descriptors, memory, start time). These alerts use `process_start_time_seconds` to allow for a process that has just started: [port49_directory_refresh_stale](alerts.md#port49_directory_refresh_stale), [port49_directory_refresh_half_ceiling](alerts.md#port49_directory_refresh_half_ceiling), [port49_inventory_privilege_changes](alerts.md#port49_inventory_privilege_changes), [port49_inventory_address_moved](alerts.md#port49_inventory_address_moved) and [port49_inventory_served_device_lost](alerts.md#port49_inventory_served_device_lost).
