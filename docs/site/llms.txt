@@ -18,6 +18,7 @@
 - [How each platform behaves](https://blanketfish.github.io/port49/latest/agents/platforms/): How to read the platform pages: what is measured, what the status words mean, and how port49 shares one connection.
 - [How Juniper Junos behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/juniper-junos/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
+- [Policy: every case](https://blanketfish.github.io/port49/latest/agents/policy/): Every rule of the policy engine and of policy diff that the short policy pages leave out, for an AI agent or a deep investigation.
 - [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
 - [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
@@ -53,7 +54,7 @@
 - [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
 - [What the sync reads](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/): What port49-inventory reads from NetBox or Nautobot: which devices, which fields, the site and room, and virtual machines.
 - [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
-- [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
+- [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with a small one of your own, test it, and see port49 use it.
 - [Before you change a device](https://blanketfish.github.io/port49/latest/install/device/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
 - [Arista EOS](https://blanketfish.github.io/port49/latest/install/device/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
 - [Cisco IOS XE](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xe/): Set up a Cisco IOS XE router so people log in through port49, and what to do when you are locked out partway.
@@ -95,11 +96,11 @@
 - [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Revoke a person, a certificate or a session, close what revocation cannot reach, lift a revocation, and revoke with every broker down.
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 - [A directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
-- [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): A complete policy to copy, where network admins may run everything and helpdesk may only run show commands.
-- [Roles, scopes and grants](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/): The blocks of a policy file: who, where and what, how a permit and a deny combine, and how a grant ties them together.
-- [Test and review a change](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/): Test a policy, see what a change gives to whom before it ships, and ask why port49 decided something.
+- [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read.
+- [Roles, scopes and grants](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/): The parts of a policy file: who, where and what, how to write a rule, and which rule wins when two match.
+- [Test and review a change](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/): Check what a policy change gives to whom before it ships, write a test, clear a failed diff, and ask why port49 decided something.
 - [Put a policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
-- [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): Pin a platform set in the policy and move the pin to a newer set as a reviewed change.
+- [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): See what a newer platform set changes for your devices, and move your policy to it as a reviewed change.
 - [What you have and when it expires](https://blanketfish.github.io/port49/latest/operate/keys/): Which of port49's keys rotate, and which page to follow for each, so nobody is locked out.
 - [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new shared key for your devices, switch to it, and retire the old one, without locking any device out.
 - [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): Replace the key that seals port49's stored records, in three steps, without making any record unreadable.

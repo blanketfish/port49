@@ -1,0 +1,142 @@
+---
+title: "Policy: every case"
+description: Every rule of the policy engine and of policy diff that the short policy pages leave out, for an AI agent or a deep investigation.
+---
+
+# Policy: every case
+
+This page is for AI agents and for anyone who needs every case. For a task, use the menu.
+
+This page holds the cases that [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md) and
+[Test and review a change](../operate/policy/test-and-review.md) leave out. It has no steps. Every key is in the
+[policy reference](../reference/config/policy.md).
+
+## Rules
+
+- An `@class` term matches one argument in a named set of entity names that the platform defines. A role that names a class the platform doesn't define can't
+  be used on a device of that platform.
+- When several roles apply, their permits and denies are pooled. A permit wins only if it is more specific than every deny that matches the command, at
+  every word. A permit of `copy **` against a deny of `* * /^(tftp|ftp):/`: the permit names the command and the deny names the destination. Each wins a
+  different word, neither dominates, and the deny stands.
+- Prefer literals, `*` and classes to regexes. A regex is the one term whose reach `port49 policy diff` can't enumerate.
+- A regex in a deny may not turn case-insensitivity off. port49 matches ignoring case, so a case-sensitive deny could be walked past by changing the case of
+  what is typed. A regex in a permit may.
+- A regex that means the same as `*`, or as one plain word, is refused. The error says what to write.
+- Output modifiers after a pipe are judged apart from the command, against the role's `pipe:` list. The default list is `include **`, `exclude **`,
+  `begin **`, `section **`, `json`, `count` and `no-more`. `pipe: {permit: []}` allows no pipe at all.
+  The lists of all roles are pooled. A role that permits nothing adds no list.
+- `baseline`, `reach_deny` and `rpc_entry` are port49's own rule names, so a role called any of them is refused at load.
+
+## Scopes
+
+- `on_missing: exclude` is the default, but a scope with a match key that delivers a deny must write `on_missing`, whether the deny comes through
+  `attached_roles` or through a grant whose role holds a deny. A file that leaves it out doesn't load.
+- A grant on an `on_missing: include` scope is refused at load, whatever its roles carry. A grant is what lets a login reach a device, even when its roles
+  only deny, so a device the inventory can't describe would get a session from the grant alone. Use two scopes with the same match: the deny in
+  `attached_roles` of the include scope, the grant on the exclude scope.
+- An include scope may attach only roles that can't widen access: no `permit`, no `privilege`, no `attributes`.
+- A scope with no match key, or one pinned by `name` alone, is the exception to both. It has no attribute a device could be missing.
+- A version comparison splits both strings into runs of digits and runs of letters. Digits compare as numbers. Letters can only be equal, so `M` against `F` has no
+  order. A shorter version that starts the same is the lower: `21.4R3` is below `21.4R3-S5`. Where there is no order, `on_missing` decides.
+- `security_log` makes a device joining or leaving a scope a security record. It defaults to true for a scope that delivers a deny. Whoever can edit
+  `os_version` can lift a mitigation without touching the policy, and a discovery tool often writes the inventory. `security_log: false` on such a scope is
+  allowed, and `port49 policy test` reports it as `deny_scope_unlogged`, without failing.
+- Without `security_log`, one case is still logged: a device that port49 already knew joins a scope that gives access. The
+  [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
+- A scope with `per_login_mfa` and a match key other than `name` must say `security_log: true`.
+- `scope_value_absent` compares each value in a list, and an `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
+  nearest spellings first. A device name that isn't in the inventory is reported as `pin_absent`, with the three nearest names. `port49d check-config` and
+  `port49-broker check-config` print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.
+
+## Subjects and grants
+
+- A subject with both `group:` and `machine_group:`, or either with `identity:`, is refused. `attached_roles.machines` reaches workloads alone.
+- The broker resolves a `machine_group:` through `broker.identity.machines[].directory`. With no mapping the subject mints for no one, and port49d's start
+  says so. Members take the username their own entry gives, or the one an `identity:` subject listing the same SPIFFE ID declares.
+- A literal machine identity declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
+  identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
+- When one person matches several subjects, the grants compose, and reordering them never changes a decision. Roles are the union, the level is the
+  highest of the roles, the `max_privilege` ceiling is the highest across the grants, and `max_session_age` is the least. One exception for `max_privilege`:
+  if one of the subjects may use `enable` and another has `enable: none`, the second one's `max_privilege` counts only up to the level its own roles give.
+- `max_privilege` is a ceiling on the level a token from the grant may carry, which is how far `enable` may take the session. The subject's `enable` is
+  `none` (the default), `auto` or `token`. With `none`, nothing escalates to it.
+- `privilege_levels:` may add levels with a `parent:`, the level a platform renders the new one as where it has no rendering. A level comes after its parent in
+  the list, and `readonly`, `operator` and `admin` stay in it in that order.
+- To offboard a machine subject or a literal identity, run [`port49 grants remove`](../reference/commands/port49.md#port49-grants-remove). It prints the new policy;
+  `--write` changes the file and `--pr` opens a pull request. If the policy without the subject doesn't load against the inventory, nothing is written. People in a directory group are offboarded in the directory.
+
+### Session length
+
+`port49 explain` prints one of these:
+
+| Line | Meaning |
+|---|---|
+| `max_session_age 8h0m0s (the least of its roles')` | every role names a duration |
+| `max_session_age the lesser of 8h0m0s and session.max_session_age_default` | some role names none |
+| `max_session_age session.max_session_age_default (no role names a finite one)` | the default decides |
+| `max_session_age never (every role says never)` | no ceiling |
+
+Shortening a role shortens live sessions at the broker's next policy refresh. Lengthening it, or `never`, reaches a person's sessions only when they run
+`port49 refresh` or log in again. `policy diff` prints a `session ceiling:` line, which doesn't fail the run: a longer session is not a wider permission.
+A raise of `max_privilege` is a `RAISES` and fails.
+
+## Tests
+
+A test is answered as the broker answers a request for a token:
+
+- a subject with no grant on the device is a deny, `no_grants_matched`. This comes first, also on a device that has one of the next two problems;
+- a device with no platform is refused, `device_unconfigured`;
+- a subject with a grant on a quarantined device is a deny, `device_quarantined`;
+- a token the broker would refuse to issue permits nothing.
+
+The command is evaluated on the words the device sends for it. Where a platform splits an interface name from its index (IOS XE), the test splits it the same
+way. A session test fails where no token would be minted, with one exception: a test that asserts `api` and nothing else passes on any device.
+
+`policy test` exits 1 when the policy doesn't load, a test fails, a deny is shadowed by a more specific permit and no test exercises it, a device is
+quarantined (now or at a later grant expiry), a projection gives a refusing reply, admission refuses a device, or a key is wrong.
+
+## What clears a `policy diff` label {#what-clears-a-policy-diff-label}
+
+`policy diff` compares the two files for every subject on every device, over every command form the rules distinguish, now and at every later grant expiry.
+
+1. The test must be in the new file and must pass.
+2. An `EXPANDS` needs an `expect: permit` test on a command the old policy denied. One test clears every command form of the same deny and permit, for that
+   subject.
+3. A test that asserts only `api` doesn't clear a `PRINCIPAL` or `USERNAME` change.
+4. A `USERNAME` change is cleared by a session test naming any one of the subject's principals. A changed or new group needs a session test with
+   `subject:`; one with `principal:` doesn't count.
+5. A `PRINCIPAL` change whose new subject gives the person more API rights also needs `api:`, with the subject's whole list, in a test naming that principal. A
+   lost right passes.
+6. A `per_login_mfa_weakened` needs a session test that asserts the new requirement and is new or changed against the old file.
+7. A `REGEX-CONSTRAINED` permit needs a passing `expect: permit` test on a command the rule decides. A deny needs one on a command it used to refuse, or an
+   `acknowledge:` entry with the exact old rule. The entry counts only once that rule is gone from the new policy.
+8. A test that expects `deny` never clears a widening, since it can't tell a deny rewritten narrower from one rewritten wider.
+
+A cleared change still prints, in lowercase and marked: `expands (a policy test exercises it):`, `raises (a session test asserts it):`.
+
+An `acknowledge:` entry with `platform`, `field` and `sha256` names the digest `policy diff` prints for the key's new value, so it covers that edit and no later
+one. A key that a move to a newer platform set changes, on a platform no device in the inventory has, needs no entry. An entry that matches nothing is reported as `acknowledge_stale`; delete it. Don't use an entry for an ordinary expansion: a test clears those.
+
+For a move of devices to another shared key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
+example its reason. An entry that stays in the file does no harm; delete it only once every port49d has the edit. The limit without an entry is 3 devices, or
+`inventory.max_connection_changes` of the file given with `--config`. port49d refuses the policy above that limit too.
+An edit that undoes one of the last 24 hours needs no entry in port49d; `policy diff` can't know that and still fails.
+`policy diff` also prints a `keys:` line if a key set stops accepting its current version at once. That doesn't fail the run, because it is right after a leak.
+A `REFUSED: keys:` line means that an existing key version points to another secret. Add a new version instead.
+
+## Replay a decision log
+
+[`port49 policy replay`](../reference/commands/port49.md#port49-policy-replay) decides the entries of a [decision log](../reference/decision-log.md) again, with the
+policy blob each record carries. It checks that this build decides as the build that wrote the record did.
+
+It prints each record that diverged or couldn't be checked, and `replayed N records: A agree, D diverge, U unverifiable; S not replayed`. A record denied before policy ran is counted
+and not replayed. It exits 1 if any record diverged or is unverifiable. `--policy` and `--inventory` rebuild a blob that a redacted record hid.
+
+## Changes and open sessions
+
+On a platform that authorizes sessions only, a session ceiling, a revocation, a username change and the ceiling warning act at the next authorization request. On
+Junos the device makes one after login only if `authorization-time-interval` is set ([Junos](platforms/juniper-junos.md#sessions-classes-and-replies)). Junos asks
+once, one interval after login, so a change made after that first check doesn't reach the session. On any other session-only platform the device isn't known to make
+one. After a revocation, [end the session on the device](../operate/people/revoke.md).
+
+`explain` records in the decision log carry hypothetical verdicts, so a dashboard of denials should filter `event!="explain"`.
