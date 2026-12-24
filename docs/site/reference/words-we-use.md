@@ -1,45 +1,47 @@
 ---
 title: Words we use
-description: "The terms the port49 docs use, each in one line: principal, token, broker, break-glass and the rest."
+description: "The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest."
 ---
 
 # Words we use
 
-This page defines each word the docs use for something port49-specific. Every page links a term here the
-first time it uses it. To see the words in action, read [How a login works](../start/how-a-login-works.md).
+Look up a word here. To see them in use, read [How a login works](../start/how-a-login-works.md).
 
 <span id="terms"></span>
 
 ## Glossary {#glossary}
 
-| Term | What it means |
+| Word | What it means |
 |---|---|
-| agent | The background process [`port49 login`](commands/port49.md#port49-login) starts on the person's host. It holds the session and asks the broker for tokens. |
-| break-glass | The device's local account, used when port49 cannot answer. [When it works, and why not always](../install/device/index.md#break-glass). |
-| broker | port49's HTTPS service. It checks who the person is, applies policy and mints tokens. |
-| context (login context) | port49d's record of one open device session, which later commands are checked against. It is stored per device and username. |
-| device (NAS) | A network device. port49d names it by looking up the connection's source address in the inventory. |
-| directory store | The etcd that holds people's records and revocations. Every region shares it. |
-| enrollment store | Where the broker keeps each person's second factor (their authenticator) for directory password sign-in. You make it once with [`port49-broker init-enrollments`](commands/port49-broker.md#port49-broker-init-enrollments). |
-| grant | Gives a subject some roles in a scope. |
-| inventory | The devices port49 knows, with addresses and attributes, from a file, NetBox or Nautobot. |
-| issuing CA | A certificate authority inside the broker. It signs the short-lived certificates people get when they sign in with OIDC or a directory password. You make it once with [`port49-broker init-issuer`](commands/port49-broker.md#port49-broker-init-issuer). |
-| mint | Issue a short-lived, single-use token for one device. The broker mints; port49d redeems the token when the device presents it. |
-| platform set | The version of port49's knowledge of each platform, named by `platform_set` in the policy. [`platform_set`](config/policy.md#platform_set) in the reference says what it changes. |
-| port49d | The TACACS+ server the devices talk to. |
-| principal | The name port49 gives a person or workload after checking their credential, such as `user:alice@example.com` or `app:backup-job`. |
-| reason code | The word in the decision log that says why something was refused. |
-| receipt | A record that a token was used, so a device that retransmits a login gets the same answer. Until its window closes, the same token is answered again on that device for that username. |
-| revoke / lift | Revoke ends access already granted, before it would end on its own: a person everywhere, one certificate, or one device login. Lift undoes a revoke. |
-| role | What may be done: command rules, a privilege level and a session length. |
-| scope | Which devices: a selector over inventory attributes. |
-| sealing key | 32 bytes that encrypt what port49 stores in etcd. Every `port49d` and broker host holds the same one. You make it once with [`port49d key sealing`](commands/port49d.md#port49d-key-sealing). |
-| session | A person's sign-in, held by the agent until [`max_session_age`](config/policy.md#roles-max_session_age) (12 hours unless a role sets another). |
-| session store | The etcd that holds open sessions, tokens, receipts and contexts. There is one per region. |
-| store | Where tokens, receipts and contexts live: etcd, or memory inside one process for a trial. |
-| subject | Who, in policy: a directory group of people, a group of workloads, or named principals. |
-| TACACS+ key | The shared secret that encrypts traffic between a device and `port49d`. You type it into each device. A group of devices can share one. You make it with [`port49d key device`](commands/port49d.md#port49d-key-device). |
-| token | A single-use secret for one device and one username, good for 30 to 900 seconds, given to the device in place of a password. |
-| trust domain | Whether a credential was accepted as a person's or as a workload's, decided by which verifier checked it. A workload can never act as a person. |
-| verifier | One configured way of checking a credential, such as your CA's certificates or your identity provider's tokens. Listed under `broker.identity.humans` or `broker.identity.machines`. |
-| workload | A machine that logs in to devices, such as a CI job, rather than a person. |
+| agent | The program that [`port49 login`](commands/port49.md#port49-login) starts on your computer. It holds your session and gets tokens for you. |
+| break-glass | The device's own local account, for when port49 can't answer. [When it works, and when not](../install/device/index.md#break-glass). |
+| broker | The port49 server that checks who you are, applies the policy and hands out tokens. |
+| context | port49d's record of one person's login on one device. It answers each later command from this record. |
+| device | A router, switch or firewall. port49d knows it by the address it connects from. In logs it is also called `nas`. |
+| directory | Your LDAP server or Active Directory, where people's groups are. |
+| directory store | The etcd that keeps what must be the same everywhere, such as revocations. All regions share one. |
+| encryption key, sealing key | The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with [`port49d key sealing`](commands/port49d.md#port49d-key-sealing). |
+| enrollment store | Where the broker keeps each person's authenticator (second factor) for directory password sign-in. You make it once, with [`port49-broker init-enrollments`](commands/port49-broker.md#port49-broker-init-enrollments). |
+| etcd | The database port49 uses. It is a separate program that you install and look after. |
+| grant | A line in the policy that gives someone (a subject) some roles on some devices (a scope). |
+| identity provider | Your company's sign-in service, such as Keycloak. port49 talks to it with OIDC, a common standard for signing in through the browser. |
+| inventory | The list of devices port49 knows, from a file, NetBox or Nautobot. |
+| issuing CA | The broker's own certificate authority. It signs the certificate you get after an OIDC or directory password sign-in. You make it once, with [`port49-broker init-issuer`](commands/port49-broker.md#port49-broker-init-issuer). |
+| mint | To make a token. The broker does it. |
+| platform set | A numbered version of what port49 knows about each platform. The policy names one, in [`platform_set`](config/policy.md#platform_set). |
+| port49d | The TACACS+ server that the devices talk to. |
+| principal | The name port49 gives a person or a script after checking them, such as `user:alice@example.com` or `app:backup-job`. |
+| quarantine | port49 doesn't answer a device that the policy doesn't fit. The device uses its local account. [What to do](../fix/devices-left-out.md#quarantine). |
+| reason code | The word in the log that says why port49 said yes or no. [All of them](reason-codes.md). |
+| receipt | port49d's note that a token was used. For a while, the same token gets in again on the same device, because devices send a login twice. [How long](../start/background/tokens-and-sessions.md#why-a-used-token-still-works-for-a-while). |
+| revoke, lift | To end access someone already has. To lift is to undo that. |
+| role | What someone may do: which commands, at which privilege level, for how long. |
+| scope | Which devices, chosen by what the inventory says about them, such as their site. |
+| session | Your sign-in, held by the agent: 12 hours, unless the policy sets another [`max_session_age`](config/policy.md#roles-max_session_age). |
+| session store | The etcd that keeps tokens and logins. Each region has its own. With one region, it is usually the same etcd as the directory store. |
+| subject | Who, in the policy: a group, or people or scripts by name. |
+| TACACS+ key | The shared secret between a device and port49d. You type it into the device. You make it with [`port49d key device`](commands/port49d.md#port49d-key-device). |
+| token | A temporary password for one device and one username. The policy says how long it lasts unused, from 30 seconds to 15 minutes. |
+| trust domain | People or scripts: which of the two a credential belongs to. [Why it matters](../start/background/identities.md#trust-domains). |
+| verifier | One way the broker checks a credential, such as your CA's certificates. You list them in the broker's config. |
+| workload | A script, job or service that logs in to devices without a person. |

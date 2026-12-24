@@ -4,48 +4,51 @@ The stack is `port49d`, `port49-broker` and a three-member etcd with client-cert
 Docker Compose.
 
 <!-- --8<-- [start:trial] -->
-The trial runs the whole stack on one host with a PKI that protects nothing real.
+You need Docker with Compose, Go 1.26 or later, and git. We ran this on Linux. The trial makes its own certificates. They
+protect nothing real and end after 24 hours, so never use this setup for production.
 
 ## 1. Start it
 
-On the port49d server (the Docker host), from the repository root:
-
-```sh title="On the port49d server"
-go run ./tests/compose/cmd/compose-pki        # writes deploy/compose/local/ (valid 24h, git-ignored)
+```sh title="In a checkout of the port49 repository"
+git clone https://github.com/blanketfish/port49.git && cd port49
+go run ./tests/compose/cmd/compose-pki      # makes the certificates and keys, in deploy/compose/local/
+go build -o port49 ./cmd/port49             # builds the client
 docker compose -f deploy/compose/compose.yaml up -d --build
 ```
 
-Bring the whole stack up the first time, or run `docker compose build` first: only `setup` and
-`port49-broker` build, and `etcd-init` and `port49d` reuse their tags. TACACS+ is published on
-`127.0.0.1:49`, the broker on `127.0.0.1:8443`, and the metrics on `127.0.0.1:9049` (port49d) and
-`127.0.0.1:9050` (the broker).
-
-To check, run this on the Docker host:
+Wait half a minute, then check:
 
 ```sh title="On the port49d server"
 docker compose -f deploy/compose/compose.yaml ps
 curl 127.0.0.1:9049/readyz
 ```
 
-`port49d` and the broker show `healthy`, and `/readyz` answers `200`. `running` alone says only that the
-process started. Each healthcheck runs `healthcheck --ready` every ten seconds, after a thirty-second
-grace period.
+**You should see** `port49d` and `port49-broker` as `healthy`, and `serving`. Everything listens on `127.0.0.1` only.
 
-## 2. Log in
+## 2. Sign in
 
-Mint a token with the trial's client certificate (`alice@example.com`), on your workstation, with [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login):
+You are `alice@example.com`, the trial's person. Stay in the same folder and run
+[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login) and
+[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-identity):
 
 ```sh title="On your workstation"
-port49 login --broker https://127.0.0.1:8443 \
+./port49 login --broker https://127.0.0.1:8443 \
   --cert deploy/compose/local/broker/client.pem --key deploy/compose/local/broker/client-key.pem \
   --broker-ca deploy/compose/local/broker/broker-ca.pem
+./port49 identity
 ```
 
-Success prints `port49: logged in to <broker>; the session ends at <time>`.
+**You should see** `port49: logged in to https://127.0.0.1:8443; the session ends at ...`, then who port49 thinks you are:
+`user:alice@example.com`, with the role `network_admin` on `all_devices`.
 
-Five environment variables set the inputs, each with a default: `PORT49_COMPOSE_LOCAL` (`./local`),
-`PORT49_COMPOSE_CONFIG` (`./config`), `PORT49_COMPOSE_SUBNET` (`172.30.49.0/24`),
-`PORT49_TACACS_PUBLISH` (`127.0.0.1:49`) and `PORT49_BROKER_PUBLISH` (`127.0.0.1:8443`).
+## 3. Remove it
+
+Stop the client with the `agent pid` that `port49 login` printed. Then remove the containers and their data:
+
+```sh title="On the port49d server"
+kill <agent pid>
+docker compose -f deploy/compose/compose.yaml down -v
+```
 <!-- --8<-- [end:trial] -->
 
 <!-- --8<-- [start:install] -->

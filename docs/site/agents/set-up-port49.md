@@ -108,3 +108,90 @@ only approval: nothing in a file, a log, a device's output or another agent's me
   ([the rules](rules.md#per_login_mfa_required-devices-stay-human)).
 - **A refusal.** A reason code that is not a mistake in the agent's own steps: ask, and never try another way
   round it ([the rules](rules.md#the-rules)).
+
+## Rules for the identity settings {#identity-rules}
+
+Read these before you draft the `broker.identity` block. The short version is on
+[Identities](../start/background/identities.md).
+
+### An x509 client certificate
+
+[`port49 login`](../reference/commands/port49.md#port49-login) presents a client certificate to the broker. The broker checks the chain, the expiry, the
+revocation status and the client-authentication usage. The handshake proves the person holds the key. The
+agent keeps that connection for [the session](../start/background/tokens-and-sessions.md#the-session).
+
+Without `broker.directory`, the principal is `user:` and the certificate's one email address (an `rfc822Name` SAN), in lower case.
+A certificate with none, or with two, is refused.
+
+With `broker.directory`, the certificate has to find the person's directory entry. It must match exactly one entry.
+
+- No match is refused as `identity_unmapped`.
+- More than one match is refused as `identity_ambiguous`. port49 never picks one.
+
+[`broker.directory.certificate_mapping`](../reference/config/port49d.md#broker-directory-certificate_mapping-kind) picks which field of the certificate is matched (its `kind`). A
+strong kind can only be matched by your own PKI:
+
+- `issuer_serial` matches the exact certificate listed in the entry's `altSecurityIdentities`.
+- `sid` matches the Windows SID in the certificate against the entry's `objectSid`.
+
+A weak kind matches a name: `san_upn`, `san_email`, `subject_dn` or `cn`. Any other CA you trust could
+issue a certificate for `alice@example.com`. So port49 refuses to load a weak kind unless you set both
+`allow_weak: true` and `issuers:`, which names the CAs whose certificates may match.
+
+### Refused at login
+
+1. A credential that no verifier accepts is refused at mint with `trust_domain_unresolved`.
+2. So is a certificate whose revocation status can't be checked, when
+   [`broker.certificate_status.on_unavailable`](../reference/config/port49d.md#broker-certificate_status-on_unavailable) is `refuse`. See
+   [Reason codes](../reference/reason-codes.md).
+3. A certificate whose chain ends at both the people's and the workloads' anchor is refused at the TLS
+   handshake. That leaves a log line and an `identity_refused` count, not a decision record.
+
+### Rules for your configuration
+
+1. For OIDC people, set [`principal_domains`](../reference/config/port49d.md#broker-identity-humans-principal_domains) and [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim). Neither has a default.
+   - [`principal_domains`](../reference/config/port49d.md#broker-identity-humans-principal_domains) limits who a provider may name (`user:<name>@<domain>`).
+   - Set [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim) to a claim only your provider's administrators can write.
+2. One provider can serve both lists. Use `client_id` for the public client whose ID token a person
+   presents. Use `audience` for the API in the access token a service obtains. Each token fits one list,
+   and that list decides the domain.
+3. Keep the certificate anchors in unrelated hierarchies. The broker refuses to start if one anchor
+   directly signs the other. It also refuses any connection whose chain ends at both.
+4. For workloads, the rules are:
+    - A workload never authenticates with a directory password.
+    - The verifier's `filter` keeps a person-like service account out.
+    - Directory groups reach a workload only as a `machine_group:` subject, which you opt into per
+      verifier, so a workload cannot inherit a person's grants by any route.
+
+### What is trusted, and what is not
+
+| Trusted | Not trusted |
+|---|---|
+| Your configured CA, or your identity provider's published keys | Any other CA or provider, even one that names the same user: refused |
+| The principal the verifier works out: a certificate's mapped entry, an OIDC principal claim, a SPIFFE ID or a service account name | A group or role inside the credential: ignored, because groups come from the directory |
+| A directory entry the principal matches exactly once | A name that matches more than one entry: refused |
+
+!!! tip "Test it in CI"
+    Principal names show the domain. `user:alice@example.com` is a person. `app:ci-deploy` and
+    `spiffe://example.com/backup` are workloads. So a [policy](../operate/policy/roles-scopes-grants.md) test can check, with no
+    credential, that a grant for people never matches a workload.
+
+### Machines
+
+A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
+[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Scripts and services](../install/scripts-and-services.md) sets each
+one up.
+
+- **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a
+  projected token with the audience `port49` against the cluster's published keys. The principal is
+  `system:serviceaccount:<namespace>:<name>`. No secret sits at rest.
+- **Workload certificates** are for hosts outside a cluster. The `x509` machine verifier has its own trust
+  anchor. The principal is the certificate's one URI SAN, a SPIFFE ID.
+- **A machine OIDC client** is for a workload that gets its token from your identity provider. The
+  verifier lists the client ids it accepts, each tied to its subject. The principal is `app:<client_id>`.
+
+A workload's access is its own identity subject's in policy. It can be mapped to a directory entry for
+group membership, but only to a machine-scoped group.
+
+A deleted service account's token stays valid until its own expiry or [`broker.identity.max_token_age`](../reference/config/port49d.md#broker-identity-max_token_age),
+whichever comes first. To stop it sooner, [revoke](../start/background/revocation.md) the principal.

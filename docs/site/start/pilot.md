@@ -211,6 +211,4 @@ While port49d is stopped, don't run `docker compose up`: it starts port49d again
 - The setup files on a switch that also has another TACACS+ server configured.
 - What happens when the trial certificates end. To be safe, go back before then, or stop port49d.
 
-## Next
-
-[Before you start](../install/index.md) the real install: the servers, certificates and sign-in it needs.
+Next: [Before you start](../install/index.md) the real install, with the servers, certificates and sign-in it needs.
