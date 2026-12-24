@@ -6199,10 +6199,10 @@
 <p>A platform set is a numbered version of what port49 knows about each platform: what its reply looks like, which commands it
 sends and how its privilege is written. Your policy pins one with <code>platform_set:</code>. This page shows how to move to a newer
 set as a reviewed change. At the end the policy names a set, and you know what changed.</p>
-<p>A policy that pins none uses <code>1.0.0</code> on every later binary, so upgrading port49 never changes what a policy renders.
+<p>A policy must pin one: without <code>platform_set:</code> it is refused. The pin means upgrading port49 never changes what a policy renders.
 <a href="../../../reference/commands/#port49-platform-list"><code>port49 platform list</code></a> and <code>show</code> print the newest set unless you pass <code>--set</code> or the policy.</p>
 <h2 id="do-you-need-to-move">Do you need to move?<a class="headerlink" href="#do-you-need-to-move" title="Permanent link">&para;</a></h2>
-<p>A policy with no <code>platform_set:</code> misses these things, compared with the newest set, <code>1.4.0</code>:</p>
+<p>A policy on <code>1.0.0</code> misses these things, compared with the newest set, <code>1.4.0</code>:</p>
 <table>
 <thead>
 <tr>
@@ -6230,8 +6230,8 @@ set as a reviewed change. At the end the policy names a set, and you know what c
 </tbody>
 </table>
 <p>A platform port49 ships no settings for gets the same generic ones in every set.</p>
-<p>port49d and the broker print a notice at start and at each reload while the policy names no set. <code>check-config</code> and
-<a href="../../../reference/commands/#port49-policy-test"><code>port49 policy test</code></a> print it too. It refuses nothing.</p>
+<p>port49d, the broker and the policy commands refuse a policy with no set. The error names the line to write. To see what a move
+changes first, run <a href="../../../reference/commands/#port49-platform-upgrade"><code>port49 platform upgrade</code></a> with <code>--to</code>. It works on a file with no set, and compares the move with <code>1.0.0</code>.</p>
 <ul>
 <li><strong>No Junos devices:</strong> move when you like, with the steps below.</li>
 <li><strong>A new deployment with Junos:</strong> put <code>platform_set: 1.4.0</code> in the policy from the start, before you add Junos devices.</li>

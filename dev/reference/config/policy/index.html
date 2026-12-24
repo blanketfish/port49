@@ -6345,7 +6345,7 @@
 <p>Paths below use <code>[]</code> for an item of a list and <code>&lt;name&gt;</code> for a name you choose. A key that holds a block has no entry of its own; look at the keys under it. Durations need a unit, for example <code>60s</code>.</p>
 <p>An adapter is port49's settings for one platform. A platform set is a numbered version of all the adapters port49 ships. Most policies set nothing under <code>platforms:</code>.</p>
 <p>A session-only platform here is one that gets all its command rules at login and never asks about a single command. Junos is one from set <code>1.1.0</code> on.</p>
-<p>With set <code>1.0.0</code>, which a policy that names no set uses, port49 does not send your <code>permit</code> and <code>deny</code> rules to Junos: what a user can run depends on the login class on the device and on any <code>attributes:</code> you set.</p>
+<p>With set <code>1.0.0</code>, the oldest, port49 does not send your <code>permit</code> and <code>deny</code> rules to Junos: what a user can run depends on the login class on the device and on any <code>attributes:</code> you set.</p>
 <p>Rules are written as words: <code>*</code> for one word, <code>**</code> for any number, and <code>/regex/</code> or <code>@class</code> for a term. See the policy guide for the grammar. Rules are never quoted in an error: a refusal names the list and the position.</p>
 <h2 id="top-level-keys">Top-level keys<a class="headerlink" href="#top-level-keys" title="Permanent link">&para;</a></h2>
 <table>
@@ -6360,7 +6360,7 @@
 <tr>
 <td><a id="platform_set"></a><code>platform_set</code></td>
 <td>string</td>
-<td>The version of the platform set this policy uses, for example <code>1.0.0</code>. An upgrade of port49 keeps using it, so the adapters change only when you change this. Unset means <code>1.0.0</code>, the oldest. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships.</td>
+<td>Required. The version of the platform set this policy uses, for example <code>1.4.0</code>, the newest. An upgrade of port49 keeps using it, so the adapters change only when you change this. A policy with no <code>platform_set</code> is refused, and the error names the line to write.<br><br>If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships.</td>
 </tr>
 </tbody>
 </table>
