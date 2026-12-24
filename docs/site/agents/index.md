@@ -26,6 +26,7 @@ you find one, tell the person who asked you.
 
 ## Every case
 
+- [Device list: every case](inventory.md)
 - [Policy: every case](policy.md)
 - [Problems: every case](problems.md)
 - [Client and Python library: every case](python-host-keys.md): the client's session, `port49 ssh`, hardware keys, and the library's
