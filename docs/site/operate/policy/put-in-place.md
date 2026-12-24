@@ -5,72 +5,65 @@ description: Test a change to the policy, put it in place for each install metho
 
 # Put a policy in place
 
-Use this page to change a rule, a role, a grant or an inventory file. At the end every port49d and broker runs the new file,
-and you have seen it say so. Do this as a change of its own, not together with an upgrade. If your devices come from NetBox or
-Nautobot, the inventory file isn't used: change the device there ([Add, change or remove a device](../devices/change.md)).
+At the end, every port49d and broker uses your new policy, and you have seen each one say so. Nothing restarts.
+
+An inventory file goes in the same way: use `inventory.yaml` where the steps say `policy.yaml`. If your devices come from NetBox or Nautobot, change
+them there instead ([Add, change or remove a device](../devices/change.md)).
 
 !!! warning "Never restart port49d to push a file through"
-    At a start, port49d doesn't compare the file with the one before. A start can lock out every device that the file leaves
-    out. After a refusal the old file stays in force, so logins go on. Fix the file and apply it again instead.
+    A restart skips checks that protect you, such as the one that refuses a file that shuts out many devices at once. If port49 refuses your file, it
+    keeps the old one and logins go on. Correct the file and put it in place again.
 
 ## Steps
 
-1. Edit the file in your policy repository, and test it before it goes anywhere. Command reference:
-   [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) and
-   [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff). [Reviewing a change](test-and-review.md#review-a-policy-change) says
-   what to look for.
+1. Test the file, and compare it with the one in use (here `old-policy.yaml`):
 
     ```sh title="In your policy repository"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
-    port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml
+    port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
     ```
 
-    `port49d.yaml` is a copy of the file your port49d reads (`/etc/port49/port49d.yaml` with systemd). Without it `policy test`
-    checks key paths against the wrong folder.
-
-    You should see `policy test` end with a count and `0 failed`. `policy diff` prints a line for each change in access. It exits 0 when
-    no widening or new person needs an answer, and 1 when one does: [Reviewing a change](test-and-review.md#review-a-policy-change) says what answers each line.
+    You should see `0 failed` from [`policy test`](../../reference/commands/port49.md#port49-policy-test). Read what
+    [`policy diff`](../../reference/commands/port49.md#port49-policy-diff) lists, and check that you keep your own access. If either one ends with exit code 1, see
+    [Test and review a change](test-and-review.md).
 
 2. Put the file in place.
 
     === "systemd"
 
-        Copy `policy.yaml` (and `inventory.yaml`, if you use one) to `/etc/port49/` on every port49d and broker host, and
-        `policy.yaml` to the port49-inventory host too, if it is another one: port49-inventory judges what to publish with the same
-        policy ([`policy_file`](../../reference/config/port49-inventory.md#policy_file)). Then on each port49d and broker host:
+        Copy `policy.yaml` to `/etc/port49/` on every port49d and broker server. If port49-inventory runs on a server of its own, copy it there too: it
+        [reads the same policy](../../reference/config/port49-inventory.md#policy_file). Then, on each port49d and broker server:
 
         ```sh title="On the port49d and broker servers"
         sudo systemctl reload port49d port49-broker
         ```
 
-        This restarts nothing. Both also read a changed file by themselves within seconds.
+        This restarts nothing. Both also notice a changed file by themselves within about 10 seconds.
 
     === "Containers"
 
-        Edit `config/policy.yaml` or `config/inventory.yaml` on the host. A file edited inside a volume is reverted at the next
-        `up`. `setup` copies the files into the volumes, so run it first. Check the files it copied ([`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)): `check-config` reads the volume, not `config/`.
+        Put the file in `config/policy.yaml`. `setup` copies it to where port49d and the broker read it. Then let both check it
+        ([`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config),
+        [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)):
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose run --rm setup
         docker compose run --rm --no-deps port49d check-config
         docker compose run --rm --no-deps port49-broker check-config
-        docker compose up -d
         ```
 
-        `up -d` runs `setup` again and leaves the running containers alone. port49d and the broker read the files again by themselves
-        within seconds, with no restart.
+        port49d and the broker notice the new file by themselves within about 10 seconds. Nothing restarts.
 
     === "Helm"
 
         ```sh title="Where you run kubectl and helm"
-        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-          --set-file policy=policy.yaml --set-file inventory=inventory.yaml
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file policy=policy.yaml
         ```
 
-        This restarts no pod. **It takes up to about 2 minutes.** Kubernetes first updates the files in the pods, then port49d
-        and the brokers read them and need two equal reads, 5 seconds apart.
+        No pod restarts. It takes up to about 2 minutes, because Kubernetes first has to update the file in the pods. For an inventory file, the option is
+        `--set-file inventory=inventory.yaml`.
 
-3. Check that the file is in force. Take the hash of your file, then look for it in the log of every process.
+3. Check that every process uses it. This prints the hash of your file and the last line each process wrote about its policy:
 
     === "systemd"
 
@@ -92,7 +85,7 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
 
     === "Helm"
 
-        `helm upgrade` succeeds even if port49 refuses the new file, so always check.
+        `helm upgrade` succeeds even if port49 refuses the file, so always check.
 
         ```sh title="Where you run kubectl and helm"
         sha256sum policy.yaml
@@ -101,28 +94,15 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
         done
         ```
 
-        A pod that started after the edit has no such line, because it read the file at its start.
+        A pod that started after the change has no such line.
 
-    You should see one line for each process. `reloaded`, `in force again` or `unchanged ... in force` with your hash means the
-    file is in force. For an inventory file, look for `inventory reload` instead.
+    You should see one line for each process, with your hash and `reloaded`, `in force again` or `unchanged ... in force`. For an inventory file, look for
+    `inventory reload` instead.
 
 ## If a process says `refused`
 
-The line gives the reason. The policy before it stays in force, logins go on, and the alert
-[port49_policy_file_refused](../../reference/alerts.md#port49_policy_file_refused) fires after 5 minutes. For an inventory, the
-metric `port49_inventory_file_refused` is 1 while port49 refuses one. Fix the file and apply it again.
+The line gives the reason. The policy from before stays in use, and logins go on. Correct the file and put it in place again. After 5 minutes the alert
+[port49_policy_file_refused](../../reference/alerts.md#port49_policy_file_refused) tells you too.
 
-## Helm: what a change to a value does
-
-| You change | What happens |
-|---|---|
-| `policy`, `inventory` | No restart. port49d and the brokers read the file again. |
-| `inventory`, with `inventoryService.sync` filled | Nothing. The devices come from NetBox or Nautobot. |
-| `inventoryService` and `config.inventory` | port49-inventory restarts. Logins go on. |
-| `inventoryService.signingPublicKey` or `inventoryService.url` | port49d and the brokers restart, one after the other. Follow [A lost or leaked inventory key](../../fix/inventory-key.md). |
-| A device key in its Secret | No restart. Follow [Rotate a device key](../keys/device-key.md). |
-| `config.port49d`, and values that end up in `port49d.yaml` | port49d's pods restart, one after the other. |
-| `config.broker`, and values that end up in `port49-broker.yaml` | The brokers restart, one after the other. |
-
-A change of the policy and of the config in one upgrade is a restart, so do the policy first, and the config once the new policy
-is in force.
+When you need it: with Helm, a change to `config.port49d` or `config.broker` restarts pods, and a change to the policy doesn't. If you change both, put the
+policy in place first and check it, then change the config.

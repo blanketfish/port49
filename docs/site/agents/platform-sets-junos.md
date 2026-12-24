@@ -7,8 +7,7 @@ description: Move Junos devices that are already in use from platform set 1.0.0 
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
-This page moves Junos devices that port49 already handles from platform set `1.0.0` (or no set) to the newest. It takes an
-afternoon for a small fleet. At the end your `permit` and `deny` rules reach the devices, and nobody lost access. For
+This page moves Junos devices that port49 already handles from platform set `1.0.0` to the newest. At the end your `permit` and `deny` rules reach the devices, and nobody lost access. For
 everyone else, see [Move to a newer platform set](../operate/policy/platform-sets.md).
 
 !!! warning "The order matters"
@@ -18,12 +17,15 @@ everyone else, see [Move to a newer platform set](../operate/policy/platform-set
 
 ## Do you need this? {#move-junos}
 
-Only if port49 handles logins on your Junos devices and your policy names no [`platform_set`](../reference/config/policy.md#platform_set), or `1.0.0`. Nothing breaks if
+Only if port49 handles logins on your Junos devices and your policy says [`platform_set: 1.0.0`](../reference/config/policy.md#platform_set). Nothing breaks if
 you stay there. But port49 sends Junos none of your rules, so a `deny` in a role does nothing. What people can do depends on
 the login class on the device and on any `attributes:` in the policy.
 
 [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) reports them as `unenforced_rules`. port49d and the broker warn of each role whose `deny` does nothing,
 at a start and at each reload. On the newer sets your rules count.
+
+A policy that names no set is refused. If yours names none, write `platform_set: 1.0.0` first: that changes nothing on the devices. Then follow this page.
+Don't write a newer set to get past the refusal.
 
 All Junos devices on one policy move together. We tested the steps on virtual Junos devices, not on hardware.
 
@@ -142,3 +144,59 @@ for `p49-remote`, so they don't cover everything a broader class allows. In a te
 - Someone with a read-only role that permits `**` could do everything.
 
 If the device has no user `remote`, every new login of a port49 user ends at once.
+
+## What each set adds {#what-each-set-adds}
+
+A policy must name a set. Without the line, port49d, the broker and the policy commands refuse the file, and the error names the line to write.
+`port49 platform upgrade` still reads such a file, as `1.0.0`. [`port49 platform list`](../reference/commands/port49.md#port49-platform-list) and
+[`port49 platform show`](../reference/commands/port49.md#port49-platform-show) print the newest set unless you give `--set` or the policy.
+
+| Set | What it adds |
+|---|---|
+| `1.0.0` | The first set. Junos is session-only and no level is rendered. |
+| `1.1.0` | Junos renders your command rules into the session reply (`command_projection: junos_regex`): permission bits with their reach, carve-outs and the smallest bits a grant needs. |
+| `1.2.0` | `rpc_entry_denies: ["junoscript **", "op **"]` on Junos. Where a deny is the only guard beneath a sent bit, the reply adds them. That closes the CLI's `xml-mode` and `op url` routes into a native RPC and that session's NETCONF. |
+| `1.3.0` | `deny_reach_bits: [view-configuration]` on Junos. A reply may send that bit where the grant permits a carve-out of it, with the rest of its reach denied on the wire. Read only where `rpc_entry_denies` is kept. |
+| `1.4.0` | A stricter `port49 devices check-config` on `arista_eos` and `cisco_iosxe`. |
+
+A platform port49 ships no settings for gets the same generic ones in every set.
+
+What `check-config` reports from `1.4.0` on:
+
+- **Both platforms:** an enable list that holds `local`, `enable`, `line` or `none` anywhere in it. Set `1.3.0` read only a list that ended in `local` or
+  `enable`. It also reports a login list that holds `none`.
+- **`arista_eos`:** a console enable list that holds `none`, and one that holds `local` when the configuration sets no `enable password` or
+  `enable secret`. Without one, anyone who can log in on the console gets full access and is never asked for a password.
+- **`cisco_iosxe`:** a router with no enable secret. With no enable list either, anyone who can log in on the console gets full control without a
+  password. `enable password` also counts as set, but only `enable secret` was tested, so use that.
+
+### What `port49 platform upgrade` prints
+
+- each adapter key that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
+- the `acknowledge:` entry each key marked `gated` needs;
+- how many devices of each platform the inventory has, when something needs no entry because no device has the platform;
+- each key a `platforms:` block keeps its own value for;
+- what the move would quarantine, or turn into a reply that refuses (a projection refusal).
+
+`--write` rewrites the `platform_set` line and nothing else, even when the report lists problems. A port49d that reads the file loads it within seconds, so use it on a copy.
+
+A platform that no device in the inventory has needs no entry when the policy moves to a newer set. If port49d servers have different inventories, run both commands once
+with each. An entry is still needed:
+
+- if the policy has a `platforms:` block for that platform, in the old or the new version;
+- if the inventory has no devices at all;
+- when moving back to an older set, also for platforms you don't have. `policy diff` prints the entries.
+
+### What was measured
+
+[L101](lab-register.md#l101) (closed) moved Junos devices to `1.4.0` and back on two virtual images, with the steps in the right and in the wrong order. On `1.0.0`,
+someone whose role denies `show snmp **` could run `show snmp statistics`.
+
+Under set `1.2.0`'s reply, REST, the XML API (`xnm-clear-text`, `xnm-ssl`) and `outbound-ssh` were closed. A user with the measured bits (`view`,
+`view-configuration`, `clear`, `network`, `trace`) could not read `/config` over `scp`, `sftp` or `ftp`, with or without the deny ([L59](lab-register.md#l59), closed). A readonly
+user can still write a file with `| save` or the pager's `s`.
+
+`port49 devices check-config` passes `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` under set `1.2.0` or later. It still reports `xnm-ssh`, `web-management` and
+`extension-service`, which are unmeasured. On vSRX the REST result comes from one clean run, because `web-api` restarted during the other REST requests.
+
+What these replies do on a Junos release or hardware family the lab didn't run is unknown.
