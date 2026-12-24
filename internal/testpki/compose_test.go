@@ -69,3 +69,48 @@ func TestWriteComposeWritesTheStacksFiles(t *testing.T) {
 func operatorCert() string { c, _ := LabClientFiles(ComposeOperator); return c }
 func operatorKey() string  { _, k := LabClientFiles(ComposeOperator); return k }
 func bobCert() string      { c, _ := LabClientFiles(ComposeBob); return c }
+
+// WriteComposeValid gives every certificate it writes, the CAs' included, the validity asked for, and refuses one
+// outside 1h to 720h, naming the range.
+func TestWriteComposeValidGivesEveryCertificateTheValidity(t *testing.T) {
+	now := time.Now()
+	for _, valid := range []time.Duration{time.Hour, 72 * time.Hour, 720 * time.Hour} {
+		dir := t.TempDir()
+		if err := WriteComposeValid(dir, "alice@example.com", now, valid); err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			// Certificates only: the keys beside them are never opened.
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".pem") || strings.HasSuffix(path, "-key.pem") {
+				return err
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			b, _ := pem.Decode(raw)
+			c, err := x509.ParseCertificate(b.Bytes)
+			if err != nil {
+				return err
+			}
+			n++
+			if got := c.NotAfter.Sub(now); got < valid-2*time.Second || got > valid+2*time.Second {
+				t.Errorf("valid %v: %s is good for %v", valid, path, got)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n < 12 {
+			t.Errorf("valid %v: only %d certificates found", valid, n)
+		}
+	}
+	for _, valid := range []time.Duration{0, 59 * time.Minute, 721 * time.Hour} {
+		err := WriteComposeValid(t.TempDir(), "alice@example.com", now, valid)
+		if err == nil || !strings.Contains(err.Error(), "between 1h and 720h") {
+			t.Errorf("valid %v: %v", valid, err)
+		}
+	}
+}
