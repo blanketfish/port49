@@ -134,7 +134,7 @@ of the workload. Refusing the overlap would buy nothing.
 `svc_backup`. `username:` is required: a service account has no login name of its own.
 Check a policy offline with `port49 policy test --policy policy.yaml --inventory <file>`.
 
-## 6. 3am
+## 6. When logins fail
 
 What the operator sees. `<cluster>` is the verifier's `cluster` name with its issuer.
 

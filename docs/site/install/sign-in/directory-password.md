@@ -95,7 +95,7 @@ accounts and workload entries are refused.
 2. Past either limit the answer is `429 sign_in_throttled`.
 3. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past the limit.
 4. A successful sign-in clears that person's count.
-5. At 3am, [`port49 directory unlock <principal>`](../../reference/commands/port49.md#port49-directory-unlock) clears one person's count. Run it on your workstation, through your
+5. If someone is locked out, [`port49 directory unlock <principal>`](../../reference/commands/port49.md#port49-directory-unlock) clears their count. Run it on your workstation, through your
    agent.
 
 ## Enrolling the authenticator

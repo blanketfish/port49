@@ -258,12 +258,12 @@ After step 2 has finished everywhere, check each kind of record:
 
     Its budget is half `refresh_interval`, so a large fleet can take several intervals to finish its first pass. While step 2
     rolls out, regions on different `current` keys move pins back and forth: finish step 2 promptly. The lines the pass prints
-    are in the [3am index](../../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
+    are in the [log lines](../../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
 
 ??? info "A pin that opens under neither key"
     A key was retired while it still sealed pins: `port49_directory_pins_unopenable` counts them, and bind, mint and refresh
     fail for that principal. The fix is in the
-    [3am index](../../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
+    [log lines](../../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open).
 
 ### Rotating again {#rotating-again}
 

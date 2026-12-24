@@ -7,7 +7,7 @@ or a closed lab row. `TestEveryMatrixRowHasEvidence` fails when a row of the
 [design's failure table](https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-21-port49-design.md)
 is missing here or has no evidence.
 
-## At 3am
+## When logins fail
 
 | You see | What the devices do | Do this | Page |
 |---|---|---|---|
@@ -41,4 +41,4 @@ is missing here or has no evidence.
 | **Revocations file missing or refused** | port49d does not start: no listener, so the device falls to local | port49d exits naming the file | `port49d init-revocations` once; fix the file's mode | `TestARevocationsFileOthersCouldWriteIsRefused` |
 | **Certificate status unavailable** | A new token for the issuers it covers is refused 503 with `on_unavailable: refuse`; the agent retries | `port49_tls_cert_status_unavailable`, `port49_crl_next_update_passed` | Restore the CRL or OCSP responder | `TestAnAgentConnectingDuringAStatusOutageIsToldToTryAgain`, `TestRunRefusesOnAStaleCRL` |
 | **Policy refresh incomplete** | A context not yet reached keeps its previous policy until the retry (30 s) reaches it | `port49_policy_refresh_pending` | Restore the store | `TestAScheduledRefreshTheStoreStopsIsPending`, `TestARefreshTheStoreStopsIsRetried` |
-| **Store restored from a snapshot** (not a §12 row; Decision 2) | See the 3am table: a token minted before the restore is refused `token_spent` once; the broker's purge follows | `port49_store_restore_detected_timestamp_seconds` above 0 (ticket `port49_store_restore_detected`) | Start a broker and follow the runbook; after a restore of the spool or `broker.state_dir` too, run its step 3's token delete | `TestFailureMatrix/restore_floor` |
+| **Store restored from a snapshot** (not a §12 row; Decision 2) | See the table at the top: a token minted before the restore is refused `token_spent` once; the broker's purge follows | `port49_store_restore_detected_timestamp_seconds` above 0 (ticket `port49_store_restore_detected`) | Start a broker and follow the runbook; after a restore of the spool or `broker.state_dir` too, run its step 3's token delete | `TestFailureMatrix/restore_floor` |

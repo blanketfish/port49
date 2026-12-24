@@ -39,7 +39,7 @@ The keys that matter:
     Put the key file in place first, then add the policy line that names it. To remove a key, take the policy line out
     first, then the file.
 
-    The other order is a 3am outage. A policy line naming a file that is not there makes port49d refuse its start
+    The other order is an outage. A policy line naming a file that is not there makes port49d refuse its start
     (`lstat ...: no such file`). On a restart it crash-loops until you restore the file or take the line out.
 
     - systemd: `Restart=` keeps retrying and the journal repeats the line.

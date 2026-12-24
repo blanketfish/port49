@@ -89,7 +89,7 @@ healthy from now on, see [Check that everything is healthy](../operate/check-hea
 Three things to know when you read what port49 sends:
 
 - Process logs go to stderr: journald under systemd, `docker compose logs`, `kubectl logs`. They never hold a token, password, challenge or response.
-  The lines worth knowing at 3am are on [Log lines](../reference/log-lines.md). The decision log is separate: see its [fields](../reference/decision-log.md).
+  The lines worth knowing in an outage are on [Log lines](../reference/log-lines.md). The decision log is separate: see its [fields](../reference/decision-log.md).
 - No metric carries a device name or address. To find out which device, read the decision log.
 - Accounting records can arrive twice, so [dedupe them](../reference/decision-log.md#accounting-at-least-once). When port49d runs out of
   connection slots it [turns devices away](../reference/log-lines.md#what-happens-at-the-connection-limit).

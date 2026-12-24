@@ -166,7 +166,7 @@ need them.
 
 ## When an admin call is refused
 
-The words each refusal prints, and the fix, are in the [3am index](../fix/index.md). Some
+The words each refusal prints, and the fix, are in [Fix a problem](../fix/index.md). Some
 refusals depend on the deployment, such as an attestation that does not chain or a store that is down. Those are on the
 troubleshoot page for [systemd](../fix/wont-start-systemd.md), [containers](../fix/wont-start-containers.md) or
 [Helm](../fix/wont-start-helm.md). With every broker down, use the [break-glass revoke](../operate/people/revoke.md#break-glass).

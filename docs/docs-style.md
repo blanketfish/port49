@@ -7,17 +7,21 @@ and the lab register follow them too, but may carry more detail.
 
 Ask one question: **when does the reader need it?** The answer decides the area, whatever the topic is.
 
-| The reader | Area |
+| The reader | Tab |
 |---|---|
-| wants to know what port49 is, or try it | Start here |
+| wants to know what port49 is, or try it | Start |
 | sets port49 up, or adds an optional part | Install, in the order it is done, or under Optional |
+| logs in to devices, or writes a script or a playbook that does | Use |
 | changes, checks or renews something that already runs | Operate |
-| has a problem right now | Fix a problem, named by what they see |
-| logs in to devices | Sign in and connect |
-| writes a script, a playbook or an AI agent | Automate |
-| wants to know why it behaves like that | How it works, without steps |
+| has a problem right now | Fix, named by what they see |
 | looks up one setting, command, metric or message | Reference |
+| is an AI agent, or needs every case and every measurement | the agent area, `docs/site/agents` |
 
+- **The areas are tabs.** A page shows only its own area's menu, so an area must make sense by itself.
+- **A page is called what its menu entry is called.** The front matter's `title` may say more, for a browser tab and a search result.
+- **The agent area is not in the menu.** The search finds it and `llms.txt` lists it first. Measurements, rare cases and rules for an
+  agent go there. Something that could lock a reader out, lose data or open a security hole stays on the page people read, too.
+- **Reference is for looking things up.** No path leads through it.
 - **Each topic has one home.** Other pages link to it. When you move a page, change every link to it. Don't leave a page behind
   that only points somewhere else.
 - **An install step uses only what an earlier step made.** That goes for files, certificates, names and accounts.
@@ -26,6 +30,9 @@ Ask one question: **when does the reader need it?** The answer decides the area,
   pages. If one of them can't do something, it says so in the same place.
 
 ## Each page
+
+A task page has at most 1,000 words. No page for people has more than 2,000. `tests/ci/docs_length_test.go` counts them as the reader
+sees them, with includes. Text hidden in a box counts too. Cut or merge first, and polish second.
 
 1. **Give the task first.** A reader should get from the top of the page to a working result
    without reading the reasons. Reasons, mechanics and edge cases go in a collapsed box or on
@@ -43,7 +50,9 @@ Ask one question: **when does the reader need it?** The answer decides the area,
    to miss: `!!! warning`, above the command. Background that most readers skip: `??? info`.
 7. **Don't assume that port49 works** on a page about a problem. Give the command that starts, stops or checks it, for all three ways
    to run it, and what it costs.
-8. **Say what we haven't tested.** A claim about a device needs a lab result. Without one, write "We haven't tested this".
+8. **End a page on the path with one next page.** The path goes from Home to the first login on a device, and on to backups and
+   monitoring. A list of links makes the reader choose again; `Next:` and one link doesn't.
+9. **Say what we haven't tested.** A claim about a device needs a lab result. Without one, write "We haven't tested this".
 
 ## Each sentence
 
@@ -68,6 +77,9 @@ Ask one question: **when does the reader need it?** The answer decides the area,
 - every link, also a full web address and a link to a file in this repository, leads somewhere
 - the three install, upgrade and troubleshooting pages and the platform pages have the same sections in the same order
 - the facts a page must keep are still there (`mustSay` in `tests/ci`): when you move a fact, move its line too
+- no page for people is over its word limit. `stillOver` in that test lists the pages that are, and it may only shrink
+- every page is called what its menu entry is called
+- nothing a reader sees says "3am"
 - no message port49 prints names an internal document
 
 They can't tell whether a page makes sense. Before a release, give the pages to someone who doesn't know port49, with a job to do,
@@ -75,7 +87,7 @@ and fix the places where they get stuck.
 
 ## Messages the software prints
 
-A finding, alert or error is read by someone with a problem, often at 3am. Each one says three
+A finding, alert or error is read by someone with a problem, often in the middle of the night. Each one says three
 things in their words:
 
 1. **What is on or wrong,** naming the actual service, setting or line.
@@ -106,7 +118,7 @@ Two more rules, because someone will do exactly what the message says:
 
 ## Words
 
-Some words are port49's own terms. Each is defined once in the concepts glossary and linked on
+Some words are port49's own terms. Each is defined once on the page Words we use and linked on
 first use per page. Other words are shorthand the code and the design use; the docs replace them.
 
 ### Defined terms (keep, link on first use)
@@ -138,3 +150,4 @@ first use per page. Other words are shorthand the code and the design use; the d
 | pin, pinned (directory sense) | port49 ties the principal to the directory entry it first saw |
 | holds the line | say what keeps working |
 | fails closed / fails open | refuses / allows when it can't check |
+| 3am | the situation: "in an outage", "when logins fail", "if someone is locked out" |
