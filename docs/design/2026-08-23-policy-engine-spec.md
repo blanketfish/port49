@@ -4977,14 +4977,14 @@ platform ships only if the device's commit checker takes every wire regex shape 
 renders** (§8, "The device validates configuration but not wire attributes"; L9): if it rejects
 one, that set ships Junos unprojected, which fails closed, rather than send a regex the device
 may ignore or read otherwise. **A
-policy that pins none is refused at load, by every tool and daemon that loads one.** (Ruling 2026-12-24. Until then a policy
+policy that pins none is refused at load, by every tool and daemon that loads one.** (Until then a policy
 that pinned none rendered with 1.0.0, the first set, which gave an operator old device settings without their knowing, and
 Junos none of its command rules.) The refusal says what is missing, why, the line to write (the newest set the binary ships)
 and how to see what the move changes; where the inventory has devices that 1.0.0 sends no command rules to and the newest
 does (Junos), it also says why the newest set cannot simply be added to a policy in use (§12), and offers `platform_set: 1.0.0`
 as the line that changes nothing. `port49 platform upgrade` reads a file with no line as set 1.0.0, so it stays the way out.
-A port49d whose policy file lacks the line does not start on a new binary, and one already running keeps the policy it has until
-a reload, which refuses the file as any other refused policy. The policies port49 ships pin the
+A port49d started on a file that lacks the line does not start, and says why; one running that is reloaded onto such a file
+refuses it as any refused policy, and keeps serving the one it has. The policies port49 ships pin the
 newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and
