@@ -165,7 +165,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
 
 The setup pages tell you to take the switch out of the inventory to get break-glass back. With one switch, that
 doesn't work: port49d refuses an inventory with no device, keeps serving the switch, and logs `the new inventory
-names no device; an empty inventory admits nothing, so it is never loaded`. A restart doesn't help either: port49d
+names no device; an empty inventory admits nothing, so it is never loaded; to take the last device off port49, stop port49d`. A restart doesn't help either: port49d
 starts again with the switch it had.
 
 Stop port49d instead:
