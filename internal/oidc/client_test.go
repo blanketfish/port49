@@ -51,7 +51,7 @@ func TestReadIDTokenChecksWhatAClientChecks(t *testing.T) {
 		"several audiences and no azp": {with("aud", []string{"port49-cli", "other"}), "", "no azp"},
 		"another azp":                  {with("azp", "other"), "", "azp is not"},
 		"no sub":                       {with("sub", nil), "", "no usable sub"},
-		"no auth_time":                 {with("auth_time", nil), "", "no auth_time"},
+		"no auth_time":                 {with("auth_time", nil), "", "did not send the auth_time claim"},
 		"a date as a string":           {with("iat", "1700000000"), "", "NumericDate"},
 		"exp before iat":               {with("exp", now.Add(-time.Minute).Unix()), "", "expires before"},
 		"another nonce":                {good, "n-2", "nonce is not"},

@@ -34,6 +34,12 @@ func (t IDToken) String() string {
 // GoString is String.
 func (t IDToken) GoString() string { return t.String() }
 
+// noAuthTime is what a person and an operator read when the provider leaves
+// auth_time out. The refusal stays: without it no session ceiling can be set.
+const noAuthTime = "the provider did not send the auth_time claim, and port49 needs it to know when the person " +
+	"signed in. In Microsoft Entra ID it is an optional claim: an admin adds auth_time to the ID token under " +
+	"Token configuration in the app registration"
+
 // ReadIDToken reads raw as an ID token issued to clientID by issuer: a
 // compact JWS whose alg is one Ruling 3 accepts (none and the HMACs are
 // ErrAlgorithm); iss exactly issuer; aud naming clientID, and azp as
@@ -80,7 +86,7 @@ func ReadIDToken(raw, issuer, clientID, nonce string) (IDToken, error) {
 	case !okIat || !okExp:
 		return IDToken{}, errors.New("the ID token's iat or exp is not a NumericDate")
 	case len(c.AuthTime) == 0:
-		return IDToken{}, errors.New("the ID token has no auth_time")
+		return IDToken{}, errors.New("the ID token: " + noAuthTime)
 	case !okAt:
 		return IDToken{}, errors.New("the ID token's auth_time is not a NumericDate")
 	case exp.Before(iat):

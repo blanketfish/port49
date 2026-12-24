@@ -17,7 +17,7 @@ port49 refuses a person's ID token unless all of this is true (`internal/oidc/ve
 
 - `iss` equals [`issuer`](../reference/config/port49d.md#broker-identity-humans-issuer), and `aud` names
   [`client_id`](../reference/config/port49d.md#broker-identity-humans-client_id).
-- `exp`, `iat` and `auth_time` are numbers. A token without `auth_time` is refused with `it has no auth_time, so no session ceiling can be set`.
+- `exp`, `iat` and `auth_time` are numbers. A token without `auth_time` is refused with `the provider did not send the auth_time claim` and the fix. In Entra ID an admin adds `auth_time` as an optional claim on the ID token.
 - `sub` is 1 to 255 printable ASCII characters.
 - The claim in [`principal_claim`](../reference/config/port49d.md#broker-identity-humans-principal_claim) (`email`, `preferred_username` or
   `upn`) is a string in printable ASCII with an `@`, at most 255 characters. port49 lower-cases it into `user:<value>`.
