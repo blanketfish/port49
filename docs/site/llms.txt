@@ -20,6 +20,7 @@
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [Servers: every case](https://blanketfish.github.io/port49/latest/agents/servers/): What port49d sees as a device's address, what the Helm chart needs and mounts, every check on a secret file, and which secret agents pass it.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
 
 ## Home
