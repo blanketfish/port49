@@ -19,7 +19,7 @@
 
 ## Install
 
-- [1. Before you start](https://blanketfish.github.io/port49/latest/install/): What to have ready before you install port49 on systemd, containers or Helm, so that no step stops you halfway.
+- [Before you start](https://blanketfish.github.io/port49/latest/install/): What to have ready before you install port49 on systemd, containers or Helm, so that no step stops you halfway.
 - [systemd](https://blanketfish.github.io/port49/latest/install/systemd/): Install port49 from the package on Linux hosts, step by step, with a check after each step.
 - [Containers](https://blanketfish.github.io/port49/latest/install/containers/): Install port49 with Docker Compose, step by step, with a check after each step.
 - [Helm](https://blanketfish.github.io/port49/latest/install/helm/): Install port49 on Kubernetes with the Helm chart, step by step, with a check after each step.
@@ -27,7 +27,7 @@
 - [Client certificate](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/): Trust a CA for client certificates and set how port49 checks certificate status with OCSP or CRLs.
 - [Directory password](https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/): Let people sign in with a directory password and an authenticator code when there is no identity provider and no PKI.
 - [Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/directory/): Connect port49 to an LDAP directory for groups, certificate mapping and password sign-in, and set the bind, the site and group nesting.
-- [4. Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/): Install the port49 client on your own computer, tell it where the broker is, and sign in once, before you set up devices and policy.
+- [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/): Install the port49 client on your own computer, tell it where the broker is, and sign in once, before you set up devices and policy.
 - [Inventory](https://blanketfish.github.io/port49/latest/install/devices/): Telling port49 which devices exist, from NetBox, Nautobot or a file, and who may change that list.
 - [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, step by step, on a new install or a running one.
 - [Choose what is read](https://blanketfish.github.io/port49/latest/install/devices/what-is-read/): Connect port49 to NetBox or Nautobot so it reads your devices, with the token permissions it needs.
@@ -35,7 +35,7 @@
 - [Site, region and room](https://blanketfish.github.io/port49/latest/install/devices/site-region-room/): Read the site above a room on Nautobot, or the region and site group on NetBox, instead of the default location.
 - [Virtual machines](https://blanketfish.github.io/port49/latest/install/devices/virtual-machines/): Let port49 read virtual firewalls and routers that NetBox or Nautobot keeps as virtual machines.
 - [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a small fleet or CI.
-- [6. Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
+- [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with one that lets you read one device and nothing else, test it, and see port49 decide.
 - [Devices](https://blanketfish.github.io/port49/latest/install/device/): Set up a network device to log people in through port49, what every device needs, and the page for each platform.
 - [Arista EOS](https://blanketfish.github.io/port49/latest/install/device/arista-eos/): Set up an Arista EOS switch so people log in through port49, and what to do when you are locked out partway.
 - [Cisco IOS XE](https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xe/): Set up a Cisco IOS XE router so people log in through port49, and what to do when you are locked out partway.
@@ -44,8 +44,8 @@
 - [Juniper Junos](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/): Set up a Juniper Junos device so people log in through port49, and what to do when you are locked out partway.
 - [Nokia SR Linux](https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/): Set up a Nokia SR Linux device so people log in through port49, and what it does not send.
 - [Other platforms](https://blanketfish.github.io/port49/latest/install/device/other-platforms/): What to expect from a TACACS+ client port49 has not been qualified against, and how the generic adapter serves it.
-- [8. Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
-- [9. Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/): Schedule the etcd and enrollment backups, scrape port49's metrics and load its alert rules, step by step for systemd, containers and Helm.
+- [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/): Set up who may run port49 revoke and port49 directory commands, how attestation roots are loaded, and how many admins to keep.
+- [Turn on backups and monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/): Schedule the etcd and enrollment backups, scrape port49's metrics and load its alert rules, step by step for systemd, containers and Helm.
 - [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
 - [Several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
 - [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a hardware key touch or a fresh identity-provider sign-in each time someone logs in to chosen devices.
