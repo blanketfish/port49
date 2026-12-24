@@ -21,6 +21,8 @@ With a second server, logins go on while the other one restarts or is down.
 
 ## Add it (systemd)
 
+We haven't tested these steps as one procedure.
+
 1. Install the package on the new host ([step 1](systemd.md#1-get-the-software)). It needs no etcd of its own.
 2. Copy these files from the first server over a private channel. The commands, with the owners and modes, are in
    [step 3](systemd.md#3-make-the-secrets):
