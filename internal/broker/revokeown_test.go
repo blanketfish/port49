@@ -17,6 +17,7 @@ import (
 // and their context share (device, username) keys: the shape a self
 // revocation must not reach across.
 const sharedPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

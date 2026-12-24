@@ -313,7 +313,7 @@ func TestABlocksUnreachableRulesAreTheOperators(t *testing.T) {
 		}
 	}
 	// A block may not write the note itself.
-	if _, err := Parse([]byte("platforms:\n  arista_eos: {unreachable_note: {readonly: [x]}}\n"+intersectBody), env()); err == nil ||
+	if _, err := parseSet([]byte("platforms:\n  arista_eos: {unreachable_note: {readonly: [x]}}\n"+intersectBody), env()); err == nil ||
 		!strings.Contains(err.Error(), "platforms.arista_eos: unreachable_note is port49's own record") {
 		t.Errorf("%v", err)
 	}

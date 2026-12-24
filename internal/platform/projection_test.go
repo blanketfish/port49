@@ -9,7 +9,7 @@ import (
 // junosProjected is a projected Junos adapter as a test writes one: spec §8's
 // example bits, readonly and admin ceilings, one template per level.
 func junosProjected(delivery string) Dialect {
-	base, _ := Generic(UnpinnedSet)
+	base, _ := Generic(OldestSet)
 	d := Spec{
 		Supports:            &[]string{"session"},
 		CommandProjection:   ptr(ProjectionJunosRegex),

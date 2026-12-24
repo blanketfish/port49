@@ -15,7 +15,7 @@ func TestParseAtFleetSizeIsWithinTheSettleBound(t *testing.T) {
 	}
 	t.Setenv("PORT49_KEY_LOAD", "not-a-real-key-0123456789")
 	start := time.Now()
-	if _, err := Parse([]byte(benchPolicyText("**")), Env{Now: noon, Devices: benchFleet(benchDevices)}); err != nil {
+	if _, err := parseSet([]byte(benchPolicyText("**")), Env{Now: noon, Devices: benchFleet(benchDevices)}); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); took > 12*time.Second {

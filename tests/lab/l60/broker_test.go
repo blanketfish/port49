@@ -77,7 +77,7 @@ func labPolicy(touch bool) string {
 		scopes += "  - {name: touch_devices, match: {role: touch}, on_missing: include, security_log: true, " +
 			"per_login_mfa: {accept: [hardware_key_touch], reuse_for: 0m}}\n"
 	}
-	return "scopes:\n" + scopes + `roles: [{name: r, privilege: admin, permit: ["**"]}]
+	return "platform_set: 1.0.0\nscopes:\n" + scopes + `roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:` + labEmail + `"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `

@@ -35,6 +35,7 @@ func policyBody(t *testing.T, body string) bool {
 	if !strings.Contains(body, "subjects:") {
 		body += "subjects:\n  - {name: someone, group: g}\n"
 	}
+	body = "platform_set: " + platform.DefaultSet + "\n" + body // a policy must name its set
 	_, err := policy.Parse([]byte(body), policy.Env{})
 	if err != nil {
 		t.Logf("policy refused: %v", err)

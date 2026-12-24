@@ -63,7 +63,7 @@ grants:
 // expires, with the composition that is left: the report covers that one too,
 // or the shadow would go live unreported the day the grant lapses.
 func TestAShadowOnADeviceAnExpiryReturnsIsReported(t *testing.T) {
-	p, err := Parse([]byte(unmappedLevel+`
+	p, err := parseSet([]byte(unmappedLevel+`
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show version]}
@@ -115,7 +115,7 @@ tests:
 func TestAnAcknowledgmentIsReadAtThePresent(t *testing.T) {
 	e := env()
 	e.Now = noon
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: ro, privilege: readonly, permit: [show chassis hardware]}

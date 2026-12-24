@@ -30,7 +30,7 @@ func loadWorkloadText(t *testing.T, body string, mode DirectoryMode) (*Policy, e
 	t.Helper()
 	e := env()
 	e.Directory, e.WorkloadDirectory = DirectoryOn, mode
-	return Parse([]byte(body), e)
+	return parseSet([]byte(body), e)
 }
 
 func machinePolicy(t *testing.T, mode DirectoryMode) *Policy {

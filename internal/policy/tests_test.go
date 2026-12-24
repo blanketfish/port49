@@ -51,7 +51,7 @@ func TestATestAgreesWithTheBrokersMintChecks(t *testing.T) {
 // An inventory device with no platform is answered device_unconfigured, as
 // the broker and explain answer it, not device_quarantined.
 func TestATestOnADeviceWithNoPlatformIsDeviceUnconfigured(t *testing.T) {
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
@@ -210,7 +210,7 @@ tests:
 		}
 	}
 	for _, bad := range []string{"priv_lvl: 16", "priv_lvl: high", "enable: maybe"} {
-		if _, err := Parse([]byte(scopeOK+roleOK+subjOK+grantOK+"tests:\n  - {subject: s, device: leaf-01, "+bad+"}\n"), env()); err == nil {
+		if _, err := parseSet([]byte(scopeOK+roleOK+subjOK+grantOK+"tests:\n  - {subject: s, device: leaf-01, "+bad+"}\n"), env()); err == nil {
 			t.Errorf("%s loads", bad)
 		}
 	}

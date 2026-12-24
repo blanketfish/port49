@@ -15,6 +15,7 @@ import (
 
 // dc1 and dc2 give access, lab is used by nobody, patched delivers a deny, and extra adds a permit through its attached role.
 const accessPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: dc1, match: {site: dc1}}
   - {name: dc2, match: {site: dc2}}

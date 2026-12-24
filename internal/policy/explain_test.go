@@ -211,7 +211,7 @@ func TestExplainReportsAPermitItCannotCompile(t *testing.T) {
 // session and on a command alike.
 func TestExplainNamesTheMintItemError(t *testing.T) {
 	policy := func(attr string) *Policy {
-		p, err := Parse([]byte(`
+		p, err := parseSet([]byte(`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"], attributes: {arista_eos: ["`+attr+`"]}}]
 subjects: [{name: s, identity: "user:s@example.com", username: a_rather_long_username, token_ttl: 60s}]
@@ -271,7 +271,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro]}]`)
 // device_unconfigured, after the grants and before the quarantine; a subject
 // with no grant there still hears no_grants_matched.
 func TestExplainNamesADeviceWithNoPlatform(t *testing.T) {
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 scopes: [{name: all_devices, match: {}}, {name: nx, match: {platform: cisco_nxos}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects:

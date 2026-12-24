@@ -85,7 +85,7 @@ func TestAdminRender(t *testing.T) {
 // A shipped policy names one subject; the admin cells revoke and mint as a second, so the smoke adds
 // that subject and its grant from this one helper rather than hand-copying the lines.
 func TestWithGrantedSubject(t *testing.T) {
-	base := "scopes: [{name: all_devices, match: {}}]\nsubjects:\n  - {name: alice, identity: [\"user:alice@example.com\"], username: alice}\ngrants:\n  - {subject: alice, scope: all_devices, roles: [network_admin]}\nkey_groups: []\n"
+	base := "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nsubjects:\n  - {name: alice, identity: [\"user:alice@example.com\"], username: alice}\ngrants:\n  - {subject: alice, scope: all_devices, roles: [network_admin]}\nkey_groups: []\n"
 	got, err := WithGrantedSubject(base, "bob", "user:bob@example.com", "all_devices", "network_admin")
 	if err != nil {
 		t.Fatal(err)

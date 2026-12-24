@@ -66,6 +66,7 @@ const (
 // network_admin on every device, and bob as an identity subject with no
 // username (the directory supplies it).
 const e2ePolicy = `# The directory end-to-end lab's policy (plan 7g, Task 18).
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

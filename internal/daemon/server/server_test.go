@@ -812,6 +812,7 @@ func quarantinePolicy(t *testing.T, loaded, adminUntil, opUntil time.Time) *poli
 	t.Helper()
 	p, err := policy.Parse([]byte(`
 privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}

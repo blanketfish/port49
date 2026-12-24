@@ -34,7 +34,7 @@ func spec11Env(t *testing.T) Env {
 
 func spec11(t *testing.T, raw []byte) *Policy {
 	t.Helper()
-	p, err := Parse(raw, spec11Env(t))
+	p, err := parseSet(raw, spec11Env(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestTheCompletePolicyExampleShowsWhatItSays(t *testing.T) {
 	// The denies above that decide nothing on §11 as written, because no
 	// permit reaches their commands, decide once one does: noc_tier1 also
 	// holding network_admin's `**`, which dominates none of them.
-	broad, err := Parse([]byte(strings.Replace(string(spec11Raw(t)),
+	broad, err := parseSet([]byte(strings.Replace(string(spec11Raw(t)),
 		"roles: [read_only, no_disruptive]}", "roles: [read_only, no_disruptive, network_admin]}", 1)), spec11Env(t))
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestTheCompletePolicyExampleShowsWhatItSays(t *testing.T) {
 	if err != nil || res.Level != "admin" || len(res.Blob.Attributes) == 0 || res.Blob.Attributes[0] != "priv-lvl=15" {
 		t.Fatalf("svc_oxidized lands at admin, from elevated_session: %+v %v", res, err)
 	}
-	limited, err := Parse([]byte(strings.Replace(string(spec11Raw(t)),
+	limited, err := parseSet([]byte(strings.Replace(string(spec11Raw(t)),
 		"roles: [read_only, no_disruptive]}", "roles: [read_only_limited, no_disruptive]}", 1)), spec11Env(t))
 	if err != nil {
 		t.Fatal(err)
@@ -319,7 +319,7 @@ func shuffleDeep(r *rand.Rand, n *yaml.Node) {
 // unpatched SRX gets the fail-closed reply; a proven word beneath `view`
 // fails closed too (option C); a deny no sent bit reaches projects.
 func TestTheCompletePolicyExampleOnTheShippedSet(t *testing.T) {
-	raw := strings.Replace(string(spec11Raw(t)), "\nroles:\n", "\nplatform_set: 1.1.0\nroles:\n", 1)
+	raw := strings.Replace(string(spec11Raw(t)), "\nplatform_set: 1.0.0\n", "\nplatform_set: 1.1.0\n", 1)
 	srx := func(p *Policy, subject string) Resolution {
 		t.Helper()
 		for _, d := range p.env.Devices {

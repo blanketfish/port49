@@ -107,6 +107,7 @@ func TestPort49dAndTheToolsNameOneBundle(t *testing.T) {
 const unmappedLevel = "privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]\n"
 
 const minimalPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -117,6 +118,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 // alice's subject: the two log in under one username, so one context key
 // on a device. Two subjects may not share a username (spec §2).
 const sharedUsernamePolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com", "user:bob@example.com"], username: alice, token_ttl: 60s}]
@@ -262,6 +264,7 @@ func TestTheDaemonsQuarantineFollowsTheClock(t *testing.T) {
 	now := time.Now()
 	lapse := now.Add(48 * time.Hour).Truncate(time.Second)
 	_, b, err := buildBroker(brokerConfig(t, unmappedLevel+`
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}
@@ -367,7 +370,7 @@ func TestABrokerServerCertificateOutsideItsValidityIsWarnedAtStart(t *testing.T)
 			var out syncBuffer
 			defer func(w io.Writer) { stderr = w }(stderr)
 			stderr = &out
-			cfg := brokerConfig(t, "platform_set: 1.3.0\n"+minimalPolicy)
+			cfg := brokerConfig(t, strings.Replace(minimalPolicy, "platform_set: 1.0.0", "platform_set: 1.3.0", 1))
 			// The lab's client CA stays the one in validity: an expired one has a line of its own.
 			ca, err := os.ReadFile(cfg.Broker.ClientCAFile)
 			if err != nil {
@@ -407,7 +410,7 @@ func TestBrokerTLSErrorsReachPort49dsLog(t *testing.T) {
 	defer func(w io.Writer) { stderr = w }(stderr)
 	stderr = &out
 
-	srv, _, err := buildBroker(brokerConfig(t, "platform_set: 1.3.0\n"+minimalPolicy), "inventory_file", memory.New(time.Now), seedMinter(),
+	srv, _, err := buildBroker(brokerConfig(t, strings.Replace(minimalPolicy, "platform_set: 1.0.0", "platform_set: 1.3.0", 1)), "inventory_file", memory.New(time.Now), seedMinter(),
 		decision.NewJSONLines(io.Discard), metrics.New(prometheus.NewRegistry()))
 	if err != nil {
 		t.Fatal(err)

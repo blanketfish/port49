@@ -26,7 +26,7 @@ func keysFor(refs ...string) string {
 
 func TestKeyGroupsInThePolicyAssignAndAdmit(t *testing.T) {
 	e := env()
-	p, err := Parse([]byte(keyGrouped+keysFor("campus_key", "prod_key")), e)
+	p, err := parseSet([]byte(keyGrouped+keysFor("campus_key", "prod_key")), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestADeviceNoGroupAdmitsIsRefusedNotThePolicy(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "stray", Platform: "arista_eos",
 		Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.9")}})
-	p, err := Parse([]byte(keyGrouped), e)
+	p, err := parseSet([]byte(keyGrouped), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestADeviceNoGroupAdmitsIsRefusedNotThePolicy(t *testing.T) {
 
 func TestAKeyRefPort49dDoesNotHoldRefusesTheDevice(t *testing.T) {
 	e := env()
-	p, err := Parse([]byte(keyGrouped+keysFor("prod_key")), e)
+	p, err := parseSet([]byte(keyGrouped+keysFor("prod_key")), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestAKeyGroupTieOnOneDeviceRefusesThatDevice(t *testing.T) {
 	e.Devices = append(e.Devices, admission.Device{Name: "both", Platform: "arista_eos",
 		Addresses:  []netip.Addr{netip.MustParseAddr("10.0.9.9")},
 		Attributes: map[string]string{"site": "campus", "role": "leaf"}})
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestKeyGroupLoadErrors(t *testing.T) {
 			"match.cidr is not a CIDR prefix"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := Parse([]byte(good+"key_groups:\n"+c.groups), env())
+			_, err := parseSet([]byte(good+"key_groups:\n"+c.groups), env())
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("want %q, got %v", c.want, err)
 			}
@@ -143,7 +143,7 @@ func TestKeyGroupLoadErrors(t *testing.T) {
 func TestInventoryKeyGroupsApplyWithANoticeUntilMoved(t *testing.T) {
 	e := env()
 	e.InventoryKeyGroups = []admission.KeyGroup{{CIDR: netip.MustParsePrefix("10.0.0.0/8"), KeyRef: "prod_key"}}
-	p, err := Parse([]byte(good), e)
+	p, err := parseSet([]byte(good), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestInventoryKeyGroupsApplyWithANoticeUntilMoved(t *testing.T) {
 	}
 	// Both files: the policy's block wins, and the notice names the other.
 	e.InventoryKeyGroups = []admission.KeyGroup{{CIDR: netip.MustParsePrefix("10.0.0.0/8"), KeyRef: "old_key"}}
-	p, err = Parse([]byte(keyGrouped), e)
+	p, err = parseSet([]byte(keyGrouped), e)
 	if err != nil {
 		t.Fatalf("both files refused: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestAPolicyWithTestsLoadsAndItsTestsFindTheirDevices(t *testing.T) {
 // never the load, so an inventory change never waits on a policy edit.
 func TestATestOnAnAbsentDeviceFailsTheRunNotTheLoad(t *testing.T) {
 	body := strings.Replace(good, "device: leaf-01,", "device: leaf-gone,", 1)
-	p, err := Parse([]byte(body), env())
+	p, err := parseSet([]byte(body), env())
 	if err != nil {
 		t.Fatalf("the load refused a test on an absent device: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestARefusedDeviceDoesNotResolve(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "stray", Platform: "arista_eos",
 		Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.9")}})
-	p, err := Parse([]byte(keyGrouped), e)
+	p, err := parseSet([]byte(keyGrouped), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestARefusedDeviceIsNeverRevealedAheadOfTheGrants(t *testing.T) {
 	e.Devices = append(e.Devices, admission.Device{Name: "stray", Platform: "arista_eos",
 		Addresses:  []netip.Addr{netip.MustParseAddr("192.0.2.9")},
 		Attributes: map[string]string{"site": "edge"}})
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestExplainSaysADeviceIsRefusedAndWhy(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "stray", Platform: "arista_eos",
 		Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.9")}})
-	p, err := Parse([]byte(keyGrouped), e)
+	p, err := parseSet([]byte(keyGrouped), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestExplainSaysADeviceIsRefusedAndWhy(t *testing.T) {
 // review M3). The key's name is in the refusal text.
 func TestADeviceRefusedForAnUnknownKeyCarriesNoKeyRef(t *testing.T) {
 	e := env()
-	p, err := Parse([]byte(keyGrouped+keysFor("prod_key")), e)
+	p, err := parseSet([]byte(keyGrouped+keysFor("prod_key")), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestAPinThatIsNoNameRefusesThatDeviceAlone(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "pasted", Platform: "arista_eos", KeyRef: secret,
 		Transport: admission.TransportTCP, Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.200")}})
-	p, err := Parse([]byte(good+"key_groups:\n  - {match: {cidr: 0.0.0.0/0}, key_ref: k}\n"+keysFor("k")), e)
+	p, err := parseSet([]byte(good+"key_groups:\n  - {match: {cidr: 0.0.0.0/0}, key_ref: k}\n"+keysFor("k")), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestAPinThatIsNoNameRefusesThatDeviceAlone(t *testing.T) {
 // Owner decision 3: the pin, in the reviewed policy, by name.
 func TestAKeyGroupPinsADeviceByName(t *testing.T) {
 	e := env()
-	p, err := Parse([]byte(keyGrouped+"  - {match: {name: campus-sw-7}, key_ref: pin_key}\n"+
+	p, err := parseSet([]byte(keyGrouped+"  - {match: {name: campus-sw-7}, key_ref: pin_key}\n"+
 		keysFor("campus_key", "prod_key", "pin_key")), e)
 	if err != nil {
 		t.Fatal(err)
@@ -348,18 +348,18 @@ func TestANameGroupIsOneTermAndOneGroupPerName(t *testing.T) {
 		"twice":       {"  - {match: {name: leaf-01}, key_ref: prod_key}\n  - {match: {name: leaf-01}, key_ref: campus_key}\n", "tie for device leaf-01"},
 		"not a name":  {"  - {match: {name: \"leaf 01\"}, key_ref: prod_key}\n", "match.name is not a device name"},
 	} {
-		if _, err := Parse([]byte(keyGrouped+c.group), env()); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := parseSet([]byte(keyGrouped+c.group), env()); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", name, err, c.want)
 		}
 	}
 	// A value that is no name is not echoed.
-	if _, err := Parse([]byte(keyGrouped+"  - {match: {name: \"leaf 01\"}, key_ref: prod_key}\n"), env()); err == nil ||
+	if _, err := parseSet([]byte(keyGrouped+"  - {match: {name: \"leaf 01\"}, key_ref: prod_key}\n"), env()); err == nil ||
 		strings.Contains(err.Error(), "leaf 01") {
 		t.Fatalf("echoed the rejected name: %v", err)
 	}
 	// 253 bytes is a device name; 254 is not (broker's maxDeviceName).
 	for n, ok := range map[int]bool{253: true, 254: false} {
-		_, err := Parse([]byte(keyGrouped+"  - {match: {name: "+strings.Repeat("a", n)+"}, key_ref: prod_key}\n"), env())
+		_, err := parseSet([]byte(keyGrouped+"  - {match: {name: "+strings.Repeat("a", n)+"}, key_ref: prod_key}\n"), env())
 		if refused := err != nil && strings.Contains(err.Error(), "match.name is not a device name"); refused == ok {
 			t.Errorf("%d bytes: got %v", n, err)
 		}
@@ -371,7 +371,7 @@ func TestATLSDeviceIsNotRefusedForAKeyPort49dLacks(t *testing.T) {
 	e.Devices = append(e.Devices, admission.Device{Name: "tls-1", Platform: "arista_eos",
 		Transport: admission.TransportTLS, Attributes: map[string]string{"site": "campus"},
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.9")}})
-	p, err := Parse([]byte(keyGrouped+keysFor("prod_key")), e)
+	p, err := parseSet([]byte(keyGrouped+keysFor("prod_key")), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestTwoTLSDevicesEqualUnderCaseFoldingAreBothRefused(t *testing.T) {
 		e.Devices = append(e.Devices, admission.Device{Name: n, Platform: "arista_eos", Transport: tr,
 			Addresses: []netip.Addr{netip.MustParseAddr("10.0.7." + string(rune('1'+i)))}})
 	}
-	p, err := Parse([]byte(keyGrouped+keysFor("prod_key")), e)
+	p, err := parseSet([]byte(keyGrouped+keysFor("prod_key")), e)
 	if err != nil {
 		t.Fatalf("the load must not fail: %v", err)
 	}

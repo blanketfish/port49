@@ -12,7 +12,7 @@ import (
 // block, role and grant attributes, and an inventory with two devices of junos_old.
 func junosLogins(t *testing.T, set, platforms, role, grant string) []Finding {
 	t.Helper()
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 platform_set: `+set+`
 platforms:
 `+platforms+`

@@ -25,6 +25,7 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/healthcheck"
+	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/session"
@@ -446,8 +447,9 @@ func emptyOfflinePolicy() *policy.Policy {
 }
 
 // noPolicyBody is the smallest policy that compiles: it names no subject
-// any principal spells and holds no grant.
-const noPolicyBody = `
+// any principal spells and holds no grant. It names the newest platform set, which a policy must name; it has no
+// device, so the set changes nothing it renders.
+const noPolicyBody = "platform_set: " + platform.DefaultSet + `
 scopes: [{name: none, match: {}}]
 roles: [{name: none, privilege: readonly, permit: []}]
 subjects: [{name: none, identity: ["app:offline-no-policy"], username: none, token_ttl: 60s}]

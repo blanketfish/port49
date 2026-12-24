@@ -77,6 +77,9 @@ func checkConfigFixture(t *testing.T, block string) (pol, inv string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(block, "platform_set:") { // the fixture's own pin gives way to the block's
+		body = bytes.Replace(body, []byte("platform_set: 1.0.0\n"), nil, 1)
+	}
 	if err := os.WriteFile(pol, append([]byte(block), body...), 0o600); err != nil {
 		t.Fatal(err)
 	}

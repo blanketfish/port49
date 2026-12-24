@@ -539,6 +539,7 @@ func l66DeniedNode(node string) string {
 // nothing on any other.
 func l66Policy(node string) string {
 	return "# L66's lab policy: the slice's operator on one node, and no grant on any other (cell d).\n" +
+		"platform_set: 1.0.0\n" +
 		"scopes:\n" +
 		"  - {name: this_node, match: {name: [" + node + "]}}\n" +
 		"roles:\n" +

@@ -42,6 +42,7 @@ import (
 )
 
 const testPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

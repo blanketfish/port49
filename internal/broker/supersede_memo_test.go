@@ -15,6 +15,7 @@ import (
 )
 
 const twoPrincipalPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:
@@ -116,6 +117,7 @@ func TestTheSupersedeMemoIsBoundedByTheDeviceCount(t *testing.T) {
 // not kept as one: the digest tells them apart, as the body did.
 func TestABodyOnlyChangeSupersedesAndLeavesTheRestAlone(t *testing.T) {
 	const split = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

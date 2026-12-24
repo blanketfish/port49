@@ -14,7 +14,7 @@ import (
 	"github.com/blanketfish/port49/internal/engine"
 )
 
-const docPolicy = "scopes: [{name: all_devices, match: {}}]\n"
+const docPolicy = "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\n"
 
 func docInventory() admission.Inventory {
 	return admission.Inventory{Devices: []admission.Device{

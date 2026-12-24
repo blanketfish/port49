@@ -315,6 +315,7 @@ func TestACombinedSIGHUPCountsARefusedDocumentOnce(t *testing.T) {
 // dcUnmapped lands every device in the dc scope at a level no built-in
 // platform renders, so it quarantines each, and the rest of the fleet reads.
 const dcUnmapped = unmappedLevel + `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}, {name: dc, match: {site: dc1}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}, {name: u, privilege: unmapped, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

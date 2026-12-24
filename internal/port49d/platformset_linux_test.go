@@ -1,40 +1,52 @@
 package port49d
 
 import (
+	"bytes"
+	"context"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/platform"
 )
 
-const noSetLine = "policy: the policy names no platform_set, so port49 uses set 1.0.0"
+var pinLine = regexp.MustCompile(`(?m)^platform_set: .*\n`)
 
-// A start and check-config say that the policy names no platform set, as a notice: nothing is refused.
-func TestAStartAndCheckConfigSayAPolicyNamesNoPlatformSet(t *testing.T) {
+// pinned is s with its platform_set line set to set, added where s has none, or left out when set is "".
+func pinned(s, set string) string {
+	s = pinLine.ReplaceAllLiteralString(s, "")
+	if set == "" {
+		return s
+	}
+	return "platform_set: " + set + "\n" + s
+}
+
+// A policy file with no platform_set is refused at a start, and check-config says the same, in the same words: port49d
+// does not start on it, and the line says what to write. This is what a port49d upgraded from a build that took such a
+// file meets at its first restart.
+func TestAStartAndCheckConfigRefuseAPolicyWithNoPlatformSet(t *testing.T) {
 	d := newDriftTree(t)
 	d.setInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
 		"  - {name: srx1, platform: juniper_junos, addresses: [127.0.0.2]}\n"+
 		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
-	start, check := warned(t, d)
-	sameLines(t, "port49d", start, check)
-	if n := strings.Count(check, "check-config: notice: "+noSetLine); n != 1 ||
-		!strings.Contains(check, "1 device on juniper_junos is not sent") || strings.Contains(check, "«") ||
-		!strings.Contains(check, "the offline checks pass") {
-		t.Errorf("%d notices:\n%s", n, check)
+	d.setPolicy(t, func(s string) string { return pinned(s, "") })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	start := run(ctx, d.cfgPath)
+	if start == nil || !strings.Contains(start.Error(), "platform_set is missing") ||
+		!strings.Contains(start.Error(), "platform_set: "+platform.DefaultSet) ||
+		!strings.Contains(start.Error(), "1 device on juniper_junos is not sent") || strings.Contains(start.Error(), "\n") {
+		t.Fatalf("the start: %v", start)
 	}
-	d.setPolicy(t, func(s string) string { return "platform_set: 1.3.0\n" + s })
-	if start, check = warned(t, d); strings.Contains(start+check, "names no platform_set") {
+	var check bytes.Buffer
+	if n := checkConfig(d.cfgPath, config.RoleDaemon, &check); n != 1 || !strings.Contains(check.String(), start.Error()) ||
+		!strings.Contains(check.String(), "a start would fail") {
+		t.Errorf("%d refusals, want the start's one, %v:\n%s", n, start, check.String())
+	}
+	d.setPolicy(t, func(s string) string { return pinned(s, "1.3.0") })
+	if start, check := warned(t, d); strings.Contains(start+check, "platform_set") {
 		t.Errorf("said of a policy that names one:\n%s\n%s", start, check)
-	}
-}
-
-// A reload says it too, and stops once the policy names a set.
-func TestAReloadSaysAPolicyNamesNoPlatformSet(t *testing.T) {
-	rig := newReloadRig(t, "platform_set: 1.3.0\n"+minimalPolicy)
-	swapTo(t, rig, showOnly)
-	if n := strings.Count(rig.out.String(), "port49d: "+noSetLine); n != 1 {
-		t.Fatalf("%d lines:\n%s", n, rig.out.String())
-	}
-	swapTo(t, rig, "platform_set: 1.3.0\n"+showOnly)
-	if n := strings.Count(rig.out.String(), noSetLine); n != 1 {
-		t.Fatalf("%d lines:\n%s", n, rig.out.String())
 	}
 }

@@ -16,6 +16,7 @@ import (
 
 // sweepPolicy grants alice on site dc1 alone.
 const sweepPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: dc, match: {site: [dc1]}}

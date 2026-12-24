@@ -61,7 +61,7 @@ func benchFleet(n int) []admission.Device {
 func benchParse(b testing.TB, text string, devs []admission.Device) *Policy {
 	b.Helper()
 	b.Setenv("PORT49_KEY_LOAD", "not-a-real-key-0123456789")
-	p, err := Parse([]byte(text), Env{Now: noon, Devices: devs})
+	p, err := parseSet([]byte(text), Env{Now: noon, Devices: devs})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func BenchmarkParseFleet(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		if _, err := Parse(text, Env{Now: noon, Devices: devs}); err != nil {
+		if _, err := parseSet(text, Env{Now: noon, Devices: devs}); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -250,7 +250,7 @@ func benchParseText(b *testing.B, text string, devs []admission.Device) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		if _, err := Parse([]byte(text), Env{Now: noon, Devices: devs}); err != nil {
+		if _, err := parseSet([]byte(text), Env{Now: noon, Devices: devs}); err != nil {
 			b.Fatal(err)
 		}
 	}

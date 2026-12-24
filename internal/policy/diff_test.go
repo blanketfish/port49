@@ -599,7 +599,7 @@ func TestTheGateReadsRoleValuesNotTheLevelOrder(t *testing.T) {
 		"platforms:\n  arista_eos:\n    replace: true\n    role_order: {roles: [network-admin, network-operator]}\n" +
 			"    privilege:\n      readonly: [priv-lvl=1, roles=network-admin]\n      admin: [priv-lvl=15, roles=network-operator]\n",
 	} {
-		if _, err := Parse([]byte(block+diffBase), env()); err == nil {
+		if _, err := parseSet([]byte(block+diffBase), env()); err == nil {
 			t.Errorf("the swapped block loads:\n%s", block)
 		}
 	}
@@ -946,7 +946,7 @@ func TestAnInertListingCannotHideItsOwnEdit(t *testing.T) {
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.9.1")}})
 	parse := func(body string) *Policy {
 		t.Helper()
-		p, err := Parse([]byte(body), e)
+		p, err := parseSet([]byte(body), e)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1111,7 +1111,7 @@ func TestTheHandOffBlocksFailTheGate(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.refused != "" {
-				if _, err := Parse([]byte(tc.after+hbase), env()); err == nil || !strings.Contains(err.Error(), tc.refused) {
+				if _, err := parseSet([]byte(tc.after+hbase), env()); err == nil || !strings.Contains(err.Error(), tc.refused) {
 					t.Fatalf("loaded: %v", err)
 				}
 				return
@@ -1228,7 +1228,7 @@ grants:
 `
 	parse := func(body string) *Policy {
 		t.Helper()
-		p, err := Parse([]byte(body), e)
+		p, err := parseSet([]byte(body), e)
 		if err != nil {
 			t.Fatal(err)
 		}

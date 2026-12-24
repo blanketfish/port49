@@ -1527,6 +1527,7 @@ func (r *realRig) advance(d time.Duration) {
 }
 
 const realPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -1556,6 +1557,7 @@ type realOpts struct {
 
 // realMFAPolicy asks for a second factor at each login, on every device.
 const realMFAPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}, per_login_mfa: {accept: [hardware_key_touch], reuse_for: 15m}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

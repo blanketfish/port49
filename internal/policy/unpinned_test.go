@@ -11,80 +11,6 @@ import (
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 )
 
-// A policy that names no platform set gets the oldest, and the notice says what that costs the devices in this
-// inventory: nothing about Junos where there is none.
-func TestThePlatformSetNotice(t *testing.T) {
-	body := scopeOK + roleOK + subjOK + grantOK
-	only := func(platforms ...string) Env {
-		e := env()
-		e.Devices = nil
-		for _, d := range inventory() {
-			for _, p := range platforms {
-				if d.Platform == p {
-					e.Devices = append(e.Devices, d)
-				}
-			}
-		}
-		return e
-	}
-	one := only("juniper_junos")
-	one.Devices = one.Devices[:1]
-	variant := only("arista_eos")
-	variant.Devices = append(variant.Devices, admission.Device{Name: "v", Platform: "srx_variant"})
-	const add = "port49 platform upgrade --policy FILE --inventory FILE --to " + platform.DefaultSet +
-		" --write on a copy of the policy"
-	for _, c := range []struct {
-		name, head   string
-		env          Env
-		want, wanted []string // what it says, and what it must not
-	}{
-		{"four Junos devices", "", env(), []string{"names no platform_set", "set 1.0.0, the oldest",
-			"4 devices on juniper_junos are not sent", "permit and deny rules", "login class", "any attributes: in this policy",
-			". Do not just add platform_set to a live policy: the login classes on these devices have to change first. In the " +
-				"wrong order, people can be locked out or get more rights than before. The steps are here: " + JunosSetPage},
-			// No command to run: half the steps here could lock people out.
-			[]string{"changes nothing", "--write", "--classes", "port49 platform", "port49 policy"}},
-		{"one Junos device", "", one, []string{"1 device on juniper_junos is not sent"}, []string{"1 devices"}},
-		{"a platform based on Junos", "platforms:\n  srx_variant: {based_on: juniper_junos}\n", variant,
-			[]string{"1 device on srx_variant is not sent"}, []string{"juniper_junos"}},
-		// Set 1.4.0 adds config checks to arista_eos and cisco_iosxe and nothing else: no reply changes, and the operator is told
-		// what does.
-		{"no Junos device", "", only("arista_eos", "cisco_nxos", "cisco_iosxe"), []string{"set 1.0.0, the oldest",
-			"changes no reply for the devices you have now. port49 devices check-config looks for more problems in their configuration",
-			add, "It lists every setting that changes, also for platforms you have no device on, and port49 policy diff asks you to acknowledge the ones marked gated"}, []string{"not sent", "login class", "changes nothing"}},
-		{"only a platform that is the same in both sets", "", only("cisco_nxos"), []string{"set 1.0.0, the oldest",
-			"changes nothing for the devices you have now", add}, []string{"check-config", "changes no reply", "not sent"}},
-		{"no device", "", only(), []string{"set 1.0.0, the oldest", add}, []string{"not sent", "devices you have now"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			p, err := Parse([]byte(c.head+body), c.env)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := p.PlatformSetNotice()
-			for _, w := range c.want {
-				if !strings.Contains(got, w) {
-					t.Errorf("does not say %q: %s", w, got)
-				}
-			}
-			for _, w := range append(c.wanted, "\n", "§", "`") {
-				if strings.Contains(got, w) {
-					t.Errorf("says %q: %s", w, got)
-				}
-			}
-			// A pin, the oldest one included, is the author's choice.
-			for _, set := range []string{platform.UnpinnedSet, platform.DefaultSet} {
-				if p, err = Parse([]byte("platform_set: "+set+"\n"+c.head+body), c.env); err != nil {
-					t.Fatal(err)
-				}
-				if got := p.PlatformSetNotice(); got != "" {
-					t.Errorf("platform_set %s: %s", set, got)
-				}
-			}
-		})
-	}
-}
-
 // policy test says how long each reply is, and the number is the length of what port49d's encoder makes for the
 // longest principal, username and device name the policy and inventory hold.
 func TestTheProjectionReportSaysTheReplySize(t *testing.T) {
@@ -139,7 +65,7 @@ func TestTheProjectionReportSaysTheReplySize(t *testing.T) {
 			if c.grant != "" {
 				grant = "grants:\n  - {subject: s, scope: all_devices, roles: [r], attributes: " + c.grant + "}\n"
 			}
-			p, err := Parse([]byte("platform_set: "+platform.DefaultSet+"\n"+c.head+scopeOK+
+			p, err := parseSet([]byte("platform_set: "+platform.DefaultSet+"\n"+c.head+scopeOK+
 				"roles:\n  - {name: r, privilege: readonly, "+c.role+"}\n"+c.subjects+grant), c.env)
 			if err != nil {
 				t.Fatal(err)
@@ -263,7 +189,7 @@ func TestTheReplySizeWarningCountsWhatIsSent(t *testing.T) {
 func TestTheUnenforcedRulesReportIsPlain(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "srl", Platform: "nokia_srlinux"})
-	p, err := Parse([]byte(scopeOK+roleOK+subjOK+grantOK), e)
+	p, err := parseSet([]byte(scopeOK+roleOK+subjOK+grantOK), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,27 +209,5 @@ func TestTheUnenforcedRulesReportIsPlain(t *testing.T) {
 	if newer := "platform set " + platform.DefaultSet + " sends them. Before you change it, read " + JunosSetPage; len(said) != 2 ||
 		!strings.Contains(said["juniper_junos"], newer) || strings.Contains(said["nokia_srlinux"], newer) {
 		t.Errorf("%q", said)
-	}
-}
-
-// What differs between two adapters is told apart by whether the config checks are all of it: a notice may say "no reply
-// changes" only then, and the decision is the adapters' own, not a platform's name.
-func TestADifferenceInOnlyTheConfigChecksIsSaidApart(t *testing.T) {
-	base := platform.Dialect{}
-	withChecks := platform.Dialect{ConfigChecks: []platform.ConfigCheck{{Match: "x"}}}
-	other := platform.Dialect{ConfigChecks: []platform.ConfigCheck{{Match: "x"}}, PrivilegeAttributes: []string{"a"}}
-	for _, c := range []struct {
-		name    string
-		was, is platform.Dialect
-		want    setChange
-	}{
-		{"the same", base, base, changeNone},
-		{"only the checks", base, withChecks, changeChecksOnly},
-		{"the checks and more", base, other, changeOther},
-		{"more without the checks", base, platform.Dialect{PrivilegeAttributes: []string{"a"}}, changeOther},
-	} {
-		if got := dialectChange(c.was, c.is); got != c.want {
-			t.Errorf("%s: dialectChange = %v, want %v", c.name, got, c.want)
-		}
 	}
 }

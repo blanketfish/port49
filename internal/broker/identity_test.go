@@ -152,6 +152,7 @@ func TestAPrincipalMatchesItsPolicyIdentity(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(path, []byte(`
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

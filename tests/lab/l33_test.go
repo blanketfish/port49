@@ -55,7 +55,8 @@ type l33Phase struct {
 // l33Policy is the service's policy for L33: every device the stack's map
 // puts at site dc1 is admitted, so a sync is never refused as admitting
 // none.
-const l33Policy = `scopes: [{name: all_devices, match: {}}]
+const l33Policy = `platform_set: 1.0.0
+scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]

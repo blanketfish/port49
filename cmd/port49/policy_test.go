@@ -36,6 +36,7 @@ func policyFixture(t *testing.T) (pol, inv string) {
 	pol = filepath.Join(dir, "policy.yaml")
 	inv = filepath.Join(dir, "inventory.yaml")
 	if err := os.WriteFile(pol, []byte(`
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: read_only, privilege: readonly, permit: [show **]}
@@ -186,7 +187,7 @@ func TestPolicyTestIsACIGate(t *testing.T) {
 	pol, inv := policyFixture(t)
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb); code != 0 ||
-		!strings.HasPrefix(out.String(), "platform_set: 1.0.0\nnotice: the policy names no platform_set, ") ||
+		!strings.HasPrefix(out.String(), "platform_set: 1.0.0\n") || strings.Contains(out.String(), "notice: the policy names no platform_set") ||
 		!strings.Contains(out.String(), "PASS noc on leaf-01: \"reload\" -> deny no_rule_matched") ||
 		!strings.Contains(out.String(), "2 tests, 0 failed; 0 shadowed denies, 0 unacknowledged") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
@@ -1333,7 +1334,7 @@ func TestToolsLoadTheBundleAsPort49dDoes(t *testing.T) {
 	dir := t.TempDir()
 	pol := filepath.Join(dir, "policy.yaml")
 	inv := filepath.Join(dir, "inventory.yaml")
-	if err := os.WriteFile(pol, []byte("scopes: [{name: all_devices, match: {}}]\n"+
+	if err := os.WriteFile(pol, []byte("platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [show **]}]\n"+
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n"+
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"), 0o600); err != nil {
@@ -1810,7 +1811,7 @@ func TestPolicyDiffNamesAMachineGroup(t *testing.T) {
 	_, inv := policyFixture(t)
 	dir := t.TempDir()
 	body := func(key string) []byte {
-		return []byte("scopes: [{name: all_devices, match: {}}]\nroles: [{name: ro, privilege: readonly, permit: [show **]}]\n" +
+		return []byte("platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: ro, privilege: readonly, permit: [show **]}]\n" +
 			"subjects: [{name: backup, " + key + ": backup-hosts, token_ttl: 5m}]\n" +
 			"grants: [{subject: backup, scope: all_devices, roles: [ro]}]\n")
 	}
@@ -1847,7 +1848,7 @@ func TestPolicyDiffNamesNoneForAMissingGroup(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, subjects string) string {
 		path := filepath.Join(dir, name)
-		body := "scopes: [{name: all_devices, match: {}}]\nroles: [{name: ro, privilege: readonly, permit: [show **]}]\n" +
+		body := "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: ro, privilege: readonly, permit: [show **]}]\n" +
 			"subjects: [" + subjects + "]\n" +
 			"grants: [{subject: backup, scope: all_devices, roles: [ro]}]\n"
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -1977,7 +1978,7 @@ func policyKeysFixture(t *testing.T) (write func(name, body string) string, inv 
 func TestPolicyTestReadsTheKeysFromThePolicy(t *testing.T) {
 	write, inv := policyKeysFixture(t)
 	const groups = "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n"
-	const head = "scopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
+	const head = "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"
 	keys := func(ref string) string {
@@ -2068,7 +2069,7 @@ const testRow = "tests:\n  - {subject: s, device: leaf-01, command: \"show versi
 
 func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 	write, inv := policyKeysFixture(t)
-	const head = "scopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
+	const head = "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
 		"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n" + testRow
@@ -2100,7 +2101,7 @@ func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 // policy test says which key and version, never the variable it parsed as.
 func TestPolicyTestNeverPrintsAPastedEnvName(t *testing.T) {
 	write, inv := policyKeysFixture(t)
-	body := "scopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
+	body := "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
 		"keys:\n  k:\n    current: {version: 3, secret_ref: env:FAKEtoken0123456789abcdef0123456789abcdef}\n"
@@ -2344,5 +2345,28 @@ func TestPolicyDiffFailsOnManyDevicesWithAnotherKey(t *testing.T) {
 	code := run([]string{"policy", "diff", "--old", old, "--new", write("dropped.yaml", dropped), "--inventory", inventory(4)}, &out, &errOut)
 	if want := "keys: prod_key no longer accepts version 3, and 4 devices may still have it"; code != 0 || !strings.Contains(out.String(), want) {
 		t.Errorf("a version dropped at once: exit %d, want 0 and %q:\n%s%s", code, want, out.String(), errOut.String())
+	}
+}
+
+// A policy with no platform_set line is refused by the policy commands, in words that say what to write; and
+// platform upgrade reads the file as set 1.0.0, so it stays the way out (TestPlatformUpgradeMovesThePin).
+func TestThePolicyCommandsRefuseAPolicyWithNoPlatformSet(t *testing.T) {
+	pol, inv := policyFixture(t)
+	raw := bytes.Replace(readFile(t, pol), []byte("platform_set: 1.0.0\n"), nil, 1)
+	if err := os.WriteFile(pol, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"policy", "test", "--policy", pol, "--inventory", inv},
+		{"policy", "diff", "--old", pol, "--new", pol, "--inventory", inv},
+		{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", pol},
+	} {
+		var out, errb bytes.Buffer
+		code := run(args, &out, &errb)
+		all := out.String() + errb.String()
+		if code == 0 || !strings.Contains(all, "platform_set is missing") || !strings.Contains(all, "platform_set: "+platform.DefaultSet) ||
+			!strings.Contains(all, "port49 platform upgrade --policy FILE --inventory FILE --to "+platform.DefaultSet) {
+			t.Errorf("%v: code %d\n%s", args[:2], code, all)
+		}
 	}
 }

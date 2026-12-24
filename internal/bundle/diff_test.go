@@ -14,6 +14,7 @@ import (
 
 // A policy with a security_log scope, for the diff's security changes.
 const withScopes = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: campus, match: {site: campus}, security_log: true}
@@ -528,6 +529,7 @@ func checkPair(t *testing.T, before, after int) (*policy.Policy, *policy.Policy)
 // the service's does, and names it.
 func TestCheckCountsADeviceLeftWithNoAddress(t *testing.T) {
 	pol := []byte(`
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -680,6 +682,7 @@ func TestATLSToTCPFlipIsOneSecurityChange(t *testing.T) {
 }
 
 const withDenyScope = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: srx_unpatched, match: {site: dc1}, on_missing: exclude, attached_roles: {humans: [no_reload]}}

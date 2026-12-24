@@ -58,7 +58,7 @@ key_groups:
 			`device "PSK «redacted» «redacted» «redacted»" (line 3), platform "acme password «redacted»" (line 6). ` +
 			"The log can still hold one whole, in a blob record or a session's reply. If one contains a secret, change that " +
 			"secret and rename the device or platform; if not, nothing needs doing",
-		"broker.policy_file " + files["policy"] + ": part of 1 name" + hiddenPolicy + `role "bearer «redacted»" (line 3). ` +
+		"broker.policy_file " + files["policy"] + ": part of 1 name" + hiddenPolicy + `role "bearer «redacted»" (line 4). ` +
 			"The log's decision records still hold it whole. If it contains a secret, change that secret and the name; " +
 			"if not, nothing needs doing",
 	} {
@@ -69,7 +69,7 @@ key_groups:
 			t.Errorf("check-config does not say once\n%s\nit says\n%s", want, strings.Join(linesWith(check, "is hidden in"), "\n"))
 		}
 	}
-	if !strings.Contains(check, "0 refusals, ") || !strings.Contains(check, ", 4 notices, ") {
+	if !strings.Contains(check, "0 refusals, ") || !strings.Contains(check, ", 3 notices, ") {
 		t.Errorf("the total:\n%s", check)
 	}
 	for _, l := range linesWith(start+check, "is hidden in") {
@@ -191,7 +191,7 @@ func TestAPolicyPutInForceByTheStartGuardNamesWhatTheFilterHides(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if got := linesWith(rig.out.String(), hiddenPolicy); len(got) != 1 || !strings.Contains(got[0], `role "bearer «redacted»" (line 3)`) {
+	if got := linesWith(rig.out.String(), hiddenPolicy); len(got) != 1 || !strings.Contains(got[0], `role "bearer «redacted»" (line 4)`) {
 		t.Errorf("%s", rig.out.String())
 	}
 }

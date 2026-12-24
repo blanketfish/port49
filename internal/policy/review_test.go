@@ -60,7 +60,7 @@ func TestServedUsernamesAreTheOnesAGrantReaches(t *testing.T) {
 // platform; a platform no set ships has no floor.
 func TestConfigDialectKeepsTheSetsLines(t *testing.T) {
 	// These policies pin no set, so they render with the unpinned one.
-	unpinned, _ := platform.Set(platform.UnpinnedSet)
+	unpinned, _ := platform.Set(platform.OldestSet)
 	set := unpinned["arista_eos"]
 	unsafe := "    device_config: [\"aaa authorization commands all default group port49 none\"]\n" +
 		"    config_checks: []\n    local_accounts: []\n"

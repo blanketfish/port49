@@ -60,7 +60,7 @@ type Env struct {
 	// Sets and Generics replace the built-in platform sets and their generic
 	// adapters, by version, when Sets is non-nil: tests use them to stand up
 	// a second set, since this build ships one. A set Generics leaves out
-	// has the unpinned set's generic adapter.
+	// has the oldest set's generic adapter.
 	Sets     map[string]map[string]platform.Dialect
 	Generics map[string]platform.Dialect
 	// Directory is whether the process loading this policy resolves humans
@@ -102,9 +102,8 @@ type Policy struct {
 	// set is the platform set the policy pins (spec §8), and adapters its
 	// platforms: the built-in set, the file's `platforms:` blocks over it,
 	// Env.Dialects over those. overrides are the blocks as written, for the
-	// drift report. unpinned is a file that names no set.
+	// drift report.
 	set       string
-	unpinned  bool
 	adapters  map[string]platform.Dialect
 	overrides map[string]filePlatform
 	// projected memoizes project, keyed by what a projection reads.
@@ -568,17 +567,18 @@ func (p *Policy) buildDefaults(f file) error {
 	return err
 }
 
-// buildPlatforms resolves the platform set the policy pins, or UnpinnedSet
-// where it pins none (spec §8): a binary upgrade never changes what a policy
-// renders, and a set this binary does not ship is refused by name. Each
+// buildPlatforms resolves the platform set the policy pins (spec §8): a binary
+// upgrade never changes what a policy renders, a policy that pins none is
+// refused (noPlatformSet), and a set this binary does not ship is refused by
+// name. Each
 // `platforms:` block then merges over the set per top-level key, or starts
 // from another platform (`based_on:`) or from nothing (`replace: true`), and
 // is validated exactly as a built-in is.
 func (p *Policy) buildPlatforms(f file) error {
-	p.set = f.PlatformSet
-	if p.set == "" {
-		p.set, p.unpinned = platform.UnpinnedSet, true
+	if f.PlatformSet == "" {
+		return p.noPlatformSet(f)
 	}
+	p.set = f.PlatformSet
 	set, ok := p.builtinSet(p.set)
 	if !ok {
 		return fmt.Errorf("platform_set: %s is not a set this binary ships; it ships %s. Pin one of those, or run "+
@@ -959,7 +959,7 @@ func (p *Policy) builtinSet(version string) (map[string]platform.Dialect, bool) 
 }
 
 // builtinGeneric is a set's generic adapter by version: the environment's
-// where it gives sets, and there the unpinned set's where it gives no generic
+// where it gives sets, and there the oldest set's where it gives no generic
 // for the version, so a test's second set changes the generic adapter only
 // where it says so; the binary's otherwise.
 func (p *Policy) builtinGeneric(version string) (platform.Dialect, bool) {
@@ -972,7 +972,7 @@ func (p *Policy) builtinGeneric(version string) (platform.Dialect, bool) {
 	if _, ok := p.env.Sets[version]; !ok {
 		return platform.Dialect{}, false
 	}
-	return platform.Generic(platform.UnpinnedSet)
+	return platform.Generic(platform.OldestSet)
 }
 
 // platformNameShape is how an inventory writes a platform.

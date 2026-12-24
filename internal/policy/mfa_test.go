@@ -84,7 +84,7 @@ func bundleMFA(user string) (*Policy, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(raw, mfaEnv())
+	return parseSet(raw, mfaEnv())
 }
 
 // loadMFA loads user as `policy test` reads it: every quarantine is a failure,
@@ -139,7 +139,7 @@ type sessionTest struct {
 // it.
 func runSessionTest(t *testing.T, p *Policy, entry string) sessionTest {
 	t.Helper()
-	q, err := Parse(append(append([]byte(nil), p.raw...), []byte("\ntests:\n  - "+entry+"\n")...), p.env)
+	q, err := parseSet(append(append([]byte(nil), p.raw...), []byte("\ntests:\n  - "+entry+"\n")...), p.env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -686,7 +686,7 @@ func TestPolicyTestSaysWhatAMachineMeets(t *testing.T) {
 defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
 `)
 	notes := func(subject string) []string {
-		q, err := Parse(append(append([]byte(nil), p.raw...), []byte("\ntests:\n  - {subject: "+subject+
+		q, err := parseSet(append(append([]byte(nil), p.raw...), []byte("\ntests:\n  - {subject: "+subject+
 			", device: core-sw01, per_login_mfa: {accept: [hardware_key_touch]}}\n")...), p.env)
 		if err != nil {
 			t.Fatal(err)
