@@ -201,13 +201,14 @@ While port49d is stopped, don't run `docker compose up`: it starts port49d again
 
     **You should see** `docker compose ps` list nothing.
 
-## What we haven't tested
+## What we tested
 
-- This page with a real switch. We ran it with a stand-in: a container with its own address on the stack's
-  network that sent a real TACACS+ login with a token, and was refused for a local account. A real switch reaches
-  port49d through the published port. The lab measured that port49d sees the switch's own address that way, on
-  Arista EOS.
-- The setup files on a switch that also has another TACACS+ server configured.
-- What happens when the trial certificates end. To be safe, go back before then, or stop port49d.
+We followed this page from start to end with a virtual Arista switch (cEOS 4.36.3M) that still had an old TACACS+ server's lines. The login
+through port49 worked, break-glass got in within seconds after port49d was stopped, and the way back left only the new enable password on the
+switch. We haven't tested:
+
+- this page with a hardware switch or another platform
+- an old TACACS+ server that answers. Ours was switched off.
+- what happens when the trial certificates end. To be safe, go back before then, or stop port49d.
 
 Next: [Before you start](../install/index.md) the real install, with the servers, certificates and sign-in it needs.

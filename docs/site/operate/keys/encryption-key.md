@@ -45,6 +45,12 @@ The new key goes in as `previous`, so that everything can read it before anythin
 
 === "Helm"
 
+    See which id and Secret entry are in use. Below they are `c1` and `encryption.key`:
+
+    ```sh title="Where you run kubectl and helm"
+    helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
+    ```
+
     Put your saved `~/port49-secrets` back, make the key there, and add it to the Secret:
 
     ```sh title="Where you run kubectl and helm"
@@ -55,7 +61,8 @@ The new key goes in as `previous`, so that everything can read it before anythin
     kubectl -n port49 describe secret port49-encryption
     ```
 
-    It must list `encryption.key` and `encryption-e2`, 32 bytes each.
+    It must list `encryption.key` and `encryption-e2`, 32 bytes each. If another tool writes this Secret, add the file there too, or it
+    takes the key out again.
 
 **Keep a copy of the new key offline now,** and never beside the etcd backups. From step 2 on, nothing can be read without it.
 
@@ -123,6 +130,8 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.id=e2 --set encryption.key=encryption-e2 \
       --set encryption.previous.id=c1 --set encryption.previous.key=encryption.key
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
     ```
 
 ## Before you remove the old encryption key {#before-step-3}
@@ -175,14 +184,22 @@ Go on only when all three are true:
     ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
       --set encryption.previous.id= --set encryption.previous.key=
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
+    ```
+
+    Check which files the config names now:
+
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get configmap port49-port49d port49-broker -o yaml | grep /etc/port49/secrets/
     ```
 
-    Both lines must name `encryption-e2`, and none `encryption.key`. Wait for both rollouts, then delete the old file:
+    Both lines must name `encryption-e2`, and none `encryption.key`. Then delete the old file:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 patch secret port49-encryption --type=json \
       -p '[{"op": "remove", "path": "/data/encryption.key"}]'
+    kubectl -n port49 describe secret port49-encryption
     ```
 
     Don't roll back to an earlier Helm revision after this: it names the deleted file.

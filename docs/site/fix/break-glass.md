@@ -86,6 +86,7 @@ Then log in with break-glass over SSH.
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 scale statefulset/port49-port49d --replicas=<replicas>
+    kubectl -n port49 rollout status statefulset/port49-port49d
     ```
 
 For about a minute, a device may still refuse tokens and accept break-glass. Then log in with

@@ -5,8 +5,6 @@ description: What port49 needs, what it costs to run, what we haven't tested yet
 
 # Is port49 right for you?
 
-<!-- How long the pilot takes goes here, once the pilot page has been timed. -->
-
 ## When it is the wrong choice
 
 Look for something else, for now, if one of these is you:

@@ -29,6 +29,7 @@ var ownLimit = map[string]int{
 	"install/device/cisco-nx-os.md":      1300,
 	"install/device/juniper-junos.md":    1300,
 	"operate/servers/restore.md":         1600,
+	"operate/keys/encryption-key.md":     1100,
 	"fix/inventory-key.md":               1750,
 	"fix/wont-start-systemd.md":          1100,
 	"fix/wont-start-containers.md":       1100,

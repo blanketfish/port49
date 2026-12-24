@@ -32,7 +32,7 @@ the break-glass account by hand.
 
 port49 knows a device by the address it connects from, so keep the line that fixes that address.
 
-**No management VRF?** We haven't tested that. Each `<MGMT_VRF>` is in a line that names a VRF or a routing instance. By the vendors' syntax,
+**No management VRF?** On Arista EOS, write `default`. We haven't tested the other platforms: each `<MGMT_VRF>` is in a line that names a VRF or a routing instance. By the vendors' syntax,
 you delete that word or that line, and the device uses its global table.
 <!-- --8<-- [end:reference] -->
 

@@ -18,9 +18,10 @@ func TestPageBlocksReadTitledAndIndentedBlocks(t *testing.T) {
 }
 
 func TestStopTabBlocksReadTitledBlocks(t *testing.T) {
-	page := "intro\n    === \"Helm\"\n\n        ```sh title=\"Where you run kubectl and helm\"\n        kubectl scale statefulset/port49-port49d --replicas=0\n        ```\n"
+	page := "\n" + stopHeading + "\n\n=== \"Helm\"\n\n    ```sh title=\"Where you run kubectl and helm\"\n    kubectl scale statefulset/port49-port49d --replicas=0\n    ```\n\n" +
+		"## Put things back\n\n- Way 3:\n\n    ```sh title=\"Where you run kubectl and helm\"\n    kubectl start\n    ```\n\n## Other\n\n```sh\nnot this\n```\n"
 	got := stopTabBlocks(page, "t")
-	if len(got) != 1 || got[0] != "kubectl scale statefulset/t-port49d --replicas=0" {
+	if len(got) != 2 || got[0] != "kubectl scale statefulset/t-port49d --replicas=0" || got[1] != "kubectl start" {
 		t.Fatalf("stopTabBlocks = %q", got)
 	}
 }
