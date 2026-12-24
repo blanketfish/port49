@@ -9,7 +9,7 @@
 - [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/agents/set-up-port49/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 - [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
-- [The device list: every case](https://blanketfish.github.io/port49/latest/agents/inventory/): Every case of the sync from NetBox and Nautobot, held changes, the removal limit, TLS per device and the inventory service's keys.
+- [Device list: every case](https://blanketfish.github.io/port49/latest/agents/inventory/): Every case of the sync from NetBox and Nautobot, held changes, the removal limit, TLS per device and the inventory service's keys.
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
 - [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
 - [How Arista EOS behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.

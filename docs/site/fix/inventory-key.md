@@ -68,7 +68,7 @@ port49d takes the new key once a sync works, so get NetBox or Nautobot working t
         Copy `/etc/port49/inventory-signing-2.pub` to each port49d and broker server.
 
     2. There, set [`verify_key_files`](../reference/config/port49d.md#inventory-service-verify_key_files) in `port49d.yaml` and
-       `port49-broker.yaml`. If the old key **leaked**, name only the new one. If it is **lost**, name both.
+       `port49-broker.yaml`. If the old key **leaked**, name only the new one: the old one is accepted until the reload. If it is **lost**, name both.
 
         ```yaml title="/etc/port49/port49d.yaml and /etc/port49/port49-broker.yaml"
         inventory:

@@ -92,7 +92,7 @@ More than three devices in an hour are [held until you allow them](held-changes.
 
 !!! warning "Don't empty the field of a device on TLS"
     To move it back to its shared key, write `tcp`. After a rename, or when you add the device anew, port49 doesn't know that it was on
-    TLS, and an empty field gives it the shared key.
+    TLS, and an empty field gives it the shared key. So does an inventory file, for a device without `transport: tls`.
 
 ## When nearly all devices are on TLS
 

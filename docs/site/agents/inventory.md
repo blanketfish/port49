@@ -1,9 +1,9 @@
 ---
-title: "The device list: every case"
+title: "Device list: every case"
 description: Every case of the sync from NetBox and Nautobot, held changes, the removal limit, TLS per device and the inventory service's keys.
 ---
 
-# The device list: every case
+# Device list: every case
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu:
 [From NetBox or Nautobot](../install/devices/netbox-nautobot.md), [Add, change or remove a device](../operate/devices/change.md) or

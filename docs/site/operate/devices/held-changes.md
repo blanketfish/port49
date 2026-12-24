@@ -73,6 +73,9 @@ All devices of the edit keep their old values and go on working, for as long as 
 If a device stays held although you named it, its new address still belongs to another held device. The answer names the devices to allow
 together. Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
+!!! warning "port49 doesn't hold every change that stops logins"
+    If a device keeps one address but loses the one it connects from, the change goes straight through, and its logins fail.
+
 **To renumber many devices without failed logins,** let port49 know both addresses first, for example with
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). A device that keeps one of its addresses isn't held.
 
@@ -106,6 +109,9 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 - **Another policy than the service:** give both the same one.
 
 ### After the service lost its saved state {#missing-after-lost-state}
+
+!!! warning "After a restore, start the service only when it can read every source"
+    Otherwise devices you removed since the backup, also a stolen one, can come back.
 
 port49d may refuse the service's first list because devices are missing. **Don't raise the limit here:** the missing devices would lose their
 logins. Get the service to read everything ([A sync fails](../../fix/sync-fails.md#token-cant-see)), and the next list has them again.
