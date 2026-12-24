@@ -7,7 +7,7 @@
 - [For AI agents](https://blanketfish.github.io/port49/latest/agents/): Where an AI agent starts, and the pages that hold every case and every measurement behind the short pages people read.
 - [Rules for an agent at a device](https://blanketfish.github.io/port49/latest/agents/rules/): What an AI agent that runs commands on network devices may never do, and what it reads when port49 refuses it.
 - [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/agents/set-up-port49/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
-- [Ansible host keys: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, and what to do about each.
+- [Ansible collection: every case](https://blanketfish.github.io/port49/latest/agents/ansible-host-keys/): What the port49.client lookup does about host keys in each case, its options and errors, and when it asks for a new token.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
 - [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
@@ -20,7 +20,7 @@
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Policy: every case](https://blanketfish.github.io/port49/latest/agents/policy/): Every rule of the policy engine and of policy diff that the short policy pages leave out, for an AI agent or a deep investigation.
 - [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
-- [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
+- [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): How the port49 client and port49 ssh behave in each case, what we measured on a hardware key, and every error of the Python library.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
 
@@ -76,12 +76,12 @@
 
 ## Use
 
-- [Log in to a device](https://blanketfish.github.io/port49/latest/use/log-in/): Sign in once with port49 login, then connect to a device with port49 ssh or get a token for your own tool.
-- [Install the client](https://blanketfish.github.io/port49/latest/use/install-client/): Install the port49 command-line client on the machine where you sign in, and set up a YubiKey module if you use one.
-- [Hardware keys](https://blanketfish.github.io/port49/latest/use/hardware-keys/): Keep the session key on a YubiKey, check it with port49 hwkey, and meet a device's touch requirement.
-- [Python](https://blanketfish.github.io/port49/latest/use/python/): Get a port49 token from Python code, Nornir or Netmiko.
-- [Ansible](https://blanketfish.github.io/port49/latest/use/ansible/): Run Ansible against network devices with port49 tokens from the port49.client lookup.
-- [Let an AI agent run commands](https://blanketfish.github.io/port49/latest/use/ai-agents/): Let an AI agent operate network devices through port49 with its own identity and a read-only role.
+- [Log in to a device](https://blanketfish.github.io/port49/latest/use/log-in/): Install the port49 client, sign in once, and get into a switch or router with port49 ssh.
+- [Install the client](https://blanketfish.github.io/port49/latest/use/install-client/): Install the port49 command on a computer from a package or the archive, and check that the download is genuine.
+- [Hardware keys](https://blanketfish.github.io/port49/latest/use/hardware-keys/): Keep your port49 sign-in key on a YubiKey, check it with port49 hwkey, and log in to devices that ask for a touch.
+- [Python](https://blanketfish.github.io/port49/latest/use/python/): Log in to network devices from a Python script with port49, with Netmiko or your own SSH library.
+- [Ansible](https://blanketfish.github.io/port49/latest/use/ansible/): Run Ansible against network devices with port49, with a password for each host made at the start of the play.
+- [Let an AI agent run commands](https://blanketfish.github.io/port49/latest/use/ai-agents/): Give an AI agent its own identity and a read-only role, so it can run show commands on the devices you choose.
 
 ## Operate
 

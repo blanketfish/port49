@@ -28,7 +28,8 @@ you find one, tell the person who asked you.
 
 - [Policy: every case](policy.md)
 - [Problems: every case](problems.md)
-- [Python host keys: every case](python-host-keys.md)
-- [Ansible host keys: every case](ansible-host-keys.md)
+- [Client and Python library: every case](python-host-keys.md): the client's session, `port49 ssh`, hardware keys, and the library's
+  errors, retries and host keys.
+- [Ansible collection: every case](ansible-host-keys.md): the lookup's options, errors and host keys.
 - [What the stores do](stores.md)
 - [What a restore does](restores.md)

@@ -1,10 +1,8 @@
 ---
 title: Python library
-description: Get a port49 token from Python code, Nornir or Netmiko.
+description: Log in to network devices from a Python script with port49, with Netmiko or your own SSH library.
 ---
 
 # Python
-
-The library drives the `port49` command, so [install the client](install-client.md) first.
 
 --8<-- "clients/python/README.md:3"

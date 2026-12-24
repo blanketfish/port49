@@ -59,10 +59,6 @@ var stillOver = map[string]int{
 	"operate/keys/encryption-key.md":         2348,
 	"operate/people/revoke.md":               1532,
 	"operate/servers/restore.md":             2496,
-	"use/ansible.md":                         1583,
-	"use/hardware-keys.md":                   1433,
-	"use/log-in.md":                          2174,
-	"use/python.md":                          1672,
 }
 
 var (

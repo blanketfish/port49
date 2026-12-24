@@ -1,21 +1,58 @@
 ---
-title: "Ansible host keys: every case"
-description: "What the port49.client lookup does about host keys in each case, and what to do about each."
+title: "Ansible collection: every case"
+description: "What the port49.client lookup does about host keys in each case, its options and errors, and when it asks for a new token."
 ---
 
-# Ansible host keys: every case
+# Ansible collection: every case
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
-This page lists every host-key case for the Ansible collection and what to do about each. For the normal
-setup, see [Ansible collection](../use/ansible.md#host-keys). Open this page when the lookup fails with
-`host_key_changed`, `host_key_revoked` or `host_key_uncheckable`, or when a device's address changed.
+For the normal setup, see [Ansible collection](../use/ansible.md). Open this page when the lookup fails, when a device's address changed,
+or when you need an option the short page leaves out.
+
+## The lookup's options {#options}
+
+- `field` is `login` (the default), `enable` (needs `enable=true`), `username`, `address`, `platform`, or `all`: a dict of those plus
+  `device` and `expires_at`.
+- `port49` is the path of the client, if it isn't on `PATH`. `ttl` asks for a shorter token life, in seconds.
+- `broker`, `broker_ca`, `cert` and `key` together turn on workload mode. One given without the other three, or given empty (an unset
+  variable), is an error: the lookup never falls back to a person's agent. `touch_key` (a `pkcs11:` reference with a `pin-source`) and
+  `deadline` (seconds) go with them.
+
+## Tokens and logins {#tokens}
+
+- Each call of the lookup is a mint. Ansible templates connection variables many times in a task. With the lookup in `ansible_password`,
+  a ten-task play minted 10 tokens in its first 2 tasks, and the ninth unspent token is refused `candidate_cap_reached`
+  ([`token.candidate_cap`](../reference/config/port49d.md#token-candidate_cap), 8 by default).
+- `network_cli` templates the three connection variables for every task, the mint's `set_fact` included. Without `| default(omit)` the
+  mint fails with `Error processing keyword 'remote_user': 'port49' is undefined` (or `'password'`, `'become_pass'`).
+- `network_cli` closes an idle connection after `persistent_connect_timeout` (30 seconds by default), and `meta: reset_connection`
+  closes it too. The next task logs in again with the same token, and port49 passes it as `receipt_replayed` until
+  [`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl) after the last use or
+  [`receipt_max_age`](../reference/config/port49d.md#receipt_max_age) after the first. Then it is `token_spent`, and the device reports
+  an authentication error that doesn't mention port49.
+- With `no_log`, `-v`, `-vvv` and `-vvvvv` print `censored` for the mint. With `persistent_log_messages` the log had the token in the
+  clear. Ansible can't mark one value as a secret, so a `debug` of the fact prints it.
+
+## Errors {#errors}
+
+A failed lookup raises `port49: <device>: <sentence> (<code>)`. It never carries a token or the client's output.
+
+- A deny, a missing second factor or a device the broker can't decide fails that host only.
+- The code is in square brackets when the detail doesn't hold it: `port49: leaf2: the device has no platform [device_unconfigured]`.
+- ansible-core 2.16 to 2.18 censor the message of a failed `no_log` task, so the lookup also raises it as a `[WARNING]`. We measured this
+  on 2.16, 2.17 and 2.18. On 2.19 to 2.21 the error itself is printed.
+- The lookup retries nothing beyond what the library does for a person's agent: a running revocation or a changed connection, three
+  tries. It never reruns a workload run. The codes are on
+  [Client and Python library: every case](python-host-keys.md#errors).
+
+## Host keys {#host-keys}
 
 port49 stores no host key. Ansible keeps them its own way: `network_cli` files a device's key under its
 address (`ansible_host`), not under the port49 name. Before it mints, the lookup compares the keys filed
 under the name with the keys filed under the address in `~/.ssh/known_hosts`.
 
-## The five cases
+### The five cases
 
 | # | What's in known_hosts | What the lookup does | What you do |
 |---|---|---|---|
@@ -28,7 +65,7 @@ under the name with the keys filed under the address in `~/.ssh/known_hosts`.
 With the lookup, run `network_cli` without `host_key_auto_add`, for either ssh type. Only a device's very
 first contact (row 4) needs its key filed some other way.
 
-## The details of the check
+### The details of the check
 
 - `known_hosts_file` is the file to check, if `ansible_ssh_common_args` or the ssh type points Ansible
   elsewhere. It defaults to `~/.ssh/known_hosts`.
@@ -59,7 +96,7 @@ inventory name `l66a` minting `lookup('port49.client.token', p49_name)` for `srx
   Name the inventory host by its port49 name and mint for `inventory_hostname`.
 - On any other connection it mints, unchecked, as for any device not on `network_cli`.
 
-## What each ssh type does
+### What each ssh type does
 
 - **Never set `host_key_auto_add` with `ansible_network_cli_ssh_type: libssh`.** libssh appended the first
   contact and kept the file's comments and `@revoked` and `@cert-authority` lines. But given a changed key
@@ -96,7 +133,7 @@ inventory name `l66a` minting `lookup('port49.client.token', p49_name)` for `srx
     - **For `raw` against Junos, also set `ansible_ssh_use_tty: false`.** The plugin runs `raw` with
       `ssh -tt`. The Junos CLI ran the command at once, then held the session open until the play was killed.
 
-## A re-keyed device has two entries
+### A re-keyed device has two entries
 
 The name (`port49 ssh`, Python, `ansible.builtin.ssh` with the alias) and the address (`network_cli`). Remove
 both with `ssh-keygen -R`:

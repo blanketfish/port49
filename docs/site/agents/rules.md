@@ -7,6 +7,9 @@ description: What an AI agent that runs commands on network devices may never do
 
 This page is for the agent. The person who sets the agent up starts at [Let an AI agent run commands](../use/ai-agents.md).
 
+In short: use only your own certificate, through the Ansible lookup or `port49.netmiko.connect` with a `Workload`. Never let a token
+into your context. On any refusal, stop, report the device and the code, and ask a person.
+
 ## The rules
 
 1. **The agent never holds a person's login.** It does not run [`port49 login`](../reference/commands/port49.md#port49-login), and it is never started from
@@ -45,6 +48,8 @@ This page is for the agent. The person who sets the agent up starts at [Let an A
 8. **The agent never changes its own access or a device.** It never widens its own policy, grant or role.
    It never runs a command that prints the device's configuration unsanitized. It never touches a device's
    AAA configuration: that is a human's change ([Before you change a device](../install/device/index.md)).
+9. **The agent connects over SSH only:** Ansible `network_cli`, or Netmiko through `port49.netmiko.connect`. Never eAPI, `httpapi` or
+   NETCONF ([why](#what-protects-the-configuration)). If a play or a script would use another transport, stop and ask a human.
 
 ## How a refusal reaches the agent
 
@@ -70,6 +75,18 @@ The exit codes are in [Client commands](../reference/commands/port49.md#exit-cod
   An agent runs neither it nor [`port49 token`](../reference/commands/port49.md#port49-token).** It stops and asks a human
   ([below](#per_login_mfa_required-devices-stay-human)).
 
+### What each refusal says
+
+The first column is the sentence, and the second is the code to report. The advice in the sentences is for a person. An agent doesn't
+follow it: it reports the line and stops.
+
+--8<-- "docs/site/_snippets/refusals.md"
+
+The codes of errors that aren't refusals, such as an unreachable broker, are on
+[Client and Python library: every case](python-host-keys.md#errors). Of those, an agent may run its command again later only for
+`broker_unavailable`, `revocation_running` and `connection_changed`, and it says so to the person: a workload run may already have
+minted.
+
 ## `per_login_mfa_required` devices stay human
 
 A device can require a proof at each login: a touch on a hardware key, or a fresh sign-in at the identity
@@ -87,10 +104,27 @@ provider ([Second factor per login](../install/second-factor-per-login.md#per_lo
 
 On either code the agent stops, names the device and the code, and asks a human.
 
+## What protects the device's configuration {#what-protects-the-configuration}
+
+A `show` that prints the configuration puts the device's AAA lines and its local users' secrets into the agent's context. The role in
+the example stops that twice:
+
+- **The permits name each command.** This is what protects the agent on every transport.
+- **The denies name the commands that print the configuration.** They still hold over SSH if someone widens the permit to `show **`. The
+  answer is then `deny no_permit_dominates_deny`. An interactive SSH session on `arista_eos` sends a command with its words spelled out,
+  so `sh run` reaches port49 as `show running-config`
+  ([measured](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md)).
+
+We haven't tested whether EOS spells a command out over eAPI or NETCONF. Over a transport that sends `show run` as typed, a deny of the
+full words may not match, and a role widened to `show **` would permit it.
+
+EOS ships no policy class for configuration views, so the denies name the commands. Before a human grants another platform, the role
+needs that platform's equivalents, from its [device page](../install/device/index.md).
+
 ## Run a command
 
 The examples use the policy from [Let an AI agent run commands](../use/ai-agents.md#the-worked-example-one-read-only-agent): one agent,
-`netops-readonly`, that may run `show` commands on `leaf1` and nothing on `core1`.
+`netops-readonly`, that may run three commands on `leaf1` and nothing on `core1`.
 
 ### Check one command first
 
@@ -157,8 +191,8 @@ result, so the `debug` prints one key, the command's output, which holds no toke
 
 - Never drop `no_log` from the mint or the command task to see output.
 - Never `debug` `port49`, `out` or `ansible_password`.
-- Keep `gather_facts: false`, the mint first, and `| default(omit)` as shown, for the reasons on
-  [Ansible collection](../use/ansible.md).
+- Keep `gather_facts: false`, the mint first, and `| default(omit)` as shown
+  ([why](../use/ansible.md#keep-these-lines-as-they-are)).
 
 If the mint is refused, the play stops for that host. Report the line that holds the code, and stop. The
 table above says where the code is on each ansible-core version.
