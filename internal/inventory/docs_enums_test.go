@@ -15,6 +15,32 @@ import (
 // (internal/docgen). docgen imports this package, so the test reads the YAML as data.
 const descriptionsFile = "../docgen/descriptions/port49-inventory.yaml"
 
+// describedText is one entry of the descriptions file: a text, or a short and a full one. internal/docgen has the
+// type itself, and it imports this package, so these tests read the file with their own.
+type describedText struct{ Full, Short string }
+
+func (d *describedText) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		return n.Decode(&d.Full)
+	}
+	type plain describedText
+	return n.Decode((*plain)(d))
+}
+
+// descriptions are the full texts, by key.
+func descriptions(t *testing.T, raw []byte) map[string]string {
+	t.Helper()
+	all := map[string]describedText{}
+	if err := yaml.Unmarshal(raw, &all); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for k, d := range all {
+		out[k] = d.Full
+	}
+	return out
+}
+
 // A key whose description names the values it takes must name the values Load takes: each accepted
 // value is loaded for real, a value that is none is refused, and every backticked word in the
 // description is an accepted value or a listed non-value.
@@ -52,10 +78,7 @@ func TestEnumeratedValuesAreLoadersValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	desc := map[string]string{}
-	if err := yaml.Unmarshal(raw, &desc); err != nil {
-		t.Fatal(err)
-	}
+	desc := descriptions(t, raw)
 	backticked := regexp.MustCompile("`([a-z][a-z0-9_-]*)`")
 	for _, c := range cases {
 		d, ok := desc[c.key]

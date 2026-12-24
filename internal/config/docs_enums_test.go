@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/blanketfish/port49/internal/directory"
 	"github.com/blanketfish/port49/internal/oidc"
 )
@@ -113,10 +111,7 @@ func TestPort49dEnumeratedValuesAreTheLoadersValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	desc := map[string]string{}
-	if err := yaml.Unmarshal(raw, &desc); err != nil {
-		t.Fatal(err)
-	}
+	desc := descriptions(t, raw)
 	for _, e := range portEnums() {
 		d, ok := desc[e.key]
 		if !ok {

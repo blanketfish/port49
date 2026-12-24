@@ -16,6 +16,32 @@ import (
 // is read as data: docgen imports this package, so this package cannot import it.
 const descriptionsFile = "../docgen/descriptions/port49d.yaml"
 
+// describedText is one entry of the descriptions file: a text, or a short and a full one. internal/docgen has the
+// type itself, and it imports this package, so these tests read the file with their own.
+type describedText struct{ Full, Short string }
+
+func (d *describedText) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		return n.Decode(&d.Full)
+	}
+	type plain describedText
+	return n.Decode((*plain)(d))
+}
+
+// descriptions are the full texts, by key.
+func descriptions(t *testing.T, raw []byte) map[string]string {
+	t.Helper()
+	all := map[string]describedText{}
+	if err := yaml.Unmarshal(raw, &all); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for k, d := range all {
+		out[k] = d.Full
+	}
+	return out
+}
+
 // shown is a duration the way the reference writes one: 10m, 12h, 500ms.
 func shown(d time.Duration) string {
 	s := d.String()
@@ -36,10 +62,7 @@ func TestTheDocsDescribeTheseDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	desc := map[string]string{}
-	if err := yaml.Unmarshal(raw, &desc); err != nil {
-		t.Fatal(err)
-	}
+	desc := descriptions(t, raw)
 
 	setKeyEnv(t)
 	body := strings.Replace(sample, `listen: ":4949"`+"\n", "", 1)
