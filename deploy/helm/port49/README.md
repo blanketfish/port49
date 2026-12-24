@@ -503,16 +503,17 @@ comm -23 \
 Break-glass revoke with no broker reachable: [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades a Helm install of port49. At the end every pod runs the new version. A device that lists a second `port49d` uses it while the first restarts.
+This page upgrades a Helm install of port49. At the end every pod runs the new version. Devices that list a second port49d use it while the first restarts.
 
-Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/reference/versions/) first. They say whether
-the release changes the roles, the values or the sealing key.
+!!! warning "With only one port49d pod, nobody can log in while it restarts"
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+
+Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
+([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
 
 ## 1. Check out the release
 
-The chart comes from your checkout of the port49 repository. Check out a release, never a branch: `main` holds code that no
-release has. Use the version from the release notes.
+The chart comes from your checkout. Use a release, never a branch, which can hold unreleased code:
 
 ```sh title="Where you run kubectl and helm"
 git fetch --tags
@@ -521,88 +522,73 @@ git checkout v<version>
 
 ## 2. Take a snapshot
 
-Before the roles or the pods change, take a snapshot of etcd, as in
-[Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/). Note the
-revision to go back to:
+[Save etcd](https://blanketfish.github.io/port49/latest/install/backups/). Then save your values, and note the revision to go back to:
 
 ```sh title="Where you run kubectl and helm"
+helm -n port49 get values port49 > values-before.yaml
 helm -n port49 history port49
 ```
 
-## 3. Re-run the roles Job when the release notes say so
+## 3. Apply the etcd roles when the release notes say so
 
-Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. Make `roles.sh` again with
-`port49d store-roles` of the new release, replace the `port49-etcd-roles` ConfigMap, and run the
-etcd roles Job as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles). port49d does not apply roles for you. It names `port49d store-roles` in its refusal for some missing
-grants, but it does not check every grant.
+Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.
+
+1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
+   [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in points 1 and 2 of
+   [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
+2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can't do this: it
+   stops when etcd is already set up. `already exists` errors are normal.
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49-etcd exec -i etcd-root-shell -- sh < roles.sh
+    kubectl -n port49-etcd delete pod etcd-root-shell
+    ```
+
+We haven't tested this step on a cluster.
 
 ## 4. Upgrade the release
 
-A new release is a new chart version. Use `--reset-then-reuse-values` for it: it takes the new chart's defaults and puts
-your own values on top. `--reuse-values` would keep the old chart's defaults, so a default that the new release adds would
-be missing. It needs Helm 3.14 or later. Where you run `kubectl` and `helm`:
-
 ```sh title="Where you run kubectl and helm"
 helm upgrade port49 deploy/helm/port49 -n port49 --reset-then-reuse-values
-```
-
-Pass the same `-f` and `--set` flags as the install if you leave this option out. If your values set
-`config.broker.broker.client_ca_file`, the upgrade stops at once with a message: the chart now names the client CA
-under `identity`, and the broker refuses both. Remove that key, or set `config.broker.broker.identity.humans`
-to your own list. To check, run this where you run `kubectl`:
-
-```sh title="Where you run kubectl and helm"
 kubectl -n port49 rollout status statefulset/port49-port49d
 kubectl -n port49 rollout status statefulset/port49-broker
 kubectl -n port49 exec port49-port49d-0 -- port49d --version
 ```
 
-Both rollouts complete, every pod is `Ready`, and the version is the new one. A pod that refuses its config
-crash-loops and the rollout stops there; the pods not yet updated keep serving.
-`kubectl -n port49 logs --previous <pod>` shows the refusal, the line `check-config` would print. The chart
-has no step that runs `check-config` before the upgrade, so this stopped rollout is the check.
+You should see both rollouts end, and the new version. Keep `--reset-then-reuse-values` (Helm 3.14 or later): with `--reuse-values`, new settings of
+the chart would be missing.
 
-With `inventoryService.sync` filled, the same upgrade restarts `port49-inventory` too. Check it:
+There is no `check-config` before a Helm upgrade. If a pod refuses its config, the rollout stops there, and the other pods go on serving.
+`kubectl -n port49 logs --previous <pod>` shows why.
+
+If you run port49-inventory, the same upgrade restarts it. Logins go on meanwhile:
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 rollout status statefulset/port49-inventory
 kubectl -n port49 exec port49-inventory-0 -- port49-inventory --version
 ```
 
-Logins go on while it restarts: port49d and the brokers keep the devices they have.
+Then [check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/).
 
 ## 5. Go back if the new version won't start
 
-Roll the release back to the revision you noted, then check out the old tag so that your checkout matches it:
+Roll back to the revision you noted, and check out the old release. Don't roll back past a
+[rotation of the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): the old revision names a key that is gone. We haven't tested going back.
 
 ```sh title="Where you run kubectl and helm"
 helm -n port49 rollback port49 <revision>
 git checkout v<old-version>
 ```
 
-Don't roll back after a sealing key rotation: the earlier revision names a key file the rotation removed
-([Rotate the sealing key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/)). A values file with a
-new key that the old port49d doesn't know is refused too, so use the old values. We haven't tested going back.
-
 ## 6. Keep a login from dropping during a rollout
 
-A terminating port49d pod keeps serving for `port49d.preStopSeconds` (default 15) before it closes its
-listeners, so the route to it is withdrawn first. Without the wait, a login that a router or load balancer
-still sent to the pod is refused. The image has no shell, so the wait is the kubelet's own `sleep` action, which needs
-Kubernetes 1.30 or later. On an older cluster set `port49d.preStopSeconds: 0`.
-
-??? info "How we tested this"
-    With MetalLB over BGP the route left the router 6.6 s after the listener closed
-    ([L85](https://blanketfish.github.io/port49/latest/agents/lab-register/#l85) c, on kind). A rolling restart
-    without the wait lost one login of 42 past its retry ([L85](https://blanketfish.github.io/port49/latest/agents/lab-register/#l85) d). With the 15 s wait it lost none (55 of 55).
-
-`port49d.terminationGracePeriodSeconds` (default 60) must be at least the sleep plus 30, port49d's longest
-drain. The chart refuses a smaller value.
+A port49d pod that stops goes on serving for 15 seconds, so that your load balancer or router can stop sending logins to it. If yours takes longer, raise
+`port49d.preStopSeconds`, and keep `port49d.terminationGracePeriodSeconds` at least 30 above it. The wait needs Kubernetes 1.30. On an older one, set
+`port49d.preStopSeconds: 0`.
 
 ## 7. Two groups of servers
 
-Two server groups, for example a lab and production, are two releases in two namespaces with their own
-Secrets and their own etcd. They share nothing. Upgrade one release, check it, then the other.
+If you run two separate releases, for example a lab and production, upgrade one, check it, then the other.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

@@ -420,92 +420,78 @@ installs, and `.goreleaser.yaml` lists where each goes. Development work uses `m
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades port49 on systemd, one host at a time. At the end every host runs the new version. A device that lists a second `port49d` uses it while the first restarts. With one port49d host, **no login is answered on it while it restarts. Have break-glass ready** (the device's local account).
+This page upgrades port49 on systemd, one server at a time. At the end every server runs the new version. Devices that list a second port49d use it while the
+first restarts.
 
-Read the [release notes](https://github.com/blanketfish/port49/releases) and
-[Versions and upgrades](https://blanketfish.github.io/port49/latest/reference/versions/) first. They say whether
-the release changes the roles, the config or the sealing key.
+!!! warning "With only one port49d server, nobody can log in while it restarts"
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+
+Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
+([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
 
 ## 1. Download the release
 
-Download the `.deb` or `.rpm` of the release in the release notes, `v<version>`, to each host. Never install a build from a
-branch. Keep the old package file: it is how you go back.
+Download the `.deb` or `.rpm` named in the release notes to each server. Never install a build from a branch. Keep the old package file: you need it to go
+back.
 
 ## 2. Take a snapshot
 
-Take a snapshot of etcd before the roles or the services change, as in
-[Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/). Run this on an etcd server:
+Save etcd ([more on backups](https://blanketfish.github.io/port49/latest/install/backups/)):
 
 ```sh title="On an etcd server"
 sudo systemctl start port49-etcd-snapshot.service
 ```
 
-Copy `/etc/port49` aside on each port49d and broker server too. It holds the device keys and the etcd client keys, so the
-copy goes where only root can read it, with the owners and modes kept:
+Save the config and keys of each server. Delete the copy when the new version runs, because it holds secrets:
 
 ```sh title="On the port49d and broker servers"
 sudo cp -a /etc/port49 /root/port49-etc-before-<version>
 ```
 
-Delete the copy once the new version runs: `sudo rm -r /root/port49-etc-before-<version>`.
+## 3. Apply the etcd roles when the release notes say so
 
-## 3. Re-apply the roles when the release notes say so
+Do this before any restart: a new port49d can refuse to start for a grant the old roles lack. port49d doesn't apply them for you.
 
-Do this before the restart in the next step: a new port49d can refuse to start for a grant the old roles lack. Install the
-package first (the first command of the next step restarts nothing), so that you print the roles with the new `port49d`.
-Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
-roles for you. It refuses to start for some missing grants and names `port49d store-roles` in the line, for
-example `the daemon's role cannot read meta/witness`. It does not check every grant, so do not wait for a
-refusal.
+1. On one port49d server, install the new package (the first command of step 4). Nothing restarts.
+2. Print the roles with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and run them as etcd's root,
+   as in points 1 to 3 of [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles). `already exists` errors are normal.
 
-## 4. Upgrade the package on one host
+## 4. Upgrade one server
 
-On the port49d and broker server you are upgrading:
+Install the package and check your config with the new version. Nothing restarts yet:
 
 ```sh title="On the port49d and broker servers"
 sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm
 sudo -u port49d port49d check-config
 sudo -u port49-broker port49-broker check-config
-sudo systemctl restart port49d port49-broker
 ```
 
-The package reloads systemd's unit files and never restarts a unit, so the restart is yours. The checks run
-the new binaries against your config while the old processes still serve, so a key the release removed (refused
-before beta) shows here, before the restart. Each ends `0 refusals`; if one refuses, fix it before the restart. What it
-checks is in the
-[configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart).
-A restart closes the sessions in flight on that host. To check, run this on the same server:
+Each check must end with `0 refusals`. If not, [fix what it names](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart) first. Then restart, which ends the
+sessions in flight on this server:
 
 ```sh title="On the port49d and broker servers"
+sudo systemctl restart port49d port49-broker
 port49d --version
 port49d healthcheck --ready && port49-broker healthcheck --ready
 ```
 
-The version is the new one, and both healthchecks exit 0.
+You should see the new version, and no error. Then do the next server.
 
-If this host runs `port49-inventory`, restart it too. The package does not, so until you do, the service
-runs the old version. Run this on the inventory sync server ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config), [`healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-healthcheck)):
+If you run port49-inventory, install the package on its server too, then
+[check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) and restart it. Logins go on meanwhile:
 
 ```sh title="On the inventory sync server"
-systemctl is-enabled port49-inventory          # "enabled" means this host runs it
 sudo -u port49-inventory port49-inventory check-config
 sudo systemctl restart port49-inventory
 port49-inventory --version
-port49-inventory healthcheck --ready
 ```
 
-The check ends `the offline checks pass`, the version is the new one, and the healthcheck exits 0. Logins go
-on while the service restarts: port49d and the broker keep the devices they have.
+When every server is done, [check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/).
 
 ## 5. Go back if the new version won't start
 
-Install the old package again, put the copy of `/etc/port49` back, check the old programs against it, then restart. A new
-config or policy can name keys the old port49d refuses, so the copy matters. In the copy's folder name, `<version>` is the
-version you were upgrading to. If the notes say the sealing key changed, follow their way back, not this one. We haven't
-tested going back.
-
-The `/.` after the copy's name matters: without it, `cp` puts the copy inside `/etc/port49`, exits 0 and changes nothing.
-Files the new version added stay in place.
+Install the old package and put your copy of `/etc/port49` back. Keep the `/.` in the `cp` line: without it nothing is replaced, and `cp` gives no error. If
+the release notes say that the encryption key changed, follow them instead. We haven't tested going back.
 
 ```sh title="On the port49d and broker servers"
 sudo apt install ./port49-server_<old-version>_amd64.deb      # or the .rpm
@@ -515,11 +501,9 @@ sudo -u port49-broker port49-broker check-config
 sudo systemctl restart port49d port49-broker
 ```
 
-## 6. Replace one group of servers at a time
+## 6. Two groups of servers
 
-Two groups that upgrade independently are two hosts, each with its own `listen`, `metrics_listen` and spool
-directory. A second unit beside the first on one host needs its own three. Start the new group beside the
-old, check it as in the upgrade step, then stop the old one. Upgrade one host at a time within a group.
+If you run two separate groups, for example a lab and production, upgrade one group, check it, then the other.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->

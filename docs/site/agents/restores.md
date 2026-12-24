@@ -7,10 +7,10 @@ description: What happens to revocations and tokens when etcd goes back to a sna
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
-This page explains what happens when etcd is restored from a snapshot, and why port49 refuses some tokens
-afterwards. It has no steps. To restore, follow [Restore from a backup](../operate/servers/restore.md).
+It explains what happens when etcd is restored from a snapshot, and why port49 refuses some tokens afterwards. The steps it names are those of
+[Restore from a backup](../operate/servers/restore.md), called "Restoring etcd from a snapshot" in log messages.
 
-A restore puts the store back to the moment of its snapshot. Two things follow, and the steps below undo them:
+A restore puts the store back to the moment of its snapshot. Two things follow, and the steps undo them:
 
 - **Revocations made since the snapshot are gone, and lifts made since are undone.** A revoked principal or
   certificate is admitted again until the revocation is put back.
@@ -18,8 +18,25 @@ A restore puts the store back to the moment of its snapshot. Two things follow, 
   expires (a token lives at most 15 minutes).
 
 port49 defends against both on its own. It still asks you for steps, because some restores it cannot see.
-The steps keep an order: the token delete comes before anything reaches the store, and the revocations are
-re-issued before any broker starts.
+The steps keep an order: the token delete comes before anything reaches the store, the revocations are
+re-issued before any broker starts, and port49d starts after the first broker.
+
+## What comes back, and what puts it right
+
+| Since the snapshot | After the restore | What puts it right |
+|---|---|---|
+| A revocation by principal or certificate | gone | The first broker that starts puts back what its own `marks.json` (in `broker.state_dir`) holds and the store lacks, and names it. |
+| The same, made while every broker was down | gone, and in no `marks.json` | Step 4: `port49-broker revoke --offline`. |
+| A revocation of one device session, `--mine`, an OIDC session or a provider's logout | gone. It leaves no mark, so the session is live again until its idle limit | Revoke it again. |
+| A lifted revocation | in force again | `port49 revoke --lift` again. |
+| `port49 directory forget` | the old link to the directory entry is back | Run it again. |
+| A redeemed token | unspent again | The delete in step 3, and the three defences below. |
+
+A broker with an empty or new `broker.state_dir` that starts first puts nothing back and logs `had no marks.json at this start`. If no broker's
+`state_dir` survived, step 4 must re-issue every revocation made since the snapshot.
+
+Step 3 also deletes `meta/judged` and `meta/judged_bundle`. The policy check at the first broker's start then has nothing to compare with. It
+logs `no bundle has been judged on this keyspace; this start is not judged against one`, and a policy file that it would have refused is not caught.
 
 ## Why a restored token is refused {#the-restore-floor}
 
@@ -54,7 +71,7 @@ three places, and the steps add a fourth, the delete.
     A new or lost spool has no `restore.json`, so port49d takes the restored store's state as its first record. It logs
     `port49d: store: no restore record at <path>: a restore made before this port49d's first read of the store cannot be told; after a restore, delete the unspent tokens before this port49d reaches the store (step 3 of Restoring etcd from a snapshot)`.
 
-## The revision bump and the 5-minute band
+## The revision bump and the 5-minute band {#the-revision-bump-and-the-5-minute-band}
 
 Restore an etcd snapshot with `--bump-revision`. It raises the restored store's revision by a billion
 (eleven days of writes at a thousand a second), so etcd never reuses a revision for another write. The floor
@@ -65,12 +82,37 @@ the old timeline already used. So port49d also refuses, for **5 minutes after it
 at a revision up to the old high mark, `token_spent`. Users see a failed login, and so does every retry until
 the window ends. Tell them to mint a new token after the window. Break-glass is unaffected.
 
+After a restore without `--bump-revision`, restart every port49d only after the first broker has logged its put-back line. Otherwise:
+
+- a port49d restarted before then loads the restored marks, so it enforces none of the revocations that the restore lost;
+- a port49d started after the restore writes its encrypted records below the revision that a port49d which ran across the restore knows. Its logins
+  are denied `store_unavailable` until that process writes at the key.
+
+The steps on [Restore from a backup](../operate/servers/restore.md) stop every port49d first and start it last, so neither happens there.
+
 ??? info "The band's log line and a token minted inside it"
     The log line names the time:
     `a token minted until <time> (5 minutes after this read) at a revision up to <N> is refused until <time>; restore with --bump-revision (step 2 of Restoring etcd from a snapshot) to end that`.
     A token minted inside the window keeps its mint time, so it stays refused until the band ends, 20
     minutes after the read, and pasting the same token again keeps failing.
 
-??? info "How we tested this"
-    The `--bump-revision` restore was measured on vEOS with etcd 3.6.15
-    ([L35-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-arista_eos.md)).
+## A superseded record that doesn't decode {#superseded-all}
+
+If a login that sends the same token again fails `token_not_found`, and the log says
+`etcd: superseded record "<prefix>v1/meta/superseded_all" does not decode`, delete that one key as etcd's root:
+
+```sh title="On an etcd server"
+etcdctl del /port49/v1/meta/superseded_all
+```
+
+The next purge writes it again. This fault only stops logins. It never lets anyone in.
+
+## How we tested this
+
+- The `--bump-revision` restore was measured on vEOS with etcd 3.6.15
+  ([L35-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-arista_eos.md)).
+- The container steps ran on the Compose stack with port49d and a broker on the restored store. A revocation made after the snapshot was missing from
+  the store, and the first broker put it back.
+- The systemd tab's etcd steps ran with the shipped `etcd-N.yaml` settings on three plain etcd 3.6.15 containers, including the switch of the
+  client URLs to loopback and back. They did not run under systemd, or with port49d and a broker.
+- There is no tested `etcdutl` restore of the Helm chart's example etcd.
