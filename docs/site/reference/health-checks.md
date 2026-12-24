@@ -5,78 +5,42 @@ description: Which health check to use for port49d and the broker in each deploy
 
 # Health checks
 
-This page says which health check to point a supervisor or load balancer at. Pick the right one, or an etcd
-outage can put port49d in a restart loop.
-
-Use `/healthz` for anything that restarts a container. Use `/readyz` only to route traffic or to
-display status. A supervisor that restarts on `/readyz` restarts port49d in a loop whenever etcd is down.
-
-`port49d` and `port49-broker` both have a `healthcheck` subcommand, for an image with no shell and no
-curl. `port49-inventory healthcheck` takes the same flags. Run it where the process runs. It asks the
-process's own `metrics_listen` and exits 0 (healthy) or 1.
-
-| Command | Asks | Means |
-|---|---|---|
-| `port49d healthcheck` | `/healthz` | Liveness: the process runs and its metrics listener is bound. |
-| `port49d healthcheck --ready` | `/readyz` | Readiness: the TACACS+ listener is serving. 503 while it waits for the store or drains. |
-
-The broker's `/readyz` is its own: 503 `starting` until its API is up, then 200. The default and
-`--ready` mean the same for it as for port49d.
-
-Without the subcommand, `curl <host>:9049/readyz` asks port49d and `curl <host>:9050/readyz` asks the
-broker. A 200 with the line `serving` means the process is up.
-
-Anything else is a 503 with a line that says why: `starting`, `waiting for the store` or `draining`. When
-etcd answers reads and takes no writes, the line says which of four causes it is and what to do
-([When etcd takes no writes](../fix/etcd.md#etcd-takes-no-writes)).
-
-port49-inventory listens on 9051. Its `/readyz` is 200 once it has an inventory to serve and 503 before that, with no line.
-
-## Which one to use
+!!! warning "Never let a check of `/readyz` restart port49d"
+    While etcd is down, `/readyz` says not ready. A supervisor that restarts on it restarts port49d in a loop, and each restart
+    throws away what port49d still knew. Use `/healthz` for anything that restarts.
 
 | Use | For |
 |---|---|
-| `/healthz` (the default) | Anything that restarts a container or holds something back when it is unhealthy: Docker Swarm, an autoheal sidecar, a Nomad `check_restart`, an ECS container health check that replaces the task, and a Compose `depends_on` with `condition: service_healthy`. |
-| `--ready` (`/readyz`) | Routing or display only: Compose's own `healthy` in `docker compose ps`, or a load balancer's member check. |
+| `/healthz` | Everything that restarts a container or waits for it: a Kubernetes liveness probe, Docker Swarm, Nomad, ECS, an autoheal sidecar, and `depends_on` with `condition: service_healthy` in Compose. |
+| `/readyz` | Everything that only shows the state or sends traffic: a load balancer, a Kubernetes readiness probe, `docker compose ps`. |
 
-??? info "Why `/readyz` must not restart anything"
-    Whenever port49d waits for its store, it keeps its TACACS+ listener closed, and `/readyz` answers
-    `503 waiting for the store: the TACACS+ listener stays closed until etcd answers`. Devices find TCP 49
-    refused and use their local login meanwhile. The wait differs in two cases:
+## Ask for the state
 
-    1. **etcd is lost while port49d runs.** port49d waits with no limit and comes back by itself when etcd
-       does.
-    2. **etcd is down at a cold start.** port49d waits `start_timeout` (30 seconds by default; `0` waits as
-       long as it takes), then exits 1, and systemd or Compose starts it again.
+The images have no shell and no curl, so each program has its own check. It exits 0 when all is well and 1 when it is not:
 
-    A supervisor that restarts on `--ready` turns the first case into a restart loop and adds restarts to
-    the second. Each restart throws away what the process holds in memory, including its cached directory
-    membership and the directory entries it tied each principal to.
+```sh title="On the port49d server"
+port49d healthcheck          # /healthz: the process runs
+port49d healthcheck --ready  # /readyz: it takes connections from devices
+```
 
-    The restarted process serves from its saved copy of the store only up to `session.staleness_ceiling`. An
-    etcd outage must never put port49d in a restart loop.
+[`port49-broker healthcheck`](commands/port49-broker.md#port49-broker-healthcheck) and
+[`port49-inventory healthcheck`](commands/port49-inventory.md#port49-inventory-healthcheck) take the same flags. Or ask over HTTP, on
+the port of [`metrics_listen`](config/port49d.md#metrics_listen): 9049 for port49d, 9050 for the broker and 9051 for port49-inventory.
 
-!!! warning "The shipped compose.yaml probes with `--ready`, and `docker stack deploy` acts on it"
-    `compose.yaml` runs `healthcheck --ready` for port49d and the broker. That is right for
-    `docker compose`, which only reports `healthy` and restarts nothing.
+`/readyz` answers 200 when the program is ready. Otherwise it answers 503. port49d and the broker also say why:
 
-    Docker Swarm (`docker stack deploy`) restarts a container that turns unhealthy, so deployed to Swarm as shipped,
-    port49d restarts again and again for as long as etcd is down. To adapt the file to Swarm:
+- `starting`, or `draining` when it stops.
+- `waiting for the store`: etcd doesn't answer. port49d takes no connections until it does, and devices use their local login.
+- One of four reasons [why etcd takes no writes](../fix/etcd.md#etcd-takes-no-writes), with what to do.
 
-    1. In both `healthcheck` blocks, remove `--ready` so they probe `/healthz`.
-    2. Raise `retries` from 3 to 6. The shipped `interval: 10s` and `retries: 3` are a 30-second window,
-       which is too short (next section).
+## How long a check should wait
 
-## Window for a check that restarts
+A check that restarts must allow more than 30 seconds of failures. After port49d loses etcd, `/healthz` too can be gone for a few
+seconds.
 
-Give a check that restarts on failure a window of more than 30 seconds. Even `/healthz` has a gap:
-between one run of port49d and the next after etcd is lost, `/healthz` and `/readyz` are unbound for a
-few seconds.
+- **Helm:** nothing to do. The chart allows 60 seconds.
+- **Compose:** nothing to do. Its check uses `--ready`, and Compose doesn't restart on it.
+- **Docker Swarm:** `docker stack deploy` does restart on it. Before you use the shipped `compose.yaml` there, in both `healthcheck`
+  blocks remove `--ready` and raise `retries` from 3 to 6.
 
-- The Helm chart meets this. It probes `/healthz` every 10 seconds and allows six failures, which is
-  60 seconds.
-- Compose's shipped healthcheck (10 seconds, three retries, a 30-second start period) does not, and does
-  not need to, because Compose restarts nothing on it.
-
-On Kubernetes, `/readyz` is the readiness probe, so a pod that is not ready leaves the Service, and
-`/healthz` is the liveness probe.
+What port49d does while it waits for etcd is in the [complete entries](../agents/reference/health-checks.md).
