@@ -39,7 +39,7 @@ func TestTheReplySizeCountsTheSessionWarning(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			e := env()
 			e.SessionWarning = c.w
-			p, err := Parse([]byte("platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+subjOK+grantOK), e)
+			p, err := parseSet([]byte("platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+subjOK+grantOK), e)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +89,7 @@ func TestTheReplySizeWithTheSessionWarningAndAnUnknownName(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := env()
 			e.SessionWarning = c.w
-			p, err := Parse([]byte("platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+
+			p, err := parseSet([]byte("platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+
 				"subjects:\n  - {name: s, group: netops, token_ttl: 60s}\n"+grantOK), e)
 			if err != nil {
 				t.Fatal(err)
@@ -124,7 +124,7 @@ func TestTheSessionWarningNotice(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.env.SessionWarning = c.w
-			p, err := Parse([]byte(c.head+scopeOK+roleOK+subjOK+grantOK), c.env)
+			p, err := parseSet([]byte(c.head+scopeOK+roleOK+subjOK+grantOK), c.env)
 			if err != nil {
 				t.Fatal(err)
 			}

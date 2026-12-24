@@ -57,7 +57,7 @@ func TestOnlyThePinnedSetProjects(t *testing.T) {
 				"    privilege:", "    local_user_names: {readonly: root}\n    privilege:", 1),
 			"does not project my_junos", projectedEnv(platform.BitDeliveryLocalUserName)},
 	} {
-		_, err := Parse([]byte(c.body), c.env)
+		_, err := parseSet([]byte(c.body), c.env)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
@@ -73,7 +73,7 @@ func TestABlockTemplateIsP49Namespaced(t *testing.T) {
 		{"local_user_names: {readonly: remote}", "local_user_names.readonly: remote is the device's own fallback"},
 		{"local_user_names: {readonly: ROOT}", "local_user_names.readonly is not a login name"},
 	} {
-		_, err := Parse([]byte("platform_set: "+projectedSet+"\nplatforms:\n  juniper_junos:\n    "+c.block+"\n"+
+		_, err := parseSet([]byte("platform_set: "+projectedSet+"\nplatforms:\n  juniper_junos:\n    "+c.block+"\n"+
 			readonlyCarveOut), projectedEnv(platform.BitDeliveryLocalUserName))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.block, err, c.want)
@@ -108,13 +108,13 @@ func TestClassIdleUnderAllIsNotSent(t *testing.T) {
 		t.Errorf("leaf-01: reply %q, caveats %q", r.Reply, r.Caveats)
 	}
 	for _, a := range []string{"Idletime*30", "idletime2*30", "timeout1*480"} {
-		_, err := Parse([]byte("platform_set: "+projectedSet+"\n"+strings.Replace(body, "idletime*30", a, 1)),
+		_, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+strings.Replace(body, "idletime*30", a, 1)),
 			projectedEnv(platform.BitDeliveryUserPermissions))
 		if err == nil || !strings.Contains(err.Error(), "is not listed inert on juniper_junos") {
 			t.Errorf("all %s: %v", a, err)
 		}
 	}
-	_, err := Parse([]byte("platform_set: "+projectedSet+"\n"+strings.Replace(body, "all:", "juniper_junos:", 1)),
+	_, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+strings.Replace(body, "all:", "juniper_junos:", 1)),
 		projectedEnv(platform.BitDeliveryUserPermissions))
 	if err == nil || !strings.Contains(err.Error(), "idletime is not listed inert on juniper_junos") {
 		t.Errorf("juniper_junos idletime: %v", err)
@@ -134,11 +134,11 @@ func TestAllIsReadForThePinnedSet(t *testing.T) {
 	body := scopeOK + `roles:
   - {name: r, privilege: readonly, permit: ["show **"], attributes: {all: ["foo-bar=1"]}}
 ` + subjOK + grantOK
-	_, err := Parse([]byte("platform_set: "+projectedSet+"\n"+body), e)
+	_, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+body), e)
 	if err == nil || !strings.Contains(err.Error(), "foo-bar is not listed inert on juniper_junos") {
 		t.Errorf("no Junos device: %v", err)
 	}
-	if _, err := Parse([]byte("platform_set: "+projectedSet+"\n"+strings.Replace(body, "all:", "arista_eos:", 1)),
+	if _, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+strings.Replace(body, "all:", "arista_eos:", 1)),
 		e); err != nil {
 		t.Errorf("under arista_eos: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestAddingReachIsAGatedWidening(t *testing.T) {
 	// A block that starts from nothing keeps every bit the set declares: one
 	// left out is reach port49 would stop counting, and the device would still
 	// run it.
-	_, err := Parse([]byte("platform_set: "+projectedSet+`
+	_, err := parseSet([]byte("platform_set: "+projectedSet+`
 platforms:
   juniper_junos:
     replace: true
@@ -201,7 +201,7 @@ func TestAProjectedPlatformTakesOnlyInertAttributes(t *testing.T) {
 	for _, key := range []string{"juniper_junos", "all"} {
 		for _, a := range []string{"shell:allow-commands=.*", "foo-bar=1", "Home-Directory=/var/tmp"} {
 			for _, body := range []string{role(key, a), grant(key, a)} {
-				_, err := Parse([]byte("platform_set: "+projectedSet+"\n"+body),
+				_, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+body),
 					projectedEnv(platform.BitDeliveryUserPermissions))
 				if err == nil || !strings.Contains(err.Error(), "is not listed inert on juniper_junos") {
 					t.Errorf("%s %s: %v", key, a, err)

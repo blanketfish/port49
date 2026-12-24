@@ -81,7 +81,7 @@ platforms:
       admin: ["priv-lvl=15"]
 ` + scopeOK + roleOK + subjOK + grantOK
 	e := withDevice("wb-01", "whitebox_nos")
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ platforms:
       operator: ["priv-lvl=1"]
       admin: ["priv-lvl=15"]
 ` + scopeOK + roleOK + subjOK + grantOK
-	p, err := Parse([]byte(body), withDevice("wb-01", "whitebox_nos"))
+	p, err := parseSet([]byte(body), withDevice("wb-01", "whitebox_nos"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestAPlatformBlockIsRefusedByName(t *testing.T) {
 		{"the set's role_order reversed under replace", "  cisco_nxos: {replace: true, role_order: {shell:roles: [network-admin, network-operator]}}\n",
 			"platforms.cisco_nxos.role_order.shell:roles: network-operator is ranked above network-admin"},
 	} {
-		if _, err := Parse([]byte("platforms:\n"+tt.block+rest), env()); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if _, err := parseSet([]byte("platforms:\n"+tt.block+rest), env()); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v, want %q", tt.name, err, tt.want)
 		}
 	}
@@ -284,12 +284,12 @@ func TestAPlatformBlockRendersMonotoneInThePolicysOrder(t *testing.T) {
 		"  - {name: admin}\n"
 	rest := scopeOK + roleOK + subjOK + grantOK
 	bad := "platforms:\n  cisco_iosxe:\n    privilege:\n      netops: [\"priv-lvl=3\"]\n" + levels + rest
-	if _, err := Parse([]byte(bad), env()); err == nil ||
+	if _, err := parseSet([]byte(bad), env()); err == nil ||
 		!strings.Contains(err.Error(), "platforms.cisco_iosxe.privilege.operator: priv-lvl 7 is above netops's 3") {
 		t.Fatalf("%v", err)
 	}
 	good := "platforms:\n  cisco_iosxe:\n    privilege:\n      netops: [\"priv-lvl=7\"]\n" + levels + rest
-	if _, err := Parse([]byte(good), env()); err != nil {
+	if _, err := parseSet([]byte(good), env()); err != nil {
 		t.Fatalf("an equal rendering is monotone: %v", err)
 	}
 }
@@ -316,11 +316,11 @@ func TestAPipeTokenThatSplitsADenyIsRefused(t *testing.T) {
 	body := "platforms:\n  arista_eos:\n    pipe_token: running-config\n" + scopeOK + "roles:\n" +
 		"  - {name: r, privilege: admin, permit: [\"**\"], pipe: {permit: [\"**\"]}, deny: [\"copy running-config **\"]}\n" +
 		subjOK + grantOK
-	if _, err := Parse([]byte(body), env()); err == nil || !strings.Contains(err.Error(), "platforms.arista_eos.pipe_token") {
+	if _, err := parseSet([]byte(body), env()); err == nil || !strings.Contains(err.Error(), "platforms.arista_eos.pipe_token") {
 		t.Fatalf("%v", err)
 	}
 	same := "platforms:\n  arista_eos:\n    pipe_token: \"|\"\n" + scopeOK + roleOK + subjOK + grantOK
-	if _, err := Parse([]byte(same), env()); err != nil {
+	if _, err := parseSet([]byte(same), env()); err != nil {
 		t.Fatalf("the set's own token: %v", err)
 	}
 }
@@ -347,7 +347,7 @@ func TestACaseSensitiveClassIsRefusedInADeny(t *testing.T) {
 	block := "platforms:\n  arista_eos:\n    entity_classes:\n      uplink: ['(?-i)^Ethernet49$']\n"
 	deny := block + scopeOK + "roles:\n  - {name: r, privilege: admin, permit: [\"**\"], deny: [interface @uplink]}\n" +
 		subjOK + grantOK
-	if _, err := Parse([]byte(deny), env()); err == nil || !strings.Contains(err.Error(),
+	if _, err := parseSet([]byte(deny), env()); err == nil || !strings.Contains(err.Error(),
 		`role "r": deny #1: term 2 names a class whose pattern on arista_eos turns case-insensitivity off`) {
 		t.Fatalf("%v", err)
 	}
@@ -357,12 +357,12 @@ func TestACaseSensitiveClassIsRefusedInADeny(t *testing.T) {
 		"platforms:\n  x:\n    entity_classes:\n      uplink: ['(?i)^eth(?-i)ernet49$']\n"} {
 		body := b + scopeOK + "roles:\n  - {name: r, privilege: admin, permit: [\"**\"], deny: [interface @uplink]}\n" +
 			subjOK + grantOK
-		if _, err := Parse([]byte(body), env()); err == nil || !strings.Contains(err.Error(), "turns case-insensitivity off") {
+		if _, err := parseSet([]byte(body), env()); err == nil || !strings.Contains(err.Error(), "turns case-insensitivity off") {
 			t.Errorf("%q: %v", b, err)
 		}
 	}
 	permit := block + scopeOK + "roles:\n  - {name: r, privilege: admin, permit: [interface @uplink]}\n" + subjOK + grantOK
-	if _, err := Parse([]byte(permit), env()); err != nil {
+	if _, err := parseSet([]byte(permit), env()); err != nil {
 		t.Fatalf("a permit may opt out: %v", err)
 	}
 }
@@ -373,12 +373,12 @@ func TestAttributesMayNameAnOperatorsPlatform(t *testing.T) {
 	block := "platforms:\n  f5_bigip:\n    privilege_attributes: [F5-LTM-User-Role]\n"
 	ok := block + scopeOK + "roles:\n  - {name: r, privilege: admin, permit: [\"**\"], attributes: {f5_bigip: [\"F5-LTM-User-Partition*all\"]}}\n" +
 		subjOK + grantOK
-	if _, err := Parse([]byte(ok), env()); err != nil {
+	if _, err := parseSet([]byte(ok), env()); err != nil {
 		t.Fatal(err)
 	}
 	bad := block + scopeOK + "roles:\n  - {name: r, privilege: admin, permit: [\"**\"], attributes: {f5_bigip: [\"F5-LTM-User-Role*{username}\"]}}\n" +
 		subjOK + grantOK
-	if _, err := Parse([]byte(bad), env()); err == nil || !strings.Contains(err.Error(), "carries privilege and takes no placeholder") {
+	if _, err := parseSet([]byte(bad), env()); err == nil || !strings.Contains(err.Error(), "carries privilege and takes no placeholder") {
 		t.Fatalf("%v", err)
 	}
 }
@@ -411,7 +411,7 @@ func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
 	e.Sets = map[string]map[string]platform.Dialect{"1.0.0": first, "1.1.0": second}
 	body := "platforms:\n  arista_eos:\n    entity_classes: {management: ['^Management[12]$']}\n" + scopeOK + roleOK +
 		subjOK + grantOK
-	before, err := Parse([]byte("platform_set: 1.0.0\n"+body), e)
+	before, err := parseSet([]byte("platform_set: 1.0.0\n"+body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +419,7 @@ func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
 	if err != nil || !strings.HasPrefix(string(moved), "platform_set: 1.1.0\nplatforms:\n") {
 		t.Fatalf("%v\n%s", err, moved)
 	}
-	after, err := Parse(moved, e)
+	after, err := parseSet(moved, e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +430,7 @@ func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
 	}
 	// The entry `platform upgrade` prints, pasted, acknowledges the move.
 	a := d.Adapters[0]
-	acked, err := Parse(append(moved, fmt.Sprintf("acknowledge:\n  - {platform: %s, field: %s, sha256: %s, reason: "+
+	acked, err := parseSet(append(moved, fmt.Sprintf("acknowledge:\n  - {platform: %s, field: %s, sha256: %s, reason: "+
 		"set 1.1.0}\n", a.Platform, a.Field, a.Sha256)...), e)
 	if err != nil {
 		t.Fatal(err)
@@ -449,7 +449,7 @@ func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
 // Reach counts a subject only where it holds a grant on a device of the
 // platform, and nothing on a platform the inventory has none of.
 func TestReachCountsOnlyTheSubjectsAChangeTouches(t *testing.T) {
-	p, err := Parse([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, "+
+	p, err := parseSet([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, "+
 		"token_ttl: 60s}\n  - {name: idle, identity: [\"user:b@example.com\"], username: b, token_ttl: 60s}\n"+
 		grantOK), env())
 	if err != nil {
@@ -463,7 +463,7 @@ func TestReachCountsOnlyTheSubjectsAChangeTouches(t *testing.T) {
 	}
 	// The generic adapter reaches a device of a platform with no adapter and
 	// no block (task 13 review M5).
-	q, err := Parse([]byte(scopeOK+roleOK+subjOK+grantOK), withDevice("x-01", "acme_os"))
+	q, err := parseSet([]byte(scopeOK+roleOK+subjOK+grantOK), withDevice("x-01", "acme_os"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,12 +504,12 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 			e := c.env
 			e.Sets, e.Generics = sets, generics
 			body := c.block + scopeOK + roleOK + subjOK + grantOK
-			before, err := Parse([]byte("platform_set: 1.0.0\n"+body), e)
+			before, err := parseSet([]byte("platform_set: 1.0.0\n"+body), e)
 			if err != nil {
 				t.Fatal(err)
 			}
 			moved, _ := SetPlatformSet([]byte("platform_set: 1.0.0\n"+body), "1.1.0")
-			after, err := Parse(moved, e)
+			after, err := parseSet(moved, e)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -527,7 +527,7 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 			if !reflect.DeepEqual(got, c.want) {
 				t.Fatalf("changes %v, want %v", got, c.want)
 			}
-			acked, err := Parse(append(moved, acks...), e)
+			acked, err := parseSet(append(moved, acks...), e)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -546,7 +546,7 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 			}
 		})
 	}
-	if _, err := Parse([]byte("platforms:\n  generic: {}\n"+scopeOK+roleOK+subjOK+grantOK), env()); err == nil ||
+	if _, err := parseSet([]byte("platforms:\n  generic: {}\n"+scopeOK+roleOK+subjOK+grantOK), env()); err == nil ||
 		!strings.Contains(err.Error(), "generic is reserved") {
 		t.Fatalf("a block named generic: %v", err)
 	}
@@ -620,7 +620,7 @@ func TestAJunosVariantLoadsAndIsReadAsJunos(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "srx-var-1", Platform: "srx_variant",
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.5.50")}})
-	p, err := Parse([]byte(good+"platforms:\n  srx_variant: {based_on: juniper_junos}\n"), e)
+	p, err := parseSet([]byte(good+"platforms:\n  srx_variant: {based_on: juniper_junos}\n"), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,7 +645,7 @@ func TestAVariantsRuleSecretIsHiddenAsJunoss(t *testing.T) {
 	e := env()
 	e.Devices = []admission.Device{{Name: "srx-var-1", Platform: "srx_variant",
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.5.50")}}}
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 platform_set: 1.1.0
 platforms:
   srx_variant: {based_on: juniper_junos}
@@ -699,7 +699,7 @@ func TestAJunosVariantProjectsWithJunossKeywordTree(t *testing.T) {
 	e.Devices = append(e.Devices, admission.Device{Name: "srx-var-1", Platform: "srx_variant",
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.5.50")}})
 	for _, deny := range []string{"restart **", "request system reboot", "set system root-authentication **"} {
-		p, err := Parse([]byte(`
+		p, err := parseSet([]byte(`
 platform_set: 1.1.0
 platforms:
   srx_variant: {based_on: juniper_junos}
@@ -745,13 +745,13 @@ func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
 		{"    deny_reach_bits: [view-configuration]\n", true},
 		{"    deny_reach_bits: [view-configuration, view]\n", false},
 	} {
-		_, err := Parse([]byte(head+c.block+scopeOK+"roles:\n  - {name: r, privilege: readonly, permit: [\"show **\"]}\n"+
+		_, err := parseSet([]byte(head+c.block+scopeOK+"roles:\n  - {name: r, privilege: readonly, permit: [\"show **\"]}\n"+
 			subjOK+grantOK), env())
 		if (err == nil) != c.ok || err != nil && !strings.Contains(err.Error(), "deny_reach_bits") {
 			t.Errorf("%q: %v", c.block, err)
 		}
 	}
-	_, err := Parse([]byte("platform_set: 1.3.0\nplatforms:\n  arista_eos:\n    deny_reach_bits: [view]\n"+
+	_, err := parseSet([]byte("platform_set: 1.3.0\nplatforms:\n  arista_eos:\n    deny_reach_bits: [view]\n"+
 		scopeOK+"roles:\n  - {name: r, permit: [\"show **\"]}\n"+subjOK+grantOK), env())
 	if err == nil || !strings.Contains(err.Error(), "deny_reach_bits") {
 		t.Errorf("a platform the set does not project: %v", err)
@@ -762,7 +762,7 @@ func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
 // inert: the policy loads on 1.3.0, so `platform upgrade --to 1.3.0` is not
 // refused (pre-flight M3). reachDenies finds no carve-out to need the bit.
 func TestABlockDroppingTheCarveOutLoadsOn130(t *testing.T) {
-	_, err := Parse([]byte("platform_set: 1.3.0\nplatforms:\n  juniper_junos:\n    carve_outs: {view-configuration: []}\n"+
+	_, err := parseSet([]byte("platform_set: 1.3.0\nplatforms:\n  juniper_junos:\n    carve_outs: {view-configuration: []}\n"+
 		scopeOK+"roles:\n  - {name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\"]}\n"+
 		subjOK+grantOK), env())
 	if err != nil {
@@ -793,7 +793,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 		{"    rpc_entry_denies: [\"junoscript **\", \"start **\"]\n", false, []string{"rpc_entry_denies[1]",
 			"entries left out: op **"}},
 	} {
-		_, err := Parse([]byte(head+c.block+scopeOK+"roles:\n  - {name: r, privilege: readonly, permit: [\"show **\"]}\n"+
+		_, err := parseSet([]byte(head+c.block+scopeOK+"roles:\n  - {name: r, privilege: readonly, permit: [\"show **\"]}\n"+
 			subjOK+grantOK), env())
 		if (err == nil) != c.ok {
 			t.Errorf("%q: %v", c.block, err)
@@ -813,7 +813,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 		{"", projection.ShapeCapability},
 		{"    rpc_entry_denies: []\n", projection.ShapeFailClosed},
 	} {
-		p, err := Parse([]byte(head+c.block+scopeOK+"roles:\n  - {name: r, privilege: operator, permit: [\"**\"], "+
+		p, err := parseSet([]byte(head+c.block+scopeOK+"roles:\n  - {name: r, privilege: operator, permit: [\"**\"], "+
 			"deny: [\"show configuration **\"]}\n"+subjOK+grantOK), env())
 		if err != nil {
 			t.Fatal(err)
@@ -833,7 +833,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 			t.Errorf("%q: %s %q", c.block, res.Projection.Shape, res.Projection.Attributes)
 		}
 	}
-	_, err := Parse([]byte("platform_set: 1.1.0\nplatforms:\n  arista_eos:\n    rpc_entry_denies: [\"x **\"]\n"+
+	_, err := parseSet([]byte("platform_set: 1.1.0\nplatforms:\n  arista_eos:\n    rpc_entry_denies: [\"x **\"]\n"+
 		scopeOK+"roles:\n  - {name: r, permit: [\"show **\"]}\n"+subjOK+grantOK), env())
 	if err == nil || !strings.Contains(err.Error(), "rpc_entry_denies") {
 		t.Errorf("a platform the set does not project: %v", err)

@@ -67,12 +67,12 @@ func TestRemoveSubjectCutsOnlyTheRemovedLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// spec11.yaml lines 108-109 (the subject block), 115 (its grant row),
-	// 123-126 (two of its tests, wrapped, one with a trailing comment), and
-	// 131 (its session test).
+	// spec11.yaml lines 109-110 (the subject block), 116 (its grant row),
+	// 124-127 (two of its tests, wrapped, one with a trailing comment), and
+	// 132 (its session test).
 	var want []string
 	for i, line := range strings.SplitAfter(string(raw), "\n") {
-		if n := i + 1; (n >= 108 && n <= 109) || n == 115 || (n >= 123 && n <= 126) || n == 131 {
+		if n := i + 1; (n >= 109 && n <= 110) || n == 116 || (n >= 124 && n <= 127) || n == 132 {
 			continue
 		}
 		want = append(want, line)

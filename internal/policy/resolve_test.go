@@ -234,7 +234,7 @@ grants: [{subject: s, scope: eos, roles: [tech]}]`); len(p.Quarantines(noon)) !=
 	}
 	// A ceiling no platform can number is the policy's own error: no inventory
 	// could make it load, so it is refused rather than quarantining the fleet.
-	if _, err := Parse([]byte(unmappedLevel+`
+	if _, err := parseSet([]byte(unmappedLevel+`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
@@ -283,7 +283,7 @@ roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, enable: auto, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	e := env()
-	if p, err := Parse([]byte(body), e); err != nil || len(p.Quarantines(noon)) != 0 {
+	if p, err := parseSet([]byte(body), e); err != nil || len(p.Quarantines(noon)) != 0 {
 		t.Fatalf("every shipped platform carries the principal: %v", err)
 	}
 	// Validate refuses `enab` in any adapter a file writes, so only an
@@ -291,7 +291,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	eos, _ := platform.DialectFor("arista_eos")
 	eos.EnableUsername = platform.EnableEnab
 	e.Dialects = map[string]platform.Dialect{"arista_eos": eos}
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 func quarantinedAt(t *testing.T, body string, e Env) (*Policy, map[string][]string) {
 	t.Helper()
 	e.Now = noon
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -511,7 +511,7 @@ func TestACeilingNumberedOnlyZeroIsRefused(t *testing.T) {
 	eos, _ := platform.DialectFor("arista_eos")
 	eos.Levels = map[string][]string{"readonly": {"priv-lvl=1"}, "admin": {"priv-lvl=15"}, "floor": {"priv-lvl=0"}}
 	e.Dialects = map[string]platform.Dialect{"arista_eos": eos}
-	if _, err := Parse([]byte(`
+	if _, err := parseSet([]byte(`
 privilege_levels: [{name: floor}, {name: readonly}, {name: operator}, {name: admin}]
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: floor, permit: [show **]}]
@@ -608,7 +608,7 @@ roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: ["V
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, value string) (*Policy, error) {
-		return Parse([]byte(strings.NewReplacer("KEY", key, "VALUE", value).Replace(body)), env())
+		return parseSet([]byte(strings.NewReplacer("KEY", key, "VALUE", value).Replace(body)), env())
 	}
 	p, err := parse("cisco_iosxe", "home-directory*/home/port49")
 	if err != nil {
@@ -641,7 +641,7 @@ roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: [AT
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, attr string) (*Policy, error) {
-		return Parse([]byte(strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)), env())
+		return parseSet([]byte(strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)), env())
 	}
 	for _, attr := range []string{"idletime*{principal}", "timeout={privilege}", "idletime*{username}"} {
 		for _, key := range []string{"arista_eos", "cisco_nxos", "cisco_iosxe", "all"} {
@@ -844,7 +844,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly, a
 // sends: a ceiling_levels number stands for a level only in the token, and
 // the device was never measured taking it (task 5 review, parked).
 func TestAClosedPlatformTakesOnlyARenderedPrivLvl(t *testing.T) {
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 platforms:
   acme_os:
     supports: [session]
@@ -910,7 +910,7 @@ subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s
 grants: [{subject: s, scope: all_devices, roles: [r]GRANT}]`
 	parse := func(grant string) *Policy {
 		t.Helper()
-		p, err := Parse([]byte(strings.Replace(block, "GRANT", grant, 1)), withDevice("bigip-01", "f5_bigip"))
+		p, err := parseSet([]byte(strings.Replace(block, "GRANT", grant, 1)), withDevice("bigip-01", "f5_bigip"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -944,7 +944,7 @@ func TestARenderedNameIsMatchedInAnyCase(t *testing.T) {
 		}
 	}
 	// The block the probe needs is refused at load: two spellings of one name.
-	_, err := Parse([]byte(`
+	_, err := parseSet([]byte(`
 platforms:
   f5_bigip:
     supports: [session]

@@ -199,6 +199,7 @@ func TestAReloaderWithNoBrokerKeepsOnePrior(t *testing.T) {
 }
 
 const showOnly = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -258,6 +259,36 @@ func TestAPolicyThatDoesNotLoadIsRefusedAndTheOldOneServes(t *testing.T) {
 	rig.with(func() { rig.r.poll(context.Background()) })
 	if testutil.ToFloat64(rig.m.PolicyFileRefused) != 0 || !strings.Contains(rig.out.String(), "is the policy in force again") {
 		t.Fatalf("a file put back clears the alarm: %q", rig.out.String())
+	}
+}
+
+// A policy file whose platform_set line is gone is refused like any other bad edit: the policy in force keeps
+// serving, and the one line says what is missing and what to write. A start on the same bytes is refused with the same
+// words, so a port49d restarted onto a file with no line does not start and says why (the new binary's first start
+// after an upgrade, for a policy written before the line was required).
+func TestAPolicyWithNoPlatformSetIsRefusedAtAReloadAndAtAStart(t *testing.T) {
+	rig := newReloadRig(t, minimalPolicy)
+	before := rig.b.Policy.Load().Source
+	noPin := strings.Replace(minimalPolicy, "platform_set: 1.0.0\n", "", 1)
+	if noPin == minimalPolicy {
+		t.Fatal("the test policy names no platform_set to remove")
+	}
+	rig.write(t, noPin)
+	for i := 0; i < 3; i++ {
+		rig.with(func() { rig.r.poll(context.Background()) })
+	}
+	if rig.b.Policy.Load().Source != before {
+		t.Fatal("a refused file must leave the policy in force")
+	}
+	out := rig.out.String()
+	if strings.Count(out, "refused") != 1 || !strings.Contains(out, "still serving "+before) ||
+		!strings.Contains(out, "platform_set is missing") || !strings.Contains(out, "platform_set: "+platform.DefaultSet) {
+		t.Fatalf("stderr: %q", out)
+	}
+	_, err := startPolicy(rig.cfg, []byte(noPin), "inventory_file x")
+	if err == nil || !strings.Contains(err.Error(), "platform_set is missing") ||
+		!strings.Contains(err.Error(), "platform_set: "+platform.DefaultSet) || !strings.Contains(err.Error(), rig.cfg.Broker.PolicyFile) {
+		t.Fatalf("a start on a file with no platform_set: %v", err)
 	}
 }
 
@@ -955,6 +986,7 @@ const policyWithGroups = minimalPolicy + "key_groups: [{match: {cidr: 10.0.0.0/8
 // they compose (no scope asks there). bob's grant is the unrelated one a later
 // edit revokes.
 const mfaReloadPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: core, match: {tier: core}, on_missing: include, security_log: true,

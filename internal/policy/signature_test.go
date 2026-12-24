@@ -56,7 +56,7 @@ grants:
   - {subject: u, scope: edge, roles: [refused], expires: 2098-01-01}
   - {subject: u, scope: unpatched, roles: [ro]}
 `
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestTheSignatureHoldsEveryInputResolveReads(t *testing.T) {
 	// with a deny of its own: a device the scope selects is told that deny,
 	// and one it does not select is not. The variant hides the word after
 	// "interfaces", which makes sp's deny a secret_rule refusal there.
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 platform_set: 1.1.0
 platforms:
   srx_variant: {based_on: juniper_junos, redact: [{match: ['**'], after: interfaces}]}

@@ -49,7 +49,7 @@ func TestTheAdminRightsAreRights(t *testing.T) {
 // now holds the admin rights.
 func TestAnUnknownRightStillFailsLoad(t *testing.T) {
 	body := strings.Replace(adminRightsPolicy, "lift_revocations", "lift_revocation", 1)
-	_, err := Parse([]byte(body), Env{Now: noon})
+	_, err := parseSet([]byte(body), Env{Now: noon})
 	if err == nil || !strings.Contains(err.Error(), "api[0] is not a right") {
 		t.Fatalf("a misspelt right loaded: %v", err)
 	}

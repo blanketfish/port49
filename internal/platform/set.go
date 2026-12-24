@@ -15,11 +15,10 @@ import (
 // shows and exports unless asked for another.
 const DefaultSet = "1.4.0"
 
-// UnpinnedSet is the set a policy that pins none renders with, and it never
-// moves: 1.0.0 is the first set, so a policy written before pinning existed
-// renders the same on every later binary (spec §8, "the platform set is
-// pinned"). A policy moves forward only by pinning a newer set.
-const UnpinnedSet = "1.0.0"
+// OldestSet is the first set, 1.0.0. A policy must name its set (spec §8), so none gets it by default: it is what
+// a policy file with no platform_set line was read with before the line was required, and so what `port49
+// platform upgrade` compares such a file with, and the line the refusal offers to leave a policy unchanged.
+const OldestSet = "1.0.0"
 
 // sets is every built-in platform set, by version, parsed and validated once.
 // An embedded file that does not load is a build defect, never an operator's

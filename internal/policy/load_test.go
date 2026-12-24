@@ -41,7 +41,7 @@ func env() Env { return Env{Now: noon, Devices: inventory()} }
 
 func mustParse(t *testing.T, body string) *Policy {
 	t.Helper()
-	p, err := Parse([]byte(body), env())
+	p, err := parseSet([]byte(body), env())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestARolesMaxSessionAgeIsADurationOrNever(t *testing.T) {
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"
 	for value, ok := range map[string]bool{"8h": true, "never": true, "1m": true, "30s": false, "soon": false,
 		"\"\"": false, "-1h": false} {
-		_, err := Parse([]byte(base+"roles: [{name: r, privilege: admin, permit: [\"**\"], max_session_age: "+value+"}]\n"), env())
+		_, err := parseSet([]byte(base+"roles: [{name: r, privilege: admin, permit: [\"**\"], max_session_age: "+value+"}]\n"), env())
 		if ok != (err == nil) {
 			t.Errorf("max_session_age %s: %v", value, err)
 		}
@@ -252,7 +252,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a level ordered before its parent", "privilege_levels: [{name: readonly}, {name: x, parent: operator}, {name: operator}, {name: admin}]\n" + subjOK, "after its parent"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Parse([]byte(tt.yaml), env())
+			_, err := parseSet([]byte(tt.yaml), env())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Parse = %v, want an error containing %q", err, tt.want)
 			}
@@ -266,7 +266,7 @@ func TestLoadRefusesByName(t *testing.T) {
 func TestLoadRefusesReservedRoleNames(t *testing.T) {
 	for _, name := range []string{"baseline", "reach_deny", "rpc_entry"} {
 		t.Run(name, func(t *testing.T) {
-			_, err := Parse([]byte("roles:\n  - {name: "+name+", deny: [reload]}\n"+subjOK), env())
+			_, err := parseSet([]byte("roles:\n  - {name: "+name+", deny: [reload]}\n"+subjOK), env())
 			want := `role "` + name + `": the name is reserved for port49's own rules; rename the role`
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("Parse = %v, want an error containing %q", err, want)
@@ -275,7 +275,7 @@ func TestLoadRefusesReservedRoleNames(t *testing.T) {
 	}
 	for _, name := range []string{"baseline_ops", "Baseline", "reach_deny2"} {
 		t.Run("accepts "+name, func(t *testing.T) {
-			if _, err := Parse([]byte("roles:\n  - {name: "+name+", deny: [reload]}\n"+subjOK), env()); err != nil {
+			if _, err := parseSet([]byte("roles:\n  - {name: "+name+", deny: [reload]}\n"+subjOK), env()); err != nil {
 				t.Fatalf("Parse = %v, want the role to load", err)
 			}
 		})
@@ -375,7 +375,7 @@ func TestAnUnreadableDenyPatternMatchesAnythingWhereAbbreviationsAreAssumed(t *t
 		t.Fatalf("the deny binds on IOS-XE: %+v %v", o, err)
 	}
 	generic := admission.Device{Name: "ntp-01", Platform: "meinberg_lantime", Addresses: []netip.Addr{netip.MustParseAddr("10.0.9.1")}}
-	p, err := Parse([]byte(body), Env{Devices: append(inventory(), generic)})
+	p, err := parseSet([]byte(body), Env{Devices: append(inventory(), generic)})
 	if err != nil {
 		t.Fatalf("the policy loads with a generic device present: %v", err)
 	}
@@ -399,7 +399,7 @@ func TestAnUnreadableDenyPatternMatchesAnythingWhereAbbreviationsAreAssumed(t *t
 	// A platform the operator marks as sending what was typed is the same.
 	xe, _ := platform.DialectFor("cisco_iosxe")
 	xe.ExpandsAbbreviations = false
-	p, err = Parse([]byte(body), Env{Devices: inventory(), Dialects: map[string]platform.Dialect{"cisco_iosxe": xe}})
+	p, err = parseSet([]byte(body), Env{Devices: inventory(), Dialects: map[string]platform.Dialect{"cisco_iosxe": xe}})
 	if err != nil {
 		t.Fatalf("an operator's dialect does not refuse the policy: %v", err)
 	}
@@ -482,7 +482,7 @@ roles:
 func TestAScopeErrorIsTheSameEveryLoad(t *testing.T) {
 	body := "scopes:\n  - {name: x, match: {zone: {re: \"(?!z)\"}, site: {re: \"(?!s)\", lt: \"\"}}}\n" + subjOK
 	for i := 0; i < 50; i++ {
-		_, err := Parse([]byte(body), env())
+		_, err := parseSet([]byte(body), env())
 		if err == nil || !strings.Contains(err.Error(), "match.site.lt needs a version") {
 			t.Fatalf("load %d: %v", i, err)
 		}
@@ -496,7 +496,7 @@ func TestAScopeErrorIsTheSameEveryLoad(t *testing.T) {
 // reaches IOS-XE, a placeholder in it is refused.
 func TestAPlaceholderGoesOnlyInAnInertAttribute(t *testing.T) {
 	parse := func(key string) error {
-		_, err := Parse([]byte("roles:\n  - {name: r, attributes: {"+key+": [\"home-directory*/home/{username}\"]}}\n"+subjOK), env())
+		_, err := parseSet([]byte("roles:\n  - {name: r, attributes: {"+key+": [\"home-directory*/home/{username}\"]}}\n"+subjOK), env())
 		return err
 	}
 	for _, key := range []string{"arista_eos", "cisco_nxos", "juniper_junos"} {
@@ -512,14 +512,11 @@ func TestAPlaceholderGoesOnlyInAnInertAttribute(t *testing.T) {
 	}
 }
 
-// A policy pins the platform set it renders with (spec §8). One that pins none
-// renders with 1.0.0, the first set, on every binary; a set this binary does
-// not ship is refused by name (TestLoadRefusesByName).
+// A policy pins the platform set it renders with (spec §8); one that pins none is refused
+// (TestAPolicyWithoutPlatformSetIsRefused), and a set this binary does not ship is refused by
+// name (TestLoadRefusesByName).
 func TestAPolicyPinsItsPlatformSet(t *testing.T) {
 	body := scopeOK + roleOK + subjOK + grantOK
-	if p := mustParse(t, body); p.PlatformSet() != platform.UnpinnedSet || p.PlatformSet() != "1.0.0" {
-		t.Fatalf("unpinned: %q", p.PlatformSet())
-	}
 	p := mustParse(t, "platform_set: 1.0.0\n"+body)
 	if p.PlatformSet() != "1.0.0" {
 		t.Fatalf("pinned: %q", p.PlatformSet())
@@ -556,7 +553,7 @@ func TestALoadErrorQuotesNoRuleText(t *testing.T) {
 		{"a string where a list goes", `deny: "snmp-server community Hunter2"`, "found text where a list belongs"},
 		{"a short string where a list goes", `deny: Hunter2`, "found text where a list belongs"},
 	} {
-		_, err := Parse([]byte("roles:\n  - {name: r, "+tt.yaml+"}\n"+subjOK), env())
+		_, err := parseSet([]byte("roles:\n  - {name: r, "+tt.yaml+"}\n"+subjOK), env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(strings.ToLower(err.Error()), "hunt") {
 			t.Errorf("%s: %v", tt.name, err)
 		}
@@ -573,7 +570,7 @@ roles: [{name: r, privilege: readonly, permit: [show **], attributes: {zz_os: ["
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]`
 	for range 30 {
-		if _, err := Parse([]byte(body), env()); err == nil || !strings.Contains(err.Error(), `"aa_os"`) {
+		if _, err := parseSet([]byte(body), env()); err == nil || !strings.Contains(err.Error(), `"aa_os"`) {
 			t.Fatalf("%v", err)
 		}
 	}
@@ -585,7 +582,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]`
 // cause of one that splits past the matcher's bound on IOS-XE, print no
 // secret (task 12b review).
 func TestALoadErrorOnASecretRuleQuotesNoSecret(t *testing.T) {
-	_, err := Parse([]byte(scopeOK+`roles:
+	_, err := parseSet([]byte(scopeOK+`roles:
   - {name: r, privilege: readonly, permit: ["show **"], deny: ["show secret /HUNTER2((/"]}
 `+subjOK+grantOK), env())
 	if err == nil || !strings.Contains(err.Error(), `role "r": deny #1: term 3`) || strings.Contains(err.Error(), "HUNTER2") {
@@ -639,7 +636,7 @@ func TestAServiceAccountIdentityIsTheVerifiersForm(t *testing.T) {
 	for _, id := range []string{"system:serviceaccount:NetOps:oxidized", "system:serviceaccount:netops:a_b",
 		"system:serviceaccount:netops:oxidized:x"} {
 		src := strings.Replace(good, "system:serviceaccount:netops:oxidized", id, 1)
-		if _, err := Parse([]byte(src), env()); err == nil || !strings.Contains(err.Error(), "system:serviceaccount:<namespace>:<name>") {
+		if _, err := parseSet([]byte(src), env()); err == nil || !strings.Contains(err.Error(), "system:serviceaccount:<namespace>:<name>") {
 			t.Errorf("%s: %v", id, err)
 		}
 	}
@@ -666,7 +663,7 @@ subjects:
 `
 
 func TestAGrantOnAnIncludeScopeIsRefusedAtLoad(t *testing.T) {
-	_, err := Parse([]byte(includeProbe+"grants:\n  - {subject: noc, scope: dc_fabric, roles: [dc_admin]}\n"), env())
+	_, err := parseSet([]byte(includeProbe+"grants:\n  - {subject: noc, scope: dc_fabric, roles: [dc_admin]}\n"), env())
 	if err == nil {
 		t.Fatal("a grant of a permit on an on_missing: include scope loaded")
 	}
@@ -679,7 +676,7 @@ func TestAGrantOnAnIncludeScopeIsRefusedAtLoad(t *testing.T) {
 }
 
 func TestAGrantWithOnlyAMaxPrivilegeOnAnIncludeScopeIsRefused(t *testing.T) {
-	_, err := Parse([]byte(includeProbe+"grants:\n  - {subject: noc, scope: dc_fabric, roles: [dc_read], max_privilege: admin}\n"), env())
+	_, err := parseSet([]byte(includeProbe+"grants:\n  - {subject: noc, scope: dc_fabric, roles: [dc_read], max_privilege: admin}\n"), env())
 	if err == nil || !strings.Contains(err.Error(), "on_missing: include") {
 		t.Fatalf("a max_privilege on an include scope loaded or was refused for another reason: %v", err)
 	}
@@ -687,7 +684,7 @@ func TestAGrantWithOnlyAMaxPrivilegeOnAnIncludeScopeIsRefused(t *testing.T) {
 
 func TestADenyOnlyGrantOnAnIncludeScopeIsRefused(t *testing.T) {
 	// A grant is what lets a login reach the device, whatever its roles carry.
-	_, err := Parse([]byte(includeProbe+"grants:\n  - {subject: noc, scope: dc_fabric, roles: [no_reload]}\n"), env())
+	_, err := parseSet([]byte(includeProbe+"grants:\n  - {subject: noc, scope: dc_fabric, roles: [no_reload]}\n"), env())
 	if err == nil {
 		t.Fatal("a deny-only grant on an include scope loaded")
 	}
@@ -708,19 +705,19 @@ func TestAnIncludeScopeAttachesOnlyRolesThatCannotWidenAccess(t *testing.T) {
 		body := "scopes:\n  - {name: all_devices, match: {}}\n" +
 			"  - {name: dc, match: {site: dc1}, on_missing: include, security_log: true, attached_roles: {humans: [w]}}\n" +
 			"roles:\n  - " + tt.role + "\nsubjects:\n  - {name: s, identity: [\"user:s@example.com\"], username: s, token_ttl: 60s}\n"
-		_, err := Parse([]byte(body), env())
+		_, err := parseSet([]byte(body), env())
 		if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "attached_roles") {
 			t.Errorf("%s: %v", tt.name, err)
 		}
 		// The same role on an exclude scope is the lint's, not a refusal.
-		if _, err := Parse([]byte(strings.Replace(body, "on_missing: include", "on_missing: exclude", 1)), env()); err != nil {
+		if _, err := parseSet([]byte(strings.Replace(body, "on_missing: include", "on_missing: exclude", 1)), env()); err != nil {
 			t.Errorf("%s on an exclude scope: %v", tt.name, err)
 		}
 	}
 }
 
 func TestTheRefusalForAnUndeclaredOnMissingRecommendsExcludeForAGrant(t *testing.T) {
-	_, err := Parse([]byte(scopeOK+"  - {name: x, match: {site: dc1}}\n"+roleOK+"  - {name: d, deny: [reload]}\n"+subjOK+
+	_, err := parseSet([]byte(scopeOK+"  - {name: x, match: {site: dc1}}\n"+roleOK+"  - {name: d, deny: [reload]}\n"+subjOK+
 		"grants:\n  - {subject: s, scope: x, roles: [r, d]}\n"), env())
 	if err == nil || !strings.Contains(err.Error(), "exclude for a grant; put a mitigation's deny in attached_roles on an include scope") {
 		t.Fatalf("the refusal does not steer a grant to exclude: %v", err)
@@ -744,7 +741,7 @@ func TestAGrantThatCanStillAdmitASessionOnAnIncludeScopeIsRefused(t *testing.T) 
 		{"a grant with only a ceiling", "{name: d, deny: [reload]}",
 			"{subject: noc, scope: dc_fabric, roles: [d], max_privilege: admin}", "the grant sets max_privilege"},
 	} {
-		_, err := Parse([]byte(admitsOnInclude(tt.role, tt.grant)), env())
+		_, err := parseSet([]byte(admitsOnInclude(tt.role, tt.grant)), env())
 		if err == nil {
 			t.Errorf("%s: loaded", tt.name)
 			continue
@@ -765,7 +762,7 @@ func TestAGrantOnAScopeThatCannotMissLoadsWithInclude(t *testing.T) {
 		body := "scopes:\n  - " + scope + "\nroles:\n  - {name: ro, privilege: readonly, permit: [show **]}\n" +
 			"subjects:\n  - {name: noc, identity: [\"user:noc@example.com\"], username: noc, token_ttl: 60s}\n" +
 			"grants:\n  - {subject: noc, scope: " + name + ", roles: [ro]}\n"
-		if _, err := Parse([]byte(body), env()); err != nil {
+		if _, err := parseSet([]byte(body), env()); err != nil {
 			t.Errorf("%s: %v", scope, err)
 		}
 	}
@@ -805,6 +802,18 @@ func TestEveryShippedPolicyLoads(t *testing.T) {
 		}
 	}
 	for _, f := range files {
+		// A file a reader merges into a policy of their own names no set, as that policy does; it loads with 1.0.0.
+		if slash := filepath.ToSlash(f); strings.HasSuffix(slash, "examples/oxidized/policy.yaml") ||
+			strings.HasSuffix(slash, "examples/kubernetes/policy.yaml") {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := parseSet(raw, env()); err != nil {
+				t.Errorf("%s: %v", f, err)
+			}
+			continue
+		}
 		if _, err := Load(f, env()); err != nil {
 			t.Errorf("%s: %v", f, err)
 		}

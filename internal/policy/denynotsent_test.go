@@ -15,7 +15,7 @@ func deniesNotSent(t *testing.T, body string, devs []admission.Device, now time.
 	t.Helper()
 	e := env()
 	e.Devices = devs
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}

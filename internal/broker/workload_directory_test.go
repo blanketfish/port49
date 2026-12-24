@@ -19,6 +19,7 @@ import (
 
 // mappedPolicy: a human group subject and a machine_group subject.
 const mappedPolicy = `
+platform_set: 1.0.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

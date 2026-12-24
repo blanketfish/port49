@@ -18,7 +18,7 @@ import (
 // Someone removes a device and adds it again with another site, with a restart of port49d in between. People get access to it,
 // so that counts for the ticket, with inventory_file and with the service alike. Adding a device never counts.
 func TestADeviceRemovedAndAddedWithAnotherSiteCountsAcrossARestart(t *testing.T) {
-	const scopes = "scopes: [{name: all_devices, match: {}}"
+	const scopes = "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}"
 	withSite := func(policy string) string {
 		out := strings.Replace(policy, scopes, scopes+", {name: dc1, match: {site: dc1}, attached_roles: {humans: [more]}}", 1)
 		out = strings.Replace(out, "roles: [", "roles: [{name: more, permit: [clear **]}, ", 1)

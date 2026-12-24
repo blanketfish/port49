@@ -66,6 +66,7 @@ services:
 // realm gives her. The broker issues a certificate to anyone the policy names;
 // a device is never involved.
 const policyYAML = `# written by the L62 harness (tests/lab/l62)
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:

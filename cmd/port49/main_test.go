@@ -561,6 +561,7 @@ func newLabBrokerOpts(t *testing.T, o labOpts) *labBroker {
 	}
 	policyFile := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(policyFile, []byte(`
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}`+requirement+`}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s`+rights+`}]

@@ -14,7 +14,7 @@ import (
 // second factor.
 func scopeValues(t *testing.T, e Env, denies bool, scopes string) []string {
 	t.Helper()
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 scopes:
   - {name: all_devices, match: {}}
 `+scopes+`

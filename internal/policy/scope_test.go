@@ -236,7 +236,7 @@ func TestAScopePinsDevicesByName(t *testing.T) {
 	e := env()
 	// campus-sw-7 carries an attribute named name, which a scope never reads.
 	e.Devices[1].Attributes = map[string]string{"site": "campus", "name": "leaf-01"}
-	p, err := Parse([]byte(body), e)
+	p, err := parseSet([]byte(body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestAScopePinsDevicesByName(t *testing.T) {
 			t.Errorf("%s: selected %v, want %v", d.Name, got, want)
 		}
 	}
-	_, err = Parse([]byte(strings.Replace(good, "match: {}", `match: {name: {lt: "m"}}`, 1)), env())
+	_, err = parseSet([]byte(strings.Replace(good, "match: {}", `match: {name: {lt: "m"}}`, 1)), env())
 	if err == nil || !strings.Contains(err.Error(), "match.name pins devices by inventory name") {
 		t.Fatalf("a comparison on name: %v", err)
 	}
@@ -261,7 +261,7 @@ func TestAScopePinsDevicesByName(t *testing.T) {
 func TestLintReportsAPinTheInventoryLacks(t *testing.T) {
 	body := strings.Replace(good, "  - {name: all_devices, match: {}}\n",
 		"  - {name: all_devices, match: {}}\n  - {name: pinned, match: {name: [leaf-01, leaf-0l]}}\n", 1)
-	p, err := Parse([]byte(body), env())
+	p, err := parseSet([]byte(body), env())
 	if err != nil {
 		t.Fatal(err)
 	}

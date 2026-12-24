@@ -108,6 +108,7 @@ func TestAnUnknownDeviceIsAnsweredAsOneWithNoGrant(t *testing.T) {
 func TestAScopedCallerLearnsNothingOfADeviceOutsideItsGrants(t *testing.T) {
 	f := newFixture(t, 8)
 	body := `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}, {name: eos, match: {platform: arista_eos}, on_missing: exclude}]
 roles: [{name: r, permit: ["**"], deny: [interface @loopback]}]
 subjects:

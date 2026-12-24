@@ -2,7 +2,7 @@
 # is not here, and two values are, each corrected in the spec by the same
 # plan:
 #
-#   - `platform_set` is left to its default, 1.0.0.
+#   - `platform_set` is added: 1.0.0, what the example was read with before it was required.
 #   - svc_oxidized declares the username spec §2 gives it. A machine subject
 #     with no username fails at load (spec §14, "Username resolution"), and
 #     §11 as printed omitted it.
@@ -12,6 +12,7 @@
 #   - security_ir's grant is on srx_unpatched_known, an exclude scope: a grant on
 #     an include scope is a load error (spec §5.5).
 
+platform_set: 1.0.0
 privilege_levels:
   - {name: readonly}
   - {name: read_only_limited, parent: readonly}

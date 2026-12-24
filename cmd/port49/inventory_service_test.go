@@ -33,6 +33,7 @@ import (
 )
 
 const servicePolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -158,7 +159,7 @@ func TestInventoryDiffAgainstTheService(t *testing.T) {
 
 func TestInventoryDiffAgainstTheServiceSaysWhenNobodyCanLogInAnyMore(t *testing.T) {
 	svc := startService(t)
-	sitePolicy := "scopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]\n" +
+	sitePolicy := "platform_set: 1.0.0\nscopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]\n" +
 		"roles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: dc1, roles: [r]}]\nkey_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]\n"

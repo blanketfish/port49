@@ -1,8 +1,8 @@
 package policy
 
 import (
+	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/blanketfish/port49/internal/platform"
@@ -18,22 +18,31 @@ const (
 // nothing or get more rights than before (L101), so a message links to the steps and gives no command.
 const JunosSetPage = "https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/#junos-from-1-0-0"
 
-// PlatformSetNotice says which platform set a policy that names none gets, and what that costs the devices the
-// inventory has; "" for a policy that names one. It refuses nothing: such a policy renders the same on every
-// later build (spec §8). No command in it is in backticks: the output redactor reads a quoted span's words, and
-// would hide the version (RedactQuoted).
-func (p *Policy) PlatformSetNotice() string {
-	if !p.unpinned {
-		return ""
-	}
-	says := fmt.Sprintf("the policy names no platform_set, so port49 uses set %s, the oldest. ", p.set)
-	count, most := map[string]int{}, changeNone
+// ErrNoPlatformSet is what a policy file with no platform_set line is refused with (spec §8). A policy that names
+// none would render with the oldest set, and the operator would get old device settings without knowing.
+var ErrNoPlatformSet = errors.New("platform_set is missing")
+
+// errNoSet carries the whole text of a missing platform_set and is ErrNoPlatformSet to errors.Is.
+type errNoSet struct{ text string }
+
+func (e errNoSet) Error() string        { return e.text }
+func (e errNoSet) Is(target error) bool { return target == ErrNoPlatformSet }
+
+// noPlatformSet is the error for a policy that names no set. It says what is missing, why it matters, the line to
+// write, and how to see what the newest set changes first. Where the inventory has devices that set 1.0.0 sends no
+// permit and deny rules to and the newest does, it says why the newest set cannot just be added to a policy in use
+// (spec §12): the login classes on those devices have to change first. No command in it is in backticks: the output
+// redactor reads a quoted span's words, and would hide the version (RedactQuoted).
+func (p *Policy) noPlatformSet(f file) error {
+	count := map[string]int{}
 	for _, d := range p.env.Devices {
-		if p.newestSends(d.Platform) {
+		if p.newestSendsTo(d.Platform, f.Platforms[d.Platform]) {
 			count[d.Platform]++
 		}
-		most = max(most, p.newestChange(d.Platform))
 	}
+	says := fmt.Sprintf("%v: without it port49 would use set %s, the oldest, and the devices would get old settings that "+
+		"nobody chose. Write the line platform_set: %s at the top of the policy file. ", ErrNoPlatformSet, platform.OldestSet,
+		platform.DefaultSet)
 	if len(count) > 0 {
 		var on []string
 		total := 0
@@ -45,23 +54,17 @@ func (p *Policy) PlatformSetNotice() string {
 		if total == 1 {
 			are = "is"
 		}
-		return says + fmt.Sprintf("%s %s not sent %s in this policy: %s. Do not just add platform_set "+
-			"to a live policy: the login classes on these devices have to change first. In the wrong order, people can be "+
-			"locked out or get more rights than before. The steps are here: %s",
-			strings.Join(on, " and "), are, rulesNotSent, deviceRules, JunosSetPage)
+		says += fmt.Sprintf("If this policy is already in use, do not just add it: %s %s not sent %s by set %s, and "+
+			"are by set %s. The login classes on them have to change first. In the wrong order, people can be locked out "+
+			"or get more rights than before. The steps are here: %s. ", strings.Join(on, " and "), are, rulesNotSent,
+			platform.OldestSet, platform.DefaultSet, JunosSetPage)
+	} else {
+		says += "If this policy is already in use, check what the move changes before you save it. "
 	}
-	if len(p.env.Devices) > 0 {
-		switch most {
-		case changeNone:
-			says += fmt.Sprintf("Set %s, the newest, changes nothing for the devices you have now. ", platform.DefaultSet)
-		case changeChecksOnly:
-			says += fmt.Sprintf("Set %s, the newest, changes no reply for the devices you have now. "+
-				"port49 devices check-config looks for more problems in their configuration. ", platform.DefaultSet)
-		}
-	}
-	return says + fmt.Sprintf("To use the newest settings, run port49 platform upgrade --policy FILE --inventory FILE "+
-		"--to %s --write on a copy of the policy: it adds the line platform_set: %s. It lists every setting that changes, "+
-		"also for platforms you have no device on, and port49 policy diff asks you to acknowledge the ones marked gated", platform.DefaultSet, platform.DefaultSet)
+	says += "port49 platform upgrade --policy FILE --inventory FILE --to " + platform.DefaultSet + " lists every setting " +
+		"the move changes and writes nothing without --write. To change nothing for now, write platform_set: " +
+		platform.OldestSet + " instead"
+	return errNoSet{says}
 }
 
 func plural(n int, noun string) string {
@@ -82,34 +85,13 @@ func (p *Policy) newestSends(name string) bool {
 	return ok && base.Projected()
 }
 
-// newestChange is how far the newest set's adapter for a platform is from the policy's set's.
-func (p *Policy) newestChange(name string) setChange {
-	was, ok1 := p.baseUnder(name, p.overrides[name], p.set)
-	is, ok2 := p.baseUnder(name, p.overrides[name], platform.DefaultSet)
-	if ok1 != ok2 {
-		return changeOther
+// newestSendsTo is whether the newest set sends a platform its command rules and the oldest set does not, though
+// the device never asks about a command; b is the policy's platforms: block for it, if any.
+func (p *Policy) newestSendsTo(name string, b filePlatform) bool {
+	old, ok := p.baseUnder(name, b, platform.OldestSet)
+	if !ok || old.Authorizes("commands") || old.Projected() {
+		return false
 	}
-	return dialectChange(was, is)
-}
-
-// setChange is how far a platform's adapter in the newest set differs from the policy's set.
-type setChange int
-
-const (
-	changeNone       setChange = iota // the same adapter
-	changeChecksOnly                  // only its config checks differ: no reply changes, check-config reports more
-	changeOther                       // anything else, or an adapter in one set and not the other
-)
-
-// dialectChange compares two adapters with the config checks left out, so what it says does not depend on a platform's
-// name: the checks are a difference that touches no reply.
-func dialectChange(was, is platform.Dialect) setChange {
-	if reflect.DeepEqual(was, is) {
-		return changeNone
-	}
-	was.ConfigChecks, is.ConfigChecks = nil, nil
-	if reflect.DeepEqual(was, is) {
-		return changeChecksOnly
-	}
-	return changeOther
+	base, ok := p.baseUnder(name, b, platform.DefaultSet)
+	return ok && base.Projected()
 }

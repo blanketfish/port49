@@ -20,6 +20,7 @@ import (
 
 // sitePolicy gives each site a key of its own.
 const sitePolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

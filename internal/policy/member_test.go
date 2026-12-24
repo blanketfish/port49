@@ -27,7 +27,7 @@ func loadText(t *testing.T, body string, mode DirectoryMode) (*Policy, error) {
 	e.Devices = append(e.Devices, admission.Device{Name: "spine-01", Platform: "arista_eos",
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.1.2")}, Attributes: map[string]string{"site": "dc1", "role": "spine"}})
 	e.Directory = mode
-	return Parse([]byte(body), e)
+	return parseSet([]byte(body), e)
 }
 
 func device(t *testing.T, p *Policy, name string) admission.Device {

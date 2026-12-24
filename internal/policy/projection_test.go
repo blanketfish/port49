@@ -23,8 +23,8 @@ const projectedSet = "9.0.0"
 
 func projectedEnv(delivery string) Env {
 	e := env()
-	first, _ := platform.Set(platform.UnpinnedSet)
-	second, _ := platform.Set(platform.UnpinnedSet)
+	first, _ := platform.Set(platform.OldestSet)
+	second, _ := platform.Set(platform.OldestSet)
 	p, d := platform.ProjectionJunosRegex, delivery
 	spec := platform.Spec{CommandProjection: &p, BitDelivery: &d,
 		Bits: &map[string][]string{"view": {"show **"}, "view-configuration": {"show configuration **"},
@@ -38,13 +38,13 @@ func projectedEnv(delivery string) Env {
 			"admin": "p49-admin"}
 	}
 	second["juniper_junos"] = spec.Over(second["juniper_junos"])
-	e.Sets = map[string]map[string]platform.Dialect{platform.UnpinnedSet: first, projectedSet: second}
+	e.Sets = map[string]map[string]platform.Dialect{platform.OldestSet: first, projectedSet: second}
 	return e
 }
 
 func parseProjected(t *testing.T, delivery, body string) *Policy {
 	t.Helper()
-	p, err := Parse([]byte("platform_set: "+projectedSet+"\n"+body), projectedEnv(delivery))
+	p, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+body), projectedEnv(delivery))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestABlockKeepsTheProjection(t *testing.T) {
 		{"local_user_names: {operator: p49-operator}", "read only under bit_delivery"},
 		{"carve_outs: {view: [\"show log **\"]}", "a block may drop one, not add one"},
 	} {
-		_, err := Parse([]byte("platform_set: "+projectedSet+"\nplatforms:\n  juniper_junos:\n    "+c.block+"\n"+
+		_, err := parseSet([]byte("platform_set: "+projectedSet+"\nplatforms:\n  juniper_junos:\n    "+c.block+"\n"+
 			readonlyCarveOut), projectedEnv(platform.BitDeliveryUserPermissions))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.block, err)
@@ -231,7 +231,7 @@ func TestARoleCannotSetAProjectedAttribute(t *testing.T) {
 	for _, key := range []string{"juniper_junos", "all"} {
 		for _, a := range []string{"deny-commands=^request.*$", "allow-commands2=^request.*$",
 			"User-Permissions=all", "local-user-name1=p49-admin", "allow-configuration-regexps=.*"} {
-			_, err := Parse([]byte("platform_set: "+projectedSet+"\n"+scopeOK+`roles:
+			_, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+scopeOK+`roles:
   - {name: r, privilege: readonly, permit: ["show **"], attributes: {`+key+`: ["`+a+`"]}}
 `+subjOK+grantOK), projectedEnv(platform.BitDeliveryUserPermissions))
 			if err == nil || !strings.Contains(err.Error(), "rendered by juniper_junos's projection") {
@@ -245,7 +245,7 @@ func TestARoleCannotSetAProjectedAttribute(t *testing.T) {
 // lands in that template's class whatever the reply says (I9).
 func TestATemplateUsernameIsReserved(t *testing.T) {
 	for _, u := range []string{"remote", "p49-admin", "p49-remote", "root"} {
-		_, err := Parse([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: "+
+		_, err := parseSet([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: "+
 			u+", token_ttl: 60s}\n"+grantOK), env())
 		if err == nil || !strings.Contains(err.Error(), "is reserved") {
 			t.Errorf("%s: %v", u, err)
@@ -298,7 +298,7 @@ subjects:
 		fmt.Fprintf(&b, "  - {subject: s%d, scope: all_devices, roles: [%s]}\n", i, roles[i%len(roles)])
 	}
 	start := time.Now()
-	p, err := Parse([]byte(b.String()), e)
+	p, err := parseSet([]byte(b.String()), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -974,7 +974,7 @@ func parseEntry(t *testing.T, body string) *Policy {
 	d.RPCEntryDenies = []string{"junoscript **"}
 	d.Bits["view-configuration"] = []string{"show configuration **", "show log **"}
 	e.Sets[projectedSet]["juniper_junos"] = d
-	p, err := Parse([]byte("platform_set: "+projectedSet+"\n"+body), e)
+	p, err := parseSet([]byte("platform_set: "+projectedSet+"\n"+body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1350,7 +1350,7 @@ func TestFailClosedCompositionsKeepTheDevicesApartFromTheText(t *testing.T) {
 func TestAFailClosedCompositionALapseBringsOnIsLater(t *testing.T) {
 	e := env()
 	e.Devices = []admission.Device{deviceNamed(t, "srx-fw-04")}
-	p, err := Parse([]byte(`platform_set: 1.1.0
+	p, err := parseSet([]byte(`platform_set: 1.1.0
 `+unmappedLevel+scopeOK+`roles:
   - {name: low, privilege: unmapped, permit: ["show version"]}
   - {name: high, privilege: admin, permit: ["**"]}

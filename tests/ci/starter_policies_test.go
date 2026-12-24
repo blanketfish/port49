@@ -178,7 +178,7 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 			t.Errorf("the page does not say %q", want)
 		}
 	}
-	oldest, _ := platform.Set(platform.UnpinnedSet)
+	oldest, _ := platform.Set(platform.OldestSet)
 	newest, _ := platform.Set(platform.DefaultSet)
 	for name := range newest {
 		row := regexp.MustCompile("(?m)^\\| `" + name + "` \\| (.*) \\|$").FindSubmatch(page)
@@ -191,7 +191,7 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 			t.Errorf("%s: the sets agree: %v, and the page says %q", name, same, row[1])
 		}
 	}
-	a, _ := platform.Generic(platform.UnpinnedSet)
+	a, _ := platform.Generic(platform.OldestSet)
 	b, _ := platform.Generic(platform.DefaultSet)
 	if !reflect.DeepEqual(a, b) {
 		t.Error("the generic settings differ between the sets, and the page says they don't")

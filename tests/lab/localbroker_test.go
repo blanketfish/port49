@@ -82,7 +82,8 @@ broker:
 		filepath.Join(pki, testpki.LabServerCert), filepath.Join(pki, testpki.LabServerKey),
 		filepath.Join(pki, testpki.LabCA), anchorFile, filepath.Join(dir, "policy.yaml"),
 		filepath.Join(dir, "revocations.json"), status)
-	policy = fmt.Sprintf(`scopes:
+	policy = fmt.Sprintf(`platform_set: 1.0.0
+scopes:
   - {name: all_devices, match: {}}
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}

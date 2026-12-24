@@ -90,6 +90,7 @@ func TestTheWorkloadMappingStartSaysSelfWrittenAttributes(t *testing.T) {
 // them (decision 41 ruling 5); with no broker.directory too.
 func TestMachineGroupSubjectsWithoutAMappingAreSaid(t *testing.T) {
 	body := `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:

@@ -425,7 +425,7 @@ func fleetEnv(devs []admission.Device) Env {
 func parseFleet(t testing.TB, text string, devs []admission.Device) (*Policy, bool) {
 	t.Helper()
 	t.Setenv("PORT49_KEY_DIFF", "not-a-real-key-0123456789")
-	p, err := Parse([]byte(text), fleetEnv(devs))
+	p, err := parseSet([]byte(text), fleetEnv(devs))
 	return p, err == nil
 }
 

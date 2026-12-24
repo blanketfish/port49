@@ -307,10 +307,16 @@ func listRow(out, name string) string {
 // pin the policy can load on, and nothing is written.
 func TestPlatformUpgradeMovesThePin(t *testing.T) {
 	pol, inv := policyFixture(t)
-	raw := readFile(t, pol)
+	// A policy with no platform_set is refused everywhere else, and this command is the way out of it: it reads
+	// the file as set 1.0.0, says so, and --write adds the line.
+	raw := bytes.Replace(readFile(t, pol), []byte("platform_set: 1.0.0\n"), nil, 1)
+	if err := os.WriteFile(pol, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "1.0.0", "--write"},
-		&out, &errb); code != 0 || out.String() != "platform_set 1.0.0 -> 1.0.0\n  no adapter changes\n" {
+		&out, &errb); code != 0 || out.String() != "the policy names no platform_set; the move is compared with set 1.0.0, the oldest\n"+
+		"platform_set 1.0.0 -> 1.0.0\n  no adapter changes\n" {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 	pinned := readFile(t, pol)
@@ -844,7 +850,7 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 		t.Fatalf("policy test: code %d", code)
 	}
 	unpinned := filepath.Join(t.TempDir(), "policy.yaml")
-	if err := os.WriteFile(unpinned, []byte(strings.Replace(string(readFile(t, pol)), "platform_set: 1.1.0\n", "", 1)),
+	if err := os.WriteFile(unpinned, []byte(strings.Replace(string(readFile(t, pol)), "platform_set: 1.1.0\n", "platform_set: 1.0.0\n", 1)),
 		0o600); err != nil {
 		t.Fatal(err)
 	}

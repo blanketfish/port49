@@ -130,6 +130,7 @@ func mfaPolicy(o mfaOpts) string {
 		ceilingGrant = "\n  - {subject: netops, scope: core, roles: [short_session]}"
 	}
 	return fmt.Sprintf(`
+platform_set: 1.0.0
 scopes:
   - {name: core, match: {name: core-sw01}%s}
   - {name: edge, match: {name: edge-sw01}}

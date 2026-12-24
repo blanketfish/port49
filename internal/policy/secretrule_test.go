@@ -11,7 +11,7 @@ import (
 
 func secretRulePolicy(t *testing.T, permits, denies string) *Policy {
 	t.Helper()
-	p, err := Parse([]byte(`
+	p, err := parseSet([]byte(`
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [`+permits+`], deny: [`+denies+`]}]

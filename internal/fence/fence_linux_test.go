@@ -28,6 +28,7 @@ const (
 // minimalPolicy is port49d's smallest policy file; the fence reads it as
 // bytes.
 const minimalPolicy = `
+platform_set: 1.0.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]

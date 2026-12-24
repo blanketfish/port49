@@ -676,7 +676,7 @@ func l101OxidizedPolicy(policy, state, node string) (string, error) {
 	const grant = "  - {subject: svc_oxidized, scope: all_devices, roles: [config_backup], max_privilege: admin}\n"
 	const slice = "roles: [network_admin, slice_denies]"
 	if strings.Count(policy, grant) != 1 || strings.Count(policy, slice) != 1 || strings.Count(policy, "\nscopes:\n") != 1 ||
-		strings.Contains(policy, "\nplatform_set:") || strings.Contains(policy, "\nplatforms:") {
+		strings.Count(policy, "\nplatform_set: 1.0.0\n") != 1 || strings.Contains(policy, "\nplatforms:") {
 		return "", fmt.Errorf("the compose stack's policy is not the one this test edits")
 	}
 	set, platforms, ceiling, attrs := "1.0.0", "", "readonly", ""
@@ -694,8 +694,8 @@ func l101OxidizedPolicy(policy, state, node string) (string, error) {
 	default:
 		return "", fmt.Errorf("no Oxidized policy %q", state)
 	}
-	policy = strings.Replace(policy, "\nscopes:\n", "\nplatform_set: "+set+"\n"+platforms+
-		"scopes:\n  - {name: oxidized_node, match: {name: "+node+"}}\n", 1)
+	policy = strings.Replace(policy, "\nplatform_set: 1.0.0\n", "\nplatform_set: "+set+"\n"+platforms, 1)
+	policy = strings.Replace(policy, "\nscopes:\n", "\nscopes:\n  - {name: oxidized_node, match: {name: "+node+"}}\n", 1)
 	// The slice's denies are no Junos commands, and nobody logs in under them here.
 	policy = strings.Replace(policy, slice, "roles: [network_admin]", 1)
 	return strings.Replace(policy, grant, "  - {subject: svc_oxidized, scope: oxidized_node, roles: ["+l101OxRole+

@@ -159,7 +159,8 @@ func loadPrincipalEmails() []string {
 // resolve and compare work sees as the rest of a 500-subject fleet.
 func loadPolicy() string {
 	var b strings.Builder
-	b.WriteString(`scopes:
+	b.WriteString(`platform_set: 1.0.0
+scopes:
   - {name: all_devices, match: {}}
   - {name: arista, match: {platform: arista_eos}, on_missing: exclude}
 roles:

@@ -17,7 +17,7 @@ An adapter is port49's settings for one platform. A platform set is a numbered v
 
 A session-only platform here is one that gets all its command rules at login and never asks about a single command. Junos is one from set `1.1.0` on.
 
-With set `1.0.0`, which a policy that names no set uses, port49 does not send your `permit` and `deny` rules to Junos: what a user can run depends on the login class on the device and on any `attributes:` you set.
+With set `1.0.0`, the oldest, port49 does not send your `permit` and `deny` rules to Junos: what a user can run depends on the login class on the device and on any `attributes:` you set.
 
 Rules are written as words: `*` for one word, `**` for any number, and `/regex/` or `@class` for a term. See the policy guide for the grammar. Rules are never quoted in an error: a refusal names the list and the position.
 
@@ -25,7 +25,7 @@ Rules are written as words: `*` for one word, `**` for any number, and `/regex/`
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="platform_set"></a>`platform_set` | string | The version of the platform set this policy uses, for example `1.0.0`. An upgrade of port49 keeps using it, so the adapters change only when you change this. Unset means `1.0.0`, the oldest. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships. |
+| <a id="platform_set"></a>`platform_set` | string | Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the adapters change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write.<br><br>If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships. |
 
 ## `defaults`
 
