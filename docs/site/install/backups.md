@@ -8,9 +8,10 @@ description: Schedule the etcd and enrollment backups, and keep the other things
 At the end of this page your backups run by themselves, and you know what else to keep. If you lose etcd without
 them, people whose access you revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
 
-!!! warning "Nothing warns you when a backup fails"
-    Look at the date of the newest file every week. etcd's `root` certificate also expires, after 365 days if you made it with our script, and
-    then etcd backups stop.
+!!! warning "What warns you when a backup fails"
+    With [monitoring](monitoring.md) on, a failed backup raises a ticket alert on Helm and on systemd, not on containers. No alert
+    notices a timer that is off or a server that is down, so look at the date of the newest file every week. etcd's `root` certificate
+    also expires, after 365 days if you made it with our script. port49 can't see it: a failed backup is how you find out.
 
 ## 1. Back up etcd
 
@@ -48,9 +49,11 @@ A snapshot is one file with everything in etcd. It lists your people and devices
         **You should see:** one file `etcd-<date>.db`.
     4. Copy `/var/backups/port49/` to another computer every day, with a job of your own.
 
+    A failed run raises [port49_backup_unit_failed](../reference/alerts.md#port49_backup_unit_failed), if node_exporter runs with `--collector.systemd`.
+
 === "Containers"
 
-    The stack has no backup job, so you schedule this yourself.
+    The stack has no backup job, so you schedule this yourself. No alert covers it: set `MAILTO=` in the crontab.
 
     1. Take a snapshot:
 
@@ -88,7 +91,8 @@ A snapshot is one file with everything in etcd. It lists your people and devices
         **You should see:** `condition met`.
     3. Copy the volume's files out of the cluster every day, with a job of your own.
 
-    One failed run stops every later one until you delete the `.new` file it left on the volume. `kubectl -n port49 get jobs` shows failures.
+    A failed run raises [port49_backup_job_failed](../reference/alerts.md#port49_backup_job_failed), if kube-state-metrics runs. `kubectl -n port49 get jobs` shows it too.
+    A `.new` file that a failed run left stops the next runs until it is a day old, and then the job removes it.
 
 ## 2. Back up the enrollment store
 
@@ -139,7 +143,7 @@ enrolled people in the store, so try a restore before you rely on it.
         kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
         ```
 
-        **You should see:** `condition met`. A failed run stops the later ones, as in step 1.
+        **You should see:** `condition met`. The alert of step 1 covers it.
 
 ## 3. Keep the other things a restore needs {#what-to-back-up}
 

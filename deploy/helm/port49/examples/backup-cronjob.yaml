@@ -7,7 +7,7 @@
 #      finish. When it is over a day old, the step removes it and says so, so one failed run does not
 #      block every later one. When it is younger, the job fails and nothing is overwritten: the failed
 #      pod stays for `kubectl logs`, and a person looks, or waits for the file to age. It never touches
-#      a finished (dated) backup.
+#      a finished (dated) backup. A failed run raises port49_backup_job_failed (deploy/alerts; needs kube-state-metrics).
 #   2. snapshot (the etcd image): `etcdctl snapshot save` writes `<name>.new`. It creates the file 0600
 #      (etcd v3.6.15, client/v3/snapshot/v3_snapshot.go:73 opens the .part file with
 #      fileutil.PrivateFileMode, which client/pkg/fileutil/fileutil.go:31 defines as 0o600, then renames

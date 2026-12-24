@@ -8,9 +8,10 @@ description: Renew the certificates that etcd, port49d and the broker use betwee
 This page renews the certificates for port49's etcd, and replaces the CA that signs them. Made with our
 [example](../../install/index.md#the-certificates), the certificates last a year and the CA ten.
 
-!!! warning "Nothing warns you about etcd's members, `root` or the CA"
-    When a member's certificate ends, port49 loses etcd and nobody can log in. When `root`'s ends, the
-    [etcd backups](../../install/backups.md) stop without a word. Put all the dates in your calendar.
+!!! warning "Nothing warns you about `root`"
+    Alerts warn before a member's certificate ends ([30 days](../../reference/alerts.md#port49_store_member_cert_expiring)) and before the CA's
+    ([90 days](../../reference/alerts.md#port49_store_ca_cert_expiring)). port49 can't see `root`'s: when it ends, the
+    [etcd backups](../../install/backups.md) fail, and that failure raises an alert. Put its date in your calendar.
 
 ## See when they end
 

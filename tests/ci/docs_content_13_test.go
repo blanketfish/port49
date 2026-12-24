@@ -3,7 +3,7 @@ package ci
 // Task 13: Install, clients and versions. Each string is a fact the page owes its reader.
 func init() {
 	mustSay["install/index.md"] = append(mustSay["install/index.md"],
-		"externalTrafficPolicy: Local", "port49-broker", "Nothing warns about the etcd members'",
+		"externalTrafficPolicy: Local", "port49-broker", "`root`'s end can't be seen",
 	)
 	// The memory-store steps are on the trial page.
 	mustSay["start/try-it.md"] = append(mustSay["start/try-it.md"],

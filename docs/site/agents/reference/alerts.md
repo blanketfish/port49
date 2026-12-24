@@ -145,6 +145,12 @@ For `port49_store_health_failures_close` the listeners reopen by themselves once
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other listener declines it.
 
+#### Broker certificates
+
+**Do this:** for the CRL alerts, make sure the CA has published a new list and that the broker can fetch it (`broker.certificate_status` names where); its log says which fetch failed. For the HTTPS certificate, replace the files in `broker.tls_cert_file` and `broker.tls_key_file` and restart the broker, one replica at a time.
+
+**Don't:** set `on_unavailable: allow` to silence a CRL alert: the broker then issues tokens to certificates it could not check.
+
 #### Identity providers and restores
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login at once, and first check that you have a working one: no port49 login works until you start it again.
@@ -222,6 +228,14 @@ For `port49_inventory_served_device_lost`, look in the inventory service's log f
 The alert doesn't see a device that was deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that includes one that lost its primary IP.
 
 **Don't:** restart port49d to refresh the inventory. It loads a new one by itself when a good one arrives.
+
+#### Backups
+
+**Do this:** read the failed run's log (`kubectl -n <namespace> logs job/<job>`, or `journalctl -u <unit>` on that host) and fix the cause, then run the backup once by hand. The Kubernetes rule needs kube-state-metrics and the systemd rule needs node_exporter with `--collector.systemd`: without them they never fire.
+
+Neither sees a timer that is off or a host that is down.
+
+**Don't:** delete a dated backup file to make room for a new one before the new one is there.
 
 #### etcd
 

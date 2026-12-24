@@ -420,8 +420,9 @@ Do this before the upgrade: a new port49d can refuse to start for a grant the ol
 1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in points 1 and 2 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
-2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can't do this: it
-   stops when etcd is already set up. `already exists` errors are normal.
+2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can do this too, but a Job runs once: replace the ConfigMap `port49-etcd-roles` with the new `roles.sh`, delete the Job
+   `etcd-init`, and apply
+   `examples/etcd/etcd-init-job.yaml` again. It applies the roles as etcd's root. The pod below does it by hand, and `already exists` errors are normal.
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd exec -i etcd-root-shell -- sh < roles.sh

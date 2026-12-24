@@ -50,6 +50,6 @@ The first two throw away history older than ten minutes. The last sets the limit
   [make room](../../fix/etcd.md#etcd-make-room).
 - **An etcd before 3.6** doesn't tell port49 its limit. port49 then speaks up at 80% of 2 GiB. If you set a higher limit yourself, there is nothing to do.
 - **The disk.** A slow disk makes logins fail in bursts ([what etcd needs](../../reference/requirements.md#etcd-disk)).
-- **The certificates.** Those from our example end after a year, and nothing warns you about etcd's own
+- **The certificates.** Those from our example end after a year, and an alert warns you about etcd's members and CA, but not `root`
   ([renew them](../keys/etcd-certificates.md)).
 - **The backups.** Look now and then whether today's file is there, and copied to another machine ([Turn on backups](../../install/backups.md)).

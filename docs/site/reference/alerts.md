@@ -33,6 +33,9 @@ No alert names a device. The [decision log](decision-log.md#find-a-record) does.
 
 ## What no alert tells you
 
+- **etcd's `root` certificate ends.** port49 never sees it. The etcd backup then fails, which raises
+  `port49_backup_job_failed` or `port49_backup_unit_failed`, if you have what those need (kube-state-metrics, or node_exporter
+  with `--collector.systemd`). Containers have no backup alert.
 - **Someone set up a new authenticator.** A stolen password is enough to do that. When you are not enrolling people, alert on
   `port49_sign_ins_total{outcome="enrolled"}`.
 - **Someone added a new device.** People with a grant on its scope can log in to it. Alert on
