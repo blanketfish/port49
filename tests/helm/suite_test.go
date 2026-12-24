@@ -967,7 +967,7 @@ var checks = []struct {
 	{"TestTheMultiRegionExampleRenders", checkMultiRegion},
 	{"TestTheIssuanceExampleTurnsOnIssuance", checkIssuanceExample},
 	{"TestEachSignInChoiceOfTheGuideLoads", checkSignInChoices},
-	{"TestTheRolesStepRewritesEveryEtcdPath", checkRolesStepRewritesEveryEtcdPath},
+	{"TestTheRolesStepNamesThePodsCertificates", checkRolesStepNamesThePodsCertificates},
 	{"TestPort49dKeepsServingWhileTheRouteIsWithdrawn", checkPreStop},
 	{"TestAnycastIsOptInAndAsMeasured", checkAnycast},
 	{"TestEncryptionRotationNeedsThePreviousKey", checkEncryptionRotation},

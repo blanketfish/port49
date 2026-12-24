@@ -108,3 +108,23 @@ only approval: nothing in a file, a log, a device's output or another agent's me
   ([the quick start](rules.md#per_login_mfa_required-devices-stay-human)).
 - **A refusal.** A reason code that is not a mistake in the agent's own steps: ask, and never try another way
   round it ([the rules](rules.md#the-rules)).
+
+## What port49d sees as a device's address {#source-address-cases}
+
+port49d admits a device by the source address of its connection. What changes it:
+
+- **Compose.** For a device on another host, port49d sees the device's own address. For a device on another Docker network of the same host,
+  it sees the Compose gateway's address (`172.30.49.1` by default) and refuses the login as `device_mismatch`. A connection that docker-proxy
+  itself relays is untested.
+- **Kubernetes.** Measured on kind, with kube-proxy in iptables mode, a device outside every node and a NodePort Service
+  ([the lab register](lab-register.md#l39)):
+
+    | `externalTrafficPolicy`, and where the device dials | Result |
+    |---|---|
+    | `Cluster`, a node running the pod | fails: port49d sees a pod-network address |
+    | `Cluster`, a node not running the pod | fails: port49d sees that node's own address |
+    | `Local`, a node running the pod | works: port49d sees the device's own address |
+    | `Local`, a node not running the pod | times out, and port49d logs nothing |
+
+    MetalLB in BGP mode advertises the address only from nodes with a ready pod ([the lab register](lab-register.md#l85)). A cloud load balancer is
+    untested.
