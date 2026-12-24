@@ -57,7 +57,8 @@ port49d takes the new key once a sync works, so get NetBox or Nautobot working t
 
 === "systemd"
 
-    1. Make the key. If `signing-2` exists from last time, that is your old key: use `signing-3` in every step.
+    1. Make the key. If `signing-2` exists from last time, that is your old key. Then write `signing-3` for `signing-2` in every step, and
+       `inventory-signing-2.pub` for the old public key in steps 2 and 3. In step 5, delete `signing-2/signing.key`.
 
         ```sh title="On the inventory sync server"
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
@@ -264,7 +265,8 @@ The stolen certificate works until it expires, but only for the names in it. So 
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-Don't go back to the old name while the stolen certificate is valid. Reference:
+Use the new name in the `--service` flag of your `port49 inventory` commands too, and don't go back to the old one while the stolen
+certificate is valid. Reference:
 [`port49d check-config`](../reference/commands/port49d.md#port49d-check-config),
 [`port49-broker check-config`](../reference/commands/port49-broker.md#port49-broker-check-config),
 [`port49d healthcheck`](../reference/commands/port49d.md#port49d-healthcheck),

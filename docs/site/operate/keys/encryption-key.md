@@ -5,11 +5,11 @@ description: Replace the key that encrypts port49's stored records, in three ste
 
 # Rotate the encryption key {#the-encryption-key}
 
-This page replaces the key that encrypts what port49 stores in etcd. It takes three config changes with restarts, and a day's
+At the end, a new key encrypts what port49 stores in etcd. It takes three config changes with restarts, and a day's
 wait before the last.
 
 port49 can hold two keys. It writes with [`encryption.current`](../../reference/config/port49d.md#encryption-current), and can still read what
-[`encryption.previous`](../../reference/config/port49d.md#encryption-previous) wrote. port49d and the broker have the same keys, in every region.
+[`encryption.previous`](../../reference/config/port49d.md#encryption-previous) wrote. port49d and the broker have the same keys everywhere.
 
 !!! warning "Three rules that keep the records readable"
     - Always give a new key a new id. port49 can't see a new secret under an old id, and then can't open the old records.
@@ -138,7 +138,7 @@ Go on only when all three are true:
    ([every record's time](../../agents/operate.md#rotation-waits)).
 2. **The broker's [log](../../fix/index.md#read-the-log)** has no `the re-seal could not open ... second factors` and no
    `the re-seal of second factors stopped` since step 2.
-3. **With several regions,** no directory entry is under the old key. Ask the brokers of one region (with Helm, through
+3. **With a `stores.session` block in your config,** no directory entry is under the old key. Ask the brokers of one region (with Helm, through
    [`kubectl get --raw`](../check-health.md)):
 
     ```sh title="On the broker server"

@@ -156,7 +156,7 @@ commits.
 
 1. Take the router out of the inventory on every port49d it uses. If it comes from NetBox or Nautobot, change it there, or the next sync
    puts the router back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices,
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices, or you have fewer than ten from NetBox or Nautobot,
    [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
    minutes over TLS.
 3. Log in over SSH with break-glass, and turn command authorization off.

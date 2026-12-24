@@ -12,7 +12,7 @@ func init() {
 		"Don't deny `show running-config **` instead", "Be in one of the groups before you use it", "Add this to the policy you have",
 	)
 	mustSay["operate/policy/roles-scopes-grants.md"] = append(mustSay["operate/policy/roles-scopes-grants.md"],
-		"on_missing: exclude", "on_missing: include", "Denies on Junos", "In a scope that blocks something, nobody notices", "security_log: false",
+		"on_missing: exclude", "on_missing: include", "Denies on Junos", "or asks for a second factor, nobody notices", "security_log: false",
 	)
 	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
 		"acknowledge:", "reason: no_permit_dominates_deny", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",

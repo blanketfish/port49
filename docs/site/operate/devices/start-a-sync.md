@@ -82,7 +82,8 @@ A message that gets lost isn't sent again. The next regular sync brings the chan
 
 ## Let other people start one {#who-may-sync}
 
-Root on the service's host needs no certificate. For people elsewhere, set
+Root on the service's host needs no certificate, and neither does anyone who may use Docker there or run `kubectl exec` in the pod. They can also
+allow held changes. For people elsewhere, set
 [`syncer_ca_file`](../../reference/config/port49-inventory.md#syncer_ca_file), the CA of people's certificates, and
 [`syncers`](../../reference/config/port49-inventory.md#syncers), such as `["user:alice@example.com"]`. They can then use
 [`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync), and also allow held changes.

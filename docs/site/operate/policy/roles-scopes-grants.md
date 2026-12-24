@@ -114,7 +114,8 @@ If the inventory has no `site` for a device, is it in a scope that matches `site
 - **The scope gives access:** `on_missing: exclude`, the default. port49 refuses a grant on an `include` scope.
 - **The scope takes commands away:** `on_missing: include`, so a gap in the inventory can't lift the block.
 
-If a role with a `deny` is used on a scope with a `match`, you must write the line yourself. This blocks a command for everyone on switches with an old version:
+If a role with a `deny` is used on a scope with a `match`, you must write the line yourself: `exclude` if a grant uses the scope, `include` if only
+`attached_roles` does. This blocks a command for everyone on switches with an old version:
 
 ```yaml title="policy.yaml"
 scopes:
@@ -132,7 +133,8 @@ Don't turn that off with `security_log: false`: a lifted block would then leave 
 
 ### A value no device has {#a-value-no-device-has}
 
-A misspelled value matches no device. In a scope that blocks something, nobody notices, and the command stays allowed. So look for this line when you
+A misspelled value matches no device. In a scope that blocks a command or asks for a second factor, nobody notices: the command
+stays allowed, or people get in without the second factor. So look for this line when you
 run `port49 policy test`. It doesn't make the test fail:
 
 ```text title="You should see"
