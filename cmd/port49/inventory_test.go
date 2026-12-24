@@ -56,7 +56,13 @@ func TestInventoryDiff(t *testing.T) {
 	}
 	half := write("half.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1]}\n")
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, old, half}, &out, &errOut); code != 1 ||
+	// One device out of two is allowed at the default 10%: the other stays. At an explicit 0 it is refused.
+	if code := run([]string{"inventory", "diff", "--policy", pol, old, half}, &out, &errOut); code != 0 ||
+		!strings.Contains(out.String(), "ok: port49d would take the new inventory") {
+		t.Fatalf("exit %d:\n%s", code, out.String())
+	}
+	out.Reset()
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "0", old, half}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: the new inventory removes 1 of 2 devices") {
 		t.Fatalf("exit %d:\n%s", code, out.String())
 	}
@@ -112,7 +118,7 @@ func TestInventoryDiffReadsTheConfigAsPort49dDoes(t *testing.T) {
 		!strings.Contains(out.String(), "admission_changed leaf-02: admitted → refused") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
-	cfg10 := write("port49d-10.yaml", "listen: \":49\"\n")
+	cfg10 := write("port49d-0.yaml", "inventory: {max_removed_percent: 0}\n")
 	out.Reset()
 	if code := run([]string{"inventory", "diff", "--policy", pol, "--config", cfg10, old, new}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: the new inventory removes 0 of 2 devices and refuses 1 more") {
@@ -280,7 +286,7 @@ func TestInventoryDiffNeverPrintsASecret(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			new := write(name+".yaml", body)
 			var out, errOut bytes.Buffer
-			code := run([]string{"inventory", "diff", "--policy", pol, old, new}, &out, &errOut)
+			code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "0", old, new}, &out, &errOut)
 			all := out.String() + errOut.String()
 			if code != 1 {
 				t.Errorf("exit %d, want 1:\n%s", code, all)

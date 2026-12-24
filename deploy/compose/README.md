@@ -11,7 +11,7 @@ The trial runs the whole stack on one host with a PKI that protects nothing real
 On the port49d server (the Docker host), from the repository root:
 
 ```sh title="On the port49d server"
-go run ./tests/compose/cmd/compose-pki        # writes deploy/compose/local/ (valid 24h, git-ignored)
+go run ./tests/compose/cmd/compose-pki        # writes deploy/compose/local/ (valid 24h unless you add -valid 72h, up to 720h; git-ignored)
 docker compose -f deploy/compose/compose.yaml up -d --build
 ```
 

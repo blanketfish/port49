@@ -385,7 +385,7 @@ func (r Report) Security() []Change {
 // device under one reason. 100 turns the
 // share off; nothing turns the empty check off.
 func Check(old, new *policy.Policy, maxRemovedPercent int, now time.Time) error {
-	return CheckFrom(old, new, maxRemovedPercent, "fix the file", now)
+	return checkFrom(old, new, maxRemovedPercent, "fix the file", now, true)
 }
 
 // CheckFrom is Check with fix, what the bound's refusal tells the operator to
@@ -394,10 +394,29 @@ func Check(old, new *policy.Policy, maxRemovedPercent int, now time.Time) error 
 // deleted from the inventory file is given only when the inventory in force
 // carries key groups: a document from the service never does, and the hint
 // would send an operator looking for a file there is none of.
+//
+// CheckFrom judges by the plain percentage. Check, a reload of a file an operator edited, also lets one device go
+// (OverLimit); a reload of the inventory service's document, which a sync that runs unattended feeds, does not, so a
+// source that drops one device per sync cannot empty a fleet step by step.
 func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time) error {
+	return checkFrom(old, new, maxRemovedPercent, fix, now, false)
+}
+
+// OverLimit reports whether gone of was devices is more than percent allows: gone*100 > was*percent, the one rule
+// every bound applies. With oneFree, a single device, while another stays, is never over, so a fleet too small to
+// have a whole device in its percentage (under ten devices at the default 10) can still remove one; two or more are
+// judged by the percentage, and an explicit 0 refuses every removal, one included.
+func OverLimit(gone, was, percent int, oneFree bool) bool {
+	if oneFree && percent > 0 && gone == 1 && was >= 2 {
+		return false
+	}
+	return gone*100 > was*percent
+}
+
+func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time, oneFree bool) error {
 	if len(new.Devices()) == 0 {
 		return errors.New("the new inventory names no device; an empty inventory admits nothing, so it is never " +
-			"loaded")
+			"loaded; " + StopLast)
 	}
 	hint := len(old.Inventory().KeyGroups) > 0
 	if err := admitsNone("inventory", new, hint); err != nil {
@@ -417,7 +436,7 @@ func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now t
 	refused := NewlyRefused(old, new)
 	bare := Unaddressed(old, new)
 	lost := withoutCounted(NoAccess(old, new, now), refused, bare)
-	if gone := removed + len(refused) + len(bare) + len(lost); gone*100 > was*maxRemovedPercent {
+	if gone := removed + len(refused) + len(bare) + len(lost); OverLimit(gone, was, maxRemovedPercent, oneFree) {
 		msg := fmt.Sprintf("the new inventory removes %d of %d devices and refuses %d more", removed, was, len(refused))
 		if len(bare) > 0 {
 			msg += fmt.Sprintf(" and leaves %d more with no address", len(bare))
@@ -559,7 +578,7 @@ func NameList(names []string) string { return nameList(names) }
 const reloadRemedy = "if the change is meant, " + RaiseBound + ", then lower it again, since it bounds " +
 	"inventory syncs too"
 
-// RaiseBound, KeyRefsFile and StopFleet are the words of these refusals that
+// RaiseBound, KeyRefsFile, StopFleet and StopLast are the words of these refusals that
 // name port49d: the process that runs a reload says them as its own
 // (port49d's reload guard rewrites them for port49-broker, whose config is
 // port49-broker.yaml and which serves no device). Each is rewritten by its
@@ -568,6 +587,7 @@ const (
 	RaiseBound  = "raise inventory.max_removed_percent in port49d.yaml and send SIGHUP, which re-reads it with the reload"
 	KeyRefsFile = "the key sets the policy file's keys: block defines"
 	StopFleet   = "to take the whole fleet off deliberately, stop port49d"
+	StopLast    = "to take the last device off port49, stop port49d; the device then uses its local account"
 )
 
 // share is n of was as a percentage rounded up, so a share over the bound
@@ -624,12 +644,12 @@ func CheckAdmissionOver(old, base, new *policy.Policy, maxRemovedPercent int, no
 		}
 		refusedAdmitted = append(refusedAdmitted, r)
 	}
-	refusedOver := admitted > 0 && len(refusedAdmitted)*100 > admitted*maxRemovedPercent
+	refusedOver := admitted > 0 && OverLimit(len(refusedAdmitted), admitted, maxRemovedPercent, true)
 	// The combined bound: the devices in service, which a net release passes.
 	was := inServiceCount(old, now)
 	refused, quarantined := takenOut(old, base, new, now)
 	gone := len(refused) + len(quarantined)
-	combinedOver := was > 0 && gone*100 > was*maxRemovedPercent && keptInService(old, new, now) < was
+	combinedOver := was > 0 && OverLimit(gone, was, maxRemovedPercent, true) && keptInService(old, new, now) < was
 	if !refusedOver && !combinedOver {
 		return nil
 	}

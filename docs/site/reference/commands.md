@@ -460,7 +460,7 @@ Give two files, or use --service to compare an older published inventory with th
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
-| `--max-removed-percent` | `N` | Refuse a new inventory that takes more than this percent of the devices out of service. port49d does the same, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10. |
+| `--max-removed-percent` | `N` | Refuse a new inventory that takes more than this percent of the devices out of service, except that one device always goes while another stays (0 refuses even one). port49d does the same for an inventory file, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10. |
 | `--new-policy` | `FILE` | The policy file to check the new inventory with, when the policy changes too. Default: --policy. |
 | `--policy` | `FILE` | The policy file to check the inventories with. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |

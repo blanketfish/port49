@@ -133,7 +133,7 @@ The new switch has a new name at the old address, or the old name at a new addre
    [one key per device](protect.md).
 2. If your policy names the old switch, change it there too, in the same merge. A rule for `leaf-07` doesn't cover
    `leaf-07b`: after the swap, nobody with that grant can log in, or a deny stops applying.
-3. A removal is refused if it is more than a tenth of the fleet, which with nine devices or fewer is every removal. In that case
+3. A removal is refused if it is more than a tenth of the fleet. An inventory file lets one removal pass while another device stays. With NetBox or Nautobot and nine devices or fewer, every removal is refused. In that case
    [raise the limit on purpose](remove-many.md#a-deliberate-large-removal) before you edit.
 4. In one edit, add the new device and remove or rename the old one.
     - **NetBox or Nautobot:** make the edit, then run the sync ([how](#how-you-see-that-a-change-went-through)).
@@ -154,8 +154,8 @@ The new switch has a new name at the old address, or the old name at a new addre
 
 ## Remove a device
 
-1. Check the size of the removal first. port49 refuses a removal of more than a tenth of the fleet. With nine or fewer
-   devices, that is any removal. Then [raise the limit on purpose](remove-many.md#a-deliberate-large-removal)
+1. Check the size of the removal first. port49 refuses a removal of more than a tenth of the fleet. With NetBox or Nautobot and nine or fewer
+   devices, that is any removal (an inventory file lets one through). Then [raise the limit on purpose](remove-many.md#a-deliberate-large-removal)
    before you edit, or the sync stops with your edit in NetBox.
 2. Take the device out of the list. In NetBox or Nautobot, remove the device or the tag that selects it. In a file, delete
    its entry.

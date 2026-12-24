@@ -731,7 +731,9 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		fix = "fix the source of truth"
 	}
 	pol, err := parseBundle(r.cfg, raw, inv)
-	if err == nil {
+	if err == nil && d == nil {
+		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
+	} else if err == nil {
 		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.now())
 	}
 	var taken keyChangesTaken
@@ -1808,6 +1810,8 @@ func brokerWording(line string) string {
 	for _, r := range [][2]string{
 		{bundle.RaiseBound, strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml")},
 		{"in port49d.yaml and send SIGHUP", "in port49-broker.yaml and send SIGHUP"},
+		{bundle.StopLast, "to take the last device off port49, stop every port49d (port49-broker serves no device); " +
+			"each device then uses its local account"},
 		{bundle.StopFleet, "to take the whole fleet off deliberately, stop every port49d (port49-broker serves no device)"},
 	} {
 		line = strings.ReplaceAll(line, r[0], r[1])

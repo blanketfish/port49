@@ -18,11 +18,14 @@ force out of service. A device counts when it is removed, newly refused admissio
 - The default is **10**, on the service (`safety.max_removed_percent`, or a source's own `safety:`) and in port49d
   ([`inventory.max_removed_percent`](../../reference/config/port49d.md#inventory-max_removed_percent)).
 - `0` refuses every removal. `100` turns the limit off.
+- One device in a reload of an inventory file always passes while another stays, so a fleet of fewer than ten devices can still
+  remove one. From two devices on, the percentage decides. The sync and the reload of the service's document have no such
+  exception: they run unattended, and one device per sync would empty a fleet step by step.
 - A device that gets another shared key, transport or address doesn't count here. Those are
   [held](held-changes.md).
 - A refused change keeps the last good snapshot serving. It raises `port49_inventory_sync_refused` on the service, or
   `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
-  admits no device of, are refused whatever the limit says.
+  admits no device of, are refused whatever the limit says. To take the last device off port49, stop port49d: the device then uses its local account.
 
 ## Remove many devices on purpose {#a-deliberate-large-removal}
 
