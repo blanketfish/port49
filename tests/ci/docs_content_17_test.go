@@ -29,10 +29,10 @@ func init() {
 		"no bundle has been judged on this keyspace",
 		"on every broker host** before any broker starts",
 		"suspend every GitOps controller",
-		"restart every port49d only after",
 	)
 	mustSay["agents/restores.md"] = append(mustSay["agents/restores.md"],
 		"token_spent",
+		"restart every port49d only after",
 		"port49_redemption_restored_refused_total",
 		"L35-restore-arista_eos.md",
 	)
