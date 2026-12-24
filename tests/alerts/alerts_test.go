@@ -388,7 +388,7 @@ func TestEverySummaryIsInPlainWords(t *testing.T) {
 			t.Errorf("%s: the summary leaves a backtick open", r.Alert)
 		}
 		if words := plainwords.Find(sum); len(words) > 0 {
-			t.Errorf("%s: the summary says %q; use the plain words in docs/site/contributing/docs-style.md", r.Alert, words)
+			t.Errorf("%s: the summary says %q; use the plain words in docs/docs-style.md", r.Alert, words)
 		}
 	}
 }

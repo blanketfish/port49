@@ -75,8 +75,7 @@ func guidePages(t *testing.T) map[string]string {
 		t.Skipf("no git: %v", err)
 	}
 	for _, f := range strings.Split(string(out), "\x00") {
-		guide := strings.HasPrefix(f, "docs/site/") && !strings.HasPrefix(f, "docs/site/contributing/") ||
-			strings.HasPrefix(f, "deploy/")
+		guide := strings.HasPrefix(f, "docs/site/") || strings.HasPrefix(f, "deploy/")
 		if guide && strings.HasSuffix(f, ".md") {
 			pages[f] = readFile(t, repoRoot+"/"+f)
 		}

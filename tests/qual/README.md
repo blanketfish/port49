@@ -1,6 +1,5 @@
 # Qualification suite: contributor procedures
 
-<!-- --8<-- [start:procedures] -->
 The mock tier (`make qual`) replays each vetted firmware's measured behavior against a real
 in-process port49d: no images, no lab, any runner. A mock exists only for a firmware the lab has
 run. The lab run is `make lab-qualify`; `make qual-vet` wraps it. Details of the run itself are in
@@ -107,4 +106,3 @@ Any engine gap it needs becomes an `engine_gaps` entry, plus Go in `internal/dev
 1. `make lab-regress`.
 2. `make qual-vet` for every profile whose golden is pending.
 3. Commit.
-<!-- --8<-- [end:procedures] -->

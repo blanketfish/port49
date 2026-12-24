@@ -10,7 +10,7 @@ import (
 	"github.com/blanketfish/port49/internal/docgen"
 )
 
-// The style sheet (docs/site/contributing/docs-style.md, "Shorthand (replace)") lists words the code and the
+// The style sheet (docs/docs-style.md, "Shorthand (replace)") lists words the code and the
 // design use that a reader of the docs does not know. This check keeps them out of hand-written prose, read
 // the same way as the shape and dash checks: fenced blocks, code spans, URLs and link targets are dropped, so
 // a metric or alert name that holds one of the words is fine. The generated reference pages are read too. The
@@ -38,7 +38,7 @@ var jargonTerms = []jargonTerm{
 	{regexp.MustCompile(`(?i)\bfails? (closed|open)\b|\bfail-(closed|open)\b`), "refuses / allows when it can't check", "fails closed"},
 }
 
-const docsStylePage = "docs/site/contributing/docs-style.md"
+const docsStylePage = "docs/docs-style.md"
 
 // jargonFindings lists the lines of text whose prose holds a style-sheet shorthand.
 func jargonFindings(file, text string) []string {

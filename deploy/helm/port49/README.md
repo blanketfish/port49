@@ -769,7 +769,7 @@ curl 127.0.0.1:9049/readyz
 
 - [Install overview](https://blanketfish.github.io/port49/latest/install/)
 - [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
-- [Deployment design](https://blanketfish.github.io/port49/latest/contributing/deployment-design/): the
+- [Deployment design](https://github.com/blanketfish/port49/blob/main/docs/deployment-design.md): the
   volume root, the init containers and the smoke tests
 
 `make kind-smoke` runs the chart in a kind cluster. The smokes run in CI (`.github/workflows/kind.yml`).

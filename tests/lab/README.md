@@ -930,7 +930,6 @@ there was no output to read.
 Every evidence file passes a leak gate before any is written; a failure names the file and the kind
 of content, never the content.
 
-<!-- --8<-- [start:regressions] -->
 ## The lab regression run
 
 `make lab-regress` reruns every closed entry in `tests/lab/regress.yaml` and rewrites its results
@@ -978,7 +977,6 @@ Read a hang from them: `ssh_auth` with no `tacacs_seen` is the config apply, and
 - [L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66) needs `tests/lab/l66/.collections`, which is git-ignored, so a fresh worktree lacks it. Create it
   with `<venv>/bin/ansible-galaxy collection install -p tests/lab/l66/.collections <collections>`;
   the [L66](https://blanketfish.github.io/port49/latest/reference/lab-register/#l66) preflight prints the exact command with the collection names.
-<!-- --8<-- [end:regressions] -->
 - Building `vrnetlab/cisco_iol` needs the image file copied into the build directory first (step 3's
   IOL-XE recipe); an `IMAGE=/mnt/images/...` path fails the Makefile's version regex.
 - cEOS 4.36.3M must be docker-imported from its tarball (`docker import ... ceos:4.36.3M`).

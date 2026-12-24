@@ -47,7 +47,7 @@ func wantWarning(t *testing.T, d *driftTree, want *regexp.Regexp) {
 		t.Fatalf("the start says\n%s\nand the check says\n%s", line, check)
 	}
 	if words := plainwords.Find(line); len(words) > 0 {
-		t.Errorf("%s\nsays %q; use the plain words in docs/site/contributing/docs-style.md", line, words)
+		t.Errorf("%s\nsays %q; use the plain words in docs/docs-style.md", line, words)
 	}
 	if !strings.Contains(check, "1 warning, ") || !strings.Contains(check, "a start would go on: read each warning above") {
 		t.Errorf("the total does not count the warning:\n%s", check)

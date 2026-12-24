@@ -42,7 +42,7 @@ Treat a nonzero count as a mapping to fix, not a state to live in: [Inventory](.
 
     The run names each device it skips in one line on stderr. When it ends, its last line says how many it skipped (other lines may name more). It then exits 1.
 3. Test a login and a denied command on the device before you rely on the policy, and read the device's own AAA debug if a login is refused.
-4. If you can measure the device, [qualification](../../contributing/qualification.md) says how to add it to the list.
+4. If you can measure the device, [qualification](https://github.com/blanketfish/port49/blob/main/docs/qualification.md) says how to add it to the list.
 
 !!! warning "Unmeasured: an unqualified device"
     What port49 does for a device that is not on the qualified list is unknown until someone runs it. The generic adapter can't tell you three things. Does the device's TACACS+ client honor single-connect? Does it fall to its local method when port49 answers ERROR? Does it send command authorization at all?

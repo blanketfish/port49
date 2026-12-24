@@ -683,7 +683,7 @@ stores.directory.etcd.daemon: its identity (CN=port49d): etcd: a store identity 
 
 - [Install overview](https://blanketfish.github.io/port49/latest/install/)
 - [Set up admin access](https://blanketfish.github.io/port49/latest/install/admin-access/)
-- [Deployment design](https://blanketfish.github.io/port49/latest/contributing/deployment-design/): why the
+- [Deployment design](https://github.com/blanketfish/port49/blob/main/docs/deployment-design.md): why the
   units are hardened the way they are, and the smoke test
 
 `make systemd-smoke` installs the package under systemd in a container and drives it. The smokes run in CI

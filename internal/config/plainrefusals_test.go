@@ -149,6 +149,6 @@ func plainRefusal(t *testing.T, err error, names, fix string) {
 		t.Errorf("got  %s\nwant one line with %q and %q", got, names, fix)
 	}
 	if words := plainwords.Find(got); len(words) > 0 {
-		t.Errorf("%s\nsays %q; use the plain words in docs/site/contributing/docs-style.md", got, words)
+		t.Errorf("%s\nsays %q; use the plain words in docs/docs-style.md", got, words)
 	}
 }

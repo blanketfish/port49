@@ -1,8 +1,3 @@
----
-title: Qualification
-description: How a device platform is qualified against port49, how to vet a firmware and add a platform, and how the lab regression run works.
----
-
 # Qualification
 
 A platform is qualified when the lab has run a real firmware image against port49 and the measured behavior
@@ -23,20 +18,17 @@ The commands you will use:
 | `make qual-fleet` | Linux only: many mock devices, each from its own loopback address, against one port49d. |
 | `make qualified-platforms` | Regenerates `docs/qualified-platforms.md` from the profiles, goldens and notes. |
 
-!!! note "Vendor images are never hosted"
-    port49 does not host, mirror or redistribute a vendor's device image, and no pull request adds one.
-    You obtain an image from the vendor under your own license and keep it on your own lab host. What the
-    repository holds is the measured behavior: the notes, the profiles and the goldens.
+Vendor images are never hosted here. port49 does not host, mirror or redistribute a vendor's device image, and
+no pull request adds one. You obtain an image from the vendor under your own license and keep it on your own
+lab host. What the repository holds is the measured behavior: the notes, the profiles and the goldens.
 
 ## The procedures
 
-The rest of this section is the contributor guide from `tests/qual/README.md`, included as it stands.
 `engine_gaps` are the behaviors of a device that port49's engine cannot yet express; each one needs Go in
-`internal/devicemock` and a test.
+`internal/devicemock` and a test. The steps are in the READMEs beside the code:
 
---8<-- "tests/qual/README.md:procedures"
-
---8<-- "tests/lab/README.md:regressions"
+- [Vet a firmware, add its mock, add a platform](../tests/qual/README.md)
+- [The lab regression run](../tests/lab/README.md#lab-regression-run)
 
 ### Working around the NX-OS boot hang
 

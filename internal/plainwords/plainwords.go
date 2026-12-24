@@ -3,7 +3,7 @@ package plainwords
 
 import "regexp"
 
-// jargon is the shorthand docs/site/contributing/docs-style.md replaces, the design's other names for
+// jargon is the shorthand docs/docs-style.md replaces, the design's other names for
 // port49's parts, and references to the design. The person reading has just been woken up.
 var jargon = regexp.MustCompile(`(?i)\b(circuits?|breakers?|fence[ds]?|runners?|witness records?|keyspaces?|takeovers?|` +
 	`ceilings?|heals?|healed|goes dark|gone dark|cut regions?|holds the line|pins?|pinned|` +

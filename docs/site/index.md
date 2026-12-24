@@ -33,7 +33,7 @@ New here? [Is port49 right for you?](start/is-it-for-you.md) says what it takes 
   [Helm](install/helm.md).
 - **Decide who may do what:** [Policy](operate/policy/index.md).
 - **Let an AI agent run commands:** [Quick start](automate/ai-agents.md).
-- **Contribute:** [Contributing](contributing/index.md).
+- **Contribute:** [Contributing to port49](https://github.com/blanketfish/port49/blob/main/CONTRIBUTING.md).
 
 port49 is pre-release. The first beta will be `v0.1.0`; [Versions](operate/servers/upgrade/index.md) says what beta
 promises. The source is at <https://github.com/blanketfish/port49>, under Apache-2.0. This site is at

@@ -1,8 +1,3 @@
----
-title: Writing the docs
-description: How port49's user and operator docs are written, and the words they avoid.
----
-
 # Writing the docs
 
 These rules apply to every page a person reads to install, run or use port49. Reference pages

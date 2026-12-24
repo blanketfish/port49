@@ -39,7 +39,7 @@ releases, and each such change is called out in the release notes. See
 ## Documentation
 
 The site is at <https://blanketfish.github.io/port49/>. Deploy it with systemd, a container or Helm;
-see the site. To contribute, start with [Contributing](docs/site/contributing/index.md).
+see the site. To contribute, start with [Contributing](CONTRIBUTING.md).
 
 ## License
 

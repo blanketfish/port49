@@ -35,7 +35,7 @@ grants: [{subject: s, scope: all_devices, roles: [look]}]
 			t.Errorf("kind %s", f.Kind)
 		}
 		if words := plainwords.Find(f.Message); len(words) > 0 {
-			t.Errorf("%s\nsays %q; use the plain words in docs/site/contributing/docs-style.md", f.Message, words)
+			t.Errorf("%s\nsays %q; use the plain words in docs/docs-style.md", f.Message, words)
 		}
 		out = append(out, f.Message)
 	}

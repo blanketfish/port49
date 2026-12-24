@@ -1,6 +1,6 @@
 package ci
 
-// Docs second pass, task 4: the reference and contributing pages that became the one home of a topic.
+// Docs second pass, task 4: the reference pages and the contributor docs that became the one home of a topic.
 // Each string is a fact the page owes its reader.
 func init() {
 	mustSay["reference/requirements.md"] = append(mustSay["reference/requirements.md"],
@@ -19,7 +19,7 @@ func init() {
 		"--ready", "/healthz", "docker stack deploy", "service_healthy", "start_timeout",
 		"`retries` from 3 to 6",
 	)
-	mustSay["contributing/deployment-design.md"] = append(mustSay["contributing/deployment-design.md"],
+	mustSay["../deployment-design.md"] = append(mustSay["../deployment-design.md"],
 		"ProtectSystem=true", "CAP_NET_BIND_SERVICE", "3770", "make systemd-smoke", "make compose-smoke",
 		"make kind-smoke",
 	)

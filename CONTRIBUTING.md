@@ -1,9 +1,4 @@
----
-title: Contributing
-description: How to build, test and change port49, and the lab register rules that decide what a doc may claim about a device.
----
-
-# Contributing
+# Contributing to port49
 
 port49 is a TACACS+ server in Go (Apache-2.0). Before a first change, a contributor needs to build and test it,
 set up the hooks once, and know the rule that decides what the docs may say about a device.
@@ -23,7 +18,7 @@ make test && make vet
   commands pass, and you should report their real output in the pull request.
 - Anything that needs a device image, a container runtime or the lab is a separate `make lab-*` target and
   is never part of `make test`. A pull request does not need the lab. Leave those targets to a maintainer
-  with the lab; see [Qualification](qualification.md).
+  with the lab; see [Qualification](docs/qualification.md).
 
 ## Once per clone: the hooks
 
@@ -49,7 +44,7 @@ once per clone. Never bypass a finding with `--no-verify`; fix it.
   password prompt. A port49 token appears only as `credential_sha256`. Never log a hash of anything else a
   person typed: a password can be guessed from it. A body that has not been validated is never logged.
   People also type passwords where a username or a command belongs. The log leaves out a username port49d
-  doesn't know, but it [can't recognize every password](../reference/decision-log.md#where-a-password-can-still-end-up).
+  doesn't know, but it [can't recognize every password](https://blanketfish.github.io/port49/latest/reference/decision-log/#where-a-password-can-still-end-up).
 - **No device identity in a metric label.**
 
 ## The lab register
@@ -72,7 +67,7 @@ The register, not memory or a vendor manual, is the source of truth for device b
 4. **If a lab result contradicts a doc, the doc is wrong.** Fix the doc, cite the results note, and say so
    in the commit message. A results note wins over a doc.
 
-On this site, a device claim links its results note, or it sits in an "Unmeasured" box worded as unknown.
+On the documentation site, a device claim links its results note, or it sits in an "Unmeasured" box worded as unknown.
 
 ## Where the design lives
 
@@ -84,5 +79,7 @@ On this site, a device claim links its results note, or it sits in an "Unmeasure
 
 ## More
 
-- [Qualification](qualification.md): vetting a firmware, adding a platform, and the lab regression run.
-- [Releasing](releasing.md): how a release is cut and published.
+- [Qualification](docs/qualification.md): vetting a firmware, adding a platform, and the lab regression run.
+- [Writing the docs](docs/docs-style.md): where a page goes, how it is written, and the words it avoids.
+- [Deployment design](docs/deployment-design.md): the choices behind the systemd units, the Compose stack and the chart.
+- [Releasing](RELEASING.md): how a release is cut and published.
