@@ -26,6 +26,7 @@ you find one, tell the person who asked you.
 
 ## Every case
 
+- [Sign-in and TLS: every case](sign-in.md)
 - [Python host keys: every case](python-host-keys.md)
 - [Ansible host keys: every case](ansible-host-keys.md)
 - [What the stores do](stores.md)
