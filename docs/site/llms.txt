@@ -1,6 +1,6 @@
 # port49
 
-> Sign in to your routers and switches with your company login or a certificate, instead of a shared TACACS+ password.
+> A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
 
 ## For AI agents
 
@@ -20,21 +20,21 @@
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
-- [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
+- [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, what each does when it fails, and every rule for tokens, receipts, contexts and revocations.
 
 ## Home
 
-- [Home](https://blanketfish.github.io/port49/latest/): Sign in to your routers and switches with your company login or a certificate, instead of a shared TACACS+ password.
+- [Home](https://blanketfish.github.io/port49/latest/): A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
 
 ## Start
 
 - [Is port49 right for you?](https://blanketfish.github.io/port49/latest/start/is-it-for-you/): What port49 needs, what it costs to run, what we haven't tested yet, and when it is the wrong choice.
-- [How a login works](https://blanketfish.github.io/port49/latest/start/how-a-login-works/): What port49 is, its parts, and what happens when someone logs in to a device.
-- [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/): Run the whole of port49 on one host with Docker Compose, using a throwaway certificate authority, and sign in to it.
+- [How a login works](https://blanketfish.github.io/port49/latest/start/how-a-login-works/): What port49's parts are, and what happens when someone logs in to a device, step by step.
+- [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/): Run all of port49 on one machine with Docker Compose and throwaway certificates, and sign in to it.
 - [A small pilot](https://blanketfish.github.io/port49/latest/start/pilot/): Log in to one real switch through port49, beside your current TACACS+ server, on one Linux host, and go back when you are done.
-- [Identities](https://blanketfish.github.io/port49/latest/start/background/identities/): How port49 knows who is logging in, for people and for workloads.
-- [Tokens and sessions](https://blanketfish.github.io/port49/latest/start/background/tokens-and-sessions/): What a token, a receipt and a context are, and how a device login uses each.
-- [Revocation](https://blanketfish.github.io/port49/latest/start/background/revocation/): How port49 ends access that was already granted, and how quickly it takes effect.
+- [Identities](https://blanketfish.github.io/port49/latest/start/background/identities/): How port49 knows who is logging in, for people and for scripts, and which device they are logging in to.
+- [Tokens and sessions](https://blanketfish.github.io/port49/latest/start/background/tokens-and-sessions/): What a token is, how long it works, and how long a login on a device lasts.
+- [Revocation](https://blanketfish.github.io/port49/latest/start/background/revocation/): What happens when you revoke someone, how fast it works, and the sessions it can't reach.
 
 ## Install
 
@@ -147,4 +147,4 @@
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
 - [Versions](https://blanketfish.github.io/port49/latest/reference/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
-- [Words we use](https://blanketfish.github.io/port49/latest/reference/words-we-use/): The terms the port49 docs use, each in one line: principal, token, broker, break-glass and the rest.
+- [Words we use](https://blanketfish.github.io/port49/latest/reference/words-we-use/): The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest.
