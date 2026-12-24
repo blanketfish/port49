@@ -13,9 +13,8 @@ func init() {
 		"port49_store_directory_reachable", "/readyz", "staleness_ceiling",
 	)
 	mustSay["install/tls.md"] = append(mustSay["install/tls.md"],
-		"tls_name_clash", "identity_mismatch", "tls mutual-authentication certificate-id",
-		"no_client_certificate", "ignoring(component)", "listen: none", "reference/decision-log.md#tls_outcome",
-		"We don't know whether these three check",
+		"identity_mismatch", "tls mutual-authentication certificate-id", "no_client_certificate", "listen: none",
+		"Put every name in port49d's certificate", "Devices that still use the shared key lose port49",
 	)
 	// The "Change the policy or the inventory" sections left the three upgrade guides for this page.
 	mustSay["operate/policy/put-in-place.md"] = append(mustSay["operate/policy/put-in-place.md"],
