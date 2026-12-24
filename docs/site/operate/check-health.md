@@ -10,7 +10,7 @@ and what port49 would do for one person.
 
 ## 1. Ask each program
 
-`serving` means that it is up. [Check port49d](../fix/index.md#check-port49d) explains every other answer.
+`serving` means that it is up. [Nobody can log in](../fix/nobody-can-log-in.md#what-the-check-tells-you) explains every other answer.
 
 === "systemd"
 
