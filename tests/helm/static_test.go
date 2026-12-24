@@ -153,7 +153,7 @@ func TestTheExternalSecretOneKeyPerVersion(t *testing.T) {
 	if str(at(es, "spec", "target", "deletionPolicy")) != "Retain" || str(at(es, "spec", "refreshInterval")) != "1h" {
 		t.Errorf("target %v, refreshInterval %v", at(es, "spec", "target"), at(es, "spec", "refreshInterval"))
 	}
-	m := regexp.MustCompile(`--set keys\.existingSecret=(\S+)`).FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
+	m := regexp.MustCompile(`(?m)^ *keys: \{existingSecret: (\S+)\}`).FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
 	if m == nil || m[1] != str(at(es, "spec", "target", "name")) {
 		t.Errorf("the README's keys.existingSecret example is %v, want the ExternalSecret's target %q", m, str(at(es, "spec", "target", "name")))
 	}

@@ -73,8 +73,8 @@
 - [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Let devices reach port49d over TLS with a certificate in place of a shared key, beside the port they use today.
 - [Several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
 - [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a touch on a hardware key or a fresh sign-in at your identity provider each time someone logs in to chosen devices.
-- [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put the sealing key in a systemd credential, a Compose secret, or a Vault or External Secrets file, and which of these port49 accepts.
-- [Back up with Velero](https://blanketfish.github.io/port49/latest/install/velero/): Back up and restore a Helm release of port49 with Velero.
+- [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put port49's keys in a systemd credential, a Compose secret, Vault or External Secrets, and which of these port49 accepts.
+- [Back up with Velero](https://blanketfish.github.io/port49/latest/install/velero/): Back up a Helm release of port49 with Velero, without losing the keys or leaking them.
 - [Scripts and services](https://blanketfish.github.io/port49/latest/install/scripts-and-services/): Give a backup job, a cron job or a pod its own login to devices, with a workload certificate or a Kubernetes token.
 
 ## Use

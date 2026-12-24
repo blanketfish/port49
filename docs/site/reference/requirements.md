@@ -20,7 +20,7 @@ keeps its own fixed address there and the inventory lists it.
 - In a container, a published port can change the address. See [Install with containers](../install/containers.md).
 - In Kubernetes, a `LoadBalancer` Service needs `externalTrafficPolicy: Local`, which is the chart's
   default. `Cluster` makes port49d see a pod-network or node address. The measurements are on
-  [Install with Helm](../install/helm.md).
+  [the agent page](../agents/set-up-port49.md#source-address-cases).
 
 ## etcd
 

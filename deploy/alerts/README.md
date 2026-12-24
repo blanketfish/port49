@@ -302,7 +302,7 @@ left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
 `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
 If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped
-answering ([Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/#a-server-that-stops-answering)).
+answering ([Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an
 empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a

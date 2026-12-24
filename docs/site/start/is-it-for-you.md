@@ -62,7 +62,8 @@ if your policy asks for a touch at login.
 - **Client certificates** from your CA.
 - **A directory password** and authenticator code, against LDAP or Active Directory.
 
-Disabling someone in Entra ID doesn't end their port49 access: it lasts up to 12 hours more.
+Disabling someone in Entra ID doesn't end their port49 access: they can get into devices for up to 12 hours more, and a device session
+that is open can last longer.
 [`port49 revoke`](../operate/people/revoke.md) ends it now.
 The broker needn't be reachable from the internet, except for
 [back-channel logout](../install/sign-in/oidc.md#back-channel-logout), which Entra doesn't offer.

@@ -164,7 +164,7 @@ For a lost enrollment store, restore the file or run `port49 directory import` f
 
 When the broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
-If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped answering ([Connect the directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/#a-server-that-stops-answering)).
+If tokens are suddenly slow to get while `port49_directory_server_up` is still 1, a directory server has stopped answering ([Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/#a-server-that-stops-answering)).
 
 **Don't:** run `init-enrollments` to fix a lost store on an install that had enrolled people: it makes an empty store, and everyone enrolls again. Restore the export instead. Don't use either of the two ways above as a routine fix.
 

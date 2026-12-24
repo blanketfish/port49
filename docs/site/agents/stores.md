@@ -53,6 +53,28 @@ The rotation steps, in every region and in order, are on
 What each kind of record waits for during a rotation is on
 [Keys, people and servers: every case](operate.md#rotation-waits).
 
+## Moving from one etcd to one per region {#moving-to-several-regions}
+
+[Several regions](../install/several-regions.md) has the steps. With `stores.session` left out, the session store is the directory store. A
+`stores.session` that you name must reach a different cluster, or the same one with the same keys in both blocks. Two blocks that reach one cluster and
+prefix under different names are refused at start. There is no migration of sessions from one store to two:
+
+- **Revocations stay in force** when the install's etcd becomes the directory store.
+- **Open sessions and tokens are not copied.** An open session's next command is refused (`context_missing`).
+- **The single-site role is too wide.** port49d refuses to start while its etcd user can write the directory store: `a store identity
+  reaches past its role`. Delete `port49_daemon` before you run the directory section of `store-roles`, because a grant that isn't printed stays in force.
+- **The new session store looks like a restored one.** port49d logs `the session store was restored from a snapshot`, the alert
+  `port49_store_restore_detected` fires, and the broker purges the unspent tokens. Mints answer 503 until a broker has taken over the store's records. While the
+  new store's revision is below the old one, a new token is refused `token_spent` for up to 5 minutes.
+
+These were measured with two embedded etcd clusters on one host, not with regions.
+
+At start each process scans every live context in the session store, 500 to a page, under `bulk_timeout` (30 seconds). That takes about contexts / 500
+times the round trip to the session etcd, so keep that etcd in the region. The endpoint list is static: a member replaced at a new address needs
+a config change and a restart. With one endpoint, a reboot of that member sends the region's devices to break-glass.
+
+A token lives in the session etcd of the region that minted it. Another region's port49d finds none and answers `FAIL` (`token_not_found`).
+
 ## Logouts from your identity provider {#back-channel-logouts}
 
 An identity provider's back-channel logout ends that session's mints and refreshes in every region, wherever

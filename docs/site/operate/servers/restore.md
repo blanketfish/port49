@@ -26,7 +26,7 @@ Until step 5 nobody can log in through port49. Devices use their local login, so
     sudo openssl x509 -in /etc/etcd/pki/etcd-1.pem -noout -ext subjectAltName
     ```
 
-If your backup is from Velero, use [its own steps](../../install/velero.md) instead.
+If your backup is from Velero, use [its own steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore) instead.
 
 ## 1. Stop port49
 
@@ -150,7 +150,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
 === "Helm"
 
-    We have no tested commands for this. If you have a [Velero](../../install/velero.md) backup, use that. Otherwise scale `statefulset/etcd` in `port49-etcd` to 0, run
+    We have no tested commands for this. If you have a Velero backup, use [its steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore). Otherwise scale `statefulset/etcd` in `port49-etcd` to 0, run
     the `etcdutl` command of the systemd tab against each member's data volume from a pod with etcd's image, and scale it back to 3.
 
 **Check:** every member `is healthy`, and every revision is above 1,000,000,000.

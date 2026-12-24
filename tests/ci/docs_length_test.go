@@ -33,15 +33,7 @@ var ownLimit = map[string]int{
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
 // limit, take it off the list. The list has to become empty.
-var stillOver = map[string]int{
-	"install/backups.md":         1726,
-	"install/containers.md":      2837,
-	"install/helm.md":            3215,
-	"install/index.md":           1605,
-	"install/secret-managers.md": 1186,
-	"install/systemd.md":         3225,
-	"install/velero.md":          2552,
-}
+var stillOver = map[string]int{}
 
 var (
 	mdAddress   = regexp.MustCompile(`\]\([^)]*\)`)

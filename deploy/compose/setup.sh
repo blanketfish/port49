@@ -259,7 +259,7 @@ key "$L/etcd/port49-broker-key.pem" /vol/broker-etc/etcd/port49-broker-key.pem
 crls "$L/broker" /vol/broker-etc/broker
 # The CA of an identity provider with a private certificate (humans[].ca_file: /etc/port49/broker/idp-ca.pem).
 [ ! -f "$L/broker/idp-ca.pem" ] || pub "$L/broker/idp-ca.pem" /vol/broker-etc/broker/idp-ca.pem
-# The directory's files (docs: "Connect the directory"), under /etc/port49/directory: ca.pem and krb5.conf are public;
+# The directory's files (docs: "Groups from your directory"), under /etc/port49/directory: ca.pem and krb5.conf are public;
 # anything else, a keytab or a bind password, is the broker's alone.
 directory() { # the directory with the files, the broker's directory in its volume
   for f in "$1"/*; do

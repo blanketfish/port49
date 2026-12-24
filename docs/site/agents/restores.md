@@ -116,3 +116,36 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
 - The systemd tab's etcd steps ran with the shipped `etcd-N.yaml` settings on three plain etcd 3.6.15 containers, including the switch of the
   client URLs to loopback and back. They did not run under systemd, or with port49d and a broker.
 - There is no tested `etcdutl` restore of the Helm chart's example etcd.
+
+## What each backup holds {#what-each-backup-holds}
+
+[Turn on backups](../install/backups.md) says how to make them. This is what each file is for.
+
+- **etcd:** the revocation marks, second factors, the links from principals to directory entries, and sessions. A snapshot holds
+  the plaintext index (principal, device, username, certificate, `sid`). Each etcd cluster needs its own snapshot: the directory's, and each region's
+  session etcd. Never copy a member's data volume instead.
+- **`broker.state_dir`:** `marks.json` puts back the revocations a restore lost, and `witness.json` is how a broker tells a restore. When the
+  broker issues certificates it also holds `issuing-ca.pem` and `issuing-ca.key`: whoever reads the backup can issue certificates your devices
+  trust. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
+- **port49d's spool directory:** accounting records, and `<accounting.spool_path>.restore.json`, port49d's record of the store's last state, so
+  a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. The copies of the policy
+  and the inventory (`.last_policy.yaml`, `.last_inventory.yaml`) and `.last_run.json` need no restore. port49d uses them only if the file on
+  disk is one it refused, or to check the first inventory after a move to the inventory service. Whoever can write there as port49d's user can
+  decide which policy port49d uses at its next start. port49d doesn't use copies that another user owns or can write.
+- **port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir)** (`/var/lib/port49-inventory`, the volume
+  `inventory-state`, or the claim `data-<release>-inventory-0`): optional. It has the last inventory and the record of changes that the next sync is
+  compared with. Without it, the service reads all devices again:
+  [If port49-inventory doesn't start](../fix/inventory-key.md#service-does-not-start). After a restore, start the service only when it can read
+  NetBox or Nautobot: [A sync is held or refused](../operate/devices/held-changes.md#held-changes) says why.
+- **port49-inventory's signing key:** port49d and the broker take only lists signed with it. Without a copy, a lost key means
+  [a new one](../fix/inventory-key.md#new-signing-key). Keep it in another place than the key of the service's certificate, because whoever has
+  both can give port49d other devices. The certificate's key needs no backup: you can issue a new certificate.
+- **An enrollments export:** the second factors, sealed. The store it reads is made once by
+  [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments). The export seals only its
+  envelope under the key current at export time: the records inside keep the key they were sealed with.
+- **The memory store** (a trial without etcd): back up the directory holding [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file).
+  It has the marks, `enrollments.json` (the sealed enrollment store), the CRLs the broker verified, and `issuing-ca.pem` and `issuing-ca.key`
+  (with `-next` or `-previous` copies during a CA rotation).
+
+On Helm, a backup job that did not finish leaves `etcd-snapshot.new` (or `.new.part`) or `enrollments.new` on the volume, and every later run stops at
+its first container until that file is removed. port49 has no alert for a failed or missing backup.
