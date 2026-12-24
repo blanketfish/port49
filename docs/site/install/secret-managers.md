@@ -66,6 +66,8 @@ A config or policy never holds a secret, only its place, as `secret_ref`:
 - `file:/etc/port49/keys/core-v1` is a file. Prefer this.
 - `env:PORT49_KEY_CORE_V1` is an environment variable. A new one needs a restart, and `docker inspect` shows it.
 
+If you pasted a secret there by mistake, change that secret.
+
 A policy can take keys only from [`key_secret_refs.file_dir`](../reference/config/port49d.md#key_secret_refs-file_dir), or from a variable that starts
 with [`env_prefix`](../reference/config/port49d.md#key_secret_refs-env_prefix). So keep the sealing key outside that folder.
 
@@ -90,6 +92,6 @@ Put the new file in place first, then add the policy line that names it. Never c
 
 **Next:** [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
-When you need it: how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
+When you need it: [every check on a secret file](../agents/servers.md#secret-file-checks), and how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
 [External Secrets and `subPath`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), and
 [Vault and the CSI driver](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).

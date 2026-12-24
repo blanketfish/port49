@@ -41,6 +41,7 @@
 - [Reason codes: every case](https://blanketfish.github.io/port49/latest/agents/reference/reason-codes/): Every reason code a decision can carry, what it means, and what to do about it.
 - [Requirements: every case](https://blanketfish.github.io/port49/latest/agents/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
+- [Servers: every case](https://blanketfish.github.io/port49/latest/agents/servers/): What port49d sees as a device's address, what the Helm chart needs and mounts, every check on a secret file, and which secret agents pass it.
 - [Sign-in and TLS: every case](https://blanketfish.github.io/port49/latest/agents/sign-in/): Every rule, limit, log line and measurement behind the pages on how people, scripts and devices prove who they are.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, what each does when it fails, and every rule for tokens, receipts, contexts and revocations.
 
