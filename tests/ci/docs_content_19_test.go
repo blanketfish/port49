@@ -26,7 +26,7 @@ func init() {
 		"per_login_mfa_weakened", "new or changed", "core_access", "Do not put the requirement on an `on_missing: exclude` scope",
 	)
 	mustSay["operate/people/revoke.md"] = append(mustSay["operate/people/revoke.md"],
-		"--cert-serial", "client-commands.md#port49-revoke",
+		"--cert-serial", "reference/commands/port49.md#exit-codes-revoke",
 	)
 	mustSay["install/sign-in/client-certificates.md"] = append(mustSay["install/sign-in/client-certificates.md"],
 		"certificate_status_unavailable", "issuer_file", "disabled: true", "admitted with its revocation status unchecked",

@@ -31,14 +31,14 @@ copy it last read. A forget made in another region has not arrived here yet.
 
 **Do this:**
 
-1. Restore the link to the directory store. [`port49d store-status`](../reference/commands.md#port49d-store-status) shows which store is down, and
+1. Restore the link to the directory store. [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) shows which store is down, and
    [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable) fires.
 2. Nothing else. When the link comes back, the forget reaches the region by itself
    ([stores](../operate/people/recreated-directory-entry.md)).
 
 **Don't:**
 
-- Run [`port49 directory forget`](../reference/commands.md#port49-directory-forget) in the region that cannot reach the directory. It is refused there. Run it
+- Run [`port49 directory forget`](../reference/commands/port49.md#port49-directory-forget) in the region that cannot reach the directory. It is refused there. Run it
   from a region that reaches the directory.
 - Size the outage by counting these lines.
 
@@ -72,7 +72,7 @@ does not retry, the line ends with the commands to run, in one of two forms.
 
 | Form | How you tell | Steps |
 |---|---|---|
-| 1 | The decision log has a `revoke` record with origin `backchannel_logout` for the principal just before the line. The logout wrote its record and a later step failed. | 1. [`port49 revoke --principal <principal>`](../reference/commands.md#port49-revoke) ends its contexts. 2. `port49 revoke --lift --principal <principal>`. 3. `port49 revoke --list` shows no mark for it. |
+| 1 | The decision log has a `revoke` record with origin `backchannel_logout` for the principal just before the line. The logout wrote its record and a later step failed. | 1. [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) ends its contexts. 2. `port49 revoke --lift --principal <principal>`. 3. `port49 revoke --list` shows no mark for it. |
 | 2 | No such record. Nothing was written, so nothing refuses the held ID token or issued certificate. | 1. `port49 revoke --principal <principal>`. 2. Lift it only after the time the line prints, when that token or certificate has expired. |
 
 For a token that names only a `sid`, the line first offers `port49 revoke --sid <sid> --sid-issuer <issuer>`.
@@ -91,7 +91,7 @@ names the floor revision.
 - Revocations and lifts made after the snapshot are lost.
 
 **Do this:** follow [backup and restore](../operate/servers/restore.md), from the revocations step. Users run
-[`port49 token`](../reference/commands.md#port49-token) again.
+[`port49 token`](../reference/commands/port49.md#port49-token) again.
 
 **Don't:**
 
@@ -103,7 +103,7 @@ Other signs of a restore. Each row is one case:
 | You see | It means | Do this |
 |---|---|---|
 | Alert [port49_store_restore_detected](../reference/alerts.md#port49_store_restore_detected), or the metric `port49_store_restore_detected_timestamp_seconds` above 0 | The same event, as a metric. | Follow the steps, as above. |
-| A login fails and `port49_redemption_restored_refused_total` rises | The token is from before the restore. | The user runs [`port49 token`](../reference/commands.md#port49-token). |
+| A login fails and `port49_redemption_restored_refused_total` rises | The token is from before the restore. | The user runs [`port49 token`](../reference/commands/port49.md#port49-token). |
 | A broker says `every unspent token is purged and must be minted again` | The broker purged the tokens. | Nothing. Every user mints again. |
 | A broker says `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Lift again, with `port49 revoke --lift`, any that were lifted on purpose before the snapshot. |
 | A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's `state_dir` survived, re-issue every revocation made since the snapshot (step 4 of the steps). |
@@ -167,7 +167,7 @@ Sign-in, mint and refresh fail for that principal.
 | The line says | Fix |
 |---|---|
 | An unknown key (`ErrUnknownKey`) | A key was retired while it still encrypted the pin. Put the retired key back as `previous` and restart. This deletes nothing, and the next pass re-encrypts the pin. |
-| The record does not match its seal | It was changed outside port49, and no key helps. Run [`port49 directory forget <principal>`](../reference/commands.md#port49-directory-forget). |
+| The record does not match its seal | It was changed outside port49, and no key helps. Run [`port49 directory forget <principal>`](../reference/commands/port49.md#port49-directory-forget). |
 | The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../how-it-works/stores.md)). |
 
 Any admin with `forget_principals` whose own pin opens can run `forget`. There is no offline forget on
@@ -255,7 +255,7 @@ broker restart or any policy reload finds no membership and ends every directory
 
 **It means:** the last write of [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) failed, on a hung or full disk or mount. The
 revocation itself is in the store and in force, but the file is behind, so a restart would forget a mark the
-file does not hold. [`port49 revoke`](../reference/commands.md#port49-revoke) exits 3 for this.
+file does not hold. [`port49 revoke`](../reference/commands/port49.md#port49-revoke) exits 3 for this.
 
 **Do this:**
 

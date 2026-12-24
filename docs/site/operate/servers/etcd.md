@@ -23,8 +23,8 @@ on. A full etcd refuses every write, and then no login by token works.
 
 ## What port49d and the broker say at start
 
-[`port49d`](../../reference/commands.md#port49d-running) and
-[`port49-broker`](../../reference/commands.md#port49-broker-running) check each member at every start. They say
+[`port49d`](../../reference/commands/port49d.md#port49d-running) and
+[`port49-broker`](../../reference/commands/port49-broker.md#port49-broker-running) check each member at every start. They say
 so on stderr when a member has a 2 GiB size limit, etcd's default, or when a member's database uses more than
 80% of its limit. They name the members, and the start goes on. A member that gave no answer is left out. A
 2 GiB limit set on purpose gets the line too.

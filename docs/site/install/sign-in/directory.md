@@ -126,7 +126,7 @@ port49 ties a principal to the directory entry it first saw, by the entry's immu
 rename is followed. Two entries claiming one principal are refused `identity_ambiguous`. A username that two entries claim is
 refused `username_collision`.
 
-When a person's entry is rebuilt with a new id, run [`port49 directory forget <principal>`](../../reference/commands.md#port49-directory-forget) on your workstation, through your
+When a person's entry is rebuilt with a new id, run [`port49 directory forget <principal>`](../../reference/commands/port49.md#port49-directory-forget) on your workstation, through your
 agent. It releases the tie, and needs the `forget_principals` right and a touch.
 
 [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups) is `in_chain` (Active Directory's chain matching), `recursive` or `direct`. `prewarm` looks up group

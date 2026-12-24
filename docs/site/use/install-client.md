@@ -65,15 +65,15 @@ port49 --version
 The second command should print `port49` and the release version.
 
 !!! warning "Keep the mode exactly as shown"
-    A setgid or capability-bearing binary makes every [`port49 ssh`](../reference/commands.md#port49-ssh) login fail: `ssh` sends the device an
+    A setgid or capability-bearing binary makes every [`port49 ssh`](../reference/commands/port49.md#port49-ssh) login fail: `ssh` sends the device an
     empty password. The reason is that `port49 ssh` tells `ssh` to run `port49` itself as `SSH_ASKPASS`, by
     the path `/proc/<pid>/exe`, and that path can't be run for such a binary.
 
 ## 3. Set up PKCS#11 for a YubiKey
 
 Skip this step if your key is a file or in a TPM. A YubiKey needs its PKCS#11 module, `libykcs11`.
-[`port49 hwkey setup`](../reference/commands.md#port49-hwkey-setup) and
-[`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) find it in this order:
+[`port49 hwkey setup`](../reference/commands/port49.md#port49-hwkey-setup) and
+[`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) find it in this order:
 
 1. The `--module` flag.
 2. The `module-path` of a key already in your config.

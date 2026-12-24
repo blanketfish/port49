@@ -86,13 +86,18 @@ func pageURL(siteURL, path string) string {
 	return siteURL + path + "/"
 }
 
-// pageMeta reads the title and description of docs/<path>.
-func pageMeta(docs, path string) (title, description string, err error) {
-	b, err := os.ReadFile(filepath.Join(docs, filepath.FromSlash(path)))
-	if err != nil {
-		return "", "", err
+// pageMeta reads the title and description of docs/<path>. A page this run generates is read from generated, so a
+// page that is not written yet has them too.
+func pageMeta(docs, path string, generated map[string]string) (title, description string, err error) {
+	text, ok := generated[siteRoot+"/"+path]
+	if !ok {
+		b, err := os.ReadFile(filepath.Join(docs, filepath.FromSlash(path)))
+		if err != nil {
+			return "", "", err
+		}
+		text = string(b)
 	}
-	rest, ok := strings.CutPrefix(string(b), "---\n")
+	rest, ok := strings.CutPrefix(text, "---\n")
 	if !ok {
 		return "", "", fmt.Errorf("%s has no front matter", path)
 	}
@@ -115,8 +120,8 @@ var startHere = []string{"automate/ai-agents-setup.md", "automate/ai-agents.md"}
 
 // LLMsTxt is docs/site/llms.txt in the llmstxt.org shape: the site's name, a summary from index.md's
 // description, a "Read this first" section for an agent, then one section per nav section, in nav order.
-// docs is the docs directory (docs/site). A start-here page is listed again in its own nav section.
-func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
+// docs is the docs directory (docs/site); generated holds the pages this run writes, by repository path. A start-here page is listed again in its own nav section.
+func LLMsTxt(mkdocsYAML []byte, docs string, generated map[string]string) (string, error) {
 	siteURL, sections, err := parseNav(mkdocsYAML)
 	if err != nil {
 		return "", err
@@ -124,7 +129,7 @@ func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 	// site_url is the bare root: mike publishes each version under it. The links name latest, so
 	// they stay valid across releases and never point at a copy a release will replace.
 	siteURL = strings.TrimSuffix(siteURL, "/") + "/latest/"
-	_, summary, err := pageMeta(docs, "index.md")
+	_, summary, err := pageMeta(docs, "index.md", generated)
 	if err != nil {
 		return "", err
 	}
@@ -134,7 +139,7 @@ func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# port49\n\n> %s\n", summary)
 	line := func(label, path string) error {
-		title, desc, err := pageMeta(docs, path)
+		title, desc, err := pageMeta(docs, path, generated)
 		if err != nil {
 			return err
 		}

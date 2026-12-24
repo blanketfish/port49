@@ -24,7 +24,8 @@ import (
 // command, or a flag its usage does not name fails the build of the page.
 
 const (
-	commandsPage = "docs/site/reference/commands.md"
+	// clientOutput is the hand-written end of the client's page: the exit codes and the JSON a script reads.
+	clientOutput = "docs/site/_snippets/client-output.md"
 	// LinksPath is the file the mkdocs hook (docs/hooks/links.py) reads: where each full config key and
 	// each command is documented. It is written here so the hook never scrapes HTML.
 	LinksPath = "docs/hooks/links.json"
@@ -39,12 +40,18 @@ type Command struct {
 	Flags                                              []CommandFlag
 }
 
-// Anchor is the id of the command's entry on the command reference.
+// Anchor is the id of the command's entry on its program's page.
 func (c Command) Anchor() string { return strings.ReplaceAll(c.Name, " ", "-") }
+
+// commandsPage is the page of one program's commands. Each program has its own, so that "port49 inventory sync" and
+// "port49-inventory sync" can both have the id port49-inventory-sync.
+func commandsPage(binary string) string { return "docs/site/reference/commands/" + binary + ".md" }
 
 // binary says where one binary's commands and flags are read from.
 type binary struct {
 	Name, Intro string
+	// Title is the page's title and its menu entry.
+	Title string
 	// Docs is the file that holds the binary's tables (commandPurposes and the rest).
 	Docs string
 	// FlagDirs are the packages whose flag sets belong to the binary's commands.
@@ -57,11 +64,11 @@ type binary struct {
 
 func binaries() []binary {
 	return []binary{
-		{Name: "port49", Docs: "cmd/port49/commands.go", FlagDirs: []string{"cmd/port49", "internal/synccmd"}, Names: portCommandNames,
+		{Name: "port49", Title: "Client commands", Docs: "cmd/port49/commands.go", FlagDirs: []string{"cmd/port49", "internal/synccmd"}, Names: portCommandNames,
 			Intro: "The operator's client. `port49 login` starts the agent that holds your session; the commands that mint, " +
 				"revoke or ask about you go through it. The policy and inventory commands read files and need no broker. " +
 				"A server's own commands are port49d's and port49-broker's."},
-		{Name: "port49d", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
+		{Name: "port49d", Title: "port49d commands", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
 				names, err := tableCommandNames(root, "internal/port49d/main.go", "daemonSubcommands", "port49d")
 				// key is a word before three commands, each with its own flags.
@@ -71,12 +78,12 @@ func binaries() []binary {
 				return names, err
 			},
 			Intro: "The TACACS+ server. With no command it runs the server. Its commands do one job on the server's host and exit."},
-		{Name: "port49-broker", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
+		{Name: "port49-broker", Title: "port49-broker commands", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
 				return tableCommandNames(root, "internal/port49d/brokerd.go", "brokerSubcommands", "port49-broker")
 			},
 			Intro: "The broker, as a program of its own that keeps its records in etcd. With no command it runs the broker."},
-		{Name: "port49-inventory", Docs: "cmd/port49-inventory/commands.go", FlagDirs: []string{"cmd/port49-inventory", "internal/healthcheck", "internal/synccmd"},
+		{Name: "port49-inventory", Title: "port49-inventory commands", Docs: "cmd/port49-inventory/commands.go", FlagDirs: []string{"cmd/port49-inventory", "internal/healthcheck", "internal/synccmd"},
 			PackageFlags: true,
 			Names: func(string) ([]string, error) {
 				return []string{"port49-inventory", "port49-inventory check-config", "port49-inventory healthcheck", "port49-inventory sync"}, nil
@@ -110,12 +117,12 @@ var programDefaults = map[string]map[string]string{
 	"port49-inventory": {"config": "/etc/port49-inventory/port49-inventory.yaml"},
 }
 
-// clientCommandsAnchors is where docs/site/reference/client-commands.md says more about a command: the
+// clientOutputAnchors is where the end of the client's page (clientOutput) says more about a command: the
 // exit codes and the output a script reads.
-var clientCommandsAnchors = map[string]string{
-	"port49 token": "port49-token-json", "port49 login": "exit-codes", "port49 ssh": "exit-codes",
-	"port49 hwkey setup": "port49-hwkey", "port49 hwkey status": "port49-hwkey",
-	"port49 revoke": "port49-revoke",
+var clientOutputAnchors = map[string]string{
+	"port49 token": "port49-token-json", "port49 login": "exit-codes", "port49 ssh": "exit-codes-ssh",
+	"port49 hwkey setup": "exit-codes-hwkey", "port49 hwkey status": "exit-codes-hwkey",
+	"port49 revoke": "exit-codes-revoke",
 }
 
 // Commands lists every command of every binary, in the order the page shows them.
@@ -779,58 +786,61 @@ func flagSetMatches(pattern, name, bare string) bool {
 
 // --- the page ---
 
-// CommandsPage is the command reference.
-func CommandsPage(cs []Command) string {
+// CommandsPage is the command reference of one program.
+func CommandsPage(bn binary, cs []Command) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: Command reference\n"+
-		"description: Every command of port49, port49d, port49-broker and port49-inventory, with its flags and exit codes.\n---\n\n"+
-		"%s\n\n# Command reference\n\n"+
-		"Every command of the four programs, written from their code. A command or flag that is not here does not exist.\n\n"+
-		"A script should read a command's exit code, not its text. The exit codes and JSON output of the client\n"+
-		"commands are in [Client exit codes and JSON](client-commands.md).\n\n"+
-		"The two scripts that come with the Helm chart are in the [Helm chart reference](helm-chart.md#scripts).\n", Header)
-	for _, bn := range binaries() {
-		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n| Command | What it does |\n|---|---|\n", bn.Name, bn.Intro)
-		for _, c := range cs {
-			if c.Binary == bn.Name {
-				fmt.Fprintf(&b, "| [`%s`](#%s) | %s |\n", c.Name, c.Anchor(), cell(c.Purpose))
-			}
+	fmt.Fprintf(&b, "---\ntitle: %s\ndescription: %s\n---\n\n%s\n\n# %s\n\n%s\n\n"+
+		"This page is written from the program's code. A command or flag that is not here does not exist.\n",
+		bn.Title, jsonString("Every command of "+bn.Name+", with its flags and exit codes."), Header, bn.Title, bn.Intro)
+	if bn.Name == "port49" {
+		b.WriteString("\nA script should read a command's exit code, not its text: the words are for a person and may change. " +
+			"See [Exit codes and JSON](#exit-codes-and-json).\n")
+	}
+	if bn.Name == "port49-broker" {
+		b.WriteString("\nThe two scripts that come with the Helm chart are in the [Helm chart reference](../helm-chart.md#scripts).\n")
+	}
+	b.WriteString("\n| Command | What it does |\n|---|---|\n")
+	for _, c := range cs {
+		if c.Binary == bn.Name {
+			fmt.Fprintf(&b, "| [`%s`](#%s) | %s |\n", c.Name, cmdhelp.Anchor(c.Name), cell(c.Purpose))
 		}
-		for _, c := range cs {
-			if c.Binary != bn.Name {
-				continue
-			}
-			if c.Name == bn.Name {
-				// the program's own entry sits under the program's heading
-				fmt.Fprintf(&b, "\n### Running %s {#%s-running}\n\n", c.Name, c.Anchor())
-			} else {
-				fmt.Fprintf(&b, "\n### %s {#%s}\n\n", c.Name, c.Anchor())
-			}
-			fmt.Fprintf(&b, "%s\n\n%s\n\n```text title=\"Usage\"\n%s\n```\n", c.Purpose, runItOn(c.Name), c.Usage)
-			if c.Notes != "" {
-				fmt.Fprintf(&b, "\n%s\n", c.Notes)
-			}
-			if len(c.Flags) > 0 {
-				b.WriteString("\n| Flag | Takes | Meaning |\n|---|---|---|\n")
-				for _, f := range c.Flags {
-					takes := "nothing"
-					if f.Type != "" {
-						takes = "`" + cmdhelp.Value(c.Usage, f.Name) + "`"
-					}
-					fmt.Fprintf(&b, "| `%s` | %s | %s |\n", cmdhelp.Dashed(f.Name), cell(takes),
-						cell(cmdhelp.Meaning(f.Usage, f.Default)))
+	}
+	for _, c := range cs {
+		if c.Binary != bn.Name {
+			continue
+		}
+		title := c.Name
+		if c.Name == bn.Name {
+			title = "Running " + c.Name // the program's own entry
+		}
+		fmt.Fprintf(&b, "\n## %s {#%s}\n\n", title, cmdhelp.Anchor(c.Name))
+		fmt.Fprintf(&b, "%s\n\n%s\n\n```text title=\"Usage\"\n%s\n```\n", c.Purpose, runItOn(c.Name), c.Usage)
+		if c.Notes != "" {
+			fmt.Fprintf(&b, "\n%s\n", c.Notes)
+		}
+		if len(c.Flags) > 0 {
+			b.WriteString("\n| Flag | Takes | Meaning |\n|---|---|---|\n")
+			for _, f := range c.Flags {
+				takes := "nothing"
+				if f.Type != "" {
+					takes = "`" + cmdhelp.Value(c.Usage, f.Name) + "`"
 				}
-			}
-			if c.Example != "" {
-				fmt.Fprintf(&b, "\nExample:\n\n```sh title=\"%s\"\n%s\n```\n", PlacesOf(c.Name)[0].Place.Title, c.Example)
-			}
-			if c.Exit != "" {
-				fmt.Fprintf(&b, "\nExit codes:\n\n%s", exitList(c.Exit))
-			}
-			if a := clientCommandsAnchors[c.Name]; a != "" {
-				fmt.Fprintf(&b, "\nMore on its exit codes and output: [Client exit codes and JSON](client-commands.md#%s).\n", a)
+				fmt.Fprintf(&b, "| `%s` | %s | %s |\n", cmdhelp.Dashed(f.Name), cell(takes),
+					cell(cmdhelp.Meaning(f.Usage, f.Default)))
 			}
 		}
+		if c.Example != "" {
+			fmt.Fprintf(&b, "\nExample:\n\n```sh title=\"%s\"\n%s\n```\n", PlacesOf(c.Name)[0].Place.Title, c.Example)
+		}
+		if c.Exit != "" {
+			fmt.Fprintf(&b, "\nExit codes:\n\n%s", exitList(c.Exit))
+		}
+		if a := clientOutputAnchors[c.Name]; a != "" {
+			fmt.Fprintf(&b, "\nMore on its exit codes and output: [Exit codes and JSON](#%s).\n", a)
+		}
+	}
+	if bn.Name == "port49" {
+		fmt.Fprintf(&b, "\n## Exit codes and JSON\n\n--8<-- \"%s\"\n", clientOutput)
 	}
 	return b.String()
 }
@@ -864,7 +874,7 @@ func CommandNames(cs []Command) []string {
 
 // LinksJSON is what the mkdocs hook reads (docs/hooks/links.py): for each full config key that is unique
 // to one reference page, and has a dot or an underscore so that it is not an everyday word, the page and
-// anchor that document it; and for each command, its entry on the command reference. Paths are relative
+// anchor that document it; and for each command, its entry on its program's page. Paths are relative
 // to the docs directory.
 func LinksJSON(cs []Command) (string, error) {
 	rel := func(p string) string { return strings.TrimPrefix(p, "docs/site/") }
@@ -896,7 +906,7 @@ func LinksJSON(cs []Command) (string, error) {
 	cmds := map[string]string{}
 	for _, c := range cs {
 		if strings.Contains(c.Name, " ") {
-			cmds[c.Name] = rel(commandsPage) + "#" + c.Anchor()
+			cmds[c.Name] = rel(commandsPage(c.Binary)) + "#" + c.Anchor()
 		}
 	}
 	b, err := json.MarshalIndent(map[string]map[string]string{"keys": keys, "commands": cmds}, "", "  ")

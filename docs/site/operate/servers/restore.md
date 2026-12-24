@@ -278,7 +278,7 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     - those made while every broker was down, since no broker saw them;
     - if no broker's [`broker.state_dir`](../../reference/config/port49d.md#broker-state_dir) survived the restore, every revocation made since the snapshot.
 
-    Run [`port49-broker revoke --offline --principal <principal>`](../../reference/commands.md#port49-broker-revoke) on a broker host as the broker's user
+    Run [`port49-broker revoke --offline --principal <principal>`](../../reference/commands/port49-broker.md#port49-broker-revoke) on a broker host as the broker's user
     (`sudo -u port49-broker`; as root it refuses and names the line). With containers, run
     `docker compose run --rm --no-deps port49-broker revoke --offline --principal <principal>`. On Helm, run the
     script `deploy/helm/port49/scripts/revoke-offline.sh` from a checkout of the release you run. Pause a GitOps
@@ -308,10 +308,10 @@ Helm volumes with Velero, see [Restoring with Velero](#restoring-with-velero).
     **Check:** a broker's [log](../../fix/index.md#read-the-log) says `every unspent token is purged`. If none did, delete the restored tokens
     again as root (step 3). Then start any port49d you stopped.
 
-6.  **Lift again,** with [`port49 revoke --lift`](../../reference/commands.md#port49-revoke), any revocation that was lifted since the snapshot and that
+6.  **Lift again,** with [`port49 revoke --lift`](../../reference/commands/port49.md#port49-revoke), any revocation that was lifted since the snapshot and that
     the put-back line named.
 
-7.  **Run [`port49 directory forget`](../../reference/commands.md#port49-directory-forget) again** for every principal you forgot since the snapshot: a restore
+7.  **Run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again** for every principal you forgot since the snapshot: a restore
     brings the old link to its directory entry back
     ([Someone's directory entry was re-created](../people/recreated-directory-entry.md)).
 
@@ -329,7 +329,7 @@ The lines and metrics a restore leaves, and what to do about each, are in
 
 ## Restore the enrollment store {#restore-the-enrollment-store}
 
-Only for directory password sign-in. Use this when people's second factors are lost and you have an export from [`port49-broker export-enrollments`](../../reference/commands.md#port49-broker-export-enrollments).
+Only for directory password sign-in. Use this when people's second factors are lost and you have an export from [`port49-broker export-enrollments`](../../reference/commands/port49-broker.md#port49-broker-export-enrollments).
 
 1. Import it, as an admin with a key press, on your workstation:
 
@@ -337,7 +337,7 @@ Only for directory password sign-in. Use this when people's second factors are l
     port49 directory import < enrollments-<date>.json
     ```
 
-    [`port49 directory import`](../../reference/commands.md#port49-directory-import) refuses when the store holds a second factor enrolled or reset after the export was taken, because it would undo it.
+    [`port49 directory import`](../../reference/commands/port49.md#port49-directory-import) refuses when the store holds a second factor enrolled or reset after the export was taken, because it would undo it.
 2. To import anyway, add `--replace`. Those changes are lost, and an authenticator that was reset since the export works again.
 
 An export sealed under a key the broker does not hold is refused, and the message tells you to set that key as `encryption.previous`.

@@ -52,7 +52,7 @@ Two settings make the allowance, and changing either needs a restart
 - [`key_secret_refs.file_dir`](../reference/config/port49d.md#key_secret_refs-file_dir) (default `/run/port49/keys`; absolute, clean, never `/`)
 
 `port49-broker` refuses a `key_secret_refs` setting. To check a policy against your allowance in CI, run
-[`port49 policy test --config port49d.yaml`](../reference/commands.md#port49-policy-test).
+[`port49 policy test --config port49d.yaml`](../reference/commands/port49.md#port49-policy-test).
 
 The encryption key is never under `file_dir`, because a policy could then name it as a device key. It is
 `/etc/port49/secrets/encryption.key`, and on systemd the broker's copy is

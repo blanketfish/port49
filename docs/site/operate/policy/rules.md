@@ -17,7 +17,7 @@ deny that matches the command, at every word. Otherwise the command is denied. T
 - A permit of `copy **` against a deny of `* * /^(tftp|ftp):/`: the permit names the command and the deny names the
   destination. Each wins a different word, neither dominates, and the deny stands.
 
-Prefer literals, `*` and classes to regexes. A regex is the one term whose reach [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) can't enumerate.
+Prefer literals, `*` and classes to regexes. A regex is the one term whose reach [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) can't enumerate.
 
 A regex in a deny may not turn case-insensitivity off. port49 matches ignoring case, so a case-sensitive deny could be
 walked past by changing the case of what is typed. A regex in a permit may.
@@ -41,7 +41,7 @@ token by token, not as semver.
 
 A misspelled value selects nothing. In a scope that gives access you notice, because nobody gets in. In a scope that
 delivers a deny or asks for a second factor, nobody notices: the command is allowed, or people log in without the second
-factor. So [`port49 policy test`](../../reference/commands.md#port49-policy-test) compares each scope with the inventory:
+factor. So [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) compares each scope with the inventory:
 
 ```text title="You should see"
 report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no device in this inventory has it. The scope delivers a deny, which doesn't apply there. Check the spelling. Values that devices have: amsterdam, dublin.
@@ -53,7 +53,7 @@ report: scope_value_absent: scope "no_reload" matches site "amsterdm", and no de
    sync [left out](../../fix/devices-left-out.md#left-out-devices) or held back a device that has the value. The line goes away when the
    inventory has the device.
 
-The report does not fail the run. [`port49d check-config`](../../reference/commands.md#port49d-check-config) and [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config) print the same line as a
+The report does not fail the run. [`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config) and [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) print the same line as a
 warning, for scopes that deliver a deny or ask for a second factor. A start and a reload do not print it.
 
 Each value in a list is compared, and so is an `re:` pattern. A comparison such as `lt` is not. A device name that is not
@@ -129,7 +129,7 @@ the scope or an attached role adds to one. The [alert](../../reference/alerts.md
 It defaults to true for a scope that delivers a deny, so the log says when a device left the mitigation. A scope with
 [`per_login_mfa`](../../reference/config/policy.md#roles-per_login_mfa-accept) and a match key other than `name` must say `security_log: true` outright.
 
-`security_log: false` on a deny-bearing scope is allowed, because the file chose it, and [`port49 policy test`](../../reference/commands.md#port49-policy-test) reports it:
+`security_log: false` on a deny-bearing scope is allowed, because the file chose it, and [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) reports it:
 
 ```text title="You should see"
 report: deny_scope_unlogged: scope "eos_unpatched" delivers a deny and says security_log: false: an edit of

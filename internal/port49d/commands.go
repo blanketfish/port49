@@ -1,7 +1,7 @@
 package port49d
 
 // The tables below are the words of each port49d and port49-broker command's --help (help.go prints
-// them) and of its entry in docs/site/reference/commands.md (internal/docgen reads them). A flag's
+// them) and of its entry in docs/site/reference/commands/ (internal/docgen reads them). A flag's
 // meaning is where the flag is registered. A key is the command as an operator types it. `make docs`
 // fails when a subcommand is in daemonSubcommands or brokerSubcommands and not here, or the reverse.
 

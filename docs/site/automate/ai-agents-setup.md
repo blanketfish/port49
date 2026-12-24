@@ -65,15 +65,15 @@ Run each check after its step. Report any failure.
 
 - **Step 2.** On the server, `curl <host>:9049/readyz` prints `serving`
   ([Health checks](../reference/health-checks.md)).
-- **Agent identity.** [`port49 workload identity`](../reference/commands.md#port49-workload-identity)
+- **Agent identity.** [`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity)
   `--broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json` prints the agent's
   [principal](../start/words-we-use.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
-- **Step 5.** [`port49 policy test`](../reference/commands.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
+- **Step 5.** [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
   (with systemd also `--config <a copy of port49d.yaml>`)
   exits 0, prints `PASS` for the agent on a permitted device, prints `deny no_grants_matched` on a device that
   stays human, and prints no `report:` line the human has not read.
-- **After the merge.** [`port49 policy diff`](../reference/commands.md#port49-policy-diff)
+- **After the merge.** [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff)
   `--old <FILE> --new <FILE> --inventory <FILE>` over the policy in force and the merged one shows nothing
   more than was reviewed.
 - **Smoke login.** The play's `debug` of `out.stdout_lines`, or the script's print of `send_command`'s output,

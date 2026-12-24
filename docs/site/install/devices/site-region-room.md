@@ -76,12 +76,12 @@ holds, and devices can get another shared key, so their logins fail. Do this ins
 2. Run [`port49-inventory sync`](../../operate/devices/inventory-service.md#who-may-sync), and wait until every port49d uses the inventory it
    names ([`port49_inventory_bundle_sequence`](../../reference/metrics.md)). If the policy changes before that, its scopes
    match no device. Then save the inventory with
-   [`port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`](../../reference/commands.md#port49-inventory-export).
+   [`port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`](../../reference/commands/port49.md#port49-inventory-export).
 3. In a copy of the policy, change the scopes to match `main_site`. If the rooms of a scope are in two sites, name both:
    `main_site: [dc1, dc2]`. **Leave `key_groups:` as they are.** They go on matching `site`, and the devices keep their keys.
 4. Check the copy with both commands before you use it:
 
-    Command reference: [`port49 policy diff`](../../reference/commands.md#port49-policy-diff), [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff).
+    Command reference: [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff), [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
 
     ```sh title="In your policy repository"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml

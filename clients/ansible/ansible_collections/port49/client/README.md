@@ -18,11 +18,11 @@ Galaxy: install the version `port49 --version` prints (`pip install port49==<ver
 Where ansible-core lives in a pipx venv, `pipx inject ansible-core ./clients/python`.
 
 `port49` must be on the controller's `PATH` (or pass `port49=/opt/port49/bin/port49`), and
-[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login) must have started an agent. Needs ansible-core 2.16 or later.
+[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login) must have started an agent. Needs ansible-core 2.16 or later.
 
 ## Use: mint once per host per play
 
-Run the play on the controller, after [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login). The first task asks port49 for one token for each
+Run the play on the controller, after [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login). The first task asks port49 for one token for each
 host. The other tasks use it as the device's password. To check, the play logs in to each device with no
 password prompt.
 
@@ -84,7 +84,7 @@ Follow these rules, or the play fails or leaks the token:
     - So add a second `set_fact` before a gap that long. A play longer than `receipt_max_age` re-mints
       for the same reason.
 - **A device that asks for `hardware_key_touch`** wants a touch per mint, and forks mint at once. So a
-  person runs [`port49 ssh <one such device>`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh) once before the play, and the agent's [`reuse_for`](https://blanketfish.github.io/port49/latest/reference/config/policy/#roles-per_login_mfa-reuse_for) covers the
+  person runs [`port49 ssh <one such device>`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-ssh) once before the play, and the agent's [`reuse_for`](https://blanketfish.github.io/port49/latest/reference/config/policy/#roles-per_login_mfa-reuse_for) covers the
   forks. That command logs in to the device. Exit at once.
 - **`field`** is `login` (the default), `enable` (needs `enable=true`), `username`, `address`, `platform`
   or `all`, a dict of those plus `expires_at`.
@@ -102,7 +102,7 @@ Follow these rules, or the play fails or leaks the token:
 
 ### A machine: workload mode
 
-Give all of `broker`, [`broker_ca`](https://blanketfish.github.io/port49/latest/reference/config/client/#broker_ca), `cert` and `key` and the lookup drives [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-workload-token)
+Give all of `broker`, [`broker_ca`](https://blanketfish.github.io/port49/latest/reference/config/client/#broker_ca), `cert` and `key` and the lookup drives [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token)
 instead of your agent. It reads the certificate and key at every run.
 
 ```yaml title="play.yml"
@@ -119,11 +119,11 @@ to decide.
 ## Errors
 
 A failed lookup raises an Ansible error that names the device and port49's code, for example
-`port49: leaf2: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`: the sentence [`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-token) prints, then the code. A code the library has no sentence for is shown as `port49: leaf2: deny <reason>: <detail>`. It never carries a token or the CLI's output.
+`port49: leaf2: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`: the sentence [`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-token) prints, then the code. A code the library has no sentence for is shown as `port49: leaf2: deny <reason>: <detail>`. It never carries a token or the CLI's output.
 The library's README lists the codes and what to do for each.
 
 - **A refusal fails that host only.** A deny, a second factor the lookup cannot give (a person runs
-  [`port49 ssh DEVICE`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh) at a terminal first) or a device the broker cannot decide fails **that host
+  [`port49 ssh DEVICE`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-ssh) at a terminal first) or a device the broker cannot decide fails **that host
   only**. The play goes on for the others.
 - **The message always ends in port49's code.** The code is in brackets when the detail does not
   already hold it: `port49: leaf2: the device has no platform [device_unconfigured]`.

@@ -82,7 +82,7 @@ On a switch that doesn't use port49 yet:
 
 3. Type `enable`, then `configure`, and paste the whole file, in its order and without a pause. When it has finished, look for refused lines.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)). Then wait 1 minute over TCP, or 2 minutes over TLS, in case the switch still answers by itself.
-5. Log in over SSH as a port49 user, and save from there ([`port49 ssh`](../../reference/commands.md#port49-ssh)). Do this before you close the pasting session. Once port49 serves the switch, it refuses break-glass's commands, also in that session.
+5. Log in over SSH as a port49 user, and save from there ([`port49 ssh`](../../reference/commands/port49.md#port49-ssh)). Do this before you close the pasting session. Once port49 serves the switch, it refuses break-glass's commands, also in that session.
 
     ```sh title="On your workstation"
     port49 login
@@ -102,7 +102,7 @@ These steps were tested over plain TCP only. On a switch that uses port49 alread
 
 ## Check that it works
 
-1. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)), and ask the switch for your privilege level.
+1. Log in as a port49 user ([`port49 login`](../../reference/commands/port49.md#port49-login), then [`port49 ssh`](../../reference/commands/port49.md#port49-ssh)), and ask the switch for your privilege level.
 
     ```sh title="On your workstation"
     port49 login

@@ -6,8 +6,8 @@ description: Check what a policy change grants or removes with policy test, poli
 # Review a policy change
 
 This page shows how to check what a policy change grants or removes before it ships. At the end you can run the checks by
-hand and in CI. Four commands read the policy: [`port49 policy test`](../../reference/commands.md#port49-policy-test), [`port49 policy diff`](../../reference/commands.md#port49-policy-diff), [`port49 policy replay`](../../reference/commands.md#port49-policy-replay) and
-[`port49 explain`](../../reference/commands.md#port49-explain).
+hand and in CI. Four commands read the policy: [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test), [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff), [`port49 policy replay`](../../reference/commands/port49.md#port49-policy-replay) and
+[`port49 explain`](../../reference/commands/port49.md#port49-explain).
 
 They take `--policy FILE --inventory FILE` (`policy diff` takes `--old` and `--new` with one `--inventory`). They never read
 a secret, and with the files given they never ask a broker. Everything they print is redacted as the daemon's records are.
@@ -15,7 +15,7 @@ Run them on a workstation or in CI.
 
 ## port49 policy test
 
-Command reference: [`port49 policy test`](../../reference/commands.md#port49-policy-test).
+Command reference: [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml [--config port49d.yaml]
@@ -50,7 +50,7 @@ review questions and not failures. Here two of them say that no device is in `dc
 
 ## port49 policy diff
 
-Command reference: [`port49 policy diff`](../../reference/commands.md#port49-policy-diff).
+Command reference: [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff).
 
 ```sh title="In your policy repository"
 port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml
@@ -151,7 +151,7 @@ access: netops gains every grant on leaf1, leaf2
 widens: netops on leaf1: "ping length" was no_rule_matched, now permitted by "ping *" (extra)
 ```
 
-Read every such line, and run [`port49 access review --policy FILE --inventory FILE --subject NAME`](../../reference/commands.md#port49-access-review) to see one subject's
+Read every such line, and run [`port49 access review --policy FILE --inventory FILE --subject NAME`](../../reference/commands/port49.md#port49-access-review) to see one subject's
 grants, devices reached and expiries.
 
 The gate still catches these, with exit 1:
@@ -165,7 +165,7 @@ The gate still catches these, with exit 1:
 
 ## Run the checks in CI
 
-Run [`port49 policy test`](../../reference/commands.md#port49-policy-test) on every change and [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) on every pull request, with `--old` taken from the
+Run [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) on every change and [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) on every pull request, with `--old` taken from the
 branch it merges into. Both exit 1 on a failure and 2 on a usage error, so a nonzero exit fails the job. Neither reads a
 secret or asks a broker, so the job needs no credentials. This is a GitHub Actions job, saved as `.github/workflows/policy.yml` in your policy repository. Any CI that runs a shell works:
 
@@ -205,4 +205,4 @@ The install step pins a release and checks it against `SHA256SUMS`. Raise `PORT4
 
 ## Ask why port49 decided something
 
-[`port49 explain`](../../reference/commands.md#port49-explain) and [`port49 policy replay`](../../reference/commands.md#port49-policy-replay) answer "why was this decided" for one case or for a log: see [See why port49 decided something](explain.md).
+[`port49 explain`](../../reference/commands/port49.md#port49-explain) and [`port49 policy replay`](../../reference/commands/port49.md#port49-policy-replay) answer "why was this decided" for one case or for a log: see [See why port49 decided something](explain.md).

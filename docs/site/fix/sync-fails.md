@@ -24,7 +24,7 @@ It doesn't read the other sources more often.
   devices share a name or an address, it reads only their sources.
 - **NetBox, Nautobot or a proxy limits requests.** It answers 429 or 503 and can say how long to wait (`Retry-After`).
   port49-inventory then leaves that source alone for that long, one hour at most. The log says until when the first time,
-  not for each further wait. A webhook waits too, and its change is read afterwards. [`port49-inventory sync`](../reference/commands.md#port49-inventory-sync) reads the
+  not for each further wait. A webhook waits too, and its change is read afterwards. [`port49-inventory sync`](../reference/commands/port49-inventory.md#port49-inventory-sync) reads the
   source at once.
 
 With 20,000 devices and the default [`page_size`](../reference/config/port49-inventory.md#sync-page_size), one read of NetBox or Nautobot is about 44 requests. Virtual machines are a
@@ -32,7 +32,7 @@ second list, with requests of their own.
 
 !!! warning "A device that you remove from the failing source stays in port49"
     This includes a stolen one. port49 learns of the removal when the source answers. To remove it now, take it out of a
-    file source and run [`port49-inventory sync`](../reference/commands.md#port49-inventory-sync) ([below](#sync-without-a-failing-source)).
+    file source and run [`port49-inventory sync`](../reference/commands/port49-inventory.md#port49-inventory-sync) ([below](#sync-without-a-failing-source)).
 
 ## What to do
 
@@ -65,7 +65,7 @@ good inventory, and the alert [port49_inventory_sync_refused](../reference/alert
 
 ## Sync without a failing source {#sync-without-a-failing-source}
 
-[`port49-inventory sync`](../reference/commands.md#port49-inventory-sync) goes on without a source that fails. If you took a stolen device out of a file while NetBox is down,
+[`port49-inventory sync`](../reference/commands/port49-inventory.md#port49-inventory-sync) goes on without a source that fails. If you took a stolen device out of a file while NetBox is down,
 run it, and the removal is published. It names each source that it has no answer from and exits 3.
 
 If a device moved from the failing source to another one, the sync is refused, and the message says how to let the other
@@ -136,7 +136,7 @@ the inventory sync server (systemd), in the Compose folder (containers), or wher
 
     | You see | Look at | Cause and action |
     |---|---|---|
-    | [`port49-inventory healthcheck --ready`](../reference/commands.md#port49-inventory-healthcheck) does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
+    | [`port49-inventory healthcheck --ready`](../reference/commands/port49-inventory.md#port49-inventory-healthcheck) does not exit 0 | `journalctl -u port49-inventory -b` | It has no devices yet, because no sync has worked. The log says why, and the service tries again after 5 minutes. On a running install, logins go on. On a new one, port49d and the broker wait for it. |
     | port49-inventory says it can't open its saved inventory | `journalctl -u port49-inventory -b` | Follow [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start). Logins go on. |
     | A backup timer's last run failed (`systemctl list-timers 'port49-*'`, `systemctl status port49-etcd-snapshot.service`) | `journalctl -u port49-etcd-snapshot.service` or `-u port49-enrollments-export.service` | The log has the command's own error: usually etcd's root certificate in the drop-in, or a full `/var/backups`. Fix it and run the service once by hand with `systemctl start`. |
 

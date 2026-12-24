@@ -26,11 +26,11 @@ that token to port49d like any TACACS+ password, and port49d checks it.
 Priya Nair is a network engineer. Her policy lets her read `edge-rtr-1`, a router at the Denver site.
 This is her login, in order.
 
-1. **She signs in once.** On her laptop she runs [`port49 login --oidc`](../reference/commands.md#port49-login). Her identity provider asks for her
+1. **She signs in once.** On her laptop she runs [`port49 login --oidc`](../reference/commands/port49.md#port49-login). Her identity provider asks for her
    password and a second factor. The broker checks the answer and issues her laptop a certificate that
    lasts hours. The agent on her laptop keeps it. ([Identities](../how-it-works/identities.md) covers the other ways to
    sign in.)
-2. **She asks for the router.** She runs [`port49 ssh edge-rtr-1`](../reference/commands.md#port49-ssh). The request goes to the broker over the
+2. **She asks for the router.** She runs [`port49 ssh edge-rtr-1`](../reference/commands/port49.md#port49-ssh). The request goes to the broker over the
    connection the agent already holds, so she signs in nothing again.
 3. **The broker checks policy.** It looks up Priya's groups in your directory at that moment. It never
    believes a group the credential claims. If her groups give her no access to `edge-rtr-1`, it refuses.

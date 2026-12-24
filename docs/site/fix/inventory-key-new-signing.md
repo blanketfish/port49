@@ -23,7 +23,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
 
         If `signing-3` exists too, count on in the same way: the old key is the one with the highest number.
 
-        Command reference: [`port49d key inventory`](../reference/commands.md#port49d-key-inventory).
+        Command reference: [`port49d key inventory`](../reference/commands/port49d.md#port49d-key-inventory).
 
         ```sh title="On the inventory sync server"
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
@@ -69,7 +69,7 @@ The service signs with the new key only after a sync that works. So if NetBox or
         ```
 
         The second line is the old public key, so that the service can open what it saved. Then restart it
-        ([`port49-inventory check-config`](../reference/commands.md#port49-inventory-check-config)):
+        ([`port49-inventory check-config`](../reference/commands/port49-inventory.md#port49-inventory-check-config)):
 
         ```sh title="On the inventory sync server"
         sudo -u port49-inventory port49-inventory check-config

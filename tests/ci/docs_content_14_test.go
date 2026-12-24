@@ -2,7 +2,7 @@ package ci
 
 // Task 14: signing in, the agent and hardware keys. Each string is a fact the page owes its reader. The
 // exit-code and --json rows of the old login page live in docs_content_25_test.go
-// (reference/client-commands.md).
+// (_snippets/client-output.md, the end of the client's command page).
 func init() {
 	mustSay["use/login.md"] = append(mustSay["use/login.md"],
 		"agent.log", "XDG_RUNTIME_DIR", "max_session_age",

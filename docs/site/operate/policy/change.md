@@ -16,8 +16,8 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
 ## Steps
 
 1. Edit the file in your policy repository, and test it before it goes anywhere. Command reference:
-   [`port49 policy test`](../../reference/commands.md#port49-policy-test) and
-   [`port49 policy diff`](../../reference/commands.md#port49-policy-diff). [Reviewing a change](review.md) says
+   [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) and
+   [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff). [Reviewing a change](review.md) says
    what to look for.
 
     ```sh title="In your policy repository"
@@ -48,7 +48,7 @@ Nautobot, the inventory file isn't used: change the device there ([Add, change o
     === "Containers"
 
         Edit `config/policy.yaml` or `config/inventory.yaml` on the host. A file edited inside a volume is reverted at the next
-        `up`. `setup` copies the files into the volumes, so run it first. Check the files it copied ([`port49d check-config`](../../reference/commands.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config)): `check-config` reads the volume, not `config/`.
+        `up`. `setup` copies the files into the volumes, so run it first. Check the files it copied ([`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)): `check-config` reads the volume, not `config/`.
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose run --rm setup

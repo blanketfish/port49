@@ -19,7 +19,7 @@ You edit the source, then port49 syncs it, then port49d reads the result. Look f
 
 1. **The sync.** NetBox and Nautobot are read every `interval` (10 minutes by default). To start one now, run this. The service's
    [log](../../fix/index.md#read-the-log) then says `sync (...): published bundle N`. With a file, port49d reads it within two
-   reload intervals, so skip this step. Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync).
+   reload intervals, so skip this step. Command reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
     === "systemd"
 
@@ -76,7 +76,7 @@ You edit the source, then port49 syncs it, then port49d reads the result. Look f
       [selects devices for port49](../../install/devices/what-is-read.md#filter-devices) if you use one.
     - **A file:** add an entry as in [Devices from a file](../../install/devices/file.md).
 3. Check that port49 took it, as above.
-4. Log in with [`port49 ssh`](../../reference/commands.md#port49-ssh). You should get a session.
+4. Log in with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). You should get a session.
 
 If the device doesn't appear, see [Devices port49 leaves out](../../fix/devices-left-out.md).
 
@@ -94,7 +94,7 @@ than 3 devices an hour until you allow it ([held changes](held-changes.md)).
     - **NetBox or Nautobot:** edit the device, then ask the service what a sync would change. It publishes nothing.
 
         Run the sync with `--dry-run` ([how](#how-you-see-that-a-change-went-through)).
-        Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync). A held change shows with an
+        Command reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync). A held change shows with an
         ID. Look for removals, and for a device that nobody can log in to.
 
         Edit first, then check, because the dry run reads NetBox as it is now. The service also syncs by itself every
@@ -111,7 +111,7 @@ than 3 devices an hour until you allow it ([held changes](held-changes.md)).
         port49 inventory diff --policy policy.yaml old.yaml new.yaml
         ```
 
-        Command reference: [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff). Lines that start with `!`
+        Command reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff). Lines that start with `!`
         name devices that nobody can log in to any more.
 
 3. Let the sync run, and check it went through. After it, you can still see what a published change did:
@@ -139,7 +139,7 @@ The new switch has a new name at the old address, or the old name at a new addre
     - **NetBox or Nautobot:** make the edit, then run the sync ([how](#how-you-see-that-a-change-went-through)).
     - **A file:** edit it. port49d reads it by itself.
 5. Check that port49 took it, as above. You should see `published bundle N` and then `inventory reloaded`.
-6. Log in to the new switch with [`port49 ssh`](../../reference/commands.md#port49-ssh). You should get a session.
+6. Log in to the new switch with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). You should get a session.
 7. Expect an alert. A new name at an old address raises the ticket alert
    [`port49_inventory_privilege_changes`](../../reference/alerts.md#port49_inventory_privilege_changes). port49 can't tell a
    replacement from an old switch renamed to give other people access, so someone reads the change.

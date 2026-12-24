@@ -1,7 +1,7 @@
 package main
 
 // The tables below are the words of port49-inventory's --help (help.go) and of its entries in
-// docs/site/reference/commands.md (internal/docgen reads them). A key is the command as an operator
+// docs/site/reference/commands/port49-inventory.md (internal/docgen reads them). A key is the command as an operator
 // types it.
 
 var commandPurposes = map[string]string{

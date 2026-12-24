@@ -59,7 +59,7 @@ never an edit.
 
     === "systemd"
 
-        Command reference: [`port49d key device`](../../reference/commands.md#port49d-key-device).
+        Command reference: [`port49d key device`](../../reference/commands/port49d.md#port49d-key-device).
 
         ```sh title="On the port49d server"
         sudo port49d key device core-v2   # a new name for every version
@@ -110,7 +110,7 @@ never an edit.
         Put `~/port49-secrets` from the install back from where you saved it, because the Secret needs the old keys too.
         Then make the new key there:
 
-        Command reference: [`port49d key device`](../../reference/commands.md#port49d-key-device).
+        Command reference: [`port49d key device`](../../reference/commands/port49d.md#port49d-key-device).
 
         ```sh title="Where you run kubectl and helm"
         port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
@@ -132,7 +132,7 @@ never an edit.
 2. Edit the policy: the new version becomes `current`, and the old one moves to `accept` with a `retire_after` date.
    Pick a date after which you can have changed every device. From midnight (UTC) after that date, a device still on
    the old key can't log in through port49 ([what happens](device-key-retire.md#what-happens-at-the-deadline)). Run
-   [`port49 policy test`](../../reference/commands.md#port49-policy-test) and [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) in CI. `policy test` refuses a `secret_ref` outside `key_secret_refs`, and
+   [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) and [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) in CI. `policy test` refuses a `secret_ref` outside `key_secret_refs`, and
    `diff` names any version that now points at a different reference.
 3. Apply the policy. A new version is in force for the next packet.
 
@@ -160,7 +160,7 @@ never an edit.
         No pod restarts, and it takes [up to about 2 minutes](../policy/change.md).
 
 4. Put the new key on each device. The key line is on each [platform page](../../install/device/index.md). For many devices at
-   once, see [Ansible](../../automate/ansible.md). [`port49 keys show --policy FILE --inventory FILE DEVICE`](../../reference/commands.md#port49-keys-show)
+   once, see [Ansible](../../automate/ansible.md). [`port49 keys show --policy FILE --inventory FILE DEVICE`](../../reference/commands/port49.md#port49-keys-show)
    says which key set a device is admitted under, by which rule, and which version to provision. It never prints the secret.
    With NetBox or Nautobot you have no inventory file: make one with
    [`port49 inventory export`](../../install/devices/netbox-nautobot.md#moving-from-a-file) (step 2 of that section).

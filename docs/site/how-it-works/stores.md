@@ -24,7 +24,7 @@ serving.
 
 ## When a store fails
 
-- **The session store fails.** [`port49d`](../reference/commands.md#port49d-running) closes its listeners after 5
+- **The session store fails.** [`port49d`](../reference/commands/port49d.md#port49d-running) closes its listeners after 5
   failed checks in a row, so devices use their local login. It opens them again by itself. The broker never
   closes anything: it answers 503 `store_unavailable`.
 - **A region loses the directory store.** Devices notice nothing. port49 serves from the copy it last read,
@@ -54,10 +54,10 @@ An identity provider's back-channel logout ends that session's mints and refresh
 it arrives. When the region that receives it cannot reach the directory:
 
 1. The region applies the logout at once and the provider still gets 200.
-2. The logout stays pending. `port49_store_logouts_pending` and [`port49d store-status`](../reference/commands.md#port49d-store-status) count it
+2. The logout stays pending. `port49_store_logouts_pending` and [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) count it
    (`N logouts pending`; [alert](../reference/alerts.md#port49_store_logouts_pending)).
 3. When the link comes back, the process that forwards pending logouts sends it to the other regions.
-4. To end the session in the other regions before then, run [`port49 revoke --principal <principal>`](../reference/commands.md#port49-revoke) from a
+4. To end the session in the other regions before then, run [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) from a
    region that reaches the directory.
 
 ??? info "Retries and a person who signs in again"

@@ -21,7 +21,7 @@ Revocations must survive a restart, so port49d saves them to
     port49d init-revocations --config /etc/port49/port49d.yaml
     ```
 
-    [`port49d init-revocations`](../reference/commands.md#port49d-init-revocations) refuses when the file exists, so a second run changes nothing.
+    [`port49d init-revocations`](../reference/commands/port49d.md#port49d-init-revocations) refuses when the file exists, so a second run changes nothing.
 
 **You should see:** the file at the path in `broker.revocations_file`, and no error.
 

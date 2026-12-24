@@ -72,7 +72,7 @@ After step 3, on each port49d and broker server, check that it is ready:
 port49d healthcheck --ready && port49-broker healthcheck --ready
 ```
 
-Command reference: [`port49d healthcheck`](../../reference/commands.md#port49d-healthcheck),
-[`port49-broker healthcheck`](../../reference/commands.md#port49-broker-healthcheck). Both exit 0 when the process can reach
+Command reference: [`port49d healthcheck`](../../reference/commands/port49d.md#port49d-healthcheck),
+[`port49-broker healthcheck`](../../reference/commands/port49-broker.md#port49-broker-healthcheck). Both exit 0 when the process can reach
 etcd. A host that still has only the old CA fails to connect, and its log names the certificate. [Stores](../../how-it-works/stores.md) shows what
 a healthy store looks like.

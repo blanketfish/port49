@@ -223,7 +223,7 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := LLMsTxt(yml, "../../docs/site")
+	got, err := LLMsTxt(yml, "../../docs/site", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

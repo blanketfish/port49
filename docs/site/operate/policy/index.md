@@ -107,14 +107,14 @@ A rule matches the whole command. `show bgp summary` does not match `show bgp su
 
 ## Writing tests
 
-The `tests:` block states what the policy should decide. [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) reads passing tests as evidence that a
+The `tests:` block states what the policy should decide. [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) reads passing tests as evidence that a
 widening is intended. [Test the policy](tests.md) has the keys and a worked example.
 
 ## Checking a change
 
 Run these on a workstation or in CI, before every merge. They need only the policy and the inventory files:
 
-Command reference: [`port49 policy test`](../../reference/commands.md#port49-policy-test), [`port49 explain`](../../reference/commands.md#port49-explain). `port49d.yaml` is a copy of the file port49d reads ([why](../../install/first-policy.md#3-test-it)).
+Command reference: [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test), [`port49 explain`](../../reference/commands/port49.md#port49-explain). `port49d.yaml` is a copy of the file port49d reads ([why](../../install/first-policy.md#3-test-it)).
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
@@ -124,13 +124,13 @@ port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops 
 Look for these results. `policy test` ends with a count such as `2 tests, 0 failed` and exits 0. `explain` prints the
 subject, the grants that matched, the roles, the level and the session age for that device.
 
-On the server (where port49d runs), after an edit and before any restart, run [`sudo -u port49d port49d check-config`](../../reference/commands.md#port49d-check-config).
+On the server (where port49d runs), after an edit and before any restart, run [`sudo -u port49d port49d check-config`](../../reference/commands/port49d.md#port49d-check-config).
 A reload that is refused keeps the old bundle and sets `port49_policy_file_refused`. After a restart, port49d keeps it
 too, but a new port49d fails on the bad file or takes it. The [reference](../../reference/config/port49d.md#checking-a-config-before-a-restart) says
 what the check covers.
 
 ### port49 policy diff
 
-[`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml`](../../reference/commands.md#port49-policy-diff) compares two versions of the
+[`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml`](../../reference/commands/port49.md#port49-policy-diff) compares two versions of the
 policy for every subject on every device. It exits 1 on a widening that no test or `acknowledge:` entry accounts for.
 [Reviewing a change](review.md#port49-policy-diff) lists what it catches and how CI runs it.

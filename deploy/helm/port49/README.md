@@ -80,8 +80,8 @@ kubectl -n port49-etcd get pods
 A Kubernetes Secret holds each file. Make each from a file with `--from-file`, never `--from-literal`, so no secret reaches a shell
 history or a process list. Keep the files outside the repository, so that no key gets into a commit.
 
-First make the two keys that port49 needs, as yourself. Neither needs root. The commands need the `port49d` program on this machine. Download `port49-server_<version>_linux_<arch>.tar.gz` from the [GitHub release](https://github.com/blanketfish/port49/releases) and unpack `port49d` from it. Step 5 needs it too. [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the key you type into each device, and
-[`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the 32-byte key that encrypts what port49 stores in etcd. The sealing command also writes a
+First make the two keys that port49 needs, as yourself. Neither needs root. The commands need the `port49d` program on this machine. Download `port49-server_<version>_linux_<arch>.tar.gz` from the [GitHub release](https://github.com/blanketfish/port49/releases) and unpack `port49d` from it. Step 5 needs it too. [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device) makes the key you type into each device, and
+[`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing) makes the 32-byte key that encrypts what port49 stores in etcd. The sealing command also writes a
 `broker-encryption.key` that this chart does not use:
 
 ```sh title="Where you run kubectl and helm"
@@ -278,7 +278,7 @@ etcd decides who may read and write what with roles. port49 needs two: one for t
 cannot lift a revocation. This step makes the commands that create them, and a Job runs them as etcd's root and turns on etcd
 authentication.
 
-1. Make local copies of both configs, from what the chart would render. The rendered files name paths inside the pod, which `port49d store-roles` can't open here, so the commands point them at your copies in `~/port49-secrets`. Give `helm template` the same `-f`, `--set` and `--set-file` flags as the install in step 6. `yq` (version 4) picks each file out of its ConfigMap. The two certificates must differ, because [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) refuses two components with one common name:
+1. Make local copies of both configs, from what the chart would render. The rendered files name paths inside the pod, which `port49d store-roles` can't open here, so the commands point them at your copies in `~/port49-secrets`. Give `helm template` the same `-f`, `--set` and `--set-file` flags as the install in step 6. `yq` (version 4) picks each file out of its ConfigMap. The two certificates must differ, because [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) refuses two components with one common name:
 
     ```sh title="Where you run kubectl and helm"
     helm template port49 deploy/helm/port49 -n port49 --show-only templates/configmaps.yaml <the flags of step 6> > rendered.yaml
@@ -390,7 +390,7 @@ volume, so a script makes it once and copies it.
     the CA to the others. Stop every broker on the store before starting one on another CA.
 
 1. Run the script. `--from` names the broker whose CA is the one to keep. If no broker holds a CA, the script makes one in a
-   one-shot pod ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)). It copies the CA to each other broker and refuses to overwrite a different one, naming both
+   one-shot pod ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer)). It copies the CA to each other broker and refuses to overwrite a different one, naming both
    sha256s. Then it restarts the brokers and prints each pod's `issuing as` log line:
 
     ```sh title="Where you run kubectl and helm"
@@ -416,7 +416,7 @@ directory password sign-in. Skip it otherwise.
        enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
        and you restore with `port49 directory import`.
 
-1. Adapt the names in `examples/init-enrollments-job.yaml` to your values. The Job runs [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments).
+1. Adapt the names in `examples/init-enrollments-job.yaml` to your values. The Job runs [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments).
 2. Run it once, by hand:
 
     ```sh title="Where you run kubectl and helm"
@@ -717,7 +717,7 @@ For `no space left on device`, the volume is full. Grow `broker.state.size` if t
 
 ## store-roles refuses and prints no commands
 
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
 
 1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
 2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.

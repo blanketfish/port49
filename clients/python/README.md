@@ -13,8 +13,8 @@ pip install './clients/python[netmiko]' # and Netmiko, for port49.netmiko
 ```
 
 Run these on the machine that runs your scripts. `port49` must be on `PATH` (or pass
-`Agent(port49="/opt/port49/bin/port49")`), and [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login) must have started an agent. To check, run
-[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-identity), which prints who the broker thinks you are.
+`Agent(port49="/opt/port49/bin/port49")`), and [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login) must have started an agent. To check, run
+[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-identity), which prints who the broker thinks you are.
 
 ## Use
 
@@ -36,7 +36,7 @@ res.raise_for_refused()
 ### A machine's tokens: `Workload`
 
 For a service with a workload certificate (Oxidized, a backup job), `Workload` drives
-[`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-workload-token), which reads the certificate and key at every run:
+[`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token), which reads the certificate and key at every run:
 
 ```python title="agent_connect.py"
 from port49 import Workload
@@ -84,17 +84,17 @@ Every exception is a `Port49Error` with `.code`, `.detail` and `.device`.
 | CLI code | Class | What to do |
 |---|---|---|
 | `not_installed` | `NotInstalled` | Install port49 or pass `port49=`. |
-| `no_agent`, `agent_too_old` | `NoAgent` | Run [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login). |
+| `no_agent`, `agent_too_old` | `NoAgent` | Run [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login). |
 | `session_over`, `credential_revoked` | `SessionOver` | Run `port49 login` again. |
-| a deny (`verdict: deny`) | `Denied` (`.reason` is the broker's reason, `.verdict`, `.detail`). Its message is the sentence [`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-token) prints, then the code in brackets, for example `port49: leaf1: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`. A code the library has no sentence for keeps `port49: leaf1: deny <reason>: <detail>`. | Do what the sentence says; not retried. Match on `.reason`, not on the message. |
-| `per_login_mfa_required` | `MFARequired` (`.requirement`) | A person runs [`port49 ssh DEVICE`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh) at a terminal; one proof covers their agent's further logins for the requirement's `reuse_for_seconds`. An agent stops and asks a person. |
+| a deny (`verdict: deny`) | `Denied` (`.reason` is the broker's reason, `.verdict`, `.detail`). Its message is the sentence [`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-token) prints, then the code in brackets, for example `port49: leaf1: The policy gives you no access to this device. Check the name. If you should have access, ask whoever manages the port49 policy. (no_grants_matched)`. A code the library has no sentence for keeps `port49: leaf1: deny <reason>: <detail>`. | Do what the sentence says; not retried. Match on `.reason`, not on the message. |
+| `per_login_mfa_required` | `MFARequired` (`.requirement`) | A person runs [`port49 ssh DEVICE`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-ssh) at a terminal; one proof covers their agent's further logins for the requirement's `reuse_for_seconds`. An agent stops and asks a person. |
 | `touch_timeout`, `key_locked`, `key_absent` | `KeyUnavailable` | Touch the key, unlock it, or plug it in; not retried. |
 | `broker_refused` | `BrokerRefused` | The broker refused a proof, or its certificate was refused; not retried. |
 | `revocation_running`, `connection_changed` | `Temporary` | Retried by `Agent`; see below. `Workload` never reruns a run: run it again later. |
 | `broker_unavailable` | `Temporary` | Not retried: the request may have reached the broker and minted. Run it again when the broker is back. |
 | `device_unconfigured`, `attribute_too_long`, `attribute_unsafe`, `broker_error`, `no_token` | `DeviceFault` | The broker could not decide this one device (or minted it no token). Fix its inventory entry (`device_unconfigured`, `attribute_*`), or read the broker's log (`broker_error`, `no_token`). Other devices are unaffected. |
 | `agent_error`, `exit_N`, `timeout` | `Port49Error` | Read `.detail`. |
-| `answer_too_large` | `Port49Error` | The CLI's answer passed the library's 64 MiB cap: the tokens may be minted but are not read. Split the sweep, or use [`port49 workload token --out`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-workload-token). |
+| `answer_too_large` | `Port49Error` | The CLI's answer passed the library's 64 MiB cap: the tokens may be minted but are not read. Split the sweep, or use [`port49 workload token --out`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token). |
 
 An error the runner raised before reading an answer (`not_installed`, `timeout`,
 `answer_too_large`) has no `.results`: what was minted is unknown, not empty.
@@ -127,7 +127,7 @@ conn.disconnect()
 # a Netmiko connection either way; extra keyword arguments pass to Netmiko
 ```
 
-- `workload=` runs [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-workload-token) once for the one device, and never again (a workload run is never
+- `workload=` runs [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token) once for the one device, and never again (a workload run is never
   rerun). A refusal raises what the agent path raises: `Denied`, `MFARequired` (a device that asks for a second
   factor the run did not prove), `DeviceFault`. A stopped run raises its code's class, and its `.results` names
   the device and holds no token.
@@ -137,7 +137,7 @@ conn.disconnect()
 - Host keys are the same on both paths, below.
 
 port49 stores no host key. `connect` keeps the device's key in your OpenSSH `known_hosts`, under
-the device's inventory name (your `HostKeyAlias` if you set one), the entry [`port49 ssh`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-ssh) uses. It
+the device's inventory name (your `HostKeyAlias` if you set one), the entry [`port49 ssh`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-ssh) uses. It
 reads your ssh_config through `ssh -G` and the key files through `ssh-keygen -F`, and parses
 neither itself.
 

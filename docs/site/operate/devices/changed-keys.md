@@ -15,7 +15,7 @@ These two do **not** count as a change of a key:
 - A new version of the same key, and a key set that accepts every key of the old one under the same `secret_ref`. So you can
   move a site without failed logins: list the old key under `accept` in the new key set first
   ([Rotate a device key](../keys/device-key.md)).
-- An edit of `key_groups:` in the policy. This limit doesn't count it, but [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) and port49d
+- An edit of `key_groups:` in the policy. This limit doesn't count it, but [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) and port49d
   [refuse it](../policy/key-changes.md#changed-keys).
 
 An address counts when a device had IPv4 addresses and keeps none of them, or the same for IPv6. So if someone added wrong
@@ -24,7 +24,7 @@ them yourself before a bulk edit:
 
 - The device keeps an address, but loses the one it connects from. Its logins fail. port49 can't tell which of its addresses
   a device connects from, so it can't warn you.
-- The device gets one more address that sorts before the others. [`port49 ssh`](../../reference/commands.md#port49-ssh) then connects to that one.
+- The device gets one more address that sorts before the others. [`port49 ssh`](../../reference/commands/port49.md#port49-ssh) then connects to that one.
 
 **In the first hour without `connection_changes.json`** in [`state_dir`](../../reference/config/port49-inventory.md#state_dir), for example after the first update, every change of a
 key, transport or address is held, even of one device. It stays held until you allow it with `--allow-changes`.
@@ -78,7 +78,7 @@ port49d checks every reload. If nobody planned the change, undo the edit. If it 
 
 1. Compare the list with what you planned:
 
-    Command reference: [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff).
+    Command reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
 
     ```sh title="In your policy repository"
     port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml
@@ -100,7 +100,7 @@ port49d checks every reload. If nobody planned the change, undo the edit. If it 
 
 If it was wrong, put the old file back. For 24 hours port49d takes it without an ID.
 
-[`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff) exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
+[`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff) exits 1 for such a change, also in a CI job that passed before. Give the job `--config port49d.yaml`,
 so that it uses your limit and the ID in [`inventory.allow_changes`](../../reference/config/port49d.md#inventory-allow_changes).
 
 ??? info "More about the ID"
@@ -117,7 +117,7 @@ port49d checks this only when it can't rely on the service's own count. Its log 
 
 - **The service's sequence went back.** It lost its state, or someone restored it from an old copy. Its new inventory can then
   give devices **a key or an address they no longer have**.
-    1. On its host, run [`port49-inventory sync --dry-run`](../../reference/commands.md#port49-inventory-sync).
+    1. On its host, run [`port49-inventory sync --dry-run`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
     2. If that shows [held changes](held-changes.md#held-changes), let them through with `port49-inventory sync --allow-changes ID`.
     3. Only if it holds nothing, or you can't use the service, compare port49d's list with the devices. If the new values
        are right, use [`inventory.allow_changes`](../../reference/config/port49d.md#inventory-allow_changes) as above.

@@ -15,7 +15,7 @@ port49d polls the service ([`inventory.service.poll_interval`](../../reference/c
 The service re-reads its configuration only at a restart. A SIGHUP starts a sync. After an edit and before the restart,
 check the file:
 
-Command reference: [`port49-inventory check-config`](../../reference/commands.md#port49-inventory-check-config).
+Command reference: [`port49-inventory check-config`](../../reference/commands/port49-inventory.md#port49-inventory-check-config).
 
 ```sh title="On the inventory sync server"
 sudo -u port49-inventory port49-inventory check-config
@@ -34,7 +34,7 @@ port49d and the broker save the last inventory they applied in
 - At its [`interval`](../../reference/config/port49-inventory.md#interval): default `10m`, from `1m` to `24h`, set on the service or on one source.
 - At the service's start. It refuses to serve with no snapshot at all.
 - When NetBox or Nautobot sends a webhook for a source that names a [`webhook_secret_ref`](../../reference/config/port49-inventory.md#sync-webhook_secret_ref).
-- On demand, with [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync) (below).
+- On demand, with [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync) (below).
 - When [`policy_file`](../../reference/config/port49-inventory.md#policy_file) changes. The service publishes the devices it has with the new policy. It doesn't read NetBox or
   Nautobot for that, so it works while they are down.
 
@@ -51,7 +51,7 @@ Size `interval` to how long a change may wait. If a webhook is lost, a newly rac
 
 **On the service's host,** run it as root:
 
-Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync).
+Command reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
 ```sh title="On the inventory sync server"
 sudo port49-inventory sync
@@ -64,7 +64,7 @@ allow held changes.
 The service's user can run it too, and nobody else. The log names the caller as `local`, with the number of the user. With
 `sudo` that is 0, and `sudo`'s own log has the person.
 
-**From another computer,** use [`port49 inventory sync --service URL --ca FILE --cert FILE --key FILE`](../../reference/commands.md#port49-inventory-sync). First set two
+**From another computer,** use [`port49 inventory sync --service URL --ca FILE --cert FILE --key FILE`](../../reference/commands/port49.md#port49-inventory-sync). First set two
 keys in `port49-inventory.yaml` and restart the service:
 
 ```yaml title="port49-inventory.yaml"
@@ -111,5 +111,5 @@ bundle, so read the header's sequence first.
 port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE --out inventory.yaml
 ```
 
-Command reference: [`port49 inventory export`](../../reference/commands.md#port49-inventory-export). The flags are the same as for
-[`port49 inventory sync`](../../reference/commands.md#port49-inventory-sync) from another computer.
+Command reference: [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export). The flags are the same as for
+[`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync) from another computer.

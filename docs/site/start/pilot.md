@@ -102,7 +102,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
     **You should see:** `port49d` and `port49-broker` `healthy`, and `serving`. `docker compose logs port49d` says
     `0 devices admitted`, which is right until the switch is added.
 
-3. Sign in as `alice` with the trial certificate, using [`port49 login`](../reference/commands.md#port49-login):
+3. Sign in as `alice` with the trial certificate, using [`port49 login`](../reference/commands/port49.md#port49-login):
 
     ```sh title="On your workstation"
     port49 login --broker https://127.0.0.1:8443 \
@@ -150,7 +150,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
         ```
 
         **You should see**, within about ten seconds: `inventory reloaded (inventory file changed): ... +1 device(s)`.
-    - Log in with [`port49 ssh`](../reference/commands.md#port49-ssh) on this host, with the name from the
+    - Log in with [`port49 ssh`](../reference/commands/port49.md#port49-ssh) on this host, with the name from the
       inventory: `port49 ssh sw1`. If it says your session ended, run the `port49 login` command again.
     - If the page tells you to take the switch out of the inventory, stop port49d instead, as the next part says.
 

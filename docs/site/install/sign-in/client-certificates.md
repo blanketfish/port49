@@ -33,8 +33,8 @@ This page sets up sign-in with a client certificate. At the end the broker trust
     The person's name comes from the certificate's one email address, an `rfc822Name` entry in its subject alternative names, in lower case. `alice@example.com` there becomes `user:alice@example.com` in the policy. The common name isn't read. The broker refuses a certificate with no email address, or with two.
 
     The file holds one certificate, and it must be a CA's. The broker refuses to start with any other kind, including an
-    old version 1 certificate, which cannot say whether it is a CA. Run [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config) first (or
-    [`port49d check-config`](../../reference/commands.md#port49d-check-config) if the broker runs inside port49d).
+    old version 1 certificate, which cannot say whether it is a CA. Run [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) first (or
+    [`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config) if the broker runs inside port49d).
 
 2. Say how revocation is checked. `certificate_status` is required wherever a client certificate
    [verifier](../../start/words-we-use.md) (a configured way of checking a credential) is configured. That is in the
@@ -92,7 +92,7 @@ This page sets up sign-in with a client certificate. At the end the broker trust
 
 3. Restart the broker. Then sign in with a test certificate, once `port49` is installed ([Set up your own client](../your-client.md) is the next Install step). On a workstation, run:
 
-    Command reference: [`port49 login`](../../reference/commands.md#port49-login).
+    Command reference: [`port49 login`](../../reference/commands/port49.md#port49-login).
 
     ```sh title="On your workstation"
     port49 login --broker https://<broker>:<port> --broker-ca <broker-ca.pem> --cert <client-cert.pem> --key <client-key.pem>
@@ -178,7 +178,7 @@ admitted with its revocation status unchecked.
 
 A certificate a CRL or OCSP lists as revoked, or one under a revoked issuing CA, is refused with `credential_revoked` at
 login and at every mint. If it holds a connection, a device session or an unspent token, port49d also marks it as
-[`port49 revoke --cert`](../../reference/commands.md#port49-revoke) would, with origin `crl <name>` or `ocsp <responder>`. A revoked issuing CA is refused and not
+[`port49 revoke --cert`](../../reference/commands/port49.md#port49-revoke) would, with origin `crl <name>` or `ocsp <responder>`. A revoked issuing CA is refused and not
 marked. [Revoke access and give it back](../../operate/people/revoke.md#lifting) says why lifting such a mark does not help.
 
 Freshness follows the broker's clock, so an NTP step forward can make a fresh list stale. Keep time synchronized on every

@@ -27,7 +27,7 @@ A broker whose CA doesn't match the record refuses to start. The line names what
     It is for one case only: every broker lost the CA and no copy exists. After it, every certificate the old CA issued
     stops working. Stop every broker on the store before starting one on another CA.
 
-    Command reference: [`port49-broker forget-issuer`](../../reference/commands.md#port49-broker-forget-issuer).
+    Command reference: [`port49-broker forget-issuer`](../../reference/commands/port49-broker.md#port49-broker-forget-issuer).
 
     ```sh title="On the broker server"
     port49-broker forget-issuer --current sha256:<fingerprint>

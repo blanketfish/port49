@@ -49,7 +49,7 @@ The keys that matter:
 [`max_session_age`](../../reference/config/policy.md#roles-max_session_age) is how long a person's session on a device may last: at least `1m`, or `never`. The ceiling is the
 least across the roles that compose on that device. A role that says nothing takes [`session.max_session_age_default`](../../reference/config/port49d.md#session-max_session_age_default)
 (12 hours unless you set it in [port49d.yaml](../../reference/config/port49d.md)), and if every role says `never`, so does
-the session. [`port49 explain`](../../reference/commands.md#port49-explain) prints one of these lines:
+the session. [`port49 explain`](../../reference/commands/port49.md#port49-explain) prints one of these lines:
 
 ```text title="You should see"
 max_session_age 8h0m0s (the least of its roles')
@@ -60,7 +60,7 @@ max_session_age never (every role says never)
 
 They mean: every role names a duration; one names none; the default decides; no ceiling. Shortening a role reaches live
 sessions at the next policy refresh. Lengthening it, or `never`, reaches a person's sessions only when they run
-[`port49 refresh`](../../reference/commands.md#port49-refresh) or log in again. [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) prints a
+[`port49 refresh`](../../reference/commands/port49.md#port49-refresh) or log in again. [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) prints a
 [`session ceiling:` line](review.md#the-ceiling-line) for the change.
 
 ## Subjects
@@ -115,12 +115,12 @@ subject for a `user:` principal, declare none when `broker.directory` is on.
 
 A literal machine identity declares one (`username: svc-config-backup` above): lowercase printable ASCII, never `remote`, a
 `p49-` name or a platform's system user. A subject whose identities are all SPIFFE IDs may leave it out where the directory
-mapping supplies one. An offline [`port49 policy test`](../../reference/commands.md#port49-policy-test) reports `workload_no_username`.
+mapping supplies one. An offline [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) reports `workload_no_username`.
 
 ### `api:` rights
 
 A [principal](../../start/words-we-use.md) may always [mint](../../start/words-we-use.md) for itself, end its own sessions
-([`port49 revoke --mine`](../../reference/commands.md#port49-revoke)) and explain its own decisions. Acting on other people is a right the subject declares:
+([`port49 revoke --mine`](../../reference/commands/port49.md#port49-revoke)) and explain its own decisions. Acting on other people is a right the subject declares:
 
 ```yaml title="policy.yaml"
 subjects:
@@ -146,8 +146,8 @@ Everything but `explain_others` and the list needs a press of the person's secur
 exposed certificate or agent session alone authorizes nothing admin-level. A broker with no attestation roots refuses
 every admin call ([Set up admin access](../../install/admin-access.md)).
 
-CI treats an `api:` list as a grant of authority over other people's sessions. [`port49 policy test`](../../reference/commands.md#port49-policy-test) prints a
-`report: api_rights` line per subject, and [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) fails on a subject that gains a right until a session
+CI treats an `api:` list as a grant of authority over other people's sessions. [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) prints a
+`report: api_rights` line per subject, and [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) fails on a subject that gains a right until a session
 test asserts the whole list ([Tests](tests.md#session-tests)):
 
 ```yaml title="policy.yaml"
@@ -198,13 +198,13 @@ A policy may ask for a second factor at each login to the devices it marks. That
 
 ## Reading why a grant applied
 
-[`port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1`](../../reference/commands.md#port49-explain) shows the grants that
+[`port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1`](../../reference/commands/port49.md#port49-explain) shows the grants that
 matched, the roles, the level, the ceiling, the session age and the [`per_login_mfa`](../../reference/config/policy.md#roles-per_login_mfa-accept) requirement for one device
-([Reviewing a change](explain.md#port49-explain)). Signed in, [`port49 identity`](../../reference/commands.md#port49-identity) prints whom the broker resolves
+([Reviewing a change](explain.md#port49-explain)). Signed in, [`port49 identity`](../../reference/commands/port49.md#port49-identity) prints whom the broker resolves
 you to (subject, grants, `api:` rights), and `port49 explain --device NAME` asks the broker from the policy in force.
-[`port49 access review --policy FILE --inventory FILE --subject NAME`](../../reference/commands.md#port49-access-review) prints one subject's grant table.
+[`port49 access review --policy FILE --inventory FILE --subject NAME`](../../reference/commands/port49.md#port49-access-review) prints one subject's grant table.
 
-To offboard a machine subject or a literal identity, run [`port49 grants remove --subject NAME`](../../reference/commands.md#port49-grants-remove). It prints the policy
+To offboard a machine subject or a literal identity, run [`port49 grants remove --subject NAME`](../../reference/commands/port49.md#port49-grants-remove). It prints the policy
 without the subject's grants and its block, `--write` replaces the file, and `--pr` opens the pull request that carries
 the removal. The result must load against the inventory before anything is written. People in a directory group are
 offboarded in the directory.

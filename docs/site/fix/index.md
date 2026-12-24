@@ -15,7 +15,7 @@ the two checks below.
 | A device refuses its local account | [Get in with break-glass](break-glass.md) |
 | etcd is down, full, corrupt, or takes no writes | [etcd is down, full or damaged](etcd.md) |
 | A login was refused `store_unavailable` | [A login was refused store_unavailable](store-unavailable.md) |
-| [`port49 revoke`](../reference/commands.md#port49-revoke), `port49 directory` or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
+| [`port49 revoke`](../reference/commands/port49.md#port49-revoke), `port49 directory` or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
 | port49-inventory's key or certificate is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
 | A sync from NetBox or Nautobot fails, or says devices are held | [When a sync fails](sync-fails.md#when-a-sync-fails) |
 | An alert fired | [An alert fired](alerts.md) |
@@ -35,7 +35,7 @@ Most pages here say "the log says". This is where to read it, and how to find on
 
 ## Ask each store
 
-[`port49d store-status`](../reference/commands.md#port49d-store-status) prints each store's state and exits 3
+[`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) prints each store's state and exits 3
 when one does not answer. [How to run it per deployment](../operate/servers/check-health.md#store-status).
 
 ```sh title="On the port49d server"
@@ -43,5 +43,5 @@ port49d store-status
 ```
 
 To see what port49 would do for one person on one device, have the person run
-[`port49 explain --device <device>`](../reference/commands.md#port49-explain) on their own computer. It asks
+[`port49 explain --device <device>`](../reference/commands/port49.md#port49-explain) on their own computer. It asks
 the broker and names the grant and the reason.

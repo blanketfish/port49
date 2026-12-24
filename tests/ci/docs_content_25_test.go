@@ -8,7 +8,7 @@ func init() {
 		"lease_grace", "externalTrafficPolicy: Local", "etcd_disk_slow", "port49_accounting_spool_disk_slow",
 		"3.4.24, 3.5.8 or 3.6", "## Clocks", "## etcd disk", "## Device source address",
 	)
-	mustSay["reference/client-commands.md"] = append(mustSay["reference/client-commands.md"],
+	mustSay["_snippets/client-output.md"] = append(mustSay["_snippets/client-output.md"],
 		"--json", "per_login_mfa_required", "broker_unavailable", "reason-codes.md",
 		"- `255`: ssh's own failure",
 		"- `3`: the revocation is in force but incomplete",

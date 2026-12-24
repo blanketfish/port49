@@ -13,7 +13,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
 
 ## The rules
 
-1. **The agent never holds a person's login.** It does not run [`port49 login`](../reference/commands.md#port49-login), and it is never started from
+1. **The agent never holds a person's login.** It does not run [`port49 login`](../reference/commands/port49.md#port49-login), and it is never started from
    a person's shell with that person's agent running: its commands would be recorded under the person.
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
@@ -31,7 +31,7 @@ An AI agent that runs commands on network devices is a workload: a program with 
 
     Never use `port49.Agent`, and never call `connect` without `workload=`: both use a person's session.
 
-    Never run [`port49 token`](../reference/commands.md#port49-token), [`port49 workload token`](../reference/commands.md#port49-workload-token) or [`port49 ssh`](../reference/commands.md#port49-ssh) in a shell. Each uses a person's
+    Never run [`port49 token`](../reference/commands/port49.md#port49-token), [`port49 workload token`](../reference/commands/port49.md#port49-workload-token) or [`port49 ssh`](../reference/commands/port49.md#port49-ssh) in a shell. Each uses a person's
     login or prints the token on standard output, which is the transcript.
 
     Never print, log or `cat` a token, a key file, a password, an ID token, or a dump of the environment.
@@ -62,7 +62,7 @@ from the tooling it already runs:
 | The Python library | a `Denied` whose message is `port49: <device>: <sentence> (<reason>)` | `.reason` and `.code`; match on those, not on the message |
 | The Ansible lookup | the failed task's error, `port49: <device>: <sentence> (<reason>)` | the message, by ansible-core version (below) |
 
-The exit codes are in [Client exit codes and JSON](../reference/client-commands.md).
+The exit codes are in [Client exit codes and JSON](../reference/commands/port49.md#exit-codes-and-json).
 
 - **A line starting `port49 ssh:` means the agent ran a person's path** (rule 1): stop, and tell a human.
 - **On ansible-core 2.16 to 2.18 the code is in the warning.** Those versions censor the message of a failed
@@ -70,8 +70,8 @@ The exit codes are in [Client exit codes and JSON](../reference/client-commands.
   beside it, so read the code there. The warning can wrap over several lines, and the code is at its end.
   On 2.19 and later, the task's error holds it.
 - **A second factor is `per_login_mfa_required`**, and the Python `MFARequired` message advises a person's
-  [`port49 ssh <device>`](../reference/commands.md#port49-ssh). **`port49 ssh` is a person's path (rule 1).
-  An agent runs neither it nor [`port49 token`](../reference/commands.md#port49-token).** It stops and asks a human
+  [`port49 ssh <device>`](../reference/commands/port49.md#port49-ssh). **`port49 ssh` is a person's path (rule 1).
+  An agent runs neither it nor [`port49 token`](../reference/commands/port49.md#port49-token).** It stops and asks a human
   ([below](#per_login_mfa_required-devices-stay-human)).
 
 ## `per_login_mfa_required` devices stay human
@@ -186,7 +186,7 @@ devices:
 
 ### 2. Check the policy before it is merged
 
-Run [`port49 policy test`](../reference/commands.md#port49-policy-test) in your policy repository, where the policy and inventory files are kept. It is offline and needs no broker.
+Run [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) in your policy repository, where the policy and inventory files are kept. It is offline and needs no broker.
 To check, look for the final line `7 tests, 0 failed`. If port49d was installed with systemd, add
 `--config port49d.yaml`, a copy of the server's `/etc/port49/port49d.yaml`. Without it the command reports a key fault for
 keys in `/etc/port49/keys`.
@@ -214,7 +214,7 @@ device that stays human. A human reads this output and merges the policy
 
 ### 3. The agent's own check
 
-To see which rule answers one command, run [`port49 explain`](../reference/commands.md#port49-explain) in the same place. Read the first line of the output:
+To see which rule answers one command, run [`port49 explain`](../reference/commands/port49.md#port49-explain) in the same place. Read the first line of the output:
 `permit` or `deny`, then the reason code.
 
 ```sh title="In your policy repository"
@@ -236,12 +236,12 @@ permit permit_dominates
 note: we haven't tested whether arista_eos asks port49 about commands typed in configuration mode, so the device may run such a command whatever this answer says
 ```
 
-[`port49 explain`](../reference/commands.md#port49-explain) is offline, prints no secret, and exits 0 for a permit or a deny.
+[`port49 explain`](../reference/commands/port49.md#port49-explain) is offline, prints no secret, and exits 0 for a permit or a deny.
 
 ### 4. Run a `show` command through the Ansible lookup
 
 Run this play on the machine the agent runs on. It mints once, in a `set_fact` with `no_log: true`. Giving
-all four of `broker`, [`broker_ca`](../reference/config/client.md#broker_ca), `cert` and `key` makes the lookup run [`port49 workload token`](../reference/commands.md#port49-workload-token) instead of
+all four of `broker`, [`broker_ca`](../reference/config/client.md#broker_ca), `cert` and `key` makes the lookup run [`port49 workload token`](../reference/commands/port49.md#port49-workload-token) instead of
 using any person's agent. The certificate and key stay in files that only the agent can read. Never open
 them.
 

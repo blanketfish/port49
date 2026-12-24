@@ -33,7 +33,7 @@ grace period.
 
 ## 2. Log in
 
-Mint a token with the trial's client certificate (`alice@example.com`), on your workstation, with [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-login):
+Mint a token with the trial's client certificate (`alice@example.com`), on your workstation, with [`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login):
 
 ```sh title="On your workstation"
 port49 login --broker https://127.0.0.1:8443 \
@@ -121,7 +121,7 @@ With a second broker, give both one name (DNS with both addresses, or a TCP load
 never replaced.
 
 1. Put the certificates and keys of the first six rows in place, and `broker/client-ca.pem` if people sign in with certificates.
-2. Run these with the setup image. [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing) makes the two sealing keys, and [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device) makes the device key.
+2. Run these with the setup image. [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing) makes the two sealing keys, and [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device) makes the device key.
    `tacacs_v1` is the name the example policy's `secret_ref` points at. A group of devices can share one. Give each version a new name and never overwrite one in use:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -246,14 +246,14 @@ broker:
     The example sets `certificate_status: {disabled: true}`, which is for the trial only: with it, port49 accepts a certificate that your CA
     has revoked. If anyone signs in with a certificate, replace it with `ocsp:` or `crls:`, as under "Client certificates only" above.
 
-To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
+To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) in step 6.
 
 ## 5. Give port49 its etcd roles
 
 etcd decides who may read and write what with roles. port49 needs two: one for the broker, and a narrower one for `port49d` that
 cannot lift a revocation. The Compose stack applies them for you.
 
-`etcd-init` applies [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles)' output once, as etcd's root, and turns on etcd authentication. `setup` makes that output from your
+`etcd-init` applies [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles)' output once, as etcd's root, and turns on etcd authentication. `setup` makes that output from your
 two configs. Both run in step 6, and a later `up` changes nothing. There is nothing to run now. If `setup` stops with an error about roles, see [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/#store-roles-refuses-and-prints-no-commands).
 
 ## 6. Start port49
@@ -284,7 +284,7 @@ shows up before a restart loop.
     ```
 
     Use your host's address, not `192.0.2.10`. The metrics ports `9049` and `9050` stay on `127.0.0.1`: [monitoring](https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/) says how to open them. The broker's TLS certificate must name what people type to reach it: an `IP:` entry for an address, a `DNS:` entry for a name ([the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates)). A device or a person who types an address the certificate lacks is refused.
-2. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
+2. Copy the files into the volumes and check both configs ([`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config), [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-check-config)). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -324,10 +324,10 @@ in. Do this if you added `issuance: {}` in step 4, as OIDC and directory passwor
 !!! warning "Don't make a second CA"
     If the CA was lost later on, don't run `init-issuer` again. Restore `issuing-ca.pem` and `issuing-ca.key` from
     another broker or a backup: certificates from the old CA don't work with a new one. Don't run
-    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
+    [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-forget-issuer) either: it removes the store's record of the CA, and every certificate issued
     under it stops working.
 
-1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer):
+1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer):
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose exec port49-broker port49-broker init-issuer
@@ -363,7 +363,7 @@ directory password sign-in. Skip it otherwise.
        enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
        and you restore with `port49 directory import`.
 
-1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
+1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments) once, by hand:
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose run --rm port49-broker init-enrollments
@@ -458,7 +458,7 @@ The recreate closes the sessions in flight, and no login is answered on this hos
 `healthy` again.
 
 With `port49-inventory` (the `COMPOSE_FILE` line in `.env`), the same `up -d` recreates it too. Check it
-before the `up` and after it, on the Docker host, in the Compose folder ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-inventory-check-config)):
+before the `up` and after it, on the Docker host, in the Compose folder ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config)):
 
 ```sh title="On the inventory sync server, in the Compose folder"
 docker compose run --rm --no-deps port49-inventory check-config      # before: ends "the offline checks pass"
@@ -507,7 +507,7 @@ runs on the Docker host, in the Compose folder.
     docker compose logs port49d
     docker compose logs port49-broker
     ```
-2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running containers:
+2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running containers:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose run --rm --no-deps port49d check-config
@@ -623,7 +623,7 @@ docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 
 
 ## store-roles refuses and prints no commands
 
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
 
 1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
 2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.

@@ -10,8 +10,14 @@ import (
 	"strings"
 )
 
-// Page is the command reference a help text ends with.
-const Page = "https://blanketfish.github.io/port49/latest/reference/commands/"
+// Reference is the address of the command reference. Each program has its own page under it.
+const Reference = "https://blanketfish.github.io/port49/latest/reference/commands/"
+
+// Page is the page of the command's program, which a help text ends with.
+func Page(name string) string {
+	program, _, _ := strings.Cut(name, " ")
+	return Reference + program + "/"
+}
 
 // width is the longest line the help wraps its words to. A usage or an example is printed as written.
 const width = 80
@@ -69,7 +75,7 @@ func (c Command) Print(w io.Writer, fs *flag.FlagSet) {
 		b.WriteString("\n")
 		wrap(&b, "", "Exit codes: "+c.Exit)
 	}
-	fmt.Fprintf(&b, "\nMore: %s#%s\n", Page, Anchor(c.Name))
+	fmt.Fprintf(&b, "\nMore: %s#%s\n", Page(c.Name), Anchor(c.Name))
 	_, _ = io.WriteString(w, b.String())
 }
 

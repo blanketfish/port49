@@ -18,7 +18,7 @@ each reason. It appears once after each restart, and again when the devices chan
 source netbox: 500 devices have no address, so port49 can't serve them: pdu-001, pdu-002, pdu-003 and 497 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 ```
 
-1. To see every device, run [`port49-inventory sync --show-left-out`](../reference/commands.md#port49-inventory-sync) on the service's host.
+1. To see every device, run [`port49-inventory sync --show-left-out`](../reference/commands/port49-inventory.md#port49-inventory-sync) on the service's host.
 2. Ignore the ones nobody logs in to, such as PDUs. To keep them out for good, [tag the devices you serve](../install/devices/what-is-read.md#filter-devices).
 3. Fix the rest: give each a primary IP, a platform, or a name port49 can print.
 
@@ -40,7 +40,7 @@ two VRFs. The log names them in one line:
 source netbox: 2 device names are there more than once, so port49 can't tell the devices apart: pdu-1 (ID 12, site dc1; ID 57, site dc2, no address), sw-1 (ID 8, site dc1; ID 31, site dc2). Give each device its own name. ...
 ```
 
-A longer list is cut. [`port49-inventory sync --show-left-out`](../reference/commands.md#port49-inventory-sync) on the service's host lists every one. Then:
+A longer list is cut. [`port49-inventory sync --show-left-out`](../reference/commands/port49-inventory.md#port49-inventory-sync) on the service's host lists every one. Then:
 
 - **Someone logs in to both.** Rename one, or give it its own address.
     - If your policy names the device you rename, change it there too.
@@ -61,7 +61,7 @@ As soon as one gets an address, the sync stops until each has its own name.
 What you see: logins to one device get no answer, and the device uses its local login. A mint for it is refused with
 `device_quarantined`. port49d's reload line counts them (`inventory reloaded (...): ...; N device(s) quarantined now, M
 before; ...`), the log names each device and its cause at start and at every reload that loads, and `port49_devices_quarantined`
-is the count in force. [`port49 policy test`](../reference/commands.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
+is the count in force. [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) ends with `... 0 quarantined, 0 projection refusals`.
 
 Why: the policy and the inventory don't fit for this device. For example its platform has no privilege level the policy
 asks for, or a role's reply is above the grant's ceiling, or `enable: auto` is set on a platform whose enable exchange
@@ -81,4 +81,4 @@ What to do:
 
     `port49d.yaml` is a copy of the file port49d reads (`/etc/port49/port49d.yaml` with systemd).
 
-    Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test).
+    Command reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test).

@@ -22,13 +22,13 @@ change, it holds all of them, the first 3 too.
 - Everything else is published at once, also the removal of a stolen device.
 - The devices stay held until someone allows or undoes the change, however long that takes. Later changes are held with them.
 
-[`port49-inventory sync --dry-run`](../../reference/commands.md#port49-inventory-sync) lists the devices. The service's log counts them, and the ticket alert
+[`port49-inventory sync --dry-run`](../../reference/commands/port49-inventory.md#port49-inventory-sync) lists the devices. The service's log counts them, and the ticket alert
 [port49_inventory_changes_held](../../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
 !!! warning "A held device also keeps its old access"
     If the edit also changes the key or transport and should take people's access away, they keep it while the device is
     held. If the new `site` has a deny, it doesn't apply yet either. To cut access at once, change the policy, or run
-    [`port49 revoke`](../../reference/commands.md#port49-revoke) for a person.
+    [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) for a person.
 
 !!! danger "A held address that another device has now"
     Three or fewer such changes in an hour go straight through, so you can swap two devices as usual. While a change is
@@ -48,7 +48,7 @@ Undo the edit in NetBox or Nautobot. The next sync ends the hold.
 You need to run commands on the inventory service. Whoever can do that can allow held changes.
 
 1. Look at the held devices. This publishes nothing. Command reference:
-   [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync).
+   [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
     === "systemd"
 
@@ -108,7 +108,7 @@ You need to run commands on the inventory service. Whoever can do that can allow
 4. Change the devices now. For TLS, leave the old server on the device until the new one works.
 
 You need no certificate on the service's host. From another computer, use
-[`port49 inventory sync`](../../reference/commands.md#port49-inventory-sync) with the same flags
+[`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync) with the same flags
 ([who may sync](inventory-service.md#who-may-sync)). A script that changes a device before step 3 locks port49 out of it
 until then. With `--json`, the ID is in `allow_id`.
 
@@ -121,7 +121,7 @@ The switches trust port49's CA and have certificates ([Migrating a device](move-
    are held, and nothing has changed for anyone.
 3. See whether the list has your 40 switches and no other, let it through, and log in to one of them:
 
-    Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync), [`port49 ssh`](../../reference/commands.md#port49-ssh).
+    Command reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync), [`port49 ssh`](../../reference/commands/port49.md#port49-ssh).
 
     ```sh title="On the inventory sync server"
     sudo port49-inventory sync --dry-run

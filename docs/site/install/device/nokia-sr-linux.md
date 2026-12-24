@@ -82,7 +82,7 @@ We haven't tested pasting these lines. Our lab started the device with the whole
 
 ## Check that it works
 
-1. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)). You should get in at the level your policy gives.
+1. Log in as a port49 user ([`port49 login`](../../reference/commands/port49.md#port49-login), then [`port49 ssh`](../../reference/commands/port49.md#port49-ssh)). You should get in at the level your policy gives.
 
     ```sh title="On your workstation"
     port49 login

@@ -80,7 +80,7 @@ and a restart. With one endpoint, a reboot of that member sends the region's dev
 
 ## 3. Give port49 its roles in both clusters
 
-Run [`port49d store-roles`](../reference/commands.md#port49d-store-roles) once against the stretched directory cluster, and its session section against each region's
+Run [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles) once against the stretched directory cluster, and its session section against each region's
 session etcd, each as that cluster's root. It prints one section per cluster. See step 5 of your install guide for how to run the output.
 
 ## 4. Give each device one region
@@ -101,4 +101,4 @@ To check, run `port49d store-status` in each region.
 port49d store-status
 ```
 
-**You should see:** one line per store, each saying `reachable`, and exit code 0. [`port49d store-status`](../reference/commands.md#port49d-store-status) says what each line means.
+**You should see:** one line per store, each saying `reachable`, and exit code 0. [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) says what each line means.

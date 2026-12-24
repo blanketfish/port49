@@ -44,7 +44,7 @@ and the console of the device. Keep a local account at hand: logins to the devic
 
     You should see port49d's log say `inventory reloaded` within a minute.
 
-6. **Log in through the device.** Run [`port49 ssh`](../../reference/commands.md#port49-ssh) to it. You should get a session.
+6. **Log in through the device.** Run [`port49 ssh`](../../reference/commands/port49.md#port49-ssh) to it. You should get a session.
    port49d's decision log has a record for the login that names the device and has `device.transport: tls`.
 7. **Remove the shared-key server from the device**, and log in once more before you close the console.
 

@@ -17,7 +17,7 @@ is out of the policy.
 3. Its next connections meet the strike backoff (`held_refused`).
 
 A policy edit that removes a version or moves it to `retired` resets connections on it at their next packet, with no strike.
-[`port49 policy test`](../../reference/commands.md#port49-policy-test) reports an `accept` version with no `retire_after` as indefinitely accepted, which is what rotation
+[`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) reports an `accept` version with no `retire_after` as indefinitely accepted, which is what rotation
 exists to prevent.
 
 The alerts [port49_key_retirement_within_7d](../../reference/alerts.md#port49_key_retirement_within_7d) and
@@ -60,7 +60,7 @@ keep only its decision records:
 An earlier log, from before a restart or a pod's replacement, is in your log system, not on the host. Pass it too. Copy
 the files to where you run the report.
 
-Command reference: [`port49 keys status`](../../reference/commands.md#port49-keys-status).
+Command reference: [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status).
 
 ```sh title="In your policy repository"
 port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-a.log.1 port49d-b.log
@@ -116,7 +116,7 @@ either, because a login can't work there. A note on stderr counts them. So an em
 Run this on the port49d host. It takes a capture of the device's first packet, tries every version port49d holds (retired
 ones too) and says which one validates. It prints no byte of the packet or of a key:
 
-Command reference: [`port49d keys-diagnose`](../../reference/commands.md#port49d-keys-diagnose).
+Command reference: [`port49d keys-diagnose`](../../reference/commands/port49d.md#port49d-keys-diagnose).
 
 ```sh title="On the port49d server"
 port49d keys-diagnose --device NAME --capture FILE

@@ -22,7 +22,7 @@ their port49 sessions. [Identities](../../how-it-works/identities.md) explains h
     - Set `issuer: https://login.microsoftonline.com/<your tenant id>/v2.0`, with your own tenant's id and never `common`.
     - Signing someone out or disabling them in Entra does **not** end their port49 access: the same list offers no back-channel logout. Their
       access goes on until their port49 certificate expires, up to 12 hours by default. To end it now, run
-      [`port49 revoke`](../../reference/commands.md#port49-revoke) ([how](../../operate/people/revoke.md)).
+      [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) ([how](../../operate/people/revoke.md)).
 
     **Okta:** we don't know whether its tokens carry `email_verified`, or whether it sends a back-channel logout. Check both. Until you have,
     revoke people with `port49 revoke` too.
@@ -67,14 +67,14 @@ their port49 sessions. [Identities](../../how-it-works/identities.md) explains h
     The config refuses an `oidc` human verifier with no `issuance`, unless an x509 verifier with `per_login_mfa.idp_mfa`
     sits beside it.
 
-3. Make the issuing CA once, on one broker: [`port49-broker init-issuer`](../../reference/commands.md#port49-broker-init-issuer). Step 7 of your install guide has the command, and
+3. Make the issuing CA once, on one broker: [`port49-broker init-issuer`](../../reference/commands/port49-broker.md#port49-broker-init-issuer). Step 7 of your install guide has the command, and
    [key rotation](../../operate/keys/issuing-ca.md#the-issuing-ca) covers copying it to other brokers. If the CA was lost,
    restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
 
 4. Restart the broker. Then sign in from a test account, with `port49` installed and configured for this broker
    ([Set up your own client](../your-client.md), the next Install step, does both). On your workstation, run:
 
-    Command reference: [`port49 login`](../../reference/commands.md#port49-login).
+    Command reference: [`port49 login`](../../reference/commands/port49.md#port49-login).
 
     ```sh title="On your workstation"
     port49 login --oidc
@@ -155,7 +155,7 @@ If the broker cannot write the record, it answers 503 and the provider retries. 
 In that case the broker's log spells out the recovery for the principal. Run both steps on your workstation. They need
 `revoke_others` and `lift_revocations` and a touch each:
 
-1. End the principal's sessions: [`port49 revoke --principal <principal>`](../../reference/commands.md#port49-revoke).
+1. End the principal's sessions: [`port49 revoke --principal <principal>`](../../reference/commands/port49.md#port49-revoke).
 2. Lift the revocation: `port49 revoke --lift --principal <principal>`. When to lift depends on the log line:
     - If the decision log shows the `backchannel_logout` record, lift at once.
     - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint

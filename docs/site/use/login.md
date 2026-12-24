@@ -5,7 +5,7 @@ description: Sign in with port49 login using a certificate, OIDC or a directory 
 
 # Log in
 
-This page shows how to sign in with [`port49 login`](../reference/commands.md#port49-login). At the end you have a session, held by an agent on your
+This page shows how to sign in with [`port49 login`](../reference/commands/port49.md#port49-login). At the end you have a session, held by an agent on your
 machine, and you can reach devices. Your admin tells you which method to use. You need the
 [client installed](install-client.md), plus the broker's URL and CA from your admin. Run every command on
 this page on your workstation.
@@ -43,7 +43,7 @@ Pick your method's tab and run its command. Each one ends the same way.
     ```
 
 You should see `port49: logged in to <broker>; the session ends at <time>`, with the agent's process id and
-the path of its log. Then run [`port49 identity`](../reference/commands.md#port49-identity) to see who the broker thinks you are.
+the path of its log. Then run [`port49 identity`](../reference/commands/port49.md#port49-identity) to see who the broker thinks you are.
 
 Good to know:
 
@@ -56,7 +56,7 @@ Good to know:
 - `--cert` and `--key` belong to the certificate method. Combining them with `--oidc` or `--directory` is
   refused, and so is naming both of those two together.
 
-Every flag is in the [command reference](../reference/commands.md#port49-login). The config keys are in the
+Every flag is in the [command reference](../reference/commands/port49.md#port49-login). The config keys are in the
 [client configuration reference](../reference/config/client.md).
 
 ## The agent
@@ -68,7 +68,7 @@ The agent holds your session. Every other `port49` command (`token`, `ssh`, `ref
   `port49-<uid>/agent.sock` under the system's temporary directory.
 - The directory is created `0700`. The agent refuses one that is not yours alone, because whoever can reach
   the socket can mint as you.
-- Its log is `agent.log` in the same directory. [`port49 login`](../reference/commands.md#port49-login) prints its path. If the agent exits at
+- Its log is `agent.log` in the same directory. [`port49 login`](../reference/commands/port49.md#port49-login) prints its path. If the agent exits at
   start, it also prints the last lines of the log.
 - The agent marks itself non-dumpable where the platform allows, so a crash does not write your key to
   disk. It says so in its log if it could not.
@@ -83,17 +83,17 @@ The agent exits at whichever comes first:
 
 - The session's end: [`max_session_age`](../reference/config/policy.md#roles-max_session_age) counted from
   the sign-in. The log says `the session reached max_session_age`.
-- The end of its certificate. For a certificate `port49` issued, the next [`port49 login`](../reference/commands.md#port49-login) signs you in
+- The end of its certificate. For a certificate `port49` issued, the next [`port49 login`](../reference/commands/port49.md#port49-login) signs you in
   again.
 - The broker ending the session, for a [revocation](../start/words-we-use.md) or a certificate it no
   longer trusts.
 - `SIGTERM` or `SIGINT`. To end your session now, send one to the agent: `kill <pid>`, with the `agent pid` that
-  [`port49 login`](../reference/commands.md#port49-login) printed. No command signs you out.
+  [`port49 login`](../reference/commands/port49.md#port49-login) printed. No command signs you out.
 
 When the agent is gone, every command says `no agent at <path>` and names `port49 login`. A token already
 minted is single use and short-lived whether or not an agent runs.
 
-To extend a session, run [`port49 refresh`](../reference/commands.md#port49-refresh). It signs the session in again and extends each live device
+To extend a session, run [`port49 refresh`](../reference/commands/port49.md#port49-refresh). It signs the session in again and extends each live device
 session that policy still grants. You should see `this login lasts until <time>`, which is when the agent
 exits next, and one line per device.
 
@@ -106,7 +106,7 @@ on, because `port49d` answers it from the store.
 
 ## One agent, one identity
 
-A second [`port49 login`](../reference/commands.md#port49-login) to a running agent refreshes it (`already logged in to <broker>; refreshing`). That
+A second [`port49 login`](../reference/commands/port49.md#port49-login) to a running agent refreshes it (`already logged in to <broker>; refreshing`). That
 works only when the broker and the certificate are the same ones.
 
 A login for another broker, or with another certificate, is refused with `already holds the agent`. Without

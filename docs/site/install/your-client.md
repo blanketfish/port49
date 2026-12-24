@@ -45,7 +45,7 @@ add [`oidc_ca: ~/.port49/idp-ca.pem`](../reference/config/client.md#oidc_ca). Wi
 
 ## 4. Log in once
 
-Command reference: [`port49 login`](../reference/commands.md#port49-login).
+Command reference: [`port49 login`](../reference/commands/port49.md#port49-login).
 
 ```sh title="On your workstation"
 port49 login

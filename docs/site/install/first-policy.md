@@ -19,7 +19,7 @@ The test commands read your devices from a file.
 
     On a new install nothing is published yet, so use the "A file" tab and write your two devices into a test `inventory.yaml`. Otherwise, save the list that port49-inventory publishes. Run the command on a port49d server: it signs in with that server's own etcd
     certificate, so you need no new certificate. Then copy `inventory.yaml` to your policy repository. Command reference:
-    [`port49 inventory export`](../reference/commands.md#port49-inventory-export).
+    [`port49 inventory export`](../reference/commands/port49.md#port49-inventory-export).
 
     ```sh title="On the port49d server"
     sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
@@ -110,8 +110,8 @@ The key file is `/etc/port49/keys/example-v1` with systemd, `/run/port49/keys/ta
 
 ## 3. Test it
 
-Command reference: [`port49 policy test`](../reference/commands.md#port49-policy-test) and
-[`port49 explain`](../reference/commands.md#port49-explain). `policy test` also checks that your key file is in a folder port49d
+Command reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) and
+[`port49 explain`](../reference/commands/port49.md#port49-explain). `policy test` also checks that your key file is in a folder port49d
 allows. systemd uses another folder than the default, so there the command needs your `port49d.yaml`.
 
 === "systemd"
@@ -187,8 +187,8 @@ Step 3 of that page takes the hash of your file and looks for it in every proces
 
 ## 5. See it work through the broker
 
-On your workstation, sign in ([`port49 login`](../reference/commands.md#port49-login)) and ask the broker who you are
-([`port49 identity`](../reference/commands.md#port49-identity)). This shows the policy in force, so it also shows the file reached it.
+On your workstation, sign in ([`port49 login`](../reference/commands/port49.md#port49-login)) and ask the broker who you are
+([`port49 identity`](../reference/commands/port49.md#port49-identity)). This shows the policy in force, so it also shows the file reached it.
 
 ```sh title="On your workstation"
 port49 login

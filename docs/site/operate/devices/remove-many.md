@@ -51,7 +51,7 @@ Raise **both** limits, in this order. The service has one, and port49d and the b
 
     === "Containers"
 
-        Add `inventory: {max_removed_percent: 100}` to `config/port49d.yaml` and to `config/port49-broker.yaml`. Copy them into the volumes, check them ([`port49d check-config`](../../reference/commands.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands.md#port49-broker-check-config)), and send both processes SIGHUP.
+        Add `inventory: {max_removed_percent: 100}` to `config/port49d.yaml` and to `config/port49-broker.yaml`. Copy them into the volumes, check them ([`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config), [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)), and send both processes SIGHUP.
         `kill` prints `Killed`, and the containers stay up:
 
         ```sh title="On the port49d server, in the Compose folder"
@@ -82,7 +82,7 @@ Keep the default at 10, not 100. A service's first sync after its state is lost 
 
 ## Check a change before it ships
 
-[`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff) runs the same check offline, on a workstation or in CI. For a ten-device `old.yaml` and a `new.yaml`
+[`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff) runs the same check offline, on a workstation or in CI. For a ten-device `old.yaml` and a `new.yaml`
 without the last two devices:
 
 ```sh title="In your policy repository"
@@ -113,8 +113,8 @@ log in to it through port49. port49 says so, once for the change:
 ! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
 ```
 
-The line is in [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff), in the [log](../../fix/index.md#read-the-log) of port49-inventory and of port49d, and in the answer of
-[`port49 inventory sync`](../../reference/commands.md#port49-inventory-sync) (`no_access` in `--json`). With many devices it counts them and names the first ten.
+The line is in [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff), in the [log](../../fix/index.md#read-the-log) of port49-inventory and of port49d, and in the answer of
+[`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync) (`no_access` in `--json`). With many devices it counts them and names the first ten.
 
 A few devices are published. Many are refused, as a removal is: such a device counts toward [`max_removed_percent`](../../reference/config/port49-inventory.md#safety-max_removed_percent), on the
 service and in port49d, each device under one reason only. The refusal names them:
@@ -131,4 +131,4 @@ These never count:
 - a device that had no grant before;
 - a device port49d couldn't serve, because it was refused or had no address;
 - a device whose grant expired;
-- a device that a policy edit alone left without a grant. [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) shows those.
+- a device that a policy edit alone left without a grant. [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) shows those.

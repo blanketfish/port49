@@ -40,7 +40,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 
     === "systemd"
 
-        Command reference: [`port49-broker init-enrollments`](../../reference/commands.md#port49-broker-init-enrollments).
+        Command reference: [`port49-broker init-enrollments`](../../reference/commands/port49-broker.md#port49-broker-init-enrollments).
 
         ```sh title="On the broker server"
         sudo -u port49-broker port49-broker init-enrollments
@@ -68,7 +68,7 @@ code from an authenticator app, and the broker issues the same short-lived certi
 4. Open an enrollment window ([below](#enrolling-the-authenticator)), then sign in from a test account, once `port49` is installed
    ([Set up your own client](../your-client.md) is the next Install step). On a workstation, run:
 
-    Command reference: [`port49 login`](../../reference/commands.md#port49-login).
+    Command reference: [`port49 login`](../../reference/commands/port49.md#port49-login).
 
     ```sh title="On your workstation"
     port49 login --directory
@@ -95,7 +95,7 @@ accounts and workload entries are refused.
 2. Past either limit the answer is `429 sign_in_throttled`.
 3. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past the limit.
 4. A successful sign-in clears that person's count.
-5. At 3am, [`port49 directory unlock <principal>`](../../reference/commands.md#port49-directory-unlock) clears one person's count. Run it on your workstation, through your
+5. At 3am, [`port49 directory unlock <principal>`](../../reference/commands/port49.md#port49-directory-unlock) clears one person's count. Run it on your workstation, through your
    agent.
 
 ## Enrolling the authenticator
@@ -106,7 +106,7 @@ A person with no authenticator enrolls at a sign-in whose password is right, onl
 |---|---|---|
 | `enrollment.open_until` | a date you set, for the whole fleet (a rollout) | none |
 | `enrollment.new_entries_for` | after the entry's creation (`whenCreated` or `createTimestamp`) | 336h |
-| `enrollment.reopen_for` | after [`port49 directory reset-second-factor <principal>`](../../reference/commands.md#port49-directory-reset-second-factor) | 24h |
+| `enrollment.reopen_for` | after [`port49 directory reset-second-factor <principal>`](../../reference/commands/port49.md#port49-directory-reset-second-factor) | 24h |
 
 `port49 directory reset-second-factor --all` opens the reopen window for everyone who has no working second factor.
 
@@ -132,11 +132,11 @@ If the store is missing or unreadable:
 
 1. Password sign-in is refused with 503 `enrollment_store_lost`. Every other sign-in path keeps serving.
 2. If the broker's log says a key is missing, put that key back as `encryption.previous` and restart the broker.
-   Otherwise restore the store from backup with [`port49 directory import`](../../reference/commands.md#port49-directory-import). With no backup, run
-   [`port49 directory reset-second-factor --all`](../../reference/commands.md#port49-directory-reset-second-factor) and let everyone enroll again.
-3. [`port49-broker export-enrollments`](../../reference/commands.md#port49-broker-export-enrollments) writes a copy for the backup
+   Otherwise restore the store from backup with [`port49 directory import`](../../reference/commands/port49.md#port49-directory-import). With no backup, run
+   [`port49 directory reset-second-factor --all`](../../reference/commands/port49.md#port49-directory-reset-second-factor) and let everyone enroll again.
+3. [`port49-broker export-enrollments`](../../reference/commands/port49-broker.md#port49-broker-export-enrollments) writes a copy for the backup
    ([Backup and restore](../backups-and-monitoring.md#what-to-back-up)).
 
-The operator commands are [`port49 directory forget`](../../reference/commands.md#port49-directory-forget), `unlock` and `reset-second-factor`. Run them on your workstation,
+The operator commands are [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget), `unlock` and `reset-second-factor`. Run them on your workstation,
 through your agent. Each needs its `api:` right and a press of your security key
 ([Set up admin access](../admin-access.md)).

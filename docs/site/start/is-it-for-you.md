@@ -72,8 +72,8 @@ each person in the policy.
 
 `port49` runs on Linux and macOS; no Windows client, WSL untested. OIDC and directory sign-ins last 12 hours by default.
 
-[`port49 ssh`](../reference/commands.md#port49-ssh) connects with OpenSSH. For SecureCRT or PuTTY,
-[`port49 token`](../reference/commands.md#port49-token) prints a token for one device and username, to paste at the
+[`port49 ssh`](../reference/commands/port49.md#port49-ssh) connects with OpenSSH. For SecureCRT or PuTTY,
+[`port49 token`](../reference/commands/port49.md#port49-token) prints a token for one device and username, to paste at the
 password prompt. Use it within 30s to 15m ([`token_ttl`](../reference/config/policy.md#subjects-token_ttl)).
 Because devices retry, that device accepts it again for 15 minutes after each use, 2 hours at most
 ([`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl)).

@@ -62,13 +62,13 @@ revoke-offline.sh NAMESPACE RELEASE -- REVOKE_FLAGS
 |---|---|
 | `NAMESPACE` | The Kubernetes namespace of the release. |
 | `RELEASE` | The Helm release name. |
-| `REVOKE_FLAGS` | Everything after `--` goes to [`port49-broker revoke`](commands.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty. |
+| `REVOKE_FLAGS` | Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty. |
 
 It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.
 
 It scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself.
 
-Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands.md#port49-revoke).
+Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke).
 
 Example:
 
@@ -204,7 +204,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-inventoryService-sync"></a>`inventoryService.sync` | `[]` | The sources the inventory service reads, as under [`sync`](config/port49-inventory.md#sync-name) in port49-inventory.yaml. A list with entries turns the service on, and then `inventoryService.existingSecret`, `.tls.existingSecret` and `.signingPublicKey` are needed. The files of `existingSecret` are in `/etc/port49/inventory`. |
 | <a id="value-inventoryService-startOnly"></a>`inventoryService.startOnly` | `false` | `true` starts the service alone. port49d and the brokers stay on `inventory`, so that you can compare the two before you switch. |
-| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `""` | The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands.md#port49d-key-inventory). |
+| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `""` | The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
 | <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `""` | The name of the Secret with `tls.crt` and `tls.key` for the name `<release>-inventory.<namespace>.svc`, issued by the CA in `etcd.caSecret`. |
 | <a id="value-inventoryService-signingPublicKey"></a>`inventoryService.signingPublicKey` | `""` | The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key. |
 | <a id="value-inventoryService-backupSigningPublicKey"></a>`inventoryService.backupSigningPublicKey` | `""` | The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it. |

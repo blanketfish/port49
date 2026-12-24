@@ -249,22 +249,24 @@ func Pages(root string) (map[string]string, error) {
 	}
 	out[refusalsSnippet] = RefusalsSnippet()
 	out[pythonRefusals] = PythonRefusals()
-	mk, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
-	if err != nil {
-		return nil, err
-	}
-	if out[llmsPage], err = LLMsTxt(mk, filepath.Join(root, "docs", "site")); err != nil {
-		return nil, err
-	}
 	cs, err := Commands(root)
 	if err != nil {
 		return nil, err
 	}
-	out[commandsPage] = CommandsPage(cs)
+	for _, bn := range binaries() {
+		out[commandsPage(bn.Name)] = CommandsPage(bn, cs)
+	}
 	if out[helmChartPage], err = helmChart(root); err != nil {
 		return nil, err
 	}
 	if out[LinksPath], err = LinksJSON(cs); err != nil {
+		return nil, err
+	}
+	mk, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
+	if err != nil {
+		return nil, err
+	}
+	if out[llmsPage], err = LLMsTxt(mk, filepath.Join(root, "docs", "site"), out); err != nil {
 		return nil, err
 	}
 	// A paragraph over sixty words is cut after a sentence on every page of the reference but the lab register.

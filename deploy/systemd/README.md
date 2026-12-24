@@ -119,7 +119,7 @@ The two encryption files hold one value and sit outside `/etc/port49/keys`, whic
 With two brokers, give both one name: DNS with both addresses, or a TCP load balancer. Put that name in both brokers' certificates, in `broker:` of
 every person's [client config](https://blanketfish.github.io/port49/latest/install/your-client/), and in the provider's logout URL. Any broker serves any person, because the sessions are in etcd.
 
-1. Make the sealing key once, on one `port49d` and broker server ([`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing)):
+1. Make the sealing key once, on one `port49d` and broker server ([`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing)):
 
     ```sh title="On the port49d server"
     sudo port49d key sealing
@@ -138,7 +138,7 @@ every person's [client config](https://blanketfish.github.io/port49/latest/insta
     ssh -t host 'sudo port49d key sealing --import encryption.key && shred -u encryption.key'
     ```
 3. Make the TACACS+ key. A group of devices can share one: the policy's `key_groups` say which devices use which. Run
-   [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device). `example-v1` is the name the example policy's `secret_ref` uses:
+   [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device). `example-v1` is the name the example policy's `secret_ref` uses:
 
     ```sh title="On the port49d server"
     sudo port49d key device example-v1
@@ -268,7 +268,7 @@ broker:
     The shipped setting refuses every certificate whose CA names no responder. Never set `disabled: true` outside a trial.
     See [Client certificates](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/).
 
-To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
+To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) in step 6.
 
 ## 5. Give port49 its etcd roles
 
@@ -280,7 +280,7 @@ and run them as etcd's root on an etcd server.
   `port49d` credential cannot lift a revocation.
 - Until etcd's authentication is on, the roles do nothing, and `port49d` refuses to start. The fourth point below turns it on. `roles.sh` doesn't: its last lines are a comment.
 
-1. Make the commands. [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) reads both configs and prints `etcdctl` commands. It changes nothing itself:
+1. Make the commands. [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) reads both configs and prints `etcdctl` commands. It changes nothing itself:
 
     ```sh title="On the port49d server"
     port49d store-roles --config /etc/port49/port49d.yaml --broker-config /etc/port49/port49-broker.yaml > roles.sh
@@ -319,7 +319,7 @@ etcdctl auth status
 
 Starting turns on `port49d` and the broker. Check the configs first, so a mistake shows up before a restart loop.
 
-1. Check both configs with [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) and [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-check-config). The check reads no secret and does not wait for etcd. What it checks is in the
+1. Check both configs with [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) and [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-check-config). The check reads no secret and does not wait for etcd. What it checks is in the
    [configuration reference](https://blanketfish.github.io/port49/latest/reference/config/port49d/#checking-a-config-before-a-restart):
 
     ```sh title="On the port49d and broker servers"
@@ -335,7 +335,7 @@ Starting turns on `port49d` and the broker. Check the configs first, so a mistak
     ```sh title="On the port49d and broker servers"
     sudo systemctl enable --now port49d port49-broker
     ```
-3. Check that they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-healthcheck), [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-healthcheck)):
+3. Check that they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck), [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     port49d healthcheck --ready && port49-broker healthcheck --ready
@@ -354,10 +354,10 @@ in. Do this if you added `issuance: {}` in step 4, as OIDC and directory passwor
 
 !!! warning "Don't make a second CA"
     If the CA was lost later on, don't run `init-issuer` again. Restore the two files from another broker or a backup: certificates
-    from the old CA don't work with a new one. Don't run [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-forget-issuer) either: it removes the
+    from the old CA don't work with a new one. Don't run [`port49-broker forget-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-forget-issuer) either: it removes the
     store's record of the CA, and every certificate issued under it stops working.
 
-1. On one broker server, make the CA ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer)):
+1. On one broker server, make the CA ([`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer)):
 
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-issuer
@@ -393,7 +393,7 @@ directory password sign-in. Skip it otherwise.
        enrolled person would lose their authenticator. Without it, the broker says `enrollment_store_lost`
        and you restore with `port49 directory import`.
 
-1. On one broker server, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments) once, by hand:
+1. On one broker server, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments) once, by hand:
 
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-enrollments
@@ -453,7 +453,7 @@ Delete the copy once the new version runs: `sudo rm -r /root/port49-etc-before-<
 
 Do this before the restart in the next step: a new port49d can refuse to start for a grant the old roles lack. Install the
 package first (the first command of the next step restarts nothing), so that you print the roles with the new `port49d`.
-Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
+Run [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) as in [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles) and run its output as etcd's root. port49d does not apply
 roles for you. It refuses to start for some missing grants and names `port49d store-roles` in the line, for
 example `the daemon's role cannot read meta/witness`. It does not check every grant, so do not wait for a
 refusal.
@@ -484,7 +484,7 @@ port49d healthcheck --ready && port49-broker healthcheck --ready
 The version is the new one, and both healthchecks exit 0.
 
 If this host runs `port49-inventory`, restart it too. The package does not, so until you do, the service
-runs the old version. Run this on the inventory sync server ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-inventory-check-config), [`healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/#port49-inventory-healthcheck)):
+runs the old version. Run this on the inventory sync server ([`port49-inventory check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config), [`healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-healthcheck)):
 
 ```sh title="On the inventory sync server"
 systemctl is-enabled port49-inventory          # "enabled" means this host runs it
@@ -534,7 +534,7 @@ runs on the `port49d` or broker server that fails.
     journalctl -u port49d -b
     journalctl -u port49-broker -b
     ```
-2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running service:
+2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running service:
 
     ```sh title="On the port49d and broker servers"
     sudo -u port49d port49d check-config
@@ -648,7 +648,7 @@ Someone changed the directory's owner, or `state_dir` points outside `StateDirec
 
 ## store-roles refuses and prints no commands
 
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
 
 1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
 2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.

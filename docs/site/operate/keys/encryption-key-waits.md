@@ -17,7 +17,7 @@ contexts expire.
     never treated as "not enrolled", so its owner can't sign in with a password.
 
     To recover, put the old key back as `previous` and restart the broker. Only if the key is gone, run
-    [`port49 directory reset-second-factor`](../../reference/commands.md#port49-directory-reset-second-factor) for each person. That replaces the record for good.
+    [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor) for each person. That replaces the record for good.
 
 ## What to wait for
 

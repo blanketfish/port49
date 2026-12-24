@@ -6,7 +6,7 @@ description: Keep the session key on a YubiKey, check it with port49 hwkey, and 
 # Hardware keys
 
 This page sets up a YubiKey to hold your session key, so a stolen laptop can't copy it. A device's policy
-can also require a touch on that key at login. At the end, [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) ends with `ready`.
+can also require a touch on that key at login. At the end, [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) ends with `ready`.
 
 You need the client build of `port49` and its PKCS#11 module (`libykcs11`): [install the
 client](install-client.md) first. The static build can't read a YubiKey. Run every command on this page on
@@ -31,7 +31,7 @@ are in the [client reference](../reference/config/client.md), and the broker's s
 
 ## 1. Check the key
 
-Run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) to see whether the key is ready.
+Run [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) to see whether the key is ready.
 It reads the token and reports. It opens no key with the PIN and writes nothing.
 
 ```sh title="On your workstation"
@@ -60,7 +60,7 @@ Each later line is a check, `ok` or `FAIL` with a reason. The names are `session
 `attestation_roots`, `session_attested`, `touch_attested`, `touch_policy` and `same_token`. `status` alone
 also runs `config_issued_key`, `config_touch_key`, `issued_certificate`, `certificate_expiry` and `agent`.
 A serial is always shown masked. The exit codes are in
-[Client exit codes and JSON](../reference/client-commands.md#exit-codes).
+[Client exit codes and JSON](../reference/commands/port49.md#exit-codes).
 
 If the roots can't be fetched, the command exits 2 and names the way out:
 
@@ -78,7 +78,7 @@ If the roots can't be fetched, the command exits 2 and names the way out:
 
 ## 2. Set the key up
 
-Run [`port49 hwkey setup`](../reference/commands.md#port49-hwkey-setup) to write the key into your config.
+Run [`port49 hwkey setup`](../reference/commands/port49.md#port49-hwkey-setup) to write the key into your config.
 It runs the same checks. When all pass, it writes [`issued_key`](../reference/config/client.md#issued_key) and [`touch_key`](../reference/config/client.md#touch_key) into your own config file
 and nothing else.
 
@@ -86,7 +86,7 @@ and nothing else.
 port49 hwkey setup
 ```
 
-Then run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) again. You should see `ready`.
+Then run [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) again. You should see `ready`.
 
 - If `issued_key` or `touch_key` already names another key, `setup` shows both values and asks at a
   terminal. With no terminal, it changes nothing and exits 1.
@@ -114,14 +114,14 @@ Slot `9c` prints the same lines with `--touch-policy ALWAYS`.
 
 ## 3. Log in with the key
 
-Run [`port49 login`](../reference/commands.md#port49-login). It asks for the key's PIN once, on the terminal, with echo off. The PIN is never on a
+Run [`port49 login`](../reference/commands/port49.md#port49-login). It asks for the key's PIN once, on the terminal, with echo off. The PIN is never on a
 command line, in the environment, or in a log.
 
 A wrong PIN is sent once and never retried. After the first wrong PIN the message says `fewer tries are
 left`. After the second it says `one try is left before the key locks`. A blocked PIN is unblocked with the
 PUK: `ykman piv access unblock-pin`.
 
-When a device asks for a touch, [`port49 token`](../reference/commands.md#port49-token) and [`port49 ssh`](../reference/commands.md#port49-ssh) say `touch your key now`, and the key
+When a device asks for a touch, [`port49 token`](../reference/commands/port49.md#port49-token) and [`port49 ssh`](../reference/commands/port49.md#port49-ssh) say `touch your key now`, and the key
 blinks. If you don't touch it in about 15 seconds, the request ends with
 `no touch within 15s; touch the key when it blinks and try again`. The key stays unlocked and no PIN try is
 spent.
@@ -144,7 +144,7 @@ again ([the session](../how-it-works/tokens-receipts-contexts.md#the-session)).
     [Administer: revocation](../operate/people/revoke.md).
 
 !!! warning "Unmeasured"
-    - We haven't run [`port49 hwkey status`](../reference/commands.md#port49-hwkey-status) and `setup` against a real YubiKey, so we don't know how they
+    - We haven't run [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) and `setup` against a real YubiKey, so we don't know how they
       behave there. We also don't know whether `libykcs11` lists a slot's key when the slot holds no
       certificate ([L91](../reference/lab-register.md#l91), open). Read `ykman piv info` before and after.
     - We measured the touch timeout, the low-tries warnings and the wrong-PIN behavior on one YubiKey 5C

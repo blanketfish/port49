@@ -49,7 +49,7 @@ A supervisor that restarts a container must use `/healthz`, not `/readyz`. See
 
 ## 2. Ask for the state of each store {#store-status}
 
-Use [`port49d store-status`](../../reference/commands.md#port49d-store-status) to see which store is down and how
+Use [`port49d store-status`](../../reference/commands/port49d.md#port49d-store-status) to see which store is down and how
 old port49d's copy of the directory is.
 
 === "systemd"
@@ -70,7 +70,7 @@ old port49d's copy of the directory is.
     kubectl -n port49 exec <pod> -- port49d store-status
     ```
 
-On a broker, run [`port49-broker store-status`](../../reference/commands.md#port49-broker-store-status) the same
+On a broker, run [`port49-broker store-status`](../../reference/commands/port49-broker.md#port49-broker-store-status) the same
 way. It asks `127.0.0.1:9050`. For another address, give that process's
 [`metrics_listen`](../../reference/config/port49d.md#metrics_listen) address with `--metrics`.
 
@@ -97,7 +97,7 @@ Have the person run this on their own computer. It asks the broker and names the
 port49 explain --device <device>
 ```
 
-See [`port49 explain`](../../reference/commands.md#port49-explain).
+See [`port49 explain`](../../reference/commands/port49.md#port49-explain).
 
 ## When a check fails
 

@@ -12,7 +12,7 @@ its `api:` right and a press of your security key ([admin access](../../install/
 ## A lost authenticator (directory password sign-in)
 
 1. Open an enrollment window for that person. Command reference:
-   [`port49 directory reset-second-factor`](../../reference/commands.md#port49-directory-reset-second-factor).
+   [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor).
 
     ```sh title="On your workstation"
     port49 directory reset-second-factor user:alice@example.com
@@ -33,7 +33,7 @@ After too many wrong attempts the answer is `429 sign_in_throttled`. Clear one p
 port49 directory unlock user:alice@example.com
 ```
 
-Command reference: [`port49 directory unlock`](../../reference/commands.md#port49-directory-unlock).
+Command reference: [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock).
 
 ## A lost or stolen hardware key
 
@@ -43,5 +43,5 @@ sessions and refuses new ones until you lift it.
 ## Nobody's second factor works any more
 
 If the enrollment store is lost and you have no backup, let everyone enroll again with
-[`port49 directory reset-second-factor --all`](../../reference/commands.md#port49-directory-reset-second-factor). The page on
+[`port49 directory reset-second-factor --all`](../../reference/commands/port49.md#port49-directory-reset-second-factor). The page on
 [the enrollment store](../../install/sign-in/directory-password.md#the-enrollment-store) says when not to use `--all`.

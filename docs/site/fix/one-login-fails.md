@@ -11,7 +11,7 @@ Use this page when one person or one device cannot log in and the rest can. You 
 
 **Check:**
 
-1. Have the person run [`port49 explain --device <device>`](../reference/commands.md#port49-explain). Look for the grant it names, or the reason none
+1. Have the person run [`port49 explain --device <device>`](../reference/commands/port49.md#port49-explain). Look for the grant it names, or the reason none
    applies.
 2. [Find the attempt in the decision log](#find-the-attempt), by `device.nas`, or by source address for an `unvalidated`
    record. Look at its [reason](../reference/reason-codes.md).
@@ -21,9 +21,9 @@ Use this page when one person or one device cannot log in and the rest can. You 
 | The record says | Cause | Fix |
 |---|---|---|
 | `no_grants_matched` | No grant of theirs selects this device. | Fix the grant ([change the policy](../operate/policy/change.md)) or the device's inventory entry ([change a device](../operate/devices/change.md)). |
-| `token_not_found`, with `auth.credential_unrecognized: true` | What the person typed is not a port49 token. They typed a directory password or a local account's password. | They log in with [`port49 ssh <device>`](../reference/commands.md#port49-ssh), which supplies the token ([connect to a device](../use/connect.md)). |
-| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../how-it-works/tokens-receipts-contexts.md)). | The person [mints](../start/words-we-use.md) a new one with [`port49 token`](../reference/commands.md#port49-token). |
-| `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Find the current key with [`port49 keys show`](../reference/commands.md#port49-keys-show), which you run in your policy repository, then [put it on the device](../operate/keys/device-key.md). |
+| `token_not_found`, with `auth.credential_unrecognized: true` | What the person typed is not a port49 token. They typed a directory password or a local account's password. | They log in with [`port49 ssh <device>`](../reference/commands/port49.md#port49-ssh), which supplies the token ([connect to a device](../use/connect.md)). |
+| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../how-it-works/tokens-receipts-contexts.md)). | The person [mints](../start/words-we-use.md) a new one with [`port49 token`](../reference/commands/port49.md#port49-token). |
+| `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Find the current key with [`port49 keys show`](../reference/commands/port49.md#port49-keys-show), which you run in your policy repository, then [put it on the device](../operate/keys/device-key.md). |
 | `unvalidated`, `diagnosis: unadmitted_source` | The source address is not in the inventory. `unvalidated.source` names it. A device whose address changed looks like this. | Fix the device's address in the inventory. |
 | `unvalidated`, `diagnosis: transport_mismatch` | The device reached the listener for the other transport (TCP or TLS). | Point the device at the right port. |
 | `unvalidated`, `diagnosis: device_quarantined` or `admission_refused` | port49d is refusing this device on purpose. | See the diagnosis in [reason codes](../reference/reason-codes.md). |
@@ -43,7 +43,7 @@ broker's.
 
 ## A session ended early {#my-session-ended-early}
 
-**You see:** [`port49 ssh`](../reference/commands.md#port49-ssh) exits 255, the agent says the session ended, or a command is denied
+**You see:** [`port49 ssh`](../reference/commands/port49.md#port49-ssh) exits 255, the agent says the session ended, or a command is denied
 `context_stale` or `credential_revoked`.
 
 **Check:** read the person's last records in the decision log. The `refresh` or `revoke` record just before
@@ -68,12 +68,12 @@ the denial names the cause.
 
 ## "The principal was revoked" {#it-says-the-principal-was-revoked-at}
 
-**You see:** [`port49 token`](../reference/commands.md#port49-token) or [`port49 ssh`](../reference/commands.md#port49-ssh) prints `this principal was revoked at <time>; nothing is minted
+**You see:** [`port49 token`](../reference/commands/port49.md#port49-token) or [`port49 ssh`](../reference/commands/port49.md#port49-ssh) prints `this principal was revoked at <time>; nothing is minted
 for it until an operator lifts the revocation (port49 revoke --lift)`. For a certificate revoked at its CA:
 `this certificate was revoked at its CA (<origin>) and marked at <time>; nothing is minted for it; request a
 new certificate`.
 
-**Check:** run [`port49 revoke --list`](../reference/commands.md#port49-revoke). It shows every revocation mark in force. A mark does not expire, and
+**Check:** run [`port49 revoke --list`](../reference/commands/port49.md#port49-revoke). It shows every revocation mark in force. A mark does not expire, and
 the person is refused `credential_revoked` at every mint while it stands.
 
 **Cause and fix:**
@@ -92,7 +92,7 @@ the person is refused `credential_revoked` at every mint while it stands.
 
 ## `port49 ssh` sends an empty password {#port49-ssh-sends-an-empty-password}
 
-**You see:** [`port49 ssh`](../reference/commands.md#port49-ssh) connects and the login fails as though the password were empty.
+**You see:** [`port49 ssh`](../reference/commands/port49.md#port49-ssh) connects and the login fails as though the password were empty.
 
 **Check:**
 

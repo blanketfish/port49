@@ -24,7 +24,7 @@ new id, so port49 sees a different entry that claims the same person and refuses
     port49 directory forget user:alice@example.com
     ```
 
-    Command reference: [`port49 directory forget`](../../reference/commands.md#port49-directory-forget).
+    Command reference: [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget).
 
 3. Ask the person to sign in. port49 ties them to the entry it finds now.
 
@@ -32,7 +32,7 @@ new id, so port49 sees a different entry that claims the same person and refuses
 
 !!! warning "Run it again after an etcd restore"
     A restore from a backup older than the forget brings the old tie back. Run
-    [`port49 directory forget`](../../reference/commands.md#port49-directory-forget) again after the restore. port49d tells a restore from
+    [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again after the restore. port49d tells a restore from
     its own record of the store's last state, with or without etcd's `--bump-revision`, and says so in
     [port49_store_restore_detected](../../reference/alerts.md#port49_store_restore_detected). The steps are on
     [Restore from a backup](../servers/restore.md).

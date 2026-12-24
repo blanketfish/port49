@@ -128,7 +128,7 @@ If the repair restores etcd from a snapshot, the rules for a restored session st
 This is about the directory store only: a region that cannot reach the directory etcd. Its session store still
 answers. Devices notice nothing, and port49 serves from the copy it last read.
 
-1. Run [`port49d store-status`](../reference/commands.md#port49d-store-status) on the server. It prints `unreachable` and exits 3 for the directory.
+1. Run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) on the server. It prints `unreachable` and exits 3 for the directory.
 2. Restore the link to the directory. The revocation marks catch up when it comes back.
 3. Until then, run admin commands from a region that reaches the directory.
 
@@ -138,10 +138,10 @@ What else you can see while the link is down:
 |---|---|---|
 | The link to the directory goes down | The line `directory store: not answering (...): serving from the cache`. `port49_store_directory_reachable` is 0. Alerts [port49_store_directory_unreachable](../reference/alerts.md#port49_store_directory_unreachable), then [port49_store_directory_stale](../reference/alerts.md#port49_store_directory_stale). | Restore the link. |
 | Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
-| A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region ([`port49 revoke --lift`](../reference/commands.md#port49-revoke)). |
+| A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region ([`port49 revoke --lift`](../reference/commands/port49.md#port49-revoke)). |
 | A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
-| `port49 revoke`, [`port49 directory unlock`](../reference/commands.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
-| [`port49-broker init-enrollments`](../reference/commands.md#port49-broker-init-enrollments) on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
+| `port49 revoke`, [`port49 directory unlock`](../reference/commands/port49.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
+| [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments) on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
 | A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours). |
 | A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after [`start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout). Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
 
@@ -220,13 +220,13 @@ is no, port49d closes every listener, as it does for a store that is down.
 |---|---|---|
 | etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](#etcd-make-room). |
 | etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](#etcd-corrupt). |
-| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about a minute. | Run the etcdctl line port49d prints, or give the role the grants [`port49d store-roles`](../reference/commands.md#port49d-store-roles) prints. |
+| port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about a minute. | Run the etcdctl line port49d prints, or give the role the grants [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles) prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about a minute. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
 What you see:
 
 - port49d says the cause on stderr, which is in [its log](index.md#read-the-log).
-  [`port49d healthcheck --ready`](../reference/commands.md#port49d-healthcheck) fails with the same sentence, and
+  [`port49d healthcheck --ready`](../reference/commands/port49d.md#port49d-healthcheck) fails with the same sentence, and
   `port49_store_writable` is 0. Run it where port49d runs: on the port49d server, in the Compose folder with
   `docker compose exec port49d port49d healthcheck --ready`, or with `kubectl -n port49 exec port49-port49d-0 -- port49d healthcheck --ready`.
 - The alert [port49_store_refuses_writes](../reference/alerts.md#port49_store_refuses_writes) pages.

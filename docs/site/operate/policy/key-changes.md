@@ -22,7 +22,7 @@ go on with the previous policy, and [port49_policy_file_refused](../../reference
 - **Access that the policy takes away still ends,** because port49-broker applies the policy on its own. On Junos, an open
   session keeps its rights until logout, as with every policy edit.
 - **Sessions on a device that the policy quarantines keep their old rights.** port49d names these devices in its log. End the
-  sessions with [`port49 revoke --principal`](../../reference/commands.md#port49-revoke).
+  sessions with [`port49 revoke --principal`](../../reference/commands/port49.md#port49-revoke).
 - **A stolen device that you try to keep out with a policy edit stays in.** Take it out of the inventory instead. port49d
   still takes that.
 - **In a trial, where port49d runs its own broker, everything waits.** If it's urgent, use `port49 revoke --principal`.

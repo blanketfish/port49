@@ -35,7 +35,7 @@ The service honors `HTTPS_PROXY` and `NO_PROXY` for each source. After an edit, 
 sudo -u port49-inventory port49-inventory check-config
 ```
 
-Command reference: [`port49-inventory check-config`](../../reference/commands.md#port49-inventory-check-config).
+Command reference: [`port49-inventory check-config`](../../reference/commands/port49-inventory.md#port49-inventory-check-config).
 
 ## Check your devices first
 
@@ -46,7 +46,7 @@ Each device needs a name without spaces, a platform and a primary IP.
 - Two devices with the same name or the same address [stop the whole sync](../../fix/devices-left-out.md#duplicates). Nothing
   changes until you fix it.
 - **Devices behind NAT** work only if each has its own fixed address that port49 sees. If your source doesn't hold that
-  address, list the device in a `type: file` source with it. [`port49 ssh`](../../reference/commands.md#port49-ssh) connects to the same address, so the device must
+  address, list the device in a `type: file` source with it. [`port49 ssh`](../../reference/commands/port49.md#port49-ssh) connects to the same address, so the device must
   accept SSH there. One name in two sources stops the sync, so keep that device out of the synced source with a tag
   filter (below).
 - **Virtual firewalls and routers** are often kept as virtual machines. port49 reads those only if you ask
@@ -70,7 +70,7 @@ its name on Nautobot.
    devices`. If that is more than the devices you want out, some are missing the tag. Find them before you go on.
    Everything keeps working meanwhile, but no other change arrives.
 3. Raise both limits ([how](../../operate/devices/remove-many.md#a-deliberate-large-removal)), and lower them again after the sync.
-4. Run [`port49 inventory diff --service URL ... --from SEQUENCE`](../../reference/commands.md#port49-inventory-diff) with the sequence from before. It lists each removed
+4. Run [`port49 inventory diff --service URL ... --from SEQUENCE`](../../reference/commands/port49.md#port49-inventory-diff) with the sequence from before. It lists each removed
    device.
 
 If the sync isn't refused in step 1, go straight to step 4.

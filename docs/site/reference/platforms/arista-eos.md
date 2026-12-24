@@ -96,7 +96,7 @@ The earlier reference file had `aaa authentication enable default group port49 l
 - With port49d stopped, anyone who can log in on the console can type `enable` and get full control without being asked for a password. If port49d can't reach its store, the console asks for a password and accepts an empty one.
 - If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control.
 
-[`port49 devices check-config`](../commands.md#port49-devices-check-config) reports the `local` on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)).
+[`port49 devices check-config`](../commands/port49.md#port49-devices-check-config) reports the `local` on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)).
 
 ## Traps
 

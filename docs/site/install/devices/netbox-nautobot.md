@@ -123,7 +123,7 @@ ignores a name that is only in the common name (CN).
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Make it once, with [`port49d key inventory`](../../reference/commands.md#port49d-key-inventory):
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the broker take only lists signed with it. Make it once, with [`port49d key inventory`](../../reference/commands/port49d.md#port49d-key-inventory):
 
     ```sh title="On the inventory sync server"
     sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
@@ -188,7 +188,7 @@ ignores a name that is only in the common name (CN).
 
     Paste the token, press Enter, then Ctrl-D.
 
-    **The signing key.** port49-inventory signs each device list with it, and port49d and the brokers take only lists signed with it. Make it once, with [`port49d key inventory`](../../reference/commands.md#port49d-key-inventory):
+    **The signing key.** port49-inventory signs each device list with it, and port49d and the brokers take only lists signed with it. Make it once, with [`port49d key inventory`](../../reference/commands/port49d.md#port49d-key-inventory):
 
     ```sh title="Where you run kubectl and helm"
     port49d key inventory --dir ~/port49-inventory/signing
@@ -283,10 +283,10 @@ strips, are only left out.
     sudo systemctl enable --now port49-inventory
     ```
 
-    [`check-config`](../../reference/commands.md#port49-inventory-check-config) ends with `the offline checks pass`.
+    [`check-config`](../../reference/commands/port49-inventory.md#port49-inventory-check-config) ends with `the offline checks pass`.
 
     **On a new install,** no device has the tag yet, so the service publishes nothing. That is right. Check that it can read your
-    source, with [`sync --dry-run`](../../reference/commands.md#port49-inventory-sync):
+    source, with [`sync --dry-run`](../../reference/commands/port49-inventory.md#port49-inventory-sync):
 
     ```sh title="On the inventory sync server"
     sudo port49-inventory sync --dry-run
@@ -295,7 +295,7 @@ strips, are only left out.
     You should see `refused; no bundle is published yet`, and a reason that says no device is in the list. Any other reason names what is wrong: the URL, the CA, the
     token or a tag that doesn't exist. Fix it and run the dry run again. Then go on with [What next](#what-next). Step 6 waits for your first device.
 
-    **If port49 serves devices already,** wait for the first sync ([`healthcheck`](../../reference/commands.md#port49-inventory-healthcheck)). That takes under a minute, and
+    **If port49 serves devices already,** wait for the first sync ([`healthcheck`](../../reference/commands/port49-inventory.md#port49-inventory-healthcheck)). That takes under a minute, and
     longer for thousands of devices:
 
     ```sh title="On the inventory sync server"
@@ -407,7 +407,7 @@ The log line says how many devices came:
 port49-inventory: sync (startup): published bundle 1 (sha256:...): first bundle: +412 device(s); 0 quarantined
 ```
 
-Compare the number with the one in NetBox. To see devices that were left out, and why, run [`port49-inventory sync --show-left-out`](../../reference/commands.md#port49-inventory-sync):
+Compare the number with the one in NetBox. To see devices that were left out, and why, run [`port49-inventory sync --show-left-out`](../../reference/commands/port49-inventory.md#port49-inventory-sync):
 
 === "systemd"
 
@@ -450,7 +450,7 @@ Skip this on a new install.
     With containers, run `docker compose run --rm setup /usr/local/bin/setup.sh inventory` after each change of the policy. port49d then has it
     for the comparison. With Helm, [upgrade with the changed policy](../../operate/policy/change.md), and wait until it is in force.
 
-2. Compare the two lists, with [`port49 inventory export`](../../reference/commands.md#port49-inventory-export) and [`port49 inventory diff`](../../reference/commands.md#port49-inventory-diff).
+2. Compare the two lists, with [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export) and [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
 
     === "systemd"
 
@@ -515,7 +515,7 @@ their API closed. Until then they keep `inventory_file`.
     If the file has an `inventory:` block already, put `service:` into it. If your stores are in memory, or the service's certificate comes from
     another CA, set [`ca_file`, `tls_cert_file` and `tls_key_file`](../../reference/config/port49d.md#inventory-service-ca_file) too.
 
-    Then, on one host after the other, run [`check-config`](../../reference/commands.md#port49d-check-config) for both ([`port49-broker`](../../reference/commands.md#port49-broker-check-config)), restart, and [`healthcheck`](../../reference/commands.md#port49d-healthcheck) both ([`port49-broker`](../../reference/commands.md#port49-broker-healthcheck)):
+    Then, on one host after the other, run [`check-config`](../../reference/commands/port49d.md#port49d-check-config) for both ([`port49-broker`](../../reference/commands/port49-broker.md#port49-broker-check-config)), restart, and [`healthcheck`](../../reference/commands/port49d.md#port49d-healthcheck) both ([`port49-broker`](../../reference/commands/port49-broker.md#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     sudo -u port49d port49d check-config
@@ -574,7 +574,7 @@ their API closed. Until then they keep `inventory_file`.
 
 ## 7. Log in
 
-On a new install, you did this at your first device. On an install that works already, run [`port49 ssh`](../../reference/commands.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
+On a new install, you did this at your first device. On an install that works already, run [`port49 ssh`](../../reference/commands/port49.md#port49-ssh) on any computer with the `port49` client, as a user who may log in to that device:
 
 ```sh title="On your workstation"
 port49 ssh leaf-01 -- show version

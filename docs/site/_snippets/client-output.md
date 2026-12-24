@@ -1,16 +1,4 @@
----
-title: Client exit codes and JSON
-description: The JSON output and exit codes of the port49 client commands.
----
-
-# Client exit codes and JSON
-
-A script should check a command's exit code, not its text. The words are for a person and may change.
-
-Every command and flag is in the [command reference](commands.md). This page has what a script needs on top
-of it: the JSON that `port49 token --json` prints, and the exit codes of the client commands.
-
-## port49 token --json
+### port49 token --json
 
 With `--json`, standard output is exactly one JSON object whether the mint worked or not, so a script
 reads one thing. Standard error carries the human words. The object holds the tokens, so treat it as a
@@ -31,7 +19,7 @@ On success it is the broker's answer for that device:
 On a failure the command exits 1 and the object has `device` and one of these forms:
 
 - A refusal by policy. `verdict` is `deny`, and `detail` says why in words. `reason` is a code from
-  [Reason codes](reason-codes.md), the same closed vocabulary the decision log uses. It is never a code
+  [Reason codes](../reason-codes.md), the same closed vocabulary the decision log uses. It is never a code
   that table does not list.
 - A failure of the client or the broker. `error` is one of the codes below, and `detail` says more.
   These codes belong to the command and are never reason codes. The exception is a device the broker
@@ -51,7 +39,7 @@ On a failure the command exits 1 and the object has `device` and one of these fo
 | `connection_changed` | the connection changed during a touch; nothing was sent: run it again |
 | `broker_refused` | the broker refused the request or a proof, or its certificate was refused by the CRL check |
 | `broker_unavailable` | the broker did not answer; try again when it does |
-| `key_locked` | the hardware key needs its PIN: run `port49 login` ([Hardware keys](../use/hardware-keys.md)) |
+| `key_locked` | the hardware key needs its PIN: run `port49 login` ([Hardware keys](../../use/hardware-keys.md)) |
 | `key_absent` | the hardware key is not inserted |
 | `touch_timeout` | no touch arrived in time; run it again and touch when the key blinks |
 | `no_token` | the broker said permit and gave no token; tell the broker's operator |
@@ -60,9 +48,7 @@ On a failure the command exits 1 and the object has `device` and one of these fo
 A token near the end of the session's ceiling also prints a warning. It goes to standard error, so
 `--json` stays one object.
 
-## Exit codes
-
-### port49 login
+### Exit codes of port49 login {#exit-codes}
 
 - `0`: logged in, or an agent that was already running was refreshed.
 - `1`: not logged in. The cause is one of these:
@@ -78,7 +64,7 @@ A token near the end of the session's ceiling also prints a warning. It goes to 
   config file that cannot be read or that others can write, a missing `--broker` or `--broker-ca`, or a key file
   that is readable by others.
 
-### port49 ssh
+### Exit codes of port49 ssh {#exit-codes-ssh}
 
 - `0`: ssh ended with 0.
 - `1`: port49 refused before ssh ran. The cause is one of these:
@@ -101,7 +87,7 @@ reads it first and exits 2.
 `port49 ssh` and `port49 token` read it only when a device asks for an `idp_mfa` sign-in, and there the
 refusal ends the mint with exit 1. A script that reads the cause from the exit code alone gets this case wrong.
 
-## port49 hwkey
+### Exit codes of port49 hwkey {#exit-codes-hwkey}
 
 | Command | Code | Meaning |
 |---|---|---|
@@ -119,7 +105,7 @@ The attestation roots have their own messages, all exit 2, and each names the wa
 - `no attestation roots: the broker <host> serves none ...`. The broker does not verify
   `hardware_key_touch` at all, because `attestation_roots_file` is not set there.
 
-## port49 revoke
+### Exit codes of port49 revoke {#exit-codes-revoke}
 
 - `0`: done; `--list` printed.
 - `1`: nothing was revoked, or it is not known whether it ran.

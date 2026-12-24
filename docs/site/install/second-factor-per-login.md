@@ -34,11 +34,11 @@ The keys that matter:
 - [`reuse_for`](../reference/config/policy.md#scopes-per_login_mfa-reuse_for): how long one proof counts
 
 The scope that carries the requirement is `include`, so a device whose `tier` is missing is still held to it. A grant on an
-include scope is refused, so the grant goes on `core_access`, a second scope with the same match. [`port49 explain`](../reference/commands.md#port49-explain) on
+include scope is refused, so the grant goes on `core_access`, a second scope with the same match. [`port49 explain`](../reference/commands/port49.md#port49-explain) on
 `core1` prints `per_login_mfa accept hardware_key_touch (defaults ∩ scope core); reuse_for 5m (scope core); applies to humans`.
 
 !!! warning "Don't put the requirement on an exclude scope"
-    Do not put the requirement on an `on_missing: exclude` scope to be able to grant on it. [`port49 policy test`](../reference/commands.md#port49-policy-test) reports
+    Do not put the requirement on an `on_missing: exclude` scope to be able to grant on it. [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) reports
     `per_login_mfa_on_missing_exclude`, because a sync that drops `tier` lifts the proof from the device.
 
 The keys:
@@ -59,7 +59,7 @@ How the levels combine and what a refusal looks like:
    broker can verify satisfies it.
 5. It gates logins and refreshes, never a live session. Adding one revokes nothing.
 
-[`port49 policy diff`](../reference/commands.md#port49-policy-diff) fails, as `per_login_mfa_weakened`, on a weakening that no session test asserts. The test must be
+[`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff) fails, as `per_login_mfa_weakened`, on a weakening that no session test asserts. The test must be
 new or changed against the old file. Widening the scope above to `accept: [hardware_key_touch, idp_mfa]` prints this and
 exits 1:
 

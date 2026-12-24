@@ -132,12 +132,12 @@ var chartScripts = []chartScript{
 		Args: [][2]string{
 			{"NAMESPACE", "The Kubernetes namespace of the release."},
 			{"RELEASE", "The Helm release name."},
-			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty."},
+			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty."},
 		},
 		Notes: []string{
 			"It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.",
 			"It scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself.",
-			"Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands.md#port49-revoke).",
+			"Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke).",
 		},
 		Example: "deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com"},
 }

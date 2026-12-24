@@ -128,7 +128,7 @@ On a router that doesn't use port49 yet:
     ```
 
 8. [Put the router into the inventory](index.md#add-to-the-inventory) on every port49d it uses, or start port49d again if you stopped it.
-9. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands.md#port49-ssh)). XR has no save step: the `commit` put the file in.
+9. Log in over SSH as a port49 user ([`port49 ssh`](../../reference/commands/port49.md#port49-ssh)). XR has no save step: the `commit` put the file in.
 
     ```sh title="On your workstation"
     port49 login
@@ -139,7 +139,7 @@ These steps were tested over plain TCP only. On a router that uses port49 alread
 
 ## Check that it works
 
-1. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)), and run a command your policy allows. It should print its output.
+1. Log in as a port49 user ([`port49 login`](../../reference/commands/port49.md#port49-login), then [`port49 ssh`](../../reference/commands/port49.md#port49-ssh)), and run a command your policy allows. It should print its output.
 
     ```sh title="On your workstation"
     port49 login

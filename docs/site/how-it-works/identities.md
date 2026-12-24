@@ -19,7 +19,7 @@ For people:
 | You have | Use |
 |---|---|
 | A PKI and hardware keys | An x509 client certificate |
-| An identity provider and no PKI | OIDC: [`port49 login --oidc`](../reference/commands.md#port49-login) |
+| An identity provider and no PKI | OIDC: [`port49 login --oidc`](../reference/commands/port49.md#port49-login) |
 | Neither | A directory password and an authenticator code: `port49 login --directory` |
 
 For automation:
@@ -53,7 +53,7 @@ Two things follow:
 
 ### An x509 client certificate
 
-[`port49 login`](../reference/commands.md#port49-login) presents a client certificate to the broker. The broker checks the chain, the expiry, the
+[`port49 login`](../reference/commands/port49.md#port49-login) presents a client certificate to the broker. The broker checks the chain, the expiry, the
 revocation status and the client-authentication usage. The handshake proves the person holds the key. The
 agent keeps that connection for [the session](tokens-receipts-contexts.md#the-session).
 
@@ -99,7 +99,7 @@ Wrong attempts are limited:
    refused until the window ends.
 2. Each attempt counts when it arrives, before it is checked, so parallel attempts cannot slip past.
 3. A successful sign-in resets that person's count.
-4. [`port49 directory unlock <person>`](../reference/commands.md#port49-directory-unlock) clears a person's count.
+4. [`port49 directory unlock <person>`](../reference/commands/port49.md#port49-directory-unlock) clears a person's count.
 
 !!! warning "Keep your directory's lockout threshold above 9"
     The windows are fixed, so up to 9 failures can land across a window boundary. Active Directory's
@@ -114,7 +114,7 @@ the key's signature over a nonce, so nothing secret crosses the wire again.
 ## Machines
 
 A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
-[`port49 workload token`](../reference/commands.md#port49-workload-token) mints with no agent for any of them. [Workloads](../install/workloads/index.md) sets each
+[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Workloads](../install/workloads/index.md) sets each
 one up.
 
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a

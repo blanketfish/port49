@@ -153,8 +153,10 @@
 ## Reference
 
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
-- [Command reference](https://blanketfish.github.io/port49/latest/reference/commands/): Every command of port49, port49d, port49-broker and port49-inventory, with its flags and exit codes.
-- [Client exit codes and JSON](https://blanketfish.github.io/port49/latest/reference/client-commands/): The JSON output and exit codes of the port49 client commands.
+- [Client commands](https://blanketfish.github.io/port49/latest/reference/commands/port49/): Every command of port49, with its flags and exit codes.
+- [port49d commands](https://blanketfish.github.io/port49/latest/reference/commands/port49d/): Every command of port49d, with its flags and exit codes.
+- [port49-broker commands](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/): Every command of port49-broker, with its flags and exit codes.
+- [port49-inventory commands](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/): Every command of port49-inventory, with its flags and exit codes.
 - [port49d configuration](https://blanketfish.github.io/port49/latest/reference/config/port49d/): Every key of port49d.yaml and port49-broker.yaml, with its type, default, bound and what a change needs.
 - [Policy file](https://blanketfish.github.io/port49/latest/reference/config/policy/): Every key of the policy file: platform set, platforms, privilege levels, scopes, roles, subjects, grants, tests, acknowledgments, key groups and keys.
 - [Inventory file](https://blanketfish.github.io/port49/latest/reference/config/inventory/): Every key of a device inventory file, the file that tells port49d which devices exist and which key admits each.

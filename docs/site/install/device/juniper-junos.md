@@ -42,7 +42,7 @@ What the file does, in the order it does it:
 !!! warning "A reply over 255 bytes may lock people out"
     On hardware, a longer reply locked users out. port49 does not cap the total reply: `port49 policy test` only warns when one is over 255 bytes. Fix every such warning, and test long policies on your own hardware before you rely on them. [A Junos reply over 255 bytes](../../operate/policy/junos-reply-size.md) explains it.
 
-The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands.md#port49-platform-export). It runs inside the port49d server or its container, where the command and `port49d.yaml` are. It prints `set` and `delete` lines on standard output, and no secret is read.
+The login classes and the remote template user are not in the files. Step 4 below prints them with [`port49 platform export --classes`](../../reference/commands/port49.md#port49-platform-export). It runs inside the port49d server or its container, where the command and `port49d.yaml` are. It prints `set` and `delete` lines on standard output, and no secret is read.
 
 ### If you use TLS, do this first
 
@@ -126,7 +126,7 @@ These steps were tested by loading the whole file and taking it back with `rollb
     show configuration system authentication-order
     ```
 
-2. Log in as a port49 user ([`port49 login`](../../reference/commands.md#port49-login), then [`port49 ssh`](../../reference/commands.md#port49-ssh)). You should get in, with what your policy allows.
+2. Log in as a port49 user ([`port49 login`](../../reference/commands/port49.md#port49-login), then [`port49 ssh`](../../reference/commands/port49.md#port49-ssh)). You should get in, with what your policy allows.
 
     ```sh title="On your workstation"
     port49 login

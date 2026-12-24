@@ -7,9 +7,9 @@ description: Write command and session tests that pin what a policy permits and 
 
 Tests are the policy's own statement of what it should decide. They do two jobs:
 
-- [`port49 policy test`](../../reference/commands.md#port49-policy-test) runs every test and fails when one does not hold, so a change that breaks an intended decision
+- [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) runs every test and fails when one does not hold, so a change that breaks an intended decision
   fails CI.
-- [`port49 policy diff`](../../reference/commands.md#port49-policy-diff) reads the passing tests in the new file as the author's evidence that a widening of access is
+- [`port49 policy diff`](../../reference/commands/port49.md#port49-policy-diff) reads the passing tests in the new file as the author's evidence that a widening of access is
   intended. A widening that no test, or [`acknowledge:`](review.md#acknowledge) entry, accounts for fails the
   diff.
 
@@ -28,7 +28,7 @@ Every test names who it runs as and the device it runs against:
 
 Give `subject` or `principal`, exactly one. A device the inventory does not name fails the test.
 
-A test is answered as the broker answers a mint, as [`port49 explain`](../../reference/commands.md#port49-explain) does:
+A test is answered as the broker answers a mint, as [`port49 explain`](../../reference/commands/port49.md#port49-explain) does:
 
 - a subject with no grant on the device is a deny, `no_grants_matched`;
 - a device with no platform is refused, `device_unconfigured`;
@@ -123,14 +123,14 @@ The keys that matter:
 - [`expect`](../../reference/config/policy.md#tests-expect): what each test expects
 
 A pull request now deletes the `deny:` line, which lets `netops` read the running configuration. The test that pinned
-the deny fails first. [`port49 policy test`](../../reference/commands.md#port49-policy-test) on the new file prints:
+the deny fails first. [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) on the new file prints:
 
 ```text title="You should see"
 FAIL netops on leaf1: "show running-config" -> permit permit_dominates, want deny no_permit_dominates_deny
 3 tests, 1 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-and exits 1. [`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml`](../../reference/commands.md#port49-policy-diff) shows the
+and exits 1. [`port49 policy diff --old main-policy.yaml --new policy.yaml --inventory inventory.yaml`](../../reference/commands/port49.md#port49-policy-diff) shows the
 widening, one line per command form the deny used to cover, and exits 1:
 
 ```text title="You should see"

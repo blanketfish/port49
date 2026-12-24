@@ -65,7 +65,7 @@ while you paste ([why](../devices/index.md#set-up-later)).
 === "From NetBox or Nautobot"
 
     1. In NetBox or Nautobot, give the device the tag `port49` (the tag you set in [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags)).
-    2. Make the service read now, with [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync). Without it, the next read comes
+    2. Make the service read now, with [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync). Without it, the next read comes
        within 10 minutes. For systemd:
 
         ```sh title="On the inventory sync server"

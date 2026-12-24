@@ -113,7 +113,7 @@ a plaintext index of principals, devices and sessions, so keep it readable by ro
 ## 2. Back up the enrollment store
 
 Only for directory password sign-in. The enrollment store holds each person's second factor. The export is a file you can restore from
-with [`port49 directory import`](../reference/commands.md#port49-directory-import). The store it reads is made once by [`port49-broker init-enrollments`](../reference/commands.md#port49-broker-init-enrollments), in your install guide. The export keeps 14 days. Skip this step otherwise.
+with [`port49 directory import`](../reference/commands/port49.md#port49-directory-import). The store it reads is made once by [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments), in your install guide. The export keeps 14 days. Skip this step otherwise.
 
 === "systemd"
 
@@ -140,7 +140,7 @@ with [`port49 directory import`](../reference/commands.md#port49-directory-impor
 
 === "Containers"
 
-    Schedule [`port49-broker export-enrollments --out FILE`](../reference/commands.md#port49-broker-export-enrollments) from your own scheduler, on the Docker host. It writes a new file (mode 0600, never replacing one).
+    Schedule [`port49-broker export-enrollments --out FILE`](../reference/commands/port49-broker.md#port49-broker-export-enrollments) from your own scheduler, on the Docker host. It writes a new file (mode 0600, never replacing one).
 
 === "Helm"
 
@@ -179,7 +179,7 @@ and each region's session etcd. The paths differ by method, and the rest is the 
 | port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir) (optional) | `/var/lib/port49-inventory` | the `inventory-state` volume | the claim `data-<release>-inventory-0` |
 | port49-inventory's signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar`, from [First sync](devices/netbox-nautobot.md#4-start-it) | `signing.key` in the Secret `port49-inventory` |
 | Memory store only: the directory holding [`broker.revocations_file`](../reference/config/port49d.md#broker-revocations_file) | the directory of `broker.revocations_file` | same | same |
-| The enrollment store of a `directory_password` verifier | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run [`port49-broker export-enrollments --out FILE`](../reference/commands.md#port49-broker-export-enrollments) from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
+| The enrollment store of a `directory_password` verifier | the daily `port49-enrollments-export` timer, on a broker host | no job is shipped: run [`port49-broker export-enrollments --out FILE`](../reference/commands/port49-broker.md#port49-broker-export-enrollments) from your scheduler | the chart's `backup.enrollments` CronJob (off by default) |
 
 
 !!! warning "Keep the sealing key offline, never beside the snapshots"

@@ -5,7 +5,7 @@ description: Set up who may run port49 revoke and port49 directory commands, how
 
 # Set up admin access
 
-This page sets up who may run the admin commands, [`port49 revoke`](../reference/commands.md#port49-revoke) and
+This page sets up who may run the admin commands, [`port49 revoke`](../reference/commands/port49.md#port49-revoke) and
 `port49 directory ...`. Each admin needs a security key. At the end your admins can end
 someone's access from their own workstation. Do it before you need it: until it is done, only the offline break-glass revoke
 works.
@@ -55,7 +55,7 @@ needs to check the key itself.
         broker started with. After you change the contents of the file at that path, or put the file there when it
         was missing, `sudo systemctl reload port49-broker` is enough. A file the broker cannot use keeps the old
         roots in force and logs one line saying so. To check the file, run
-        [`sudo -u port49-broker port49-broker check-config`](../reference/commands.md#port49-broker-check-config) on the broker
+        [`sudo -u port49-broker port49-broker check-config`](../reference/commands/port49-broker.md#port49-broker-check-config) on the broker
         server. It warns if the file is missing or unusable.
 
     === "Containers"
@@ -136,19 +136,19 @@ needs to check the key itself.
 4. On your workstation, each admin logs in with a session key on their security key, and gives a touch key for admin calls. Which settings of
    their client config hold them depends on how they sign in ([Hardware keys](../use/hardware-keys.md)):
 
-    - With OIDC or a directory password: [`issued_key_store`](../reference/config/client.md#issued_key_store) is `pkcs11`, and [`issued_key`](../reference/config/client.md#issued_key) and [`touch_key`](../reference/config/client.md#touch_key) are `pkcs11:...` keys. [`port49 hwkey setup`](../reference/commands.md#port49-hwkey-setup) writes them.
+    - With OIDC or a directory password: [`issued_key_store`](../reference/config/client.md#issued_key_store) is `pkcs11`, and [`issued_key`](../reference/config/client.md#issued_key) and [`touch_key`](../reference/config/client.md#touch_key) are `pkcs11:...` keys. [`port49 hwkey setup`](../reference/commands/port49.md#port49-hwkey-setup) writes them.
     - With a client certificate: [`key`](../reference/config/client.md#key) is the `pkcs11:...` key, and [`touch_key`](../reference/config/client.md#touch_key) the second one.
 
-    Command reference: [`port49 login`](../reference/commands.md#port49-login).
+    Command reference: [`port49 login`](../reference/commands/port49.md#port49-login).
 
     ```sh title="On your workstation"
     port49 login
     ```
 
-5. Check it from your workstation. [`port49 identity`](../reference/commands.md#port49-identity) lists your `api:` rights. The second command needs a touch and
+5. Check it from your workstation. [`port49 identity`](../reference/commands/port49.md#port49-identity) lists your `api:` rights. The second command needs a touch and
    changes nothing:
 
-    Command reference: [`port49 revoke`](../reference/commands.md#port49-revoke).
+    Command reference: [`port49 revoke`](../reference/commands/port49.md#port49-revoke).
 
     ```sh title="On your workstation"
     port49 identity
@@ -156,7 +156,7 @@ needs to check the key itself.
     ```
 
     You should see `no such revocation is in force` after the touch. That answer means the roots and the right are in place.
-    [`port49 revoke --list`](../reference/commands.md#port49-revoke) also shows what is in force, and needs the right but no touch.
+    [`port49 revoke --list`](../reference/commands/port49.md#port49-revoke) also shows what is in force, and needs the right but no touch.
 
 ## How many admins
 

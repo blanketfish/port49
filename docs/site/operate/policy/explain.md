@@ -11,7 +11,7 @@ and inventory files.
 
 ## port49 policy replay
 
-Command reference: [`port49 policy replay`](../../reference/commands.md#port49-policy-replay).
+Command reference: [`port49 policy replay`](../../reference/commands/port49.md#port49-policy-replay).
 
 ```sh title="In your policy repository"
 port49 policy replay [--line N] [--policy FILE --inventory FILE] decisions.jsonl
@@ -29,7 +29,7 @@ if any diverged or could not be verified. A record denied before policy ran is c
 `explain` answers one hypothetical question: what would port49 decide for this subject, on this device, for this
 command?
 
-Command reference: [`port49 explain`](../../reference/commands.md#port49-explain).
+Command reference: [`port49 explain`](../../reference/commands/port49.md#port49-explain).
 
 ```sh title="In your policy repository"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject netops --device leaf1 \

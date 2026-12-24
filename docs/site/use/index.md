@@ -5,8 +5,8 @@ description: How a person installs the port49 client, signs in and connects to a
 
 # Sign in
 
-You sign in once with [`port49 login`](../reference/commands.md#port49-login), then reach each device with [`port49 ssh`](../reference/commands.md#port49-ssh), or get a token for your
-own tool with [`port49 token`](../reference/commands.md#port49-token). Your admin tells you which method applies to you.
+You sign in once with [`port49 login`](../reference/commands/port49.md#port49-login), then reach each device with [`port49 ssh`](../reference/commands/port49.md#port49-ssh), or get a token for your
+own tool with [`port49 token`](../reference/commands/port49.md#port49-token). Your admin tells you which method applies to you.
 
 | Method | You sign in with |
 |---|---|

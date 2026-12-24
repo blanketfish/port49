@@ -57,7 +57,7 @@ func commandLinkFindings(page, text string, commands []string) []string {
 				}
 			}
 			if isCommandBlock(b) && runs.MatchString(body) {
-				out = append(out, fmt.Sprintf("%s:%d: `%s` runs here, and the page doesn't link its entry in the command reference (reference/commands.md#%s)",
+				out = append(out, fmt.Sprintf("%s:%d: `%s` runs here, and the page doesn't link its entry in the command reference (#%s on its program's page under reference/commands/)",
 					page, b.Line, c, strings.ReplaceAll(c, " ", "-")))
 				break
 			}
@@ -119,7 +119,7 @@ func TestThePlaceAndLinkChecksFindEachMistake(t *testing.T) {
 	if got := commandLinkFindings("p.md", bad, commands); len(got) != 1 {
 		t.Errorf("commandLinkFindings: %q, want one", got)
 	}
-	good := "[x](reference/commands.md#port49-policy-test)\n```sh title=\"On your workstation, as root\"\nport49 policy test\n```\n"
+	good := "[x](reference/commands/port49.md#port49-policy-test)\n```sh title=\"On your workstation, as root\"\nport49 policy test\n```\n"
 	if got := append(placeFindings("p.md", good, places), commandLinkFindings("p.md", good, commands)...); len(got) != 0 {
 		t.Errorf("a good page: %q", got)
 	}

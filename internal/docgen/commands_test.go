@@ -104,8 +104,17 @@ func TestTheLinkIndex(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &idx); err != nil {
 		t.Fatal(err)
 	}
-	if got := idx.Commands["port49 revoke"]; got != "reference/commands.md#port49-revoke" {
+	if got := idx.Commands["port49 revoke"]; got != "reference/commands/port49.md#port49-revoke" {
 		t.Errorf("port49 revoke -> %q", got)
+	}
+	// Two commands that differ only in a hyphen lead to two pages.
+	for cmd, want := range map[string]string{
+		"port49 inventory sync": "reference/commands/port49.md#port49-inventory-sync",
+		"port49-inventory sync": "reference/commands/port49-inventory.md#port49-inventory-sync",
+	} {
+		if got := idx.Commands[cmd]; got != want {
+			t.Errorf("%s -> %q, want %q", cmd, got, want)
+		}
 	}
 	if _, ok := idx.Commands["port49d"]; ok {
 		t.Error("a bare program name is linked")
@@ -155,7 +164,10 @@ func TestEveryCommandSaysWhereItRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := CommandsPage(cs)
+	var page string
+	for _, bn := range binaries() {
+		page += CommandsPage(bn, cs)
+	}
 	original := map[string][]PlaceUse{}
 	for k, v := range commandPlaces {
 		original[k] = v
@@ -181,7 +193,7 @@ func TestEveryCommandSaysWhereItRuns(t *testing.T) {
 			t.Fatalf("%s has no entry on the page", c.Name)
 		}
 		entry := page[k:]
-		if j := strings.Index(entry[5:], "\n### "); j >= 0 {
+		if j := strings.Index(entry[5:], "\n## "); j >= 0 {
 			entry = entry[:j+5]
 		}
 		desc := strings.SplitN(entry, "\n\n", 3)
@@ -191,7 +203,7 @@ func TestEveryCommandSaysWhereItRuns(t *testing.T) {
 	}
 	for n, line := range strings.Split(page, "\n") {
 		if strings.HasPrefix(line, "```") && line != "```" && !strings.Contains(line, ` title="`) {
-			t.Errorf("commands.md line %d: a code block with no title: %s", n+1, line)
+			t.Errorf("the command pages, line %d: a code block with no title: %s", n+1, line)
 		}
 	}
 	// A command with no place, a place for no command, and a place the brief does not list all fail the page.

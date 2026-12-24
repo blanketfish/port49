@@ -50,7 +50,7 @@ You can instead move the device to [TLS](move-to-tls.md), where its certificate 
     - [`key_groups.key_ref`](../../reference/config/policy.md#key_groups-key_ref): which key set it gets
 
 3. Check which key the device is admitted under. Command reference:
-   [`port49 keys show`](../../reference/commands.md#port49-keys-show).
+   [`port49 keys show`](../../reference/commands/port49.md#port49-keys-show).
 
     ```sh title="In your policy repository"
     port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1
@@ -66,14 +66,14 @@ You can instead move the device to [TLS](move-to-tls.md), where its certificate 
 5. Put the new key on the device, on its console, from `leaf1-v2`. Keep the console session open. The next command in
    another session that was already open may be refused, because the device now sends the new key. We haven't tested this on every
    platform.
-6. Log in through port49 ([`port49 ssh`](../../reference/commands.md#port49-ssh)) from another terminal before you close the console session:
+6. Log in through port49 ([`port49 ssh`](../../reference/commands/port49.md#port49-ssh)) from another terminal before you close the console session:
 
     ```sh title="On your workstation"
     port49 ssh leaf1
     ```
 
     You should get a session. Then check which version the device uses. Command reference:
-    [`port49 keys status`](../../reference/commands.md#port49-keys-status).
+    [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status).
 
     ```sh title="In your policy repository"
     port49 keys status --policy policy.yaml --inventory inventory.yaml --since 1h decisions.jsonl

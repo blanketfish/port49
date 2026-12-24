@@ -234,8 +234,11 @@ nav:
   - Reference:
       - Requirements: reference/requirements.md
       - Commands:
-          - Command reference: reference/commands.md
-          - Client exit codes and JSON: reference/client-commands.md
+          - Client commands: reference/commands/port49.md
+          - Server commands:
+              - port49d commands: reference/commands/port49d.md
+              - port49-broker commands: reference/commands/port49-broker.md
+              - port49-inventory commands: reference/commands/port49-inventory.md
       - Configuration files:
           - port49d configuration: reference/config/port49d.md
           - Policy file: reference/config/policy.md
