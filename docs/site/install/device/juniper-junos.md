@@ -16,6 +16,7 @@ You need:
 - The device [out of the inventory](../devices/index.md#set-up-later) until step 7 adds it.
 - A name and password for [break-glass](index.md#break-glass), the device's own local account. Put the name in
   [`decision_log.local_usernames`](../../reference/config/port49d.md#decision_log-local_usernames), or port49's log leaves it out.
+
 !!! warning "While port49 answers, the device refuses break-glass"
     It does so [on purpose](index.md#break-glass). To use break-glass, stop every port49d the device uses:
     [Get in with break-glass](../../fix/break-glass.md).
@@ -44,16 +45,6 @@ You need:
   copy of the policy.
 
 If you can't get under 255, first try that login on a hardware device with a test broker and store of its own.
-
-### When port49 can't answer
-
-- **port49d is stopped:** break-glass logs in at once over SSH.
-- **port49d can't reach its store:** nobody gets in, break-glass included, until port49d stops listening. That takes about 7 seconds, at
-  most 11.
-- **No server answers at all,** as after a power cut: a login takes about 6 seconds. Commands don't wait.
-- **Sessions already open** go on as before. Junos asks port49 at login, not for each command. If you revoke someone, close their session on
-  the device.
-- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
 
 ## Load the configuration
 
@@ -171,6 +162,16 @@ We tested loading the TCP file and running with it, not these steps as one proce
 
 4. Log in with break-glass. The device must refuse it now. Also
    [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+
+### When port49 can't answer
+
+- **port49d is stopped:** break-glass logs in at once over SSH.
+- **port49d can't reach its store:** nobody gets in, break-glass included, until port49d stops listening. That takes about 7 seconds, at
+  most 11.
+- **No server answers at all,** as after a power cut: a login takes about 6 seconds. Commands don't wait.
+- **Sessions already open** go on as before. Junos asks port49 at login, not for each command. If you revoke someone, close their session on
+  the device.
+- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
 
 ## Locked out partway
 

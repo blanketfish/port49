@@ -25,16 +25,6 @@ You need:
     It does so [on purpose](index.md#break-glass), over SSH and on the console. To use it, take the router out of the inventory or stop
     port49d: [Get in with break-glass](../../fix/break-glass.md).
 
-### When port49 can't answer
-
-- **port49d is stopped:** break-glass logs in at once, over SSH and on the console.
-- **port49d can't reach its store:** nobody gets in, break-glass included, until port49d stops listening. That takes about 6 seconds, at
-  most 11. If break-glass is still refused after 15 seconds, stop port49d.
-- **No server answers at all,** as after a power cut: break-glass logged in within a second, but the first login may take longer.
-- **After port49d comes back,** the router refuses port49 logins for up to 51 seconds. Break-glass works meanwhile.
-- **Every local account works at those times,** also one that port49 denies. Once port49 logins and break-glass both work, delete the
-  others.
-
 ## Load the configuration
 
 ### Add XR to your policy first {#policy-block}
@@ -145,6 +135,16 @@ commits.
 
 3. Log in with break-glass. The router must refuse it now. Also
    [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+
+### When port49 can't answer
+
+- **port49d is stopped:** break-glass logs in at once, over SSH and on the console.
+- **port49d can't reach its store:** nobody gets in, break-glass included, until port49d stops listening. That takes about 6 seconds, at
+  most 11. If break-glass is still refused after 15 seconds, stop port49d.
+- **No server answers at all,** as after a power cut: break-glass logged in within a second, but the first login may take longer.
+- **After port49d comes back,** the router refuses port49 logins for up to 51 seconds. Break-glass works meanwhile.
+- **Every local account works at those times,** also one that port49 denies. Once port49 logins and break-glass both work, delete the
+  others.
 
 ## Locked out partway
 

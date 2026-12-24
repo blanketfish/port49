@@ -22,15 +22,6 @@ You need:
     It does so [on purpose](index.md#break-glass), over SSH and on the console. To use it, take the switch out of the inventory or stop
     port49d: [Get in with break-glass](../../fix/break-glass.md).
 
-### When port49 can't answer
-
-- **port49d is stopped:** break-glass logs in at once over SSH, with full control. On the console it stays at level 1.
-- **port49d can't reach its store:** nobody can do anything over SSH, break-glass included, until port49d stops listening. That takes about
-  5 seconds, at most 11.
-- **No server answers at all,** as after a power cut: a login takes about 26 seconds and each command 10.
-- **Sessions already open** run commands without asking port49.
-- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
-
 ## Load the configuration
 
 Take one file and replace every [placeholder](index.md#placeholders):
@@ -105,6 +96,15 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 
 3. Log in with break-glass. The switch must refuse it now. Also
    [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+
+### When port49 can't answer
+
+- **port49d is stopped:** break-glass logs in at once over SSH, with full control. On the console it stays at level 1.
+- **port49d can't reach its store:** nobody can do anything over SSH, break-glass included, until port49d stops listening. That takes about
+  5 seconds, at most 11.
+- **No server answers at all,** as after a power cut: a login takes about 26 seconds and each command 10.
+- **Sessions already open** run commands without asking port49.
+- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
 
 ## Locked out partway
 

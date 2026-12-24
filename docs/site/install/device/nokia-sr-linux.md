@@ -27,13 +27,6 @@ You need:
     It does so [on purpose](index.md#break-glass). To use break-glass, stop every port49d the device uses:
     [Get in with break-glass](../../fix/break-glass.md). We haven't tested the console.
 
-### When port49 can't answer
-
-- **port49d is stopped:** break-glass logs in at once over SSH.
-- **port49d can't reach its store:** break-glass logs in after 2 to 3 seconds.
-- **No server answers at all,** as after a power cut: we haven't tested it.
-- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
-
 ## Load the configuration
 
 ### Add SR Linux to your policy first {#policy-block}
@@ -129,6 +122,13 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 
 3. Log in with break-glass. The device must refuse it now. Also
    [test that it gets you in when port49d is stopped, before you need it](index.md#break-glass-password).
+
+### When port49 can't answer
+
+- **port49d is stopped:** break-glass logs in at once over SSH.
+- **port49d can't reach its store:** break-glass logs in after 2 to 3 seconds.
+- **No server answers at all,** as after a power cut: we haven't tested it.
+- **Every local account works at those times.** Once port49 logins and break-glass both work, delete the others.
 
 ## Locked out partway
 
