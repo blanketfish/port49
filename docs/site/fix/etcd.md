@@ -153,4 +153,4 @@ If etcd fails on and off, port49d may never close its port. Then devices go on r
 ## One login was refused `store_unavailable` {#a-login-was-refused-with-store_unavailable}
 
 Try again after a minute. If it keeps happening, look at the etcd members and their disk speed.
-[What each `store_outcome` means](../agents/failure-matrix.md#store-outcome) says more.
+[What each `store_outcome` means](../agents/problems.md#store-outcome) says more.

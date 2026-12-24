@@ -118,4 +118,4 @@ gives no answer, and the device waits. **Give an IOS XE login two minutes before
 
 We measured this over plain TCP. SR Linux isn't tested.
 
-All timings, and how we tested them, are in the [failure matrix](../agents/failure-matrix.md#break-glass-timings).
+All timings, and how we tested them, are in [Problems: every case](../agents/problems.md#break-glass-timings).
