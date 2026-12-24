@@ -97,18 +97,18 @@ nav:
       - Try it on one machine: start/try-it.md
       - Words we use: start/words-we-use.md
   - Install:
-      - 1. Before you start: install/index.md
-      - 2. Install the servers:
+      - Before you start: install/index.md
+      - Install the servers:
           - systemd: install/systemd.md
           - Containers: install/containers.md
           - Helm: install/helm.md
-      - 3. Choose how people sign in:
+      - Choose how people sign in:
           - OIDC: install/sign-in/oidc.md
           - Client certificate: install/sign-in/client-certificates.md
           - Directory password: install/sign-in/directory-password.md
           - Connect the directory: install/sign-in/directory.md
-      - 4. Set up your own client: install/your-client.md
-      - 5. Tell port49 about your devices:
+      - Set up your own client: install/your-client.md
+      - Tell port49 about your devices:
           - install/devices/index.md
           - From NetBox or Nautobot: install/devices/netbox-nautobot.md
           - Choose what is read: install/devices/what-is-read.md
@@ -116,8 +116,8 @@ nav:
           - Site, region and room: install/devices/site-region-room.md
           - Virtual machines: install/devices/virtual-machines.md
           - From a file: install/devices/file.md
-      - 6. Write your first policy: install/first-policy.md
-      - 7. Set up a device:
+      - Write your first policy: install/first-policy.md
+      - Set up a device:
           - install/device/index.md
           - Arista EOS: install/device/arista-eos.md
           - Cisco IOS XE: install/device/cisco-ios-xe.md
@@ -126,8 +126,8 @@ nav:
           - Juniper Junos: install/device/juniper-junos.md
           - Nokia SR Linux: install/device/nokia-sr-linux.md
           - Other platforms: install/device/other-platforms.md
-      - 8. Set up admin access: install/admin-access.md
-      - 9. Turn on backups and monitoring: install/backups-and-monitoring.md
+      - Set up admin access: install/admin-access.md
+      - Turn on backups and monitoring: install/backups-and-monitoring.md
       - Optional:
           - TACACS+ over TLS: install/tls.md
           - Several regions: install/several-regions.md

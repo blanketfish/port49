@@ -11,15 +11,15 @@ import (
 var (
 	navPage   = regexp.MustCompile(`(?m)^\s*- (?:"([^"]+)"|([^:"\n]+)): (\S+\.md)\s*$`)
 	pageTitle = regexp.MustCompile(`(?m)^# (.+?)(?:\s*\{#[^}]*\})?$`)
-	navStep   = regexp.MustCompile(`^\d+\. `)
+	navNumber = regexp.MustCompile(`(?m)^\s*- "?\d+[.)] .*$`)
 )
 
 // titleFitsMenu reports whether a page's title says what its menu entry says:
 // the same words, or the menu's words inside a longer title ("Helm" for
-// "Install with Helm"). A step number belongs to the menu alone.
+// "Install with Helm").
 func titleFitsMenu(menu, title string) bool {
 	clean := func(s string) string {
-		return strings.ToLower(strings.ReplaceAll(navStep.ReplaceAllString(s, ""), "`", ""))
+		return strings.ToLower(strings.ReplaceAll(s, "`", ""))
 	}
 	return strings.Contains(clean(title), clean(menu))
 }
@@ -52,6 +52,22 @@ func TestAPagesTitleSaysWhatItsMenuEntrySays(t *testing.T) {
 		}
 		if !titleFitsMenu(menu, m[1]) {
 			t.Errorf("%s: the menu says %q, the page is called %q: use the menu's words in the title", page, menu, m[1])
+		}
+	}
+}
+
+// The menu's order shows the sequence; numbered lists are for steps inside a page.
+func TestTheMenuHasNoNumbers(t *testing.T) {
+	nav, err := os.ReadFile(filepath.Join("..", "..", "mkdocs.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range navNumber.FindAllString(string(nav), -1) {
+		t.Errorf("mkdocs.yml: take the number out of the menu entry %q", strings.TrimSpace(l))
+	}
+	for _, l := range []string{"      - 2. Install the servers:", `      - "3. Sign in": a.md`} {
+		if !navNumber.MatchString(l) {
+			t.Errorf("the check does not see the number in %q", l)
 		}
 	}
 }

@@ -15,7 +15,7 @@ Ask one question: **when does the reader need it?** The answer decides the area,
 | The reader | Area |
 |---|---|
 | wants to know what port49 is, or try it | Start here |
-| sets port49 up, or adds an optional part | Install, as a numbered step or under Optional |
+| sets port49 up, or adds an optional part | Install, in the order it is done, or under Optional |
 | changes, checks or renews something that already runs | Operate |
 | has a problem right now | Fix a problem, named by what they see |
 | logs in to devices | Sign in and connect |
@@ -26,6 +26,7 @@ Ask one question: **when does the reader need it?** The answer decides the area,
 - **Each topic has one home.** Other pages link to it. When you move a page, change every link to it. Don't leave a page behind
   that only points somewhere else.
 - **An install step uses only what an earlier step made.** That goes for files, certificates, names and accounts.
+- **No numbers in the menu.** Its order shows the sequence. Numbered lists are for steps inside a page.
 - **Pages of a kind match.** systemd, containers and Helm offer the same things in the same order, and so do the platform
   pages. If one of them can't do something, it says so in the same place.
 

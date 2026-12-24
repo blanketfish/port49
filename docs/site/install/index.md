@@ -163,17 +163,15 @@ Have these ready for the step after the install:
 
 ## What next
 
-Open the guide for your method:
+Do these in order:
 
-The numbers are the ones in the menu. This page is step 1.
-
-2. Install the servers: [with systemd](systemd.md), [with containers](containers.md) or [with Helm](helm.md).
-3. Choose how people sign in: [OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md).
-4. [Set up your own client](your-client.md).
-5. [Tell port49 about your devices](devices/netbox-nautobot.md) from NetBox or Nautobot, or from a file.
-6. [Write your first policy](first-policy.md).
-7. [Set up a device](device/index.md).
-8. [Set up admin access](admin-access.md).
-9. [Turn on backups and monitoring](backups-and-monitoring.md).
+1. Install the servers: [with systemd](systemd.md), [with containers](containers.md) or [with Helm](helm.md).
+2. Choose how people sign in: [OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md).
+3. [Set up your own client](your-client.md).
+4. [Tell port49 about your devices](devices/netbox-nautobot.md) from NetBox or Nautobot, or from a file.
+5. [Write your first policy](first-policy.md).
+6. [Set up a device](device/index.md).
+7. [Set up admin access](admin-access.md).
+8. [Turn on backups and monitoring](backups-and-monitoring.md).
 
 Optional: [TACACS+ over TLS](tls.md) and [several regions](several-regions.md).
