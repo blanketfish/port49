@@ -6465,7 +6465,8 @@ device stays (the share is `gone * 100 > was * percent` as before, from two devi
 every removal, one included). `bundle.OverLimit` is the one function every bound uses. The exception does not reach the
 sync (`safety.max_removed_percent`) or a port49d reload of the inventory service's document: both compare with the
 bundle last published or served, and run unattended, so one device lost per sync would empty a fleet step by step
-with every step inside the bound.
+with every step inside the bound. The refusal of an empty inventory says how to take the last device off port49: stop
+port49d, and the device uses its local account.
 
 **A reload that changes the key, transport or address of many devices is refused too** (decisions 64 and 66, #145, #164). Such a device refuses its
 logins until someone changes it too. `inventory.max_connection_changes` (default 3, 0 or more) is how many devices one reload

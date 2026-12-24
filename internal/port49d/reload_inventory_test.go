@@ -833,7 +833,9 @@ func TestAnInventoryFileMayDropOneDeviceOfASmallFleet(t *testing.T) {
 	}
 	rig.writeInventory(t, "devices: []\n")
 	rig.pollTwice()
-	if _, ok := rig.b.Policy.Load().Device("leaf1"); !ok {
-		t.Fatalf("the last device: %s", rig.out.String())
+	out := rig.out.String()
+	if _, ok := rig.b.Policy.Load().Device("leaf1"); !ok ||
+		!strings.Contains(out, "to take the last device off port49, stop port49d; the device then uses its local account") {
+		t.Fatalf("the last device: %s", out)
 	}
 }

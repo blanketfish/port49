@@ -25,7 +25,7 @@ force out of service. A device counts when it is removed, newly refused admissio
   [held](held-changes.md).
 - A refused change keeps the last good snapshot serving. It raises `port49_inventory_sync_refused` on the service, or
   `port49_inventory_file_refused` or `port49_inventory_bundle_refused` in port49d. An empty inventory, and one the policy
-  admits no device of, are refused whatever the limit says.
+  admits no device of, are refused whatever the limit says. To take the last device off port49, stop port49d: the device then uses its local account.
 
 ## Remove many devices on purpose {#a-deliberate-large-removal}
 

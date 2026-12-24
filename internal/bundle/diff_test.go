@@ -487,7 +487,8 @@ func TestCheckRefusesAnEmptyOrOverShrinkingInventory(t *testing.T) {
 	if err := Check(old, mustBundle(t, ten[2:]...), 100, time.Now()); err != nil {
 		t.Fatalf("the bound off: %v", err)
 	}
-	if err := Check(old, mustBundle(t), 100, time.Now()); err == nil || !strings.Contains(err.Error(), "names no device") {
+	if err := Check(old, mustBundle(t), 100, time.Now()); err == nil || !strings.Contains(err.Error(), "names no device") ||
+		!strings.Contains(err.Error(), "to take the last device off port49, stop port49d; the device then uses its local account") {
 		t.Fatalf("empty: %v", err)
 	}
 }
@@ -620,8 +621,8 @@ func TestCheckPrintsTheShareRoundedUp(t *testing.T) {
 	}
 }
 
-// port49d's reload guard rewrites three phrases of these refusals for
-// port49-broker by their exact text (RaiseBound, KeyRefsFile, StopFleet):
+// port49d's reload guard rewrites four phrases of these refusals for
+// port49-broker by their exact text (RaiseBound, KeyRefsFile, StopFleet, StopLast):
 // each refusal must still carry its phrase, or the broker's advice is
 // port49d's again (Task 18).
 func TestTheRefusalsCarryTheWordsThatArePerProcess(t *testing.T) {
@@ -640,6 +641,9 @@ func TestTheRefusalsCarryTheWordsThatArePerProcess(t *testing.T) {
 	if err := Check(old, outside, 100, time.Now()); err == nil || !strings.Contains(err.Error(), KeyRefsFile) ||
 		!strings.Contains(err.Error(), StopFleet) {
 		t.Fatalf("inventory admits none: %v", err)
+	}
+	if err := Check(old, mustBundle(t), 100, time.Now()); err == nil || !strings.Contains(err.Error(), StopLast) {
+		t.Fatalf("empty inventory: %v", err)
 	}
 	if !strings.Contains(reloadRemedy, RaiseBound) {
 		t.Fatalf("the bound's remedy: %s", reloadRemedy)

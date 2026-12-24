@@ -416,7 +416,7 @@ func OverLimit(gone, was, percent int, oneFree bool) bool {
 func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time, oneFree bool) error {
 	if len(new.Devices()) == 0 {
 		return errors.New("the new inventory names no device; an empty inventory admits nothing, so it is never " +
-			"loaded")
+			"loaded; " + StopLast)
 	}
 	hint := len(old.Inventory().KeyGroups) > 0
 	if err := admitsNone("inventory", new, hint); err != nil {
@@ -578,7 +578,7 @@ func NameList(names []string) string { return nameList(names) }
 const reloadRemedy = "if the change is meant, " + RaiseBound + ", then lower it again, since it bounds " +
 	"inventory syncs too"
 
-// RaiseBound, KeyRefsFile and StopFleet are the words of these refusals that
+// RaiseBound, KeyRefsFile, StopFleet and StopLast are the words of these refusals that
 // name port49d: the process that runs a reload says them as its own
 // (port49d's reload guard rewrites them for port49-broker, whose config is
 // port49-broker.yaml and which serves no device). Each is rewritten by its
@@ -587,6 +587,7 @@ const (
 	RaiseBound  = "raise inventory.max_removed_percent in port49d.yaml and send SIGHUP, which re-reads it with the reload"
 	KeyRefsFile = "the key sets the policy file's keys: block defines"
 	StopFleet   = "to take the whole fleet off deliberately, stop port49d"
+	StopLast    = "to take the last device off port49, stop port49d; the device then uses its local account"
 )
 
 // share is n of was as a percentage rounded up, so a share over the bound
