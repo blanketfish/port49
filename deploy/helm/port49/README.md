@@ -123,9 +123,9 @@ kubectl -n port49 get secret
 1. Copy the starting policy and inventory:
 
     ```sh title="Where you run kubectl and helm"
-    cp deploy/systemd/config/policy.yaml deploy/systemd/config/inventory.yaml .
+    cp deploy/helm/port49/examples/policy.yaml deploy/helm/port49/examples/inventory.yaml .
     ```
-2. In `policy.yaml`, change the key file `/etc/port49/keys/example-v1` to `/run/port49/keys/core_v1`, and replace `192.0.2.0/24` in
+2. In `policy.yaml`, replace `192.0.2.0/24` in
    [`key_groups`](https://blanketfish.github.io/port49/latest/reference/config/policy/#key_groups-match-cidr) with the network your devices connect from. port49d refuses a device
    outside it.
 3. Leave `inventory.yaml` with its empty list, `devices: []`. A device goes in later, on its own setup page, so that port49d doesn't

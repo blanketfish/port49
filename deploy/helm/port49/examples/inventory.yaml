@@ -1,0 +1,4 @@
+# Your devices, each with the addresses port49d sees it connect from. Leave the list empty:
+# a device is added at the step of its own page. port49d starts with an empty list and says so.
+# Pass it to helm with --set-file inventory=inventory.yaml.
+devices: []
