@@ -135,7 +135,7 @@ Go on only when all three are true:
 1. **24 hours have passed** since the last restart of step 2. If you raised
    [`session.max_session_age_default`](../../reference/config/port49d.md#session-max_session_age_default) or
    [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) to 24 hours or more, wait that long and 10 minutes
-   ([every record's time](../../agents/stores.md#rotation-waits)).
+   ([every record's time](../../agents/operate.md#rotation-waits)).
 2. **The broker's [log](../../fix/index.md#read-the-log)** has no `the re-seal could not open ... second factors` and no
    `the re-seal of second factors stopped` since step 2.
 3. **With several regions,** no directory entry is under the old key. Ask the brokers of one region (with Helm, through
