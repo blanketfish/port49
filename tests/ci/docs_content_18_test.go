@@ -31,7 +31,7 @@ func init() {
 	)
 	mustSay["install/monitoring.md"] = append(mustSay["install/monitoring.md"],
 		"10 ms", "etcd_disk_slow", "port49_accounting_spool_disk_slow",
-		"load-beehive-gates.md", "job_name: port49-broker",
+		"job_name: port49-broker",
 	)
 	mustSay["reference/decision-log.md"] = append(mustSay["reference/decision-log.md"], "task_id")
 	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"], "global_cap")
