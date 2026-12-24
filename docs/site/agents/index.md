@@ -21,6 +21,7 @@ you find one, tell the person who asked you.
 
 - [How each platform behaves](platforms/index.md): how to read the platform pages, with a link to each.
 - [Failure matrix](failure-matrix.md): what a device does when each part of port49 is down.
+- [Problems: every case](problems.md)
 - [Lab register](lab-register.md): every claim about a device, and whether the lab has measured it.
 - [Move Junos devices to a newer set](platform-sets-junos.md): only for a policy that is still on platform set `1.0.0`.
 

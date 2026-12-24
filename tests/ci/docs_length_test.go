@@ -33,14 +33,8 @@ var ownLimit = map[string]int{
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
 // limit, take it off the list. The list has to become empty.
 var stillOver = map[string]int{
-	"fix/break-glass.md":                     1975,
-	"fix/etcd.md":                            3973,
 	"fix/inventory-key.md":                   2881,
-	"fix/one-login-fails.md":                 1147,
 	"fix/sync-fails.md":                      1751,
-	"fix/wont-start-containers.md":           1109,
-	"fix/wont-start-helm.md":                 1370,
-	"fix/wont-start-systemd.md":              1185,
 	"install/admin-access.md":                1123,
 	"install/backups.md":                     1726,
 	"install/containers.md":                  2837,
