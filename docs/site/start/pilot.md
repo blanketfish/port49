@@ -9,8 +9,8 @@ This page takes you from nothing to a login on one real switch through port49. I
 Linux host with Docker, next to your current TACACS+ server, and it ends with the way back. Your other
 switches stay on the old server the whole time.
 
-The pilot uses the throwaway certificates of [Try it on your laptop](try-it.md). They end after 24 hours, so
-plan to finish, or to go back, within a day. You log in as `alice`, the trial's person. Your own name and your
+The pilot uses the throwaway certificates of [Try it on your laptop](try-it.md). In this pilot they last
+14 days, so go back or move to a real install before then. You log in as `alice`, the trial's person. Your own name and your
 own sign-in come with a real [install](../install/index.md).
 
 ## What you need
@@ -46,17 +46,17 @@ ones, and the start then stops with `setup: refusing: ... differs from /src/loca
 checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
 
 1. Get the repository, make the certificates and keys, and build the client. The certificates protect nothing
-   real and are valid for 24 hours. They are in `deploy/compose/local/`, which only you can read:
+   real and are valid for 14 days (336 hours). They are in `deploy/compose/local/`, which only you can read:
 
     ```sh title="On the port49d server"
     git clone https://github.com/blanketfish/port49.git && cd port49
-    go run ./tests/compose/cmd/compose-pki
+    go run ./tests/compose/cmd/compose-pki -valid 336h
     go build -o port49 ./cmd/port49
     sudo install -m 0755 port49 /usr/local/bin/port49
     cd deploy/compose
     ```
 
-    **You should see:** `compose-pki: wrote deploy/compose/local (valid 24h)`. Run every later command in this
+    **You should see:** `compose-pki: wrote deploy/compose/local (valid 336h)`. Run every later command in this
     `deploy/compose` folder.
 
 ## 2. Tell port49 where the switch is
