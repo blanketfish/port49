@@ -73,7 +73,8 @@ type Config struct {
 	// syncer, the schedule or a shutdown (pre-flight minor 10).
 	Interval, SyncTimeout time.Duration
 	// MaxRemovedPercent is the bound a source without its own takes, and a
-	// source no longer configured is held to.
+	// source no longer configured is held to. The sync allows no free device (bundle.OverLimit with oneFree false): it
+	// runs unattended against the bundle it last published, so one device per sync would drain a fleet.
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices, of all sources together, may get another key or transport in one hour.
 	MaxConnectionChanges int

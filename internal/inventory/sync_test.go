@@ -1685,3 +1685,22 @@ func TestADryRunNamesTheDevicesNobodyCouldLogInTo(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+// The sync runs unattended and compares with the bundle it last published, so a source that loses one device per
+// sync would empty a fleet step by step if one removal were free, as it is in a reload of a file an operator edited.
+// The sync judges by the plain percentage: one of five at 10% is refused, and 100 or a source's own limit lets it by.
+func TestASyncDoesNotLetOneDeviceGoFree(t *testing.T) {
+	rig := newSyncRig(t, syncPolicy, devices(5))
+	rig.sync(t)
+	rig.src.inv = devices(4)
+	if res := rig.sync(t); res.Outcome != "refused" || res.Sequence != 1 {
+		t.Fatalf("one of five at 10%%: %+v", res)
+	}
+	if !strings.Contains(rig.out.String(), "source a removes 1 of 5 devices") {
+		t.Fatalf("the refusal: %s", rig.out)
+	}
+	rig.s.Bounds["a"] = 20
+	if res := rig.sync(t); res.Outcome != "published" {
+		t.Fatalf("one of five at 20%%: %+v", res)
+	}
+}

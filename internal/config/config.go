@@ -549,7 +549,9 @@ type inventoryYAML struct {
 // (InventoryLimitsOf), so a deliberate change needs no restart.
 type InventoryLimits struct {
 	// MaxRemovedPercent is the largest share of the devices in force that a reload may take out of service: removed, or
-	// kept and newly refused admission. Default 10; 100 turns it off. An empty inventory is refused whatever it says.
+	// kept and newly refused admission. Default 10; 100 turns it off; 0 refuses every removal. One device may go in a reload of
+	// inventory_file or of the policy while another stays (bundle.OverLimit), so a fleet under ten can remove one; the
+	// inventory service's document gets no such exception. An empty inventory is refused whatever it says.
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices a reload may give another shared key, transport or address. Default 3.
 	MaxConnectionChanges int

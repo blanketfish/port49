@@ -90,7 +90,7 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 				}
 			}
 		}
-		if gone := removed + refused + unaddressed + noAccess; gone*100 > len(was)*b {
+		if gone := removed + refused + unaddressed + noAccess; bundle.OverLimit(gone, len(was), b, false) {
 			what := fmt.Sprintf("source %s removes %d of %d devices and refuses %d more", name, removed, len(was), refused)
 			if unaddressed > 0 {
 				// Pre-flight I2: port49d admits by address.

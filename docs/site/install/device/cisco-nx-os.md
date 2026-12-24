@@ -133,7 +133,7 @@ You are locked out when your session can run nothing more, or a port49 user can'
 **No.** Take the switch out of port49's hands, and use break-glass:
 
 1. Take the switch out of the inventory on every port49d it uses. If the inventory is synced from NetBox or Nautobot, change it there, or the next sync puts the switch back. port49 users can't log in until you put it back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. In a fleet of fewer than ten devices, the 10% limit refuses the removal, so [raise `inventory.max_removed_percent` for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal).
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. With an inventory file, one removal always passes. With NetBox or Nautobot in a fleet of fewer than ten devices, the sync's 10% limit refuses it, so [raise the limits for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal).
 3. Log in over SSH with break-glass, type `configure terminal`, paste the whole file again, and save. The lab did this over SSH only.
 4. Put the switch back in the inventory, and lower the limit again.
 

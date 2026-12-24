@@ -52,6 +52,8 @@ func TestAnInventoryEditIsLoadedOnceTwoReadsAgree(t *testing.T) {
 // share is refused and the bundle in force keeps serving; said once.
 func TestAnInventoryThatDropsTooManyDevicesIsRefused(t *testing.T) {
 	rig := newReloadRig(t, minimalPolicy)
+	// 0 refuses every removal: at 10 one device of two is let go (bundle.OverLimit).
+	rig.r.cfg.MaxRemovedPercent = 0
 	rig.writeInventory(t, twoDevices)
 	rig.pollTwice()
 	serving := rig.b.Policy.Load().Bundle
@@ -597,6 +599,8 @@ func TestASwapThatMovesPrivilegeIsLogged(t *testing.T) {
 // refusal line and metric are what it says.
 func TestARefusedSwapWritesNoInventoryChange(t *testing.T) {
 	rig := newReloadRig(t, minimalPolicy)
+	// 0 refuses every removal: at 10 one device of two is let go (bundle.OverLimit).
+	rig.r.cfg.MaxRemovedPercent = 0
 	rig.writeInventory(t, twoDevices)
 	rig.pollTwice()
 	var buf syncBuffer
@@ -717,6 +721,8 @@ func TestABoundReadFromAnOversizedFileKeepsTheBound(t *testing.T) {
 // path the alarm clears at the next poll, one interval later.)
 func TestRevertingToTheInventoryInForceClearsTheAlarm(t *testing.T) {
 	rig := newReloadRig(t, minimalPolicy)
+	// 0 refuses every removal: at 10 one device of two is let go (bundle.OverLimit).
+	rig.r.cfg.MaxRemovedPercent = 0
 	rig.writeInventory(t, twoDevices)
 	rig.pollTwice()
 	serving := rig.b.Policy.Load().Bundle
@@ -808,5 +814,26 @@ func TestASwapThatMovesAnAddressBetweenDevicesIsLoggedAsAMove(t *testing.T) {
 	// (leaf1's 10.0.0.1), and leaf1's 10.0.0.2 and leaf2's 10.0.0.3 here.
 	if n := testutil.ToFloat64(rig.m.InventoryChanges.WithLabelValues("address_added")); n != 3 {
 		t.Fatalf("address_added = %v", n)
+	}
+}
+
+// A fleet of two has no whole device inside the default 10% limit, so the limit alone would refuse every removal.
+// Removing one device from the inventory file is let through while the other stays; the whole file emptied is not.
+func TestAnInventoryFileMayDropOneDeviceOfASmallFleet(t *testing.T) {
+	rig := newReloadRig(t, minimalPolicy)
+	rig.writeInventory(t, twoDevices)
+	rig.pollTwice()
+	rig.writeInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [10.0.0.1], key_ref: lab_key}\n")
+	rig.pollTwice()
+	if _, ok := rig.b.Policy.Load().Device("leaf2"); ok {
+		t.Fatalf("leaf2 is still in force: %s", rig.out.String())
+	}
+	if testutil.ToFloat64(rig.m.InventoryFileRefused) != 0 {
+		t.Fatalf("refused: %s", rig.out.String())
+	}
+	rig.writeInventory(t, "devices: []\n")
+	rig.pollTwice()
+	if _, ok := rig.b.Policy.Load().Device("leaf1"); !ok {
+		t.Fatalf("the last device: %s", rig.out.String())
 	}
 }

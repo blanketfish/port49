@@ -76,7 +76,7 @@ func TestBothRefusedTogetherApplyNeither(t *testing.T) {
 	serving := rig.b.Policy.Load().Bundle
 	rig.write(t, strings.Replace(policyWithGroups, "cidr: 10.0.0.0/8", "cidr: 11.0.0.0/8", 1))
 	rig.writeInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [11.0.0.1]}\n")
-	rig.sighupWithBound(t, 10)
+	rig.sighupWithBound(t, 0) // at 10 one device of two is let go (bundle.OverLimit)
 	out := rig.out.String()
 	if !strings.Contains(out, "port49d: policy and inventory reload (SIGHUP) refused together; still serving") ||
 		!strings.Contains(out, "removes 1 of 2 devices") || rig.b.Policy.Load().Bundle != serving {
@@ -246,6 +246,8 @@ func TestAnUnreadablePolicyIsSaidWithItsOwnFault(t *testing.T) {
 // second time.
 func TestACombinedRefusalLeavesAPendingInventoryPending(t *testing.T) {
 	rig := newReloadRig(t, policyWithGroups)
+	// 0 refuses every removal: at 10 one device of two is let go (bundle.OverLimit).
+	rig.r.cfg.MaxRemovedPercent = 0
 	rig.writeInventory(t, withoutGroups)
 	rig.pollTwice()
 	rig.write(t, strings.Replace(policyWithGroups, "cidr: 10.0.0.0/8", "cidr: 11.0.0.0/8", 1))
@@ -335,7 +337,7 @@ func TestACombinedReloadIsBoundedOnThePolicysEffect(t *testing.T) {
 	rig.pollTwice()
 	rig.write(t, dcUnmapped+"# the same policy\n")
 	rig.writeInventory(t, moved)
-	rig.sighupWithBound(t, 10)
+	rig.sighupWithBound(t, 0) // at 10 one quarantined device is let go (bundle.OverLimit)
 	if out := rig.out.String(); !strings.Contains(out, "port49d: policy and inventory reloaded together (SIGHUP)") {
 		t.Fatalf("the inventory's quarantine refused the pair: %s", out)
 	}
@@ -349,7 +351,7 @@ func TestACombinedReloadIsBoundedOnThePolicysEffect(t *testing.T) {
 	serving := rig.b.Policy.Load().Bundle
 	rig.write(t, dcUnmapped)
 	rig.writeInventory(t, moved)
-	rig.sighupWithBound(t, 10)
+	rig.sighupWithBound(t, 0) // at 10 one quarantined device is let go (bundle.OverLimit)
 	out := rig.out.String()
 	if !strings.Contains(out, "refused together") || !strings.Contains(out, "broker.policy_file ") ||
 		!strings.Contains(out, "it quarantines 1: leaf1") ||

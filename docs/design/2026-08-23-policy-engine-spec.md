@@ -6458,6 +6458,15 @@ read and found unchanged or loaded; `port49_inventory_file_refused` is 1 while t
 is one port49d refused. `SIGHUP` also re-reads `inventory.max_removed_percent` from port49d.yaml,
 so a deliberate large removal is: raise it, send `SIGHUP`, and lower it again.
 
+**Note 2026-12-24, one device is free in a small fleet.** At the default 10, a fleet of fewer than ten devices
+has no whole device inside the bound, so the bound refused every removal. Now one device in a reload of
+`inventory_file`, and one in a policy reload's admission bound, is never over the bound, provided another
+device stays (the share is `gone * 100 > was * percent` as before, from two devices on; an explicit 0 still refuses
+every removal, one included). `bundle.OverLimit` is the one function every bound uses. The exception does not reach the
+sync (`safety.max_removed_percent`) or a port49d reload of the inventory service's document: both compare with the
+bundle last published or served, and run unattended, so one device lost per sync would empty a fleet step by step
+with every step inside the bound.
+
 **A reload that changes the key, transport or address of many devices is refused too** (decisions 64 and 66, #145, #164). Such a device refuses its
 logins until someone changes it too. `inventory.max_connection_changes` (default 3, 0 or more) is how many devices one reload
 may change so.

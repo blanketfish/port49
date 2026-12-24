@@ -238,7 +238,8 @@ func TestCheckAdmissionBoundsAPolicyThatQuarantinesTheFleet(t *testing.T) {
 	if err := CheckAdmission(dc, dc, 10, now); err != nil || len(NewlyQuarantined(dc, dc, now)) != 0 {
 		t.Fatalf("(b) the policy in force again, three of four in service: %v", err)
 	}
-	err = CheckAdmission(dc, dcCampus, 10, now)
+	// At 0, which refuses one device too: at 10 one of three is let go (OverLimit).
+	err = CheckAdmission(dc, dcCampus, 0, now)
 	if err == nil || !strings.Contains(err.Error(), "takes 1 of 3 devices in service out of it (34%)") ||
 		!strings.Contains(err.Error(), "it quarantines 1: c (") {
 		t.Fatalf("(c) one more of the three in service: %v", err)
@@ -849,8 +850,89 @@ func TestADeviceRefusedAndWithoutAGrantCountsOnce(t *testing.T) {
 	// mx00 moves to site lab and to an address no key group covers: refused, not also "nobody could log in".
 	old := siteBundle(t, siteGrants, site("mx00", "10.0.3.1", "dc1"), site("mx01", "10.0.3.2", "dc1"))
 	new := siteBundle(t, siteGrants, site("mx00", "192.0.2.1", "lab"), site("mx01", "10.0.3.2", "dc1"))
-	err := Check(old, new, 10, time.Now())
+	// At 0, which refuses one device too: at 10 one of two is let go (OverLimit).
+	err := Check(old, new, 0, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "refuses 1 more (50%)") || strings.Contains(err.Error(), "nobody could log in") {
 		t.Fatalf("%v", err)
+	}
+}
+
+// A fleet of fewer than ten devices has no whole device inside a 10% limit, so the limit alone would refuse every
+// removal. One device out of a reload is always allowed while another stays; from two on the percentage decides, and
+// an explicit 0 still refuses every removal.
+func TestCheckAllowsOneRemovalFromASmallFleet(t *testing.T) {
+	var five []admission.Device
+	for i := 0; i < 5; i++ {
+		five = append(five, dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), nil))
+	}
+	old := mustBundle(t, five...)
+	now := time.Now()
+	if err := Check(old, mustBundle(t, five[1:]...), 10, now); err != nil {
+		t.Fatalf("one of five at 10%%: %v", err)
+	}
+	err := Check(old, mustBundle(t, five[2:]...), 10, now)
+	if err == nil || !strings.Contains(err.Error(), "removes 2 of 5 devices") {
+		t.Fatalf("two of five at 10%%: %v", err)
+	}
+	if err := Check(old, mustBundle(t, five[1:]...), 0, now); err == nil {
+		t.Fatal("one of five at an explicit 0%: allowed, but 0 refuses every removal")
+	}
+	// One of two leaves one: allowed. One of one is the whole fleet: refused (empty inventory).
+	two := mustBundle(t, five[:2]...)
+	if err := Check(two, mustBundle(t, five[1:2]...), 10, now); err != nil {
+		t.Fatalf("one of two at 10%%: %v", err)
+	}
+	if err := Check(mustBundle(t, five[:1]...), mustBundle(t), 10, now); err == nil {
+		t.Fatal("the last device: allowed")
+	}
+	// One of one replaced by another is not "another device stays": the fleet is refused as a whole.
+	if err := Check(mustBundle(t, five[:1]...), mustBundle(t, five[1:2]...), 10, now); err == nil {
+		t.Fatal("the only device replaced by another: allowed")
+	}
+	// One device newly refused (moved out of every key group) is one device out of service, the same.
+	moved := append([]admission.Device(nil), five...)
+	moved[0].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.1")}
+	if err := Check(old, mustBundle(t, moved...), 10, now); err != nil {
+		t.Fatalf("one of five newly refused at 10%%: %v", err)
+	}
+	// A reload from the inventory service is judged by the plain percentage: the sync that feeds it runs unattended,
+	// and one device per sync would empty a fleet.
+	if err := CheckFrom(old, mustBundle(t, five[1:]...), 10, "fix the source of truth", now); err == nil {
+		t.Fatal("the service's reload allowed one of five")
+	}
+}
+
+// The policy edit's bound allows one device refused while another stays; two at 10% are refused; an explicit 0 refuses
+// one.
+func TestCheckAdmissionAllowsOneRefusalFromASmallFleet(t *testing.T) {
+	devs := []admission.Device{dev("a", "10.0.3.1", nil), dev("b", "10.0.3.2", nil), dev("c", "10.0.3.3", nil),
+		dev("d", "10.0.3.4", nil), dev("e", "10.0.3.5", nil)}
+	old := mustBundle(t, devs...)
+	narrow := func(cidr string) *policy.Policy {
+		t.Helper()
+		p, err := Parse([]byte(strings.Replace(withScopes, "cidr: 10.0.0.0/8", "cidr: "+cidr, 1)),
+			admission.Inventory{Devices: devs}, policy.Env{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	now := time.Now()
+	// 10.0.3.0/30 holds .0 to .3: d and e are refused, two of five.
+	if err := CheckAdmission(old, narrow("10.0.3.0/30"), 10, now); err == nil {
+		t.Fatal("two of five refused at 10%: allowed")
+	}
+	// 10.0.3.0/29 holds .0 to .7: nobody refused. To refuse exactly one, pin e out with a /30 plus a second group.
+	one := strings.Replace(withScopes, "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]",
+		"key_groups: [{match: {cidr: 10.0.3.0/30}, key_ref: prod_key}, {match: {cidr: 10.0.3.4/32}, key_ref: prod_key}]", 1)
+	p, err := Parse([]byte(one), admission.Inventory{Devices: devs}, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckAdmission(old, p, 10, now); err != nil {
+		t.Fatalf("one of five refused at 10%%: %v", err)
+	}
+	if err := CheckAdmission(old, p, 0, now); err == nil {
+		t.Fatal("one of five refused at an explicit 0%: allowed")
 	}
 }

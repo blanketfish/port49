@@ -731,7 +731,9 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 		fix = "fix the source of truth"
 	}
 	pol, err := parseBundle(r.cfg, raw, inv)
-	if err == nil {
+	if err == nil && d == nil {
+		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
+	} else if err == nil {
 		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.now())
 	}
 	var taken keyChangesTaken
