@@ -496,44 +496,38 @@ the other.
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. Start with the first section: it finds the cause in one run. Every command here
-runs on the Docker host, in the Compose folder.
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use their local login. Run every
+command here on the Docker host, in the Compose folder.
 
 ## Find the cause
 
-1. Read the container's log. The last error names the file, setting or key that is wrong:
+1. Read the log. The last error names the file, setting or key that is wrong:
 
     ```sh title="On the port49d server, in the Compose folder"
-    docker compose logs port49d
-    docker compose logs port49-broker
+    docker compose logs --tail 50 port49d
+    docker compose logs --tail 50 port49-broker
     ```
-2. To see every problem at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It lists every refusal in one run, needs no etcd and doesn't touch the running containers:
+2. To see every mistake in the config at once, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config). It changes nothing and needs no etcd:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose run --rm --no-deps port49d check-config
     docker compose run --rm --no-deps port49-broker check-config
     ```
-3. Fix the cause. You don't need to restart the container: `restart: unless-stopped` has no limit, so a failed start is tried
-   again, with a delay that grows to a minute, until you fix the cause or run `docker compose stop`. So `docker compose ps`
-   shows a restarting container, and the log repeats the line.
-
-A `port49d` whose etcd is down at boot comes back on its own when etcd does.
-
-Find your line below. Each case gives the message, what it means and what to do.
+3. Find the line below and fix the cause. You don't need to restart anything: Docker tries again, at most a minute later.
 
 ## A secret file is missing or unreadable
-
-In `docker compose logs port49d`, one of:
 
 ```text title="What the log says"
 config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied
 config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...
 ```
 
-port49d can't open the file it names.
+`lstat` means the file is missing, and `open` means the service can't read it. A line with `keys.` names a device's key.
 
-1. Write the file as the volume table in [step 3 of the install](https://blanketfish.github.io/port49/latest/install/containers/#3-make-the-secrets) says.
-2. Run `docker compose up -d`. `setup` installs a key that is absent, and refuses one that differs. It never rewrites one.
+1. Put the file back in your `local` folder, from a backup ([which file goes where](https://blanketfish.github.io/port49/latest/install/containers/#3-make-the-secrets)).
+2. Run `docker compose up -d`. The `setup` container copies in a file that is missing.
+
+Never make a new encryption key to get past this. port49 can't read what it stored under the old one.
 
 ## A key file is missing after a restart
 
@@ -541,7 +535,7 @@ port49d can't open the file it names.
 lstat ...: no such file
 ```
 
-Put the file back under `local/keys/` and run `docker compose up -d` (`setup` installs a key that is absent), or take the policy line that names it out.
+Put the file back under `local/keys/` and run `docker compose up -d`, or take the policy line that names it out.
 
 ## A directory above a key file can be written by others
 
@@ -549,7 +543,7 @@ Put the file back under `local/keys/` and run `docker compose up -d` (`setup` in
 ...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 ```
 
-port49d refuses a key file when someone else could swap it. Fix the mode the line names in the volume:
+Someone else could swap the key. Fix the directory the line names, inside its volume:
 
 ```sh title="On the port49d server, in the Compose folder"
 docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
@@ -561,15 +555,19 @@ docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
 ...is group-readable by gid N, which this process is not in (gid M); ...
 ```
 
-The container's group is 65532. Run `chgrp 65532` on the file in the volume. Run `chmod 0600` only if the container's user owns the file: on a `root:65532` file it makes the key unreadable.
+The container's group is 65532. Give the file to it, inside its volume:
+
+```sh title="On the port49d server, in the Compose folder"
+docker run --rm -v <volume>:/v alpine:3.22 chgrp 65532 /v/<file>
+```
 
 ## A secret file has an access-list entry for someone else
 
 ```text title="What the log says"
-...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; it could read the secret too - remove it with setfacl -x u:N on the file (setfacl -b clears every extended entry)
+...carries the ACL entry user:N:r--, a user that is neither this process's (uid M) nor root; ... remove it with setfacl -x u:N on the file ...
 ```
 
-The file is in a volume, and the images have no `setfacl`. Run the `setfacl` the line prints as root on the host, on the file under the volume's directory (`docker volume inspect -f '{{.Mountpoint}}' <volume>` prints it), or run `setfacl -b` on it. port49d reads the ACL, not the mode's group bits (they are the ACL mask).
+Run the `setfacl` command the line prints, as root on the Docker host. The file is in the folder that `docker volume inspect -f '{{.Mountpoint}}' <volume>` prints.
 
 ## etcd is too old
 
@@ -581,53 +579,55 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-```text title="What the log says"
-a store refusal after start_timeout (30 s unless you set it), then the container restarts
-```
-
-Nothing to fix in port49. It tries again. Start etcd.
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Docker starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
 
 ## The broker refuses its issuing CA
 
-All three lines are in `docker compose logs port49-broker`.
+The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
+
+!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
+    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-This broker holds a different CA than the store records. Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that holds the right one.
+Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts.
+
+```text title="What the log says"
+issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
+```
+
+This broker missed a change of the CA. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from the broker the line names.
+
+Put the files in this broker's `broker-state` volume, owned by 65532 and with mode 0600. The broker then starts by itself. See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers wrote the record at once. Start it again.
-
-```text title="What the log says"
-issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. Copy issuing-ca.pem, issuing-ca.key and issuing-ca-previous.pem from that broker into broker.state_dir, then start
-```
-
-This broker missed a CA rotation. Copy the three files from the broker the line names into its `broker-state` volume, owned by the broker's user and mode 0600, then start it. Never run `init-issuer` or `forget-issuer` for this. [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/) has the steps.
+Two brokers started at once. Wait: Docker starts it again.
 
 ## The broker can't write its state directory
 
 ```text title="What the log says"
-broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 65532): permission denied; the broker keeps its revocations and its certificate authority key there and cannot run without writing them: as root, run chown 65532:65532 /var/lib/port49-broker and chmod 0700 /var/lib/port49-broker
+broker.state_dir /var/lib/port49-broker cannot be written by this process (uid 65532): permission denied; ...
 ```
 
-A volume you made by hand is owned by root. A `:ro` mount says `read-only file system` instead: mount it read-write. Fix the owner:
+1. Root owns a volume you made by hand. Give it to the broker:
 
-```sh title="On the broker server, in the Compose folder"
-docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'
-```
+    ```sh title="On the broker server, in the Compose folder"
+    docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 0700 /s'
+    ```
+2. If the line says `read-only file system`, the volume is mounted with `:ro`. Take that out of `compose.yaml`.
 
 ## store-roles refuses and prints no commands
 
-[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) exits 1 with an error and no commands in three cases. Fix the one the error names:
+[`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) names one of three causes:
 
-1. The two components share a certificate name. etcd names each login after the certificate's common name, so the broker and `port49d` need different ones. Issue the broker a client certificate with the common name `port49-broker`, and `port49d` one with `port49d`.
-2. Their configs name different prefixes. Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
-3. A name holds a character that is unsafe in a shell. Rename it, using letters, digits, `-`, `_` and `.`.
+1. **`port49d` and the broker share a certificate name.** etcd takes the common name as the login, so they need different ones, such as `port49d` and `port49-broker`.
+2. **Their configs name different prefixes.** Set the same etcd `prefix` in `port49d.yaml` and `port49-broker.yaml`.
+3. **A name holds a character that is unsafe in a shell.** Use letters, digits, `-`, `_` and `.`.
 
 ## setup stops and names a key file
 
@@ -635,15 +635,9 @@ docker run --rm -v <volume>:/s alpine:3.22 sh -c 'chown 65532:65532 /s && chmod 
 keys are never replaced in place
 ```
 
-Read it with `docker compose logs setup`. The file in `local/` differs from the one in the volume. Restore the original, or add a new version file.
+`docker compose logs setup` names the file. The one in `local/` differs from the one port49 uses. Put the original back. For a new key, [add a new version](https://blanketfish.github.io/port49/latest/operate/keys/device-key/) in a new file.
 
 ## The revocations or the issuing CA are gone after an upgrade
 
-The broker ran on an anonymous volume, which `--scale` or `deploy.replicas` creates and a recreate discards. `docker compose config` shows no named volume on the broker.
-
-Run one service and one named volume per broker, and restore from backup ([Restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/)).
-
-## More
-
-- [Install overview](https://blanketfish.github.io/port49/latest/install/)
+The broker had no named volume, for example because of `--scale` or `deploy.replicas`, so Docker threw its data away. Give each broker its own service and its own named volume. Then put the broker's folder back [from your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). Don't restore etcd for this: that brings revoked people back.
 <!-- --8<-- [end:troubleshoot] -->

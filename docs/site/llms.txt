@@ -18,6 +18,7 @@
 - [How each platform behaves](https://blanketfish.github.io/port49/latest/agents/platforms/): How to read the platform pages: what is measured, what the status words mean, and how port49 shares one connection.
 - [How Juniper Junos behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/juniper-junos/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
+- [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
 - [Python host keys: every case](https://blanketfish.github.io/port49/latest/agents/python-host-keys/): Every host-key refusal the port49 Python library can raise, with its code, and how a reconnect checks the key.
 - [What a restore does](https://blanketfish.github.io/port49/latest/agents/restores/): What happens to revocations and tokens when etcd goes back to a snapshot, and how port49 defends against it.
 - [What the stores do](https://blanketfish.github.io/port49/latest/agents/stores/): What the directory store and the session store hold, why there are two, and what each does when it fails.
@@ -116,11 +117,11 @@
 - [What do you see?](https://blanketfish.github.io/port49/latest/fix/): Find what you see, and go to the page that says what is wrong and what to do.
 - [Nobody can log in](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/): Find which part of port49 is down when every login fails or devices ask for a local password.
 - [One person or one device cannot log in](https://blanketfish.github.io/port49/latest/fix/one-login-fails/): Read the decision log to find why one person or one device is refused, and what to do.
-- [Get in with break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/): How to log in to a device with its local account when port49 refuses it, and what each platform does.
+- [Get in with break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/): How to log in to a device with its local account when port49 refuses it, cheapest way first.
 - [TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/): What port49d says when a device's TLS connection fails, what it means, and what to do.
-- [port49 won't start (systemd)](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/): What to do when a systemd deployment of port49 will not start or an admin command is refused.
-- [port49 won't start (containers)](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/): What to do when a Docker Compose deployment of port49 will not start or an admin command is refused.
-- [port49 won't start (Helm)](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/): What to do when a Helm release of port49 will not start or an admin command is refused.
+- [port49 won't start (systemd)](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/): Find why port49d or the broker will not start under systemd, and fix it.
+- [port49 won't start (containers)](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/): Find why port49d or the broker will not start in a Docker Compose deployment, and fix it.
+- [port49 won't start (Helm)](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/): Find why a port49 pod will not start or become ready, and fix it.
 - [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/fix/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
 - [An admin command is refused](https://blanketfish.github.io/port49/latest/fix/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
 - [A sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when a NetBox, Nautobot or file source fails to sync, and what happens to logins meanwhile.

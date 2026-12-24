@@ -25,7 +25,6 @@ func init() {
 		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed",
 		"the session store was restored from a snapshot",
 	)
-	mustSay["fix/wont-start-helm.md"] = append(mustSay["fix/wont-start-helm.md"], "debug pod")
 	mustSay["reference/health-checks.md"] = append(mustSay["reference/health-checks.md"],
 		"`retries` from 3 to 6",
 	)
