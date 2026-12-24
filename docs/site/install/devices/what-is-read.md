@@ -10,7 +10,7 @@ This page is for after your first sync. The setup steps (token, certificates, co
 here to decide which devices port49 reads, to give the token the right permissions, and to check the result. Most fleets
 need no custom field: [see which settings do](custom-fields.md).
 
-The source in `port49-inventory.yaml` looks like this. `first-sync.md` explains each key.
+The source in `port49-inventory.yaml` looks like this. [From NetBox or Nautobot](netbox-nautobot.md) explains each key.
 
 ```yaml title="port49-inventory.yaml"
 sync:

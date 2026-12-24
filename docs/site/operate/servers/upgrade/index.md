@@ -58,6 +58,7 @@ without the `v`, marked `-dirty` when the tree has changes, and a plain `go buil
 ## Upgrading
 
 Read the release notes for config changes before a `0.x` upgrade. The upgrade steps are on
-[systemd](systemd.md), [containers](containers.md) and [Helm](helm.md). After an
-upgrade that changes the etcd roles, apply them again by hand: port49 never does it for you (see
+[systemd](systemd.md), [containers](containers.md) and [Helm](helm.md). If the
+release notes say that the etcd roles changed, apply them again by hand before you restart port49d: a new port49d can refuse to start
+without them. Each guide has the step. Only the Compose stack applies them for you (see
 [Stores](../../../how-it-works/stores.md)).

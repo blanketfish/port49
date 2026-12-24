@@ -217,7 +217,7 @@ The keys:
 
 - [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
 - [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
-- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it.
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it. For Microsoft Entra ID, use `preferred_username` ([why](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
 **Directory password only.** In `config/port49-broker.yaml`:
@@ -241,6 +241,10 @@ broker:
 ```
 
 **More than one.** Keep one entry for each way under `humans:`. While the `x509` entry stays, so do `client-ca.pem` and `certificate_status`.
+
+!!! warning "Turn on the check for revoked certificates"
+    The example sets `certificate_status: {disabled: true}`, which is for the trial only: with it, port49 accepts a certificate that your CA
+    has revoked. If anyone signs in with a certificate, replace it with `ocsp:` or `crls:`, as under "Client certificates only" above.
 
 To check, run [`check-config`](https://blanketfish.github.io/port49/latest/reference/commands/#port49d-check-config) in step 6.
 

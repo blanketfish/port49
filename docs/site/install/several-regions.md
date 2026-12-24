@@ -21,6 +21,12 @@ cluster and prefix under different names are refused at start. The disk and cloc
 ## 1. Set up the two etcd clusters
 
 1. Stretch one directory etcd across the regions, with one member in each. It is the cluster from your install.
+
+    !!! warning "With two regions, put the third member somewhere else"
+        etcd needs more than half of its members to take a write. With two regions, put a third member in a third place, such as another
+        site. If two of the three members share a region, losing that region stops every change to the directory, such as revoking
+        someone's access, until it is back.
+
 2. Give each region a session etcd of its own, three members, in that region. Keep it in the region: at start each process scans every
    live context, 500 to a page, under `bulk_timeout` (30 seconds), which takes about contexts / 500 times the round trip to the
    session etcd.

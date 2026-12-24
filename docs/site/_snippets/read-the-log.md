@@ -23,7 +23,7 @@ Token records (`mint`, `revoke`) are in the broker's log. `published bundle` is 
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.device.nas == "10.0.0.5")'
-    sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.principal == "alice@example.com")'
+    sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     ```
 
 === "Containers"
@@ -40,7 +40,7 @@ Token records (`mint`, `revoke`) are in the broker's log. `published bundle` is 
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.device.nas == "10.0.0.5")'
-    docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.principal == "alice@example.com")'
+    docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     ```
 
 === "Helm"
@@ -58,5 +58,5 @@ Token records (`mint`, `revoke`) are in the broker's log. `published bundle` is 
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5")'
-    kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.principal == "alice@example.com")'
+    kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     ```

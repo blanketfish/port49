@@ -12,7 +12,7 @@ port49d says, and what to do about it. Each row is one case.
 |---|---|---|
 | A device's certificate expired | `tls_refused` with `certificate_expired`, naming the device; `port49_tls_handshakes_total{outcome="certificate_expired"}`. Before it expired, `port49_tls_device_certificate_lifetime_left_ratio` below 0.33. | Renew it on the device. |
 | A device stopped renewing a short-lived certificate | One line a day naming it, in the last third of its life. | Fix its enrolment. |
-| The device CA rotated | `unknown_ca` per device once [`client_ca_file`](../reference/config/port49-inventory.md#client_ca_file) lost the old CA. Open connections close at their next packet. | Keep both CAs in `client_ca_file` until every device has re-enrolled and `outcome="unknown_ca"` is at zero. |
+| The device CA rotated | `unknown_ca` per device once [`client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file) lost the old CA. Open connections close at their next packet. | In `port49d.yaml`, keep both CAs in `tls_listener.client_ca_file` until every device has re-enrolled and `outcome="unknown_ca"` is at zero. |
 | The CRL is unreachable | After `nextUpdate`: `tls_listener: certificate status: CRL ...` lines and `status_unavailable` records. `port49_cert_status_unavailable_total{component="tls_listener"}`. | Restore the CRL source. A failed source is retried from 30 seconds, doubling up to `refresh_interval`. |
 | A device speaks TLS 1.2 only | `version_refused`: "offered 303; RFC 9887 requires TLS 1.3". | Upgrade it, or set it back to `transport: tcp`. |
 | A device on the wrong port or transport | `transport_mismatch` naming the device and its record's transport. | Correct the server port or the record's `transport`. |

@@ -171,7 +171,7 @@ To type the device key into a device, read it with the command below. Each devic
 cat ~/port49-secrets/core_v1
 ```
 
-Then save `~/port49-secrets` with your other secrets, and delete it here.
+Keep `~/port49-secrets` until the check in step 5 passes: that step reads the certificates in it. Then save it with your other secrets, and delete it here.
 
 To sync the device keys from Vault instead, use `examples/external-secret.yaml`: one Secret key per version
 (`core_v1`, `core_v2`), each from its own remote key, so adding a version adds a remote key and an entry.
@@ -242,7 +242,7 @@ The keys:
 
 - [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
 - [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
-- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it.
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`, and with `email` the provider must send `email_verified: true`. Keycloak's `preferred_username` is a bare name by default, and port49 refuses it. For Microsoft Entra ID, use `preferred_username` ([why](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
 **Directory password only.** In `values.yaml`:

@@ -238,7 +238,7 @@ The keys:
 
 - [`issuer`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer): your provider's issuer address
 - [`client_id`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id): a name you will register at the provider
-- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`. Use `email`: Keycloak's `preferred_username` is a bare name, which every sign-in is refused for ([the OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#what-a-provider-may-name))
+- [`principal_claim`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim): the token claim that names the person. Its value must be `name@domain`, with the domain in `principal_domains`. With Keycloak, use `email`: its `preferred_username` is a bare name, which every sign-in is refused for ([the OIDC page](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#what-a-provider-may-name)). For Microsoft Entra ID, use `preferred_username` ([why](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
 **Directory password only.** In `/etc/port49/port49-broker.yaml`:

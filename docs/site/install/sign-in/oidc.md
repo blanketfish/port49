@@ -6,16 +6,26 @@ description: Register port49 with an OIDC provider, turn on certificate issuance
 # OIDC sign-in
 
 This page connects port49 to an OIDC provider such as Keycloak, Entra ID or Okta. At the end people sign in at the
-provider, the broker checks the sign-in and issues a short-lived certificate, and a logout at the provider ends their port49
-sessions. [Identities](../../how-it-works/identities.md) explains how that certificate becomes a login.
+provider, the broker checks the sign-in and issues a short-lived certificate, and with a provider that sends back-channel logouts, such as Keycloak, a logout there ends
+their port49 sessions. [Identities](../../how-it-works/identities.md) explains how that certificate becomes a login.
 
 ## Set it up
 
-!!! warning "Unmeasured"
-    Hosted providers, Microsoft Entra ID and Okta, are unmeasured (lab register entry [L47](../../reference/lab-register.md#l47), open). Whether they send
-    `email_verified`, what their tokens carry in `idtyp` and `scp`, and which `aud` their v2 tokens use are unknown
-    until a run measures them. Keycloak is the measured provider. Check a hosted provider's token on a test account
-    before relying on it.
+!!! warning "Entra ID and Okta: read this first"
+    We have tested port49 with Keycloak only. Try any other provider with a test account before people depend on it.
+
+    **Microsoft Entra ID**
+
+    - Set `principal_claim: preferred_username`. With `email`, port49 needs `email_verified: true` in the token, and Entra's
+      [list of supported claims](https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration) doesn't have it, so expect
+      every sign-in to be refused.
+    - Set `issuer: https://login.microsoftonline.com/<your tenant id>/v2.0`, with your own tenant's id and never `common`.
+    - Signing someone out or disabling them in Entra does **not** end their port49 access: the same list offers no back-channel logout. Their
+      access goes on until their port49 certificate expires, up to 12 hours by default. To end it now, run
+      [`port49 revoke`](../../reference/commands.md#port49-revoke) ([how](../../operate/people/revoke.md)).
+
+    **Okta:** we don't know whether its tokens carry `email_verified`, or whether it sends a back-channel logout. Check both. Until you have,
+    revoke people with `port49 revoke` too.
 
 1. In the provider, register a public client for port49: no client secret, the authorization code flow with PKCE (the
    provider's "standard flow"). Give it two addresses:
@@ -121,7 +131,7 @@ sign the request, or a thief gets `sign_in_not_bound`. A sign-in is exchanged on
 
 ## Back-channel logout
 
-When a person signs out at the provider, or an administrator ends their session there, the provider tells the broker and
+With a provider that supports it, when a person signs out there or an administrator ends their session, the provider tells the broker and
 the broker ends the person's port49 sessions. The body is form-encoded, at most 16 KiB.
 
 A logout token that carries both `sid` and `sub` is handled as two logouts. So every session of that `sub` ends, not only
