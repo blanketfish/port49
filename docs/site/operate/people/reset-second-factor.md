@@ -1,47 +1,47 @@
 ---
 title: Reset a second factor
-description: Let someone enroll a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
+description: Let someone set up a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 ---
 
 # Reset a second factor
 
-Use this page when someone loses their authenticator app or hardware key, or is locked out of sign-in. At the end they can
-sign in again, and a lost key can no longer be used. Run these commands on your workstation, through your agent. Each needs
-its `api:` right and a press of your security key ([admin access](../../install/admin-access.md)).
+Use this page when someone lost their authenticator app or hardware key, or is locked out of sign-in. At the end they can sign in again. The commands need an
+admin right and your security key ([admin access](../../install/admin-access.md)).
 
-## A lost authenticator (directory password sign-in)
+## They lost their authenticator
 
-1. Open an enrollment window for that person. Command reference:
-   [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor).
+This is for people who sign in with a directory password.
+
+!!! warning "Until they are done, the password alone is enough"
+    The first person who signs in with the password sets up the new authenticator. If the password may be known to someone else, change it first.
+
+1. Make sure that it is really them who asks: call them back on a number you know.
+2. Open the window with [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor):
 
     ```sh title="On your workstation"
     port49 directory reset-second-factor user:alice@example.com
     ```
 
-2. Tell them to sign in within 24 hours ([`enrollment.reopen_for`](../../reference/config/port49d.md#broker-identity-humans-enrollment-reopen_for)).
-   They enroll a new authenticator at that sign-in.
+3. Tell them to sign in right away. They set up the new authenticator then. The window closes after
+   [24 hours](../../reference/config/port49d.md#broker-identity-humans-enrollment-reopen_for).
 
-!!! warning "A window weakens the second factor"
-    Inside a window, the directory password alone lets the first caller enroll an authenticator. If the password is stolen,
-    the thief can enroll first. Keep the window short, and watch for `enroll` records.
+To see who set it up, look for the `enroll` record in the broker's [log](../../fix/index.md#read-the-log).
 
-## Someone is locked out of sign-in
+## They tried too often
 
-After too many wrong attempts the answer is `429 sign_in_throttled`. Clear one person's count:
+The answer is `429 sign_in_throttled`. Clear the count with
+[`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock):
 
 ```sh title="On your workstation"
 port49 directory unlock user:alice@example.com
 ```
 
-Command reference: [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock).
+## They lost a hardware key
 
-## A lost or stolen hardware key
+[Take their access away](revoke.md) first, also when the key was only lent. Give it back when they have a new key and the old certificate is revoked.
 
-If a hardware key is lent, lost or taken, [revoke](revoke.md) the person or their certificate. That ends their
-sessions and refuses new ones until you lift it.
+## Everybody has to set up a new one
 
-## Nobody's second factor works any more
-
-If the enrollment store is lost and you have no backup, let everyone enroll again with
-[`port49 directory reset-second-factor --all`](../../reference/commands/port49.md#port49-directory-reset-second-factor). The page on
-[the enrollment store](../../install/sign-in/directory-password.md#the-enrollment-store) says when not to use `--all`.
+If the store with all second factors is lost, first [restore it from an export](../servers/restore.md#restore-the-enrollment-store). Without one, use
+[`port49 directory reset-second-factor --all`](../../reference/commands/port49.md#port49-directory-reset-second-factor). It opens the window for everyone at once:
+read [when not to use it](../../install/sign-in/directory-password.md#the-enrollment-store) first.
