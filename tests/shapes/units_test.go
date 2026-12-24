@@ -247,8 +247,8 @@ func TestTheEtcdAndBackupExamples(t *testing.T) {
 }
 
 // A key version is added file first, then the policy line, and removed policy line first: the other order
-// crash-loops port49d on a missing file. The key rotation page says so and names the failure each way
-// to deploy shows it.
+// crash-loops port49d on a missing file. The key rotation page says so and links what each way to
+// deploy shows.
 func TestTheKeyRotationPageStatesTheKeyOrder(t *testing.T) {
 	const rel = "docs/site/operate/keys/device-key.md"
 	doc := strings.Join(strings.Fields(read(t, rel)), " ")
@@ -256,10 +256,10 @@ func TestTheKeyRotationPageStatesTheKeyOrder(t *testing.T) {
 		"Put the key file in place first, then add the policy line",
 		"take the policy line out first, then the file",
 		"`lstat ...: no such file`",
-		"crash-loops",
-		"`Restart=`",
-		"`docker compose",
-		"`CrashLoopBackOff`",
+		"doesn't start",
+		"fix/wont-start-systemd.md#a-key-file-is-missing-after-a-restart",
+		"fix/wont-start-containers.md#a-key-file-is-missing-after-a-restart",
+		"fix/wont-start-helm.md#a-key-file-is-missing-after-a-restart",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("%s does not say %q", rel, want)

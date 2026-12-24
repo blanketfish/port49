@@ -1,33 +1,31 @@
 ---
 title: Rotate the inventory signing key
-description: Change the key the inventory service signs bundles with, while port49d accepts both until the switch is done.
+description: Give port49-inventory a new signing key, while port49d and the broker accept both until the switch is done.
 ---
 
 # Rotate the inventory signing key {#the-inventory-services-signing-key}
 
-This page applies only if you run the inventory service. At the end the service signs with a new key and port49d accepts
-only that one.
+This page is for you only if you run port49-inventory, which reads your devices from NetBox or Nautobot. It signs each device list, and port49d
+and the broker take only lists signed with a key they know. At the end it signs with a new key, and only that one is accepted. Logins go on.
 
-The service signs each bundle with `signing_key_file`. port49d verifies every bundle against the public keys in
-[`inventory.service.verify_key_files`](../../reference/config/port49d.md#inventory-service-verify_key_files). Keep two in that list while the key rotates, the old key's and the new key's. SIGHUP
-re-reads the list. The fields are in the [service reference](../../reference/config/port49-inventory.md) and the
-[port49d reference](../../reference/config/port49d.md).
+!!! warning "If the key leaked"
+    Whoever has it can give port49 a false device list. Don't use the steps below: they accept the old key for a while. Follow
+    [Make a new signing key](../../fix/inventory-key.md#new-signing-key), the way for a key that leaked.
 
-1. [Make a new signing key](../../fix/inventory-key.md#new-signing-key). That page has the steps for systemd, containers
-   and Helm. For a planned change, take the way for a key that is only lost: port49d and the broker accept both until the
-   service has signed with the new one.
-2. If you use a [mirror](../../reference/config/port49-inventory.md#mirror_dir), wait until `port49_inventory_mirror_behind` on
-   the service is 0 too.
-3. Take the old key out of `verify_key_files`.
+port49d and the broker name the public keys they accept in
+[`inventory.service.verify_key_files`](../../reference/config/port49d.md#inventory-service-verify_key_files). During the change there are two.
 
-!!! warning "If you restored the service from a backup made before the key change"
-    Don't add the old key to port49d again. port49d goes on with its own inventory until the service signs with the new key.
+1. Check that a sync works now: port49-inventory uses the new key only after a sync that succeeds. Run
+   [`port49-inventory sync --dry-run`](../../reference/commands/port49-inventory.md#port49-inventory-sync), which changes nothing.
+2. Follow [Make a new signing key](../../fix/inventory-key.md#new-signing-key) for systemd, containers or Helm. Where the page asks, take the way for a key
+   that is only **lost**: port49 then accepts both keys until the new one is in use.
+3. If you set a [`mirror_dir`](../../reference/config/port49-inventory.md#mirror_dir), a spare copy of the list, wait before the step that takes the old
+   key away. The metric `port49_inventory_mirror_behind` on port49-inventory must be 0.
+4. Save a copy of the new key with your other secrets.
 
-## If a bundle is refused
+## Check it
 
-A bundle names its signing key by an id, the first 8 bytes of the SHA-256 of the public key. If two files in the list carry
-the same id (one key listed under two paths), the last one listed is what a document is checked against. So list each public
-key once.
+port49-inventory logs a line with `first one signed with the signing key`. If port49d logs `which no verify key holds`, a list was signed with a key that
+it doesn't accept. It goes on with the devices it has.
 
-A document that doesn't verify is refused with `the document's signature by <id> does not verify`. One signed by a key no
-file holds is refused with `the document is signed by <id>, which no verify key holds`.
+If you later restore port49-inventory from a backup older than this change, don't add the old key to port49d again. Give the service its new key.
