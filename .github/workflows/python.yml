@@ -45,7 +45,15 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libnss-wrapper
       # hash-pinned, like the release's: packaging/requirements-ci.txt (make requirements-release)
       - run: python -m pip install --require-hashes -r packaging/requirements-ci.txt
-      - run: ansible-galaxy collection install -p "$RUNNER_TEMP/collections" ansible.netcommon==8.7.1 ansible.utils==6.1.1 arista.eos==12.3.0
+      # Galaxy sometimes sends a broken answer: up to three tries, each without what the last one cached.
+      - run: |
+          for try in 1 2 3; do
+            ansible-galaxy collection install --clear-response-cache --no-cache -p "$RUNNER_TEMP/collections" \
+              ansible.netcommon==8.7.1 ansible.utils==6.1.1 arista.eos==12.3.0 && exit 0
+            echo "ansible-galaxy: try $try of 3 failed"
+            sleep $((try * 20))
+          done
+          exit 1
       - run: PORT49_TEST_ANSIBLE_PLAYBOOK="$(command -v ansible-playbook)" make test-python
         env:
           PORT49_TEST_ANSIBLE_COLLECTIONS: ${{ runner.temp }}/collections
