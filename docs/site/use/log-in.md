@@ -45,9 +45,11 @@ What you see depends on how your company set it up:
 
 - **Company login:** a browser opens. Sign in there as usual. On a remote host without a browser, port49 prints an address to open
   and says how to bring the answer back.
-- **Directory password:** port49 asks for your name, your password and a code from your authenticator app. The first time, leave the
-  code empty: port49 shows a QR code to scan with the app.
+- **Directory password:** port49 asks for your directory username (not your e-mail address), your password and a code from your
+  authenticator app. The first time, leave the code empty: port49 shows a QR code to scan with the app.
 - **Certificate:** port49 uses your certificate. `config.yaml` says where its files must be. If it is on a [hardware key](hardware-keys.md), it asks for the PIN.
+
+With a hardware key for your sign-in key, the PIN comes last: after your password and code, right before the touch ([Hardware keys](hardware-keys.md#log-in)).
 
 **You should see:** `port49: logged in to <broker>; the session ends at <time>`. Until then you don't sign in again, in any terminal.
 
@@ -105,7 +107,9 @@ Use it right away: it expires within minutes. Anyone who gets hold of it can log
 ## End your session
 
 - **Stay signed in longer:** [`port49 refresh`](../reference/commands/port49.md#port49-refresh) extends your session and the devices you are on.
-- **Sign out now:** `kill <agent pid>`, with the number `port49 login` printed.
+- **Sign out now:** [`port49 logout`](../reference/commands/port49.md#port49-logout). It stops your agent and deletes the certificate port49 issued
+  you, so the next `port49 login` asks for your password again. Device sessions you have open stay until they time out: run
+  `port49 revoke --mine` first to end them.
 - **Lost your laptop or your key?** Tell whoever runs port49 right away. They can end your access everywhere.
 
 When you need it: [Hardware keys](hardware-keys.md), [Python library](python.md), [Ansible collection](ansible.md).

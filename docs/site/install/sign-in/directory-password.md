@@ -55,7 +55,7 @@ With Helm, put the block under `config.broker` in `values.yaml`. Then check the 
 
 You do this on the next page, when you sign in for the first time:
 
-1. [`port49 login --directory`](../../reference/commands/port49.md#port49-login) asks for your name, your password and a code.
+1. [`port49 login --directory`](../../reference/commands/port49.md#port49-login) asks for your directory username (not your e-mail address), your password and a code.
 2. Leave the code empty. port49 shows a QR code.
 3. Scan it with your authenticator app, and type the code the app shows.
 
