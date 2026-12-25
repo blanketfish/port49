@@ -8,8 +8,8 @@ description: A TACACS+ server that lets people log in to routers and switches wi
 port49 is a TACACS+ server for network teams. Your engineers log in to routers and switches with their company
 login, a certificate or their directory password, and nobody shares a device password any more.
 
-You don't install anything on your routers and switches. You change a few lines of their configuration, so that they ask
-port49 who may log in.
+On your routers and switches it's the normal TACACS+ configuration you already know, pointed at port49. There is nothing to
+install on them.
 
 [Try it on your laptop](start/try-it.md){ .md-button .md-button--primary }
 [What you need](start/is-it-for-you.md){ .md-button }
