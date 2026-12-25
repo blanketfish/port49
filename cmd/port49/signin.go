@@ -97,8 +97,13 @@ func errNoDirectoryPassword(broker string) error {
 // broker answers 202, and the certificate. It does not check that the broker
 // takes a directory password: its caller, issueCertificate, does that from
 // the broker's config before the store, the key or any prompt.
+//
+// makeCSR is called once the name, password and code are in, and before the
+// request opens: it is where a security key's PIN is asked, so the PIN comes
+// last of all the prompts (a request that waits for a touch has no PIN asked
+// while the broker waits).
 func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool, verify func(tls.ConnectionState) error,
-	csr []byte, stdout, stderr io.Writer) (api.IssueResponse, error) {
+	makeCSR func() ([]byte, error), stdout, stderr io.Writer) (api.IssueResponse, error) {
 	if !loginStdinIsTerminal() {
 		return api.IssueResponse{}, errors.New("a directory sign-in reads your password at a terminal, and stdin " +
 			"is not one; run `port49 login --directory` at a terminal (use `ssh -t` on a remote host)")
@@ -131,6 +136,11 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 		// and count an attempt, and the secret could not be shown here.
 		return api.IssueResponse{}, errors.New("with no code, the broker would start an enrollment, which shows your " +
 			"second factor's secret; run `port49 login` at a terminal, or type your authenticator's code")
+	}
+	csr, err := makeCSR()
+	if err != nil {
+		password, code = "", ""
+		return api.IssueResponse{}, err
 	}
 	resp, enroll, err := postSignIn(ctx, sf.broker, pool, verify, api.SignInRequest{Name: name, Password: password,
 		Code: stripSpace(code), CSR: base64.RawURLEncoding.EncodeToString(csr)}, name, sf.touch)

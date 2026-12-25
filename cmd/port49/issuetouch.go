@@ -109,7 +109,9 @@ func (t *touchSigner) close() {
 // touch, made once the login key is open and unlocked and still before any
 // browser or password: the touch key opens, sits on the login key's own
 // token, and shows attestations the broker would accept under the roots it
-// serves. Nothing is touched. On any failure it says what to do.
+// serves. Nothing is touched and no PIN is needed (a locked key still lists its
+// public key and attestations): the touch key is unlocked later, by unlock,
+// once the login has asked the PIN. On any failure it says what to do.
 func newTouchSigner(sf *sessionFlags, session hwkey.Key, conf api.Config, stderr io.Writer) (*touchSigner, error) {
 	fail := func(format string, a ...any) (*touchSigner, error) {
 		return nil, fmt.Errorf(format, a...)
@@ -138,18 +140,6 @@ func newTouchSigner(sf *sessionFlags, session hwkey.Key, conf api.Config, stderr
 		return fail("the key you sign in with (issued_key) and the key you touch (touch_key) are not on one security "+
 			"key (%s); %s", printsafe.Line(why, 200), hwkeySetupAdvice)
 	}
-	if tk.State() == hwkey.Locked {
-		switch {
-		case len(sf.pin) > 0:
-			if err := tk.Unlock(slices.Clone(sf.pin)); err != nil {
-				return fail("your touch key stayed locked: %s", printsafe.Line(unprefixed(err), 300))
-			}
-		default:
-			if r, can := tk.(interface{ ReadLogin() }); can {
-				r.ReadLogin() // the token was logged in by the session key's PIN
-			}
-		}
-	}
 	keys := hwkeysetup.Keys{Session: session, Touch: tk, SessionSlot: "", RootsFrom: sf.broker}
 	if report := hwkeysetup.Inspect(keys, &anchors, time.Now()); !report.Ready {
 		if words := report.ChainFailure(); words != "" {
@@ -168,6 +158,27 @@ func newTouchSigner(sf *sessionFlags, session hwkey.Key, conf api.Config, stderr
 	}
 	ok = true
 	return &touchSigner{key: tk, chain: chain, say: func(s string) { fmt.Fprintln(stderr, s) }}, nil
+}
+
+// unlock opens the touch key with the PIN the login asked, once every
+// credential is in: a Locked touch key is unlocked with a copy of pin, or, when
+// the login asked none (the token was logged in by another session of this
+// process), told to re-read its login state. Nothing is sent to the token when
+// the key is not Locked.
+func (t *touchSigner) unlock(pin []byte) error {
+	if t.key.State() != hwkey.Locked {
+		return nil
+	}
+	if len(pin) > 0 {
+		if err := t.key.Unlock(slices.Clone(pin)); err != nil {
+			return fmt.Errorf("your touch key stayed locked: %s", printsafe.Line(unprefixed(err), 300))
+		}
+		return nil
+	}
+	if r, can := t.key.(interface{ ReadLogin() }); can {
+		r.ReadLogin() // the token was logged in by the session key's PIN
+	}
+	return nil
 }
 
 // tokenCertificates are the certificate objects the keys' tokens list, the

@@ -428,9 +428,12 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 	}
 	// The agent opens its own session on a token; this process lets go of its
 	// own before the agent starts, whichever way the sign-in ends.
+	// What needs no PIN is checked here, before anything is asked: the key is
+	// there and its PIN is not blocked. The PIN itself is asked last (askPIN
+	// below), after every credential and before the request opens.
 	if k, ok := key.(hwkey.Key); ok {
 		defer k.Close()
-		if store == storePKCS && !unlockForAgent(sf, k, stderr) {
+		if store == storePKCS && !keyUsable(k, stderr) {
 			return issuedPair{}, 1, saidError{}
 		}
 	}
@@ -450,13 +453,26 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		sf.touch = ts
 		defer func() { sf.touch = nil }()
 	}
+	// makeCSR asks the PIN of a key on a token, once and last, then signs the
+	// request with it: a wrong PIN here sends nothing, so no attempt or code is
+	// spent, and the login ends (one try a run, which protects the key from
+	// lockout). The touch key, on the same token, is unlocked with it.
+	makeCSR := func() ([]byte, error) {
+		if k, ok := key.(hwkey.Key); ok && store == storePKCS {
+			if !unlockForAgent(sf, k, stderr) {
+				return nil, saidError{}
+			}
+			if ts != nil {
+				if err := ts.unlock(sf.pin); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+	}
 	var resp api.IssueResponse
 	if sf.directory {
-		csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
-		if err != nil {
-			return failed(err)
-		}
-		if resp, err = directorySignIn(ctx, sf, pool, verify, csr, stdout, stderr); err != nil {
+		if resp, err = directorySignIn(ctx, sf, pool, verify, makeCSR, stdout, stderr); err != nil {
 			return failed(err)
 		}
 	} else {
@@ -469,7 +485,7 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 			return failed(err)
 		}
 		warnSkew(stderr, "port49 login", tokens)
-		csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+		csr, err := makeCSR()
 		if err != nil {
 			return failed(err)
 		}

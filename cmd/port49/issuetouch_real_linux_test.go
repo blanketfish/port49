@@ -79,8 +79,15 @@ func realFlags(t *testing.T, url, dir string, w *touchWorld) *sessionFlags {
 		issuedKey: "pkcs11:token=YubiKey;id=%01", touchKey: "pkcs11:token=YubiKey;id=%02"}
 }
 
+// issueHook, when set, runs after a route has set its prompts and browser up and before the login starts: a
+// test wraps them there to record what was asked, and in what order.
+var issueHook func()
+
 func issueAt(t *testing.T, sf *sessionFlags, out *lockedBuffer) (int, error, string, string) {
 	t.Helper()
+	if issueHook != nil {
+		issueHook()
+	}
 	caPEM, err := os.ReadFile(sf.brokerCA)
 	if err != nil {
 		t.Fatal(err)

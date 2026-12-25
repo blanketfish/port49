@@ -39,6 +39,9 @@ var loginStdinIsTerminal = func() bool { return isTerminal(os.Stdin) }
 var errNoPINTerminal = errors.New("this key needs its PIN and there is no terminal to ask it on; " +
 	"run `port49 login` at a terminal, or give the key's URI a pin-source=file:///path if it has none")
 
+// readPIN is askPIN, a var so a test types the PIN where a person would.
+var readPIN = askPIN
+
 // askPIN asks for the PIN of the token named label on the controlling
 // terminal, echo off, and returns it as bytes for the caller to zero. A
 // signal while the prompt holds the terminal restores it first.
@@ -132,11 +135,11 @@ func tokenLabel(k hwkey.Key) string {
 	return "your key"
 }
 
-// unlockForAgent asks a Locked key's PIN once and unlocks the key with it in
-// this process, so a wrong PIN is found here and costs one try. The PIN is
-// kept in sf.pin for the agent the login starts; the caller zeroes it. False
-// is a login that has said why and ends.
-func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
+// keyUsable is what a key shows with no PIN: a key that is out, or whose PIN
+// is blocked, is said here, before anything is asked, so it stops a login
+// first. False is a login that has said why and ends. It sends nothing to the
+// token and spends no try.
+func keyUsable(k hwkey.Key, stderr io.Writer) bool {
 	switch k.State() {
 	case hwkey.Absent:
 		fmt.Fprintln(stderr, "port49 login: the key is not present: insert it and run `port49 login` again")
@@ -147,7 +150,20 @@ func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
 			fmt.Fprintln(stderr, "port49 login:", pinBlockedWords)
 			return false
 		}
-		pin, err := askPIN(tokenLabel(k))
+	}
+	return true
+}
+
+// unlockForAgent asks a Locked key's PIN once and unlocks the key with it in
+// this process, so a wrong PIN is found here and costs one try. The PIN is
+// kept in sf.pin for the agent the login starts; the caller zeroes it. False
+// is a login that has said why and ends.
+func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
+	if !keyUsable(k, stderr) {
+		return false
+	}
+	if k.State() == hwkey.Locked {
+		pin, err := readPIN(tokenLabel(k))
 		if err != nil {
 			fmt.Fprintln(stderr, "port49 login:", err)
 			return false

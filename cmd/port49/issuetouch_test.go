@@ -358,7 +358,7 @@ func TestADirectorySignInTouchesLastOnTheConnectionItSigned(t *testing.T) {
 	sf.touch = ts
 	var stderr bytes.Buffer
 	ts.say = func(s string) { w.note("say " + s); stderr.WriteString(s + "\n") }
-	resp, err := directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSR, io.Discard, &stderr)
+	resp, err := directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSRFunc, io.Discard, &stderr)
 	if err != nil || resp.Certificate != fakeCertPEM {
 		t.Fatalf("%v", err)
 	}
@@ -392,7 +392,7 @@ func TestAnEnrollmentTouchesAtTheSignInAndAtTheConfirm(t *testing.T) {
 		t.Fatal(err)
 	}
 	sf.touch = ts
-	if _, err := directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSR, io.Discard, io.Discard); err != nil {
+	if _, err := directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSRFunc, io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if got := tb.judgements(); strings.Join(got, "|") != "sign-in ok|confirm ok" {
@@ -416,7 +416,7 @@ func TestATouchNotMadePostsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	sf.touch = ts
-	_, err = directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSR, io.Discard, io.Discard)
+	_, err = directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSRFunc, io.Discard, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "touch was not made") || strings.Contains(err.Error(), "unreachable") {
 		t.Fatalf("%v", err)
 	}
@@ -507,7 +507,7 @@ func TestABrokerThatAsksForNoTouchIsAskedForNone(t *testing.T) {
 	// The sign-in at a broker that asked for nothing sends the body it always did.
 	b := newSignInBroker(t, nil, issuedAnswer(), nil)
 	typing(t, "", fakePassword, fakeCode)
-	if _, err := directorySignIn(context.Background(), signInFlags(b), b.pool, nil, fakeCSR, io.Discard, io.Discard); err != nil {
+	if _, err := directorySignIn(context.Background(), signInFlags(b), b.pool, nil, fakeCSRFunc, io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	sent := b.to("/v1/sign-in")
