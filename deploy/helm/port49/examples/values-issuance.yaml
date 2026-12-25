@@ -20,4 +20,6 @@ config:
             principal_claim: email
             principal_domains: [example.com]
             scopes: [email]
+        # Recommended: set require_hardware_key_touch: true, so a stolen password or laptop alone can't create a certificate (needs per_login_mfa.hardware_key_touch.attestation_roots_file).
+        # issuance: {require_hardware_key_touch: true}
         issuance: {}
