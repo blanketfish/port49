@@ -185,7 +185,7 @@ While port49d is stopped, don't run `docker compose up`: it starts port49d again
 2. Log in with break-glass. Follow "Turn it off again" on the switch's setup page, but skip its first step, which
    takes the switch out of the inventory: stopping port49d did that. Then put back the AAA and TACACS+ lines from
    the copy you saved, and check that your old login works over SSH and on the console before you close the session.
-3. Sign out, which stops the client's agent:
+3. Run [`port49 logout`](../reference/commands/port49.md#port49-logout), which stops the client's agent:
 
     ```sh title="On your workstation"
     port49 logout
