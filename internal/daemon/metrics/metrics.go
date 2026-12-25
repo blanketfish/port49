@@ -395,7 +395,7 @@ type Metrics struct {
 	AdminTouch *prometheus.CounterVec
 	// port49_issue_touch_total{outcome,why}: the security key's touch a
 	// certificate request carries, when require_hardware_key_touch is on (spec
-	// §13 decision 77). outcome is proved, required, refused or unavailable;
+	// §13 decision 77). outcome is proved, required, refused, unavailable or abandoned (the body never arrived: a missed touch, a cancelled login or a dropped connection; nothing judged, nothing recorded);
 	// why is "none" except on refused, where it is one of IssueTouchWhys. No
 	// person, source or device.
 	IssueTouch *prometheus.CounterVec
@@ -985,7 +985,7 @@ func New(reg prometheus.Registerer) *Metrics {
 			[]string{"outcome"}),
 		IssueTouch: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_issue_touch_total",
 			Help: "Security key touches that certificate requests carry, when require_hardware_key_touch is on, by " +
-				"outcome (proved, required, refused, unavailable) and why (none, except on refused: malformed_proof, " +
+				"outcome (proved, required, refused, unavailable, abandoned) and why (none, except on refused: malformed_proof, " +
 				"no_exporter, touch_slot_chain, session_slot_chain, device_mismatch, touch_policy, session_key, " +
 				"bad_signature). Alert on a run of refused with touch_slot_chain or session_slot_chain."},
 			[]string{"outcome", "why"}),
@@ -1246,7 +1246,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.AdminTouch.WithLabelValues(o)
 	}
 	// Every issue-touch outcome and word exists at 0 from the first scrape.
-	for _, o := range []string{"proved", "required", "unavailable"} {
+	for _, o := range []string{"proved", "required", "unavailable", "abandoned"} {
 		m.IssueTouch.WithLabelValues(o, "none")
 	}
 	for _, why := range IssueTouchWhys {

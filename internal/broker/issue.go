@@ -14,6 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -158,6 +160,12 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if derr := decodeOne(dec, &req); derr != nil {
+		if b.bodyAbandoned(derr) {
+			// Nothing was judged: no record against the person (the token is unspent).
+			b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
+			writeError(w, http.StatusBadRequest, "bad_request", "the request's body did not arrive")
+			return
+		}
 		refuse(http.StatusBadRequest, "bad_request", `the body is not a certificate request: {"csr": base64url DER}`+trailingNote(derr))
 		return
 	}
@@ -247,6 +255,26 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.issueTouched(w, now, csr.PublicKey, sign, c.auth(), nil, touched)
+}
+
+// bodyAbandoned says, and counts, that a request's body never arrived: with require_hardware_key_touch on, a
+// missed touch, a cancelled login or a dropped connection ends the body after the headers. It is not a bad
+// credential, so it is not recorded. A body that arrived and is wrong is not this.
+func (b *Broker) bodyAbandoned(err error) bool {
+	var syn *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	var big *http.MaxBytesError
+	var ne net.Error
+	if !b.RequireHardwareKeyTouch || errors.As(err, &syn) || errors.As(err, &typ) || errors.As(err, &big) ||
+		errors.Is(err, errTrailingData) {
+		return false
+	}
+	if !(errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) ||
+		errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ne)) {
+		return false
+	}
+	b.Metrics.IssueTouch.WithLabelValues("abandoned", "none").Inc()
+	return true
 }
 
 // touchOutcome is what judging a certificate request's touch came to (spec §13

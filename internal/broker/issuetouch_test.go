@@ -496,8 +496,43 @@ func TestTheIssueTouchCounterCountsEachOutcomeWithItsWord(t *testing.T) {
 	// Every series exists from the first scrape, so an alert has a zero to start from.
 	reg := prometheus.NewRegistry()
 	metrics.New(reg)
-	if n, err := testutil.GatherAndCount(reg, "port49_issue_touch_total"); err != nil || n != 11 {
-		t.Errorf("a fresh broker exports %d issue-touch series (%v), want 11", n, err)
+	if n, err := testutil.GatherAndCount(reg, "port49_issue_touch_total"); err != nil || n != 12 {
+		t.Errorf("a fresh broker exports %d issue-touch series (%v), want 12", n, err)
+	}
+}
+
+// A request whose body never arrives while the setting is on (a missed touch, Ctrl-C, a dropped
+// connection) judged nothing: no record against the person, and a count of its own.
+func TestARequestWhoseBodyNeverArrivesIsNoBadCredential(t *testing.T) {
+	r := newTouchRig(t)
+	tok := r.fixture.signInFor(t, r.iss, r.sess, nil)
+	for _, c := range []struct {
+		path string
+		hdr  map[string]string
+	}{{"/v1/certificate", map[string]string{"Authorization": "Bearer " + tok}}, {"/v1/sign-in", nil}, {"/v1/sign-in/confirm", nil}} {
+		before := len(r.recs(t))
+		was := testutil.ToFloat64(r.b.Metrics.IssueTouch.WithLabelValues("abandoned", "none"))
+		conn := r.dialBare(t)
+		var h strings.Builder
+		for k, v := range c.hdr {
+			h.WriteString(k + ": " + v + "\r\n")
+		}
+		// Headers, the start of a chunk, and the connection dropped.
+		if _, err := conn.c.Write([]byte("POST " + c.path + " HTTP/1.1\r\nHost: broker\r\nContent-Type: application/json\r\n" +
+			h.String() + "Transfer-Encoding: chunked\r\n\r\n20\r\n{\"csr\":\"")); err != nil {
+			t.Fatal(err)
+		}
+		conn.c.Close()
+		deadline := time.Now().Add(5 * time.Second)
+		for testutil.ToFloat64(r.b.Metrics.IssueTouch.WithLabelValues("abandoned", "none")) == was && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if got := testutil.ToFloat64(r.b.Metrics.IssueTouch.WithLabelValues("abandoned", "none")); got != was+1 {
+			t.Errorf("%s: abandoned is %v, want %v", c.path, got, was+1)
+		}
+		if n := len(r.recs(t)); n != before {
+			t.Errorf("%s: %d records were written for a body that never arrived: %v", c.path, n-before, r.recs(t)[before:])
+		}
 	}
 }
 

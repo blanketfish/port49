@@ -578,10 +578,14 @@ func handleKey(handle string) string {
 
 // readSignInBody reads r's body into v, refusing a body with another member
 // and naming none of it.
-func readSignInBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
+func (b *Broker) readSignInBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if err := decodeOne(dec, v); err != nil {
+		if b.bodyAbandoned(err) {
+			writeError(w, http.StatusBadRequest, "bad_request", "the request's body did not arrive")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "bad_request", "the body is not a sign-in: "+shape+trailingNote(err))
 		return false
 	}
@@ -612,7 +616,7 @@ func (b *Broker) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req api.SignInRequest
-	if !readSignInBody(w, r, &req, `{"name", "password", "code", "csr"}`) {
+	if !b.readSignInBody(w, r, &req, `{"name", "password", "code", "csr"}`) {
 		return
 	}
 	pub, der, ok := s.csrKey(req.CSR) // 400 on a bad CSR, before anything is counted
@@ -824,7 +828,7 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req api.ConfirmRequest
-	if !readSignInBody(w, r, &req, `{"handle", "code", "csr"}`) {
+	if !b.readSignInBody(w, r, &req, `{"handle", "code", "csr"}`) {
 		return
 	}
 	pub, der, ok := s.csrKey(req.CSR)
