@@ -403,7 +403,8 @@ func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func(
 		// The prompt ends itself when the window closes, and the window is checked again after Enter: the
 		// password and code kept for the retry are not held for a person who left.
 		answered := make(chan error, 1)
-		go func() { _, rerr := readLine(noTouchPrompt, stderr); answered <- rerr }()
+		ask := readLine
+		go func() { _, rerr := ask(noTouchPrompt, stderr); answered <- rerr }()
 		select {
 		case rerr := <-answered:
 			if rerr != nil {

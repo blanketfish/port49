@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,9 +153,10 @@ func TestTheRetryWindowIsCheckedAfterEnter(t *testing.T) {
 	retryRig(t, true)
 	saved := touchNow
 	t.Cleanup(func() { touchNow = saved })
-	now := time.Now()
-	touchNow = func() time.Time { return now }
-	readLine = func(string, io.Writer) (string, error) { now = now.Add(time.Hour); return "", nil }
+	start := time.Now()
+	var hours atomic.Int64
+	touchNow = func() time.Time { return start.Add(time.Duration(hours.Load()) * time.Hour) }
+	readLine = func(string, io.Writer) (string, error) { hours.Add(1); return "", nil }
 	calls := 0
 	var stderr bytes.Buffer
 	_, err := withTouchRetries(&stderr, func() error { return nil }, func() (int, error) { calls++; return 0, missed() })
