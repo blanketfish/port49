@@ -63,7 +63,11 @@ type dirLab struct {
 	paths []string // each request the broker served, "METHOD path"
 }
 
-func newDirectoryLab(t *testing.T) *dirLab {
+func newDirectoryLab(t *testing.T) *dirLab { return newDirectoryLabPIV(t, nil) }
+
+// newDirectoryLabPIV is newDirectoryLab for a broker holding piv's root as
+// its attestation anchors, which a broker that asks for a touch needs.
+func newDirectoryLabPIV(t *testing.T, piv *testpki.PIV) *dirLab {
 	t.Helper()
 	dir := &fakeSignInDirectory{people: map[string]fakeDirectoryPerson{labDirName: {password: labDirPassword,
 		entry: directory.SignInEntry{
@@ -77,7 +81,7 @@ func newDirectoryLab(t *testing.T) *dirLab {
 	prev := log.Writer()
 	log.SetOutput(d.lines)
 	t.Cleanup(func() { log.SetOutput(prev) })
-	d.labBroker = newLabBrokerOpts(t, labOpts{maxAge: 12 * time.Hour, signIn: dir, logs: d.logs,
+	d.labBroker = newLabBrokerOpts(t, labOpts{maxAge: 12 * time.Hour, signIn: dir, logs: d.logs, piv: piv,
 		spy: func(r *http.Request) {
 			d.mu.Lock()
 			d.paths = append(d.paths, r.Method+" "+r.URL.Path)

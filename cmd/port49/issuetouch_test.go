@@ -78,8 +78,16 @@ func newTouchWorld(t *testing.T, touchPolicy byte) *touchWorld {
 	}
 	w.touch.OnSign(func() error { w.note("touch"); return nil })
 	savedOpen := openKeyRef
-	openKeyRef = func(string, []byte) (hwkey.Key, error) { return w.touch, nil }
-	t.Cleanup(func() { openKeyRef = savedOpen })
+	// The login key is the reference with id %01, the touch key any other.
+	openKeyRef = func(ref string, _ []byte) (hwkey.Key, error) {
+		if strings.Contains(ref, "id=%01") {
+			return w.session, nil
+		}
+		return w.touch, nil
+	}
+	savedHas := hasPKCS11
+	hasPKCS11 = true
+	t.Cleanup(func() { openKeyRef, hasPKCS11 = savedOpen, savedHas })
 	return w
 }
 
@@ -104,7 +112,9 @@ func touchFlags(b *signInBroker) *sessionFlags {
 // A fake broker that judges a touch as the real one does for the signature: the
 // touch key signed api.IssueMessage over the SHA-256 of the CSR sent and this
 // connection's exporter value under the issue label. It records which
-// connection each request came on.
+// connection each request came on. It keeps every connection open, which the
+// real broker does not (see issuetouch_real_linux_test.go, which uses it), so
+// nothing here says the login works at a real one.
 type touchBroker struct {
 	*signInBroker
 	w      *touchWorld
@@ -113,7 +123,7 @@ type touchBroker struct {
 	judged []string            // what each request carrying a touch came to
 }
 
-func newTouchBroker(t *testing.T, w *touchWorld, closeAfterConfig bool, enroll bool) *touchBroker {
+func newTouchBroker(t *testing.T, w *touchWorld, enroll bool) *touchBroker {
 	t.Helper()
 	tb := &touchBroker{w: w, conns: map[string][]string{}}
 	judge := func(r *http.Request, csrB64 string, touch *api.IssueTouch) string {
@@ -145,9 +155,6 @@ func newTouchBroker(t *testing.T, w *touchWorld, closeAfterConfig bool, enroll b
 	}
 	config := func(rw http.ResponseWriter, r *http.Request) {
 		note(r)
-		if closeAfterConfig {
-			rw.Header().Set("Connection", "close")
-		}
 		jsonAnswer(200, w.config(true))(rw, r)
 	}
 	signIn := func(rw http.ResponseWriter, r *http.Request) {
@@ -308,7 +315,7 @@ func TestNoSecurityKeyIsSaidBeforeAnythingIsAsked(t *testing.T) {
 	// Through issueCertificate: the config says a touch is needed, the computer
 	// has no security key set up, and nothing is asked or sent after it.
 	w := newTouchWorld(t, pivattest.TouchAlways)
-	tb := newTouchBroker(t, w, false, false)
+	tb := newTouchBroker(t, w, false)
 	typingInto(t, w, "")
 	sf := signInFlags(tb.signInBroker) // no issued_key, no touch_key
 	var out, errb bytes.Buffer
@@ -330,7 +337,7 @@ func TestNoSecurityKeyIsSaidBeforeAnythingIsAsked(t *testing.T) {
 // goes on the connection the touch was signed for.
 func TestADirectorySignInTouchesLastOnTheConnectionItSigned(t *testing.T) {
 	w := newTouchWorld(t, pivattest.TouchAlways)
-	tb := newTouchBroker(t, w, false, false)
+	tb := newTouchBroker(t, w, false)
 	typingInto(t, w, "", fakePassword, fakeCode)
 	sf := touchFlags(tb.signInBroker)
 	ts, err := newTouchSigner(sf, w.session, w.config(true), io.Discard)
@@ -351,11 +358,11 @@ func TestADirectorySignInTouchesLastOnTheConnectionItSigned(t *testing.T) {
 	if j := tb.judgements(); len(j) != 1 || j[0] != "sign-in ok" {
 		t.Fatalf("the broker judged %v", j)
 	}
-	// The request that carried the proof is on the connection the exporter value
-	// was read from: the one GET /v1/config answered on.
-	cfg, post := tb.conns["/v1/config"], tb.conns["/v1/sign-in"]
-	if len(cfg) != 1 || len(post) != 1 || cfg[0] != post[0] {
-		t.Fatalf("config on %v, sign-in on %v: not one connection", cfg, post)
+	// One request, on one connection, and no other request first: the proof is
+	// for the exporter value of the connection the POST itself came on, which
+	// the broker's judgement above checked.
+	if post := tb.conns["/v1/sign-in"]; len(post) != 1 || len(tb.conns["/v1/config"]) != 0 {
+		t.Fatalf("sign-in came %v times, config %v times", post, tb.conns["/v1/config"])
 	}
 	if strings.Contains(stderr.String(), fakePassword) || strings.Contains(stderr.String(), fakeCode) {
 		t.Fatal("a secret was printed")
@@ -366,7 +373,7 @@ func TestADirectorySignInTouchesLastOnTheConnectionItSigned(t *testing.T) {
 // first request and the confirm each carry one.
 func TestAnEnrollmentTouchesAtTheSignInAndAtTheConfirm(t *testing.T) {
 	w := newTouchWorld(t, pivattest.TouchAlways)
-	tb := newTouchBroker(t, w, false, true)
+	tb := newTouchBroker(t, w, true)
 	typingInto(t, w, "", fakePassword, "", fakeCode)
 	sf := touchFlags(tb.signInBroker)
 	ts, err := newTouchSigner(sf, w.session, w.config(true), io.Discard)
@@ -390,7 +397,7 @@ func TestAnEnrollmentTouchesAtTheSignInAndAtTheConfirm(t *testing.T) {
 func TestATouchNotMadePostsNothing(t *testing.T) {
 	w := newTouchWorld(t, pivattest.TouchAlways)
 	w.touch.OnSign(func() error { return hwkey.ErrTouchTimeout })
-	tb := newTouchBroker(t, w, false, false)
+	tb := newTouchBroker(t, w, false)
 	typingInto(t, w, "", fakePassword, fakeCode)
 	sf := touchFlags(tb.signInBroker)
 	ts, err := newTouchSigner(sf, w.session, w.config(true), io.Discard)
@@ -404,29 +411,6 @@ func TestATouchNotMadePostsNothing(t *testing.T) {
 	}
 	if n := len(tb.to("/v1/sign-in")); n != 0 {
 		t.Fatalf("%d sign-in requests were sent after a touch that was not made", n)
-	}
-}
-
-// A connection that is replaced between the touch and the post carries nothing:
-// the proof is for one connection.
-func TestAConnectionThatChangesCarriesNothing(t *testing.T) {
-	w := newTouchWorld(t, pivattest.TouchAlways)
-	tb := newTouchBroker(t, w, true, false) // the broker closes the connection after the config
-	typingInto(t, w, "", fakePassword, fakeCode)
-	sf := touchFlags(tb.signInBroker)
-	ts, err := newTouchSigner(sf, w.session, w.config(true), io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sf.touch = ts
-	_, err = directorySignIn(context.Background(), sf, tb.pool, nil, fakeCSR, io.Discard, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "connection to the broker changed") {
-		t.Fatalf("%v", err)
-	}
-	for _, s := range tb.to("/v1/sign-in") {
-		if len(bytes.TrimSpace(s.body)) != 0 {
-			t.Fatal("a body reached the broker on a connection that was not signed for")
-		}
 	}
 }
 

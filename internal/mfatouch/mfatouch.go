@@ -190,16 +190,6 @@ func PostRequest(ctx context.Context, do func(*http.Request) (*http.Response, er
 	return post(ctx, do, req, of, body, ekm, state)
 }
 
-// PostIssue is PostRequest for a certificate request: req's method, URL and
-// headers are sent as they are, and body goes only on a connection whose
-// exporter value under api.IssueExporterLabel is ekm, the one the touch signed.
-// Any other connection, and a value of another label, sends nothing and answers
-// ErrConnectionChanged.
-func PostIssue(ctx context.Context, do func(*http.Request) (*http.Response, error), req *http.Request, body, ekm []byte,
-	state func(net.Conn) (tls.ConnectionState, bool)) (*http.Response, error) {
-	return post(ctx, do, req, IssueExporter, body, ekm, state)
-}
-
 func post(ctx context.Context, do func(*http.Request) (*http.Response, error), req *http.Request,
 	of func(tls.ConnectionState) ([]byte, error), body, ekm []byte,
 	state func(net.Conn) (tls.ConnectionState, bool)) (*http.Response, error) {

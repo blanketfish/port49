@@ -325,9 +325,11 @@ person's password and computer but not their key gets no certificate, and cannot
    nothing spent.
 2. `GET /v1/config` says `issuance.hardware_key_touch_required: true`, and nothing when it is off. `port49 login` reads it, and before any browser or password it
    checks that `issued_key` and `touch_key` are on one security key that the served roots accept. Otherwise it stops and says `port49 hwkey setup`.
-3. The client makes the touch last. It reads the connection's exporter value (label `EXPORTER-port49-issue`) off a `GET /v1/config`, the touch key signs it with the
-   SHA-256 of the CSR, and the request is sent on that same connection, with the proof in a `touch` object: `signature` and `attestation`, the touch slot's,
-   the device's and the session slot's, each base64url DER. An enrollment takes two touches, one for `/v1/sign-in` and one for `/v1/sign-in/confirm`.
+3. The client makes the touch last, on the request's own connection. It sends the `POST` with its headers first and a chunked body, reads that connection's exporter
+   value (label `EXPORTER-port49-issue`), and the touch key signs it with the SHA-256 of the CSR; the body then follows on the same connection, with the proof in a
+   `touch` object: `signature` and `attestation`, the touch slot's, the device's and the session slot's, each base64url DER. The broker closes a connection that showed no
+   client certificate after one answer, so the exporter value cannot come from an earlier request, and the broker's idle and close rules are not changed for the touch
+   (its `ReadHeaderTimeout` is met by the headers, and its whole-request limit is longer than a touch). A client sends nothing more if the touch is not made. An enrollment takes two touches, one for `/v1/sign-in` and one for `/v1/sign-in/confirm`.
 4. The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the session slot's key is the
    CSR's key; and the signature is over this CSR and this connection. There is no challenge: the exporter value is new for each connection. A proof made for a per-login
    or admin call, another request or another connection does not verify, and an issue proof is none of those.

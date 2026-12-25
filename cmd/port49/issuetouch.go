@@ -38,6 +38,10 @@ import (
 // key: a var so a test gives it a token.
 var openKeyRef = clientkey.Open
 
+// hasPKCS11 is whether this build can talk to a security key, a var so a test
+// with a fake one runs in the default build.
+var hasPKCS11 = clientkey.HasPKCS11
+
 // hwkeySetupAdvice is what to do when this computer is not set up for a
 // security key.
 const hwkeySetupAdvice = "run `port49 hwkey setup` with your security key plugged in (it checks the key and writes " +
@@ -52,7 +56,7 @@ func touchRequired(c api.Config) bool {
 // touch, made from the configuration alone, before the key is opened and before
 // any prompt: the login key must be a security key's (issued_key, in a pkcs11
 // store) with a touch_key beside it. hasModule is whether this port49 can talk
-// to a security key (clientkey.HasPKCS11).
+// to a security key (hasPKCS11).
 func requireSecurityKey(sf *sessionFlags, hasModule bool) error {
 	lead := fmt.Sprintf("the broker at %s issues a certificate only with a touch of your security key, and ", sf.broker)
 	named := cmp.Or(sf.issuedKeyStore, storeAuto)
@@ -165,8 +169,8 @@ func tokenCertificates(keys ...hwkey.Key) []*x509.Certificate {
 }
 
 // touchFailed is the touch itself failing (a key that was not touched in time,
-// or pulled), or the connection changing under it, as distinct from the broker
-// not answering.
+// a wrong PIN, a key pulled, or the login cancelled), as distinct from the
+// broker not answering.
 type touchFailed struct{ err error }
 
 func (e *touchFailed) Error() string { return e.err.Error() }
@@ -181,67 +185,118 @@ func tlsStateOf(c net.Conn) (tls.ConnectionState, bool) {
 	return tc.ConnectionState(), true
 }
 
-// do sends req, which has no body yet, with a touch for the CSR csr: the
-// connection and its exporter value are read off a GET /v1/config, the touch
-// key signs (the touch is made here, with no request in flight), and body
-// builds the request body with that proof, which is posted only if the
-// connection the transport takes is still the one signed over. Neither a
-// touch not made nor a connection that changed is retried: a retry would
-// blink the key for a touch nobody was there for. It returns the response as
-// http.Client.Do would, and a transport failure as http.Client.Do would.
+// do sends req, which has no body yet, with a touch for the CSR csr. The
+// request's headers go first, on a connection of its own; the exporter value
+// is read from the connection the request got (httptrace GotConn); then the key
+// signs (the touch is made here, with the request open and its headers sent,
+// so the broker has a request to wait on and not a silent connection it would
+// drop after ReadHeaderTimeout); then body builds the body with that proof,
+// which is sent on that connection, chunked since its length is not known
+// before the signature is. The real broker closes a connection that showed no
+// client certificate after one answer, so there is no first request to learn
+// the exporter value from and no second to carry the proof.
+//
+// The request is never retried on another connection (its body cannot be
+// replayed) and no redirect is followed. A touch not made, a wrong PIN or a
+// cancelled login ends the request at once with nothing sent after the headers.
+// If the broker answers before the body (a 401 for the token, say), that answer
+// is returned, and the touch in progress is let go of. It returns the response
+// as http.Client.Do would, and a transport failure as http.Client.Do would.
 func (t *touchSigner) do(ctx context.Context, pool *x509.CertPool, verify func(tls.ConnectionState) error,
 	req *http.Request, csr []byte, body func(*api.IssueTouch) ([]byte, error)) (*http.Response, error) {
-	c := &http.Client{CheckRedirect: mfatouch.NoRedirect, Transport: &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 1,
+	c := &http.Client{CheckRedirect: mfatouch.NoRedirect, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true,
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
 	defer c.CloseIdleConnections()
-	ekm, err := exporterOf(ctx, c, req.URL.Scheme+"://"+req.URL.Host)
-	if err != nil {
-		return nil, err
+
+	type exporter struct {
+		ekm []byte
+		err error
 	}
+	got := make(chan exporter, 1)
+	trace := &httptrace.ClientTrace{GotConn: func(i httptrace.GotConnInfo) {
+		state, ok := tlsStateOf(i.Conn)
+		if !ok {
+			got <- exporter{err: errors.New("the connection to the broker is not TLS")}
+			return
+		}
+		ekm, err := mfatouch.IssueExporter(state)
+		got <- exporter{ekm, err}
+	}}
+	pr, pw := io.Pipe()
+	r := req.Clone(httptrace.WithClientTrace(ctx, trace))
+	r.Body, r.GetBody, r.ContentLength = pr, nil, -1 // headers first; the body when the touch is made
+	type answer struct {
+		resp *http.Response
+		err  error
+	}
+	done := make(chan answer, 1)
+	go func() {
+		resp, err := c.Do(r)
+		done <- answer{resp, err}
+	}()
+	// abort ends the request: the body's reader fails, and the transport drops
+	// the connection with nothing but the headers sent.
+	abort := func(err error) {
+		_ = pw.CloseWithError(err)
+		if a := <-done; a.err == nil {
+			_ = a.resp.Body.Close()
+		}
+	}
+
+	var ekm []byte
+	select {
+	case g := <-got:
+		if g.err != nil {
+			abort(g.err)
+			return nil, g.err
+		}
+		ekm = g.ekm
+	case a := <-done: // no connection: the dial or the TLS handshake failed
+		_ = pw.Close()
+		return a.resp, a.err
+	}
+
 	if t.say != nil {
 		t.say("port49: touch your key now")
 	}
-	sig, err := mfatouch.SignIssue(t.key, sha256.Sum256(csr), ekm)
-	if err != nil {
-		return nil, &touchFailed{fmt.Errorf("the touch was not made: %w", err)}
+	type signed struct {
+		sig []byte
+		err error
 	}
-	b, err := body(&api.IssueTouch{Signature: base64.RawURLEncoding.EncodeToString(sig), Attestation: t.chain})
-	if err != nil {
-		return nil, err
+	sign := make(chan signed, 1)
+	go func() {
+		sig, err := mfatouch.SignIssue(t.key, sha256.Sum256(csr), ekm)
+		sign <- signed{sig, err}
+	}()
+	select {
+	case s := <-sign:
+		if s.err != nil {
+			abort(s.err)
+			return nil, &touchFailed{fmt.Errorf("the touch was not made: %w", s.err)}
+		}
+		b, err := body(&api.IssueTouch{Signature: base64.RawURLEncoding.EncodeToString(s.sig), Attestation: t.chain})
+		if err != nil {
+			abort(err)
+			return nil, err
+		}
+		go func() {
+			_, err := pw.Write(b)
+			clear(b)
+			_ = pw.CloseWithError(err)
+		}()
+	case a := <-done:
+		// The broker answered before it had the body. The key may still be
+		// waiting for its touch: its result is dropped, and the request's
+		// body ends then, so the transport does not wait on it.
+		go func() { <-sign; _ = pw.CloseWithError(errors.New("the broker answered first")) }()
+		return a.resp, a.err
+	case <-ctx.Done():
+		go func() { <-sign; _ = pw.CloseWithError(ctx.Err()) }()
+		_ = pw.CloseWithError(ctx.Err())
+		return nil, &touchFailed{fmt.Errorf("the touch was not made: %w", ctx.Err())}
 	}
-	resp, err := mfatouch.PostIssue(ctx, c.Do, req, b, ekm, tlsStateOf)
-	clear(b)
-	if errors.Is(err, mfatouch.ErrConnectionChanged) {
-		return nil, &touchFailed{errors.New("the connection to the broker changed while you touched your key, so " +
-			"nothing was sent; run `port49 login` again")}
-	}
-	return resp, err
-}
-
-// exporterOf is the issue exporter value of the connection a GET /v1/config
-// comes back on; the connection stays in the transport's pool for the post, and
-// has then been used once, so the broker holds it by its idle time and not its
-// first request's header time (a touch may take longer than that).
-func exporterOf(ctx context.Context, c *http.Client, origin string) ([]byte, error) {
-	var state tls.ConnectionState
-	var have bool
-	trace := &httptrace.ClientTrace{GotConn: func(i httptrace.GotConnInfo) {
-		state, have = tlsStateOf(i.Conn)
-	}}
-	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodGet, origin+"/v1/config", http.NoBody)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-	resp.Body.Close()
-	if !have {
-		return nil, errors.New("the connection to the broker is not TLS")
-	}
-	return mfatouch.IssueExporter(state)
+	a := <-done
+	return a.resp, a.err
 }
 
 // issueFailureIsTouch says whether err is a touch that was not made or a

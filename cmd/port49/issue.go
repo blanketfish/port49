@@ -355,7 +355,7 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 	if touchRequired(conf) {
 		// Before the store, the key or any prompt: a computer with no security
 		// key set up costs no browser and no password (decision 77 ruling 5).
-		if err := requireSecurityKey(sf, clientkey.HasPKCS11); err != nil {
+		if err := requireSecurityKey(sf, hasPKCS11); err != nil {
 			return issuedPair{}, 1, err
 		}
 	}

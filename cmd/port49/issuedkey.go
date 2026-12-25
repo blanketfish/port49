@@ -142,7 +142,7 @@ func ignoredClause(sf *sessionFlags) string {
 		return ""
 	case sf.touchKey == "":
 		return "issued_key is used only with touch_key, or with issued_key_store: pkcs11; "
-	case !clientkey.HasPKCS11:
+	case !hasPKCS11:
 		return "this port49 was built without PKCS#11 support, so issued_key is not used; use the client release for it; "
 	}
 	return ""
@@ -188,7 +188,7 @@ func chooseIssuedStore(sf *sessionFlags, stderr io.Writer) (store string, err er
 				"port49 never makes a key on a token")
 		case !strings.HasPrefix(sf.issuedKey, "pkcs11:"):
 			return "", fmt.Errorf("issued_key_store is pkcs11, and issued_key %q is not a pkcs11: reference", sf.issuedKey)
-		case !clientkey.HasPKCS11:
+		case !hasPKCS11:
 			return "", errors.New("issued_key_store is pkcs11, and this port49 was built without PKCS#11 support (the " +
 				"static build, as in the container image); use the client release")
 		}
@@ -200,7 +200,7 @@ func chooseIssuedStore(sf *sessionFlags, stderr io.Writer) (store string, err er
 		}
 		return storeEncl, nil
 	}
-	if pkcs11Wanted(sf) && clientkey.HasPKCS11 {
+	if pkcs11Wanted(sf) && hasPKCS11 {
 		fmt.Fprintf(stderr, "port49 login: the key is the one issued_key names, on your token\n")
 		return storePKCS, nil
 	}
@@ -323,7 +323,7 @@ func newIssuedKey(store string, sf *sessionFlags, tpmPath string) (crypto.Signer
 		}
 		return s, func() ([]byte, error) { return raw, nil }, nil
 	case storePKCS:
-		k, err := clientkey.Open(sf.issuedKey, nil)
+		k, err := openKeyRef(sf.issuedKey, nil)
 		if errors.Is(err, hwkey.ErrKeyAbsent) {
 			// Out, not missing: the slot may hold the key, and generating one
 			// there would replace it. With other tokens in, the reference may be
@@ -460,7 +460,7 @@ func pickHeldPair(sf *sessionFlags) (issuedPair, error) {
 	// The pair of the store `auto` would choose now comes first, or a host
 	// whose old pair is not usable signs in at every login: the token when it
 	// is wanted and its certificate is there, then the TPM when it is usable.
-	if pkcs11Wanted(sf) && clientkey.HasPKCS11 {
+	if pkcs11Wanted(sf) && hasPKCS11 {
 		p, err := tokenPair()
 		if err != nil {
 			return issuedPair{}, err

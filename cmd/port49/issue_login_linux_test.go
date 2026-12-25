@@ -42,10 +42,14 @@ type oidcLab struct {
 	idpCA string
 }
 
-func newOIDCLab(t *testing.T, issue bool) *oidcLab {
+func newOIDCLab(t *testing.T, issue bool) *oidcLab { return newOIDCLabPIV(t, issue, nil) }
+
+// newOIDCLabPIV is newOIDCLab for a broker holding piv's root as its
+// attestation anchors, which a broker that asks for a touch needs.
+func newOIDCLabPIV(t *testing.T, issue bool, piv *testpki.PIV) *oidcLab {
 	t.Helper()
 	iss := oidctest.NewIssuer(t)
-	l := newLabBrokerWith(t, 12*time.Hour, iss, issue)
+	l := newLabBrokerOpts(t, labOpts{maxAge: 12 * time.Hour, iss: iss, issue: issue, piv: piv})
 	o := &oidcLab{labBroker: l, iss: iss,
 		as: iss.AuthServer(t, "port49-cli", "sub-alice", map[string]any{"preferred_username": "alice@example.com"})}
 	o.as.Now = l.now
