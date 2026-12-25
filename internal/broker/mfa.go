@@ -753,6 +753,25 @@ func (b *Broker) verifyTouchMessage(r *http.Request, p *touchProof, label string
 	if r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
 		return "a touch proves on a held connection that presented the session key's certificate", "no_client_certificate"
 	}
+	return b.verifyTouchFor(r, p, label, msg, now, r.TLS.PeerCertificates[0].PublicKey, touchWords{
+		key: "the session slot's key is not this connection's client key: a touch proves from the token that holds it",
+		sig: "the signature is not the touch key's over this challenge and this connection's exporter value"})
+}
+
+// touchWords are the two refusals of verifyTouchFor that name what the caller
+// is proving, said in the words of its purpose.
+type touchWords struct{ key, sig string }
+
+// verifyTouchFor is verifyTouchMessage's check with the key the session slot
+// must hold given: the connection's client key for a held connection, and the
+// request's own key where there is no client certificate yet, as a certificate
+// is asked for (issue.go). words are what it says when the key or the signature
+// is not right.
+func (b *Broker) verifyTouchFor(r *http.Request, p *touchProof, label string, msg func(ekm []byte) []byte,
+	now time.Time, sessionKey crypto.PublicKey, words touchWords) (cause, why string) {
+	if r.TLS == nil {
+		return "this connection cannot export keying material", "no_exporter"
+	}
 	ekm, err := r.TLS.ExportKeyingMaterial(label, nil, 32)
 	if err != nil {
 		return "this connection cannot export keying material", "no_exporter"
@@ -777,14 +796,12 @@ func (b *Broker) verifyTouchMessage(r *http.Request, p *touchProof, label string
 			pivattest.TouchPolicyName(ta.TouchPolicy)), w
 	}
 	eq, ok := sa.Key.(interface{ Equal(crypto.PublicKey) bool })
-	if !ok || !eq.Equal(r.TLS.PeerCertificates[0].PublicKey) {
-		return "the session slot's key is not this connection's client key: a touch proves from the token that " +
-			"holds it", "session_key"
+	if !ok || !eq.Equal(sessionKey) {
+		return words.key, "session_key"
 	}
 	alg, ok := api.RefreshAlgorithm(ta.Key)
 	if !ok || p.touch.CheckSignature(alg, msg(ekm), p.sig) != nil {
-		return "the signature is not the touch key's over this challenge and this connection's exporter value",
-			"bad_signature"
+		return words.sig, "bad_signature"
 	}
 	return "", ""
 }

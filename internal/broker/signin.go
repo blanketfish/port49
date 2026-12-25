@@ -106,6 +106,9 @@ type signInAttempt struct {
 	// counted is the keys this attempt took a count on, so a broker fault can
 	// give them back.
 	counted []string
+	// touched is set once the request's security key touch was proved, and
+	// said in the issue record (spec §13 decision 77).
+	touched bool
 }
 
 // newSignInAttempt is a sign-in's state; a confirm's records are enroll's.
@@ -242,7 +245,7 @@ func (s *signInAttempt) throttled(failed, principal, text string, end time.Time)
 // csrKey is the public key a sign-in's CSR proves, answering 400 when the
 // CSR does not parse, is not signed by its key, or holds a key no certificate
 // is issued for. Nothing is counted or recorded: it is no attempt.
-func (s *signInAttempt) csrKey(raw string) (crypto.PublicKey, bool) {
+func (s *signInAttempt) csrKey(raw string) (crypto.PublicKey, []byte, bool) {
 	der, err := base64.RawURLEncoding.DecodeString(raw)
 	var csr *x509.CertificateRequest
 	if err == nil {
@@ -253,13 +256,39 @@ func (s *signInAttempt) csrKey(raw string) (crypto.PublicKey, bool) {
 	}
 	if err != nil {
 		writeError(s.w, http.StatusBadRequest, "bad_request", "the CSR does not parse, or its signature is not its key's")
-		return nil, false
+		return nil, nil, false
 	}
 	if why := issuableKey(csr.PublicKey); why != "" {
 		writeError(s.w, http.StatusBadRequest, "bad_request", why)
-		return nil, false
+		return nil, nil, false
 	}
-	return csr.PublicKey, true
+	return csr.PublicKey, der, true
+}
+
+// touch judges the security key's touch the request carries, when the broker
+// requires one, before anything is counted, taken or asked of the directory
+// (spec §13 decision 77 ruling 3). It has answered, and returns false, when
+// the request goes no further. No principal is known yet, so none is recorded.
+func (s *signInAttempt) touch(r *http.Request, der []byte, pub crypto.PublicKey, touch *api.IssueTouch) bool {
+	out, cause := s.b.issueTouch(r, der, pub, touch, s.now)
+	switch out {
+	case touchNoRoots:
+		s.b.touchUnavailable(s.w)
+		return false
+	case touchMissing:
+		s.rec(s.event, decision.IssueTouchRequired, "", decision.SignIn{})
+		s.b.Metrics.SignIns.WithLabelValues("refused").Inc()
+		writeError(s.w, http.StatusUnauthorized, string(decision.IssueTouchRequired), cause)
+		return false
+	case touchRefused:
+		s.rec(s.event, decision.IssueTouchRefused, "", decision.SignIn{})
+		s.b.Metrics.SignIns.WithLabelValues("refused").Inc()
+		writeError(s.w, http.StatusUnauthorized, string(decision.IssueTouchRefused), cause)
+		return false
+	case touchProved:
+		s.touched = true
+	}
+	return true
 }
 
 // underLimit takes one attempt under key and reports whether it is within
@@ -497,7 +526,7 @@ func (s *signInAttempt) succeeded(ctx context.Context, cfg *oidc.PasswordSignIn,
 func (s *signInAttempt) issue(pub crypto.PublicKey, principal, entryID string) {
 	sign := s.signOf(principal, entryID)
 	auth := &decision.Auth{Method: signInMethod, DirectoryPassword: directoryPasswordAuth(sign)}
-	if s.b.issueTo(s.w, s.now, pub, sign, auth, &decision.SignIn{Source: s.src}) {
+	if s.b.issueTouched(s.w, s.now, pub, sign, auth, &decision.SignIn{Source: s.src}, s.touched) {
 		s.b.Metrics.SignIns.WithLabelValues("issued").Inc()
 	}
 }
@@ -579,8 +608,8 @@ func (b *Broker) signIn(w http.ResponseWriter, r *http.Request) {
 	if !readSignInBody(w, r, &req, `{"name", "password", "code", "csr"}`) {
 		return
 	}
-	pub, ok := s.csrKey(req.CSR) // 400 on a bad CSR, before anything is counted
-	if !ok {
+	pub, der, ok := s.csrKey(req.CSR) // 400 on a bad CSR, before anything is counted
+	if !ok || !s.touch(r, der, pub, req.Touch) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), holdTimeout)
@@ -791,8 +820,8 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 	if !readSignInBody(w, r, &req, `{"handle", "code", "csr"}`) {
 		return
 	}
-	pub, ok := s.csrKey(req.CSR)
-	if !ok {
+	pub, der, ok := s.csrKey(req.CSR)
+	if !ok || !s.touch(r, der, pub, req.Touch) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), holdTimeout)
