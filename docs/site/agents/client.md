@@ -35,15 +35,15 @@ The agent exits at whichever comes first:
   `the session reached max_session_age`.
 - the end of its certificate
 - the broker ending the session, for a revocation or a certificate it no longer trusts
-- `SIGTERM` or `SIGINT`. No command signs a person out.
+- `SIGTERM` or `SIGINT`, or [`port49 logout`](../reference/commands/port49.md#port49-logout), which also deletes the certificate port49 issued
 
 A token already minted stays single use and short-lived whether or not an agent runs. If the connection drops, the agent dials again at
 its next request, and a hardware key may ask for its PIN or a touch again
 ([the session](../start/background/tokens-and-sessions.md#the-session)).
 
-A second `port49 login` to a running agent refreshes it (`already logged in to <broker>; refreshing`). For another broker or another
-certificate it is refused with `already holds the agent`, so nobody extends one identity's sessions while believing they switched. Stop
-the first agent to switch.
+A second `port49 login` to a running agent refreshes it (piped, `already logged in to <broker>; refreshing`; at a terminal, `Signed in as ... until ...`). For another broker or another
+certificate it is refused with `already holds the agent`, so nobody extends one identity's sessions while believing they switched. Run
+[`port49 logout`](../reference/commands/port49.md#port49-logout) to switch.
 
 ## What `port49 ssh` does {#port49-ssh}
 
@@ -83,9 +83,8 @@ A device that accepts `hardware_key_touch` needs two keys on one YubiKey:
 | The session key, which signs the login and each refresh | `9a`, or `9e` with `--session-slot 9e` | PIN once, touch never | [`issued_key`](../reference/config/client.md#issued_key) |
 | The touch key, which signs a challenge for each device that asks | `9c` | touch always | [`touch_key`](../reference/config/client.md#touch_key) |
 
-The broker checks that both attestations chain to Yubico's roots and name the same device. The first line of
-[`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) says which roots it uses: `roots: from broker <host>`, or
-`roots: --roots <file>`. A wrong `--roots` file can make `status` say ready for a key the broker refuses, or the reverse. It can't grant
+The broker checks that both attestations chain to Yubico's roots and name the same device. [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) says which roots it uses: piped, on its first line, `roots: from broker <host>` or
+`roots: --roots <file>`; at a terminal, on the `Roots:` line under `Security key:`. A wrong `--roots` file can make `status` say ready for a key the broker refuses, or the reverse. It can't grant
 anything, because the broker applies its own roots.
 
 - The checks are `session_slot`, `touch_slot`, `attestation_roots`, `session_attested`, `touch_attested`, `touch_policy` and

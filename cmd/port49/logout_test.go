@@ -226,7 +226,7 @@ func TestLogoutHelpSaysWhatItDoesNotDo(t *testing.T) {
 		t.Fatalf("code %d %q", code, errb.String())
 	}
 	help := out.String() + errb.String()
-	for _, want := range []string{"device sessions", "port49 revoke"} {
+	for _, want := range []string{"device sessions", "port49 revoke", "another terminal", "does not answer"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("the help lacks %q: %s", want, help)
 		}
@@ -245,5 +245,25 @@ func TestLogoutDeletesTheCertificateOfTheKeyTheAgentHolds(t *testing.T) {
 	}
 	if exists(f.tokenCert) {
 		t.Fatal("the certificate for the key the agent held was left")
+	}
+}
+
+// With the store on auto, logout looks in every store a login could have used: the file's pair, the TPM's
+// certificate and the token's, whatever this login used (review finding 9).
+func TestLogoutUnderAutoDeletesEveryStoresCertificate(t *testing.T) {
+	f := logoutHome(t, "method: oidc\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n") // issued_key_store unset: auto
+	keep(t, f.cert, f.key, f.tpmCert, f.tpmKey, f.tokenCert)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", filepath.Join(privateDir(t), "none.sock"))
+	var out, errb bytes.Buffer
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: signed out\n" {
+		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+	for name, p := range map[string]string{"file certificate": f.cert, "file key": f.key, "TPM certificate": f.tpmCert, "token certificate": f.tokenCert} {
+		if exists(p) {
+			t.Errorf("the %s is still there", name)
+		}
+	}
+	if !exists(f.tpmKey) {
+		t.Error("the TPM key file was deleted")
 	}
 }

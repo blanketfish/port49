@@ -60,7 +60,7 @@ var commandNotes = map[string]string{
 		"key or in a TPM, or a certificate and key of your own. It does not end device sessions that are open: a device " +
 		"keeps the session it has until its own timeout; to end them too, run `port49 revoke --mine` before you sign out. " +
 		"It is not `port49 revoke`, which ends someone's access at the broker: a certificate copied before you signed " +
-		"out still works until it expires or is revoked.\n\nIf nobody is signed in, it says so and exits 0.",
+		"out still works until it expires or is revoked.\n\nIf nobody is signed in, it says so and exits 0. If your agent holds its socket and does not answer, it ends it when it can prove the process is yours, and otherwise says how; it exits 1 when it could not sign you out. A `port49 login` still waiting in another terminal is not seen: when it finishes it signs you in again, so run `port49 logout` once it has.",
 	"identity": "Needs `port49 login` first.",
 	"ssh": "Needs `port49 login` first, and OpenSSH 8.5 or later. A device's host key is saved to your known_hosts " +
 		"the first time, and a changed one is refused. Put the flags before DEVICE.",

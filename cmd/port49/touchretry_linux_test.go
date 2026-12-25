@@ -225,3 +225,82 @@ func lastIndexOf(events []string, e string) int {
 	}
 	return -1
 }
+
+// The fresh code is the one that is sent. The code typed first is wrong on purpose, and the first request that
+// would carry it never goes out (its touch is missed): only a retry that sends the fresh one gets in (review
+// finding 9, at the sign-in and at the enrollment's confirm).
+func TestTheFreshCodeAskedForARetryIsTheOneSent(t *testing.T) {
+	const stale = "000000"
+	t.Run("sign-in", func(t *testing.T) {
+		w := newTouchWorld(t, pivattest.TouchAlways)
+		var clock atomic.Int64
+		retryWorld(t, w, true, &clock)
+		missesThen(w, 1, &clock, 40*time.Second)
+		d := newDirectoryLabPIV(t, w.piv)
+		d.enrolled(t)
+		d.b.RequireHardwareKeyTouch = true
+		var so lockedBuffer
+		good := d.nextCode(t, labSecret)
+		asked := driveLogin(t, labDirName, so.String, func(prompt, _ string) string {
+			switch {
+			case prompt == passwordPrompt:
+				return labDirPassword
+			case strings.Contains(prompt, "too old"):
+				return good
+			case strings.HasPrefix(prompt, codePrompt):
+				return stale
+			}
+			t.Fatalf("a prompt nobody expected: %q", prompt)
+			return ""
+		})
+		sf := realFlags(t, d.url, d.dir, w)
+		sf.directory, sf.signInName = true, labDirName
+		code, err, _, stderr := issueAt(t, sf, &so)
+		if err != nil || code != 0 {
+			t.Fatalf("code %d: %v (%q); asked %q", code, err, stderr, *asked)
+		}
+	})
+	t.Run("enrollment", func(t *testing.T) {
+		w := newTouchWorld(t, pivattest.TouchAlways)
+		var clock atomic.Int64
+		retryWorld(t, w, true, &clock)
+		d := newDirectoryLabPIV(t, w.piv)
+		d.initEnrollments(t)
+		d.b.RequireHardwareKeyTouch = true
+		var so lockedBuffer
+		var typed int
+		driveLogin(t, labDirName, so.String, func(prompt, screen string) string {
+			switch {
+			case prompt == passwordPrompt:
+				return labDirPassword
+			case strings.HasPrefix(prompt, codePrompt):
+				return ""
+			case strings.Contains(prompt, "too old"):
+				return codeAt(t, screenSecret(t, screen), d.now())
+			case prompt == firstCodePrompt:
+				typed++
+				if typed > 1 {
+					t.Fatalf("the first code was asked a second time: the fresh one was not the one sent")
+				}
+				return stale
+			}
+			t.Fatalf("a prompt nobody expected: %q", prompt)
+			return ""
+		})
+		// The missed touch is the confirm's first, after the sign-in's own touch.
+		var calls atomic.Int32
+		w.touch.OnSign(func() error {
+			if calls.Add(1) == 2 {
+				clock.Add(int64(40 * time.Second))
+				return hwkey.ErrTouchTimeout
+			}
+			return nil
+		})
+		sf := realFlags(t, d.url, d.dir, w)
+		sf.directory, sf.signInName = true, labDirName
+		code, err, _, stderr := issueAt(t, sf, &so)
+		if err != nil || code != 0 {
+			t.Fatalf("code %d: %v (%q)", code, err, stderr)
+		}
+	})
+}
