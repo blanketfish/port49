@@ -13322,7 +13322,7 @@ and an `issue` record says when a touch was proved. Ruling 5: `GET /v1/config` s
 keys before it opens a browser or asks for a password. Ruling 6: the limits are said where the setting is described. The broker checks
 that the key is a genuine one, not whose it is; registering a key to its person is the next step, after `v0.1.0`. A certificate from the
 organization's own CA (`x509`) is not port49's to issue, so the setting does not reach it, and check-config says so when both are
-configured. A certificate issued before the setting was turned on lasts until it expires.
+configured. A certificate issued before the setting was turned on lasts until it expires. Brokers that share an issuing CA accept one another's certificates, so a broker without the setting still issues certificates the others accept: it is turned on at every broker.
 
 ## 14. Required test assertions
 

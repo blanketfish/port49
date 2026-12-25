@@ -44,6 +44,7 @@ Good to know:
 
 - **Keep a second factor at your identity provider.** port49 checks that the YubiKey is real, not whose it is. Someone who can fully sign in
   as you could use a YubiKey of their own.
+- **Turn it on at every broker.** One without it still issues certificates the others accept.
 - **Certificates from your own CA aren't covered.** Your CA decides how those are made.
 - **Certificates people already have** work until they expire, 12 hours at most unless you changed that.
 

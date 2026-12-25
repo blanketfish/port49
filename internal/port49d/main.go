@@ -409,7 +409,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	setPasswordSignIn(cfg, b)
 	b.CABundle, b.CABundleRefused = caBundle, caBundleRefused
 	if id := cfg.Broker.Identity; id != nil {
-		b.PerLoginMFA = loadPerLoginMFA(proc, id.PerLoginMFA, func(format string, args ...any) {
+		b.PerLoginMFA = loadPerLoginMFAUnder(proc, id.PerLoginMFA, b.RequireHardwareKeyTouch, func(format string, args ...any) {
 			fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
 		})
 	}

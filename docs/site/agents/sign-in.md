@@ -321,8 +321,8 @@ certificate's private key is the one in that key's slot. It covers all three way
 person's password and computer but not their key gets no certificate, and cannot start an enrollment either.
 
 1. The broker refuses to load without [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file),
-   the roots the proof is judged by. With no roots in force at run time (a file that stopped loading) it issues nothing: `503 issuance_unavailable`, unrecorded,
-   nothing spent.
+   the roots the proof is judged by. With no roots in force it issues nothing: `503 issuance_unavailable`, unrecorded,
+   nothing spent. Only a start without usable roots leaves none: a reload with a file that does not load keeps the roots the broker has.
 2. `GET /v1/config` says `issuance.hardware_key_touch_required: true`, and nothing when it is off. `port49 login` reads it, and before any browser or password it
    checks that `issued_key` and `touch_key` are on one security key that the served roots accept. Otherwise it stops and says `port49 hwkey setup`.
 3. The client makes the touch last, on the request's own connection. It sends the `POST` with its headers first and a chunked body, reads that connection's exporter
@@ -339,10 +339,13 @@ person's password and computer but not their key gets no certificate, and cannot
 | Answer | Record | When |
 |---|---|---|
 | `401 issue_touch_required` | `issue` or `enroll` deny `issue_touch_required` | no `touch` object |
-| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused` | the proof does not verify. The answer says why. **Alert on a run of these.** |
+| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused`, with `certificate_touch.why` | the proof does not verify. The answer says why. **Alert on a run of these.** With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and `sign_in.source` is the thing to look at. |
 | `503 issuance_unavailable` | none | the broker has no attestation roots in force |
 
 A certificate issued on a touch has `touch_proved: true` in its `certificate` record. With the setting off, a proof that is sent is ignored.
+
+Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
+[a second server](../install/second-server.md), trust each other's certificates).
 
 **What it does not do.** The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
 keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach

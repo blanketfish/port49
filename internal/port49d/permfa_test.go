@@ -239,6 +239,39 @@ func TestAReloadKeepsTheRootsPathTheProcessStartedWith(t *testing.T) {
 	}
 }
 
+// loadPerLoginMFA is loadPerLoginMFAUnder for a broker that does not require a touch to issue.
+func loadPerLoginMFA(proc string, cfg *oidc.PerLoginMFA, say func(string, ...any)) *broker.MFAVerifiers {
+	return loadPerLoginMFAUnder(proc, cfg, false, say)
+}
+
+// With the setting on and roots that cannot be used, every line that names the fault (the start's, a reload's
+// and check-config's) says that no one can log in; with it off, none does, and the admin words stay.
+func TestAnUnusableRootsFileSaysNoOneCanLogInWhenTheTouchIsRequired(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "roots.pem")
+	const words = "no one can log in: require_hardware_key_touch is on"
+	for _, on := range []bool{true, false} {
+		var said []string
+		say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+		cfg := &oidc.PerLoginMFA{AttestationRootsFile: missing}
+		b := &broker.Broker{PerLoginMFA: loadPerLoginMFAUnder("port49-broker", cfg, on, say), RequireHardwareKeyTouch: on}
+		reloadAttestationRoots("port49-broker", cfg, b, func() *policy.Policy { return nil }, say)
+		check := attestationRootsWarning(config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{Identity: &oidc.Config{
+			PerLoginMFA: cfg, Issuance: &oidc.Issuance{RequireHardwareKeyTouch: on}}}})
+		lines := append(said, check)
+		if len(lines) != 3 {
+			t.Fatalf("on=%v: %d lines: %q", on, len(lines), lines)
+		}
+		for i, l := range lines {
+			if got := strings.Contains(l, words); got != on {
+				t.Errorf("on=%v, line %d: says %q: %v: %s", on, i, words, got, l)
+			}
+			if !strings.Contains(l, "admin operations") {
+				t.Errorf("on=%v, line %d lost the admin words: %s", on, i, l)
+			}
+		}
+	}
+}
+
 // With require_hardware_key_touch on and an x509 verifier for people also listed, check-config and the
 // start say that the setting does not reach a certificate from the organization's own CA (decision 77
 // ruling 6). With either absent they say nothing.

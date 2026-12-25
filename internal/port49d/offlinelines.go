@@ -139,7 +139,7 @@ func verifierFaults(cfg config.Config, set *oidc.Set, pol *policy.Policy, now ti
 	b := &broker.Broker{Identity: set}
 	if id := cfg.Broker.Identity; id != nil {
 		// A roots file that can't be used has its own warning.
-		b.PerLoginMFA = loadPerLoginMFA(procOf(cfg), id.PerLoginMFA, func(string, ...any) {})
+		b.PerLoginMFA = loadPerLoginMFAUnder(procOf(cfg), id.PerLoginMFA, false, func(string, ...any) {})
 	}
 	var out []string
 	if l := b.MFAUnavailable(pol, now); l != "" {
