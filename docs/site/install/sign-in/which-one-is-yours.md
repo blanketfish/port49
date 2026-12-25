@@ -7,8 +7,6 @@ description: Pick OIDC, client certificates or a directory password by what your
 
 Take the first row that is true for your people.
 
-We recommend turning on a security key as well. With [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) on, a stolen password or laptop alone can't create a certificate, because port49 also asks for a touch on a real YubiKey. [The steps and limits](which-one-is-yours.md#security-key).
-
 | Your people | Choose | Know this first |
 |---|---|---|
 | sign in to company apps on one web page, such as Microsoft Entra ID, Okta or Keycloak | [OIDC](oidc.md), the standard behind that page | We have tested Keycloak only. |
@@ -17,29 +15,36 @@ We recommend turning on a security key as well. With [`require_hardware_key_touc
 
 You can add a second way later.
 
+!!! tip "Highly recommended: require a YubiKey touch"
+    With [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) on, a stolen password or
+    laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. [Turn it on](which-one-is-yours.md#security-key).
+
 **Do you want to give access by group?** Then you also need Active Directory or LDAP, whichever row you took: port49 can't read
 groups from Entra ID or Okta. See [Groups from your directory](groups.md). Without one, you list each person in the policy.
 
-## Turn on a security key (recommended) {#security-key}
+## Require a YubiKey touch (highly recommended) {#security-key}
 
-It is off by default and never required, so you decide. When it is on, port49 gives a certificate only to a person who holds a YubiKey and touches it. It works with OIDC and with a directory password, not with a client certificate.
+port49 then gives a certificate only to someone who touches a real YubiKey that holds the certificate's key. It works with OIDC and with a
+directory password. It is off until you turn it on.
 
-Set [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) to `true` under `issuance`, and name
-Yubico's roots in [`attestation_roots_file`](../../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file)
-([where that file is](../../agents/sign-in.md#attestation-roots)). The broker won't start without it.
+1. Have everyone [set up their YubiKey](../../use/hardware-keys.md). Without one, they can't sign in once this is on.
+2. Turn on [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch), and restart the broker:
 
-```yaml title="port49-broker.yaml"
-broker:
-  identity:
-    issuance: {require_hardware_key_touch: true}
-    per_login_mfa:
-      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
-```
+    ```yaml title="port49-broker.yaml"
+    broker:
+      identity:
+        issuance: {require_hardware_key_touch: true}
+    ```
 
-Everyone then sets up a YubiKey first ([Hardware keys](../../use/hardware-keys.md)). Know these limits:
+The broker also needs Yubico's certificates, in
+[`attestation_roots_file`](../../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file). The shipped
+configuration has them.
 
-- port49 checks that the key is a genuine YubiKey, not whose it is. Anyone with a YubiKey and a person's password passes, so also use a second factor at your identity provider. Tying each key to a person comes after `v0.1.0`.
-- A certificate from your own CA isn't port49's to issue, so this doesn't reach it. `check-config` says so if you list both.
-- People who already have a certificate keep it until it expires.
+Good to know:
+
+- **Keep a second factor at your identity provider.** port49 checks that the YubiKey is real, not whose it is. Someone who can fully sign in
+  as you could use a YubiKey of their own.
+- **Certificates from your own CA aren't covered.** Your CA decides how those are made.
+- **Certificates people already have** work until they expire, 12 hours at most unless you changed that.
 
 Next: the page of your choice.

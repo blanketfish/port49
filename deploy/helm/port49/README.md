@@ -171,6 +171,10 @@ config:
 !!! warning "Never set `certificate_status` to `disabled` outside a trial"
     With it, a certificate that your CA revoked still signs in.
 
+!!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
+    Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
+
 **OIDC.** Add this, and leave `ca.crt` out of the Secret `port49-broker-tls`:
 
 ```yaml title="values.yaml"
