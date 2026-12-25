@@ -26,19 +26,11 @@ var installSteps = []string{
 	"Create the enrollment store",
 }
 
-// whatNextLinks are the first seven items under "What next", in order, each known by the page it links to.
-var whatNextLinks = []struct{ what, target string }{
-	{"how people sign in", "/install/sign-in/oidc/"},
-	{"your own client", "/install/your-client/"},
-	{"your devices from NetBox or Nautobot", "/install/devices/netbox-nautobot/"},
-	{"your first policy", "/install/first-policy/"},
-	{"setting up a device", "/install/device/"},
-	{"admin access", "/install/admin-access/"},
-	{"backups and monitoring", "/install/backups-and-monitoring/"},
-}
+// nextTarget is the one page "What next" sends the reader to, in a line that starts with **Next:**.
+const nextTarget = "/install/sign-in/which-one-is-yours/"
 
-// optionalLinks are what the "Optional:" line of "What next" links to.
-var optionalLinks = []string{"/install/tls/", "/install/several-regions/"}
+// optionalLinks are the pages "What next" offers for when the reader needs them.
+var optionalLinks = []string{"/install/second-server/", "/install/tls/", "/install/several-regions/", "/install/secret-managers/"}
 
 const (
 	whatNextHeading = "## What next"
@@ -97,17 +89,15 @@ func TestTheInstallPagesPointToTheSameNextSteps(t *testing.T) {
 				"for the next step there. Add the heading and the list.", file, whatNextHeading)
 			continue
 		}
-		var items []string
+		var next []string
 		for _, l := range strings.Split(body, "\n") {
-			if len(l) > 2 && l[0] >= '1' && l[0] <= '9' && l[1] == '.' {
-				items = append(items, l)
+			if strings.HasPrefix(l, "**Next:**") {
+				next = append(next, l)
 			}
 		}
-		for i, want := range whatNextLinks {
-			if i >= len(items) || !linksTo(items[i], want.target) {
-				t.Errorf("%s: item %d under %q must be %s, with a link to a page ending in %s, as on the other "+
-					"install pages.", file, i+1, whatNextHeading, want.what, want.target)
-			}
+		if len(next) != 1 || !linksTo(next[0], nextTarget) {
+			t.Errorf("%s: %q must have one line that starts with **Next:**, with a link to a page ending in %s, as on "+
+				"the other install pages. It has %q.", file, whatNextHeading, nextTarget, next)
 		}
 		for _, target := range optionalLinks {
 			if !linksTo(body, target) {

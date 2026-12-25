@@ -12,7 +12,7 @@ import (
 // The trust-domains page shows a broker.identity block for operators to copy. The block is read out of
 // the page, strict-decoded into the real schema and resolved by checkIdentity, so the page cannot drift
 // from what the broker accepts.
-const trustDomainsPage = "../../docs/site/how-it-works/trust-domains.md"
+const trustDomainsPage = "../../docs/site/start/background/identities.md"
 
 func TestTrustDomainsPageExampleLoads(t *testing.T) {
 	page, err := os.ReadFile(trustDomainsPage)

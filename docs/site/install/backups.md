@@ -1,0 +1,182 @@
+---
+title: Turn on backups
+description: Schedule the etcd and enrollment backups, and keep the other things a restore needs, for systemd, containers and Helm.
+---
+
+# Turn on backups
+
+At the end of this page your backups run by themselves, and you know what else to keep. If you lose etcd without
+them, people whose access you revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
+
+!!! warning "Nothing warns you when a backup fails"
+    Look at the date of the newest file every week. etcd's `root` certificate also expires, after 365 days if you made it with our script, and
+    then etcd backups stop.
+
+## 1. Back up etcd
+
+A snapshot is one file with everything in etcd. It lists your people and devices in readable form, so keep it private and off the etcd servers.
+
+=== "systemd"
+
+    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour, and keeps one file for each of the
+    last 14 days.
+
+    1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
+    2. As root, install the timer and tell it how to log in to etcd. Use this server's own name:
+
+        ```sh title="On an etcd server"
+        cd /usr/share/doc/port49-server/examples/systemd
+        install -m 0644 port49-etcd-snapshot.service port49-etcd-snapshot.timer /etc/systemd/system/
+        mkdir -p /etc/systemd/system/port49-etcd-snapshot.service.d
+        cat > /etc/systemd/system/port49-etcd-snapshot.service.d/etcd.conf <<'EOT'
+        [Service]
+        Environment=ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379
+        Environment=ETCDCTL_CACERT=/etc/etcd/pki/ca.pem
+        Environment=ETCDCTL_CERT=/root/port49-etcd/root.pem
+        Environment=ETCDCTL_KEY=/root/port49-etcd/root-key.pem
+        EOT
+        systemctl daemon-reload
+        ```
+    3. Run it once, look at the file, and turn on the schedule:
+
+        ```sh title="On an etcd server"
+        systemctl start port49-etcd-snapshot.service
+        ls -l /var/backups/port49/
+        systemctl enable --now port49-etcd-snapshot.timer
+        ```
+
+        **You should see:** one file `etcd-<date>.db`.
+    4. Copy `/var/backups/port49/` to another computer every day, with a job of your own.
+
+=== "Containers"
+
+    The stack has no backup job, so you schedule this yourself.
+
+    1. Take a snapshot:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        sudo install -d -m 700 /var/backups/port49
+        docker compose run -T --rm --no-deps -v /var/backups/port49:/snap \
+          -e ETCDCTL_ENDPOINTS=https://etcd-1:2379 \
+          -e ETCDCTL_CACERT=/etcd-root/ca.pem -e ETCDCTL_CERT=/etcd-root/root.pem -e ETCDCTL_KEY=/etcd-root/root-key.pem \
+          --entrypoint etcdctl etcd-init snapshot save "/snap/etcd-$(date +%Y%m%dT%H%M%S).db"
+        ```
+
+        **You should see:** `Snapshot saved at /snap/etcd-...db`.
+    2. Run the second command every hour from root's cron, in the Compose folder. In a crontab, write each `%` as `\%`.
+    3. Copy `/var/backups/port49/` to another computer every day, and delete files older than 14 days.
+
+=== "Helm"
+
+    The example job runs every 6 hours and keeps 14 days. It needs a volume, a PersistentVolumeClaim named `port49-backups` in the namespace
+    `port49`, that only the backup jobs use.
+
+    1. Give the job etcd's root certificate:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
+          --from-file=tls.crt="$HOME/port49-pki/root.pem" --from-file=tls.key="$HOME/port49-pki/root-key.pem"
+        ```
+    2. Apply the job and run it once:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 apply -f deploy/helm/port49/examples/backup-cronjob.yaml
+        kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot
+        kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
+        ```
+
+        **You should see:** `condition met`.
+    3. Copy the volume's files out of the cluster every day, with a job of your own.
+
+    One failed run stops every later one until you delete the `.new` file it left on the volume. `kubectl -n port49 get jobs` shows failures.
+
+## 2. Back up the enrollment store
+
+Only if people sign in with a directory password. This keeps everyone's second factor in a file of its own, for 14 days. It uses
+[`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We haven't tested it with
+enrolled people in the store, so try a restore before you rely on it.
+
+=== "systemd"
+
+    Install the timer as root on every broker server and run it once. We haven't run this timer on a real server.
+
+    ```sh title="On the broker server"
+    cd /usr/share/doc/port49-server/examples/systemd
+    install -m 0644 port49-enrollments-export.service port49-enrollments-export.timer /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl start port49-enrollments-export.service
+    ls -l /var/backups/port49-broker/
+    systemctl enable --now port49-enrollments-export.timer
+    ```
+
+    **You should see:** one file `enrollments-<date>.json`.
+
+=== "Containers"
+
+    Make a volume that the broker may write, then export into it every day from cron. Copy the files to another computer, and delete the old ones.
+
+    ```sh title="On the broker server, in the Compose folder"
+    docker volume create port49-exports
+    docker run --rm -v port49-exports:/out --entrypoint chown port49-setup:dev 65532:65532 /out
+    docker compose run -T --rm --no-deps -v port49-exports:/out port49-broker \
+      export-enrollments --out "/out/enrollments-$(date +%Y%m%dT%H%M%S).json"
+    ```
+
+    **You should see:** no error. The command never replaces a file.
+
+=== "Helm"
+
+    1. Add this to `values.yaml`, and run `helm upgrade` with the same options as in [step 6 of the install](helm.md#6-start-port49):
+
+        ```yaml title="values.yaml"
+        backup:
+          enrollments: {enabled: true, claimName: port49-backups}
+        ```
+    2. Run it once:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export
+        kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
+        ```
+
+        **You should see:** `condition met`. A failed run stops the later ones, as in step 1.
+
+## 3. Keep the other things a restore needs {#what-to-back-up}
+
+Copy these off the server too, on the same schedule as the snapshot:
+
+| What | systemd | Containers | Helm |
+|---|---|---|---|
+| The encryption key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
+| Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key. | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
+| port49d's accounting records that aren't sent yet | `/var/spool/port49d` | volume `port49d-spool` | each port49d's volume |
+| Your config, policy and other keys | `/etc/port49` | `config/`, `local/`, `.env` | `values.yaml`, the policy and the Secrets |
+| Only with port49-inventory: its signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar` | Secret `port49-inventory` |
+
+!!! warning "Guard these copies like the originals"
+    With the encryption key and a snapshot, someone can read every record. With a broker's state folder, they can issue certificates that let
+    them in. Whoever can write port49d's folder can choose the policy it starts with.
+
+Keep an old encryption key for as long as you keep a backup from its time
+([why](../operate/keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records)).
+
+## If a backup fails {#backup-fails}
+
+=== "systemd"
+
+    `systemctl list-timers 'port49-*'` shows the last runs. Read the log with `sudo journalctl -u port49-etcd-snapshot.service` or
+    `-u port49-enrollments-export.service`. It is usually etcd's root certificate or a full disk. Fix it, and start the service once.
+
+=== "Containers"
+
+    Check the job you made.
+
+=== "Helm"
+
+    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. If it names a `.new` file, delete that file from
+    a temporary pod that mounts the backup volume.
+
+**Next:** [Turn on monitoring](monitoring.md).
+
+When you need it: [restore from a backup](../operate/servers/restore.md), [back up a cluster with Velero](velero.md), and
+[what each file is for](../agents/restores.md#what-each-backup-holds).

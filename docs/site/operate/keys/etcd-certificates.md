@@ -1,0 +1,143 @@
+---
+title: "etcd's certificates"
+description: Renew the certificates that etcd, port49d and the broker use between them, and replace the CA that signs them, without losing etcd.
+---
+
+# etcd's certificates
+
+This page renews the certificates for port49's etcd, and replaces the CA that signs them. Made with our
+[example](../../install/index.md#the-certificates), the certificates last a year and the CA ten.
+
+!!! warning "Nothing warns you about etcd's members, `root` or the CA"
+    When a member's certificate ends, port49 loses etcd and nobody can log in. When `root`'s ends, the
+    [etcd backups](../../install/backups.md) stop without a word. Put all the dates in your calendar.
+
+## See when they end
+
+=== "systemd"
+
+    ```sh title="On an etcd server"
+    for f in /etc/etcd/pki/*.pem; do case $f in *-key.pem) ;; *) echo "$f $(openssl x509 -in "$f" -noout -enddate)";; esac; done
+    ```
+
+    `root`'s certificate is where the backup job reads it. Look at `/etc/port49/etcd/*.pem` on the port49d and broker servers the same way.
+
+=== "Containers"
+
+    ```sh title="On the port49d server, in the Compose folder"
+    for f in local/etcd/*.pem; do case $f in *-key.pem) ;; *) echo "$f $(openssl x509 -in "$f" -noout -enddate)";; esac; done
+    ```
+
+=== "Helm"
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49-etcd get secret etcd-tls -o jsonpath='{.data.etcd-0\.crt}' | base64 -d | openssl x509 -noout -enddate
+    ```
+
+    Do the same for `etcd-1.crt` and `etcd-2.crt`, and for `tls.crt` in the Secrets `port49-etcd-root` (namespace `port49-etcd`),
+    `port49-etcd-port49d` and `port49-etcd-broker` (namespace `port49`).
+
+## Renew the certificates {#renew}
+
+Do this a month before they end. The CA stays the same. The same steps should bring back a certificate that has already ended, but we haven't tested
+that.
+
+1. On your CA, make each certificate again, with the same names and the commands of
+   [the example](../../install/index.md#the-certificates). Give each etcd member `IP:127.0.0.1` too: a [restore](../servers/restore.md) needs it.
+2. Put the new files in place of the old ones, each certificate with its key, and with the same owner and mode.
+
+    === "systemd"
+
+        - On each etcd server: `/etc/etcd/pki/etcd-1.pem` and `etcd-1-key.pem` (`etcd-2`, `etcd-3` on the others).
+        - On each port49d and broker server, in `/etc/port49/etcd/`: `port49d.pem`, `port49-broker.pem` and their keys.
+        - Where the backup job runs: `root`'s certificate and key.
+
+    === "Containers"
+
+        Put them all in `local/etcd/`. Then copy them into the volumes:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose up -d
+        ```
+
+    === "Helm"
+
+        Put the new files in `~/port49-pki`, and make each Secret again with the command that made it
+        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)). Add `--dry-run=client -o yaml | kubectl apply -f -` at its end,
+        because the Secret exists. The backup job has its own `port49-etcd-root` in the namespace `port49`.
+
+3. Restart port49d and the broker, one server at a time. They read their certificate only when they start. etcd needs no restart: it reads the new files
+   by itself.
+
+    === "systemd"
+
+        ```sh title="On the port49d and broker servers"
+        sudo systemctl restart port49d port49-broker
+        curl 127.0.0.1:9049/readyz && curl 127.0.0.1:9050/readyz
+        ```
+
+    === "Containers"
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose restart port49-broker port49d
+        ```
+
+    === "Helm"
+
+        Wait two minutes first, so that etcd's pods have the new files.
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 rollout restart statefulset/port49-broker statefulset/port49-port49d
+        kubectl -n port49 rollout status statefulset/port49-port49d
+        ```
+
+4. Check that [each store answers](../check-health.md#store-status), and
+   [take a backup by hand](../../install/backups.md#1-back-up-etcd). It proves that `root`'s new certificate works.
+
+port49-inventory's certificate comes from the same CA. Replace its [two files](../../reference/config/port49-inventory.md#tls_cert_file); it reads them within a minute.
+
+## Replace the CA {#replace-the-ca}
+
+Do this before the CA ends. port49d and the broker don't start with an expired CA in their file, even beside a valid one.
+
+In each step, change one etcd member or server at a time, and check that it is healthy before the next one.
+
+1. **Trust both.** Put the old and the new CA certificate, one after the other, in every file that holds the CA:
+
+    | Where | systemd | Containers | Helm |
+    |---|---|---|---|
+    | etcd's members | `/etc/etcd/pki/ca.pem` | `local/etcd/ca.pem` | `ca.crt` in the Secret `etcd-tls` |
+    | port49d, the broker | `/etc/port49/etcd/ca.pem` | the same file | `ca.crt` in the Secret `port49-etcd-ca` |
+    | port49-inventory | its [`client_ca_file`](../../reference/config/port49-inventory.md#client_ca_file) | the same file | the same Secret |
+    | the backup job | the file in its `ETCDCTL_CACERT` | the same file | `ca.crt` in each `port49-etcd-root` |
+
+    Then restart everything, in this order: etcd's members, port49-inventory, the broker, port49d.
+
+    === "systemd"
+
+        `sudo systemctl restart etcd@etcd-1` on an etcd server, then the port49 services as in the section above.
+
+    === "Containers"
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose up -d
+        for s in etcd-1 etcd-2 etcd-3 port49-broker port49d; do docker compose restart $s; sleep 20; done
+        ```
+
+        If you run it, restart `port49-inventory` before the broker.
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49-etcd rollout restart statefulset/etcd
+        kubectl -n port49-etcd rollout status statefulset/etcd
+        ```
+
+        Then do the same in the namespace `port49` for `port49-inventory`, `port49-broker` and `port49-port49d`.
+
+2. **Renew every certificate,** port49-inventory's too, from the new CA, as in [the section above](#renew).
+3. **Take the old CA out** of the files of step 1, and restart everything in the same order.
+
+Check it as in the section above. A server that you forgot can't connect, and its log names the certificate.
+
+We ran both procedures on the container stack, without port49-inventory. We haven't tested them with systemd or Helm.

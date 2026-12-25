@@ -1,38 +1,78 @@
 _description: "The fields of the decision log, one line per decision, and how to query it."
-_intro: |
-  port49 writes one JSON record for every decision it makes, and each record is one line of the log. The log is
-  port49's own record of what it decided, for whom and against which rule. It is separate from the accounting
-  records a device sends, which report what a device did. Every key is snake_case.
+_intro:
+  short: |
+    port49 writes a record for every decision: who asked, for which device, what port49 decided and why. Each record is one line
+    of JSON in the process's log. A field with no value is left out.
+  full: |
+    port49 writes one JSON record for every decision it makes, and each record is one line of the log. The log is
+    port49's own record of what it decided, for whom and against which rule. It is separate from the accounting
+    records a device sends, which report what a device did. Every key is snake_case.
 
-  Every record has `ts` and `event` and, for a decision, `verdict` and `reason`. The blocks that follow
-  (`auth`, `device`, `session` and the rest) appear on the records they apply to. Most fields are left out of a
-  record when they have no value, so a query must treat a missing key as "not set". The
-  [reason codes](reason-codes.md) page lists every value of `reason`.
+    Every record has `ts` and `event` and, for a decision, `verdict` and `reason`. The blocks that follow
+    (`auth`, `device`, `session` and the rest) appear on the records they apply to. Most fields are left out of a
+    record when they have no value, so a query must treat a missing key as "not set". The
+    [reason codes](reason-codes.md) page lists every value of `reason`.
 
-  Some words come up often. To mint is to issue a token, and to redeem is to log in to a device with it. A
-  context is port49's record of one open session. A policy blob is the compiled policy for one person on one
-  device. With it, you can replay a logged decision offline and check that it gives the same verdict.
-events.mint: "Whether a person or workload gets a token for a device, and which grants and roles it came from. A request for a whole scope adds the `sweep` block. A device that asks for a second factor at every login adds the `per_login_mfa` block."
-events.redeem: "Whether a login with a token is accepted. If it is, the session starts."
-events.authorize_session: "Whether a session may start on the device, and which attributes the device is sent."
+    Some words come up often. To mint is to issue a token, and to redeem is to log in to a device with it. A
+    context is port49's record of one open session. A policy blob is the compiled policy for one person on one
+    device. With it, you can replay a logged decision offline and check that it gives the same verdict.
+events.mint:
+  short: "Whether someone gets a token for a device, and through which grants."
+  full: "Whether a person or workload gets a token for a device, and which grants and roles it came from. A request for a whole scope adds the `sweep` block. A device that asks for a second factor at every login adds the `per_login_mfa` block."
+events.redeem:
+  short: "Whether a login with a token is accepted."
+  full: "Whether a login with a token is accepted. If it is, the session starts."
+events.authorize_session:
+  short: "Whether a session may start, and what the device is sent."
+  full: "Whether a session may start on the device, and which attributes the device is sent."
 events.authorize_command: "Whether one command may run."
-events.escalate: "Whether an enable request gets more privilege, and for whom."
-events.refresh: "Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires` hold the new times."
-events.revoke: "A revocation, of a person or workload, a certificate, the caller's own sessions (`by: self`) or one username on one device (`by: key`). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here."
-events.identity: "The answer to `port49 identity`: who the caller is. The verdict is `permit` when the caller holds at least one grant that has not expired."
-events.explain: "The answer to a \"what if\" question about a decision. The verdict and reason are the answer given. Nothing was allowed by it, and replay skips it."
-events.issue: "Whether a person's sign-in, at an identity provider or with a directory password, gets a certificate from port49. The `certificate` block describes the certificate. After a refused password sign-in, `sign_in.failed` says which check failed. The password, the code and the name typed are never logged."
-events.per_login_mfa: "Whether the second factor a person gave for a login is accepted."
-events.admin_touch: "Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. `admin.why` gives the cause of a refusal."
-events.enroll: "Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own."
-events.blob: "The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict."
+events.escalate:
+  short: "Whether `enable` gives more privilege."
+  full: "Whether an enable request gets more privilege, and for whom."
+events.refresh:
+  short: "Whether an open session goes on, after a policy change or `port49 refresh`."
+  full: "Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires` hold the new times."
+events.revoke:
+  short: "A revocation, or the end of one, and which open sessions it could not reach."
+  full: "A revocation, of a person or workload, a certificate, the caller's own sessions (`by: self`) or one username on one device (`by: key`). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here."
+events.identity:
+  short: "The answer to `port49 identity`."
+  full: "The answer to `port49 identity`: who the caller is. The verdict is `permit` when the caller holds at least one grant that has not expired."
+events.explain:
+  short: "The answer to a \"what if\" question. Nothing was allowed by it."
+  full: "The answer to a \"what if\" question about a decision. The verdict and reason are the answer given. Nothing was allowed by it, and replay skips it."
+events.issue:
+  short: "Whether a sign-in gets a certificate from port49."
+  full: "Whether a person's sign-in, at an identity provider or with a directory password, gets a certificate from port49. The `certificate` block describes the certificate. After a refused password sign-in, `sign_in.failed` says which check failed. The password, the code and the name typed are never logged."
+events.per_login_mfa:
+  short: "Whether the second factor for a login is accepted."
+  full: "Whether the second factor a person gave for a login is accepted."
+events.admin_touch:
+  short: "Whether an admin command has the security key touch it needs."
+  full: "Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. `admin.why` gives the cause of a refusal."
+events.enroll:
+  short: "Whether an authenticator is set up. Alert on it when you are not enrolling people."
+  full: "Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own."
+events.blob:
+  short: "A saved copy of a compiled policy, for `port49 policy replay`. No verdict."
+  full: "The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict."
 ts: "When the record was written, as an RFC 3339 timestamp."
-event: "What the record is about. The two events tables list each value: the decision events and what they decide, then the report events."
-verdict: "`permit` or `deny`. Absent on the report events, which decide nothing, and on an `explain` that answered with a mint error."
-reason: "Why the verdict is what it is: one of the [reason codes](reason-codes.md)."
-principal: "Who the decision was about."
+event:
+  short: "What the record is about: one of the [events](#events) below."
+  full: "What the record is about. The two events tables list each value: the decision events and what they decide, then the report events."
+verdict:
+  short: "`permit` or `deny`."
+  full: "`permit` or `deny`. Absent on the report events, which decide nothing, and on an `explain` that answered with a mint error."
+reason:
+  short: "Why: one of the [reason codes](reason-codes.md)."
+  full: "Why the verdict is what it is: one of the [reason codes](reason-codes.md)."
+principal:
+  short: "Who it was about, for example `user:alice@example.com`."
+  full: "Who the decision was about."
 auth.method: "How the caller authenticated."
-auth.credential_sha256: "The SHA-256 of the port49 token the device sent, or under CHAP of the exchange made from it. The token itself is never logged. Absent when what was sent is not a token: see `auth.credential_unrecognized`. A `mint` record has `mint.token_sha256` instead, for each token it issued."
+auth.credential_sha256:
+  short: "The hash of the token that was used."
+  full: "The SHA-256 of the port49 token the device sent, or under CHAP of the exchange made from it. The token itself is never logged. Absent when what was sent is not a token: see `auth.credential_unrecognized`. A `mint` record has `mint.token_sha256` instead, for each token it issued."
 auth.credential_unrecognized: "`true` when port49d did not recognize a port49 token in what was typed, for example because it was a password. Nothing about what was typed is logged, because a password can be guessed from its hash."
 auth.fingerprint: "The SHA-256 of a client certificate that came from a trusted CA but that the broker refused. It tells you which certificate it was. It is not a secret."
 auth.directory.source: "Where the directory membership this decision used came from: `fresh` (read from a server for this request) or `grace` (the saved membership, because no server answered)."
@@ -57,14 +97,20 @@ auth.directory_password.amr: "The methods a directory-password sign-in used."
 auth.directory_password.auth_time: "When the sign-in authenticated."
 auth.directory_password.entry_sha256: "A SHA-256 of the directory entry that signed in. Never the password or the code."
 device.nas: "The device's address as port49 saw it."
-device.name: "The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `secret` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`. A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule."
+device.name:
+  short: "The device's name in your inventory."
+  full: "The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `secret` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`. A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule."
 device.platform: "The device's platform in the inventory."
 device.key_ref: "The name of the shared key the device used. Only on records where a key validated the packet, so a device on TLS has none."
 device.key_version: "The version of that key. During a key rotation, `port49 keys status` uses it to show which devices still use the old version."
 device.transport: "`tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records."
 device.cert_sha256: "On a TLS record, the SHA-256 of the device's verified leaf certificate."
-session.ctx_id: "The id of the context (the session state port49 holds for a login). It joins the records of one login."
-session.username: "The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it [may be a password](#usernames-port49d-doesnt-know)."
+session.ctx_id:
+  short: "The id of one login. It joins the records of that login."
+  full: "The id of the context (the session state port49 holds for a login). It joins the records of one login."
+session.username:
+  short: "The username the device sent. It is [left out](#usernames-port49d-doesnt-know) when it may be a password."
+  full: "The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it [may be a password](#usernames-port49d-doesnt-know)."
 session.username_redacted: "`true` when the device sent a username and it was left out of `session.username`."
 session.username_unknown: "`true` when port49d [doesn't know the username](#usernames-port49d-doesnt-know) the device sent. `session.username` is then left out, unless `decision_log.show_unknown_usernames_until` is in force."
 session.replaced_ctx_id: "On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set."
@@ -76,12 +122,18 @@ session.auth_time: "On a `refresh` record that changed it, the new time the pers
 session.session_expires: "When the session ends. On a `refresh` record that changed it, the new time. On a `redeem` refused with `session_expired`, the time that had already passed."
 session.unreached: "`true` on a `refresh` record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The change does not reach the open session, which keeps the rules it had until the person logs in again."
 session.port: "The port (tty) the device reported on this exchange."
-session.rem_addr: "The remote address the device reported on this exchange."
-session.privilege: "On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at."
+session.rem_addr:
+  short: "Where the person connected from, as the device says."
+  full: "The remote address the device reported on this exchange."
+session.privilege:
+  short: "The privilege level the device asked at."
+  full: "On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at."
 session.held_privilege: "The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.privilege`, the level the device asked at."
 request.service: "The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included. port49 only checks that the platform uses this service."
 request.raw: "The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so."
-request.vector: "The request's command as a list of words."
+request.vector:
+  short: "The command, as a list of words."
+  full: "The request's command as a list of words."
 request.redacted: "`true` when words were replaced with `«redacted»` before the record was written. A secret is never logged."
 packet_fields.action: "The authentication action, as a name. Authentication requests only."
 packet_fields.authen_type: "The authentication type, as a name."
@@ -90,10 +142,16 @@ packet_fields.authen_method: "The authentication method, as a name. Authorizatio
 packet_fields.priv_lvl: "The privilege level in the request header."
 reply.attributes: "The attributes a permitted authorization returned to the device, as sent, with every placeholder filled."
 flags: "On an `account` record, the accounting flags the device sent, such as `stop`."
-attribution: "On an `account` record, whether the record was tied to a login port49 knows. `resolved`: it was. `foreign`: a record for a session whose start port49 never saw, on a device where it did watch this user's other sessions begin (a local fallback, a console login, or a device-local account with the same name); this is the value to alert on, and `port49_accounting_attributions_total{attribution=\"foreign\"}` counts it. `system`: the device acting on its own behalf. `unattributed`: none of these."
-task_id: "The `task_id` of an accounting record."
+attribution:
+  short: "On an `account` record: `resolved` belongs to a login port49 knows, `system` is the device itself, `foreign` is a session port49 never saw start. Alert on `foreign`."
+  full: "On an `account` record, whether the record was tied to a login port49 knows. `resolved`: it was. `foreign`: a record for a session whose start port49 never saw, on a device where it did watch this user's other sessions begin (a local fallback, a console login, or a device-local account with the same name); this is the value to alert on, and `port49_accounting_attributions_total{attribution=\"foreign\"}` counts it. `system`: the device acting on its own behalf. `unattributed`: none of these."
+task_id:
+  short: "On an `account` record, the device's own number for it. [Not unique](#accounting-at-least-once)."
+  full: "The `task_id` of an accounting record."
 record.raw: "On an `account` record, the accounting arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` before the record is written, and `record.redacted` says so."
-record.vector: "On an `account` record, the command as a list of words."
+record.vector:
+  short: "On an `account` record, the command that was run, as a list of words."
+  full: "On an `account` record, the command as a list of words."
 record.redacted: "`true` when words were replaced before the accounting record was written, so no secret reaches the disk."
 record.priv_lvl: "The privilege level in the accounting record."
 record.start_time: "The device's start time for the task, when it sent one."
@@ -109,7 +167,9 @@ policy.subjects: "Every subject that matched, sorted, when the principal matches
 policy.grants.[].scope: "On a mint record, the scope of a grant that selected the device."
 policy.grants.[].roles: "The roles that grant gives."
 policy.grants.[].expires: "When the grant stops matching. Empty means never."
-policy.matched_deny.rule: "The rule's terms as written."
+policy.matched_deny.rule:
+  short: "The deny rule that decided."
+  full: "The rule's terms as written."
 policy.matched_deny.specificity: "How specific the rule is for this command, as a list of numbers. port49 compares these to decide whether a permit wins over a deny."
 policy.matched_deny.role: "The role the rule is in. On a denial with `no_permit_dominates_deny`, this rule decided it. On a permit, it is the most specific deny that a permit won over."
 policy.matched_permits.[].rule: "The rule's terms as written."
@@ -119,8 +179,12 @@ policy.stage: "On a denial with `pipe_stage_denied`, which filter after a pipe w
 blob.hash: "The hash that names the blob."
 blob.body: "On a `blob` record, the whole compiled policy blob, written once for each hash."
 blob.redacted: "`true` when port49 hid part of a rule in the body because it looked like a secret. The body then no longer matches the hash, so replay can't check the decisions that used this blob."
-unvalidated.source: "The source address of a packet no key validated."
-unvalidated.diagnosis: "Why the packet or connection is on this record. `no_known_key_matches`: the device uses a shared key that is not a version of its `key_ref`. `matches_retired`: the device still uses a retired key version, and `unvalidated.version` says which. `unencrypted_refused`: the packet was sent without a shared key. `not_tacacs`: the packet is not TACACS+. `unadmitted_source`: the source address is not in the inventory. `malformed_after_validation`: the key is right, but the packet's contents are broken. `device_quarantined`: the policy can't work on this device, so port49d does not answer it. `admission_refused`: the device is in the inventory, but port49d refuses it, for example because it has no key for it. `admission_withdrawn`: a new policy or inventory changed the device's name, key, platform or transport (on TLS, also its addresses) while its connection was open. port49d closes the connection, and the device can connect again. `transport_mismatch`: the device is set to TLS and used the plain listener, or the other way round. `tls_refused`: the TLS listener refused or closed the connection, and `unvalidated.tls_outcome` says why. `obfuscated_over_tls`: a device on TLS also used a shared key, which the TLS standard for TACACS+ does not allow."
+unvalidated.source:
+  short: "The address a refused packet or connection came from."
+  full: "The source address of a packet no key validated."
+unvalidated.diagnosis:
+  short: "Why it was refused. `unadmitted_source`: the address is not in the inventory. `no_known_key_matches`: the device has another shared key. `matches_retired`: it still has a retired key. `admission_refused` and `device_quarantined`: port49d refuses this device, and its log says why. `transport_mismatch`: TLS on one side and TCP on the other. `tls_refused`: see [below](#tls_outcome)."
+  full: "Why the packet or connection is on this record. `no_known_key_matches`: the device uses a shared key that is not a version of its `key_ref`. `matches_retired`: the device still uses a retired key version, and `unvalidated.version` says which. `unencrypted_refused`: the packet was sent without a shared key. `not_tacacs`: the packet is not TACACS+. `unadmitted_source`: the source address is not in the inventory. `malformed_after_validation`: the key is right, but the packet's contents are broken. `device_quarantined`: the policy can't work on this device, so port49d does not answer it. `admission_refused`: the device is in the inventory, but port49d refuses it, for example because it has no key for it. `admission_withdrawn`: a new policy or inventory changed the device's name, key, platform or transport (on TLS, also its addresses) while its connection was open. port49d closes the connection, and the device can connect again. `transport_mismatch`: the device is set to TLS and used the plain listener, or the other way round. `tls_refused`: the TLS listener refused or closed the connection, and `unvalidated.tls_outcome` says why. `obfuscated_over_tls`: a device on TLS also used a shared key, which the TLS standard for TACACS+ does not allow."
 unvalidated.key_ref: "The key tried, when there was one."
 unvalidated.version: "The version of the key (the numbered version within the device's `key_ref`) that the packet matched, or that the connection speaks. During a key rotation, a `matches_retired` record carries the retired version a device is still using, which is how you find the devices that have not moved to the new key. Absent where no key matched."
 unvalidated.type: "The packet type in the header."
@@ -131,11 +195,15 @@ unvalidated.transport: "`tls` on a record from the TLS listener."
 unvalidated.tls_outcome: "On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below."
 unvalidated.detail: "More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body."
 unvalidated.cert_sha256: "On a record with `diagnosis: tls_refused`, the SHA-256 of the certificate the device sent, where it sent one."
-server_msg: "The message sent to the person at the device. For a denial, it names the rule that decided, but does not repeat the command."
+server_msg:
+  short: "What the person at the device was told."
+  full: "The message sent to the person at the device. For a denial, it names the rule that decided, but does not repeat the command."
 gap.stage: "Why the records are not in the log. `offer_refused`: port49d could not save them and told the device so; the device may send them again. `drain_unparseable`: port49d told the device they were saved, but could not read them back. `drain_set_aside`: port49d told the device they were saved, but the decision log could not encode them. A file beside the spool, ending in `.unencodable`, has a line for each, often only its length and SHA-256."
 gap.records: "How many accounting records are missing for this cause."
 gap.since: "When the first of the missing records arrived, as far as port49d knows."
-change.kind: "What changed. port49 writes only changes that can affect who gets access. `device_added`: a new device that port49 serves. `admission_changed`: a device already in the inventory that port49 refused before and serves now. `address_added`: an address added to a device already in the inventory. `address_moved`: an address that moved from one device to another in the same change; `change.address` is the address, `change.from` the device that held it and `change.to` the device that holds it now. `address_reused`: a new device at an address that another one had in the last 30 days, with the same fields. `key_ref_changed`, `transport_changed` and `platform_changed`: a device's key assignment, `transport` or `platform` changed. `scope_joined` and `scope_left`: a device entering or leaving a scope with `security_log: true`, or a device already in the inventory entering a scope that a grant uses or that has an attached role with a permit, a privilege or attributes. A device that was removed and comes back within 30 days has `device_added` and what changed since."
+change.kind:
+  short: "What changed, for example `address_moved`, `key_ref_changed` or `scope_joined`."
+  full: "What changed. port49 writes only changes that can affect who gets access. `device_added`: a new device that port49 serves. `admission_changed`: a device already in the inventory that port49 refused before and serves now. `address_added`: an address added to a device already in the inventory. `address_moved`: an address that moved from one device to another in the same change; `change.address` is the address, `change.from` the device that held it and `change.to` the device that holds it now. `address_reused`: a new device at an address that another one had in the last 30 days, with the same fields. `key_ref_changed`, `transport_changed` and `platform_changed`: a device's key assignment, `transport` or `platform` changed. `scope_joined` and `scope_left`: a device entering or leaving a scope with `security_log: true`, or a device already in the inventory entering a scope that a grant uses or that has an attached role with a permit, a privilege or attributes. A device that was removed and comes back within 30 days has `device_added` and what changed since."
 change.scope: "The scope involved, when the change names one."
 change.address: "The address involved, when the change names one."
 change.from: "The earlier value, on `key_ref_changed`, `transport_changed`, `platform_changed` and `admission_changed`; on `address_moved` and `address_reused`, the device that held the address."
@@ -150,7 +218,7 @@ forget.origin: "Who asked for the principal to be forgotten."
 sweep.scope: "On a `mint` record from a request for every device in a scope (a sweep), the scope."
 sweep.after: "A sweep gets its devices a page at a time. This is where the page started."
 purpose: "On a `mint` record, what the caller said the tokens are for (`port49 workload token --purpose`). port49 logs it and decides nothing by it. It is cut after 200 bytes and marked `…`, and a line break or control character is logged as `?`. `«redacted»` replaces text that looked like a port49 token, and a password or token in a URL."
-store_call: "On a record refused `store_unavailable` because a call to the store failed, what the broker was doing: `reserve_idempotency_key`, `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`, `check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or `confirm_no_revocation`. Only records from a request for a token carry it, and those that share its sign-in checks. On any other record, its absence says nothing: see [A login was refused with store_unavailable](../fix/store-unavailable.md)."
+store_call: "On a record refused `store_unavailable` because a call to the store failed, what the broker was doing: `reserve_idempotency_key`, `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`, `check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or `confirm_no_revocation`. Only records from a request for a token carry it, and those that share its sign-in checks. On any other record, its absence says nothing: see [A login was refused with store_unavailable](../fix/etcd.md#a-login-was-refused-with-store_unavailable)."
 store_outcome: "How the failed call named by `store_call` ended, in the words of the `outcome` label of `port49_store_calls_total`: `timeout`, `deadline`, `deadline_on_entry`, `unavailable`, `refused`, `canceled`, `saturated`, `circuit_open`, `feed_behind` or `error`. The store's own error is never logged. If it is missing, port49 does not know how the call ended."
 revocation.by: "What the revocation was made by, such as a principal or a certificate."
 revocation.issuer: "The issuer of a certificate revoked by serial."

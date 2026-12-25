@@ -64,7 +64,7 @@ var upgradeSteps = []struct {
 		{what: "that it is a release, never a branch", anyOf: []string{"never a branch", "Never install a build from a branch"}},
 	}},
 	{"a snapshot", regexp.MustCompile(`(?i)^take a snapshot\b`), []need{
-		{what: "the backups page", link: "/install/backups-and-monitoring/"},
+		{what: "the backups page", link: "/install/backups/"},
 	}},
 	{"the roles", regexp.MustCompile(`\broles\b.* when the release notes say so$`), []need{
 		{what: "the command that prints the roles", anyOf: []string{"port49d store-roles"}},
@@ -87,7 +87,7 @@ var upgradeSteps = []struct {
 // upgradeNeeds are what every upgrade section says somewhere, whatever the step.
 var upgradeNeeds = []need{
 	{what: "the release notes", link: "/port49/releases"},
-	{what: "Versions and upgrades", link: "/operate/servers/upgrade/"},
+	{what: "Versions and upgrades", link: "/reference/versions/"},
 	{what: "what the upgrade does to logins in flight", anyOf: []string{"sessions in flight", "Keep a login from dropping"}},
 }
 
@@ -196,6 +196,11 @@ var sharedTroubles = []trouble{
 		anyOf: []string{"is not the one the store records", "Brokers disagree on the CA"}},
 	{what: "two brokers that wrote the issuer record at once", anyOf: []string{"kept changing under this start"}},
 	{what: "a broker that missed a CA rotation", anyOf: []string{"is behind a promotion"}},
+	{what: "the debug pod that copies the CA to a broker that missed a rotation", anyOf: []string{"debug pod"},
+		lacks: map[string]string{systemdReadme: "the files are in a folder on the server", composeReadme: "the files are in a volume on the Docker host"}},
+	{what: "never to run init-issuer or forget-issuer for a CA that differs",
+		anyOf: []string{"Don't run `init-issuer` or `forget-issuer`"}},
+	{what: "etcd's roles that are not in force", anyOf: []string{"are not in force"}},
 	{what: "an etcd below the version port49 needs", anyOf: []string{"below the floor"}},
 	{what: "an etcd that cannot be reached at the start", anyOf: []string{"start_timeout"}},
 	{what: "a broker that cannot write its state directory", anyOf: []string{"cannot be written by this process"}},

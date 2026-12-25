@@ -132,32 +132,32 @@ var chartScripts = []chartScript{
 		Args: [][2]string{
 			{"NAMESPACE", "The Kubernetes namespace of the release."},
 			{"RELEASE", "The Helm release name."},
-			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty."},
+			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty."},
 		},
 		Notes: []string{
 			"It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.",
 			"It scales the brokers back to the count it found, on every exit. If a controller such as a GitOps tool or an autoscaler holds the replica count, it scales them back by itself.",
-			"Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands.md#port49-revoke).",
+			"Use it only when no admin can reach the API. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke).",
 		},
 		Example: "deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com"},
 }
 
-// HelmChartPage is the reference page for the chart: its scripts, then its values. desc holds each
+// HelmChartPage is the reference page for the chart in its two forms: its scripts, then its values. desc holds each
 // value's description by path, and the entries _description and _intro.
-func HelmChartPage(valuesYAML, schemaJSON []byte, desc map[string]string) (string, error) {
+func HelmChartPage(valuesYAML, schemaJSON []byte, desc map[string]Text) (Renders, error) {
 	vals, err := HelmValues(valuesYAML)
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	required, err := requiredValues(schemaJSON)
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	var problems []string
 	have := map[string]bool{descDescription: true, descIntro: true}
 	for _, v := range vals {
 		have[v.Path] = true
-		d := strings.TrimSpace(desc[v.Path])
+		d := strings.TrimSpace(desc[v.Path].Full)
 		switch {
 		case d == "":
 			problems = append(problems, "no description for "+v.Path)
@@ -166,7 +166,7 @@ func HelmChartPage(valuesYAML, schemaJSON []byte, desc map[string]string) (strin
 		}
 	}
 	for _, r := range []string{descDescription, descIntro} {
-		if strings.TrimSpace(desc[r]) == "" {
+		if strings.TrimSpace(desc[r].Full) == "" {
 			problems = append(problems, "no description for "+r)
 		}
 	}
@@ -186,52 +186,57 @@ func HelmChartPage(valuesYAML, schemaJSON []byte, desc map[string]string) (strin
 		}
 	}
 	if len(problems) > 0 {
-		return "", fmt.Errorf("%s: %s", helmDescription, strings.Join(problems, "; "))
+		return Renders{}, fmt.Errorf("%s: %s", helmDescription, strings.Join(problems, "; "))
 	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: Helm chart reference\ndescription: %s\n---\n\n%s\n\n# Helm chart reference\n\n%s\n",
-		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
-
-	b.WriteString("\n## Scripts\n\nTwo scripts come with the chart, in `deploy/helm/port49/scripts/` of the port49 repository.\n")
-	for _, s := range chartScripts {
-		fmt.Fprintf(&b, "\n### %s {#%s}\n\n%s\n\nRun it on: %s.\n\n```text title=\"Usage\"\n%s\n```\n",
-			s.Name, strings.ReplaceAll(s.Name, ".", "-"), s.Purpose, onKubeAndHelm.Phrase, s.Usage)
-		b.WriteString("\n| Argument | Meaning |\n|---|---|\n")
-		for _, a := range s.Args {
-			fmt.Fprintf(&b, "| `%s` | %s |\n", a[0], cell(a[1]))
-		}
-		for _, n := range s.Notes {
-			fmt.Fprintf(&b, "\n%s\n", n)
-		}
-		fmt.Fprintf(&b, "\nExample:\n\n```sh title=\"%s\"\n%s\n```\n", onKubeAndHelm.Title, s.Example)
-	}
-
-	b.WriteString("\n## Values\n")
-	var order []string
-	groups := map[string][]HelmValue{}
-	for _, v := range vals {
-		g := "Top-level values"
-		if i := strings.Index(v.Path, "."); i >= 0 {
-			g = "`" + v.Path[:i] + "`"
-		}
-		if _, ok := groups[g]; !ok {
-			order = append(order, g)
-		}
-		groups[g] = append(groups[g], v)
-	}
-	for _, g := range order {
-		fmt.Fprintf(&b, "\n### %s\n\n| Value | Default | What it does |\n|---|---|---|\n", g)
-		for _, v := range groups[g] {
-			d := strings.TrimSpace(desc[v.Path])
-			// A value with a default is required by the schema only to stay present, not for you to set it.
-			if required[v.Path] && (v.Default == `""` || v.Default == "[]") {
-				d = "Required. " + d
+	what := oneLine(desc[descDescription].Full)
+	page := func(text func(Text) string) string {
+		var b strings.Builder
+		b.WriteString("\n## Scripts\n\nTwo scripts come with the chart, in `deploy/helm/port49/scripts/` of the port49 repository.\n")
+		for _, s := range chartScripts {
+			fmt.Fprintf(&b, "\n### %s {#%s}\n\n%s\n\nRun it on: %s.\n\n```text title=\"Usage\"\n%s\n```\n",
+				s.Name, strings.ReplaceAll(s.Name, ".", "-"), s.Purpose, onKubeAndHelm.Phrase, s.Usage)
+			b.WriteString("\n| Argument | Meaning |\n|---|---|\n")
+			for _, a := range s.Args {
+				fmt.Fprintf(&b, "| `%s` | %s |\n", a[0], cell(a[1]))
 			}
-			fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | `%s` | %s |\n", helmAnchor(v.Path), v.Path, cellCode(v.Default), cell(d))
+			for _, n := range s.Notes {
+				fmt.Fprintf(&b, "\n%s\n", n)
+			}
+			fmt.Fprintf(&b, "\nExample:\n\n```sh title=\"%s\"\n%s\n```\n", onKubeAndHelm.Title, s.Example)
 		}
+
+		b.WriteString("\n## Values\n")
+		var order []string
+		groups := map[string][]HelmValue{}
+		for _, v := range vals {
+			g := "Top-level values"
+			if i := strings.Index(v.Path, "."); i >= 0 {
+				g = "`" + v.Path[:i] + "`"
+			}
+			if _, ok := groups[g]; !ok {
+				order = append(order, g)
+			}
+			groups[g] = append(groups[g], v)
+		}
+		for _, g := range order {
+			fmt.Fprintf(&b, "\n### %s\n\n| Value | Default | What it does |\n|---|---|---|\n", g)
+			for _, v := range groups[g] {
+				d := strings.TrimSpace(text(desc[v.Path]))
+				// A value with a default is required by the schema only to stay present, not for you to set it.
+				if required[v.Path] && (v.Default == `""` || v.Default == "[]") {
+					d = "Required. " + d
+				}
+				fmt.Fprintf(&b, "| <a id=\"%s\"></a>`%s` | `%s` | %s |\n", helmAnchor(v.Path), v.Path, cellCode(v.Default), cell(d))
+			}
+		}
+		return b.String()
 	}
-	return b.String(), nil
+	head := fmt.Sprintf("---\ntitle: Helm chart reference\ndescription: %s\n---\n\n%s\n\n# Helm chart\n\n%s\n\nEvery case of a value is in "+
+		"the [complete entries](%s), under the same anchor.\n", jsonString(what), Header, strings.TrimSpace(desc[descIntro].ForPeople()),
+		fullLink(helmChartPage))
+	return Renders{People: head + page(Text.ForPeople),
+		Agents: agentsHead("Helm chart", helmChartPage, what, desc[descIntro].Full) + page(func(t Text) string { return t.Full })}, nil
 }
 
 // helmAnchor is the id of a value's row.
@@ -241,31 +246,23 @@ func helmAnchor(path string) string { return "value-" + strings.ReplaceAll(path,
 func cellCode(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
 
 // LoadHelmDescriptions reads the chart's descriptions file under root.
-func LoadHelmDescriptions(root string) (map[string]string, error) {
-	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(helmDescription)))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	if err := yaml.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("%s: %w", helmDescription, err)
-	}
-	return out, nil
+func LoadHelmDescriptions(root string) (map[string]Text, error) {
+	return loadText(root, helmDescription)
 }
 
 // helmChart is the page, read from the repository under root.
-func helmChart(root string) (string, error) {
+func helmChart(root string) (Renders, error) {
 	vals, err := os.ReadFile(filepath.Join(root, helmValuesFile))
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	schema, err := os.ReadFile(filepath.Join(root, helmSchemaFile))
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	desc, err := LoadHelmDescriptions(root)
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	return HelmChartPage(vals, schema, desc)
 }

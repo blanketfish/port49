@@ -10,27 +10,22 @@ import (
 	"github.com/blanketfish/port49/internal/docblocks"
 )
 
-// stopTabBlocks is the commands of the Helm tab of step 3 on the break-glass page of the troubleshooting guide, with the
-// release the page calls port49 named release: the block that writes the replicas down, stops the pods and waits, then the
-// block that starts them again (its <replicas> is the number the first one printed). The tab ends at the first line
-// indented less than its content.
+// stopTabBlocks is the commands of way 3 on the break-glass page, with the release the page calls port49 named release:
+// the block of the Helm tab that writes the replicas down, stops the pods and waits, then the block of "Put things back"
+// that starts them again (its <replicas> is the number the first one printed).
 func stopTabBlocks(page, release string) []string {
-	_, after, _ := strings.Cut(page, "\n    === \"Helm\"\n")
-	var tab []string
-	for _, l := range strings.SplitAfter(after, "\n") {
-		if strings.TrimSpace(l) != "" && !strings.HasPrefix(l, "        ") {
-			break
-		}
-		tab = append(tab, l)
-	}
+	_, back, _ := strings.Cut(page, "\n## Put things back\n")
+	back, _, _ = strings.Cut(back, "\n## ")
 	// The page names the release port49, as the install guide does; the cell's release has another name.
 	rename := strings.NewReplacer("statefulset/port49-port49d", "statefulset/"+release+"-port49d", "instance=port49,", "instance="+release+",")
 	var blocks []string
-	for _, blk := range docblocks.Lang(strings.Join(tab, ""), "sh") {
+	for _, blk := range docblocks.Lang(helmTab(page, stopHeading)+"\n"+back, "sh") {
 		blocks = append(blocks, rename.Replace(strings.TrimSuffix(blk.Body, "\n")))
 	}
 	return blocks
 }
+
+const stopHeading = "### 3. Stop every port49d the device uses"
 
 // dialOutcome is what one connection to addr did: answered, refused (the peer or a router said no at once), timed out, or
 // failed some other way, and how long it took.

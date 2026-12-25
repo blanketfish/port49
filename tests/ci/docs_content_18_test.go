@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,29 +22,29 @@ func init() {
 	mustSay["fix/nobody-can-log-in.md"] = append(mustSay["fix/nobody-can-log-in.md"],
 		"store_unavailable", "../reference/alerts.md#port49_target_absent",
 	)
-	mustSay["fix/log-lines.md"] = append(mustSay["fix/log-lines.md"],
+	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
 		"cached directory membership", "the logout queue is full", "port49_revocations_file_failed",
 		"the session store was restored from a snapshot",
 	)
-	mustSay["fix/wont-start-helm.md"] = append(mustSay["fix/wont-start-helm.md"], "debug pod")
 	mustSay["reference/health-checks.md"] = append(mustSay["reference/health-checks.md"],
 		"`retries` from 3 to 6",
 	)
-	mustSay["install/backups-and-monitoring.md"] = append(mustSay["install/backups-and-monitoring.md"],
+	mustSay["install/monitoring.md"] = append(mustSay["install/monitoring.md"],
 		"10 ms", "etcd_disk_slow", "port49_accounting_spool_disk_slow",
-		"load-beehive-gates.md", "job_name: port49-broker",
+		"job_name: port49-broker",
 	)
 	mustSay["reference/decision-log.md"] = append(mustSay["reference/decision-log.md"], "task_id")
-	mustSay["how-it-works/connection-limit.md"] = append(mustSay["how-it-works/connection-limit.md"], "global_cap")
-	mustSay["reference/failure-matrix.md"] = append(mustSay["reference/failure-matrix.md"],
+	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"], "global_cap")
+	mustSay["agents/failure-matrix.md"] = append(mustSay["agents/failure-matrix.md"],
 		`--8<-- "deploy/failure-matrix.md:3"`,
 	)
 }
 
 const (
 	indexPage    = "fix/nobody-can-log-in.md"
-	logLinesPage = "fix/log-lines.md"
-	alertsPage   = "fix/alerts.md"
+	logLinesPage = "reference/log-lines.md"
+	// alertFamilies is the table of alerts by family, which the alerts page includes
+	alertFamilies = "_snippets/alert-families.md"
 )
 
 // goStringLiterals is every string literal in non-test Go under internal/ and cmd/, and every run of
@@ -120,8 +121,7 @@ var (
 	wildcard    = `(?:%[svdq]|[^ ]+)`
 )
 
-// quotedLinesOf is the code span of each "**You see:**" in the "Log lines" section of the 3am
-// index, and the lines of that section that start a "**You see:**" without a whole code span on the same
+// quotedLinesOf is the code span of each "**You see:**" in the "Log lines" page, and the lines of that section that start a "**You see:**" without a whole code span on the same
 // line (a wrapped span would otherwise be skipped).
 func quotedLinesOf(text string) (spans, bad []string) {
 	in := false
@@ -152,15 +152,27 @@ func TestAWrappedYouSeeIsAnError(t *testing.T) {
 
 func quotedLines(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(logLinesPage)))
-	if err != nil {
-		t.Fatal(err)
+	var spans [][]string
+	for _, page := range []string{logLinesPage, "agents/" + logLinesPage} {
+		b, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(page)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, bad := quotedLinesOf(string(b))
+		for _, l := range bad {
+			t.Errorf("a **You see:** on %s has no whole code span on its line: %.60s", page, l)
+		}
+		spans = append(spans, s)
 	}
-	spans, bad := quotedLinesOf(string(b))
-	for _, l := range bad {
-		t.Errorf("a **You see:** in the log-line section has no whole code span on its line: %.60s", l)
+	// The page for people and the complete one have the same entries, in an order of their own.
+	for i, page := range []string{"agents/" + logLinesPage, logLinesPage} {
+		for _, s := range spans[i] {
+			if !slices.Contains(spans[1-i], s) {
+				t.Errorf("%s has no entry for the line %q", page, s)
+			}
+		}
 	}
-	return spans
+	return spans[1]
 }
 
 // lineRegexp is a quoted line as a pattern: each <...> is one word or a format verb (%s, %d, %v, %q),
@@ -207,7 +219,7 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 	}
 	// An alert is in the families table, or in the log-line entry its line belongs to.
 	var b []byte
-	for _, page := range []string{alertsPage, logLinesPage} {
+	for _, page := range []string{alertFamilies, logLinesPage} {
 		pb, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(page)))
 		if err != nil {
 			t.Fatal(err)
@@ -219,8 +231,8 @@ func TestEveryAlertIsInTheIndex(t *testing.T) {
 		if a.Severity == "page" {
 			pages++
 		}
-		if want := "../reference/alerts.md#" + a.Name + ")"; !strings.Contains(string(b), want) {
-			t.Errorf("%s does not link alert %s (%s)", alertsPage+" or "+logLinesPage, a.Name, want)
+		if want := "#" + a.Name + ")"; !strings.Contains(string(b), want) {
+			t.Errorf("%s does not link alert %s (%s)", alertFamilies+" or "+logLinesPage, a.Name, want)
 		}
 	}
 	if pages == 0 {

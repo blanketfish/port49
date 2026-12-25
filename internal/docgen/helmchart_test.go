@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func helmInputs(t *testing.T) (values, schema []byte, desc map[string]string) {
+func helmInputs(t *testing.T) (values, schema []byte, desc map[string]Text) {
 	t.Helper()
 	values, err := os.ReadFile(filepath.Join(repoRoot, helmValuesFile))
 	if err != nil {
@@ -27,7 +27,7 @@ func helmInputs(t *testing.T) (values, schema []byte, desc map[string]string) {
 // value that is gone. Every value that is in the file has its row.
 func TestEveryChartValueHasARow(t *testing.T) {
 	values, schema, desc := helmInputs(t)
-	page, err := HelmChartPage(values, schema, desc)
+	r, err := HelmChartPage(values, schema, desc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,8 +39,9 @@ func TestEveryChartValueHasARow(t *testing.T) {
 		t.Fatalf("read only %d values from values.yaml", len(vs))
 	}
 	for _, v := range vs {
-		if !strings.Contains(page, `<a id="`+helmAnchor(v.Path)+`"></a>`+"`"+v.Path+"`") {
-			t.Errorf("the page has no row for %s", v.Path)
+		row := `<a id="` + helmAnchor(v.Path) + `"></a>` + "`" + v.Path + "`"
+		if !strings.Contains(r.People, row) || !strings.Contains(r.Agents, row) {
+			t.Errorf("a page has no row for %s", v.Path)
 		}
 	}
 	added := append(append([]byte(nil), values...), "\nnewThing:\n  enabled: false\n"...)
@@ -48,11 +49,11 @@ func TestEveryChartValueHasARow(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no description for newThing.enabled") {
 		t.Errorf("a value with no description was accepted: %v", err)
 	}
-	gone := map[string]string{}
+	gone := map[string]Text{}
 	for k, v := range desc {
 		gone[k] = v
 	}
-	gone["old.value"] = "a value the chart no longer has"
+	gone["old.value"] = Text{Full: "a value the chart no longer has"}
 	_, err = HelmChartPage(values, schema, gone)
 	if err == nil || !strings.Contains(err.Error(), "no value for description old.value") {
 		t.Errorf("a description with no value was accepted: %v", err)
@@ -63,12 +64,12 @@ func TestEveryChartValueHasARow(t *testing.T) {
 // default is not.
 func TestRequiredChartValuesAreMarked(t *testing.T) {
 	values, schema, desc := helmInputs(t)
-	page, err := HelmChartPage(values, schema, desc)
+	r, err := HelmChartPage(values, schema, desc)
 	if err != nil {
 		t.Fatal(err)
 	}
 	row := func(path string) string {
-		for _, l := range strings.Split(page, "\n") {
+		for _, l := range strings.Split(r.People, "\n") {
 			if strings.Contains(l, `<a id="`+helmAnchor(path)+`"></a>`) {
 				return l
 			}

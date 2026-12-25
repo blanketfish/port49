@@ -1,52 +1,33 @@
 ---
 title: TACACS+ over TLS
-description: Running TACACS+ over TLS (RFC 9887) on port 300, the certificates it needs, and what an operator sees when one is wrong.
+description: Let devices reach port49d over TLS with a certificate in place of a shared key, beside the port they use today.
 ---
 
 # TACACS+ over TLS
 
-This page turns on TACACS+ over TLS (RFC 9887). At the end, devices that support it prove who they are with a certificate,
-and there is no shared key to rotate. It takes about 30 minutes, plus the time to issue each device a certificate. You need a
-working port49d and a CA for your devices' certificates.
+At the end, port49d also listens on port 300 for devices that connect over TLS (RFC 9887). Such a device proves who it is with
+a certificate, so it has no shared key to leak or rotate. Port 49 stays as it is, and you move devices one by one afterwards.
 
-port49 can listen on two ports: 49 for classic TACACS+ with a shared key, and 300 for TLS. Each device uses one of them.
-port49 expects classic TACACS+ unless the device's inventory entry says `transport: tls`:
+You need:
 
-```yaml title="/etc/port49/inventory.yaml"
-devices:
-  - {name: leaf1, platform: arista_eos, addresses: [192.0.2.1]}                   # classic, port 49
-  - {name: edge1, platform: cisco_iosxe, addresses: [192.0.2.21], transport: tls}  # TLS, port 300
-```
+- port49d running, and devices that support TACACS+ over TLS. Their [setup page](device/index.md) says so.
+- A CA that gives **each device** a certificate. Its CRL or OCSP server must be reachable from port49d.
+- A server certificate for port49d, from a CA your devices trust for nothing else.
 
-!!! note "Devices from NetBox or Nautobot"
-    To move one device at a time, use a custom field. To move all devices of a source at once, set `transport: tls` on
-    the source ([how](../operate/devices/move-synced-to-tls.md#synced-transport)).
+!!! warning "Put every name in port49d's certificate"
+    Give it every name and address that a device might use for port49d. On Junos, NX-OS and IOS XR some of our logins failed with a
+    certificate that had only a DNS name, or another address. We don't know why yet.
 
-| Listener | Config key | Default | Device record |
-|---|---|---|---|
-| RFC 8907 (obfuscated under a shared key) | `listen` | `:49` | `transport: tcp` (the default) |
-| RFC 9887 (TLS 1.3, mutual) | `tls_listener.listen` | `:300` | `transport: tls` |
-
-## Turn the listener on
-
-Run both listeners while you migrate. Adding the `tls_listener:` block below leaves port 49 as it is, so devices on `transport: tcp` keep working.
-When no device uses `transport: tcp` any more, you can [serve TLS alone](#tls-only). The two listeners may not use one address.
-
-First do the part for your install. Then add the `tls_listener:` block below, and look for the check at the end of this section.
+## 1. Put the files in place {#turn-the-listener-on}
 
 === "systemd"
 
-    Uncomment [`tls_listener:`](../reference/config/port49d.md#tls_listener-listen) in `/etc/port49/port49d.yaml`. Put the server certificate chain, its key and
-    the device CA in `/etc/port49/tls/`, the key mode 0400 and owned by `port49d`, and open TCP 300 from
-    your devices.
+    Put the server certificate, its key and the devices' CA in `/etc/port49/tls/`. The key has mode 0400 and belongs to `port49d`.
 
 === "Containers"
 
-    The stack ships with port 49 only, and `setup` copies no TLS files, so you mount them yourself. From
-    `deploy/compose/`, put the server certificate chain, its key and the device CA in `local/tls/`.
-
-    port49d refuses a file or directory that another user owns or can write. So the directory and the two
-    certificates belong to root, and the key to uid 65532, the user port49d runs as:
+    The stack opens port 49 only, so you mount the files yourself. The certificates belong to root, and the key to uid 65532, which
+    port49d runs as:
 
     ```sh title="On the port49d server, in the Compose folder"
     sudo install -d -o root -g root -m 0755 local/tls
@@ -54,116 +35,93 @@ First do the part for your install. Then add the `tls_listener:` block below, an
     sudo install -o 65532 -g 65532 -m 0400 server-key.pem local/tls/
     ```
 
-    In `compose.yaml`, under the `port49d` service, add `- ./local/tls:/run/port49/tls:ro` to `volumes:` and
-    `- <host address>:300:300` under `ports:`, with the address your devices dial. Add the `tls_listener:` block to
-    `config/port49d.yaml` with the paths under `/run/port49/tls/`, and run `docker compose up -d`.
+    In `compose.yaml`, under the service `port49d`, add `- ./local/tls:/run/port49/tls:ro` to `volumes:` and
+    `- <host address>:300:300` to `ports:`.
 
 === "Helm"
 
-    Set `tlsListener.enabled: true` and `tlsListener.existingSecret` to a Secret holding `tls.crt`,
-    `tls.key` and `ca.crt` (the devices' CA). The chart adds port 300 (`tlsListener.port`).
+    Put `tls.crt`, `tls.key` and `ca.crt` (the devices' CA) in a Secret. Set `tlsListener.existingSecret` to its name and
+    `tlsListener.enabled: true` in `values.yaml`.
 
-```yaml title="/etc/port49/port49d.yaml"
+Open TCP port 300 from your devices to port49d.
+
+## 2. Turn the listener on
+
+With systemd, the file already has this block as a comment, with OCSP in place of the list. With containers, use `/run/port49/tls/` in the three paths. Helm writes the block
+itself, with OCSP, so skip this step.
+
+```yaml title="port49d.yaml"
 tls_listener:
   listen: ":300"
   cert_file: /etc/port49/tls/server.pem
   key_file: /etc/port49/tls/server-key.pem
   client_ca_file: /etc/port49/tls/device-ca.pem
-  intermediates_file: /etc/port49/tls/device-intermediates.pem
   state_dir: /var/spool/port49d/tls
   certificate_status:
     crls:
       - name: device_ca
-        url: https://pki.example.net/device-ca.crl
+        url: http://pki.example.net/device-ca.crl
         issuer_file: /etc/port49/tls/device-ca.pem
 ```
 
-With containers, the file is `config/port49d.yaml` and the three paths under `/etc/port49/tls/` are the ones under `/run/port49/tls/`. Leave out
-`intermediates_file` if you have no intermediate CA: port49d refuses a file with no certificate in it. Helm writes this block for you, with
-`certificate_status` set to [OCSP](../reference/config/port49d.md#tls_listener-certificate_status-disabled), from the values above.
+- [`cert_file`](../reference/config/port49d.md#tls_listener-cert_file): the server certificate, with any intermediate CA after it.
+- [`client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file): the CA that signs your devices' certificates. If an intermediate CA
+  signs them, name it in [`intermediates_file`](../reference/config/port49d.md#tls_listener-intermediates_file) too.
+- [`certificate_status`](../reference/config/port49d.md#tls_listener-certificate_status-crls-url): how port49d learns that a device's certificate
+  was revoked. Use `{ocsp: {use_aia: true}}` if your CA has an OCSP server. If port49d can't tell, it refuses the device.
 
-What the files are:
+## 3. Restart and check
 
-- [`cert_file`](../reference/config/port49d.md#tls_listener-cert_file) holds the server chain, leaf first. Its key must be owned by port49's user or root, with no group or other bit.
-- [`client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file) holds the anchors a device certificate chains to.
-- [`intermediates_file`](../reference/config/port49d.md#tls_listener-intermediates_file) holds the issuing CAs, so a device that sends only its leaf still verifies.
-- [`certificate_status`](../reference/config/port49d.md#tls_listener-certificate_status-disabled) is required: CRLs, OCSP, or `disabled: true`. You always write the choice down.
-- [`state_dir`](../reference/config/port49d.md#tls_listener-state_dir) is where port49d keeps the CRLs it verified. It makes the folder `tls_listener` inside it, so it needs a parent that port49d can write. `/var/spool/port49d` is the one it owns with systemd, and the spool volume of the container.
+Restart one port49d at a time ([`port49d check-config`](../reference/commands/port49d.md#port49d-check-config) reads the file first):
 
-The other keys are in the [reference](../reference/config/port49d.md#tls_listener).
+=== "systemd"
 
-Changes to this block need a restart of port49d, one server at a time. With systemd, run `sudo -u port49d port49d check-config`, then `sudo systemctl restart port49d`. With containers, run
-`docker compose run --rm setup`, then `docker compose run --rm --no-deps port49d check-config`, then `docker compose restart port49d`: a later `up -d` leaves running containers as they are. With Helm,
-`helm upgrade` restarts the port49d pods by itself, one after the other. To check, read `port49_tls_server_certificate_lifetime_left_ratio` on port49d's metrics port. It is above 0
-while the server certificate is in date.
+    ```sh title="On the port49d server"
+    sudo -u port49d port49d check-config
+    sudo systemctl restart port49d
+    ```
 
-## Serve TLS alone {#tls-only}
+=== "Containers"
 
-!!! warning "Devices that use `transport: tcp` lose port 49"
-    With `listen: none`, port49d closes port 49. A device that still uses the shared key finds nothing there, and falls back to break-glass at once.
-    Do this only when every device has `transport: tls`, and you have tested a login on each.
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose run --rm setup
+    docker compose run --rm --no-deps port49d check-config
+    docker compose up -d --force-recreate --no-deps port49d
+    ```
 
-Add one line at the top level of `/etc/port49/port49d.yaml`, beside `tls_listener:` ([`listen`](../reference/config/port49d.md#listen)). It needs a restart, one port49d at a time:
+=== "Helm"
 
-```yaml title="/etc/port49/port49d.yaml"
-listen: none
+    ```sh title="Where you run kubectl and helm"
+    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f values.yaml
+    ```
+
+Then ask port49d how much of its server certificate's life is left:
+
+```sh title="On the port49d server"
+curl -s 127.0.0.1:9049/metrics | grep '^port49_tls_server_certificate_lifetime_left_ratio'
 ```
 
-port49d refuses a file with neither listener. The Helm chart always keeps port 49 open.
+You should see a number between 0 and 1, such as `0.98`. Exactly `1` means that the listener isn't on. With Helm, read the same port with
+`kubectl get --raw "/api/v1/namespaces/port49/pods/port49-port49d-0:9049/proxy/metrics"`. A test from your own computer fails even when all is well,
+because port49d answers only devices in its inventory.
+
+Next: [Move devices to TLS](../operate/devices/move-to-tls.md).
 
 ## How a device is identified
 
-port49d finds the device's inventory record by its source address. The device's certificate must then name that record, by
-name or by address (`tls_listener.device_identity.match`, both on by default):
+port49d finds the device in the inventory by the address it connects from. Its certificate must then name the same device: a DNS name equal to
+the `name` in the inventory, or an address from its `addresses`. port49d doesn't read the common name. With another name
+the login is refused with `identity_mismatch`.
 
-- A `dns_name` equal to the device's inventory `name`, or to the name under a suffix in
-  `device_identity.dns_suffixes`, ignoring case and a trailing dot. A wildcard never names a device.
-- An `ip_address` that is one of the device's `addresses`.
+On Junos you must also name the certificate on the device (`tls mutual-authentication certificate-id`), or every login is refused with
+`no_client_certificate` ([Juniper Junos](device/juniper-junos.md)).
 
-The common name is never read. A certificate that names another device is refused `identity_mismatch`, and
-the detail says what it named and what was wanted. The reason values are in the
-[`tls_outcome` table](../reference/decision-log.md#tls_outcome).
+## Close port 49 {#tls-only}
 
-Two `tls` devices whose names differ only in upper and lower case are both refused (`tls_name_clash`, named at start).
-Rename one.
+!!! warning "Devices that still use the shared key lose port49"
+    They find nothing on port 49 and use their local account at once. Do this only when every device has `transport: tls` and you have
+    tested a login on each.
 
-port49d can't tell two devices apart in two more cases: a `dns_suffixes` clash, and a non-ASCII name with no `ip_address`
-match. It declines that device as `identity_mismatch`, with no handshake and no strike, and names it once at start. Rename the
-device, or give it an `ip_address` its certificate carries.
+Add [`listen: none`](../reference/config/port49d.md#listen) at the top level of `port49d.yaml`, and restart port49d. Helm always keeps port 49 open.
 
-## The server certificate
-
-The server certificate must come from a CA the device trusts for nothing else. Devices differ in whether they
-check the names in it, so do not count on it. If you want a wildcard in it, confine it to a subdomain only TACACS+
-servers use (RFC 9887 section 5.1.6).
-
-!!! warning "Give Junos, NX-OS and XRd a certificate with every name"
-    We don't know whether these three check the DNS name or the address in the server certificate. Some of our logins
-    failed with a certificate that had only a DNS name, or another address, and we haven't found the cause. Give them a
-    certificate that carries every name and address the device might be configured with.
-
-## Junos
-
-Junos makes the client certificate optional, and port49 requires it, so without
-`tls mutual-authentication certificate-id` on each server and on accounting a login is refused
-`no_client_certificate`. The lines, the SNI behavior and what is unmeasured are on [Juniper Junos](device/juniper-junos.md).
-
-## Revocation
-
-`certificate_status` is required, so skipping the check is a choice you wrote down. With CRLs, port49d
-fetches each list every `refresh_interval` (10 minutes by default), keeps what it verified in `state_dir`,
-and checks OCSP if you configure it. A revoked certificate completes the handshake and is then reset with
-no alert, recorded `certificate_revoked`.
-
-When a certificate's status cannot be established (a CRL source down past the list's `nextUpdate`),
-`on_unavailable: refuse` (the default) resets the connection after the handshake, recorded
-`status_unavailable`. That is a decline, not a strike, so a device falls to its local method at once.
-`on_unavailable: allow` admits the connection and says so.
-
-## Reloads
-
-1. An edit to any `tls_listener:` key needs a restart.
-2. The certificate, key, CA and intermediates files are re-read every `reload_interval` (1 minute by default)
-   and at SIGHUP, so a CA rotation needs no restart.
-3. Metrics that carry a `component` label need `sum by (component)` or `ignoring(component)` before a
-   division ([alerts notes](../reference/alerts.md#notes)).
+When you need it: [TLS problems](../fix/tls.md) and [every case](../agents/sign-in.md#tls).

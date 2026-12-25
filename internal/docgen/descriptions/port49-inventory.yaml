@@ -1,58 +1,196 @@
 _description: "Every key of port49-inventory.yaml, the configuration of the inventory service that syncs devices from a source of truth and serves the signed bundle."
-_intro: |
-  `port49-inventory.yaml` configures the inventory service. It is read once, at start. The
-  service does not start if the file has an unknown key, a key that port49 no longer uses, or a second
-  document. That error names the line or the key, never a value. Nothing in the file is a secret: secrets are references (`env:NAME` or
-  `file:/path`), and the keys are files.
+_intro:
+  short: |
+    `port49-inventory.yaml` configures the inventory service, which collects your devices from NetBox, Nautobot or a file, signs the list and serves it. To sync is to read a source again and publish what changed.
 
-  The service collects devices from your sources, signs the list and serves it. That signed list is called the
-  bundle below. To sync is to read a source again, check the result and, if it passes, publish
-  what changed.
+    - **A change needs a restart.**
+    - **Paths** are absolute, and **times** need a unit, for example `10m`.
+    - **Secrets** are never in the file. A `secret_ref` says where one is.
+    - **An unknown key** stops the start. The error names its line.
+    - `[]` is an item of a list.
 
-  Every path must be absolute. Durations need a unit, for example `10m`. Paths below use `[]` for an item of
-  a list.
-listen: "Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path."
-metrics_listen: "Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9051`, beside port49d's 9049 and port49-broker's 9050."
-webhook_listen: "Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook."
-webhook_tls_cert_file: "Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`."
-webhook_tls_key_file: "Private key for the webhook listener. Set with `webhook_tls_cert_file`."
-tls_cert_file: "Required. The API's server certificate. The service looks at this file and `tls_key_file` every minute, so a renewed certificate needs no restart."
-tls_key_file: "Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write."
-client_ca_file: "Required. The CA that issued the certificates of port49d and port49-broker for etcd. A certificate of this CA can read the inventory and nothing more, whatever `syncers` says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart."
-syncer_ca_file: "The CA that issues the certificates of people and automation who may sync from another computer, such as the CA for `port49 login` with certificates. The file holds exactly one. Never use etcd's CA here: etcd would then take a person's certificate too. The service refuses to start if this CA and one in `client_ca_file` are the same, or one signed the other. Without this key nobody can sync over the network, and [`port49-inventory sync`](../commands.md#port49-inventory-sync) on the service's host still works. Needs a restart."
-readers: "Who may read the inventory, by the name in the certificate: `cn:` and the common name, a URI SAN such as `spiffe://...`, or `user:<email>` in lowercase. `user:` needs `syncer_ca_file`. Default: `cn:port49d` and `cn:port49-broker`. A list of your own replaces the default. Needs a restart."
-syncers: "Who may read the inventory, start a sync (`POST /v1/sync`), and [allow a held change](../../operate/devices/held-changes.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Names are `user:<email>` in lowercase or a URI SAN, and their certificates must come from `syncer_ca_file`, which this key needs. Default: nobody. Needs a restart."
-signing_key_file: "Required. The private key that signs the bundle."
-verify_key_files: "More public keys the service accepts when it reads its own `state_dir` and `mirror_dir`. During a signing key rotation, list the old key's public key here, so that the service can still read what it saved and keeps its sequence number and removal limit. It always accepts its own public key. A change needs a restart; SIGHUP starts a sync and does not re-read this."
-sync_timeout: "How long one sync may run before the service stops it. Default `5m`; `10s` to `1h`."
-policy_file: "Required. The policy file. The service checks each new inventory against it before it publishes it."
-state_dir: "Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`."
-mirror_dir: "Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`."
-interval: "How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. After a failure or a refused sync, sources are [read again](../../fix/sync-fails.md#when-a-sync-fails) after 5 minutes, if `interval` is longer."
-safety.max_removed_percent: "The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. There is no exception for one device, so with fewer than ten devices a source can remove none until you raise the limit; a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own."
-safety.max_connection_changes: "How many devices may get another shared key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../operate/devices/held-changes.md#held-changes). Default `3`; `0` holds every change."
-sync.[].name: "Required. The source's name: lowercase letters, digits and `_`, starting with a letter, unique. At least one source is required."
-sync.[].type: "Required. `file`, `netbox` or `nautobot`."
-sync.[].path: "`file` only, required: the absolute path of the inventory file the source reads."
-sync.[].interval: "How often this source is synced. Default: the top-level `interval`; `1m` to `24h`."
-sync.[].safety.max_removed_percent: "This source's own removal limit, `0` to `100`. Default: the top-level limit."
-sync.[].url: "`netbox` and `nautobot` only, required: the product's base URL. The service honors `HTTPS_PROXY` and `NO_PROXY` for the source, set on the service's unit or container, and says at start how it will fetch: `source <name> is fetched directly (no HTTPS_PROXY)` or `source <name> is fetched through the proxy <scheme>://<host> (with credentials) (HTTPS_PROXY)`. An `HTTPS_PROXY` that does not parse as a proxy URL fails every sync of the source (percent-encode `#`, `/`, `?` and `%` in its password). A proxy that answers 407 fails it with `the egress proxy refused HTTPS_PROXY's credentials; the token was not sent`, and the token is never sent to a proxy that refused."
-sync.[].ca_file: "`netbox` and `nautobot` only, required: an absolute path to the CA bundle that issues the source's certificate (the host's own bundle file for a public one)."
-sync.[].token_secret_ref: "`netbox` and `nautobot` only, required: where the API token is read from, `env:NAME` or `file:/absolute/path`. One to 512 printable characters with no space."
-sync.[].webhook_secret_ref: "`netbox` and `nautobot` only: where the secret that signs this source's webhook deliveries is read from. 32 to 255 printable characters with no space. Needs `webhook_listen`."
-sync.[].profile: "`netbox` and `nautobot` only: the product profile to read with, `netbox_4` or `nautobot_2`. Leave it unset for NetBox 4.x and for Nautobot 2.x and 3.x: the service picks the profile itself, and notes a minor release that port49's lab has not tested. With a newer major release every sync fails until you set this, and the log says `<product> <version> is newer than the releases port49 has been tested with`, with the line to set. Any other name is refused at start. While syncs fail, the last good inventory stays in use but new devices are not added, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The tests behind this are in the [lab register](../lab-register.md#l30)."
-sync.[].api: "`netbox` and `nautobot` only: `auto` (default), `graphql` or `rest`. `rest` cannot give interface addresses."
-sync.[].page_size: "`netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. If up to 256 devices are missing from a read, the service asks for each by name before it counts it as removed. If more are missing, it reads the whole list again, and the sync fails unless both reads list the same devices."
-sync.[].filter.status: "Statuses kept, a name or a list; an empty list is refused. Default `[active]`."
-sync.[].filter.tags: "Only devices that have every one of these tags are kept. It does not apply to virtual machines. Write a tag's slug, or its name on Nautobot."
-sync.[].filter.has_primary_ip: "Set `true` to keep only devices that have a primary IP."
-sync.[].virtual_machines.filter.tags: "`netbox` and `nautobot` only: reads the source's virtual machines too, those that have every one of these tags. Required under `virtual_machines`; `[]` reads every virtual machine. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/virtual-machines.md#virtual-machines)."
-sync.[].virtual_machines.filter.status: "Statuses of virtual machines kept, a name or a list; an empty list is refused. Default `[active]`."
-sync.[].virtual_machines.filter.has_primary_ip: "Set `true` to keep only virtual machines that have a primary IP."
-sync.[].map: "Where to read each device attribute in the product's record, for example `site: site.slug`, or `site: location_type.Site` for the nearest location of that type on Nautobot. On NetBox, `region: site.region.top` is the outermost region above the site and `region: site.region.path` the whole path, such as `emea/netherlands/amsterdam`; `site.group.top` and `site.group.path` do the same for site groups. Must include `platform`. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name` or `transport` (see `transport_field`). An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means."
-sync.[].addresses.primary: "Whether the device's primary IP is an address. Default `true`."
-sync.[].addresses.interfaces: "Interface names whose addresses are also device addresses. Not with `all_interfaces`."
-sync.[].addresses.all_interfaces: "Set `true` to take the addresses of every interface. Loopback (`127.0.0.0/8`, `::1`), link-local and multicast addresses are left out, here and under `interfaces`. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address."
-sync.[].platform_aliases: "Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings. `port49_inventory_generic_platform_devices` counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file."
-sync.[].transport: "`netbox` and `nautobot` only: how every device of this source speaks TACACS+. `tcp` (default) uses a shared key, and `tls` uses mutual TLS with no shared key. A change affects all its devices, except those with a value in `transport_field`. If that is more than `safety.max_connection_changes` allows in an hour, the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. With `transport_field` set, a device with an empty field isn't moved off TLS: it is refused until its field says `tls` or `tcp`. Removing the line doesn't move a device off TLS either: without `transport_field`, only a written `transport: tcp` does."
-sync.[].transport_field: "`netbox` and `nautobot` only: a custom field that gives one device its own transport, as `custom_fields.<key>`. Use a text field. `tcp` or `tls` in it wins over `transport`, and an empty field means `transport`. port49d refuses a device whose field says anything else, and a device that was on TLS whose field was emptied while `transport` is `tcp`, until the field says `tls` or `tcp`. [How to move a fleet to TLS](../../operate/devices/move-synced-to-tls.md#synced-transport)."
+    Check the file with [`port49-inventory check-config`](../commands/port49-inventory.md#port49-inventory-check-config) before you restart.
+  full: |
+    `port49-inventory.yaml` configures the inventory service. It is read once, at start. The
+    service does not start if the file has an unknown key, a key that port49 no longer uses, or a second
+    document. That error names the line or the key, never a value. Nothing in the file is a secret: secrets are references (`env:NAME` or
+    `file:/path`), and the keys are files.
+
+    The service collects devices from your sources, signs the list and serves it. That signed list is called the
+    bundle below. To sync is to read a source again, check the result and, if it passes, publish
+    what changed.
+
+    Every path must be absolute. Durations need a unit, for example `10m`. Paths below use `[]` for an item of
+    a list.
+
+listen:
+  short: "Where the service answers port49d, the brokers and people, for example `127.0.0.1:8443`."
+  full: "Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path."
+metrics_listen:
+  short: "Where `/metrics`, `/healthz` and `/readyz` answer."
+  full: "Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9051`, beside port49d's 9049 and port49-broker's 9050."
+webhook_listen:
+  short: "Where NetBox or Nautobot can tell the service about a change. Needed with `webhook_secret_ref`."
+  full: "Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook."
+webhook_tls_cert_file:
+  short: "The certificate for that address. Without it, the API's."
+  full: "Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`."
+webhook_tls_key_file:
+  short: "Its private key. Set it with `webhook_tls_cert_file`."
+  full: "Private key for the webhook listener. Set with `webhook_tls_cert_file`."
+tls_cert_file:
+  short: "The service's certificate. A renewed file is picked up without a restart."
+  full: "Required. The API's server certificate. The service looks at this file and `tls_key_file` every minute, so a renewed certificate needs no restart."
+tls_key_file:
+  short: "Its private key. Only the service's user or root may own it, and nobody else may read it."
+  full: "Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write."
+client_ca_file:
+  short: "The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory."
+  full: "Required. The CA that issued the certificates of port49d and port49-broker for etcd. A certificate of this CA can read the inventory and nothing more, whatever `syncers` says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart."
+syncer_ca_file:
+  short: "The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works."
+  full: "The CA that issues the certificates of people and automation who may sync from another computer, such as the CA for `port49 login` with certificates. The file holds exactly one. Never use etcd's CA here: etcd would then take a person's certificate too. The service refuses to start if this CA and one in `client_ca_file` are the same, or one signed the other. Without this key nobody can sync over the network, and [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host still works. Needs a restart."
+readers:
+  short: "Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`."
+  full: "Who may read the inventory, by the name in the certificate: `cn:` and the common name, a URI SAN such as `spiffe://...`, or `user:<email>` in lowercase. `user:` needs `syncer_ca_file`. Default: `cn:port49d` and `cn:port49-broker`. A list of your own replaces the default. Needs a restart."
+syncers:
+  short: "Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`."
+  full: "Who may read the inventory, start a sync (`POST /v1/sync`), and [allow a held change](../../operate/devices/held-changes.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Names are `user:<email>` in lowercase or a URI SAN, and their certificates must come from `syncer_ca_file`, which this key needs. Default: nobody. Needs a restart."
+signing_key_file:
+  short: "The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts."
+  full: "Required. The private key that signs the bundle. Whoever has it can make an inventory that port49d accepts, so only the service may read it."
+verify_key_files:
+  short: "The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it."
+  full: "More public keys the service accepts when it reads its own `state_dir` and `mirror_dir`. During a signing key rotation, list the old key's public key here, so that the service can still read what it saved and keeps its sequence number and removal limit. It always accepts its own public key. A change needs a restart; SIGHUP starts a sync and does not re-read this."
+sync_timeout:
+  short: "How long one sync may run, `10s` to `1h`."
+  full: "How long one sync may run before the service stops it. Default `5m`; `10s` to `1h`."
+policy_file:
+  short: "The policy file. The service checks each new inventory against it."
+  full: "Required. The policy file. The service checks each new inventory against it before it publishes it."
+state_dir:
+  short: "Where the service keeps its state. Not inside `mirror_dir`."
+  full: "Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`."
+mirror_dir:
+  short: "A folder for a second copy, used when `state_dir` is empty or older."
+  full: "Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`."
+interval:
+  short: "How often each source is read, `1m` to `24h`."
+  full: "How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. After a failure or a refused sync, sources are [read again](../../fix/sync-fails.md#when-a-sync-fails) after 5 minutes, if `interval` is longer."
+safety.max_removed_percent:
+  short: "The largest share of one source's devices, in percent, that a sync may take out of service. The service refuses more, so with fewer than ten devices raise it to remove even one. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md)."
+  full: "The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. There is no exception for one device, so with fewer than ten devices a source can remove none until you raise the limit; a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own."
+safety.max_connection_changes:
+  short: "How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [allows or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change."
+  full: "How many devices may get another shared key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../operate/devices/held-changes.md#held-changes). Default `3`; `0` holds every change."
+sync.[].name:
+  short: "A name for the source: lowercase letters, digits and `_`."
+  full: "Required. The source's name: lowercase letters, digits and `_`, starting with a letter, unique. At least one source is required."
+sync.[].type:
+  short: "`file`, `netbox` or `nautobot`."
+  full: "Required. `file`, `netbox` or `nautobot`."
+sync.[].path:
+  short: "`file`, required: the inventory file, as an absolute path."
+  full: "`file` only, required: the absolute path of the inventory file the source reads."
+sync.[].interval:
+  short: "How often this source is read, `1m` to `24h`. Without it, the top-level `interval`."
+  full: "How often this source is synced. Default: the top-level `interval`; `1m` to `24h`."
+sync.[].safety.max_removed_percent:
+  short: "This source's own removal limit, `0` to `100`."
+  full: "This source's own removal limit, `0` to `100`. Default: the top-level limit."
+sync.[].url:
+  short: "Required for NetBox and Nautobot: its address. A proxy comes from `HTTPS_PROXY` in the service's environment."
+  full: "`netbox` and `nautobot` only, required: the product's base URL. The service honors `HTTPS_PROXY` and `NO_PROXY` for the source, set on the service's unit or container, and says at start how it will fetch: `source <name> is fetched directly (no HTTPS_PROXY)` or `source <name> is fetched through the proxy <scheme>://<host> (with credentials) (HTTPS_PROXY)`. An `HTTPS_PROXY` that does not parse as a proxy URL fails every sync of the source (percent-encode `#`, `/`, `?` and `%` in its password). A proxy that answers 407 fails it with `the egress proxy refused HTTPS_PROXY's credentials; the token was not sent`, and the token is never sent to a proxy that refused."
+sync.[].ca_file:
+  short: "Required for NetBox and Nautobot: the CA of its certificate, as an absolute path."
+  full: "`netbox` and `nautobot` only, required: an absolute path to the CA bundle that issues the source's certificate (the host's own bundle file for a public one)."
+sync.[].token_secret_ref:
+  short: "Required for NetBox and Nautobot: where the API token is, as `env:NAME` or `file:/absolute/path`."
+  full: "`netbox` and `nautobot` only, required: where the API token is read from, `env:NAME` or `file:/absolute/path`. One to 512 printable characters with no space."
+sync.[].webhook_secret_ref:
+  short: "Where the secret that signs webhooks is. 32 to 255 characters. Needs `webhook_listen`."
+  full: "`netbox` and `nautobot` only: where the secret that signs this source's webhook deliveries is read from. 32 to 255 printable characters with no space. Needs `webhook_listen`."
+sync.[].profile:
+  short: "Leave it out. Set `netbox_4` or `nautobot_2` only when the log says that your NetBox or Nautobot is newer than port49 has been tested with: until then every sync fails."
+  full: "`netbox` and `nautobot` only: the product profile to read with, `netbox_4` or `nautobot_2`. Leave it unset for NetBox 4.x and for Nautobot 2.x and 3.x: the service picks the profile itself, and notes a minor release that port49's lab has not tested. With a newer major release every sync fails until you set this, and the log says `<product> <version> is newer than the releases port49 has been tested with`, with the line to set. Any other name is refused at start. While syncs fail, the last good inventory stays in use but new devices are not added, so check that the next sync succeeds after a NetBox or Nautobot major upgrade. The tests behind this are in the [lab register](../../agents/lab-register.md#l30)."
+sync.[].api:
+  short: "`auto`, `graphql` or `rest`. `rest` can't read interface addresses."
+  full: "`netbox` and `nautobot` only: `auto` (default), `graphql` or `rest`. `rest` cannot give interface addresses."
+sync.[].page_size:
+  short: "Devices per request, `1` to `1000`."
+  full: "`netbox` and `nautobot` only: devices per request, `1` to `1000`. Default `500`. If up to 256 devices are missing from a read, the service asks for each by name before it counts it as removed. If more are missing, it reads the whole list again, and the sync fails unless both reads list the same devices."
+sync.[].filter.status:
+  short: "Only devices with one of these statuses."
+  full: "Statuses kept, a name or a list; an empty list is refused. Default `[active]`."
+sync.[].filter.tags:
+  short: "Only devices that have every one of these tags."
+  full: "Only devices that have every one of these tags are kept. It does not apply to virtual machines. Write a tag's slug, or its name on Nautobot."
+sync.[].filter.has_primary_ip:
+  short: "`true` reads only devices with a primary IP."
+  full: "Set `true` to keep only devices that have a primary IP."
+sync.[].virtual_machines.filter.tags:
+  short: "Read virtual machines too, those with every one of these tags. `[]` reads all of them. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines)."
+  full: "`netbox` and `nautobot` only: reads the source's virtual machines too, those that have every one of these tags. Required under `virtual_machines`; `[]` reads every virtual machine. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines)."
+sync.[].virtual_machines.filter.status:
+  short: "Only virtual machines with one of these statuses."
+  full: "Statuses of virtual machines kept, a name or a list; an empty list is refused. Default `[active]`."
+sync.[].virtual_machines.filter.has_primary_ip:
+  short: "`true` reads only virtual machines with a primary IP."
+  full: "Set `true` to keep only virtual machines that have a primary IP."
+sync.[].map:
+  short: "Which field of NetBox or Nautobot fills each device attribute, for example `site: site.slug`. It must include `platform`. [What the sync reads](../../install/devices/what-the-sync-reads.md)."
+  full: "Where to read each device attribute in the product's record, for example `site: site.slug`, or `site: location_type.Site` for the nearest location of that type on Nautobot. On NetBox, `region: site.region.top` is the outermost region above the site and `region: site.region.path` the whole path, such as `emea/netherlands/amsterdam`; `site.group.top` and `site.group.path` do the same for site groups. Must include `platform`. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name` or `transport` (see `transport_field`). An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means."
+sync.[].addresses.primary:
+  short: "Whether the primary IP is an address of the device."
+  full: "Whether the device's primary IP is an address. Default `true`."
+sync.[].addresses.interfaces:
+  short: "Interfaces whose addresses also count, by name."
+  full: "Interface names whose addresses are also device addresses. Not with `all_interfaces`."
+sync.[].addresses.all_interfaces:
+  short: "`true` takes the addresses of every interface, except loopback, link-local and multicast ones."
+  full: "Set `true` to take the addresses of every interface. Loopback (`127.0.0.0/8`, `::1`), link-local and multicast addresses are left out, here and under `interfaces`. Not with `interfaces`. At least one of `primary`, `interfaces` or `all_interfaces` must give an address."
+sync.[].platform_aliases:
+  short: "The policy's name for a platform slug, as `slug: platform_name`. port49 already knows the usual ones."
+  full: "Maps the product's platform slug to the platform name the policy uses, `slug: platform_name`. Slugs are compared in lowercase; two entries alike in lowercase are refused. A slug that neither the built-in alias table nor this map knows is kept as the platform name. If your policy file has no such platform either, the device gets port49's generic platform settings. `port49_inventory_generic_platform_devices` counts these devices: if it is not 0, add the missing slugs here or the platform to your policy file."
+sync.[].transport:
+  short: "How this source's devices speak TACACS+: `tcp` with a shared key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it."
+  full: "`netbox` and `nautobot` only: how every device of this source speaks TACACS+. `tcp` (default) uses a shared key, and `tls` uses mutual TLS with no shared key. A change affects all its devices, except those with a value in `transport_field`. If that is more than `safety.max_connection_changes` allows in an hour, the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. With `transport_field` set, a device with an empty field isn't moved off TLS: it is refused until its field says `tls` or `tcp`. Removing the line doesn't move a device off TLS either: without `transport_field`, only a written `transport: tcp` does."
+sync.[].transport_field:
+  short: "A custom field with one device's own transport, as `custom_fields.<key>`: `tcp`, `tls` or empty. [Move devices to TLS](../../operate/devices/move-to-tls.md#synced-transport)."
+  full: "`netbox` and `nautobot` only: a custom field that gives one device its own transport, as `custom_fields.<key>`. Use a text field. `tcp` or `tls` in it wins over `transport`, and an empty field means `transport`. port49d refuses a device whose field says anything else, and a device that was on TLS whose field was emptied while `transport` is `tcp`, until the field says `tls` or `tcp`. [How to move a fleet to TLS](../../operate/devices/move-to-tls.md#synced-transport)."
+
+# What a page shows under the heading of a group: what it is for, where to read on, and an example.
+_group.: |
+  What the service needs to run ([how to set it up](../../install/devices/netbox-nautobot.md)).
+
+  ```yaml title="port49-inventory.yaml"
+  listen: ":8445"
+  tls_cert_file: /etc/port49-inventory/server.pem
+  tls_key_file: /etc/port49-inventory/server-key.pem
+  client_ca_file: /etc/port49/etcd/ca.pem
+  signing_key_file: /etc/port49-inventory/signing/signing.key
+  policy_file: /etc/port49/policy.yaml
+  state_dir: /var/lib/port49-inventory
+  interval: 10m
+  ```
+_group.safety: |
+  Limits on what one sync may change.
+
+  ```yaml title="port49-inventory.yaml"
+  safety:
+    max_removed_percent: 10
+    max_connection_changes: 3
+  ```
+_group.sync: |
+  Your sources. [What the sync reads](../../install/devices/what-the-sync-reads.md) explains the fields.
+
+  ```yaml title="port49-inventory.yaml"
+  sync:
+    - name: netbox
+      type: netbox
+      url: https://netbox.example.com
+      ca_file: /etc/port49-inventory/source-ca.pem
+      token_secret_ref: file:/etc/port49-inventory/source-token
+      filter: {status: active, tags: [port49]}
+      map: {platform: platform.slug, site: site.slug, role: role.slug}
+  ```

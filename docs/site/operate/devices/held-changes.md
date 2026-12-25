@@ -1,54 +1,39 @@
 ---
-title: Allow a held change
-description: What port49 does when one edit gives many devices another key, transport or address, and how to let a planned change through.
+title: A sync is held or refused
+description: What to do when port49 holds or refuses a change that gives many devices another key, address or transport.
 ---
 
-# Allow a held change {#held-changes}
+# A sync is held or refused {#held-changes}
 
-A device that gets another shared key, moves between TCP and TLS, or gets another address can't log in until you change the
-device too. One edit in NetBox or Nautobot can do that to many devices at once.
+A device that gets another shared key or another address in port49, or moves between TCP and TLS, can't log anyone in until you change the
+device too. One edit can do that to many devices, so port49 stops when it is more than three in an hour. Nobody loses a login while it waits.
 
-Two examples are a new `site` that a key group matches, and wrong primary IPs. So port49 holds big changes of this kind until
-you allow them. This page shows how to see a held change, undo it or let it through.
+| The log or the sync says | Go to |
+|---|---|
+| devices `keep their old` address, key or transport | [below](#what-held-means) |
+| `more than inventory.max_connection_changes`, about an inventory | [port49d refuses the list](#changed-keys) |
+| the same, about a policy | [port49d refuses a policy](#policy-key-changes) |
+| `removes N of M devices` | [Remove many devices](remove-many.md) |
+| anything else with `refused` or `failed` | [A sync fails](../../fix/sync-fails.md) |
 
-## What is held
+## What held means
 
-port49-inventory lets 3 devices through in an hour
-([`safety.max_connection_changes`](../../reference/config/port49-inventory.md#safety-max_connection_changes)). If more would
-change, it holds all of them, the first 3 too.
+All devices of the edit keep their old values and go on working, for as long as it takes. Everything else in the sync goes through.
 
-- **A held device goes on working.** It keeps its old key, transport, platform and attributes, and the same people may log
-  in to it. If only its address changed, it keeps the old address, and the rest of the edit applies at once.
-- Everything else is published at once, also the removal of a stolen device.
-- The devices stay held until someone allows or undoes the change, however long that takes. Later changes are held with them.
+!!! warning "A held device keeps its old access too"
+    If the edit was meant to take someone's access away, it hasn't yet. Change the policy, or use
+    [`port49 revoke`](../people/revoke.md) for a person.
 
-[`port49-inventory sync --dry-run`](../../reference/commands.md#port49-inventory-sync) lists the devices. The service's log counts them, and the ticket alert
-[port49_inventory_changes_held](../../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
+!!! danger "Another device may already use a held device's old address"
+    port49 then takes the new device for the old one, and the wrong people may get in. The alert
+    [`port49_inventory_held_address_claimed`](../../reference/alerts.md#port49_inventory_held_address_claimed) names both. Allow or undo that
+    change first.
 
-!!! warning "A held device also keeps its old access"
-    If the edit also changes the key or transport and should take people's access away, they keep it while the device is
-    held. If the new `site` has a deny, it doesn't apply yet either. To cut access at once, change the policy, or run
-    [`port49 revoke`](../../reference/commands.md#port49-revoke) for a person.
+**Nobody planned it?** Undo the edit in NetBox or Nautobot. The next sync ends the hold.
 
-!!! danger "A held address that another device has now"
-    Three or fewer such changes in an hour go straight through, so you can swap two devices as usual. While a change is
-    held, the address stays with the old device.
+## Let a planned change through {#allow-a-held-change}
 
-    If `edge-09` has the old address of the held `leaf-01` now, port49 still treats it as `leaf-01`. With the same shared
-    key, whoever may log in to `leaf-01` gets into `edge-09`. The page
-    [port49_inventory_held_address_claimed](../../reference/alerts.md#port49_inventory_held_address_claimed) fires at once.
-    Allow or undo such a change first.
-
-## If nobody planned it
-
-Undo the edit in NetBox or Nautobot. The next sync ends the hold.
-
-## If it is planned {#allow-a-held-change}
-
-You need to run commands on the inventory service. Whoever can do that can allow held changes.
-
-1. Look at the held devices. This publishes nothing. Command reference:
-   [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync).
+1. List what is held. Nothing changes yet:
 
     === "systemd"
 
@@ -56,15 +41,11 @@ You need to run commands on the inventory service. Whoever can do that can allow
         sudo port49-inventory sync --dry-run
         ```
 
-        Whoever is root on this host can allow held changes.
-
     === "Containers"
 
         ```sh title="On the inventory sync server, in the Compose folder"
         docker compose exec port49-inventory port49-inventory sync --dry-run
         ```
-
-        Whoever may use Docker on this host can allow held changes.
 
     === "Helm"
 
@@ -72,89 +53,76 @@ You need to run commands on the inventory service. Whoever can do that can allow
         kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
         ```
 
-        With another release name, replace `port49-` at the start of each name.
+    You see one line for each device, and an ID:
 
-        Whoever may run `kubectl exec` in this pod can allow held changes. The log shows the same user, 65532, for all of
-        them, and the audit log of Kubernetes has the person.
-
-    You should see one line for each held device, and an ID.
-
-2. Compare the lines with what you planned. Moves from TLS to the shared key come first, because they are less secure.
-3. Run the same command with `--allow-changes ID`, using the ID it printed. Only the changes on that list go through. An
-   edit that someone made since stays held, with a new ID.
-
-    !!! warning "Their logins through port49 fail from the moment you run this"
-        Each device on the list stops logging people in through port49 until you change it in step 4. Keep the batch
-        small and have the local login ready.
-
-    === "systemd"
-
-        ```sh title="On the inventory sync server"
-        sudo port49-inventory sync --allow-changes ID
-        ```
-
-    === "Containers"
-
-        ```sh title="On the inventory sync server, in the Compose folder"
-        docker compose exec port49-inventory port49-inventory sync --allow-changes ID
-        ```
-
-    === "Helm"
-
-        ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --allow-changes ID
-        ```
-
-4. Change the devices now. For TLS, leave the old server on the device until the new one works.
-
-You need no certificate on the service's host. From another computer, use
-[`port49 inventory sync`](../../reference/commands.md#port49-inventory-sync) with the same flags
-([who may sync](inventory-service.md#who-may-sync)). A script that changes a device before step 3 locks port49 out of it
-until then. With `--json`, the ID is in `allow_id`.
-
-### Example: move 40 switches to TLS
-
-The switches trust port49's CA and have certificates ([Migrating a device](move-to-tls.md)).
-
-1. Add the TLS server to each switch, and keep the old server.
-2. Set the [transport field](move-synced-to-tls.md) of the 40 switches to `tls` in NetBox or Nautobot. After the next sync they
-   are held, and nothing has changed for anyone.
-3. See whether the list has your 40 switches and no other, let it through, and log in to one of them:
-
-    Command reference: [`port49-inventory sync`](../../reference/commands.md#port49-inventory-sync), [`port49 ssh`](../../reference/commands.md#port49-ssh).
-
-    ```sh title="On the inventory sync server"
-    sudo port49-inventory sync --dry-run
-    sudo port49-inventory sync --allow-changes ID
+    ```text title="You should see"
+    ... `port49-inventory sync --allow-changes 6760526c7322eac5`, then change the devices. ...
+      held: leaf-002: address 10.5.0.3 → 10.5.9.2
+      held: leaf-003: address 10.5.0.4 → 10.5.9.3
     ```
 
-    ```sh title="On your workstation"
-    port49 ssh leaf-01
+2. Check that the list has your devices and no others.
+
+    !!! warning "After step 3, logins on these devices fail until you do step 4"
+        Take a few at a time, and have the local account ready. For a move to TLS, add the TLS server to the device before step 3.
+
+3. Run the same command with `--allow-changes` and the ID in place of `--dry-run`. For part of the list, add `--device leaf-002`, once for
+   each device. What is left gets a new ID.
+4. Change the devices, and log in to one.
+
+If a device stays held although you named it, its new address still belongs to another held device. The answer names the devices to allow
+together. Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
+
+!!! warning "port49 doesn't hold every change that stops logins"
+    If a device keeps one address but loses the one it connects from, the change goes straight through, and its logins fail.
+
+**To renumber many devices without failed logins,** let port49 know both addresses first, for example with
+[`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). A device that keeps one of its addresses isn't held.
+
+**Leave the old [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) in the policy** until the change is through. Without
+them port49 can't keep the old key, and logins fail.
+
+## port49d refuses the list {#changed-keys}
+
+port49d checks an inventory file by itself, and the service's list when it has reason to doubt it. It goes on with the old list. That
+stops removals too: a stolen device you took out stays in until this is solved.
+
+**With an inventory file:** undo the edit, or let it through:
+
+1. Run this, and check the list:
+
+    ```sh title="In your policy repository"
+    port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml
     ```
 
-4. Remove the old server from each switch whose login works.
+2. Put the ID it prints in [`inventory.allow_changes`](../../reference/config/port49d.md#inventory-allow_changes) in `port49d.yaml`, and
+   [make port49d read it](../policy/put-in-place.md). Logins on these devices now fail until you change them.
 
-**One urgent device behind many held ones:** add `--device NAME` in step 3. Only that device's change goes through. Or undo the
-big edit, or allow all of it.
+Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
 
-**If a device stays held although you named it,** its new address still belongs to another held device. The command names
-every device to allow with it, and exits 1.
+**With NetBox or Nautobot,** the log says why:
 
-### Example: renumber 200 devices
+- **The sequence went back:** the service was restored from an old copy, and may have old keys and addresses. Run the dry run above, and allow
+  what it holds if the values are right.
+- **A source can't be read:** get it working.
+- **The first list after a file:** compare the values, then use `inventory.allow_changes`, in `port49-broker.yaml` as well.
+- **Another policy than the service:** give both the same one.
 
-If you can, give port49 both addresses first, for example with [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). A device that keeps one of its
-addresses isn't held, so nobody loses a login. Otherwise the 200 are held. Let a few through with `--device`, change them,
-and go on with the next. A range that moves within itself goes through as a whole, or from its free end.
+### After the service lost its saved state {#missing-after-lost-state}
 
-## Keep the key groups for the old values
+!!! warning "After a restore, start the service only when it can read every source"
+    Otherwise devices you removed since the backup, also a stolen one, can come back.
 
-Don't delete them from the policy until the change is allowed or undone. If one is gone, port49-inventory can't hold that
-device any longer. It publishes the new record, and the log names the device.
+port49d may refuse the service's first list because devices are missing. **Don't raise the limit here:** the missing devices would lose their
+logins. Get the service to read everything ([A sync fails](../../fix/sync-fails.md#token-cant-see)), and the next list has them again.
 
-If another group matches the old values, for example by address range, the devices get that group's key, and their logins
-fail. port49d [refuses that policy](../policy/key-changes.md#changed-keys) if there are more than 3.
+## port49d refuses a policy {#policy-key-changes}
 
-## More
+An edit of `key_groups` gives more than three devices another key. If nobody planned that, undo it. If it is planned, add
+[the `acknowledge:` entry](../policy/test-and-review.md#many-devices-get-another-shared-key) that the log prints.
 
-What counts as a change, what to do after a restore, and what port49d does when it refuses an inventory:
-[Keys that change with the inventory](changed-keys.md).
+Until then, access that the new policy takes away ends, but a device you meant to shut out with it stays in. Remove it from the inventory instead.
+
+If a wrong change got through, put the old policy or inventory file back within 24 hours. port49d takes it without an ID.
+
+More: [what counts as a change, and what happens after a restore](../../agents/inventory.md#held-changes).

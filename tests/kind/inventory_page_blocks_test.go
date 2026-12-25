@@ -16,9 +16,8 @@ import (
 func TestEveryInventoryPageCommandNamesOneBlock(t *testing.T) {
 	root := filepath.Join("..", "..")
 	text := readFile(t, filepath.Join(root, "docs/site/install/devices/netbox-nautobot.md")) +
-		readFile(t, filepath.Join(root, "docs/site/fix/inventory-key-new-signing.md")) +
-		readFile(t, filepath.Join(root, "docs/site/fix/inventory-key-new-name.md")) +
-		readFile(t, filepath.Join(root, "docs/site/fix/inventory-key-put-back.md"))
+		readFile(t, filepath.Join(root, "docs/site/operate/devices/start-a-sync.md")) + readFile(t, filepath.Join(root, "docs/site/install/devices/move-from-a-file.md")) +
+		readFile(t, filepath.Join(root, "docs/site/fix/inventory-key.md"))
 	blocks := pageBlocks(text)
 	if len(blocks) == 0 {
 		t.Fatal("the pages have no shell block")

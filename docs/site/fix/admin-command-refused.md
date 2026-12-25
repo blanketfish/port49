@@ -5,59 +5,57 @@ description: Why port49 revoke, port49 directory or another admin command is ref
 
 # An admin command is refused
 
-Use this page when an admin command is refused. You will find whether the policy, the hardware key or the broker is the cause.
+[`port49 revoke`](../reference/commands/port49.md#port49-revoke) and `port49 directory` need two things: a right in the policy, and a
+press of your security key. The message says which one is missing.
 
-Find your install method, then the line the command printed. The table has the cause and the fix. Commands in the Fix column run on the broker server, or where you run kubectl and helm for Helm. Run the `port49` commands on your workstation.
+If you must lock someone out now and can't fix it at once, ask another admin to run the command. If no broker answers, use the
+[offline revoke](../operate/people/revoke.md#break-glass).
+
+| The message says | What is wrong | What to do |
+|---|---|---|
+| `refused:` ... `add the right under your subject's api:` | The policy gives you no admin right. Until someone has one, port49 refuses every admin command. | [Add the right](../install/admin-access.md). |
+| `no agent is running for you` | You aren't logged in. | Run [`port49 login`](../reference/commands/port49.md#port49-login), then try again. |
+| `admin operations need a press of your security key` | You logged in with a key that isn't on a security key. | Log in with [the key on your security key](../use/hardware-keys.md). |
+| `no touch within 15s` | You didn't touch the key in time. | Run it again, and touch the key when it blinks. |
+| `the broker refused the touch: the touch slot's attestation does not verify` | The broker doesn't know the maker of your key. | [Add the maker's certificate](#attestation-roots). |
+| `no attestation roots are loaded` | The broker's file with makers' certificates is missing or can't be read. | [Put the file back](#attestation-roots). |
+| `store_unavailable`, or `the store did not answer` | etcd is down, so nothing was saved. | [Bring etcd back](etcd.md), then run it again. |
+| `the broker could not confirm it` | etcd stopped answering. The command may have worked. | [Bring etcd back](etcd.md), and look at `port49 revoke --list` before you run it again. |
+| `the broker did not answer` | The broker is down. It may have run the command first. | [Start the broker](nobody-can-log-in.md#start-port49d), then check with `port49 revoke --list`. |
+
+If `port49 login` fails because your identity provider is down and your certificate has expired, another admin must run the command.
+
+Don't try a refused touch again and again: it sets off the alert
+[port49_admin_touch_refused](../reference/alerts.md#port49_admin_touch_refused).
+
+## The makers' certificates {#attestation-roots}
+
+The broker checks that your key is a genuine one, with the file in
+[`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file).
+port49 ships Yubico's. For another maker, or a newer Yubico certificate, copy the shipped file and add the missing certificate to
+the copy.
 
 === "systemd"
 
-    | You see | Cause | Fix |
-    |---|---|---|
-    | `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-    | `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | copy `/usr/share/port49/yubico-piv-attestation-roots.pem` (a package upgrade replaces it) to `/etc/port49/broker/attestation-roots.pem`, add the missing root or intermediate to the copy, set `attestation_roots_file` to the copy, then `sudo systemctl restart port49-broker` (a reload reads only the path the broker started with; once the copy is the configured path, `reload` picks up later edits to it) |
-    | `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable (a tarball install that skipped `share/port49/`, or a path you changed) | put the file where `attestation_roots_file` says, then `sudo systemctl reload port49-broker`; if you changed that setting, `sudo systemctl restart port49-broker` instead |
-    | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
-    | [`port49 login --oidc`](../reference/commands.md#port49-login) cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-    | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the brokers are not |
+    The shipped file is `/usr/share/port49/yubico-piv-attestation-roots.pem`. If it is missing,
+    [put it back](../agents/sign-in.md#attestation-roots). Save a copy of your own as `/etc/port49/broker/attestation-roots.pem`, name it in
+    `/etc/port49/port49-broker.yaml`, and restart the broker:
 
-    A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
-    words every refusal prints are in the [start page](index.md).
+    ```sh title="On the broker server"
+    sudo systemctl restart port49-broker
+    ```
 
 === "Containers"
 
-    | You see | Cause | Fix |
-    |---|---|---|
-    | `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-    | `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | the key may be a maker the image's Yubico file does not cover. Copy that file to `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem`, add the missing certificate, set `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`, then `docker compose up -d` and `docker compose restart port49-broker` |
-    | `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file the config names is missing or unreadable | the shipped config names the image's file, so check you did not change the path; if you use your own, put it at `PORT49_COMPOSE_LOCAL/broker/attestation-roots.pem` and run `docker compose up -d` and `docker compose restart port49-broker` |
-    | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
-    | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-    | `503 store_unavailable` | The store is down | `revoke --offline` once the store is back but the broker is not: [Break-glass](../operate/people/revoke.md#break-glass) |
+    The shipped file is in the image. Save a copy of your own as `local/broker/attestation-roots.pem`, and set
+    `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`:
 
-    A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual. The
-    words every refusal prints are in the [start page](index.md).
+    ```sh title="On the broker server, in the Compose folder"
+    docker compose up -d
+    docker compose restart port49-broker
+    ```
 
 === "Helm"
 
-    | You see | Cause | Fix |
-    |---|---|---|
-    | `port49 <cmd>: admin operations need a press of your security key, and <reason>; nothing was sent`; exit 1 | The session key is not on a security key (TPM, Secure Enclave, file) | log in with a session key on the security key |
-    | `port49 <cmd>: the broker refused the touch: the touch slot's attestation does not verify: ...` | The attestation does not chain | the key may be a maker the image's Yubico file does not cover. Put a file with Yubico's certificates plus the missing one in a ConfigMap as `attestation-roots.pem`, name it with `broker.attestationRootsConfigMap` and run `helm upgrade` |
-    | `port49 <cmd>: no attestation roots are loaded: ...; no admin call can run on this broker until its operator fixes attestation_roots_file ...` | The roots file is missing or unreadable | the "Admin call 503" row above |
-    | `hwkey: no touch within 15s; touch the key when it blinks and try again` | No touch in time | run it again |
-    | `port49 login --oidc` cannot sign in | Your certificate expired and the identity provider is down | another on-call admin revokes; break-glass only if none can |
-    | `503 store_unavailable` | The store is down | `scripts/revoke-offline.sh` once the store is back but the brokers are not: [Break-glass](../operate/people/revoke.md#break-glass) |
-
-    A provider outage alone changes nothing: your port49 certificate is still valid, so revoke as usual.
-
-!!! note "Two more causes"
-    - Until a subject has an admin right in the policy's `api:` list, every admin call is refused. Add the
-      right first: [Set up admin access](../install/admin-access.md).
-    - A broker with no attestation roots, or whose roots file it cannot use, refuses every admin call. See
-      [The attestation roots](../install/admin-access.md).
-
-If every broker is down, no broker can take the call. Use the break-glass revoke in
-[Revoke access and give it back](../operate/people/revoke.md#break-glass).
-
-**Don't:** retry a refused touch in a loop.
-[port49_admin_touch_refused](../reference/alerts.md#port49_admin_touch_refused) pages on a run of them.
+    The shipped file is in the image. Put a copy of your own in a ConfigMap under the name `attestation-roots.pem`, name the ConfigMap in
+    [`broker.attestationRootsConfigMap`](../reference/helm-chart.md), and run `helm upgrade`.

@@ -14,26 +14,16 @@ var (
 	navNumber = regexp.MustCompile(`(?m)^\s*- "?\d+[.)] .*$`)
 )
 
-// titleFitsMenu reports whether a page's title says what its menu entry says:
-// the same words, or the menu's words inside a longer title ("Helm" for
-// "Install with Helm").
-func titleFitsMenu(menu, title string) bool {
-	clean := func(s string) string {
-		return strings.ToLower(strings.ReplaceAll(s, "`", ""))
-	}
-	return strings.Contains(clean(title), clean(menu))
-}
-
 // A reader who clicks "Remove many devices" must land on a page called that, not "Large removals".
-func TestAPagesTitleSaysWhatItsMenuEntrySays(t *testing.T) {
+func TestAPageIsCalledWhatItsMenuEntrySays(t *testing.T) {
 	root := filepath.Join("..", "..")
 	nav, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	pages := navPage.FindAllStringSubmatch(string(nav), -1)
-	if len(pages) < 100 {
-		t.Fatalf("mkdocs.yml: found %d pages in the menu, want over 100", len(pages))
+	if len(pages) < 85 {
+		t.Fatalf("mkdocs.yml: found %d pages in the menu, want 85 or more", len(pages))
 	}
 	for _, p := range pages {
 		menu, page := p[1]+p[2], p[3]
@@ -50,8 +40,8 @@ func TestAPagesTitleSaysWhatItsMenuEntrySays(t *testing.T) {
 			t.Errorf("%s has no title line (# ...)", page)
 			continue
 		}
-		if !titleFitsMenu(menu, m[1]) {
-			t.Errorf("%s: the menu says %q, the page is called %q: use the menu's words in the title", page, menu, m[1])
+		if menu != strings.ReplaceAll(m[1], "`", "") {
+			t.Errorf("%s: the menu says %q, the page is called %q: give it the menu's name", page, menu, m[1])
 		}
 	}
 }

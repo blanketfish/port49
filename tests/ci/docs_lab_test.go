@@ -317,7 +317,7 @@ func TestEveryDevicePageDeclaresItsPlatforms(t *testing.T) {
 			continue // other-platforms has no details page
 		}
 		// The details page carries the platforms, the claims that cite notes, and the evidence table.
-		page := "reference/platforms/" + p.Slug + ".md"
+		page := "agents/platforms/" + p.Slug + ".md"
 		fm := frontMatter(t, page)
 		if fm == nil {
 			continue
@@ -732,7 +732,7 @@ func builtBlocks(doc []byte) ([]builtBlock, error) {
 			}
 			if n.Data == "a" {
 				// A link to the register page is not a citation; its href would split "L18, open".
-				if href := attr(n, "href"); href != "" && !strings.Contains(href, "reference/lab-register/#") {
+				if href := attr(n, "href"); href != "" && !strings.Contains(href, "agents/lab-register/#") {
 					cur.WriteString(" [" + href + "] ")
 				}
 			}

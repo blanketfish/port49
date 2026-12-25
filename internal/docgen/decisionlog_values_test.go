@@ -13,7 +13,7 @@ func TestEveryEventTheCodeNamesHasATableRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := DecisionLogPage(readSpec(t), desc)
+	r, err := DecisionLogPage(readSpec(t), desc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestEveryEventTheCodeNamesHasATableRow(t *testing.T) {
 		t.Fatalf("EventNames found only %v: the parse is broken", events)
 	}
 	for _, e := range events {
-		if !strings.Contains(page, "| `"+e+"` |") {
+		if !strings.Contains(r.People, "| `"+e+"` |") || !strings.Contains(r.Agents, "| `"+e+"` |") {
 			t.Errorf("the events tables have no row for the event %q", e)
 		}
 	}
@@ -77,7 +77,7 @@ func TestTheGeneratedPagesRenderTheirLabIDsWithStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	bare := regexp.MustCompile("(^|[^\\[A-Za-z0-9_/])L[0-9]+[a-z]?\\b")
-	for name, page := range map[string]string{"decision log": log, "reason codes": reasons} {
+	for name, page := range map[string]string{"decision log": log.People + log.Agents, "reason codes": reasons.People + reasons.Agents} {
 		if m := bare.FindString(page); m != "" {
 			t.Errorf("%s page has a lab ID without its status: %q", name, m)
 		}
@@ -118,7 +118,7 @@ func TestDescribedValueListsAreTheCodesValues(t *testing.T) {
 			t.Errorf("%s: the parse found only %v", c.key, c.code)
 		}
 		have := map[string]bool{}
-		for _, m := range word.FindAllStringSubmatch(desc[c.key], -1) {
+		for _, m := range word.FindAllStringSubmatch(desc[c.key].Full, -1) {
 			have[m[1]] = true
 		}
 		for _, v := range c.code {

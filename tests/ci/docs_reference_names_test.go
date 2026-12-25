@@ -254,7 +254,7 @@ sys.stdout.write(m.on_page_markdown(sys.stdin.read(), page, {}, None))
 	}
 	want := []string{
 		"[`broker.certificate_status.on_unavailable`](../reference/config/port49d.md#broker-certificate_status-on_unavailable)",
-		"[`port49 revoke --list`](../reference/commands.md#port49-revoke)",
+		"[`port49 revoke --list`](../reference/commands/port49.md#port49-revoke)",
 	}
 	for _, w := range want {
 		if !strings.Contains(lines[0], w) {

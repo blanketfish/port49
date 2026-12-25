@@ -173,7 +173,10 @@ type docsSource struct {
 	Full string // the whole file, which is what the shape check reads
 }
 
-// docsSources lists every page under docs/site (.md and .txt) and every included range.
+// contributorDocs are the repository's own docs for people who change port49. They keep the site's style rules.
+var contributorDocs = []string{"CONTRIBUTING.md", docsStylePage, "docs/deployment-design.md", "docs/qualification.md"}
+
+// docsSources lists every page under docs/site (.md and .txt), every included range and the contributor docs.
 func docsSources(t *testing.T) []docsSource {
 	t.Helper()
 	var out []docsSource
@@ -209,6 +212,10 @@ func docsSources(t *testing.T) []docsSource {
 	})
 	if err != nil {
 		t.Fatalf("walking %s: %v", docsRoot, err)
+	}
+	for _, f := range contributorDocs {
+		text := readFile(t, filepath.Join(repoRoot, filepath.FromSlash(f)))
+		out = append(out, docsSource{File: f, Text: text, Full: text})
 	}
 	return out
 }

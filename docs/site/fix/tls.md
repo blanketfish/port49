@@ -5,28 +5,38 @@ description: What port49d says when a device's TLS connection fails, what it mea
 
 # TLS problems
 
-Use this page when a device that uses TACACS+ over TLS ([RFC 9887](../install/tls.md)) cannot log in. Find what
-port49d says, and what to do about it. Each row is one case.
+Use this page when a device that uses [TACACS+ over TLS](../install/tls.md) can't log in. port49d's log says why it refused the
+connection.
 
-| You see | What it means | What to do |
+## Find the reason
+
+Search [port49d's log](index.md#read-the-log) for refused TLS connections. On systemd:
+
+```sh title="On the port49d server"
+sudo journalctl -u port49d -b -o cat | jq -cR 'fromjson? | .unvalidated | select(.tls_outcome)'
+```
+
+Each line has the device's address, the reason in `tls_outcome`, and a `detail`.
+
+| `tls_outcome` | What is wrong | What to do |
 |---|---|---|
-| A device's certificate expired | `tls_refused` with `certificate_expired`, naming the device; `port49_tls_handshakes_total{outcome="certificate_expired"}`. Before it expired, `port49_tls_device_certificate_lifetime_left_ratio` below 0.33. | Renew it on the device. |
-| A device stopped renewing a short-lived certificate | One line a day naming it, in the last third of its life. | Fix its enrolment. |
-| The device CA rotated | `unknown_ca` per device once [`client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file) lost the old CA. Open connections close at their next packet. | In `port49d.yaml`, keep both CAs in `tls_listener.client_ca_file` until every device has re-enrolled and `outcome="unknown_ca"` is at zero. |
-| The CRL is unreachable | After `nextUpdate`: `tls_listener: certificate status: CRL ...` lines and `status_unavailable` records. `port49_cert_status_unavailable_total{component="tls_listener"}`. | Restore the CRL source. A failed source is retried from 30 seconds, doubling up to `refresh_interval`. |
-| A device speaks TLS 1.2 only | `version_refused`: "offered 303; RFC 9887 requires TLS 1.3". | Upgrade it, or set it back to `transport: tcp`. |
-| A device on the wrong port or transport | `transport_mismatch` naming the device and its record's transport. | Correct the server port or the record's `transport`. |
-| SNI mismatch | `sni_mismatch`, "asked for server name X". A decline, no strike. | Correct the device's server name, or `server_names`. |
-| A device probes the port and hangs up | No record and no strike; `port49_connection_events_total{event="closed_before_hello"}` counts it. IOS XR does this to test the server. | None. A connection that stays open and silent is still `handshake_timeout`. |
-| The certificate names another device | `identity_mismatch`, naming what the certificate carried and what was wanted. | Reissue it, or fix the inventory name or address. |
-| port49d's own certificate expired | "server certificate ... expired"; `port49_tls_server_certificate_lifetime_left_ratio` below 0. Every handshake is recorded `handshake_failed` and struck. | Replace `cert_file`; it is picked up within `reload_interval`. The strikes lapse on their own. |
+| `certificate_expired` | The device's certificate has expired. | Renew it on the device. |
+| `unknown_ca` | The certificate isn't from a CA that port49d trusts, for example after you replaced the device CA. | Put the old and the new CA in [`tls_listener.client_ca_file`](../reference/config/port49d.md#tls_listener-client_ca_file) until every device has a new certificate. |
+| `identity_mismatch` | The certificate names another device than the inventory has at this address. | Issue the right certificate, or correct the inventory. |
+| `sni_mismatch` | The device asks for a server name that isn't in [`server_names`](../reference/config/port49d.md#tls_listener-server_names). | Correct the name on the device or in the setting. |
+| `version_refused` | The device doesn't offer TLS 1.3. | Upgrade it, or [set it up over TCP](../install/device/index.md). |
+| `status_unavailable` | port49d can't tell whether the certificate is revoked, because the CRL or OCSP server doesn't answer. | Bring that server back. port49d tries again by itself. |
+| `handshake_failed` | Often the device refused port49d's own certificate. | Check that it hasn't expired, and that the device trusts its CA. |
 
-## IOS XE and a down store {#ios-xe-and-a-down-store}
+[Every reason](../reference/decision-log.md#tls_outcome) is in the reference.
 
-!!! warning "A store outage can lock out the local account"
-    On IOS XE and XRd over TLS, a store outage that makes port49d tell the device it has a problem also locks out
-    the device's local [break-glass](../start/words-we-use.md) account. The console is no way in on IOS XE as its
-    file ships, and on IOS XR the console is refused too. Wait, or stop port49d: [Get in with break-glass](break-glass.md).
+**Is every TLS device refused at once?** port49d's own certificate has probably expired. Replace the file in
+[`cert_file`](../reference/config/port49d.md#tls_listener-cert_file). port49d reads it within a minute, without a restart.
 
-port49d reports the problem only until it closes its listeners, about 5.5 seconds at the defaults. After that
-the device uses its local login ([etcd is down, full or damaged](etcd.md#when-the-session-store-is-the-one-that-is-down)).
+**No TLS line for the device?** Look for `transport_mismatch`: the device uses the wrong port, or its inventory entry has the
+wrong `transport`. If there is nothing at all, it doesn't reach port49d.
+
+## Break-glass is refused too {#ios-xe-and-a-down-store}
+
+When port49's store fails, IOS XE and IOS XR refuse break-glass until port49d closes its port, about 6 seconds later. Then it
+works over SSH. If it doesn't, [stop port49d](break-glass.md#no-token-way-in).

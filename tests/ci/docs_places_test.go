@@ -57,7 +57,7 @@ func commandLinkFindings(page, text string, commands []string) []string {
 				}
 			}
 			if isCommandBlock(b) && runs.MatchString(body) {
-				out = append(out, fmt.Sprintf("%s:%d: `%s` runs here, and the page doesn't link its entry in the command reference (reference/commands.md#%s)",
+				out = append(out, fmt.Sprintf("%s:%d: `%s` runs here, and the page doesn't link its entry in the command reference (#%s on its program's page under reference/commands/)",
 					page, b.Line, c, strings.ReplaceAll(c, " ", "-")))
 				break
 			}
@@ -75,8 +75,7 @@ func guidePages(t *testing.T) map[string]string {
 		t.Skipf("no git: %v", err)
 	}
 	for _, f := range strings.Split(string(out), "\x00") {
-		guide := strings.HasPrefix(f, "docs/site/") && !strings.HasPrefix(f, "docs/site/contributing/") ||
-			strings.HasPrefix(f, "deploy/")
+		guide := strings.HasPrefix(f, "docs/site/") || strings.HasPrefix(f, "deploy/")
 		if guide && strings.HasSuffix(f, ".md") {
 			pages[f] = readFile(t, repoRoot+"/"+f)
 		}
@@ -101,9 +100,26 @@ func TestEveryBlockSaysWhereItRunsOrWhatItIs(t *testing.T) {
 }
 
 func TestEveryCommandInABlockLinksItsReferenceEntry(t *testing.T) {
-	for page, text := range guidePages(t) {
+	pages := guidePages(t)
+	for page, text := range pages {
 		if strings.HasPrefix(page, "docs/site/reference/") {
 			continue // the entries themselves, and the pages generated beside them
+		}
+		if strings.HasPrefix(page, "docs/site/_snippets/") {
+			// Nobody reads a snippet by itself: each page that includes it needs the link.
+			users := 0
+			for user, with := range pages {
+				if !strings.Contains(with, `--8<-- "`+page+`"`) {
+					continue
+				}
+				users++
+				for _, f := range commandLinkFindings(user, with+"\n"+text, docgen.CommandsWithAPlace()) {
+					t.Errorf("%s (through %s)", f, page)
+				}
+			}
+			if users > 0 {
+				continue
+			}
 		}
 		for _, f := range commandLinkFindings(page, text, docgen.CommandsWithAPlace()) {
 			t.Error(f)
@@ -120,7 +136,7 @@ func TestThePlaceAndLinkChecksFindEachMistake(t *testing.T) {
 	if got := commandLinkFindings("p.md", bad, commands); len(got) != 1 {
 		t.Errorf("commandLinkFindings: %q, want one", got)
 	}
-	good := "[x](reference/commands.md#port49-policy-test)\n```sh title=\"On your workstation, as root\"\nport49 policy test\n```\n"
+	good := "[x](reference/commands/port49.md#port49-policy-test)\n```sh title=\"On your workstation, as root\"\nport49 policy test\n```\n"
 	if got := append(placeFindings("p.md", good, places), commandLinkFindings("p.md", good, commands)...); len(got) != 0 {
 		t.Errorf("a good page: %q", got)
 	}

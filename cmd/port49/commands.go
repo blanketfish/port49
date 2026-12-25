@@ -1,7 +1,7 @@
 package main
 
 // The four tables below are the words of each `port49` command's --help (help.go prints them) and of
-// its entry in docs/site/reference/commands.md (internal/docgen reads them). The usage and the word for
+// its entry in docs/site/reference/commands/port49.md (internal/docgen reads them). The usage and the word for
 // what each flag takes come from the usage text in main.go, and a flag's meaning from where it is
 // registered. The key is the command as usage spells it, without the leading `port49 `. A command added
 // to usage with no purpose here fails `make docs`.
@@ -151,7 +151,7 @@ var commandExamples = map[string]string{
 }
 
 // commandExits is the exit codes the code defines for a command, where a script needs them. The
-// longer tables are in docs/site/reference/client-commands.md, which the command reference links to.
+// longer tables are in docs/site/_snippets/client-output.md, the end of the client's page.
 var commandExits = map[string]string{
 	"login":                "0 signed in, or the running agent's session was refreshed; 1 not signed in; 2 the flags or the config file are wrong.",
 	"token":                "0 the token was printed; 1 there is no token; 2 the flags are wrong.",

@@ -1,14 +1,15 @@
 package ci
 
-// Task 23: the Contributing pages. Each string is a fact a contributor needs from the page.
+// Task 23: the contributor docs. They are files of the repository, not pages of the site, so their paths climb out
+// of docs/site. Each string is a fact a contributor needs.
 func init() {
-	mustSay["contributing/index.md"] = append(mustSay["contributing/index.md"],
+	mustSay["../../CONTRIBUTING.md"] = append(mustSay["../../CONTRIBUTING.md"],
 		"make hooks", "make test && make vet", "closed — measured", "A results note wins over a doc",
 	)
-	mustSay["contributing/qualification.md"] = append(mustSay["contributing/qualification.md"],
-		"make qual-vet", "engine_gaps", "-only=", "never hosted", "--8<-- \"tests/lab/README.md:regressions\"",
+	mustSay["../qualification.md"] = append(mustSay["../qualification.md"],
+		"make qual-vet", "engine_gaps", "-only=", "never hosted", "tests/lab/README.md",
 	)
-	mustSay["contributing/releasing.md"] = append(mustSay["contributing/releasing.md"],
-		"--8<-- \"RELEASING.md:release\"", "Only a maintainer cuts a release",
+	mustSay["../../RELEASING.md"] = append(mustSay["../../RELEASING.md"],
+		"Only a maintainer cuts a release",
 	)
 }

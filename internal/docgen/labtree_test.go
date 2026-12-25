@@ -35,10 +35,10 @@ const treeReadme = "# Title\n\nSee L4 before the include.\n\n<!-- --8<-- [start:
 
 func treeFixture(t *testing.T) string {
 	return writeTree(t, map[string]string{
-		"docs/site/reference/a.md": "---\ntitle: A\n---\n\nSee L4.\n\n--8<-- \"deploy/x/README.md:part\"\n\n--8<-- \"deploy/x/README.md:7:\"\n",
-		"docs/site/admin/b.md":     "# B\n\nL5 and `L4`.\n",
-		"docs/site/gen.md":         Header + "\n\nGenerated L4 stays for its generator.\n",
-		"deploy/x/README.md":       treeReadme,
+		"docs/site/agents/a.md": "---\ntitle: A\n---\n\nSee L4.\n\n--8<-- \"deploy/x/README.md:part\"\n\n--8<-- \"deploy/x/README.md:7:\"\n",
+		"docs/site/admin/b.md":  "# B\n\nL5 and `L4`.\n",
+		"docs/site/gen.md":      Header + "\n\nGenerated L4 stays for its generator.\n",
+		"deploy/x/README.md":    treeReadme,
 	})
 }
 
@@ -48,10 +48,10 @@ func TestTheRewriterLinksPagesRelativelyAndIncludedRegionsAbsolutely(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readTree(t, root, "docs/site/reference/a.md"); !strings.Contains(got, "See [L4](lab-register.md#l4).") {
-		t.Errorf("a page in reference/ is not linked beside the register:\n%s", got)
+	if got := readTree(t, root, "docs/site/agents/a.md"); !strings.Contains(got, "See [L4](lab-register.md#l4).") {
+		t.Errorf("a page in agents/ is not linked beside the register:\n%s", got)
 	}
-	if got := readTree(t, root, "docs/site/admin/b.md"); !strings.Contains(got, "[L5](../reference/lab-register.md#l5) and `L4`") {
+	if got := readTree(t, root, "docs/site/admin/b.md"); !strings.Contains(got, "[L5](../agents/lab-register.md#l5) and `L4`") {
 		t.Errorf("a page in admin/ is not linked up one level:\n%s", got)
 	}
 	readme := readTree(t, root, "deploy/x/README.md")
@@ -109,7 +109,7 @@ func TestTheRewriterIsIdempotent(t *testing.T) {
 	if _, err := LinkLabIDsInTree(root, refsReg); err != nil {
 		t.Fatal(err)
 	}
-	before := readTree(t, root, "deploy/x/README.md") + readTree(t, root, "docs/site/reference/a.md")
+	before := readTree(t, root, "deploy/x/README.md") + readTree(t, root, "docs/site/agents/a.md")
 	changed, err := LinkLabIDsInTree(root, refsReg)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func TestTheRewriterIsIdempotent(t *testing.T) {
 	if len(changed) != 0 {
 		t.Errorf("a second run changed %v", changed)
 	}
-	if after := readTree(t, root, "deploy/x/README.md") + readTree(t, root, "docs/site/reference/a.md"); after != before {
+	if after := readTree(t, root, "deploy/x/README.md") + readTree(t, root, "docs/site/agents/a.md"); after != before {
 		t.Error("a second run rewrote text")
 	}
 }
@@ -139,7 +139,7 @@ func TestTheCheckFindsABareIDAndARelativeLinkInAnIncludedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{
-		"docs/site/reference/a.md:5:bare_lab_id": true, "docs/site/admin/b.md:3:bare_lab_id": true,
+		"docs/site/agents/a.md:5:bare_lab_id": true, "docs/site/admin/b.md:3:bare_lab_id": true,
 		"deploy/x/README.md:6:bare_lab_id": true, "deploy/x/README.md:9:bare_lab_id": true,
 		"docs/site/gen.md:3:bare_lab_id": true,
 	}
@@ -164,7 +164,7 @@ func TestTheCheckFindsABareIDAndARelativeLinkInAnIncludedFile(t *testing.T) {
 
 	root = writeTree(t, map[string]string{
 		"docs/site/p.md":     "--8<-- \"deploy/x/README.md:1:\"\n",
-		"deploy/x/README.md": "See [L4](../../docs/site/reference/lab-register.md#l4).\n",
+		"deploy/x/README.md": "See [L4](../../docs/site/agents/lab-register.md#l4).\n",
 	})
 	got, err = CheckLabIDs(root)
 	if err != nil {

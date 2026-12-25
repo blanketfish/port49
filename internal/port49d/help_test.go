@@ -66,14 +66,18 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 // The command reference reads the source and not the running command, so a default it cannot see there
 // would be missing from the page. Each default --help prints is on the page too.
 func TestThePageHasEachDefault(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/site/reference/commands.md")
-	if err != nil {
-		t.Fatal(err)
+	var raw []byte
+	for _, program := range []string{"port49d", "port49-broker"} {
+		b, err := os.ReadFile("../../docs/site/reference/commands/" + program + ".md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = append(raw, b...)
 	}
 	checked := 0
 	for name := range commandPurposes {
 		_, entry, _ := strings.Cut(string(raw), "{#"+cmdhelp.Anchor(name)+"}\n")
-		entry, _, _ = strings.Cut(entry, "\n### ")
+		entry, _, _ = strings.Cut(entry, "\n## ")
 		help, _ := runAs(t, append(strings.Fields(name), "--help"))
 		_, flags, _ := strings.Cut(help, "\nFlags:\n")
 		flags, _, _ = strings.Cut(flags, "\n\n")

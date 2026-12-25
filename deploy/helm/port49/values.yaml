@@ -117,7 +117,7 @@ inventory: ""
 
 # port49-inventory: port49d and the brokers take their devices from NetBox or Nautobot, in place of
 # inventory. Filling sync turns it on; inventory may stay for the way back and isn't used meanwhile.
-# examples/values-inventory.yaml has a filled one, and the page "First sync" of the docs the steps.
+# examples/values-inventory.yaml has a filled one, and the page "From NetBox or Nautobot" of the docs the steps.
 inventoryService:
   # The sources, as under sync: in port49-inventory.yaml. The files of existingSecret are in
   # /etc/port49/inventory.

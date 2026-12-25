@@ -1,5 +1,5 @@
 # port49-inventory on a systemd host: /etc/port49-inventory/port49-inventory.yaml. It reads your
-# devices from NetBox or Nautobot and gives them to port49d and the broker. The page "First sync"
+# devices from NetBox or Nautobot and gives them to port49d and the broker. The page "From NetBox or Nautobot"
 # of the docs has the steps.
 #
 # 8443 is the broker's port on this host, and 8444 is for webhooks (webhook_listen).

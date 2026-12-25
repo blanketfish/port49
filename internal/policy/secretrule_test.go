@@ -76,7 +76,7 @@ func TestARuleTakenForASecretIsExplained(t *testing.T) {
 				t.Fatalf("got %q\nwant %s", got, c.want)
 			}
 			if words := plainwords.Find(got[0]); len(words) > 0 {
-				t.Errorf("says %q; use the plain words in docs/site/contributing/docs-style.md", words)
+				t.Errorf("says %q; use the plain words in docs/docs-style.md", words)
 			}
 		})
 	}

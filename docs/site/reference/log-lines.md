@@ -1,0 +1,213 @@
+---
+title: Log lines
+description: What the lines port49 writes to its log mean, and what to do about each.
+---
+
+# Log lines {#a-log-line-says}
+
+Find the line you see, read what it means and do what it says ([where to read the log](../fix/index.md#read-the-log)). `<…>` stands for
+the part that changes. Rare cases and the full lines are in the [complete entries](../agents/reference/log-lines.md), under the same
+anchor.
+
+| Line | Go to |
+|---|---|
+| `shedding: all <N> TACACS+ connection slots ...` | [Shedding](#shedding) |
+| `clock: a token was minted <N> ahead ...` | [A token was minted ahead of this host's clock](#a-token-was-minted-ahead-of-this-hosts-clock) |
+| `<path> is mode <mode>, writable by others than its owner` | [A secret's directory is writable](#a-secrets-directory-is-writable) |
+| `the session store was restored from a snapshot` | [The session store was restored](#the-session-store-was-restored-from-a-snapshot) |
+| `serving <principal>'s cached directory membership ...` | [Cached directory membership](#cached-directory-membership) |
+| `directory store: <principal>'s pin does not open` | [A saved directory entry does not open](#a-directory-pin-is-not-re-sealed-or-does-not-open) |
+| `this token matches two of the configured identity sources ...` | [Two identity entries accept one token](#two-identity-entries-accept-one-token) |
+| `a logout token from <issuer> could not be applied ...` | [A logout did not land](#a-logout-did-not-land) |
+| `the logout queue is full ...` | [The logout queue is full](#the-logout-queue-is-full) |
+| `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
+| `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
+
+## Shedding {#shedding}
+
+**You see:** `shedding: all <N> TACACS+ connection slots (limits.max_connections) are in use`
+
+**It means:** port49d has as many connections as it can take. It closes each new one at once, so the device tries its next TACACS+
+server right away, or its local accounts if it has no other server.
+
+**Do this:** raise [`limits.max_connections`](config/port49d.md#limits-max_connections), or add another port49d.
+
+**Don't:** restart port49d. That closes every connection and leaves the limit as it is.
+
+### What happens at the connection limit
+
+- The limit counts the connections of both listeners, TCP and TLS. If you don't set it, port49d works it out from its open-file limit.
+- Each closed connection adds one to `port49_connections_shed_total{reason="global_cap"}`.
+- [port49_connections_near_cap](alerts.md#port49_connections_near_cap) warns you at 80% of the limit.
+  [port49_global_cap_shedding](alerts.md#port49_global_cap_shedding) fires when connections are closed.
+
+## A token was minted ahead of this host's clock {#a-token-was-minted-ahead-of-this-hosts-clock}
+
+**You see:** `clock: a token was minted <N> ahead of this host's clock`
+
+**It means:** the broker's clock is ahead of port49d's by that much. Its tokens live that much longer. The alert
+[port49_token_clock_skew](alerts.md#port49_token_clock_skew) fires on it.
+
+**Do this:**
+
+1. Run NTP on every broker server and every port49d server ([Requirements](requirements.md#clocks)).
+2. Check each with `chronyc tracking` or `timedatectl`.
+
+**Don't:** make [`token_ttl`](config/policy.md#subjects-token_ttl) longer. The clocks stay wrong, and an unused token can be stolen for
+longer.
+
+!!! note "A broker that is behind gives no warning"
+    Its tokens expire too early. If logins fail with `token_not_found` right after people get their token, compare the clocks.
+
+## A secret's directory is writable {#a-secrets-directory-is-writable}
+
+**You see:** `<path> is mode <mode>, writable by others than its owner`
+
+**It means:** someone other than the owner could replace a key or secret, so port49 refuses to read it. The path in the line is the
+file, or a folder above it ([the rule](../install/secret-managers.md#the-secret-file-rule)).
+
+**Do this:**
+
+1. On the server, take away that right from the path in the line, for example `chmod go-w /etc/port49`.
+2. Restart the program that refused.
+
+**Don't:** change the mode of the secret file when the line names a folder. That doesn't help.
+
+## The session store was restored from a snapshot {#the-session-store-was-restored-from-a-snapshot}
+
+**You see:** `the session store was restored from a snapshot`
+
+**It means:** etcd is back at an earlier moment.
+
+- Tokens from before the restore are refused once with `token_spent`. People get a new one with
+  [`port49 token`](commands/port49.md#port49-token).
+- Revocations made after the snapshot may be gone.
+
+**Do this:** follow [Restore](../operate/servers/restore.md), from the revocations step.
+
+**Don't:**
+
+- Think that a revoked person is still revoked, until you have made the revocations again.
+- Restart port49d or lift a revocation before the steps say so.
+
+Other signs of a restore:
+
+| You see | Do this |
+|---|---|
+| [port49_store_restore_detected](alerts.md#port49_store_restore_detected) | The steps above. |
+| `every unspent token is purged and must be minted again` | Nothing. People get a new token. |
+| `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker repaired them. Lift again those that you had lifted before the restore. |
+| `broker.state_dir had no marks.json at this start` | This broker put nothing back. If no broker has its copy, make every revocation since the snapshot again. |
+| `port49 token` fails with `store_unavailable`, and [port49_broker_mint_gate_closed](alerts.md#port49_broker_mint_gate_closed) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
+| `reading meta/witness, to tell whether the store was restored`, and [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) fires | port49d refuses every token login. Fix etcd, or port49d's right to read `meta/witness`. Don't delete `restore.json`. |
+
+!!! warning "Break-glass may not work in the last case"
+    Cisco IOS XE, and Junos with only `tacplus` in its authentication order, refuse local accounts as long as port49d answers with an error. Stop port49d
+    to use them.
+
+## Cached directory membership {#cached-directory-membership}
+
+**You see:** `serving <principal>'s cached directory membership (its pin as this region last read it)`
+
+**It means:** this region can't reach the store that all regions share. port49 uses the last copy it has of the person's groups.
+
+**Do this:** bring that store back ([port49_store_directory_unreachable](alerts.md#port49_store_directory_unreachable)).
+[`port49d store-status`](commands/port49d.md#port49d-store-status) shows which store is down. The rest repairs itself.
+
+**Don't:** run [`port49 directory forget`](commands/port49.md#port49-directory-forget) in this region. It is refused. Run it in a region that reaches
+the store.
+
+## A saved directory entry does not open {#a-directory-pin-is-not-re-sealed-or-does-not-open}
+
+**You see:** `directory store: <principal>'s pin does not open`
+
+**It means:** port49 remembers which directory entry belongs to each person, and encrypts that. It can't decrypt it for this person, so
+they can't sign in or get a token. The alert [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) fires.
+
+**Do this:**
+
+| The line says | Fix |
+|---|---|
+| The key is unknown | Put the old key back as [`encryption.previous`](config/port49d.md#encryption-previous-id) and restart the broker. |
+| The key is unknown, and you no longer have it | Run [`port49 directory forget <principal>`](commands/port49.md#port49-directory-forget). Then make sure that it is the same person who signs in next: port49 ties the name to that entry. |
+| The record does not match its seal | Somebody changed it outside port49. Find out who. Then run `port49 directory forget <principal>`, and check the person as above. |
+
+You need the `forget_principals` right, and your own entry must open.
+
+**Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
+([Replace the encryption key](../operate/keys/encryption-key.md#the-encryption-key)).
+
+## Two identity entries accept one token {#two-identity-entries-accept-one-token}
+
+**You see:** `this token matches two of the configured identity sources for <iss>, so port49 can't tell which one issued it and accepts neither. Check that no two sources share an issuer and audience`
+
+**It means:** two entries in the broker's config fit this person's or script's sign-in. port49 doesn't guess, so it refuses with the reason
+`invalid`.
+
+**Do this:**
+
+1. In the broker's config, look in [`broker.identity`](config/port49d.md#broker-identity-humans-type) for the `humans` and `machines` entries with
+   this issuer.
+2. Make the one that should not fit narrower. Often it is a `machines` entry with too many clients, or two entries with the same audience.
+3. Restart the broker, and try again.
+
+**Don't:** make an entry wider to get the login through.
+
+## A logout did not land {#a-logout-did-not-land}
+
+**You see:** `a logout token from <issuer> could not be applied: the store did not answer; answered 503 so the provider may retry`
+
+**It means:** your identity provider reported that someone logged out, and the broker could not save it because etcd was down. The provider
+may try again. If it doesn't, the person's open sessions go on.
+
+**Do this:** look in the [decision log](decision-log.md) for a `revoke` record for this person, with the origin `backchannel_logout`, just before the
+line. You need the `revoke_others` and `lift_revocations` rights ([Someone left or lost a laptop](../operate/people/revoke.md)).
+
+| Record | Steps |
+|---|---|
+| There is one | 1. Run [`port49 revoke --principal <principal>`](commands/port49.md#port49-revoke).<br>2. Run `port49 revoke --lift --principal <principal>`.<br>3. Check with `port49 revoke --list` that it is gone. |
+| There is none | 1. Run `port49 revoke --principal <principal>`.<br>2. Lift it only **after the time in the line**. |
+
+If the line offers a command with `--sid`, use that one. It ends one session, and there is nothing to lift.
+
+**Don't:** lift the second kind early. The person's old sign-in could then still get tokens.
+
+## The logout queue is full {#the-logout-queue-is-full}
+
+**You see:** `the logout queue is full; a pass over the whole logout set follows`
+
+**It means:** many logouts came from another region at once. None is lost.
+
+**Do this:** nothing. If `port49_broker_logouts_queue_full_total` keeps rising, look for an alert about a store.
+
+**Don't:** restart the broker. It is still working through the logouts.
+
+## A directory outage past 24 hours {#a-directory-outage-past-24-hours}
+
+**You see:** `identity_unmapped` for people who had open sessions, or `no_grants_matched` if
+[`broker.directory.grace`](config/port49d.md#broker-directory-grace) is under 24 hours. It comes after a broker restart or a policy change.
+
+**It means:** port49 keeps a person's groups for 24 hours after it last asked the directory. After that, a broker restart or a policy change
+ends the sessions of everyone from the directory.
+
+**Do this:** bring the directory back. Then people sign in again.
+
+**Don't:**
+
+- Restart a broker or change the policy when the directory has been down for nearly 24 hours.
+- Raise [`session.staleness_ceiling`](config/port49d.md#session-staleness_ceiling). It doesn't help here.
+
+## Revocations file failed {#revocations-file-failed}
+
+**You see:** `port49_revocations_file_failed` at 1.
+
+**It means:** the broker could not write [`broker.revocations_file`](config/port49d.md#broker-revocations_file). The disk is full or hangs. The
+revocation works now, but a restart would forget it.
+
+**Do this:**
+
+1. Fix the disk.
+2. Run the same [`port49 revoke`](commands/port49.md#port49-revoke) again. It writes the whole file, and the metric goes back to 0. Nothing does this
+   by itself.
+
+**Don't:** restart the broker or port49d while the metric is 1.

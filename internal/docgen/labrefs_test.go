@@ -10,7 +10,7 @@ var refsReg = map[string]LabRow{
 	"L26c": {ID: "L26c"}, "L73": {ID: "L73"},
 }
 
-const refsBase = "../reference/lab-register.md"
+const refsBase = "../agents/lab-register.md"
 
 func TestABareLabIDBecomesALinkToItsAnchor(t *testing.T) {
 	got, err := LinkLabIDs("A repeat (L15) passes; L26c too.\n| L4 | x |\n", refsReg, refsBase)
@@ -18,8 +18,8 @@ func TestABareLabIDBecomesALinkToItsAnchor(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"([L15](../reference/lab-register.md#l15))", "[L26c](../reference/lab-register.md#l26c) too",
-		"| [L4](../reference/lab-register.md#l4) |",
+		"([L15](../agents/lab-register.md#l15))", "[L26c](../agents/lab-register.md#l26c) too",
+		"| [L4](../agents/lab-register.md#l4) |",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("got %q, want it to hold %q", got, want)
@@ -32,7 +32,7 @@ func TestWhatIsAlreadyLinkedOrCodeIsLeftAlone(t *testing.T) {
 		"<!-- L4 in a comment -->\n" +
 		"`L4` and ``L5 `x` `` in a span.\n" +
 		"```text\nL15 in a fence\n```\n" +
-		"[L15](../reference/lab-register.md#l15) and [the L4 note](https://x.example/L4-error.md) and ![L5](a.png).\n" +
+		"[L15](../agents/lab-register.md#l15) and [the L4 note](https://x.example/L4-error.md) and ![L5](a.png).\n" +
 		"See <https://x.example/L4> and https://x.example/L5 and tests/lab/results/L73-cisco_nxos.md and L73-cisco_nxos.md.\n" +
 		"[ref]: https://x.example/L4\n"
 	got, err := LinkLabIDs(keep, refsReg, refsBase)
@@ -105,10 +105,10 @@ func TestAnIDOutsideTheRegisterIsRefused(t *testing.T) {
 
 func TestARegisterLinkIsRelativeToThePage(t *testing.T) {
 	for page, want := range map[string]string{
-		"index.md":                        "reference/lab-register.md",
-		"reference/alerts.md":             "lab-register.md",
-		"install/device/juniper-junos.md": "../../reference/lab-register.md",
-		"install/tls.md":                  "../reference/lab-register.md",
+		"index.md":                        "agents/lab-register.md",
+		"agents/failure-matrix.md":        "lab-register.md",
+		"install/device/juniper-junos.md": "../../agents/lab-register.md",
+		"install/tls.md":                  "../agents/lab-register.md",
 	} {
 		if got := RegisterLinkFrom(page); got != want {
 			t.Errorf("RegisterLinkFrom(%q) = %q, want %q", page, got, want)

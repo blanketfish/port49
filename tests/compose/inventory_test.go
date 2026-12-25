@@ -328,7 +328,7 @@ func TestComposeInventory(t *testing.T) {
 	login("back on the file", "smoke1")
 }
 
-// pageCommands runs the shell commands of the container tabs of First sync and "A lost or leaked inventory key" on the test's stack.
+// pageCommands runs the shell commands of the container tabs of First sync, "Start a sync by hand" and "A lost or leaked inventory key" on the test's stack.
 type pageCommands struct {
 	t      *testing.T
 	s      stack
@@ -339,7 +339,8 @@ type pageCommands struct {
 func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
 	var raw []byte
-	for _, name := range []string{"install/devices/netbox-nautobot.md", "fix/inventory-key-new-signing.md", "fix/inventory-key-new-name.md", "fix/inventory-key-put-back.md"} {
+	for _, name := range []string{"install/devices/netbox-nautobot.md", "operate/devices/start-a-sync.md", "install/devices/move-from-a-file.md",
+		"fix/inventory-key.md"} {
 		b, err := os.ReadFile(filepath.Join("../../docs/site", name))
 		if err != nil {
 			t.Fatal(err)

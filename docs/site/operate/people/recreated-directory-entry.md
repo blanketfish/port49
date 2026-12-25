@@ -1,45 +1,31 @@
 ---
-title: Someone's directory entry was re-created
-description: Release port49's tie to a person's old directory entry after the entry is deleted and made again with a new id.
+title: A directory entry was re-created
+description: Let a person sign in again after their entry in LDAP or Active Directory was deleted and made again.
 ---
 
-# Someone's directory entry was re-created
+# A directory entry was re-created
 
-Use this page when a person's entry in your directory (LDAP or Active Directory) was deleted and made again, so it has a new
-id. At the end the person can sign in against the new entry. Until then they are refused, because port49 ties a person to
-the entry it first saw.
+Use this page when someone's entry in LDAP or Active Directory was deleted and made again, and port49 now refuses them with `identity_unmapped`. At the end
+they can sign in.
 
-port49 follows a rename, because it matches on the entry's immutable id (`entryUUID` or `objectGUID`). A rebuilt entry has a
-new id, so port49 sees a different entry that claims the same person and refuses it with `identity_ambiguous`.
+port49 remembers which directory entry belongs to a person, by the entry's internal id. That stops someone else from taking over a name. A renamed entry keeps
+its id, so a rename needs none of this. A new entry has a new id.
 
-## Steps
-
-1. Check that the new entry is really the person's. Whoever can write the
-   [`principal_attribute` and `username_attribute`](../../reference/config/port49d.md#broker-directory-principal_attribute)
-   chooses who a person is.
-2. Release the tie. You need the `forget_principals` right and a press of your security key
-   ([admin access](../../install/admin-access.md)).
+1. Check that the new entry really is this person's. The next sign-in ties the name to whatever entry the directory returns.
+2. Make port49 forget the old entry. You need the `forget_principals` right and your security key ([admin access](../../install/admin-access.md)). The command is
+   [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget):
 
     ```sh title="On your workstation"
     port49 directory forget user:alice@example.com
     ```
 
-    Command reference: [`port49 directory forget`](../../reference/commands.md#port49-directory-forget).
+3. Ask the person to sign in.
 
-3. Ask the person to sign in. port49 ties them to the entry it finds now.
+For a script or service, use its name, such as `spiffe://example.com/host/backup-01`.
 
-4. Every region picks it up the next time it checks that person. Look for the person signing in again.
+With several regions, run the command where the directory store can be reached. Elsewhere it is refused (`store_unavailable`). A region that is cut off
+goes on refusing the new entry until its link is back.
 
-!!! warning "Run it again after an etcd restore"
-    A restore from a backup older than the forget brings the old tie back. Run
-    [`port49 directory forget`](../../reference/commands.md#port49-directory-forget) again after the restore. port49d tells a restore from
-    its own record of the store's last state, with or without etcd's `--bump-revision`, and says so in
-    [port49_store_restore_detected](../../reference/alerts.md#port49_store_restore_detected). The steps are on
-    [Restore from a backup](../servers/restore.md).
-
-??? info "A region that cannot reach the directory"
-    In that region the command is refused (`store_unavailable`). Run it from a region that reaches the directory.
-    A region that could not reach the directory when you ran it keeps refusing the new entry until its link comes back.
-    A person already tied to an entry is served meanwhile from the copy that region last read.
-
-A workload with a SPIFFE ID works the same way: `port49 directory forget spiffe://example.com/host/backup-01`.
+!!! warning "Run it again after a restore"
+    A backup from before this change brings the old tie back, whether or not it was restored with `--bump-revision`.
+    [Restore from a backup](../servers/restore.md) reminds you.

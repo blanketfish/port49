@@ -1,38 +1,60 @@
 ---
 title: port49
-description: port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+ password, with no changes to the devices.
+description: A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
 ---
 
 # port49
 
-port49 lets you sign in to network devices with your SSO or a certificate instead of a shared TACACS+
-password, with no changes to the devices.
+port49 is a TACACS+ server for network teams. Your engineers log in to routers and switches with their company
+login, a certificate or their directory password, and nobody shares a device password any more. The devices keep
+their software and get new TACACS+ lines.
 
-## Why port49
+[Is port49 right for you?](start/is-it-for-you.md){ .md-button .md-button--primary }
 
-- **Nothing to steal.** Each login uses a short-lived, single-use token minted for one device. There's
-  no shared password sitting in every config backup.
-- **Identity on devices that will never support it.** People and machines sign in with a certificate
-  or through your identity provider; the device sees ordinary TACACS+.
-- **Policy as reviewed code.** [`port49 policy diff`](reference/commands.md#port49-policy-diff) fails a change that widens access until a
-  [test](operate/policy/index.md#writing-tests) or a written acknowledgment accounts for it.
-- **Built for a bad day.** What happens when port49 is down, and how the device's
-  [break-glass](start/words-we-use.md) account behaves, is measured in the lab platform by platform.
-  Each [device page](install/device/index.md) says what was measured and what is still open.
+## What it looks like
 
-## Where to start
+An engineer types this on their laptop:
 
-- **Something is broken:** [Fix a problem](fix/index.md) finds the page for what you see.
-- **See what it does:** [Concepts](start/how-a-login-works.md) follows one engineer's login, start to finish.
-- **Sign in and reach a device:** [Use port49](use/index.md) covers [signing in](use/login.md) and
-  [connecting](use/connect.md).
-- **Install it:** [Install](install/index.md) compares the three ways to deploy. They are equal
-  choices: [systemd](install/systemd.md), [containers](install/containers.md) and
-  [Helm](install/helm.md).
-- **Decide who may do what:** [Policy](operate/policy/index.md).
-- **Let an AI agent run commands:** [Quick start](automate/ai-agents.md).
-- **Contribute:** [Contributing](contributing/index.md).
+```sh title="On your workstation"
+port49 login --oidc                      # once, in the browser
+port49 ssh edge-rtr-1                    # a shell on the router
+port49 ssh edge-rtr-1 -- show version    # or one command
+```
 
-port49 is pre-release. The first beta will be `v0.1.0`; [Versions](operate/servers/upgrade/index.md) says what beta
-promises. The source is at <https://github.com/blanketfish/port49>, under Apache-2.0. This site is at
-<https://blanketfish.github.io/port49/>.
+[`port49 login`](reference/commands/port49.md#port49-login) signs them in for the day.
+[`port49 ssh`](reference/commands/port49.md#port49-ssh) gets a temporary password that is good for that one device, and
+types it for them.
+
+[How a login works](start/how-a-login-works.md) shows it step by step.
+
+## What you get
+
+- **People log in as themselves.** When someone leaves, [one command](operate/people/revoke.md) stops their logins on every
+  device.
+- **One file says who may do what.** You review a change to it like any other change, and
+  [`port49 policy diff`](reference/commands/port49.md#port49-policy-diff) shows who would gain access.
+- **A log with names.** It records every login, and every command a device asks port49 about.
+- **A way in when port49 is down.** Devices then use their local account. We measured that on every platform below.
+
+## Devices it works with
+
+[Arista EOS](install/device/arista-eos.md), [Cisco IOS XE](install/device/cisco-ios-xe.md),
+[NX-OS](install/device/cisco-nx-os.md) and [IOS XR](install/device/cisco-ios-xr.md),
+[Juniper Junos](install/device/juniper-junos.md) and [Nokia SR Linux](install/device/nokia-sr-linux.md).
+[Other platforms](install/device/other-platforms.md) may work.
+
+## What you need
+
+- Linux servers with systemd, one Docker host, or Kubernetes with Helm.
+- A way people already sign in: an identity provider such as Keycloak, a certificate authority, or an LDAP directory.
+- A list of your devices, from NetBox, Nautobot or a file.
+
+port49 is pre-release: the first beta will be `v0.1.0` ([Versions](reference/versions.md)).
+
+## Already running port49?
+
+[Log in to a device](use/log-in.md), [check its health](operate/check-health.md) or [fix a problem](fix/index.md).
+AI agents start at [For AI agents](agents/index.md).
+
+port49 is open source under Apache-2.0: [the code](https://github.com/blanketfish/port49) and
+[how to contribute](https://github.com/blanketfish/port49/blob/main/CONTRIBUTING.md).

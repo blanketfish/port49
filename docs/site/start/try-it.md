@@ -1,21 +1,13 @@
 ---
-title: Try it on one machine
-description: Run the whole of port49 on one host with Docker Compose, using a throwaway certificate authority, and sign in to it.
+title: Try it on your laptop
+description: Run all of port49 on one machine with Docker Compose and throwaway certificates, and sign in to it.
 ---
 
-# Try it on one machine
+# Try it on your laptop
 
-This page runs port49 on one host so you can see a login work. It takes about ten minutes. You need Docker
-with Compose and a checkout of the port49 repository. At the end, `port49 login` prints that you are logged
-in.
-
-The trial's certificates protect nothing real. Don't use it for production. To install port49 for real,
-start at [Install](../install/index.md).
+At the end the whole of port49 runs on your machine, and you are signed in to it. There is no device in this trial:
+[A small pilot](pilot.md) adds a real switch.
 
 --8<-- "deploy/compose/README.md:trial"
 
-## What next
-
-- [How a login works](how-a-login-works.md) follows one login from start to finish.
-- [Words we use](words-we-use.md) explains the terms.
-- [Install](../install/index.md) sets port49 up for real.
+Next: [A small pilot](pilot.md), a login to one real switch.

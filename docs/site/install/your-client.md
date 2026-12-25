@@ -5,66 +5,69 @@ description: Install the port49 client on your own computer, tell it where the b
 
 # Set up your own client
 
-This page installs the `port49` client on your own computer and signs you in once. At the end `port49 login` works for you, and you
-know what to give the other people who will use port49. You need the broker running ([Install the servers](index.md)) and the
-sign-in you chose ([OIDC](sign-in/oidc.md), [client certificates](sign-in/client-certificates.md) or [directory password](sign-in/directory-password.md)).
+At the end you are signed in to port49 from your own computer, and you know what to give your colleagues. You need the broker running and
+the [sign-in you chose](sign-in/which-one-is-yours.md) set up.
 
 ## 1. Install the client
 
-Follow [Install the client](../use/install-client.md) on your own computer. You should see `port49 --version` print the release
-version.
+Follow [Install the client](../use/install-client.md). `port49 --version` then prints the version.
 
 ## 2. Get the broker's CA
 
-The client checks the broker's certificate against a CA file that you give it. It is the CA that issued the broker's TLS certificate
-([the certificates](index.md#the-certificates)). It is not the CA of your people's client certificates. The file is public. If a public CA issued the broker's certificate, take that CA's certificate, or your system's bundle.
+The client has to know which CA issued the broker's own certificate, `broker.pem` in [step 3 of your install guide](systemd.md#3-make-the-secrets). This is
+not the CA of your people's certificates.
 
-1. Copy that CA certificate to your computer, to `~/.port49/broker-ca.pem`.
-2. Make sure nobody else can write the file or the folder. The client refuses a file that others can write.
+1. Copy that CA's certificate to `~/.port49/broker-ca.pem` on your computer. It isn't secret.
+2. Make sure only you can write the file and the folder. The client refuses them otherwise.
 
 ## 3. Write the client config
 
-Create `~/.port49/config.yaml`. Give it the broker's address and CA, and your sign-in method:
+=== "OIDC"
 
-```yaml title="~/.port49/config.yaml"
-broker: https://broker.example.com:8443
-broker_ca: ~/.port49/broker-ca.pem
-method: oidc
-oidc_redirect_port: 18749
-```
+    ```yaml title="~/.port49/config.yaml"
+    broker: https://broker.example.com:8443
+    broker_ca: ~/.port49/broker-ca.pem
+    method: oidc
+    oidc_redirect_port: 18749
+    ```
 
-The keys:
+    If your company's own CA issued the provider's certificate, add [`oidc_ca`](../reference/config/client.md#oidc_ca) with that CA's file.
 
-- [`broker`](../reference/config/client.md#broker): the broker's address, with the port (8443 unless you changed it). With two brokers, it is the one name both brokers' certificates carry ([step 3 of your install guide](systemd.md#3-make-the-secrets))
-- [`broker_ca`](../reference/config/client.md#broker_ca): the CA file from step 2
-- [`method`](../reference/config/client.md#method): `oidc`, `directory` for a directory password, or `x509` for a client certificate. Without it, the client uses `x509`.
+=== "Client certificate"
 
-With OIDC, [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) is the port you registered at the provider ([OIDC](sign-in/oidc.md)). If the provider's certificate comes from your company's own CA, copy that CA too and
-add [`oidc_ca: ~/.port49/idp-ca.pem`](../reference/config/client.md#oidc_ca). With a client certificate, drop that line and set
-[`cert`](../reference/config/client.md#cert) and [`key`](../reference/config/client.md#key) to your own certificate and key.
+    ```yaml title="~/.port49/config.yaml"
+    broker: https://broker.example.com:8443
+    broker_ca: ~/.port49/broker-ca.pem
+    method: x509
+    cert: ~/.port49/alice.pem
+    key: ~/.port49/alice-key.pem
+    ```
 
-## 4. Log in once
+=== "Directory password"
 
-Command reference: [`port49 login`](../reference/commands.md#port49-login).
+    ```yaml title="~/.port49/config.yaml"
+    broker: https://broker.example.com:8443
+    broker_ca: ~/.port49/broker-ca.pem
+    method: directory
+    ```
+
+[`broker`](../reference/config/client.md#broker) is the name in the broker's certificate. With two brokers, it is the name they share. The other settings are in
+the [client reference](../reference/config/client.md).
+
+## 4. Sign in
 
 ```sh title="On your workstation"
 port49 login
 ```
 
-You should see `port49: logged in to <broker>; the session ends at <time>`. This checks the broker, its CA and your sign-in. It needs no
-policy and no device. If it fails, [Log in](../use/login.md) lists what each message means.
+You should see `port49: logged in to <broker>; the session ends at <time>`. You don't need a policy or a device for this. If it fails,
+[Log in to a device](../use/log-in.md#sign-in) says what the message means.
 
-There is no sign-out command. To end the session now, stop the agent: `kill <pid>`, with the `agent pid` that `port49 login` printed. The agent's socket and
-log follow `XDG_RUNTIME_DIR`, not your home folder.
+[`port49 login`](../reference/commands/port49.md#port49-login) leaves a small program running, the agent, which holds your session. To sign out, stop it: `kill <pid>`, with the `agent pid` that `port49 login` printed.
 
-## 5. What to give other people
+## 5. What to give your colleagues
 
-Everyone who will use port49 needs the same three things. Hand them over once:
+- The broker's CA file and a config like yours. On a shared computer, one copy at `/etc/port49/config.yaml` serves everyone.
+- The pages [Install the client](../use/install-client.md) and [Log in to a device](../use/log-in.md).
 
-1. The broker's address and the CA file from step 2.
-2. A config file like the one above, with their own `cert` and `key` if they use certificates. One copy at `/etc/port49/config.yaml` on a shared computer serves everyone on it.
-3. The pages [Install the client](../use/install-client.md) and [Log in](../use/login.md).
-
-## Next
-
-[Tell port49 about your devices](devices/index.md).
+Next: [Tell port49 about your devices](devices/index.md).

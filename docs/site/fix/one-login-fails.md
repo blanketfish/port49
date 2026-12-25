@@ -5,108 +5,107 @@ description: Read the decision log to find why one person or one device is refus
 
 # One person or one device cannot log in
 
-Use this page when one person or one device cannot log in and the rest can. You will find the reason in the decision log and what to do about it.
+Use this page when most logins work. You will find the reason port49 gives for this one, and its fix.
 
-**You see:** one person, or everyone, fails on one device. The same logins work on other devices.
+## Ask port49 first
 
-**Check:**
+Have the person run [`port49 explain`](../reference/commands/port49.md#port49-explain). It says which rule lets them in, or why
+none does:
 
-1. Have the person run [`port49 explain --device <device>`](../reference/commands.md#port49-explain). Look for the grant it names, or the reason none
-   applies.
-2. [Find the attempt in the decision log](#find-the-attempt), by `device.nas`, or by source address for an `unvalidated`
-   record. Look at its [reason](../reference/reason-codes.md).
+```sh title="On your workstation"
+port49 explain --device <device>
+```
 
-**Cause and fix:**
+If it says they have access, find what happened at the device.
+
+## Find the attempt {#find-the-attempt}
+
+Each decision is one JSON line in the log. You need the program `jq` to search it. Search by the device's address, or by the person:
+
+=== "systemd"
+
+    ```sh title="On the port49d server"
+    sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
+    ```
+
+=== "Containers"
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
+    ```
+
+=== "Helm"
+
+    Search each port49d pod:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
+    ```
+
+If the person got no token at all, search the broker's log the same way: `port49-broker` instead of `port49d`.
+
+## What the record says {#what-the-record-says}
+
+Look at `reason`, or at `unvalidated.diagnosis`:
 
 | The record says | Cause | Fix |
 |---|---|---|
-| `no_grants_matched` | No grant of theirs selects this device. | Fix the grant ([change the policy](../operate/policy/change.md)) or the device's inventory entry ([change a device](../operate/devices/change.md)). |
-| `token_not_found`, with `auth.credential_unrecognized: true` | What the person typed is not a port49 token. They typed a directory password or a local account's password. | They log in with [`port49 ssh <device>`](../reference/commands.md#port49-ssh), which supplies the token ([connect to a device](../use/connect.md)). |
-| `token_not_found` or `token_spent` | The token expired, was already used, or was minted for another device ([tokens, receipts and contexts](../how-it-works/tokens-receipts-contexts.md)). | The person [mints](../start/words-we-use.md) a new one with [`port49 token`](../reference/commands.md#port49-token). |
-| `unvalidated`, `diagnosis: no_known_key_matches` or `matches_retired` | The device sends with a wrong or retired key. Its connection is reset with no reply. | Find the current key with [`port49 keys show`](../reference/commands.md#port49-keys-show), which you run in your policy repository, then [put it on the device](../operate/keys/device-key.md). |
-| `unvalidated`, `diagnosis: unadmitted_source` | The source address is not in the inventory. `unvalidated.source` names it. A device whose address changed looks like this. | Fix the device's address in the inventory. |
-| `unvalidated`, `diagnosis: transport_mismatch` | The device reached the listener for the other transport (TCP or TLS). | Point the device at the right port. |
-| `unvalidated`, `diagnosis: device_quarantined` or `admission_refused` | port49d is refusing this device on purpose. | See the diagnosis in [reason codes](../reference/reason-codes.md). |
+| `no_grants_matched` | The policy gives them no access to this device. | [Give access](../operate/people/give-access.md), or correct the device's site or platform in the inventory. |
+| `token_not_found`, with `credential_unrecognized: true` | They typed a password. The device takes only port49 tokens. | Log in with [`port49 ssh`](../reference/commands/port49.md#port49-ssh). |
+| `token_not_found` or `token_spent` | The token expired, was used before, or is for another device. | Get a new one with [`port49 token`](../reference/commands/port49.md#port49-token). |
+| `identity_unmapped` | Their directory entry is missing, or was deleted and made again. | [A directory entry was re-created](../operate/people/recreated-directory-entry.md) |
+| `sign_in_throttled` or `enrollment_closed` | Too many wrong tries, or no authenticator yet. | [Reset a second factor](../operate/people/reset-second-factor.md) |
+| `no_known_key_matches` or `matches_retired` | The device has a wrong or old shared key. | [Put the current key on it](../operate/keys/device-key.md). |
+| `unadmitted_source` | The device connects from an address port49 doesn't know. `unvalidated.source` shows it. | Correct [the address](../operate/devices/change.md) in the inventory, or set the source interface on the device. |
+| `transport_mismatch` | The device uses the TCP port and should use the TLS one, or the other way round. | Correct the port on the device. |
+| `tls_refused` | The TLS connection failed. | [TLS problems](tls.md). |
+| `device_quarantined` or `admission_refused` | port49 refuses the device, because the policy can't work on it or the inventory is wrong. | [Devices port49 leaves out](devices-left-out.md). |
 
-**Don't:**
+Any other word is in [Reason codes](../reference/reason-codes.md). If there is no record, the device didn't reach this port49d:
+check its server list and the path.
 
-- Restart port49d or the broker. It does not cure a fault confined to one device.
-- Widen the policy to "see if it works".
-
-
-## Find the attempt in the decision log {#find-the-attempt}
-
-Use the address of the device as port49 saw it, or the person's name. A login is in port49d's log, and a token in the
-broker's.
-
---8<-- "docs/site/_snippets/read-the-log.md"
+Don't restart port49d for one device, and don't widen the policy to see if it helps.
 
 ## A session ended early {#my-session-ended-early}
 
-**You see:** [`port49 ssh`](../reference/commands.md#port49-ssh) exits 255, the agent says the session ended, or a command is denied
-`context_stale` or `credential_revoked`.
+The person was logged in, and now commands are refused or the session closed. Search the broker's log for the person and read the
+last `refresh` or `revoke` record.
 
-**Check:** read the person's last records in the decision log. The `refresh` or `revoke` record just before
-the denial names the cause.
-
-**Cause and fix:**
-
-| Cause | Fix |
+| Cause | What to do |
 |---|---|
-| The session reached [`max_session_age`](../reference/config/policy.md#roles-max_session_age), or a token ran past [`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl) or [`receipt_max_age`](../reference/config/port49d.md#receipt_max_age) (`token_spent`). | Expected. The person signs in again. |
-| An administrator [revoked](../start/words-we-use.md) the person ([how revocation works](../how-it-works/revocation.md)). | Read the `revoke` record: it says who and why. |
-| An OIDC back-channel logout ended it. | Expected. The person signs in again. |
-| A policy change withdrew their grant, or the directory no longer maps them. | Fix the policy or the directory entry, if it was a mistake. |
-| `context_stale`: no directory refresh verified them for [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours by default). [port49_directory_refresh_half_ceiling](../reference/alerts.md#port49_directory_refresh_half_ceiling) pages at half of that. | Restore the directory servers. The person signs in again once a refresh passes. |
-
-**Don't:**
-
-- Lift a revocation before reading its `revoke` record.
-- Set `session.staleness_ceiling` to `0s` to quiet `context_stale`. That removes the limit on how old a
-  verification may be.
-
+| The session reached its longest life ([`max_session_age`](../reference/config/policy.md#roles-max_session_age)), or their company sign-in ended. | Sign in again with [`port49 login`](../reference/commands/port49.md#port49-login). |
+| `credential_revoked`: someone revoked them, or they lost their last access to the device. | Read the record. It says who, or why. |
+| `context_stale`: port49 couldn't re-check them for 4 hours ([`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling)). | Bring the broker or the directory back. Don't set this limit to `0s`: that removes it. |
 
 ## "The principal was revoked" {#it-says-the-principal-was-revoked-at}
 
-**You see:** [`port49 token`](../reference/commands.md#port49-token) or [`port49 ssh`](../reference/commands.md#port49-ssh) prints `this principal was revoked at <time>; nothing is minted
-for it until an operator lifts the revocation (port49 revoke --lift)`. For a certificate revoked at its CA:
-`this certificate was revoked at its CA (<origin>) and marked at <time>; nothing is minted for it; request a
-new certificate`.
+`port49` prints `this principal was revoked at <time>`. Nobody gets a token until an admin lifts it.
 
-**Check:** run [`port49 revoke --list`](../reference/commands.md#port49-revoke). It shows every revocation mark in force. A mark does not expire, and
-the person is refused `credential_revoked` at every mint while it stands.
+1. List the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
 
-**Cause and fix:**
+    ```sh title="On your workstation"
+    port49 revoke --list
+    ```
+2. Find out why it was made, before you lift it.
+3. If it was a mistake, [lift it](../operate/people/revoke.md):
 
-| Cause | Fix |
-|---|---|
-| The revocation was a mistake. | `port49 revoke --principal <principal> --lift`. |
-| The certificate's CA revoked it. | The person requests a new certificate. A lift does not help. |
+    ```sh title="On your workstation"
+    port49 revoke --principal user:alice@example.com --lift
+    ```
 
-**Don't:**
-
-- Undo a revocation by restoring the store from a snapshot. A restore is the one routine operation that can
-  let a revoked person back in.
-- Lift a mark you have not read.
-
+If the message says `this certificate was revoked at its CA`, a lift doesn't help. The person needs a new certificate.
 
 ## `port49 ssh` sends an empty password {#port49-ssh-sends-an-empty-password}
 
-**You see:** [`port49 ssh`](../reference/commands.md#port49-ssh) connects and the login fails as though the password were empty.
-
-**Check:**
-
-Run these on the person's computer:
+`ssh` can't run `port49` as its password helper if the program is setgid or has file capabilities. Check it:
 
 ```sh title="On your workstation"
 ls -l $(command -v port49)
 getcap $(command -v port49)
 ```
 
-1. `ls -l`: look for mode `-rwxr-xr-x` and no setgid bit.
-2. `getcap`: look for no output.
-
-**Cause and fix:** `ssh` could not run `port49` as its password helper, because the binary is setgid or has
-file capabilities. Reinstall it with mode `0755`, owned by root: [Install the client](../use/install-client.md).
-
-**Don't:** work around it with `sshpass` or a password in a script.
+You should see `-rwxr-xr-x`, and nothing from `getcap`. If not, [install the client again](../use/install-client.md). Don't put a
+password in a script instead.

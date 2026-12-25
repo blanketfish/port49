@@ -16,7 +16,7 @@ const (
 
 // JunosSetPage says how to move Junos devices already in use on the oldest set. In the wrong order people can run
 // nothing or get more rights than before (L101), so a message links to the steps and gives no command.
-const JunosSetPage = "https://blanketfish.github.io/port49/latest/operate/policy/platform-sets-junos/#junos-from-1-0-0"
+const JunosSetPage = "https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/#junos-from-1-0-0"
 
 // ErrNoPlatformSet is what a policy file with no platform_set line is refused with (spec §8). A policy that names
 // none would render with the oldest set, and the operator would get old device settings without knowing.

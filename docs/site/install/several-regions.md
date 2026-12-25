@@ -5,100 +5,102 @@ description: Run port49 in more than one region, with one directory etcd stretch
 
 # Several regions
 
-This page sets up port49 for more than one region. At the end each region runs its own `port49d` and `port49-broker`, all regions share
-one directory, and each region has its own session etcd. Do it after the install for one region works, and before people use it. You
-need a working [install](index.md) in one region, and an etcd member in each region.
+At the end of this page each region has its own port49d and broker, and a region that is cut off from the others keeps logging people in. You
+need a working [install](index.md) in one region, and servers for etcd in each. We tested this with three simulated regions, never with real ones.
 
-port49 keeps its state in two stores. The directory store holds what every region must agree on: revocations, second factors and
-the link from each person to their directory entry. The session store holds the rest: tokens, receipts and open sessions. A region
-that loses the directory keeps serving ([what happens](../fix/etcd.md#a-cut-region-at-3am)).
+There are two kinds of etcd here:
 
-With one site, leave `stores.session` out: the session store is then the directory store, and its records live under one prefix. A
-`stores.session` you do name must reach a different cluster, or the same one with the same keys in both blocks. Two blocks that reach one
-cluster and prefix under different names are refused at start. The disk and clock the etcd members need are in
-[Requirements](../reference/requirements.md).
+- **The directory etcd** is the one you have. All regions share it. It holds revocations and second factors.
+- **A session etcd** is new, one for each region. It holds that region's tokens and open logins.
 
-## 1. Set up the two etcd clusters
+=== "systemd"
 
-1. Stretch one directory etcd across the regions, with one member in each. It is the cluster from your install.
+    Follow the steps as they are.
 
-    !!! warning "With two regions, put the third member somewhere else"
-        etcd needs more than half of its members to take a write. With two regions, put a third member in a third place, such as another
-        site. If two of the three members share a region, losing that region stops every change to the directory, such as revoking
-        someone's access, until it is back.
+=== "Containers"
 
-2. Give each region a session etcd of its own, three members, in that region. Keep it in the region: at start each process scans every
-   live context, 500 to a page, under `bulk_timeout` (30 seconds), which takes about contexts / 500 times the round trip to the
-   session etcd.
+    The Compose stack can't be one of several regions, because it always runs its own etcd. Use systemd or Helm.
 
-## 2. Point each region at its stores
+=== "Helm"
 
-In each region's `port49d.yaml` and `port49-broker.yaml`, name the directory etcd's members and that region's session etcd's members.
-Each region names its own session endpoints and nothing else differs. Complete files are in `examples/stores/multi-region/`.
+    Install one release for each region. For step 2, start from `deploy/helm/port49/examples/values-multi-region.yaml`. We haven't tested it on a
+    real cluster.
+
+## 1. Set up the etcd clusters
+
+1. Spread the directory etcd's three members over the regions, one in each. Move one at a time, as
+   [etcd's guide](https://etcd.io/docs/v3.6/op-guide/runtime-configuration/) says.
+
+    !!! warning "With two regions, put the third member in a third place"
+        etcd needs two of its three members. If two are in the region you lose, nobody can revoke access until it is back.
+2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA.
+
+## 2. Point each region at its etcd clusters
+
+In every region, the config of port49d and the broker names both. Only the session etcd's servers differ between regions. Start from the files in
+`/usr/share/doc/port49-server/examples/stores/multi-region/`. This is port49d's part:
 
 ```yaml title="/etc/port49/port49d.yaml"
 stores:
   directory:
     backend: etcd
     etcd:
-      endpoints: [https://etcd-dir-a.example.net:2379, https://etcd-dir-b.example.net:2379, https://etcd-dir-c.example.net:2379]
-      ca_file: /etc/port49/etcd-ca.pem
-      daemon: {cert_file: /etc/port49/etcd-daemon.pem, key_file: /etc/port49/etcd-daemon-key.pem}
+      endpoints: [https://etcd-us.example.com:2379, https://etcd-eu.example.com:2379, https://etcd-ap.example.com:2379]
+      ca_file: /etc/port49/etcd/ca.pem
+      daemon: {cert_file: /etc/port49/etcd/port49d.pem, key_file: /etc/port49/etcd/port49d-key.pem}
+      call_timeout: 500ms
+      start_timeout: 0
   session:
     backend: etcd
     etcd:
-      endpoints: [https://etcd-sess-a.example.net:2379, https://etcd-sess-b.example.net:2379, https://etcd-sess-c.example.net:2379]
-      ca_file: /etc/port49/etcd-ca.pem
-      prefix: /port49/
-      daemon: {cert_file: /etc/port49/etcd-daemon.pem, key_file: /etc/port49/etcd-daemon-key.pem}
+      endpoints: [https://etcd-session-us-1.example.com:2379, https://etcd-session-us-2.example.com:2379, https://etcd-session-us-3.example.com:2379]
+      ca_file: /etc/port49/etcd/ca.pem
+      daemon: {cert_file: /etc/port49/etcd/port49d.pem, key_file: /etc/port49/etcd/port49d-key.pem}
 ```
 
-The keys that matter, from the [`port49d` reference](../reference/config/port49d.md#stores):
+- [`endpoints`](../reference/config/port49d.md#stores-directory-etcd-endpoints): every member, because port49 doesn't find members by itself
+- [`call_timeout`](../reference/config/port49d.md#stores-directory-etcd-call_timeout): at least four times the round trip between your regions
+- [`encryption`](../reference/config/port49d.md#encryption): the same encryption key in every region. port49 doesn't start with another one.
 
-- [`stores.directory.etcd.endpoints`](../reference/config/port49d.md#stores-directory-etcd-endpoints): every member of the directory etcd.
-- [`stores.session.backend`](../reference/config/port49d.md#stores): `etcd`, for a session etcd of the region's own.
-- `stores.session.etcd.endpoints`: every member of this region's session etcd.
+## 3. Switch over
 
-List every member. The list is static: there is no member discovery, so a member replaced at a new address needs a config change
-and a restart. With one endpoint, a reboot of that member sends the region's devices to break-glass (the device's local login).
+This ends every open session, and people log in again. Revocations stay in force.
 
-!!! warning "Never mix backends"
-    A split starts on fresh stores. There is no migration from one store to two.
+1. Stop port49d and the broker everywhere. Until step 4 below, only [break-glass](device/index.md#break-glass) works.
+2. With the new config in place, print the roles with [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles), and split
+   them into one file for each kind of etcd:
 
-=== "systemd"
+    ```sh title="On the port49d server"
+    port49d store-roles > roles.sh
+    sed '/for the session store/,$d' roles.sh > roles-directory.sh
+    sed -n '/for the session store/,$p' roles.sh > roles-session.sh
+    ```
+3. On the directory etcd, delete port49d's old role first. It allows more than the new one, and port49d refuses to start with it:
 
-    Put the two files on each region's servers.
+    ```sh title="On an etcd server, of the directory etcd"
+    etcdctl role delete port49_daemon
+    sh roles-directory.sh
+    ```
 
-=== "Containers"
+    Lines that say `already exists` are fine here. Then on each session etcd, run `roles-session.sh` and turn on the login check, as in [step 5 of the install](systemd.md#5-give-port49-its-etcd-roles).
+4. Start the brokers, then port49d. For about five minutes a new token may be refused (`token_spent`), and the alert
+   [`port49_store_restore_detected`](../reference/alerts.md#port49_store_restore_detected) fires, because the session etcd is new. Both pass.
 
-    The stack runs one host with its own etcd. For several regions, run the stack on one host per region, with the region's own secrets, and
-    point the configs as above.
-
-=== "Helm"
-
-    Install with `-f examples/values-multi-region.yaml`, replacing the example names. Each region's release names its own session endpoints.
-
-## 3. Give port49 its roles in both clusters
-
-Run [`port49d store-roles`](../reference/commands.md#port49d-store-roles) once against the stretched directory cluster, and its session section against each region's
-session etcd, each as that cluster's root. It prints one section per cluster. See step 5 of your install guide for how to run the output.
-
-## 4. Give each device one region
-
-Put the `port49d` of one region only in a device's server list. A token lives in the session etcd of the region that minted it, so
-another region's `port49d` finds none and answers `FAIL` (`token_not_found`). Most devices do not go on to break-glass after a `FAIL`.
-
-## 5. Use the same encryption keys everywhere
-
-Every region holds the same `encryption:` keys. A process that lacks the current key id behaves in one of two ways. With a directory
-store of its own (a split), it exits 1, naming the store and the id. With one shared store, the start goes on and the alert
-[port49_crypt_store_key_unknown](../reference/alerts.md#port49_crypt_store_key_unknown) fires. The rotation steps are on
-[Rotate the encryption key](../operate/keys/encryption-key.md).
-
-To check, run `port49d store-status` in each region.
+To check, run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) in each region:
 
 ```sh title="On the port49d server"
 port49d store-status
 ```
 
-**You should see:** one line per store, each saying `reachable`, and exit code 0. [`port49d store-status`](../reference/commands.md#port49d-store-status) says what each line means.
+**You should see:** a `directory` and a `session` line, both `reachable`.
+
+## 4. Give each device one region
+
+On each device, list only the port49d servers of its own region.
+
+!!! warning "Never list two regions on one device"
+    A token works only in the region that made it. Another region refuses it, and most devices don't try the emergency account after a refusal.
+
+**Next:** [Check that everything is healthy](../operate/check-health.md).
+
+When you need it: [what each etcd holds and what fails with it](../agents/stores.md).

@@ -3,14 +3,10 @@ package docgen
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/devicecert"
@@ -124,23 +120,23 @@ func splitRow(line string) []string {
 	return append(cells, strings.TrimSpace(cur.String()))
 }
 
-// ReasonPage is the reference page for the closed reason vocabulary: one row per decision.Reasons(), in
-// declared order, with the operator's text for it (reason_codes.yaml). It fails, naming them all, on a code
+// ReasonPage is the reference page for the closed reason vocabulary in its two forms: one row per decision.Reasons(),
+// in declared order, with the operator's text for it (reason_codes.yaml). It fails, naming them all, on a code
 // with no row in spec §5.7's table or no text, and on a row or a text with no code.
-func ReasonPage(spec []byte, desc map[string]string) (string, error) {
+func ReasonPage(spec []byte, desc map[string]Text) (Renders, error) {
 	rows, err := SpecTable(spec, "#### Reason codes")
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	inSpec := map[string]bool{}
 	var order []string
 	for _, r := range rows {
 		if len(r) < 2 {
-			return "", fmt.Errorf("a reason row of the spec has %d cells, want 2: %q", len(r), r)
+			return Renders{}, fmt.Errorf("a reason row of the spec has %d cells, want 2: %q", len(r), r)
 		}
 		c := strings.Trim(r[0], "` ")
 		if inSpec[c] {
-			return "", fmt.Errorf("reason codes: %s appears twice in the spec's table", c)
+			return Renders{}, fmt.Errorf("reason codes: %s appears twice in the spec's table", c)
 		}
 		inSpec[c] = true
 		order = append(order, c)
@@ -156,7 +152,7 @@ func ReasonPage(spec []byte, desc map[string]string) (string, error) {
 		}
 	}
 	for _, k := range wanted {
-		if strings.TrimSpace(desc[k]) == "" {
+		if strings.TrimSpace(desc[k].Full) == "" {
 			problems = append(problems, "no description for "+k)
 		}
 	}
@@ -174,38 +170,32 @@ func ReasonPage(spec []byte, desc map[string]string) (string, error) {
 		}
 	}
 	if len(problems) > 0 {
-		return "", fmt.Errorf("reason codes: %s", strings.Join(problems, "; "))
+		return Renders{}, fmt.Errorf("reason codes: %s", strings.Join(problems, "; "))
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: Reason codes\ndescription: %s\n---\n\n%s\n\n# Reason codes\n\n%s\n\n"+
-		"| Reason | Meaning |\n|---|---|\n",
-		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
+	var people, agents strings.Builder
+	what := oneLine(desc[descDescription].Full)
+	fmt.Fprintf(&people, "---\ntitle: Reason codes\ndescription: %s\n---\n\n%s\n\n# Reason codes\n\n%s\n\n"+
+		"Where a code means something else on another event is in the [complete entries](%s), under the same anchor.\n\n"+
+		"| Reason | What it means | What to do |\n|---|---|---|\n",
+		jsonString(what), Header, strings.TrimSpace(desc[descIntro].ForPeople()), fullLink(reasonPage))
+	agents.WriteString(agentsHead("Reason codes", reasonPage, what, desc[descIntro].Full) +
+		"\n| Reason | Meaning | What to do |\n|---|---|---|\n")
 	for _, r := range decision.Reasons() {
-		fmt.Fprintf(&b, "| `%s` | %s |\n", r, cell(desc[string(r)]))
+		d := desc[string(r)]
+		fmt.Fprintf(&people, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", r, r, cell(d.ForPeople()), cell(d.Do))
+		fmt.Fprintf(&agents, "| <a id=\"%s\"></a>`%s` | %s | %s |\n", r, r, cell(d.Full), cell(d.Do))
 	}
-	return b.String(), nil
+	return Renders{People: people.String(), Agents: agents.String()}, nil
 }
 
 // LoadDecisionLogDescriptions reads the decision log's descriptions file under root.
-func LoadDecisionLogDescriptions(root string) (map[string]string, error) {
+func LoadDecisionLogDescriptions(root string) (map[string]Text, error) {
 	return loadText(root, decisionLogDesc)
 }
 
 // LoadReasonDescriptions reads the reason codes' descriptions file under root.
-func LoadReasonDescriptions(root string) (map[string]string, error) {
+func LoadReasonDescriptions(root string) (map[string]Text, error) {
 	return loadText(root, reasonDesc)
-}
-
-func loadText(root, name string) (map[string]string, error) {
-	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]string{}
-	if err := yaml.Unmarshal(b, &out); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	return out, nil
 }
 
 // Field is one JSON field of the decision record. Path is dotted: a map key is <name> and a list item is [].
@@ -275,16 +265,17 @@ func writtenBy(s string) string {
 
 // reportEvents are the events that share the envelope and decide nothing, from the spec's prose after the
 // events table (section 5.7). Which events the code has is checked against these and the spec table.
-var reportEvents = [][3]string{
-	{"account", "daemon", "What a device says it did, such as a command that was run. The details are in the `record` block."},
-	{"account_gap", "daemon", "Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run."},
-	{"unvalidated", "daemon", "A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it."},
-	{"inventory_change", "daemon and broker", "A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device."},
-	{"directory_forget", "broker", "An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry."},
-	{"second_factor_reset", "broker", "An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment."},
-	{"sign_in_unlock", "broker", "An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held."},
-	{"enrollments_import", "broker", "An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time."},
-	{"generic_platform", "daemon", "port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory."},
+// The last cell is what the page for people says.
+var reportEvents = [][4]string{
+	{"account", "daemon", "What a device says it did, such as a command that was run. The details are in the `record` block.", "What a device says it did, such as a command that was run."},
+	{"account_gap", "daemon", "Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run.", "Accounting records that port49 received and could not log. For that time, a command missing from the log may still have been run."},
+	{"unvalidated", "daemon", "A packet that no shared key could validate, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it.", "A packet or connection that port49d refused. `unvalidated.diagnosis` says why."},
+	{"inventory_change", "daemon and broker", "A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device.", "A change of policy or inventory that can affect who gets access to a device."},
+	{"directory_forget", "broker", "An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry.", "Someone ran `port49 directory forget`."},
+	{"second_factor_reset", "broker", "An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment.", "Someone reset a person's second factor, or created the store for them."},
+	{"sign_in_unlock", "broker", "An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held.", "Someone ran `port49 directory unlock`."},
+	{"enrollments_import", "broker", "An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time.", "Someone ran `port49 directory import`."},
+	{"generic_platform", "daemon", "port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory.", "port49 doesn't know a device's platform and uses generic settings."},
 }
 
 // tlsOutcomes is every tls_outcome value: the two that admit a handshake, then every refusal.
@@ -292,20 +283,20 @@ func tlsOutcomes() []devicecert.Outcome {
 	return append([]devicecert.Outcome{devicecert.OK, devicecert.Resumed}, devicecert.Outcomes...)
 }
 
-// DecisionLogPage is the reference page for the decision log: the events table of spec §5.7, every field of
+// DecisionLogPage is the reference page for the decision log in its two forms. The complete one has the events table of spec §5.7, every field of
 // the record with its type and description, and the tls_outcome vocabulary. It fails, naming them all, if a
 // field or an outcome has no description, a description has no field, or an entry is still a DRAFT.
-func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
+func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 	events, err := SpecTable(spec, "#### Events")
 	if err != nil {
-		return "", err
+		return Renders{}, err
 	}
 	fields := RecordFields()
 	have := map[string]bool{descDescription: true, descIntro: true}
 	var problems []string
 	check := func(key string) {
 		have[key] = true
-		d := strings.TrimSpace(desc[key])
+		d := strings.TrimSpace(desc[key].Full)
 		switch {
 		case d == "":
 			problems = append(problems, "no description for "+key)
@@ -340,17 +331,17 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		problems = append(problems, "no field for description "+k)
 	}
 	if len(problems) > 0 {
-		return "", fmt.Errorf("%s: %s", decisionLogDesc, strings.Join(problems, "; "))
+		return Renders{}, fmt.Errorf("%s: %s", decisionLogDesc, strings.Join(problems, "; "))
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: Decision log\ndescription: %s\n---\n\n%s\n\n# Decision log\n\n%s\n",
-		jsonString(oneLine(desc[descDescription])), Header, proseBlocks(strings.TrimSpace(desc[descIntro])))
+	what := oneLine(desc[descDescription].Full)
+	b.WriteString(agentsHead("Decision log", decisionLogPage, what, desc[descIntro].Full))
 
 	b.WriteString("\n## Events\n\nA decision event records one decision, with a verdict and a reason. `blob` is the one exception.\n\n" +
 		"| Event | Written by | What it records |\n|---|---|---|\n")
 	for _, r := range events {
-		fmt.Fprintf(&b, "| %s | %s | %s |\n", r[0], writtenBy(r[1]), cell(desc[eventKey+strings.Trim(r[0], "` ")]))
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", r[0], writtenBy(r[1]), cell(desc[eventKey+strings.Trim(r[0], "` ")].Full))
 	}
 	b.WriteString("\n### Report events\n\nA report event is not a decision, so it has no verdict.\n\n" +
 		"| Event | Written by | What it records |\n|---|---|---|\n")
@@ -360,7 +351,7 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 
 	b.WriteString("\n## Fields\n\n| Field | Type | Description |\n|---|---|---|\n")
 	for _, f := range fields {
-		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", f.Path, f.Type, cell(desc[f.Path]))
+		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", f.Path, f.Type, cell(desc[f.Path].Full))
 	}
 
 	b.WriteString("\n## The tls_outcome values {#tls_outcome}\n\n" +
@@ -374,12 +365,12 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		if o.Struck() {
 			strike = "yes"
 		}
-		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", o, cell(desc[tlsOutcomeKey+string(o)]), strike)
+		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", o, cell(desc[tlsOutcomeKey+string(o)].Full), strike)
 	}
 	b.WriteString("\nTwo more values are never in a record. They are label values of `port49_tls_handshakes_total` only, " +
 		"and both mean the device was admitted:\n\n")
 	for _, o := range []devicecert.Outcome{devicecert.OK, devicecert.Resumed} {
-		fmt.Fprintf(&b, "- `%s`: %s\n", o, cell(desc[tlsOutcomeKey+string(o)]))
+		fmt.Fprintf(&b, "- `%s`: %s\n", o, cell(desc[tlsOutcomeKey+string(o)].Full))
 	}
 
 	b.WriteString("\n## packet_fields\n\n" +
@@ -443,5 +434,5 @@ func DecisionLogPage(spec []byte, desc map[string]string) (string, error) {
 		"it, because `session.username` is in lower case and has no `DOMAIN\\` prefix and no `@suffix`. Don't type the " +
 		"password into a command or a search field: it would then be in your shell's history or in another log.\n" +
 		"3. Until the password is changed, treat the record as a secret, also in every system your logs are sent to.\n")
-	return b.String(), nil
+	return Renders{People: decisionLogForPeople(events, desc), Agents: b.String()}, nil
 }

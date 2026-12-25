@@ -60,7 +60,7 @@ Example:
 
 Exit codes: 0 done; 1 not.
 
-More: ` + Page + `#x-y
+More: ` + Page("x y") + `#x-y
 `
 	if b.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", b.String(), want)

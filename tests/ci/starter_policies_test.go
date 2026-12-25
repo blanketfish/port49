@@ -25,7 +25,7 @@ var mergedPolicies = map[string]bool{"examples/oxidized/policy.yaml": true}
 
 // wantPolicies are policies the search must find, so that one that finds nothing does not pass.
 var wantPolicies = []string{"deploy/compose/config/policy.yaml", "deploy/systemd/config/policy.yaml",
-	"docs/site/install/first-policy.md", "docs/site/automate/ai-agents.md"}
+	"docs/site/install/first-policy.md", "docs/site/operate/policy/examples.md", "docs/site/use/ai-agents.md"}
 
 var fencedYAML = regexp.MustCompile("(?ms)^([ \t]*)```ya?ml[^\n]*\n(.*?)^[ \t]*```")
 
@@ -164,8 +164,8 @@ func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
 	// The messages link to sections that are there, and the page names the newest set where it says what to move to.
 	_, anchor, _ := strings.Cut(policy.JunosSetPage, "#")
 	// The messages link to the Junos pages, and each anchor is there.
-	for _, pg := range []struct{ file, id string }{{"platform-sets-junos.md", anchor}, {"junos-reply-size.md", "junos-reply-size"}} {
-		text, err := os.ReadFile(filepath.Join(docsRoot, "operate", "policy", pg.file))
+	for _, pg := range []struct{ file, id string }{{"agents/platform-sets-junos.md", anchor}, {"install/device/juniper-junos.md", "junos-reply-size"}} {
+		text, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(pg.file)))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,0 +1,94 @@
+---
+title: Sign in with a client certificate
+description: Let people sign in with a certificate from your company's CA, and make port49 refuse the ones the CA has revoked.
+---
+
+# Client certificate
+
+People sign in with a certificate that your company's CA already gave them. At the end, the broker trusts that CA and refuses a
+certificate the CA has revoked.
+
+You need the CA's certificate, and certificates that hold **exactly one email address** as a subject alternative name.
+`alice@example.com` there becomes `user:alice@example.com` in your policy. port49 doesn't read the common name.
+
+## 1. Name the CA
+
+```yaml title="port49-broker.yaml"
+broker:
+  identity:
+    humans:
+      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+```
+
+[`trust_anchor_file`](../../reference/config/port49d.md#broker-identity-humans-trust_anchor_file) holds one CA certificate. This is how port49
+ships, so with systemd and containers you only need the file in place. With Helm it is `ca.crt` in the Secret
+`port49-broker-tls`, and the path is `/etc/port49/broker/ca.crt`.
+
+## 2. Say how port49 learns that a certificate was revoked
+
+A CA tells the world in one of two ways: a server that answers for one certificate (OCSP), or a list it publishes (a CRL).
+Look in one person's certificate:
+
+```sh title="On your workstation"
+openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
+```
+
+!!! warning "The wrong choice refuses everyone"
+    port49 ships set to OCSP. If you see no `OCSP - URI:` line, which is common with AD CS and step-ca, use the CRL.
+
+=== "OCSP"
+
+    ```yaml title="port49-broker.yaml"
+    broker:
+      certificate_status: {ocsp: {use_aia: true}}
+    ```
+
+=== "CRL"
+
+    ```yaml title="port49-broker.yaml"
+    broker:
+      certificate_status:
+        crls:
+          - name: corp_ca
+            url: http://crl.example.com/corp-ca.crl
+            issuer_file: /etc/port49/broker/client-ca.pem
+    ```
+
+    - [`url`](../../reference/config/port49d.md#broker-certificate_status-crls-url) is the `URI:` you saw. A list kept as a
+      [`file`](../../reference/config/port49d.md#broker-certificate_status-crls-file) works too, except with Helm.
+    - [`issuer_file`](../../reference/config/port49d.md#broker-certificate_status-crls-issuer_file) is the CA that signs the list.
+    - If an intermediate CA issues people's certificates, name the root's list too. Without it, everyone is refused.
+
+!!! warning "Replace `disabled: true`"
+    The Compose example has `certificate_status: {disabled: true}`, for a trial. With it, a stolen certificate keeps working after your CA
+    has revoked it.
+
+## 3. Restart the broker
+
+[`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) reads the config first. With Helm, put the block
+under `config.broker` in `values.yaml`.
+
+--8<-- "docs/site/_snippets/restart-broker.md"
+
+Read the broker's log. If a line says that certificates `will be refused`, it names the CA that no list covers.
+
+## Keep the list fresh
+
+!!! warning "A list that runs out locks everyone out"
+    Every CRL has a date for its next update. If your CA hasn't published a new one by then, port49 refuses every certificate with
+    `certificate_status_unavailable`. The alerts that port49 ships watch only your devices' lists, so add a rule with this expression when you turn on
+    [monitoring](../monitoring.md). It warns an hour before:
+
+```promql title="expr of your own rule"
+time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
+```
+
+To let people in while the CA is broken, set [`on_unavailable: allow`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable). Revoked certificates
+then get in too, so set it back afterwards.
+
+When someone leaves, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
+[`port49 revoke`](../../reference/commands/port49.md#port49-revoke) as well ([how](../../operate/people/revoke.md)).
+
+Next: [Set up your own client](../your-client.md), and sign in.
+
+When you need it: [every case](../../agents/sign-in.md#certificates).

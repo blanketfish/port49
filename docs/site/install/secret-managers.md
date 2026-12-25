@@ -1,62 +1,97 @@
 ---
-title: Keep secrets in a secrets manager
-description: Put the sealing key in a systemd credential, a Compose secret, or a Vault or External Secrets file, and which of these port49 accepts.
+title: Secrets in a secrets manager
+description: Put port49's keys in a systemd credential, a Compose secret, Vault or External Secrets, and which of these port49 accepts.
 ---
 
-# Keep secrets in a secrets manager
+# Secrets in a secrets manager
 
-This page is for when your install guide's plain files are not enough. At the end the sealing key, and where it can, the device keys,
-come from your own secrets manager as files that pass port49's [secret-file rule](../how-it-works/secret-files.md#the-secret-file-rule).
-Do this after the install works. port49 has no client for any secret store: a store reaches it as a file that an agent renders.
+At the end of this page port49 reads its keys from files that your secrets manager makes. You need a working [install](index.md). port49 doesn't
+talk to Vault or any other manager itself: something must write each secret to a file, and the file must pass
+[the secret-file rule](#the-secret-file-rule).
 
-## systemd: `LoadCredential=`
+## Set it up
 
-`LoadCredential=` keeps port49d's encryption key unreadable to everyone but port49d. systemd renders the file
-`root:root` 0440 with an ACL granting only `port49d`, and port49d reads that ACL, so the file is accepted.
+=== "systemd"
 
-1. On the port49d server, in a drop-in (`systemctl edit port49d`), add
-   `LoadCredential=encryption.key:/etc/port49/secrets/encryption.key`.
-2. In `port49d.yaml`, set [`encryption.current.secret_ref`](../reference/config/port49d.md#encryption-current-secret_ref) to
-   `file:/run/credentials/port49d.service/encryption.key`. Leave `file_dir` as shipped.
-3. Restart port49d.
+    systemd can hand port49d the encryption key so that no other user can read it. We tested this for port49d only, so leave the broker's key as it is.
 
-**You should see:** port49d starts and the log has no refusal naming the file.
+    1. Run `sudo systemctl edit port49d` and add:
 
-Device keys stay in `/etc/port49/keys`. systemd cannot add a credential to a running unit, and a restart
-closes every session in flight. We haven't tested the broker's unit form, so the broker keeps a file
-readable by `port49-broker`.
+        ```ini title="/etc/systemd/system/port49d.service.d/override.conf"
+        [Service]
+        LoadCredential=encryption.key:/etc/port49/secrets/encryption.key
+        ```
+    2. Name the new place in [`secret_ref`](../reference/config/port49d.md#encryption-current-secret_ref):
 
-## Containers: Compose `secrets:`
+        ```yaml title="/etc/port49/port49d.yaml"
+        encryption:
+          current: {id: e1, secret_ref: file:/run/credentials/port49d.service/encryption.key}
+        ```
+    3. Run `sudo systemctl restart port49d`. Open sessions end.
 
-The host file must be `root:65532` mode 0440. Compose applies no `uid`, `gid` or `mode` from the long syntax,
-and port49d refuses `0444`. Adding a secret recreates port49d, so don't use it for device keys. It may carry
-the encryption key. We haven't tested that on its own.
+    Keep the TACACS+ keys in `/etc/port49/keys`. As credentials, each new one would need a restart.
 
-## Helm: how the chart mounts secrets
+=== "Containers"
 
-The chart mounts every secret as a file, never an environment variable, and never with `subPath`. The pod
-sets `fsGroup: 65532` with `fsGroupChangePolicy: OnRootMismatch`, and the volume's `defaultMode` is `0440`,
-so files are `root:65532` 0440.
+    Compose's `secrets:` can carry the encryption key. The file on the host must belong to `root:65532` with mode 0440, because Compose ignores
+    `uid`, `gid` and `mode`. We haven't tested this for the encryption key by itself.
 
-A `subPath` mount of a Secret does not update in place, because the kubelet updates only a whole mount.
+    Keep the TACACS+ keys as the install made them. As Compose secrets, each new one would restart port49d.
 
-## Which secret agents work
+=== "Helm"
 
-port49 has no client for any secret store. A store reaches it as a file its agent renders, and the file has
-to pass the secret-file rule.
+    Let a manager fill the Secrets that the [install](helm.md#3-make-the-secrets) made by hand. What works:
 
-| Mechanism | device keys | Encryption key | Why |
-|---|---|---|---|
-| External Secrets into a Secret volume | Yes | Yes | A new version reaches a running process. `examples/external-secret.yaml` has one Secret key per version. |
-| Vault Agent injector | No | Yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` | By default the agent is uid 100 and owns the file, and port49d refuses the owner. With the annotation the file is port49d's own. A new version is a pod rollout, which fails the no-restart need of a device key. |
-| Secrets Store CSI driver | No | No | Its files are `root` 0644 (a world bit: refused), or 0440, which the process's user cannot read. The driver sets no group for `fsGroup` to act on. |
+    | Tool | TACACS+ keys | Encryption key |
+    |---|---|---|
+    | External Secrets | yes | yes |
+    | Vault Agent injector | no: a new key needs new pods | yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` |
+    | Secrets Store CSI driver | no | no: port49 refuses its files |
 
-??? info "How we tested this"
-    - `LoadCredential=` and Compose `secrets:`:
-      [L84](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md)
-      (systemd 255, Ubuntu 24.04, the shipped unit).
-    - The `subPath` mount did not change after three minutes while the whole mount did, and External Secrets
-      reached a running process: [L82](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md)
-      (kind v0.29.0, node image v1.33.1).
-    - Vault Agent and the CSI driver:
-      [L83](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).
+    `deploy/helm/port49/examples/external-secret.yaml` fills `port49-device-keys` from Vault. Put in your own names and apply it in the namespace
+    `port49`.
+
+    !!! warning "Don't use a ClusterSecretStore without `conditions`"
+        It lets anyone who can create an ExternalSecret in any namespace read your TACACS+ keys. `external-secret-clusterstore.yaml`
+        shows how to limit it.
+
+    If you mount a Secret yourself, use `defaultMode: 0440` with `fsGroup: 65532`, and never `subPath`: such a file never updates.
+
+**You should see:** port49d starts, and its log has no line that refuses the file.
+
+## How port49 reads secret files
+
+A config or policy never holds a secret, only its place, as `secret_ref`:
+
+- `file:/etc/port49/keys/core-v1` is a file. Prefer this.
+- `env:PORT49_KEY_CORE_V1` is an environment variable. A new one needs a restart, and `docker inspect` shows it.
+
+If you pasted a secret there by mistake, change that secret.
+
+A policy can take keys only from [`key_secret_refs.file_dir`](../reference/config/port49d.md#key_secret_refs-file_dir), or from a variable that starts
+with [`env_prefix`](../reference/config/port49d.md#key_secret_refs-env_prefix). So keep the encryption key outside that folder.
+
+### The secret-file rule
+
+port49 refuses a secret file that someone else could read or change. The file passes when:
+
+- its owner is the user that port49 runs as, or root
+- others have no access, and only the owner can write. 0400, 0440 and 0600 pass, 0644 doesn't.
+- a group that can read it is one of port49's own. Debian's `ssl-cert` isn't.
+- no access list (ACL) entry lets in anyone else
+- no one but root or port49's user can write to any folder above it
+- if it is a link, a TACACS+ key's real file is under `file_dir`
+
+The log line that refuses a file names it and the fix. For example, `the directory /etc/port49 is mode drwxrwxr-x, writable by others than its
+owner` means: run `chmod go-w /etc/port49`, and restart port49d.
+
+### Adding a key file {#when-a-key-file-is-not-there-yet}
+
+Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps the old key, and the alert
+[`port49_key_secret_files_changed`](../reference/alerts.md#port49_key_secret_files_changed) fires.
+
+**Next:** [Rotate a device key](../operate/keys/device-key.md).
+
+When you need it: [every check on a secret file](../agents/servers.md#secret-file-checks), and how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
+[External Secrets and `subPath`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), and
+[Vault and the CSI driver](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).

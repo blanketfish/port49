@@ -1,0 +1,52 @@
+---
+title: Revocation
+description: What happens when you revoke someone, how fast it works, and the sessions it can't reach.
+---
+
+# Revocation
+
+To revoke is to end access that someone already has, for example when a laptop is stolen or a person leaves. This page says what a
+revocation does and what it can't do. To revoke someone now, go to
+[Someone left or lost a laptop](../../operate/people/revoke.md).
+
+## What happens
+
+When an admin revokes a person with [`port49 revoke`](../../reference/commands/port49.md#port49-revoke):
+
+1. The broker writes down that this person is revoked. From this moment they get no new token.
+2. It closes their connection and deletes the tokens they haven't used.
+3. It ends their logins on devices. The next command they type is refused with `credential_revoked`.
+4. It lists the sessions it could not end. Close those on the device yourself.
+
+A revocation of a person or a certificate stays until someone lifts it, also through a restart. It has no end date, because the agent on
+the stolen laptop would just connect again.
+
+## What revocation cannot do
+
+!!! warning "Junos and SR Linux: an open session goes on"
+    TACACS+ gives a server no way to close a session. port49 can only say no when the device asks, and these two don't ask about
+    each command. Close the session on the device. Junos asks once more if you set `authorization-time-interval`, but in our
+    tests its session stayed open after the no.
+
+On Arista EOS and Cisco devices the session also stays open, but each command in it is refused. A change that is being committed is not stopped.
+
+!!! warning "If someone copied your token, `port49 revoke --mine` is not enough"
+    It ends your own logins, but leaves nothing behind. When you log in to that device again under the same username, the other person's open
+    session works again too. Close their session on the device first, or ask an admin to revoke you.
+
+A script gets a new certificate all the time, and a revocation of the old one doesn't cover the new one. So revoke the script's name,
+with `port49 revoke --principal spiffe://...`, and stop its CA from renewing.
+
+## What else ends access
+
+You don't always have to revoke. port49 also refuses a person's next command when:
+
+- your CA lists their certificate as revoked
+- they sign out at an identity provider that tells port49, such as Keycloak
+- the policy or the directory no longer gives them access. The broker checks every 5 minutes
+  ([`broker.refresh_interval`](../../reference/config/port49d.md#broker-refresh_interval)).
+
+Disabling someone in Entra ID does not reach port49
+([why](../../install/sign-in/oidc.md)). Revoke them too.
+
+Every step and every case: [What a revocation does](../../agents/stores.md#what-a-revocation-does).

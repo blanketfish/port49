@@ -2,8 +2,10 @@ package docgen
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -86,13 +88,18 @@ func pageURL(siteURL, path string) string {
 	return siteURL + path + "/"
 }
 
-// pageMeta reads the title and description of docs/<path>.
-func pageMeta(docs, path string) (title, description string, err error) {
-	b, err := os.ReadFile(filepath.Join(docs, filepath.FromSlash(path)))
-	if err != nil {
-		return "", "", err
+// pageMeta reads the title and description of docs/<path>. A page this run generates is read from generated, so a
+// page that is not written yet has them too.
+func pageMeta(docs, path string, generated map[string]string) (title, description string, err error) {
+	text, ok := generated[siteRoot+"/"+path]
+	if !ok {
+		b, err := os.ReadFile(filepath.Join(docs, filepath.FromSlash(path)))
+		if err != nil {
+			return "", "", err
+		}
+		text = string(b)
 	}
-	rest, ok := strings.CutPrefix(string(b), "---\n")
+	rest, ok := strings.CutPrefix(text, "---\n")
 	if !ok {
 		return "", "", fmt.Errorf("%s has no front matter", path)
 	}
@@ -110,13 +117,36 @@ func pageMeta(docs, path string) (title, description string, err error) {
 	return fm.Title, oneLine(fm.Description), nil
 }
 
-// startHere is the first section of llms.txt, in this order.
-var startHere = []string{"automate/ai-agents-setup.md", "automate/ai-agents.md"}
+// startHere is where the first section of llms.txt starts, in this order.
+var startHere = []string{"agents/index.md", "agents/rules.md", "agents/set-up-port49.md"}
+
+// agentPages is every page of the agent area (docs/site/agents), which the menu does not show: startHere, then the
+// rest by path. A page this run writes counts too, though it may not be on the disk yet.
+func agentPages(docs string, generated map[string]string) ([]string, error) {
+	out := slices.Clone(startHere)
+	err := filepath.WalkDir(filepath.Join(docs, "agents"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+		rel, err := filepath.Rel(docs, p)
+		if rel = filepath.ToSlash(rel); err == nil && !slices.Contains(out, rel) {
+			out = append(out, rel)
+		}
+		return err
+	})
+	for p := range generated {
+		if rel, ok := strings.CutPrefix(p, siteRoot+"/"); ok && strings.HasPrefix(rel, "agents/") && !slices.Contains(out, rel) {
+			out = append(out, rel)
+		}
+	}
+	slices.Sort(out[len(startHere):])
+	return out, err
+}
 
 // LLMsTxt is docs/site/llms.txt in the llmstxt.org shape: the site's name, a summary from index.md's
-// description, a "Read this first" section for an agent, then one section per nav section, in nav order.
-// docs is the docs directory (docs/site). A start-here page is listed again in its own nav section.
-func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
+// description, a "For AI agents" section with the agent area, then one section per nav section, in nav order.
+// docs is the docs directory (docs/site); generated holds the pages this run writes, by repository path.
+func LLMsTxt(mkdocsYAML []byte, docs string, generated map[string]string) (string, error) {
 	siteURL, sections, err := parseNav(mkdocsYAML)
 	if err != nil {
 		return "", err
@@ -124,7 +154,7 @@ func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 	// site_url is the bare root: mike publishes each version under it. The links name latest, so
 	// they stay valid across releases and never point at a copy a release will replace.
 	siteURL = strings.TrimSuffix(siteURL, "/") + "/latest/"
-	_, summary, err := pageMeta(docs, "index.md")
+	_, summary, err := pageMeta(docs, "index.md", generated)
 	if err != nil {
 		return "", err
 	}
@@ -134,7 +164,7 @@ func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# port49\n\n> %s\n", summary)
 	line := func(label, path string) error {
-		title, desc, err := pageMeta(docs, path)
+		title, desc, err := pageMeta(docs, path, generated)
 		if err != nil {
 			return err
 		}
@@ -147,8 +177,12 @@ func LLMsTxt(mkdocsYAML []byte, docs string) (string, error) {
 		fmt.Fprintf(&b, "- [%s](%s): %s\n", label, pageURL(siteURL, path), desc)
 		return nil
 	}
-	b.WriteString("\n## Read this first\n\n")
-	for _, p := range startHere {
+	b.WriteString("\n## For AI agents\n\n")
+	agents, err := agentPages(docs, generated)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range agents {
 		if err := line("", p); err != nil {
 			return "", err
 		}

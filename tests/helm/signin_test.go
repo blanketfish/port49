@@ -1,12 +1,15 @@
 package helm
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/docblocks"
 )
 
@@ -53,7 +56,7 @@ func checkSignInChoices(t *testing.T, r renderer) {
 		if name == "directory password" {
 			// the guide has the reader add the directory block from The directory page
 			var block string
-			for _, b := range docblocks.Lang(read(t, "docs/site/install/sign-in/directory.md"), "yaml") {
+			for _, b := range docblocks.Lang(read(t, "docs/site/install/sign-in/groups.md"), "yaml") {
 				if strings.Contains(b.Body, "servers:") && strings.Contains(b.Body, "directory:") {
 					block = b.Body
 				}
@@ -83,43 +86,48 @@ func checkSignInChoices(t *testing.T, r renderer) {
 	}
 }
 
-// Step 5 of the Helm guide makes local copies of both configs with sed, so that `port49d store-roles` finds the
-// etcd files on the reader's computer. No path inside the pod may be left, or the command stops with "no such
-// file". A path the chart adds later fails this test, and the guide gets another replacement.
-func checkRolesStepRewritesEveryEtcdPath(t *testing.T, r renderer) {
+// Step 5 of the Helm guide writes stores.yaml, the one file `port49d store-roles` reads there. It must have the shape
+// store-roles accepts, name both etcd users' certificates, and those must be the certificates step 3 puts in the
+// Secrets that the pods log in to etcd with: a role for another certificate's name leaves port49d unable to start.
+func checkRolesStepNamesThePodsCertificates(t *testing.T, r renderer) {
 	readme := read(t, "deploy/helm/port49/README.md")
 	i := strings.Index(readme, "## 5. Give port49 its etcd roles")
 	j := strings.Index(readme, "## 6. Start port49")
 	if i < 0 || j < i {
 		t.Fatal("the Helm guide has no step 5 before step 6")
 	}
-	step := readme[i:j]
-	docs := render(t, r, "")
-	for file, want := range map[string]struct{ cm, key string }{
-		"port49d":       {"t-port49d", "port49d.yaml"},
-		"port49-broker": {"t-broker", "port49-broker.yaml"},
-	} {
-		// the yq line of this file, and the sed replacements that follow it
-		start := strings.Index(step, `.data."`+want.key+`"`)
-		if start < 0 {
-			t.Fatalf("step 5 does not pick %s out of its ConfigMap", want.key)
+	var file string
+	for _, b := range docblocks.Lang(readme[i:j], "sh") {
+		if m := regexp.MustCompile(`(?s)cat > stores\.yaml <<EOF\n(.*?)\nEOF\n`).FindStringSubmatch(b.Body); m != nil {
+			file = m[1]
 		}
-		block := step[start:]
-		if end := strings.Index(block, "> "+want.key); end >= 0 {
-			block = block[:end]
+	}
+	if file == "" {
+		t.Fatal("step 5 does not write stores.yaml")
+	}
+	// store-roles reads the files the block names
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "port49-pki"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"etcd-ca.pem", "port49d.pem", "port49d-key.pem", "port49-broker.pem", "port49-broker-key.pem"} {
+		if err := os.WriteFile(filepath.Join(home, "port49-pki", f), nil, 0o600); err != nil {
+			t.Fatal(err)
 		}
-		subs := regexp.MustCompile(`s#([^#]+)#([^#]+)#`).FindAllStringSubmatch(block, -1)
-		if len(subs) == 0 {
-			t.Fatalf("%s: step 5 has no sed replacements", file)
-		}
-		text := str(at(one(t, docs, "ConfigMap", want.cm), "data", want.key))
-		for _, m := range subs {
-			text = strings.ReplaceAll(text, m[1], strings.ReplaceAll(m[2], "$HOME", "/home/x"))
-		}
-		for _, l := range strings.Split(text, "\n") {
-			if strings.Contains(l, "/etc/port49/etcd") {
-				t.Errorf("%s: after step 5's replacements this line still names a path inside the pod: %s", file, strings.TrimSpace(l))
-			}
+	}
+	file = strings.ReplaceAll(file, "$HOME", home)
+	s, err := config.StoresBlocks([]byte(file))
+	if err != nil {
+		t.Fatalf("store-roles would refuse step 5's stores.yaml: %v", err)
+	}
+	e := s.Directory.Etcd
+	if e == nil || e.Daemon.CertFile == "" || e.Broker.CertFile == "" {
+		t.Fatal("step 5's stores.yaml must name port49d's and the broker's certificates")
+	}
+	for secret, cert := range map[string]string{"port49-etcd-port49d": e.Daemon.CertFile, "port49-etcd-broker": e.Broker.CertFile} {
+		want := `secret generic ` + secret + ` \\\n +--from-file=tls\.crt="` + regexp.QuoteMeta(strings.ReplaceAll(cert, home, "$HOME")) + `"`
+		if !regexp.MustCompile(want).MatchString(readme[:i]) {
+			t.Errorf("step 5 reads %s for the Secret %s, and step 3 does not make that Secret from the same file", cert, secret)
 		}
 	}
 }

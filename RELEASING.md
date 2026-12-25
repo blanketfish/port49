@@ -1,6 +1,7 @@
 # Releasing port49
 
-<!-- --8<-- [start:release] -->
+Only a maintainer cuts a release.
+
 A release is a `v*` tag on a commit that is on `main`. The `release` workflow
 (`.github/workflows/release.yml`) does the rest: it checks the tag against every version file, builds
 the packages, image, chart, Python package and Galaxy collection, and publishes each from a job that
@@ -91,4 +92,3 @@ PEP 440 version. The docs site states the same on its Versions page.
 3. Merge to `main`. The tag must be on `main`; the workflow refuses it otherwise.
 4. The maintainer pushes the tag; nobody else, and no automation, does. The maintainer approves the `release` environment when the run asks.
 5. Check the draft release's assets and provenance attestations, then let the last job publish it.
-<!-- --8<-- [end:release] -->

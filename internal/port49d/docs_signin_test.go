@@ -80,7 +80,7 @@ func signInBlocks(t *testing.T, g signInGuide) (oidc, password, directory string
 			g.readme, oidc != "", password != "")
 	}
 	// The directory is described on its own page, which the guide links.
-	page, err = os.ReadFile("../../docs/site/install/sign-in/directory.md")
+	page, err = os.ReadFile("../../docs/site/install/sign-in/groups.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func signInBlocks(t *testing.T, g signInGuide) (oidc, password, directory string
 		}
 	}
 	if directory == "" {
-		t.Fatal("no broker.directory block in docs/site/install/sign-in/directory.md")
+		t.Fatal("no broker.directory block in docs/site/install/sign-in/groups.md")
 	}
 	return oidc, password, directory
 }

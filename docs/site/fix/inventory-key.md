@@ -5,19 +5,343 @@ description: What to do if port49-inventory's signing key or certificate is lost
 
 # A lost or leaked inventory key
 
-port49-inventory has two private keys: the **signing key** (`signing.key`), and the **certificate's key** (`server-key.pem`, `port49-inventory-key.pem`
-or `tls.key`). Logins go on with the devices that port49d and the broker have, so you have time to do the steps in order. Find your case in the table, and follow its link.
+port49-inventory has two private keys: the **signing key** (`signing.key`) and the **certificate's key** (`server-key.pem`, `port49-inventory-key.pem` or
+`tls.key`). Logins go on with the devices port49d has, so you have time.
 
 | What happened | Do this |
 |---|---|
-| The signing key is lost, and you have a copy | [Put it back](inventory-key-put-back.md#put-it-back) |
-| The signing key is lost, and you have no copy | [Make a new signing key](inventory-key-new-signing.md#new-signing-key) |
-| The signing key leaked | [Make a new signing key](inventory-key-new-signing.md#new-signing-key) |
-| The certificate's key is lost | Issue a new certificate, and put it in place as in [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). The service reads it without a restart. |
-| The certificate's key leaked | [Give the inventory service a new name](inventory-key-new-name.md#new-name) |
-| Both leaked, with systemd or containers | [Make a new signing key](inventory-key-new-signing.md#new-signing-key) first. Then [give the service a new name](inventory-key-new-name.md#new-name). |
-| Both leaked, with Helm | [Give the inventory service a new name](inventory-key-new-name.md#new-name) first. Then [make a new signing key](inventory-key-new-signing.md#new-signing-key). |
-| The token leaked too | Delete it in NetBox or Nautobot, and put a new one in its place, as in [First sync](../install/devices/netbox-nautobot.md#2-put-the-files-in-place). |
-| port49-inventory doesn't start | [If port49-inventory doesn't start](inventory-key-put-back.md#service-does-not-start) |
+| Signing key lost, and you have a copy | [Put it back](#put-it-back) |
+| Signing key lost without a copy, or leaked | [Make a new signing key](#new-signing-key) |
+| Certificate's key lost | Issue a new certificate, and [put it in place](../install/devices/netbox-nautobot.md#2-put-the-files-in-place) |
+| Certificate's key leaked | [Give the service a new name](#new-name) |
+| Both leaked | systemd and containers: new signing key first, then the new name. Helm: new name first. |
+| The token leaked too | Delete it in NetBox or Nautobot, and [put a new one in place](../install/devices/netbox-nautobot.md#2-put-the-files-in-place) |
+| The service can't open its saved inventory | [If port49-inventory doesn't start](#service-does-not-start) |
 
-With systemd and containers, don't restart port49d and the broker before you are done, unless a step says so.
+!!! danger "Don't restart port49d or the broker unless a step says so"
+    With systemd and containers, a port49d that restarts halfway can come up without devices, and then nobody can log in through it.
+
+## Put the signing key back {#put-it-back}
+
+=== "systemd"
+
+    Put your saved files back in `/etc/port49-inventory/signing`, owner `port49-inventory`, `signing.key` with mode 0600.
+
+    ```sh title="On the inventory sync server"
+    sudo systemctl restart port49-inventory
+    ```
+
+=== "Containers"
+
+    ```sh title="On the inventory sync server, in the Compose folder"
+    docker compose run --rm -T setup -c 'tar x -C /vol/inventory-etc' < local/port49-signing.tar
+    docker compose up -d
+    ```
+
+=== "Helm"
+
+    Put your saved `~/port49-inventory` back first.
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
+      --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
+      --from-file=source-token="$HOME/port49-inventory/source-token" \
+      --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem" |
+      kubectl -n port49 apply --server-side --force-conflicts -f -
+    kubectl -n port49 rollout restart statefulset/port49-inventory
+    ```
+
+## Make a new signing key {#new-signing-key}
+
+port49d takes the new key once a sync works, so get NetBox or Nautobot working too.
+
+=== "systemd"
+
+    1. Make the key. If `signing-2` exists from last time, that is your old key. Then write `signing-3` for `signing-2` in every step, and
+       `inventory-signing-2.pub` for the old public key in steps 2 and 3. In step 5, delete `signing-2/signing.key`.
+
+        ```sh title="On the inventory sync server"
+        sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
+        sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing-2
+        sudo install -m 0644 /etc/port49-inventory/signing-2/signing.pub /etc/port49/inventory-signing-2.pub
+        ```
+
+        Copy `/etc/port49/inventory-signing-2.pub` to each port49d and broker server.
+
+    2. There, set [`verify_key_files`](../reference/config/port49d.md#inventory-service-verify_key_files) in `port49d.yaml` and
+       `port49-broker.yaml`. If the old key **leaked**, name only the new one: the old one is accepted until the reload. If it is **lost**, name both.
+
+        ```yaml title="/etc/port49/port49d.yaml and /etc/port49/port49-broker.yaml"
+        inventory:
+          service:
+            verify_key_files: [/etc/port49/inventory-signing-2.pub]
+        ```
+
+        ```sh title="On the port49d and broker servers"
+        sudo systemctl reload port49d port49-broker
+        ```
+
+        If port49d has to restart before step 4 is through, name both keys until then. Otherwise it serves no logins.
+
+    3. Give the service the new key, and the old public key to open what it saved:
+
+        ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+        signing_key_file: /etc/port49-inventory/signing-2/signing.key
+        verify_key_files: [/etc/port49/inventory-signing.pub]
+        ```
+
+        ```sh title="On the inventory sync server"
+        sudo -u port49-inventory port49-inventory check-config
+        sudo systemctl restart port49-inventory
+        ```
+
+    4. Wait until the first command prints a line. The numbers from the other two must be the same, and `persist_failed` must be 0:
+
+        ```sh title="On the inventory sync server"
+        sudo journalctl -u port49-inventory -b | grep 'first one signed with the signing key'
+        curl -s 127.0.0.1:9051/metrics | grep '^port49_inventory_published_sequence'
+        ```
+
+        ```sh title="On the port49d and broker servers"
+        curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep -e '^port49_inventory_bundle_sequence' -e '^port49_inventory_persist_failed'
+        ```
+
+    5. If you named both keys, take the old one out of both files and reload again. Then delete the old `signing.key`, and save the new folder.
+
+=== "Containers"
+
+    1. Make the key, and start the service with it:
+
+        ```sh title="On the inventory sync server, in the Compose folder"
+        docker compose stop port49-inventory
+        docker compose run --rm setup /usr/local/bin/setup.sh new-signing-key
+        docker compose kill -s HUP port49d port49-broker
+        docker compose up -d --no-deps --force-recreate port49-inventory
+        ```
+
+    2. If the old key **leaked**, do step 3 now, and this one after it. Wait until the first command prints a line, and the second one the same
+       number three times:
+
+        ```sh title="On the inventory sync server, in the Compose folder"
+        docker compose logs port49-inventory | grep 'first one signed with the signing key'
+        curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics 127.0.0.1:9051/metrics |
+          grep -e '^port49_inventory_bundle_sequence' -e '^port49_inventory_published_sequence'
+        ```
+
+    3. Make port49d and the broker refuse the old key:
+
+        ```sh title="On the inventory sync server, in the Compose folder"
+        docker compose run --rm setup /usr/local/bin/setup.sh forget-old-signing-key
+        docker compose kill -s HUP port49d port49-broker
+        ```
+
+    4. [Save the new key](../install/devices/netbox-nautobot.md#4-start-it).
+
+=== "Helm"
+
+    You need your saved `~/port49-inventory`.
+
+    1. Make the key, and save the old public key:
+
+        ```sh title="Where you run kubectl and helm"
+        mkdir -m 0700 ~/port49-inventory/signing-new
+        port49d key inventory --dir ~/port49-inventory/signing-new
+        kubectl -n port49 get configmap port49-port49d -o jsonpath='{.data.inventory-signing\.pub}' > ~/port49-inventory/old.pub
+        ```
+
+    2. Give the service the new key:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
+          --from-file=signing.key="$HOME/port49-inventory/signing-new/signing.key" \
+          --from-file=source-token="$HOME/port49-inventory/source-token" \
+          --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem" |
+          kubectl -n port49 apply --server-side --force-conflicts -f -
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+          --set-file inventoryService.backupSigningPublicKey="$HOME/port49-inventory/old.pub"
+        kubectl -n port49 rollout restart statefulset/port49-inventory
+        kubectl -n port49 rollout status statefulset/port49-inventory --timeout=5m
+        ```
+
+    3. Wait until this prints a line. Until step 4 the old key is still accepted, also if it leaked:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 logs port49-inventory-0 | grep 'first one signed with the signing key'
+        ```
+
+    4. Have port49d and the brokers accept only the new key:
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+          --set-file inventoryService.signingPublicKey="$HOME/port49-inventory/signing-new/signing.pub"
+        kubectl -n port49 rollout status statefulset/port49-port49d
+        kubectl -n port49 rollout status statefulset/port49-broker
+        ```
+
+    5. Put the new key in the old one's place, and [save it](../install/devices/netbox-nautobot.md#4-start-it):
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set inventoryService.backupSigningPublicKey=
+        rm -r ~/port49-inventory/signing
+        mv ~/port49-inventory/old.pub ~/port49-inventory/old-backup.pub
+        mv ~/port49-inventory/signing-new ~/port49-inventory/signing
+        ```
+
+The alert [`port49_inventory_bundle_refused`](../reference/alerts.md#port49_inventory_bundle_refused) can fire until you are done. If the new key leaks
+too, finish first, and then start again. Reference: [`port49d key inventory`](../reference/commands/port49d.md#port49d-key-inventory),
+[`port49-inventory check-config`](../reference/commands/port49-inventory.md#port49-inventory-check-config).
+
+## Give the service a new name {#new-name}
+
+The stolen certificate works until it expires, but only for the names in it. So the service gets a name that it doesn't have.
+
+=== "systemd"
+
+    1. List the old certificate's names, and choose one that isn't there and that no wildcard there covers. Add it to your DNS.
+
+        ```sh title="On the inventory sync server"
+        openssl x509 -in /etc/port49-inventory/server.pem -noout -ext subjectAltName
+        ```
+
+    2. Issue a certificate from etcd's CA with a **new** private key, for the new and the old name. Put it in place of `server.pem` and
+       `server-key.pem`, with the same owners and modes.
+    3. Check that this prints 0 for both:
+
+        ```sh title="On the port49d and broker servers"
+        curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_persist_failed'
+        ```
+
+    4. Put the new name in [`inventory.service.url`](../reference/config/port49d.md#inventory-service-url) in `port49d.yaml` and `port49-broker.yaml`.
+       Restart one server after the other. A reload isn't enough.
+
+        ```sh title="On the port49d and broker servers"
+        sudo -u port49d port49d check-config
+        sudo -u port49-broker port49-broker check-config
+        sudo systemctl restart port49d port49-broker
+        until port49d healthcheck --ready && port49-broker healthcheck --ready; do sleep 5; done
+        ```
+
+=== "Containers"
+
+    You need no new name, because the service answers only inside the stack. Put a new certificate with a new private key in `local/etcd/`, and run
+    `docker compose up -d`. If you opened the service's port 8443 to other hosts, follow the systemd steps for the port49d and broker there.
+
+    If someone got into the Docker host or a container, set the host up again.
+
+=== "Helm"
+
+    1. List the old certificate's names:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 get secret port49-inventory-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName
+        ```
+
+        If `port49-inventory.port49.svc.cluster.local` or a wildcard for it is there, [make another Service](../agents/inventory.md#helm-new-name)
+        and use its name below.
+
+    2. Issue a certificate from etcd's CA with a **new** private key, for the new and the old name. Put `tls.crt` and `tls.key` in
+       `~/port49-inventory-tls`. With cert-manager, let it do this instead.
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create secret tls port49-inventory-tls --dry-run=client -o yaml \
+          --cert="$HOME/port49-inventory-tls/tls.crt" --key="$HOME/port49-inventory-tls/tls.key" |
+          kubectl -n port49 apply --server-side --force-conflicts -f -
+        ```
+
+    3. Wait two minutes, and check that this prints 0 for each pod:
+
+        ```sh title="Where you run kubectl and helm"
+        for pod in port49-port49d-0:9049 port49-port49d-1:9049 port49-broker-0:9050 port49-broker-1:9050; do
+          kubectl get --raw "/api/v1/namespaces/port49/pods/$pod/proxy/metrics" | grep '^port49_inventory_persist_failed'
+        done
+        ```
+
+    4. Give port49d and the brokers the new name:
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+          --set inventoryService.url=https://port49-inventory.port49.svc.cluster.local:8443
+        kubectl -n port49 rollout status statefulset/port49-port49d
+        kubectl -n port49 rollout status statefulset/port49-broker
+        ```
+
+Use the new name in the `--service` flag of your `port49 inventory` commands too, and don't go back to the old one while the stolen
+certificate is valid. Reference:
+[`port49d check-config`](../reference/commands/port49d.md#port49d-check-config),
+[`port49-broker check-config`](../reference/commands/port49-broker.md#port49-broker-check-config),
+[`port49d healthcheck`](../reference/commands/port49d.md#port49d-healthcheck),
+[`port49-broker healthcheck`](../reference/commands/port49-broker.md#port49-broker-healthcheck).
+
+## If port49-inventory doesn't start {#service-does-not-start}
+
+After a restored backup or a damaged disk, the service may not be able to open its saved inventory.
+
+1. If you have a copy of the signing key from before, give the service its **public** key only. The old private key may have leaked.
+
+    === "systemd"
+
+        Put the old `signing.pub` in `/etc/port49-inventory/old-signing.pub`, owner `root`, mode 0644. Name it in `port49-inventory.yaml`, and start the
+        service:
+
+        ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+        verify_key_files: [/etc/port49-inventory/old-signing.pub]
+        ```
+
+    === "Containers"
+
+        ```sh title="On the inventory sync server, in the Compose folder"
+        docker compose run --rm -T setup -c 'tar xO signing/signing.pub > /vol/inventory-etc/old-backup.pub' < local/port49-signing.tar
+        docker compose up -d
+        ```
+
+    === "Helm"
+
+        Save the old `signing.pub` as `~/port49-inventory/old-backup.pub`.
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
+          --set-file inventoryService.backupSigningPublicKey="$HOME/port49-inventory/old-backup.pub"
+        ```
+
+2. Otherwise start it without its saved inventory. It reads every device again, so NetBox or Nautobot must answer first.
+
+    === "systemd"
+
+        ```sh title="On the inventory sync server"
+        sudo systemctl stop port49-inventory
+        sudo mv /var/lib/port49-inventory /var/lib/port49-inventory.old
+        sudo install -d -o port49-inventory -g port49-inventory -m 0700 /var/lib/port49-inventory
+        sudo systemctl start port49-inventory
+        ```
+
+    === "Containers"
+
+        ```sh title="On the inventory sync server, in the Compose folder"
+        docker compose stop port49-inventory
+        docker compose run --rm setup -c 'find /vol/inventory-state -mindepth 1 -maxdepth 1 -exec rm -rf {} +'
+        docker compose up -d
+        ```
+
+        If a `setup.sh` command sent you here, run it again now, with the [steps around it](#new-signing-key).
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 scale statefulset/port49-inventory --replicas=0
+        kubectl -n port49 wait --for=delete pod/port49-inventory-0 --timeout=2m
+        kubectl -n port49 delete pvc data-port49-inventory-0
+        kubectl -n port49 scale statefulset/port49-inventory --replicas=1
+        ```
+
+3. If port49d refuses the first list because devices are missing, **don't raise the limit**.
+   [What to do](../operate/devices/held-changes.md#missing-after-lost-state).
+
+**With containers, if you lost the volumes and the key,** start afresh. Nobody can log in through port49 until the first sync works:
+
+```sh title="On the inventory sync server, in the Compose folder"
+docker compose stop port49-inventory port49d port49-broker
+docker compose run --rm setup -c 'find /vol/inventory-state /vol/broker-inventory -mindepth 1 -maxdepth 1 -exec rm -rf {} +'
+docker compose up -d
+```
+
+How long a stolen key is accepted, and why the order matters: [every case](../agents/inventory.md#keys).

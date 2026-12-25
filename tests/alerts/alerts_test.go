@@ -299,9 +299,9 @@ func TestEveryRunbookAnchorExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := docgen.AlertsPage(as, []byte(read(t, "deploy/alerts/README.md")))
-	if err != nil {
-		t.Fatal(err)
+	page := read(t, "docs/site/reference/alerts.md")
+	if len(as) == 0 {
+		t.Fatal("no rule found")
 	}
 	for _, r := range allRules(t) {
 		_, frag, _ := strings.Cut(r.Annotations["runbook_url"], "#")
@@ -388,7 +388,7 @@ func TestEverySummaryIsInPlainWords(t *testing.T) {
 			t.Errorf("%s: the summary leaves a backtick open", r.Alert)
 		}
 		if words := plainwords.Find(sum); len(words) > 0 {
-			t.Errorf("%s: the summary says %q; use the plain words in docs/site/contributing/docs-style.md", r.Alert, words)
+			t.Errorf("%s: the summary says %q; use the plain words in docs/docs-style.md", r.Alert, words)
 		}
 	}
 }

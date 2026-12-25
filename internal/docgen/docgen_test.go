@@ -158,7 +158,7 @@ func TestEveryKeyHasADescriptionAndEveryDescriptionAKey(t *testing.T) {
 
 func TestConfigPageNamesWhatIsMissingAndWhatIsExtra(t *testing.T) {
 	s := Schema{File: "fixture.yaml", Title: "Fixture", Page: "reference/config/fixture.md", Root: reflect.TypeOf(fixtureRoot{})}
-	desc := map[string]string{"a": "the a", "b.c": "the c", "m.<name>.d": "the d", "l.[].e": "DRAFT: the e", "gone": "no key"}
+	desc := texts("a", "the a", "b.c", "the c", "m.<name>.d", "the d", "l.[].e", "DRAFT: the e", "gone", "no key")
 	_, err := ConfigPage(s, desc)
 	if err == nil {
 		t.Fatal("ConfigPage accepted a page with a missing key, a stale description and a draft")
@@ -304,8 +304,14 @@ func TestEveryCodeBlockOnTheReferenceHasATitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	more, _ := filepath.Glob(filepath.Join(repoRoot, "docs/site/reference/config/*.md"))
-	for _, f := range append(files, more...) {
+	for _, dir := range []string{"reference/config", "agents/reference", "agents/reference/config", "agents/reference/commands"} {
+		more, err := filepath.Glob(filepath.Join(repoRoot, "docs/site", dir, "*.md"))
+		if err != nil || len(more) == 0 {
+			t.Fatalf("%s has no page: %v", dir, err)
+		}
+		files = append(files, more...)
+	}
+	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

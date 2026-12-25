@@ -1,10 +1,8 @@
 ---
-title: Troubleshoot Helm
-description: What to do when a Helm release of port49 will not start or an admin command is refused.
+title: "port49 won't start (Helm)"
+description: Find why a port49 pod will not start or become ready, and fix it.
 ---
 
-# Troubleshoot Helm
-
-The one recovery that needs a debug pod, a broker refused "behind a promotion", is the last entry.
+# port49 won't start (Helm)
 
 --8<-- "deploy/helm/port49/README.md:troubleshoot"
