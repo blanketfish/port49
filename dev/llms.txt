@@ -51,7 +51,7 @@
 
 ## Start
 
-- [Is port49 right for you?](https://blanketfish.github.io/port49/latest/start/is-it-for-you/): What port49 needs, what it costs to run, what we haven't tested yet, and when it is the wrong choice.
+- [What you need](https://blanketfish.github.io/port49/latest/start/is-it-for-you/): The devices, servers and sign-in port49 works with, and what to know before you go to production.
 - [How a login works](https://blanketfish.github.io/port49/latest/start/how-a-login-works/): What port49's parts are, and what happens when someone logs in to a device, step by step.
 - [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/): Run all of port49 on one machine with Docker Compose and throwaway certificates, and sign in to it.
 - [A small pilot](https://blanketfish.github.io/port49/latest/start/pilot/): Log in to one real switch through port49, beside your current TACACS+ server, on one Linux host, and go back when you are done.
@@ -115,7 +115,7 @@
 - [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the shared key to TLS one at a time, with the old server left on the device until the new one works.
 - [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, or let a webhook do it at every change.
 - [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices, through a directory group or in the policy, and check that it works.
-- [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
+- [Someone left the company or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone set up a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
 - [A directory entry was re-created](https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/): Let a person sign in again after their entry in LDAP or Active Directory was deleted and made again.
 - [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read.

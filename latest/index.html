@@ -637,7 +637,7 @@
   <span class="md-ellipsis">
     
   
-    Is port49 right for you?
+    What you need
   
 
     
@@ -2903,7 +2903,7 @@
   <span class="md-ellipsis">
     
   
-    Someone left or lost a laptop
+    Someone left the company or lost a laptop
   
 
     
@@ -5231,7 +5231,8 @@
 <p>port49 is a TACACS+ server for network teams. Your engineers log in to routers and switches with their company
 login, a certificate or their directory password, and nobody shares a device password any more. The devices keep
 their software and get new TACACS+ lines.</p>
-<p><a class="md-button md-button--primary" href="start/is-it-for-you/">Is port49 right for you?</a></p>
+<p><a class="md-button md-button--primary" href="start/try-it/">Try it on your laptop</a>
+<a class="md-button" href="start/is-it-for-you/">What you need</a></p>
 <h2 id="what-it-looks-like">What it looks like<a class="headerlink" href="#what-it-looks-like" title="Permanent link">&para;</a></h2>
 <p>An engineer types this on their laptop:</p>
 <div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span>login<span class="w"> </span>--oidc<span class="w">                      </span><span class="c1"># once, in the browser</span>
@@ -5244,7 +5245,7 @@ types it for them.</p>
 <p><a href="start/how-a-login-works/">How a login works</a> shows it step by step.</p>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>People log in as themselves.</strong> When someone leaves, <a href="operate/people/revoke/">one command</a> stops their logins on every
+<li><strong>People log in as themselves.</strong> When someone leaves your company, <a href="operate/people/revoke/">one command</a> stops their logins on every
   device.</li>
 <li><strong>One file says who may do what.</strong> You review a change to it like any other change, and
   <a href="reference/commands/port49/#port49-policy-diff"><code>port49 policy diff</code></a> shows who would gain access.</li>
@@ -5262,6 +5263,7 @@ types it for them.</p>
 <li>A way people already sign in: an identity provider such as Keycloak, a certificate authority, or an LDAP directory.</li>
 <li>A list of your devices, from NetBox, Nautobot or a file.</li>
 </ul>
+<p><a href="start/is-it-for-you/">What you need</a> has the details.</p>
 <p>port49 is pre-release: the first beta will be <code>v0.1.0</code> (<a href="reference/versions/">Versions</a>).</p>
 <h2 id="already-running-port49">Already running port49?<a class="headerlink" href="#already-running-port49" title="Permanent link">&para;</a></h2>
 <p><a href="use/log-in/">Log in to a device</a>, <a href="operate/check-health/">check its health</a> or <a href="fix/">fix a problem</a>.
