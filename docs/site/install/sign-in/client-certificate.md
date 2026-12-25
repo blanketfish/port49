@@ -86,7 +86,7 @@ time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
 To let people in while the CA is broken, set [`on_unavailable: allow`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable). Revoked certificates
 then get in too, so set it back afterwards.
 
-When someone leaves, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
+When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
 [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) as well ([how](../../operate/people/revoke.md)).
 
 Next: [Set up your own client](../your-client.md), and sign in.

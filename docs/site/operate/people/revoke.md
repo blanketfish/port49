@@ -1,9 +1,9 @@
 ---
-title: Someone left or lost a laptop
+title: Someone left the company or lost a laptop
 description: Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
 ---
 
-# Someone left or lost a laptop
+# Someone left the company or lost a laptop
 
 This page takes someone's access away everywhere. port49 calls that [revoking](../../reference/words-we-use.md). At the end they can't get into any device,
 and you know which open sessions to close by hand.
@@ -44,7 +44,7 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
     port49 revoke --list
     ```
 
-A revocation never ends by itself. Someone who left stays on the list.
+A revocation never ends by itself. Someone who left the company stays on the list.
 
 ## They got a new laptop {#lifting}
 

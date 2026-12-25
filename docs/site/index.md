@@ -9,7 +9,8 @@ port49 is a TACACS+ server for network teams. Your engineers log in to routers a
 login, a certificate or their directory password, and nobody shares a device password any more. The devices keep
 their software and get new TACACS+ lines.
 
-[Is port49 right for you?](start/is-it-for-you.md){ .md-button .md-button--primary }
+[Try it on your laptop](start/try-it.md){ .md-button .md-button--primary }
+[What you need](start/is-it-for-you.md){ .md-button }
 
 ## What it looks like
 
@@ -29,7 +30,7 @@ types it for them.
 
 ## What you get
 
-- **People log in as themselves.** When someone leaves, [one command](operate/people/revoke.md) stops their logins on every
+- **People log in as themselves.** When someone leaves your company, [one command](operate/people/revoke.md) stops their logins on every
   device.
 - **One file says who may do what.** You review a change to it like any other change, and
   [`port49 policy diff`](reference/commands/port49.md#port49-policy-diff) shows who would gain access.
@@ -48,6 +49,8 @@ types it for them.
 - Linux servers with systemd, one Docker host, or Kubernetes with Helm.
 - A way people already sign in: an identity provider such as Keycloak, a certificate authority, or an LDAP directory.
 - A list of your devices, from NetBox, Nautobot or a file.
+
+[What you need](start/is-it-for-you.md) has the details.
 
 port49 is pre-release: the first beta will be `v0.1.0` ([Versions](reference/versions.md)).
 

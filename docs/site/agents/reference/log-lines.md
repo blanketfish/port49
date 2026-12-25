@@ -72,7 +72,7 @@ broker answered 503 so the provider may retry, and the provider's event log show
 does not retry, the line ends with the commands to run, in one of two forms.
 
 **Do this:** both forms run through your agent and need the `revoke_others` and `lift_revocations` rights
-([Someone left or lost a laptop](../../operate/people/revoke.md)).
+([Someone left the company or lost a laptop](../../operate/people/revoke.md)).
 
 | Form | How you tell | Steps |
 |---|---|---|
