@@ -33,6 +33,9 @@ No alert names a device. The [decision log](decision-log.md#find-a-record) does.
 
 ## What no alert tells you
 
+- **etcd's `root` certificate ends.** port49 never sees it. The etcd backup then fails, which raises
+  `port49_backup_job_failed` or `port49_backup_unit_failed`, if you have what those need (kube-state-metrics, or node_exporter
+  with `--collector.systemd`). Containers have no backup alert.
 - **Someone set up a new authenticator.** A stolen password is enough to do that. When you are not enrolling people, alert on
   `port49_sign_ins_total{outcome="enrolled"}`.
 - **Someone added a new device.** People with a grant on its scope can log in to it. Alert on
@@ -534,6 +537,28 @@ increase(port49_store_health_checks_total{outcome="fail"}[10m]) > 60
 increase(port49_context_cache_lookups_total{outcome="stale"}[5m]) > 0
 ```
 
+### port49_store_member_cert_expiring {#port49_store_member_cert_expiring}
+
+**ticket**, at once. The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail.
+
+**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+### port49_store_ca_cert_expiring {#port49_store_ca_cert_expiring}
+
+**ticket**, at once. A CA certificate above etcd's member certificates expires within 90 days. After that, port49 refuses every member and the store is unreachable.
+
+**Do:** Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one.
+
+**Don't:** wait until the last month: every etcd member and every port49 process changes.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400
+```
+
 ## TLS (RFC 9887) {#tls-rfc-9887}
 
 ### port49_tls_handshake_failures {#port49_tls_handshake_failures}
@@ -606,6 +631,38 @@ time() - port49_crl_next_update_timestamp_seconds{component="tls_listener"} > -3
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0
+```
+
+## Broker certificates {#broker-certificates}
+
+### port49_broker_crl_next_update_passed {#port49_broker_crl_next_update_passed}
+
+**ticket**, at once. A revocation list for people's or workloads' certificates expires within an hour, or has expired; the `crl` label says which. By default the broker then refuses tokens to certificates it can't check.
+
+**Do:** See that the CA has published a new list and that the broker can get it. Its log says which fetch failed.
+
+```promql title="expr in port49.rules.yaml"
+time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
+```
+
+### port49_broker_cert_status_unavailable {#port49_broker_cert_status_unavailable}
+
+**ticket**, at once. The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token.
+
+**Do:** Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_broker_tls_certificate_expiring {#port49_broker_tls_certificate_expiring}
+
+**ticket**, at once. The broker's own HTTPS certificate expires within 30 days. After that, clients refuse to connect, and nobody gets a new token.
+
+**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time.
+
+```promql title="expr in port49.rules.yaml"
+port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
 ## Identity providers and restores {#identity-providers-and-restores}
@@ -1003,6 +1060,28 @@ port49_inventory_devices_hidden > 0
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
+```
+
+## Backups {#backups}
+
+### port49_backup_job_failed {#port49_backup_job_failed}
+
+**ticket**, at once. The newest run of the etcd snapshot or the enrollments export failed, and none has succeeded since. Until one does, your newest backup is older than it should be.
+
+**Do:** Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file under a day old stops the run on purpose and is removed once it is a day old. Needs kube-state-metrics, and CronJob names ending in `etcd-snapshot` or `enrollments-export`: otherwise it never fires.
+
+```promql title="expr in port49.rules.yaml"
+max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)) unless on (namespace, owner_name) (label_replace(kube_cronjob_status_last_successful_time, "owner_name", "$1", "cronjob", "(.*)") >= on (namespace, owner_name) max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)))
+```
+
+### port49_backup_unit_failed {#port49_backup_unit_failed}
+
+**ticket**, at once. The etcd snapshot or the enrollments export failed on a host, and no run has succeeded since. Until one does, your newest backup is older than it should be.
+
+**Do:** On that host, run `journalctl -u <unit>`. Needs node_exporter with `--collector.systemd`, and units named `port49-etcd-snapshot.service` or `port49-enrollments-export.service`: otherwise it never fires. It does not notice a timer that is disabled or a host that is off.
+
+```promql title="expr in port49.rules.yaml"
+node_systemd_unit_state{name=~"port49-(etcd-snapshot|enrollments-export)\\.service", state="failed"} == 1
 ```
 
 ## etcd {#etcd}

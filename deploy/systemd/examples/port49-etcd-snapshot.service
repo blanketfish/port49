@@ -3,6 +3,8 @@
 # ETCDCTL_KEY with `systemctl edit port49-etcd-snapshot`. The file is written 0600
 # (UMask=0077) into /var/backups/port49, which tmpfiles-etcd.conf makes 0700 root; each
 # snapshot replaces its day's, and ExecStartPost keeps two weeks. systemd does no
+# A failed run raises port49_backup_unit_failed (deploy/alerts; needs node_exporter's --collector.systemd).
+# systemd does no
 # $(...) or redirection itself, so the command runs under sh; $$ and %% are systemd's
 # escapes for $ and %.
 [Unit]

@@ -193,6 +193,20 @@ type Metrics struct {
 	// port49_crl_next_update_timestamp_seconds is: an alert subtracts now.
 	// Its one label is the component, daemon or broker.
 	StoreCertExpiry *prometheus.GaugeVec
+	// StoreMemberCertExpiry is the NotAfter, in Unix seconds, of the server
+	// certificate each etcd member showed when this process last connected
+	// to it. Its labels are the component, as StoreCertExpiry's, and member:
+	// the member's place in etcd.endpoints, counting from 1, never its
+	// address.
+	StoreMemberCertExpiry *prometheus.GaugeVec
+	// StoreCACertExpiry is the earliest NotAfter, in Unix seconds, among the
+	// CA certificates above those members' certificates in the chain this
+	// process verified. Its one label is the component.
+	StoreCACertExpiry *prometheus.GaugeVec
+	// BrokerTLSCertExpiry is the NotAfter, in Unix seconds, of the broker's
+	// own HTTPS certificate as it was loaded at the start. No labels, and no
+	// series where no broker runs.
+	BrokerTLSCertExpiry *prometheus.GaugeVec
 	// StoreDirectoryReachable is 1 while this process's reads of the
 	// directory store answer, 0 while they do not (plan 11a; decision 51).
 	StoreDirectoryReachable *prometheus.GaugeVec
@@ -874,6 +888,15 @@ func New(reg prometheus.Registerer) *Metrics {
 		StoreCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_client_cert_expiry_timestamp_seconds",
 			Help: "When each component's etcd client certificate expires, in Unix seconds."}, []string{"component"}),
+		StoreMemberCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "port49_store_member_cert_expiry_timestamp_seconds",
+			Help: "When the certificate each etcd member showed this process expires, in Unix seconds, as of its last connection to that member. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here after this process connects again, which a restart does."}, []string{"component", "member"}),
+		StoreCACertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "port49_store_ca_cert_expiry_timestamp_seconds",
+			Help: "When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of its last connection. Renewing the CA shows here after this process connects again, which a restart does."}, []string{"component"}),
+		BrokerTLSCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "port49_broker_tls_certificate_expiry_timestamp_seconds",
+			Help: "When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds, as loaded when it started. A renewed file shows here after a restart. Absent where no broker runs."}, nil),
 		StoreDirectoryReachable: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_directory_reachable",
 			Help: "1 while the directory store answers this process. Absent with the memory store."}, nil),
 		StoreDirectoryConfirmed: prometheus.NewGaugeVec(prometheus.GaugeOpts{
@@ -1161,7 +1184,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	reg.MustRegister(m.ConnectionsMax, m.ConnectionsShed)
 	reg.MustRegister(m.Requests, m.Latency, m.Decisions, m.Unvalidated, m.KeyValidations,
 		m.Connections, m.ConnectionEvents, m.TLSHandshakes, m.TLSDeviceCertLifetime, m.TLSServerCertLifetime, m.AuthFailures, m.SpoolDepth, m.SpoolDrops, m.SpoolQuarantines, m.SpoolSyncSeconds,
-		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.StoreGrantsMissing, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
+		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.StoreGrantsMissing, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreMemberCertExpiry, m.StoreCACertExpiry, m.BrokerTLSCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
 		m.BrokerHandshakeFailures, m.BrokerConnectionEvents, m.BrokerConnections, m.BlobCache,
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.CeilingWarnings,

@@ -20,10 +20,10 @@ const (
 // alertFamilyTitles are the groups of alerts, in the page's order: the id of the heading, and the heading.
 var alertFamilyTitles = [][2]string{
 	{"scrape-and-process", "Scrape and process"}, {"connections", "Connections"}, {"keys-and-the-issuing-ca", "Keys and the issuing CA"},
-	{"policy-mint-and-admin-calls", "Policy, mint and admin calls"}, {"stores", "Stores"}, {"tls-rfc-9887", "TLS (RFC 9887)"},
+	{"policy-mint-and-admin-calls", "Policy, mint and admin calls"}, {"stores", "Stores"}, {"tls-rfc-9887", "TLS (RFC 9887)"}, {"broker-certificates", "Broker certificates"},
 	{"identity-providers-and-restores", "Identity providers and restores"},
 	{"directory-and-password-sign-in", "Directory and password sign-in"},
-	{"accounting-and-the-decision-log", "Accounting and the decision log"}, {"inventory", "Inventory"}, {"etcd", "etcd"},
+	{"accounting-and-the-decision-log", "Accounting and the decision log"}, {"inventory", "Inventory"}, {"backups", "Backups"}, {"etcd", "etcd"},
 }
 
 // AlertFamilies is the table of alertFamilies: each family with the alerts that page and the ones that open a ticket.

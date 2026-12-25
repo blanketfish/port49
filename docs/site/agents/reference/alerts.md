@@ -29,7 +29,9 @@ There are two severities, in the `severity` label. Use it to decide who gets the
 
 Those two rules stay quiet as long as Prometheus scrapes any port49d or any broker. If one Prometheus watches several port49 installs, add a namespace matcher to both expressions.
 
-No alert names a device, because port49's metrics don't. To find out which devices are affected, read the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`, `feed`, `pool` and `component`.
+No alert names a device, because port49's metrics don't. To find out which devices are affected, read the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`, `feed`, `pool`, `component` and `member`. `member` is the place of an etcd member in `etcd.endpoints`, counting from 1, never its address.
+
+The two backup rules also carry the labels of the exporter they read: `namespace` and `owner_name` (kube-state-metrics), or `name`, the unit's name (node_exporter).
 
 Each alert below carries a `runbook_url` annotation that points at its section on the page for people. The metrics each rule reads are in the [metrics reference](metrics.md).
 
@@ -143,6 +145,12 @@ For `port49_store_health_failures_close` the listeners reopen by themselves once
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other listener declines it.
 
+#### Broker certificates
+
+**Do this:** for the CRL alerts, make sure the CA has published a new list and that the broker can fetch it (`broker.certificate_status` names where); its log says which fetch failed. For the HTTPS certificate, replace the files in `broker.tls_cert_file` and `broker.tls_key_file` and restart the broker, one replica at a time.
+
+**Don't:** set `on_unavailable: allow` to silence a CRL alert: the broker then issues tokens to certificates it could not check.
+
 #### Identity providers and restores
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login at once, and first check that you have a working one: no port49 login works until you start it again.
@@ -220,6 +228,14 @@ For `port49_inventory_served_device_lost`, look in the inventory service's log f
 The alert doesn't see a device that was deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that includes one that lost its primary IP.
 
 **Don't:** restart port49d to refresh the inventory. It loads a new one by itself when a good one arrives.
+
+#### Backups
+
+**Do this:** read the failed run's log (`kubectl -n <namespace> logs job/<job>`, or `journalctl -u <unit>` on that host) and fix the cause, then run the backup once by hand. The Kubernetes rule needs kube-state-metrics and the systemd rule needs node_exporter with `--collector.systemd`: without them they never fire.
+
+Neither sees a timer that is off or a host that is down.
+
+**Don't:** delete a dated backup file to make room for a new one before the new one is there.
 
 #### etcd
 
@@ -1611,6 +1627,124 @@ If nobody meant the change, correct the device in the source of truth, and the n
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_inventory_served_devices_lost_total[1h]) > 0 or (port49_inventory_served_devices_lost_total > 0 and on(instance, job) (time() - process_start_time_seconds) < 3600)
+```
+
+### port49_backup_job_failed {#port49_backup_job_failed}
+
+**Severity:** ticket. **For:** none. **Family:** [Backups](#backups).
+
+The newest run of a port49 backup CronJob failed, and no run has succeeded since: the etcd snapshot or the enrollments export (the owner_name label says which). Until a run succeeds, the newest backup is older than it should be, and a restore loses what changed since. Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`).
+
+A leftover `.new` file less than a day old makes the first step fail on purpose, and a run removes it once it is a day old. This alert needs kube-state-metrics: without it, it never fires. It matches CronJob names ending in `etcd-snapshot` or `enrollments-export`: if you named yours otherwise, change the expression.
+
+**Do:** Read the failed pod's logs (`kubectl -n <namespace> logs job/<job>`). A leftover `.new` file under a day old stops the run on purpose and is removed once it is a day old. Needs kube-state-metrics, and CronJob names ending in `etcd-snapshot` or `enrollments-export`: otherwise it never fires.
+
+**Why this threshold:** A failed Job stays in the cluster until the next failure replaces it, so the rule compares it with the CronJob's last success and clears itself at the next good run. It does not see a CronJob that is suspended or that never creates a Job.
+
+Match your own CronJob names in the expression, if you named them otherwise.
+
+```promql title="expr in port49.rules.yaml"
+max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)) unless on (namespace, owner_name) (label_replace(kube_cronjob_status_last_successful_time, "owner_name", "$1", "cronjob", "(.*)") >= on (namespace, owner_name) max by (namespace, owner_name) (kube_job_status_start_time * on (namespace, job_name) group_left (owner_name) (kube_job_owner{owner_kind="CronJob", owner_name=~".*(etcd-snapshot|enrollments-export)"}) and on (namespace, job_name) (kube_job_status_failed > 0)))
+```
+
+### port49_backup_unit_failed {#port49_backup_unit_failed}
+
+**Severity:** ticket. **For:** none. **Family:** [Backups](#backups).
+
+A port49 backup unit failed: the etcd snapshot or the enrollments export (the name label says which). It stays failed until a run succeeds, so the newest backup is older than it should be, and a restore loses what changed since. On that host, run `journalctl -u <unit>` to see why.
+
+This alert needs node_exporter started with `--collector.systemd`: without it, it never fires. It watches units named port49-etcd-snapshot.service and port49-enrollments-export.service, and does not notice a timer that is disabled or a host that is switched off (`systemctl list-timers` shows both).
+
+**Do:** On that host, run `journalctl -u <unit>`. Needs node_exporter with `--collector.systemd`, and units named `port49-etcd-snapshot.service` or `port49-enrollments-export.service`: otherwise it never fires. It does not notice a timer that is disabled or a host that is off.
+
+**Why this threshold:** A unit stays failed until a later run succeeds, so the alert follows the next good backup by itself. It does not see a timer that is disabled or a host that is off. An `OnFailure=` unit would also miss both, and needs a mail or webhook path that port49 can't provide for you.
+
+Match the unit names in the expression, if you renamed them.
+
+```promql title="expr in port49.rules.yaml"
+node_systemd_unit_state{name=~"port49-(etcd-snapshot|enrollments-export)\\.service", state="failed"} == 1
+```
+
+### port49_broker_crl_next_update_passed {#port49_broker_crl_next_update_passed}
+
+**Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
+
+A certificate revocation list (CRL) that the broker uses for people's and workloads' certificates expires within an hour, or has already expired (the crl label says which). Once it expires, the broker cannot use it to check certificates. By default (`broker.certificate_status.on_unavailable: refuse`) it then refuses to issue tokens to certificates it cannot check, and with `allow` it issues them unchecked.
+
+Make sure the CA has published a new list and that the broker can download or read it: its log says which fetch failed.
+
+**Do:** See that the CA has published a new list and that the broker can get it. Its log says which fetch failed.
+
+**Why this threshold:** An hour is time to fetch a new list. A list that cannot be fetched also ends here once its next update passes, so this covers an unreachable CRL server as well as an expired list. A broker with no CRL configured exports no series, and the rule stays quiet.
+
+```promql title="expr in port49.rules.yaml"
+time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
+```
+
+### port49_broker_cert_status_unavailable {#port49_broker_cert_status_unavailable}
+
+**Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
+
+The broker could not check whether a certificate it was shown has been revoked. By default (`broker.certificate_status.on_unavailable: refuse`) it refuses that certificate, so the person or workload gets no token. With `allow` it lets the certificate in unchecked. Check that the broker can reach the CRL or OCSP server named in `broker.certificate_status`, and that its lists are not expired.
+
+Its log says which check failed.
+
+**Do:** Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed.
+
+**Why this threshold:** One is enough: with the default `refuse` it is someone who was turned away, and with `allow` it is a certificate let in unchecked.
+
+```promql title="expr in port49.rules.yaml"
+increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
+```
+
+### port49_store_member_cert_expiring {#port49_store_member_cert_expiring}
+
+**Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
+
+The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1.
+
+Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. The alert clears once this process connects again, so restart it too, one replica at a time.
+
+**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+
+**Why this threshold:** The same 30 days as `port49_store_client_cert_expiring`. The value is read when the process connects to etcd, so it clears after a restart, not at the renewal. Only members that answered have a series.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+### port49_store_ca_cert_expiring {#port49_store_ca_cert_expiring}
+
+**Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
+
+A CA certificate above etcd's member certificates expires within 90 days, or has already expired, as this port49 process saw it (the component label says whose view it is). Once it expires, port49 can no longer check etcd's members and refuses them all, so the store is unreachable: logins, tokens and revocations fail.
+
+Replacing a CA changes every certificate under it. Plan it now: give every port49 process and every etcd member the new CA beside the old in their CA files, renew the certificates, then restart one by one. The alert clears once this process connects again.
+
+**Do:** Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one.
+
+**Don't:** wait until the last month: every etcd member and every port49 process changes.
+
+**Why this threshold:** Ninety days, as for `port49_issuing_ca_expiring`: replacing a CA touches every etcd member and every port49 process, so it needs time. The value is read when the process connects to etcd, so it clears after a restart.
+
+```promql title="expr in port49.rules.yaml"
+port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400
+```
+
+### port49_broker_tls_certificate_expiring {#port49_broker_tls_certificate_expiring}
+
+**Severity:** ticket. **For:** none. **Family:** [Broker certificates](#broker-certificates).
+
+The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 days, or has already expired. Once it expires, clients refuse to connect to the broker, so nobody gets a new token. Tokens already issued still work.
+
+Put the renewed certificate and key in the files and restart the broker, one replica at a time: the broker reads them only at its start.
+
+**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time.
+
+**Why this threshold:** A month is time to renew and to restart each replica. The broker reads the file once, at its start, so the alert clears after the restart.
+
+```promql title="expr in port49.rules.yaml"
+port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
 ### etcd_no_leader {#etcd_no_leader}

@@ -28,7 +28,9 @@ watches several port49 installs, add a namespace matcher to both expressions.
 
 No alert names a device, because port49's metrics don't. To find out which devices are affected, read
 the decision log. The labels in use are `instance`, `key_ref`, `version`, `server`, `issuer`, `outcome`,
-`feed`, `pool` and `component`.
+`feed`, `pool`, `component` and `member`. `member` is the place of an etcd member in `etcd.endpoints`, counting
+from 1, never its address. The two backup rules also carry the labels of the exporter they read: `namespace` and
+`owner_name` (kube-state-metrics), or `name`, the unit's name (node_exporter).
 
 <!-- --8<-- [end:intro] -->
 
@@ -133,6 +135,13 @@ with any value it can have, so leave them alone.
 | A run of per-login MFA proofs that did not verify: `per_login_mfa_refused`, alerted on its own, because a run of them is someone trying another token or another person's sign-in | `port49_per_login_mfa_refused` | page | none | One or two failures are usually a mistake. More than two in ten minutes may be someone trying another person's key or sign-in. |
 | Password sign-ins being throttled: a rise of `throttled` | `port49_sign_ins_throttled` | ticket | none | port49 blocks sign-ins only after several failures (`rate_limits`). Either someone is guessing passwords, or a script uses an old one. |
 | Password sign-ins refused because the enrollment store is lost: any `enrollment_store_lost` | `port49_sign_ins_enrollment_store_lost` | page | none | Each one is someone who could not sign in. `port49_directory_enrollment_store_lost` covers the same fault when nobody is signing in. |
+| The newest run of a backup CronJob failed and no later run succeeded: `kube_job_status_failed > 0` on a Job whose start is later than `kube_cronjob_status_last_successful_time`, for CronJobs named `*etcd-snapshot` or `*enrollments-export`. Needs kube-state-metrics | `port49_backup_job_failed` | ticket | none | A failed Job stays in the cluster until the next failure replaces it, so the rule compares it with the CronJob's last success and clears itself at the next good run. It does not see a CronJob that is suspended or that never creates a Job. Match your own CronJob names in the expression, if you named them otherwise. |
+| A backup unit in the failed state: `node_systemd_unit_state{name=~"port49-(etcd-snapshot|enrollments-export)\.service", state="failed"} == 1`. Needs node_exporter with `--collector.systemd` | `port49_backup_unit_failed` | ticket | none | A unit stays failed until a later run succeeds, so the alert follows the next good backup by itself. It does not see a timer that is disabled or a host that is off. An `OnFailure=` unit would also miss both, and needs a mail or webhook path that port49 can't provide for you. Match the unit names in the expression, if you renamed them. |
+| A CRL the broker uses expires within an hour, or has expired: `time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600`. The same check as `port49_crl_next_update_passed`, for the broker's own lists | `port49_broker_crl_next_update_passed` | ticket | none | An hour is time to fetch a new list. A list that cannot be fetched also ends here once its next update passes, so this covers an unreachable CRL server as well as an expired list. A broker with no CRL configured exports no series, and the rule stays quiet. |
+| The broker could not establish a certificate's status: `increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0`. The same check as `port49_tls_cert_status_unavailable`, for the broker | `port49_broker_cert_status_unavailable` | ticket | none | One is enough: with the default `refuse` it is someone who was turned away, and with `allow` it is a certificate let in unchecked. |
+| An etcd member's certificate, as this process saw it, expires within 30 days: `port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400` | `port49_store_member_cert_expiring` | ticket | none | The same 30 days as `port49_store_client_cert_expiring`. The value is read when the process connects to etcd, so it clears after a restart, not at the renewal. Only members that answered have a series. |
+| The first CA above etcd's member certificates expires within 90 days: `port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400` | `port49_store_ca_cert_expiring` | ticket | none | Ninety days, as for `port49_issuing_ca_expiring`: replacing a CA touches every etcd member and every port49 process, so it needs time. The value is read when the process connects to etcd, so it clears after a restart. |
+| The broker's HTTPS certificate expires within 30 days: `port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400` | `port49_broker_tls_certificate_expiring` | ticket | none | A month is time to renew and to restart each replica. The broker reads the file once, at its start, so the alert clears after the restart. |
 | An etcd member with no leader: `etcd_server_has_leader == 0` | `etcd_no_leader` | page | 1m | etcd normally elects a new leader within seconds. |
 | An etcd database nearly at its quota: `etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8` | `etcd_db_nearly_full` | ticket | 10m | At 80% there is still time to compact and defragment. At 100%, etcd refuses writes. |
 | etcd changing leader too often: `increase(etcd_server_leader_changes_seen_total[1h]) > 3` | `etcd_leader_changes` | ticket | none | The leader changes now and then, for example when you restart members. Four times in an hour is a fault. |
@@ -267,6 +276,14 @@ server-certificate alerts.
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other
 listener declines it.
 
+#### Broker certificates
+
+**Do this:** for the CRL alerts, make sure the CA has published a new list and that the broker can fetch it
+(`broker.certificate_status` names where); its log says which fetch failed. For the HTTPS certificate, replace the
+files in `broker.tls_cert_file` and `broker.tls_key_file` and restart the broker, one replica at a time.
+
+**Don't:** set `on_unavailable: allow` to silence a CRL alert: the broker then issues tokens to certificates it could not check.
+
 #### Identity providers and restores
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
@@ -370,6 +387,14 @@ address or its platform in the source of truth. The next sync brings it back. Th
 deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that includes one that lost its primary IP.
 
 **Don't:** restart port49d to refresh the inventory. It loads a new one by itself when a good one arrives.
+
+#### Backups
+
+**Do this:** read the failed run's log (`kubectl -n <namespace> logs job/<job>`, or `journalctl -u <unit>` on that host) and fix the
+cause, then run the backup once by hand. The Kubernetes rule needs kube-state-metrics and the systemd rule needs node_exporter with
+`--collector.systemd`: without them they never fire. Neither sees a timer that is off or a host that is down.
+
+**Don't:** delete a dated backup file to make room for a new one before the new one is there.
 
 #### etcd
 

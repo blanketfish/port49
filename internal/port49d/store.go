@@ -973,7 +973,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	if cfg.Role == config.RoleBroker {
 		name, id = "broker", *e.Broker
 	}
-	s, leaf, err := openIdentity(ctx, cfg, ref, m, out, pool, now, name, id)
+	s, leaf, err := openIdentity(ctx, cfg, ref, m, out, pool, now, name, id, floor)
 	if err != nil {
 		return nil, err
 	}
@@ -1041,7 +1041,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 // skips, it says by key alone on out and counts (Task 7 review m-5): the
 // process's lines, and port49_store_index_records_undecodable_total.
 func openIdentity(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Metrics, out io.Writer,
-	pool *x509.CertPool, now time.Time, name string, id config.EtcdIdentity) (*etcdstore.Store, *x509.Certificate, error) {
+	pool *x509.CertPool, now time.Time, name string, id config.EtcdIdentity, watch bool) (*etcdstore.Store, *x509.Certificate, error) {
 	e := ref.cfg.Etcd
 	at := ref.at + ".etcd"
 	tc, leaf, err := identityAt(at+"."+name, id, pool, now)
@@ -1050,6 +1050,10 @@ func openIdentity(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 	}
 	if err := probeTLS(ctx, at, e.Endpoints, tc, 4*e.CallTimeout); err != nil {
 		return nil, nil, err
+	}
+	if watch {
+		// The members' and the CA's expiry, for the alerts: it must not hold up the start, so it runs on its own.
+		go recordServerCerts(context.WithoutCancel(ctx), e.Endpoints, tc, 4*e.CallTimeout, m, ref.certLabel(name))
 	}
 	proc := procOf(cfg)
 	logf := func(format string, args ...any) { fmt.Fprintf(out, proc+": "+ref.what()+": "+format+"\n", args...) }

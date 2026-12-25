@@ -7,6 +7,7 @@
 # own copy and a failed run changes nothing. --out never replaces a file, so a temporary file a
 # killed run left is removed first.
 # It keeps fourteen days, and removes a temporary file a killed run left behind after a day. $$ and %% are systemd's escapes for $ and %.
+# A failed run raises port49_backup_unit_failed (deploy/alerts; needs node_exporter's --collector.systemd).
 # Unmeasured on a real host: run it once by hand (README) before relying on the timer.
 # Restore with `port49 directory import`, which needs an admin and a key press.
 [Unit]

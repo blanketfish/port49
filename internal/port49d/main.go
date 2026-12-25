@@ -339,6 +339,10 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	var err error
 	now := time.Now()
 	cert, anchorCert := files.cert, files.human.cert
+	// The broker's own HTTPS certificate, for the alert that warns before it expires (it is read once, at the start).
+	if files.leaf != nil {
+		m.BrokerTLSCertExpiry.WithLabelValues().Set(float64(files.leaf.NotAfter.Unix()))
+	}
 	// A server certificate or a CA outside its validity does not stop the
 	// start: refusing would take device AAA down with the broker. It is said
 	// now rather than first showing up as every operator's failed login.

@@ -8,18 +8,19 @@ description: Schedule the etcd and enrollment backups, and keep the other things
 At the end of this page your backups run by themselves, and you know what else to keep. If you lose etcd without
 them, people whose access you revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
 
-!!! warning "Nothing warns you when a backup fails"
-    Look at the date of the newest file every week. etcd's `root` certificate also expires, after 365 days if you made it with our script, and
-    then etcd backups stop.
+!!! warning "What warns you when a backup fails"
+    With [monitoring](monitoring.md) on, a failed backup raises a ticket alert on Helm and on systemd, not on containers. No alert
+    notices a timer that is off or a server that is down, so look at the date of the newest file every week. port49
+    can't see when etcd's `root` certificate expires (after 365 days, if our script made it). A failed backup is how you find out.
 
 ## 1. Back up etcd
 
-A snapshot is one file with everything in etcd. It lists your people and devices in readable form, so keep it private and off the etcd servers.
+A snapshot holds everything in etcd, with your people and devices in readable form. Keep it private and off the etcd servers.
 
 === "systemd"
 
-    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour, and keeps one file for each of the
-    last 14 days.
+    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour and keeps
+    one file for each of the last 14 days.
 
     1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
     2. As root, install the timer and tell it how to log in to etcd. Use this server's own name:
@@ -46,11 +47,13 @@ A snapshot is one file with everything in etcd. It lists your people and devices
         ```
 
         **You should see:** one file `etcd-<date>.db`.
-    4. Copy `/var/backups/port49/` to another computer every day, with a job of your own.
+    4. Copy `/var/backups/port49/` to another computer every day.
+
+    A failed run raises [port49_backup_unit_failed](../reference/alerts.md#port49_backup_unit_failed), if node_exporter runs with `--collector.systemd`.
 
 === "Containers"
 
-    The stack has no backup job, so you schedule this yourself.
+    The stack has no backup job, so you schedule this yourself. Set `MAILTO=` in the crontab.
 
     1. Take a snapshot:
 
@@ -68,8 +71,8 @@ A snapshot is one file with everything in etcd. It lists your people and devices
 
 === "Helm"
 
-    The example job runs every 6 hours and keeps 14 days. It needs a volume, a PersistentVolumeClaim named `port49-backups` in the namespace
-    `port49`, that only the backup jobs use.
+    The example job runs every 6 hours and keeps 14 days. It needs a PersistentVolumeClaim of its own, named `port49-backups`,
+    in the namespace `port49`.
 
     1. Give the job etcd's root certificate:
 
@@ -86,15 +89,15 @@ A snapshot is one file with everything in etcd. It lists your people and devices
         ```
 
         **You should see:** `condition met`.
-    3. Copy the volume's files out of the cluster every day, with a job of your own.
+    3. Copy the volume's files out of the cluster every day.
 
-    One failed run stops every later one until you delete the `.new` file it left on the volume. `kubectl -n port49 get jobs` shows failures.
+    A failed run raises [port49_backup_job_failed](../reference/alerts.md#port49_backup_job_failed), if kube-state-metrics runs.
 
 ## 2. Back up the enrollment store
 
-Only if people sign in with a directory password. This keeps everyone's second factor in a file of its own, for 14 days. It uses
+Only if people sign in with a directory password. This keeps everyone's second factor in a file, for 14 days, with
 [`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We haven't tested it with
-enrolled people in the store, so try a restore before you rely on it.
+enrolled people in the store, so try a restore first.
 
 === "systemd"
 
@@ -113,7 +116,7 @@ enrolled people in the store, so try a restore before you rely on it.
 
 === "Containers"
 
-    Make a volume that the broker may write, then export into it every day from cron. Copy the files to another computer, and delete the old ones.
+    Make a volume that the broker may write, then export into it daily from cron. Copy the files elsewhere, and delete old ones.
 
     ```sh title="On the broker server, in the Compose folder"
     docker volume create port49-exports
@@ -139,11 +142,11 @@ enrolled people in the store, so try a restore before you rely on it.
         kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
         ```
 
-        **You should see:** `condition met`. A failed run stops the later ones, as in step 1.
+        **You should see:** `condition met`.
 
 ## 3. Keep the other things a restore needs {#what-to-back-up}
 
-Copy these off the server too, on the same schedule as the snapshot:
+Copy these off the server as often as the snapshot:
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
@@ -165,7 +168,7 @@ Keep an old encryption key for as long as you keep a backup from its time
 === "systemd"
 
     `systemctl list-timers 'port49-*'` shows the last runs. Read the log with `sudo journalctl -u port49-etcd-snapshot.service` or
-    `-u port49-enrollments-export.service`. It is usually etcd's root certificate or a full disk. Fix it, and start the service once.
+    `-u port49-enrollments-export.service`. It is usually etcd's root certificate or a full disk. Fix it and start the service.
 
 === "Containers"
 
@@ -173,8 +176,8 @@ Keep an old encryption key for as long as you keep a backup from its time
 
 === "Helm"
 
-    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. If it names a `.new` file, delete that file from
-    a temporary pod that mounts the backup volume.
+    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. A failed run can leave a `.new` file,
+    which stops the next runs until it is a day old. To go on sooner, delete it from a temporary pod that mounts the backup volume.
 
 **Next:** [Turn on monitoring](monitoring.md).
 

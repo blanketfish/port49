@@ -13,10 +13,10 @@ your calendar: port49 doesn't warn about those.
 | Certificate | Lasts | What warns you | If it expires | Replace it |
 |---|---|---|---|---|
 | port49d's and the broker's, for etcd | 365 days in our example | [an alert](../../reference/alerts.md#port49_store_client_cert_expiring), 30 days before | that process can't reach etcd or start again | [Renew](etcd-certificates.md#renew) |
-| etcd's three members | 365 days in our example | **nothing** | port49 loses etcd: nobody logs in | [Renew](etcd-certificates.md#renew) |
-| etcd's `root` | 365 days in our example | **nothing** | the etcd backups stop | [Renew](etcd-certificates.md#renew) |
-| etcd's CA | 10 years in our example | **nothing** | port49d and the broker don't start | [Replace the CA](etcd-certificates.md#replace-the-ca) |
-| The broker's web certificate, which people's computers check | as your CA says | **nothing** | nobody can sign in | Replace [`broker.tls_cert_file`](../../reference/config/port49d.md#broker-tls_cert_file) and its key, then restart the broker |
+| etcd's three members | 365 days in our example | [an alert](../../reference/alerts.md#port49_store_member_cert_expiring), 30 days before | port49 loses etcd: nobody logs in | [Renew](etcd-certificates.md#renew) |
+| etcd's `root` | 365 days in our example | **nothing**; the failed backup [raises an alert](../../reference/alerts.md#port49_backup_job_failed) | the etcd backups stop | [Renew](etcd-certificates.md#renew) |
+| etcd's CA | 10 years in our example | [an alert](../../reference/alerts.md#port49_store_ca_cert_expiring), 90 days before | port49d and the broker don't start | [Replace the CA](etcd-certificates.md#replace-the-ca) |
+| The broker's web certificate, which people's computers check | as your CA says | [an alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring), 30 days before | nobody can sign in | Replace [`broker.tls_cert_file`](../../reference/config/port49d.md#broker-tls_cert_file) and its key, then restart the broker |
 | The issuing CA, if the broker issues certificates | 5 years | [an alert](../../reference/alerts.md#port49_issuing_ca_expiring), 90 days before | sign-ins by OIDC and directory password are refused | [Rotate the issuing CA](issuing-ca.md) |
 | port49d's for TLS devices, if you use TLS | as your CA says | [an alert](../../reference/alerts.md#port49_tls_server_certificate_renewal_late), at a third of its life | devices on TLS can't connect | Replace [`tls_listener.cert_file`](../../reference/config/port49d.md#tls_listener-cert_file) and its key. port49d reads them within a minute |
 | port49-inventory's, if you run it | 365 days in our example | [an alert](../../reference/alerts.md#port49_inventory_server_cert_expiring), 30 days before | port49 gets no new device list | [Renew](etcd-certificates.md#renew) |

@@ -72,7 +72,7 @@ func TestEveryAlertNamesARegisteredMetric(t *testing.T) {
 	tok := regexp.MustCompile(`port49_[a-z0-9_]+`)
 	for _, r := range allRules(t) {
 		found := tok.FindAllString(r.Expr, -1)
-		if strings.HasPrefix(r.Alert, "port49_") && len(found) == 0 && !scrapeExpr.MatchString(r.Expr) {
+		if strings.HasPrefix(r.Alert, "port49_") && len(found) == 0 && !scrapeExpr.MatchString(r.Expr) && !externalExpr.MatchString(r.Expr) {
 			t.Errorf("%s: its expression names no port49 metric: %s", r.Alert, r.Expr)
 		}
 		for _, n := range found {
@@ -93,6 +93,10 @@ func TestEveryAlertNamesARegisteredMetric(t *testing.T) {
 
 // The target rules read Prometheus's own up series for port49's two jobs, which port49 does not register.
 var scrapeExpr = regexp.MustCompile(`\bup\{job=~?"port49`)
+
+// The backup rules read other projects' series, which port49 does not register: kube-state-metrics' (Kubernetes
+// backup jobs) and node_exporter's systemd collector (systemd backup units). Their READMEs row says so.
+var externalExpr = regexp.MustCompile(`\b(?:kube_job_status_failed|node_systemd_unit_state)\b`)
 
 func TestScrapeExprMatchesOnlyPort49sUpSeries(t *testing.T) {
 	for expr, want := range map[string]bool{
@@ -153,6 +157,10 @@ func TestNoAlertAggregatesByADeviceLabel(t *testing.T) {
 			}
 		}
 		for _, m := range matcher.FindAllStringSubmatch(r.Expr, -1) {
+			// On node_exporter's systemd collector, name is the unit's name (port49-etcd-snapshot.service), not a device's.
+			if m[1] == "name" && strings.Contains(r.Expr, "node_systemd_unit_state{") {
+				continue
+			}
 			used = append(used, m[1])
 		}
 		for _, l := range used {

@@ -6,7 +6,7 @@ func init() {
 		"export-enrollments",
 		"encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records",
 		"never beside the snapshots",
-		"Nothing warns you when a backup fails",
+		"What warns you when a backup fails",
 		"restores.md#what-each-backup-holds",
 	)
 	// What each backed-up file is for moved to agents/restores.md.

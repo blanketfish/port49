@@ -3,9 +3,11 @@
 # tls.crt tls.key) are yours. The chart renders the same pattern for the enrollment store (backup.enrollments.enabled).
 #
 # The pattern, for both backups, because neither the etcd nor the port49 image has a shell:
-#   1. stale-check (alpine): refuses to run when `<name>.new` or `<name>.new.part` is there, from a
-#      run that did not finish. The job fails; nothing is overwritten and the failed pod stays for
-#      `kubectl logs`. A person looks, removes the file, and the next schedule runs.
+#   1. stale-check (alpine): `<name>.new` or `<name>.new.part` is there only from a run that did not
+#      finish. When it is over a day old, the step removes it and says so, so one failed run does not
+#      block every later one. When it is younger, the job fails and nothing is overwritten: the failed
+#      pod stays for `kubectl logs`, and a person looks, or waits for the file to age. It never touches
+#      a finished (dated) backup. A failed run raises port49_backup_job_failed (deploy/alerts; needs kube-state-metrics).
 #   2. snapshot (the etcd image): `etcdctl snapshot save` writes `<name>.new`. It creates the file 0600
 #      (etcd v3.6.15, client/v3/snapshot/v3_snapshot.go:73 opens the .part file with
 #      fileutil.PrivateFileMode, which client/pkg/fileutil/fileutil.go:31 defines as 0o600, then renames
@@ -41,11 +43,18 @@ spec:
                 - |
                   set -eu
                   for f in /backup/etcd-snapshot.new /backup/etcd-snapshot.new.part; do
-                    [ ! -e "$f" ] || { echo "$f is left from a run that did not finish: check it, remove it, and the next run proceeds" >&2; exit 1; }
+                    [ -e "$f" ] || continue
+                    if [ -n "$(find "$f" -mmin +1440)" ]; then
+                      echo "$f is left from a run that did not finish and is over a day old: removing it" >&2
+                      rm -f "$f"
+                    else
+                      echo "$f is left from a run that did not finish, less than a day ago: check it. A run removes it once it is a day old, or remove it yourself and the next run proceeds" >&2
+                      exit 1
+                    fi
                   done
               securityContext: {runAsNonRoot: true, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
               volumeMounts:
-                - {name: backups, mountPath: /backup, readOnly: true}
+                - {name: backups, mountPath: /backup}
             - name: snapshot
               image: gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e8579ef17571dcf9789074966acb9afad1
               command:
