@@ -401,6 +401,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 			fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
 		}, loaded)
 		b.CertificateLifetime = id.Issuance.CertificateLifetime
+		b.RequireHardwareKeyTouch = id.Issuance.RequireHardwareKeyTouch
 	}
 	// The directory_password verifier is set before Server, which accepts a
 	// broker with no x509 anchor only while it has an OIDC or password

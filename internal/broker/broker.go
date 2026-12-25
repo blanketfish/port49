@@ -104,6 +104,10 @@ type Broker struct {
 	// CertificateLifetime is broker.identity.issuance.certificate_lifetime
 	// (decision 43 ruling 9); zero is issuer.DefaultLifetime.
 	CertificateLifetime time.Duration
+	// RequireHardwareKeyTouch is broker.identity.issuance.require_hardware_key_touch
+	// (spec §13 decision 77): a certificate is issued to a person only with a
+	// security key's touch proof, judged by the per_login_mfa attestation roots.
+	RequireHardwareKeyTouch bool
 	// CABundle is broker.tls_ca_bundle_file's CAs, PEM, which GET /v1/config
 	// sends every client (decision 43 ruling 25); nil sends none.
 	CABundle []byte
@@ -373,7 +377,7 @@ func (b *Broker) config(w http.ResponseWriter, _ *http.Request) {
 	if b.Issuer != nil {
 		available := b.Issuer.Unavailable == nil
 		c.Issuance = &api.Issuance{CertificateLifetimeSeconds: int(b.certificateLifetime() / time.Second),
-			Available: &available}
+			Available: &available, HardwareKeyTouchRequired: b.RequireHardwareKeyTouch}
 	}
 	c.BrokerCABundle, c.BrokerCABundleRefused = string(b.CABundle), b.CABundleRefused
 	c.PerLoginMFA = b.mfaConfig()

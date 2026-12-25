@@ -9,6 +9,8 @@ type SignInRequest struct {
 	Password string `json:"password"`
 	Code     string `json:"code,omitempty"`
 	CSR      string `json:"csr"`
+	// Touch is the optional proof of a security key's touch (IssueTouch).
+	Touch *IssueTouch `json:"touch,omitempty"`
 }
 
 // Enrollment is the 202 answer to a sign-in that starts an enrollment: the
@@ -31,6 +33,8 @@ type ConfirmRequest struct {
 	Handle string `json:"handle"`
 	Code   string `json:"code"`
 	CSR    string `json:"csr"`
+	// Touch is the optional proof of a security key's touch (IssueTouch).
+	Touch *IssueTouch `json:"touch,omitempty"`
 }
 
 // SignInConfig is /v1/config's word that the broker signs a person in by
