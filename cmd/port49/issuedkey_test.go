@@ -88,7 +88,7 @@ func TestChooseIssuedStore(t *testing.T) {
 	if clientkey.HasPKCS11 {
 		cases = append(cases,
 			tc{name: "auto with touch_key and issued_key is the token", sf: sessionFlags{touchKey: tokenRef, issuedKey: tokenRef},
-				want: "pkcs11", say: []string{"the key is the one issued_key names, on your token"}},
+				want: "pkcs11"}, // said once the key is found, not here
 			tc{name: "pkcs11 named is the token", sf: sessionFlags{issuedKeyStore: "pkcs11", issuedKey: tokenRef}, want: "pkcs11"},
 			tc{name: "auto with issued_key alone does not pick the token", sf: sessionFlags{issuedKey: tokenRef}, want: "tpm"})
 	} else {

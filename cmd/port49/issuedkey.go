@@ -201,7 +201,6 @@ func chooseIssuedStore(sf *sessionFlags, stderr io.Writer) (store string, err er
 		return storeEncl, nil
 	}
 	if pkcs11Wanted(sf) && hasPKCS11 {
-		fmt.Fprintf(stderr, "port49 login: the key is the one issued_key names, on your token\n")
 		return storePKCS, nil
 	}
 	if err := tpmUsable(); err != nil {
@@ -334,8 +333,7 @@ func newIssuedKey(store string, sf *sessionFlags, tpmPath string) (crypto.Signer
 				return nil, nil, fmt.Errorf("issued_key: no token present matches %s (present: %s); the reference may be wrong, "+
 					"or insert the token holding it and log in again", pkcs11Name(sf.issuedKey), presentTokens(nm.Present))
 			}
-			return nil, nil, fmt.Errorf("issued_key: the token is not present: insert the token holding %s and log in again",
-				pkcs11Name(sf.issuedKey))
+			return nil, nil, errors.New("your security key isn't plugged in: plug it in and run `port49 login` again")
 		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("issued_key %s: %s; port49 never makes a key on a token: make one with the "+

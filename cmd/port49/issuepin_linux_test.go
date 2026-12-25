@@ -3,7 +3,10 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -205,5 +208,56 @@ func TestAWrongPINAfterTheCredentialsSendsNothing(t *testing.T) {
 				t.Fatalf("stderr %q stdout %q", stderr, stdout)
 			}
 		})
+	}
+}
+
+// A key that is not plugged in is one plain line, with no address and no word about the key
+// "the issued_key names" (it was not found), however the login was typed.
+func TestAnUnpluggedKeyIsOnePlainLine(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	tb := newTouchBroker(t, w, false)
+	saved := openKeyRef
+	openKeyRef = func(string, []byte) (hwkey.Key, error) {
+		return nil, fmt.Errorf("pkcs11: no token matching pkcs11:token=YubiKey;id=%%01 is present: %w", &hwkey.NoMatchError{})
+	}
+	t.Cleanup(func() { openKeyRef = saved })
+	var out, errb bytes.Buffer
+	_, code, err := issueCertificate(context.Background(), touchFlags(tb.signInBroker), tb.pool, &out, &errb)
+	said := errb.String() + fmt.Sprint(err)
+	want := "your security key isn't plugged in: plug it in and run `port49 login` again"
+	if code == 0 || err == nil || err.Error() != want || errb.Len() != 0 || strings.Contains(said, "pkcs11:") {
+		t.Fatalf("code %d, err %v, stderr %q", code, err, errb.String())
+	}
+}
+
+// "The key is the one issued_key names" is said once the key was found, and then once.
+func TestTheKeyIsNamedOnceItWasFound(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	tb := newTouchBroker(t, w, false)
+	typingInto(t, w, "", fakePassword, fakeCode)
+	var out, errb bytes.Buffer
+	_, _, _ = issueCertificate(context.Background(), touchFlags(tb.signInBroker), tb.pool, &out, &errb)
+	if n := strings.Count(errb.String(), "the key is the one issued_key names"); n != 1 {
+		t.Fatalf("said %d times: %q", n, errb.String())
+	}
+}
+
+// A held key that is out stops the login with one line for a security key, even under --sign-in
+// (port49 never makes a key on a token, so a new sign-in would need the same key), and for any
+// other store keeps the hint only when --sign-in was not typed.
+func TestHeldKeyOutLine(t *testing.T) {
+	token := &heldKeyError{ref: "pkcs11:token=YubiKey;id=%01", err: hwkey.ErrKeyAbsent}
+	for _, signIn := range []bool{false, true} {
+		line, stop := heldKeyOut(token, signIn)
+		if !stop || line != "port49 login: your security key isn't plugged in: plug it in and run `port49 login` again" {
+			t.Errorf("signIn %v: %q stop %v", signIn, line, stop)
+		}
+	}
+	tpm := &heldKeyError{ref: "tpm:file=/x", err: hwkey.ErrKeyAbsent}
+	if line, stop := heldKeyOut(tpm, false); !stop || !strings.Contains(line, "or `port49 login --sign-in`") {
+		t.Errorf("%q %v", line, stop)
+	}
+	if line, stop := heldKeyOut(tpm, true); stop || strings.Contains(line, "--sign-in") {
+		t.Errorf("%q %v", line, stop)
 	}
 }

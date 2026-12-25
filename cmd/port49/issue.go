@@ -128,9 +128,9 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 	now := time.Now()
 	switch {
 	case keyOut && keyErr.absent():
-		fmt.Fprintf(stderr, "port49 login: your key (%s) is not present: insert it, or `port49 login --sign-in` signs "+
-			"in for a new one\n", keyErr.store())
-		if !sf.signIn {
+		line, stop := heldKeyOut(keyErr, sf.signIn)
+		fmt.Fprintln(stderr, line)
+		if stop {
 			return 1
 		}
 	case errors.Is(heldErr, fs.ErrNotExist) && sf.issuedKeyStore == storeTPM:
@@ -196,6 +196,21 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "port49 login:", err)
 	}
 	return code
+}
+
+// heldKeyOut is the one line for a held certificate whose key is out, and whether the login ends
+// there. A security key's is a plain line either way: port49 never makes a key on a token, so a new
+// sign-in would need the same key. Another store's key can be made again, so --sign-in goes on, and
+// the hint to type it is given only to a person who did not.
+func heldKeyOut(e *heldKeyError, signIn bool) (line string, stop bool) {
+	switch {
+	case e.store() == storePKCS:
+		return "port49 login: your security key isn't plugged in: plug it in and run `port49 login` again", true
+	case signIn:
+		return fmt.Sprintf("port49 login: your key (%s) is not present; signing in for a new one", e.store()), false
+	}
+	return fmt.Sprintf("port49 login: your key (%s) is not present: insert it, or `port49 login --sign-in` signs in for a "+
+		"new one", e.store()), true
 }
 
 // loginToIssuedHeldKey is loginToHeldKey for the issued pair (final review
@@ -422,6 +437,9 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 	case err == nil && store == storeTPM && cmp.Or(sf.issuedKeyStore, storeAuto) == storeAuto:
 		// Said once the key is made, so it is never contradicted by a second line.
 		fmt.Fprintf(stderr, "port49 login: %sthe key is made in this machine's TPM\n", ignoredClause(sf))
+	case err == nil && store == storePKCS && cmp.Or(sf.issuedKeyStore, storeAuto) == storeAuto:
+		// Said once the key was found: a key that is out has no such line.
+		fmt.Fprintln(stderr, "port49 login: the key is the one issued_key names, on your token")
 	}
 	if err != nil {
 		return failed(err)

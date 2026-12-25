@@ -150,7 +150,8 @@ func TestAnIssuedKeyOnATokenThatIsOutSaysToInsertIt(t *testing.T) {
 	sock := privateSocket(t)
 	t.Cleanup(func() { stopAgentAt(sock) })
 	code, stdout, errb := o.loginOn(t, sock, "--config", issuedKeyConfig(t, ref))
-	if code == 0 || !strings.Contains(errb, "insert the token holding pkcs11:token="+label) ||
+	if code == 0 || !strings.Contains(errb, "your security key isn't plugged in: plug it in and run `port49 login` again") ||
+		strings.Contains(errb, "pkcs11:") || strings.Contains(errb, "the key is the one") ||
 		strings.Contains(errb, "ykman") || strings.Contains(errb, "(present:") || n(o) != 0 {
 		t.Fatalf("code %d stdout %q stderr %q (%d sign-ins)", code, stdout, errb, n(o))
 	}
