@@ -502,7 +502,8 @@ func TestTheIssueTouchCounterCountsEachOutcomeWithItsWord(t *testing.T) {
 }
 
 // A request whose body never arrives while the setting is on (a missed touch, Ctrl-C, a dropped
-// connection) judged nothing: no record against the person, and a count of its own.
+// connection) is no bad credential: it has a count of its own, and a record that no touch came only where an OIDC
+// sign-in names the person.
 func TestARequestWhoseBodyNeverArrivesIsNoBadCredential(t *testing.T) {
 	r := newTouchRig(t)
 	tok := r.fixture.signInFor(t, r.iss, r.sess, nil)
