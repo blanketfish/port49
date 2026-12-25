@@ -196,6 +196,9 @@ func checkPerLoginMFA(y perLoginMFAYAML, humanOIDC bool) (*oidc.PerLoginMFA, err
 // `issuance: {}` turns it on with its defaults.
 type issuanceYAML struct {
 	CertificateLifetime *time.Duration `yaml:"certificate_lifetime"`
+	// RequireHardwareKeyTouch makes every certificate issued to a person need
+	// a security key's touch (spec §13 decision 77). Off by default.
+	RequireHardwareKeyTouch bool `yaml:"require_hardware_key_touch"`
 }
 
 // checkIdentity resolves broker.identity, or, with none, the shorthand:
@@ -296,6 +299,12 @@ func checkIdentity(y *identityYAML, clientCAFile string) (*oidc.Config, error) {
 	if y.Issuance != nil {
 		if out.Issuance, err = checkIssuance(*y.Issuance, out.OIDC, y.Humans, out.PasswordSignIn != nil); err != nil {
 			return nil, err
+		}
+		if y.Issuance.RequireHardwareKeyTouch &&
+			(y.PerLoginMFA == nil || y.PerLoginMFA.HardwareKeyTouch == nil || y.PerLoginMFA.HardwareKeyTouch.AttestationRootsFile == "") {
+			return nil, errors.New("config: broker.identity.issuance.require_hardware_key_touch needs the roots a security " +
+				"key is checked against: set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file " +
+				"(Yubico's roots file, shipped with port49), or remove require_hardware_key_touch")
 		}
 	}
 	if out.PasswordSignIn != nil && out.Issuance == nil {
@@ -479,7 +488,7 @@ func checkIssuance(y issuanceYAML, vs []oidc.VerifierConfig, humans []identityVe
 		return nil, fmt.Errorf("config: broker.identity.issuance.certificate_lifetime must be between %s and %s; got %s",
 			issuer.MinLifetime, issuer.MaxLifetime, life)
 	}
-	return &oidc.Issuance{CertificateLifetime: life}, nil
+	return &oidc.Issuance{CertificateLifetime: life, RequireHardwareKeyTouch: y.RequireHardwareKeyTouch}, nil
 }
 
 func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.VerifierConfig, error) {

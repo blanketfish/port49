@@ -139,3 +139,17 @@ func reloadAttestationRoots(proc string, cfg *oidc.PerLoginMFA, b *broker.Broker
 func readLimited(path string, limit int64, what string) ([]byte, error) {
 	return fence.Read(path, limit, what)
 }
+
+// issueTouchX509Notice is the line check-config and the start say when require_hardware_key_touch is on
+// and an x509 verifier for people is also listed: a certificate from the organization's own CA is not
+// port49's to issue, so the setting cannot reach it (spec §13 decision 77 ruling 6). "" otherwise.
+func issueTouchX509Notice(cfg config.Config) string {
+	if cfg.Broker == nil || cfg.Broker.Identity == nil || cfg.Broker.Identity.X509AnchorFile == "" ||
+		cfg.Broker.Identity.Issuance == nil || !cfg.Broker.Identity.Issuance.RequireHardwareKeyTouch {
+		return ""
+	}
+	return "broker.identity.issuance.require_hardware_key_touch is on, and broker.identity.humans also lists an " +
+		"x509 verifier (" + cfg.Broker.Identity.X509AnchorFile + "). A certificate from your own CA is not port49's to " +
+		"issue, so this setting does not require a security key for it: anyone your CA gives a certificate can " +
+		"sign in with it as before. Only certificates port49 issues need the key"
+}

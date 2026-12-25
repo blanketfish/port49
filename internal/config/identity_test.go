@@ -817,3 +817,41 @@ func TestAK8sIssuersKeyFileIsChecked(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// broker.identity.issuance.require_hardware_key_touch is off unless set, and
+// refused without the roots a touch is judged by (decision 77 ruling 1).
+func TestRequireHardwareKeyTouchLoads(t *testing.T) {
+	const roots = "    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: /r.pem}\n"
+	for name, c := range map[string]struct {
+		block string
+		want  bool
+	}{
+		"unset":            {"    issuance: {}\n", false},
+		"false":            {"    issuance: {require_hardware_key_touch: false}\n" + roots, false},
+		"true with roots":  {"    issuance: {require_hardware_key_touch: true}\n" + roots, true},
+		"true, other keys": {"    issuance: {certificate_lifetime: 8h, require_hardware_key_touch: true}\n" + roots, true},
+	} {
+		cfg, err := loadWith(t, brokerWithIdentity(twoLists+c.block))
+		if err != nil || cfg.Broker.Identity.Issuance.RequireHardwareKeyTouch != c.want {
+			t.Errorf("%s: %v %+v", name, err, cfg)
+		}
+	}
+}
+
+func TestRequireHardwareKeyTouchIsRefusedWithoutRoots(t *testing.T) {
+	const on = "    issuance: {require_hardware_key_touch: true}\n"
+	for name, block := range map[string]string{
+		"no per_login_mfa": on,
+		"idp_mfa alone":    on + "    per_login_mfa:\n      idp_mfa: {}\n",
+	} {
+		_, err := loadWith(t, brokerWithIdentityRaw(twoLists+block))
+		if err == nil || !strings.Contains(err.Error(), "broker.identity.issuance.require_hardware_key_touch") ||
+			!strings.Contains(err.Error(), "attestation_roots_file") {
+			t.Errorf("%s: got %v", name, err)
+			continue
+		}
+		if words := plainwords.Find(err.Error()); len(words) > 0 {
+			t.Errorf("%s: %v says %q", name, err, words)
+		}
+	}
+}
