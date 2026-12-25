@@ -13301,6 +13301,23 @@ config, since root may not read a secret file of another user. Ruling 7: this gi
 the signing key. On Kubernetes it does: the image has no shell, so whoever may run `kubectl exec` in this pod can now allow held changes. They can let
 through only what the source of truth has. The log has `local` and the user's number. The person's name is in the cluster's audit log, if that is on, or in `sudo`'s log on a host.
 
+**77. A certificate can require a security key and its touch** (Ryan, 2026-12-25: "even if someone gets my password or my computer, they have
+to also have my security key"; opt-in, because "not every organization is going to use security keys"). Ruling 1:
+`broker.identity.issuance.require_hardware_key_touch`, default `false`. Off, nothing changes for anyone. On, every certificate the broker
+issues to a person, over an OIDC sign-in, a directory-password sign-in or the end of an enrollment, needs a touch proof. It is refused at
+load without `per_login_mfa.hardware_key_touch.attestation_roots_file`, whose roots it uses; with no roots in force at run time the broker
+issues nothing. Ruling 2: the proof is per-login's, under its own exporter label and context: the touch key and the session key are
+attested by one device under the operator's roots, the touch key's policy is always-touch, the session slot's key is the CSR's key, and
+the touch key signed the SHA-256 of the CSR and this TLS connection's exporter value. It needs no challenge: the exporter value is new
+for each connection, and a signature made for another connection, request or purpose does not verify. Ruling 3: the proof is judged
+before anything is spent, counted or asked of the directory, so a caller without a key can neither guess a password nor use up a code.
+Ruling 4: a refusal has its own reason, `issue_touch_required` for no proof and `issue_touch_refused` for one that does not verify (§5.7),
+and an `issue` record says when a touch was proved. Ruling 5: `GET /v1/config` says that a touch is needed, and `port49 login` checks the
+keys before it opens a browser or asks for a password. Ruling 6: the limits are said where the setting is described. The broker checks
+that the key is a genuine one, not whose it is; registering a key to its person is the next step, after `v0.1.0`. A certificate from the
+organization's own CA (`x509`) is not port49's to issue, so the setting does not reach it, and check-config says so when both are
+configured. A certificate issued before the setting was turned on lasts until it expires.
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
