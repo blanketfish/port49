@@ -249,9 +249,9 @@ func TestALoginToAnAgentHoldingTheIssuedTokenKeyUnlocksThroughIt(t *testing.T) {
 	}
 }
 
-// A wrong PIN is found before the browser, costs one try, is not retried, and
-// leaves no certificate.
-func TestAWrongPINForTheIssuedKeyEndsTheLoginBeforeTheSignIn(t *testing.T) {
+// The PIN is asked after the browser sign-in and before the request to the broker. A wrong
+// one costs one try, is not retried, sends nothing to the broker, and leaves no certificate.
+func TestAWrongPINForTheIssuedKeyEndsTheLoginBeforeTheRequest(t *testing.T) {
 	ref, _ := tokenKey(t)
 	o := newOIDCLab(t, true)
 	driveBrowser(t, o.iss)
@@ -260,7 +260,7 @@ func TestAWrongPINForTheIssuedKeyEndsTheLoginBeforeTheSignIn(t *testing.T) {
 	sock := privateSocket(t)
 	t.Cleanup(func() { stopAgentAt(sock) })
 	code, out, errb := o.loginOn(t, sock, "--config", issuedKeyConfig(t, ref))
-	if code != 1 || !strings.Contains(errb, "the token refused the PIN") || n(o) != 0 || prompts.Load() != 1 ||
+	if code != 1 || !strings.Contains(errb, "the token refused the PIN") || n(o) != 1 || prompts.Load() != 1 ||
 		hwtest.SoftHSMLoginAttempts(t) != logins+1 {
 		t.Fatalf("code %d stdout %q stderr %q (%d sign-ins, %d prompts, %d logins)", code, out, errb, n(o), prompts.Load(),
 			hwtest.SoftHSMLoginAttempts(t)-logins)
