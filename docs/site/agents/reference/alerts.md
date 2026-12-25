@@ -1111,17 +1111,19 @@ increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
 
 **Severity:** ticket. **For:** none. **Family:** [Identity providers and restores](#identity-providers-and-restores).
 
-Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Either your people's keys are newer than your copy of that file, so update it, or somebody is trying with something that is not a YubiKey.
+Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Most likely something other than `port49 login` is sending requests to the broker, or somebody is trying a key that is not a YubiKey.
 
-Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. In the decision log, look for `issue` records with `issue_touch_refused`: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from.
+People with a newer YubiKey are stopped by `port49 login` itself, before it sends anything, and they will tell you what it said. In the decision log, look at the `issue` and `enroll` records with `issue_touch_refused`: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from.
 
-If people with real keys are refused, update the roots file and reload the broker.
+Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. Only if people report that login message, replace `attestation_roots_file` with Yubico's own current published file.
 
-**Do:** Look for `issue` records with `issue_touch_refused` in the decision log: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. If people with real keys are refused, update the file `attestation_roots_file` names, and reload the broker.
+**Do:** Look at the `issue` and `enroll` records with `issue_touch_refused` in the decision log: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file.
 
-**Don't:** take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.
+**Don't:** change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.
 
-**Why this threshold:** Only where `require_hardware_key_touch` is on. Three in an hour is more than one person's slip. It means keys newer than the roots file, or someone trying with something that is not a YubiKey. Anyone who can reach the broker can cause it, because a password sign-in's key is checked before the name and password.
+**Why this threshold:** Only where `require_hardware_key_touch` is on. Most likely something other than `port49 login` is sending requests, or someone is trying a key that is not a YubiKey: `port49 login` itself stops a person whose key is newer than the roots, before it sends anything.
+
+Anyone who can reach the broker can cause it, because a password sign-in's key is checked before the name and password.
 
 ```promql title="expr in port49.rules.yaml"
 sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|session_slot_chain"}[1h])) >= 3
