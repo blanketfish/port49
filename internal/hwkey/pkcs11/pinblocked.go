@@ -17,3 +17,19 @@ func (s *Signer) PINBlocked() bool {
 	ti, err := s.m.tokenInfo(s.slot)
 	return err == nil && ti.flags&ckfUserPINLocked != 0
 }
+
+// PINTries is the token's own tries-left flags, read now: few left, and the
+// last one. Known is false when the token cannot be asked. It satisfies
+// hwkey.TryCounter, which `port49 login` reads before every ask of the PIN.
+func (s *Signer) PINTries() (low, final, known bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false, false, false
+	}
+	ti, err := s.m.tokenInfo(s.slot)
+	if err != nil {
+		return false, false, false
+	}
+	return ti.flags&ckfPINCountLow != 0, ti.flags&ckfPINFinalTry != 0, true
+}

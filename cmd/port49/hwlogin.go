@@ -154,29 +154,66 @@ func keyUsable(k hwkey.Key, stderr io.Writer) bool {
 	return true
 }
 
-// unlockForAgent asks a Locked key's PIN once and unlocks the key with it in
-// this process, so a wrong PIN is found here and costs one try. The PIN is
-// kept in sf.pin for the agent the login starts; the caller zeroes it. False
-// is a login that has said why and ends.
+// pinAsks is how many times one run asks a PIN at a terminal. Two, never more:
+// with a token that has the usual three tries, the second wrong PIN leaves the last
+// one, and the flags below stop the run there (spec §13 decision 77 ruling 11).
+const pinAsks = 2
+
+// unlockForAgent asks a Locked key's PIN and unlocks the key with it in this
+// process, so a wrong PIN is found here. At a terminal a wrong PIN is asked
+// again, at most pinAsks times in all and only while the token's own flags,
+// read fresh before each ask, say it is not on its last try and not locked: this
+// command alone can never use up the last try. Without a terminal it is one try.
+// The PIN is kept in sf.pin for the agent the login starts; the caller zeroes it.
+// False is a login that has said why and ends.
 func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
 	if !keyUsable(k, stderr) {
 		return false
 	}
-	if k.State() == hwkey.Locked {
+	if k.State() != hwkey.Locked {
+		return true
+	}
+	asks := 1
+	if loginStdinIsTerminal() {
+		asks = pinAsks
+	}
+	for n := 1; ; n++ {
+		if low, final, _ := hwkey.PINTries(k); n == 1 && final {
+			fmt.Fprintln(stderr, "port49 login: only one try is left before the key locks: type the PIN with care")
+		} else if n == 1 && low {
+			fmt.Fprintln(stderr, "port49 login: few tries are left on the key's PIN: type it with care")
+		}
 		pin, err := readPIN(tokenLabel(k))
 		if err != nil {
 			fmt.Fprintln(stderr, "port49 login:", err)
 			return false
 		}
-		if err := k.Unlock(slices.Clone(pin)); err != nil {
-			clear(pin)
-			hwkey.MarkBlocked(k, err) // the token says whether this PIN can be tried again
-			pinFailure(err, stderr)
-			return false
+		err = k.Unlock(slices.Clone(pin))
+		if err == nil {
+			sf.pin = pin
+			return true
 		}
-		sf.pin = pin
+		clear(pin)                      // after each try
+		pe := hwkey.MarkBlocked(k, err) // the token says whether this PIN can be tried again
+		if pe != nil && n < asks && !pe.Blocked && !pe.Final {
+			// The refusal's own flags were read at the failure; read the token again before asking.
+			if low, final, known := hwkey.PINTries(k); known && !final && !pinBlocked(k) {
+				if low || pe.Low {
+					fmt.Fprintln(stderr, "port49 login: Wrong PIN. Few tries are left. Try again:")
+				} else {
+					fmt.Fprintln(stderr, "port49 login: Wrong PIN. Try again:")
+				}
+				continue
+			}
+		}
+		pinFailure(err, stderr)
+		return false
 	}
-	return true
+}
+
+func pinBlocked(k hwkey.Key) bool {
+	b, ok := k.(hwkey.Blocker)
+	return ok && b.PINBlocked()
 }
 
 // loginToHeldKey is `port49 login` with a key reference while an agent runs
