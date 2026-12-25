@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"io"
 
 	"github.com/blanketfish/port49/internal/agent"
@@ -71,7 +72,7 @@ func printRefresh(w io.Writer, r api.RefreshResponse) {
 func printSessions(w io.Writer, r api.RefreshResponse) {
 	width := 0
 	for _, s := range r.Sessions {
-		width = max(width, len(s.Device)+len(s.Username)+3)
+		width = max(width, len(printsafe.Line(s.Device, 256))+len(printsafe.Line(s.Username, 256))+3)
 	}
 	for _, s := range r.Sessions {
 		var what string
@@ -95,6 +96,6 @@ func printSessions(w io.Writer, r api.RefreshResponse) {
 		if s.Unreached {
 			what += ", not reached: the device keeps its own session"
 		}
-		fmt.Fprintf(w, "  %-*s  %s\n", width, fmt.Sprintf("%s (%s)", s.Device, s.Username), what)
+		fmt.Fprintf(w, "  %-*s  %s\n", width, fmt.Sprintf("%s (%s)", printsafe.Line(s.Device, 256), printsafe.Line(s.Username, 256)), what)
 	}
 }

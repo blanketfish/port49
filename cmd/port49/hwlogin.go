@@ -39,6 +39,20 @@ var loginStdinIsTerminal = func() bool { return isTerminal(os.Stdin) }
 var errNoPINTerminal = errors.New("this key needs its PIN and there is no terminal to ask it on; " +
 	"run `port49 login` at a terminal, or give the key's URI a pin-source=file:///path if it has none")
 
+// pinAvailable is whether a PIN can be asked at all: the terminal it is typed on opens. It is checked before
+// anything is asked, so a login that cannot ask it stops before the browser opens. A var so a test that supplies
+// its own readPIN says it can.
+var pinAvailable = realPINAvailable
+
+func realPINAvailable() bool {
+	tty, err := pinTerminal()
+	if err != nil {
+		return false
+	}
+	defer tty.Close()
+	return isTerminal(tty)
+}
+
 // readPIN is askPIN, a var so a test types the PIN where a person would.
 var readPIN = askPIN
 
@@ -148,6 +162,10 @@ func keyUsable(k hwkey.Key, stderr io.Writer) bool {
 		// The token says before any PIN is typed that it takes none (L60 F2).
 		if b, ok := k.(hwkey.Blocker); ok && b.PINBlocked() {
 			fmt.Fprintln(stderr, "port49 login:", pinBlockedWords)
+			return false
+		}
+		if !pinAvailable() {
+			fmt.Fprintln(stderr, "port49 login:", errNoPINTerminal)
 			return false
 		}
 	}

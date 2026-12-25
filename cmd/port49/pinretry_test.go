@@ -216,3 +216,6 @@ func TestATokenThatCannotSayItsTriesIsAskedOnce(t *testing.T) {
 		t.Fatalf("asked %d: %s", len(*asked), out.String())
 	}
 }
+
+// The tests ask their PIN through readPIN, so a terminal is taken to be there; the test of finding 6 asks the real answer.
+func init() { pinAvailable = func() bool { return true } }

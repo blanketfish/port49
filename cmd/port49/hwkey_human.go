@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/hwkeysetup"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/termstyle"
 )
 
@@ -104,10 +105,10 @@ func whatToDo(id, why string) string {
 func humanReport(st termstyle.Style, r hwkeysetup.Report, slot string, head hwHead) []string {
 	var out []string
 	if head.Model != "" {
-		out = append(out, "Security key: "+head.Model)
+		out = append(out, "Security key: "+printsafe.Line(head.Model, 128))
 	}
 	if head.Roots != "" {
-		out = append(out, "Roots: "+head.Roots)
+		out = append(out, "Roots: "+printsafe.Line(head.Roots, 256))
 	}
 	byName := map[string]hwkeysetup.Check{}
 	for _, c := range r.Checks {

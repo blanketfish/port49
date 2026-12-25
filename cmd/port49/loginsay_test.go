@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -29,5 +30,22 @@ func TestTheSignedInLine(t *testing.T) {
 	}
 	if got := signedInSummary(plainTerminal, "", now.Add(time.Hour), now); got != "Signed in until 21:30 today (1h)" {
 		t.Errorf("%q", got)
+	}
+}
+
+// What a broker names is not trusted with the terminal: the closing line and the head of hwkey status escape it
+// (review finding 7).
+func TestTheClosingLineEscapesThePrincipal(t *testing.T) {
+	now := time.Now()
+	got := signedInSummary(plainTerminal, "user:a\x1b]0;x\x07\x1b[2J", now.Add(time.Hour), now)
+	if strings.ContainsRune(got, 0x1b) || strings.ContainsRune(got, 7) {
+		t.Errorf("a terminal is written %q", got)
+	}
+}
+
+func TestTheHeadOfHwkeyStatusEscapesWhatTheTokenSays(t *testing.T) {
+	got := strings.Join(humanReport(plainTerminal, allOK(), "9a", hwHead{Model: "YubiKey\x1b[2J", Roots: "from broker \x1b]0;x\x07"}), "\n")
+	if strings.ContainsRune(got, 0x1b) || strings.ContainsRune(got, 7) {
+		t.Errorf("a terminal is written %q", got)
 	}
 }

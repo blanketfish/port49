@@ -8,6 +8,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/termstyle"
 )
 
@@ -22,7 +23,7 @@ func humanOut(stdout io.Writer) bool { return styleOf(stdout).Terminal }
 func signedInSummary(st termstyle.Style, principal string, ends, now time.Time) string {
 	lead := st.Green(st.Bold("Signed in"))
 	if principal != "" {
-		lead += " as " + principal
+		lead += " as " + printsafe.Line(principal, 256)
 	}
 	return fmt.Sprintf("%s until %s (%s)", lead, whenLocal(ends, now), humanDuration(ends.Sub(now)))
 }

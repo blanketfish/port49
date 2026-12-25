@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -369,5 +370,31 @@ func TestPressEnterWhenNothingHoldsThePersonAtTheTerminal(t *testing.T) {
 				t.Fatalf("the Enter came after the touch: %v", ev)
 			}
 		})
+	}
+}
+
+// A locked key and no terminal to ask its PIN on is said before the browser opens, as it was before the PIN
+// moved to the end (review finding 6): nothing is typed or signed in for nothing.
+func TestNoTerminalForThePINIsSaidBeforeTheBrowser(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	w.session.SetState(hwkey.Locked)
+	o := newOIDCLabPIV(t, true, w.piv)
+	o.b.RequireHardwareKeyTouch = true
+	driveBrowser(t, o.iss)
+	savedTTY, savedIn, savedB, savedAvail := pinTerminal, loginStdinIsTerminal, openBrowser, pinAvailable
+	t.Cleanup(func() {
+		pinTerminal, loginStdinIsTerminal, openBrowser, pinAvailable = savedTTY, savedIn, savedB, savedAvail
+	})
+	pinAvailable = realPINAvailable
+	pinTerminal = func() (*os.File, error) { return nil, errors.New("no tty") }
+	loginStdinIsTerminal = func() bool { return false }
+	opened := 0
+	inner := openBrowser
+	openBrowser = func(u string) error { opened++; return inner(u) }
+	sf := realFlags(t, o.url, o.dir, w)
+	sf.oidc, sf.oidcCAPEM = true, o.iss.CertPEM()
+	code, _, _, stderr := issueAt(t, sf, &lockedBuffer{})
+	if code == 0 || opened != 0 || !strings.Contains(stderr, "no terminal to ask it on") {
+		t.Fatalf("code %d, browser opened %d time(s), stderr %q", code, opened, stderr)
 	}
 }
