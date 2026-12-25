@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/x509"
 	"errors"
 	"io"
@@ -186,5 +187,62 @@ func TestARealBrokersEarlyAnswerIsWhatThePersonSees(t *testing.T) {
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatalf("the answer took %v: the login waited for a touch", time.Since(start))
+	}
+}
+
+// blockingKey is a key whose Sign and Close both wait for release, as a token's do while the key waits for a
+// touch (the module's lock is held for the whole touch).
+type blockingKey struct {
+	hwkey.Key
+	release chan struct{}
+	closed  chan struct{}
+}
+
+func (k *blockingKey) Sign(r io.Reader, d []byte, o crypto.SignerOpts) ([]byte, error) {
+	<-k.release
+	return k.Key.Sign(r, d, o)
+}
+
+func (k *blockingKey) Close() error {
+	<-k.release
+	defer close(k.closed)
+	return k.Key.Close()
+}
+
+// An early answer from the broker is shown at once: neither the request nor the close of the signer waits for
+// the key's touch, and the key is closed when the touch ends.
+func TestAnEarlyAnswerDoesNotWaitForTheKey(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	bk := &blockingKey{Key: w.touch, release: make(chan struct{}), closed: make(chan struct{})}
+	o := newOIDCLabPIV(t, true, w.piv)
+	o.b.RequireHardwareKeyTouch = true
+	sf := realFlags(t, o.url, o.dir, w)
+	ts, err := newTouchSigner(sf, w.session, w.config(true), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts.key = bk
+	caPEM, err := os.ReadFile(sf.brokerCA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM(caPEM)
+	start := time.Now()
+	_, err = requestCertificateTouched(context.Background(), o.url, pool, "not-an-id-token", []byte("csr"), nil, ts)
+	ts.close()
+	if err == nil || issueFailureIsTouch(err) || time.Since(start) > 3*time.Second {
+		t.Fatalf("after %v: %v", time.Since(start), err)
+	}
+	select {
+	case <-bk.closed:
+		t.Fatal("the key was closed under a touch in progress")
+	default:
+	}
+	close(bk.release) // the touch ends
+	select {
+	case <-bk.closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the key was never closed")
 	}
 }

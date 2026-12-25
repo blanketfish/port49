@@ -15,6 +15,8 @@ import (
 	"net/http/httptrace"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/blanketfish/port49/internal/agent"
@@ -82,12 +84,25 @@ type touchSigner struct {
 	key   hwkey.Key
 	chain []string
 	say   func(string)
+	// signing counts the touches in progress; idle is done when none is.
+	signing atomic.Int32
+	idle    sync.WaitGroup
 }
 
 func (t *touchSigner) close() {
-	if t != nil && t.key != nil {
-		_ = t.key.Close()
+	if t == nil || t.key == nil {
+		return
 	}
+	// A key waiting for its touch holds its token's lock, and Close would wait for it: the person would see
+	// no answer until the key gives up (15 s on a YubiKey). Closed when the touch ends instead.
+	if t.signing.Load() > 0 {
+		go func() {
+			t.idle.Wait()
+			_ = t.key.Close()
+		}()
+		return
+	}
+	_ = t.key.Close()
 }
 
 // newTouchSigner is the second check of a login at a broker that needs a
@@ -265,7 +280,11 @@ func (t *touchSigner) do(ctx context.Context, pool *x509.CertPool, verify func(t
 		err error
 	}
 	sign := make(chan signed, 1)
+	t.signing.Add(1)
+	t.idle.Add(1)
 	go func() {
+		defer t.idle.Done()
+		defer t.signing.Add(-1)
 		sig, err := mfatouch.SignIssue(t.key, sha256.Sum256(csr), ekm)
 		sign <- signed{sig, err}
 	}()

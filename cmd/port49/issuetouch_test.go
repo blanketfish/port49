@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -537,5 +538,37 @@ func TestAKeyNewerThanTheBrokersRootsIsToldTheCause(t *testing.T) {
 		if strings.Contains(err.Error(), bad) {
 			t.Errorf("the message says %q: %v", bad, err)
 		}
+	}
+}
+
+// The touched request follows no redirect: the ID token and the CSR go to the broker named and nowhere else.
+func TestTheTouchedRequestFollowsNoRedirect(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	var hits int32
+	elsewhere := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		issuedAnswer()(rw, r)
+	}))
+	t.Cleanup(elsewhere.Close)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		http.Redirect(rw, r, elsewhere.URL+"/v1/certificate", http.StatusSeeOther)
+	}))
+	t.Cleanup(srv.Close)
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	pool.AddCert(elsewhere.Certificate())
+	sf := &sessionFlags{broker: srv.URL, touchKey: "pkcs11:x"}
+	ts, err := newTouchSigner(sf, w.session, w.config(true), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ts.close()
+	_, err = requestCertificateTouched(context.Background(), srv.URL, pool, "an-id-token", []byte("fake-csr"), nil, ts)
+	if err == nil {
+		t.Fatal("a redirect was taken for an answer")
+	}
+	if atomic.LoadInt32(&hits) != 0 {
+		t.Fatalf("the redirect was followed: %d requests reached the other server", hits)
 	}
 }
