@@ -1,22 +1,25 @@
 # port49
 
-port49 lets you sign in to network devices with your SSO or a certificate instead of a shared
-TACACS+ password — no changes to the devices.
+**Your routers can't do single sign-on. port49 does it for them.**
+
+Sign in once with your company login, then open any device your policy allows. port49 is a TACACS+
+server, so your routers and switches need nothing new installed.
 
 ## Why port49
 
-- **Nothing to steal.** Each login uses a short-lived, single-use token minted for one device.
-  There's no shared password sitting in every config backup.
-- **Identity on devices that will never support it.** People and machines sign in with a certificate
-  or through your identity provider. The device needs no software or firmware change, only standard
-  TACACS+ configuration.
-- **Policy as reviewed code.** Authorization is a file in your repository, and `port49 policy diff`
-  fails a change that widens access until a
-  [test](https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/#writing-tests) or a written acknowledgment
-  accounts for it.
-- **Built for a bad day.** Failure and break-glass behavior is measured in the lab, platform by
-  platform, and each [device page](https://blanketfish.github.io/port49/latest/install/device/) says what
-  was measured and what is still open.
+- **Your password never touches a device.** Each login gets its own password. It works on that one
+  device, then expires.
+- **YubiKey touch, where you want it.** Ask for [a touch](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/)
+  before a login to your most important devices, or all of them.
+- **Automation without saved passwords.** Ansible, Python and backup jobs sign in as themselves and
+  get a temporary password for each device.
+- **Policy you can test.** [See who gains or loses access](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/)
+  before a change goes live.
+- **A log that says why.** See who logged in, what they ran, and
+  [which rule allowed or refused it](https://blanketfish.github.io/port49/latest/reference/decision-log/).
+
+It works with Arista EOS, Cisco IOS XE, IOS XR and NX-OS, Juniper Junos and Nokia SR Linux
+([setup pages](https://blanketfish.github.io/port49/latest/install/device/)).
 
 ## One login
 

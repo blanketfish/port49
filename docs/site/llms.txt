@@ -1,6 +1,6 @@
 # port49
 
-> A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
+> A TACACS+ server that brings single sign-on to the routers and switches you already have.
 
 ## For AI agents
 
@@ -47,7 +47,7 @@
 
 ## Home
 
-- [Home](https://blanketfish.github.io/port49/latest/): A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
+- [Home](https://blanketfish.github.io/port49/latest/): A TACACS+ server that brings single sign-on to the routers and switches you already have.
 
 ## Start
 

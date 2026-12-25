@@ -1,15 +1,12 @@
 ---
 title: port49
-description: A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
+description: A TACACS+ server that brings single sign-on to the routers and switches you already have.
 ---
 
-# port49
+# Your routers can't do single sign-on. port49 does it for them.
 
-port49 is a TACACS+ server for network teams. Your engineers log in to routers and switches with their company
-login, a certificate or their directory password, and nobody shares a device password any more.
-
-On your routers and switches it's the normal TACACS+ configuration you already know, pointed at port49. There is nothing to
-install on them.
+Sign in once with your company login, then open any device your policy allows. port49 is a TACACS+ server, so your routers and switches
+need nothing new installed. They get the normal TACACS+ configuration you already know, pointed at port49.
 
 [Try it on your laptop](start/try-it.md){ .md-button .md-button--primary }
 [What you need](start/is-it-for-you.md){ .md-button }
@@ -32,12 +29,13 @@ types it for them.
 
 ## What you get
 
-- **People log in as themselves.** When someone leaves your company, [one command](operate/people/revoke.md) stops their logins on every
-  device.
-- **One file says who may do what.** You review a change to it like any other change, and
-  [`port49 policy diff`](reference/commands/port49.md#port49-policy-diff) shows who would gain access.
-- **A log with names.** It records every login, and every command a device asks port49 about.
-- **A way in when port49 is down.** Devices then use their local account. We measured that on every platform below.
+- **Your password never touches a device.** Each login gets its own password. It works on that one device, then expires.
+- **YubiKey touch, where you want it.** Ask for [a touch](install/second-factor-per-login.md) before a login to your most important
+  devices, or all of them.
+- **Automation without saved passwords.** [Ansible](use/ansible.md), [Python](use/python.md) and
+  [backup jobs](install/scripts-and-services.md) sign in as themselves and get a temporary password for each device.
+- **Policy you can test.** [See who gains or loses access](operate/policy/test-and-review.md) before a change goes live.
+- **A log that says why.** See who logged in, what they ran, and [which rule allowed or refused it](reference/decision-log.md).
 
 ## Devices it works with
 
