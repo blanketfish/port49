@@ -72,6 +72,12 @@ blinks. You have about 15 seconds. If you miss it, run the command again.
     port49 sends each PIN once and warns you when few tries are left. To unlock the key you need its PUK:
     `ykman piv access unblock-pin`. Never let a script try PINs.
 
+## If your broker needs a touch to log in {#login-needs-touch}
+
+Some brokers give a certificate only to someone who touches their key. `port49 login` checks your keys first, before it opens a browser or asks for a password. If they
+aren't set up, it stops and tells you to run `port49 hwkey setup`. Otherwise you type the PIN, sign in as usual, and at the end port49 says `touch your key now`.
+Touch it once. A first-time enrollment asks twice, at the end of each of its two steps. If you pull the key or miss the touch, run `port49 login` again.
+
 ## Good to know
 
 - **A wrong PIN in one program can lock out another.** After a wrong PIN anywhere on the computer, port49 may say `your key needs its

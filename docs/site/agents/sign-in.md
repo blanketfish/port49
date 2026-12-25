@@ -312,6 +312,42 @@ file, add that maker's certificates to the copy and name the copy. A package upg
 A running broker that re-reads a file it can't use keeps the old roots and logs one line. One that starts without usable roots refuses every admin
 call: [An admin command is refused](../fix/admin-command-refused.md).
 
+## A security key to get a certificate {#issue-touch}
+
+[`require_hardware_key_touch`](../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch), under `issuance`, is `false` by default. Off, nothing
+changes for anyone. On, the broker issues a person's certificate only to a request that proves a touch on a genuine security key, and the
+certificate's private key is the one in that key's slot. It covers all three ways a person gets a certificate: an OIDC sign-in
+(`POST /v1/certificate`), a directory password (`POST /v1/sign-in`) and the end of an enrollment (`POST /v1/sign-in/confirm`). Someone with the
+person's password and computer but not their key gets no certificate, and cannot start an enrollment either.
+
+1. The broker refuses to load without [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file),
+   the roots the proof is judged by. With no roots in force at run time (a file that stopped loading) it issues nothing: `503 issuance_unavailable`, unrecorded,
+   nothing spent.
+2. `GET /v1/config` says `issuance.hardware_key_touch_required: true`, and nothing when it is off. `port49 login` reads it, and before any browser or password it
+   checks that `issued_key` and `touch_key` are on one security key that the served roots accept. Otherwise it stops and says `port49 hwkey setup`.
+3. The client makes the touch last. It reads the connection's exporter value (label `EXPORTER-port49-issue`) off a `GET /v1/config`, the touch key signs it with the
+   SHA-256 of the CSR, and the request is sent on that same connection, with the proof in a `touch` object: `signature` and `attestation`, the touch slot's,
+   the device's and the session slot's, each base64url DER. An enrollment takes two touches, one for `/v1/sign-in` and one for `/v1/sign-in/confirm`.
+4. The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the session slot's key is the
+   CSR's key; and the signature is over this CSR and this connection. There is no challenge: the exporter value is new for each connection. A proof made for a per-login
+   or admin call, another request or another connection does not verify, and an issue proof is none of those.
+5. The proof is judged before the ID token is spent, before any attempt is counted, before the directory is asked and before a code's step is taken, so a caller without a key
+   can neither guess a password nor use up a code. A refused request spends and counts nothing.
+
+| Answer | Record | When |
+|---|---|---|
+| `401 issue_touch_required` | `issue` or `enroll` deny `issue_touch_required` | no `touch` object |
+| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused` | the proof does not verify. The answer says why. **Alert on a run of these.** |
+| `503 issuance_unavailable` | none | the broker has no attestation roots in force |
+
+A certificate issued on a touch has `touch_proved: true` in its `certificate` record. With the setting off, a proof that is sent is ignored.
+
+**What it does not do.** The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
+keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach
+it, and `check-config` says so when both are set. A certificate issued before you turned it on lasts until it expires.
+
+The broker must end the TLS connection itself, as the admin proof needs: behind a proxy that does, the exporter value is the proxy's and every proof is refused.
+
 ## A second factor at each device login {#per-login}
 
 1. The strictest level wins. On a device the requirement is what the `accept` lists of `defaults:`, the role and the scope have in common, with the
