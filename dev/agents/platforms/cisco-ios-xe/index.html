@@ -1,0 +1,5945 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.">
+      
+      
+      
+        <link rel="canonical" href="https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xe/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>How Cisco IOS XE behaves, and how we tested it - port49</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#how-cisco-ios-xe-behaves-and-how-we-tested-it" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              This is not the latest release's documentation. <a href="../../../.."><strong>Go to the latest.</strong></a>
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../../.."),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="port49" class="md-header__button md-logo" aria-label="port49" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            port49
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              How Cisco IOS XE behaves, and how we tested it
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/blanketfish/port49" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../start/is-it-for-you/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../install/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Install
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../use/log-in/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Use
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../operate/check-health/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operate
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../fix/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Fix
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/commands/port49/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="port49" class="md-nav__button md-logo" aria-label="port49" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    port49
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/blanketfish/port49" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/is-it-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Is port49 right for you?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/how-a-login-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How a login works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/try-it/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Try it on your laptop
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/pilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A small pilot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Background
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/background/identities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/background/tokens-and-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tokens and sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/background/revocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revocation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the servers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install the servers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    systemd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose how people sign in
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Choose how people sign in
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/which-one-is-yours/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which one is yours?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/oidc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OIDC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/client-certificate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client certificate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/directory-password/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Directory password
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/sign-in/groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Groups from your directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/your-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set up your own client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/devices/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tell port49 about your devices
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tell port49 about your devices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/netbox-nautobot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From NetBox or Nautobot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/what-the-sync-reads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What the sync reads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    From a file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/move-from-a-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move from a file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/first-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write your first policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../install/device/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set up a device
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Set up a device
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/arista-eos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arista EOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/cisco-ios-xe/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/cisco-nx-os/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco NX-OS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/cisco-ios-xr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cisco IOS XR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/juniper-junos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Juniper Junos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/nokia-sr-linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nokia SR Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/device/other-platforms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Other platforms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/admin-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Set up admin access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/backups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Turn on backups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Turn on monitoring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optional
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Optional
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/second-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A second server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TACACS+ over TLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/several-regions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Several regions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/second-factor-per-login/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A second factor at each device login
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/secret-managers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secrets in a secrets manager
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/velero/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Back up with Velero
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/scripts-and-services/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scripts and services
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Use
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/log-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log in to a device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/install-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/hardware-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/ansible/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ansible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/ai-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Let an AI agent run commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operate
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/check-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check that everything is healthy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Devices
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Devices
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/change/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add, change or remove a device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/held-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A sync is held or refused
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/remove-many/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remove many devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/protect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protect your most important devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/move-to-tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to TLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/start-a-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start a sync by hand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    People
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    People
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/give-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Give someone access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/revoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Someone left or lost a laptop
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/reset-second-factor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reset a second factor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/people/recreated-directory-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A directory entry was re-created
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policy
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/roles-scopes-grants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles, scopes and grants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/test-and-review/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Test and review a change
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/put-in-place/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Put a policy in place
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/policy/platform-sets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move to a newer platform set
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../operate/keys/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keys and certificates
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Keys and certificates
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/device-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate a device key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/encryption-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate the encryption key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/issuing-ca/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate the issuing CA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/inventory-signing-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rotate the inventory signing key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/keys/etcd-certificates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    etcd's certificates
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_6" id="__nav_5_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Servers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/upgrade/systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade with systemd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/upgrade/containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade with containers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/upgrade/helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade with Helm
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Restore from a backup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/servers/etcd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Look after etcd
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../fix/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fix
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Fix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logins
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Logins
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/nobody-can-log-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nobody can log in
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/one-login-fails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One person or one device cannot log in
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/break-glass/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Get in with break-glass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servers
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Servers
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/wont-start-systemd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49 won't start (systemd)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/wont-start-containers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49 won't start (containers)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/wont-start-helm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49 won't start (Helm)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/etcd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    etcd is down, full or damaged
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/admin-command-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An admin command is refused
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_4" id="__nav_6_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Inventory
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/sync-fails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/devices-left-out/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Devices port49 leaves out
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../fix/inventory-key/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A lost or leaked inventory key
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/port49/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_1_2" id="__nav_7_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_7_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Server commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/port49d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/port49-broker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-broker commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/port49-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-inventory commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/config/port49d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d and the broker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/config/policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/config/inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/config/port49-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-inventory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/config/client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/helm-chart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helm chart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logs, metrics and alerts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Logs, metrics and alerts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/decision-log/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/reason-codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reason codes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/log-lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/alerts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alerts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/words-we-use/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Words we use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-lab-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the lab measured
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What the lab measured">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#denies-and-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Denies and errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-port49d-is-stopped-or-closes-its-listeners" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When port49d is stopped or closes its listeners
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-routers-own-wait-after-a-failure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The router's own wait after a failure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#enable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The console
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The console">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#console-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Break-glass on the console at all times
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pasting-the-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pasting the file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#locked-out-partway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Locked out partway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#taking-port49-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking port49 off
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-rfc-9887" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS (RFC 9887)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-a-mixed-list-and-an-error-answer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS: a mixed list and an ERROR answer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not measured
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lab-evidence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lab evidence
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="how-cisco-ios-xe-behaves-and-how-we-tested-it">How Cisco IOS XE behaves, and how we tested it<a class="headerlink" href="#how-cisco-ios-xe-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
+<p>This page holds the measurements behind the <a href="../../../install/device/cisco-ios-xe/">Cisco IOS XE setup page</a>. Each fact names the release and links to the lab note. The lab ran a Catalyst 8000V on 17.13.01a (plain TCP) and on 17.18.02 (plain TCP and RFC 9887), and IOL-XE 17.18.02, which has no TLS client (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a>).</p>
+<h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
+<h3 id="denies-and-errors">Denies and errors<a class="headerlink" href="#denies-and-errors" title="Permanent link">&para;</a></h3>
+<ul>
+<li>A deny that port49 answers is never tried locally: break-glass is not a way around it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a>).</li>
+<li>IOS XE does not fall to its local method when port49 answers ERROR. The login is refused, break-glass included, until port49d closes its listeners or is stopped. With the listener closed, break-glass logged in in 60 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>, cells a and c). <a href="../../../fix/break-glass/">Troubleshooting</a> says what to do while you wait.</li>
+<li>Over TLS an ERROR was final too, in the one measured run (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>In a store hang, break-glass first logged in 6 s after the hang began. port49d's log line that it closed its listeners came at about 5 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a>, cell c).</li>
+<li>Every list except enable ends in <code>local</code>, never in <code>none</code> or <code>if-authenticated</code>: on an ERROR, <code>if-authenticated</code> permits every command (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+</ul>
+<h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
+<ul>
+<li>With port49d stopped, break-glass logs in in 20 to 30 ms. With its listeners closed, in 780 ms. Commands in sessions that were already open are refused with <code>% Authorization failed.</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a>).</li>
+<li>With <code>single-connection</code> on, break-glass after port49d reset a de-admitted device's connection was analysed from earlier runs and closed with the fix: on every declined path it logged in within 0.5 s of the key miss (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a>).</li>
+</ul>
+<h3 id="the-routers-own-wait-after-a-failure">The router's own wait after a failure<a class="headerlink" href="#the-routers-own-wait-after-a-failure" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Over TCP the device answers locally for 30 to 39 s after port49d returns from a stop, or after the first server fails. A token login in that window is refused with nothing sent to port49, and break-glass works (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells f2 and f3). The device has no configurable dead time: the lab's image offered no setting (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+<li>Over TLS on 17.18.02, after port49d declined or reset the handshakes, the client sent port49d nothing and answered locally for 57 to 67 s. This was measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>With the first server resetting at accept, a token login reached the second in under 3 s on a fresh device, and in 790 ms over TLS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
+<li>If no port49d in the router's list gives any answer (a power cut, a dead link), break-glass gets in over SSH after a wait. The login took between 10 and 80 seconds and each command 10, so give it two minutes (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">run 2</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">run 3</a>).</li>
+<li>With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused after about 6 seconds (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>). IOS XE stopped asking the silent server once it had found it dead. For how long is not measured.</li>
+<li>The login time with both servers silent varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a>).</li>
+<li>After a port49d came back, a port49 user got in after 17.3 seconds, at the second try (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a>, cell H0). One try was refused first, and port49d was asked at it. The very first login after an outage begins is not measured: the servers had been silent for a minute or more.</li>
+<li>
+<p>All of this was measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>). We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../fix/break-glass/#no-answer">waits section</a> lists the other platforms.</p>
+</li>
+<li>
+<p>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-cisco_iosxe.md">L29-reload-cisco_iosxe.md</a>, 17.13). On 17.18.02 the device held no connection open across the reload (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a>, cell g).</p>
+</li>
+<li><code>deadtime 1</code> is "Invalid input" and <code>aaa dead-criteria</code> is "Unrecognized" on the lab's image (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+<li>After a break-glass session with port49d stopped, the next token login took 39 s to reach the second server, the device's dead window. A session opened before cell f made f choose no server and f fail, which is why the evidence is read after f (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f3; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a>).</li>
+</ul>
+<h3 id="enable">Enable<a class="headerlink" href="#enable" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the enable secret reached privileged mode while port49d was stopped, with no check by port49 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>).</li>
+<li>With an enable secret set, <code>enable</code> asks for it and refuses a wrong or empty answer (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a>).</li>
+<li>The enable line comes after the login and exec lists. With it ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing. In the shipped order, break-glass gets full control over SSH while port49d is stopped (17.13.01a and 17.18.02, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>).</li>
+</ul>
+<h3 id="the-console">The console<a class="headerlink" href="#the-console" title="Permanent link">&para;</a></h3>
+<p>Break-glass is for when port49 can't answer. While port49 works, everybody logs in through port49, on the console too. A shared account such as <code>breakglass</code> doesn't say who logged in. <a href="../../../install/device/#break-glass">Break-glass</a> has the whole reason. The lab measured each case below (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>).</p>
+<p>So the console follows the same lists as SSH, and <code>aaa authorization console</code> makes the router ask them for the level and for each command there too (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>):</p>
+<ul>
+<li><strong>port49d answers the router:</strong> break-glass is refused on the console, as over SSH. The lab saw this after each finished paste of the file as it ships (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells A1, D and F).</li>
+<li><strong>port49d is stopped:</strong> break-glass logs in on the console at level 15, and <code>configure terminal</code> opened configuration mode: after each paste the lab finished again (cells R2 to R4), and at the three places where it stopped a paste after the exec list (cell S) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>). The level was 15 too after the lists were turned on and off (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</li>
+<li><strong>port49d can't reach its store:</strong> break-glass is refused on the console, as over SSH, until port49d closes its listeners. The lab saw the refusal at the four places where it stopped a paste after the login list (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S).</li>
+<li><strong>A wrong password</strong> is refused on the console with port49d running and with it stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cell G).</li>
+</ul>
+<p>To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses (break-glass pasted the file again: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, cell B1). In that cell the lab stopped port49d and started it again with the router taken out of the inventory. It did not wait for a running port49d to reload the inventory, so the <code>inventory reloaded</code> log line is not what was measured. <a href="../../../install/device/cisco-ios-xe/#locked-out-partway">Locked out partway</a> has the steps.</p>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: two things about the console</p>
+<ul>
+<li>The console with the router out of the inventory. The lab logged in over SSH then.</li>
+<li>A hardware console, and the console of a router that uses port49 over TLS. The lab used a Catalyst 8000V's virtual console over plain TCP.</li>
+</ul>
+</div>
+<h4 id="console-lists">Break-glass on the console at all times<a class="headerlink" href="#console-lists" title="Permanent link">&para;</a></h4>
+<p>The file carries twelve lines that give the console lists of its own. They ship commented out, and port49 recommends leaving them off (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>).</p>
+<p>With them on, the console checks logins, levels and commands against the router's own accounts and never asks port49. Break-glass gets full control there with port49d running, stopped, or unable to reach its store, and a level-1 account stays at level 1 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>).</p>
+<p>The cost: any local account's password gets in on the console while port49 works, and port49 decides nothing there. With the lines on and port49d running, break-glass logged in on the console at level 15 and typed four commands. port49 recorded no decision for it: no login, no command. It did get accounting records: of 7 from the router in that time, 5 named break-glass on the console and 2 the port49 user who typed one <code>show</code> over SSH. That was the same on both versions (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
+<p><strong>To turn them on:</strong> check that an enable secret is set. Remove the <code>!</code> from the twelve lines in your copy of the file, and paste the whole file again with a port49 login that may configure the router. The router may print <code>%Authorization without the global command 'aaa authorization console' is useless</code> four times. That is harmless. Then log in on the console with break-glass before you close the session. The file with these lines on is what the lab pasted (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). A port49 user also pasted it over SSH onto a router that had the file without them, with port49d running: all 39 lines were accepted, the warning did not appear, a wrong password was refused on the console and break-glass got level 15 there (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
+<p><strong>To turn them off again:</strong> use a port49 login over SSH that may configure the router, and type <code>configure terminal</code>. Then, in this order (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>):</p>
+<div class="highlight"><span class="filename">On the device</span><pre><span></span><code>line con 0
+ no authorization commands 15 CONSOLE
+ no authorization commands 7 CONSOLE
+ no authorization commands 1 CONSOLE
+ no authorization exec CONSOLE
+ no login authentication CONSOLE
+exit
+no aaa authorization commands 15 CONSOLE local
+no aaa authorization commands 7 CONSOLE local
+no aaa authorization commands 1 CONSOLE local
+no aaa authorization exec CONSOLE local
+no aaa authentication login CONSOLE local
+</code></pre></div>
+<p>Keep <code>aaa authorization console</code>. Put the <code>!</code> back in your copy of the file. A port49 user typed these twelve lines over SSH with port49d running: all were accepted, the rest of the file was still whole, and the console refused break-glass again while port49d ran and took it at level 15 once port49d was stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a paste of the twelve lines that stops partway</p>
+<p>The lab turned the lines on and off whole. It didn't stop partway through either.</p>
+</div>
+<h3 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Each <code>tacacs server</code> in <code>cisco_iosxe.cfg</code> sets <code>timeout 5</code>, and the waits over plain TCP on this page were measured with it. <code>cisco_iosxe-tls.cfg</code> sets no <code>timeout</code>. No other value was measured (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>).</li>
+<li>The steps and the order of the file were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only, as the file ships (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>) and with the console's own lists on (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</li>
+<li>Every line was accepted with port49d stopped, with the router out of the inventory, and with the router in the inventory from the start, and the whole file went in as one write (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells C, A, D and F). Where a paste can stop was measured the same way, at seven places (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>Break-glass can't save. In the lab <code>write memory</code> was refused in the pasting session, and a port49 user saved over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells A1, D and F).</li>
+<li>Right after <code>aaa new-model</code> the console asks for nothing. Anyone at it gets a prompt at level 1, and <code>enable</code> with the router's secret gives level 15. It stays so until the default login list is in: the lab found the console open at the three places it stopped a paste before that line, and closed after it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S). This is why the enable secret comes first.</li>
+<li>On 17.18.02, over plain TCP, the router prints a security warning for each <code>tacacs server</code>: <code>TLS is not configured, exposing traffic to ...</code>. The line is accepted. The warning is true: over plain TCP, the shared key only obscures the traffic (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The wait after adding the router to the inventory is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>), and 57 to 67 s over TLS, measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>).</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: pasting on a router that already uses port49</p>
+<p>With a port49 login, a whole paste was measured only after a paste that had broken off, not on a router that already had a finished file. The lab never ran the TLS file in two pastes (the trustpoints first, then the rest from <code>aaa new-model</code>).</p>
+</div>
+<h3 id="locked-out-partway">Locked out partway<a class="headerlink" href="#locked-out-partway" title="Permanent link">&para;</a></h3>
+<ul>
+<li>With a port49 login over SSH that may configure the router, pasting the whole file again works once the default exec list is in, with the router in the inventory and port49d running. This was measured on 17.13.01a and 17.18.02, over plain TCP, at three places where the paste had stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cells R2 to R4). After the login list alone, a port49 user arrived at level 1, <code>enable</code> with the router's own secret raised it, and every line was accepted, but the running config could not be read back (cell R1).</li>
+<li>What break-glass can do while a paste is stopped, measured on 17.13.01a and 17.18.02, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S). Before the default login list is in, it can still log in over SSH. It starts at level 1, and <code>enable</code> with the router's own secret raises it. Once the default login list is in:<ul>
+<li><strong>port49d runs:</strong> it is refused over SSH and on the console. A port49 user can log in over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
+<li><strong>port49d is stopped:</strong> it gets in over SSH and on the console. After the login list alone, both start at level 1, and <code>enable</code> with the router's own secret raises it. Once the exec list is in, both give level 15, and on the console <code>configure terminal</code> opened configuration mode (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
+<li><strong>port49d can't reach its store:</strong> it is refused over SSH and on the console (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
+</ul>
+</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: no SSH session for four minutes</p>
+<p>On 17.18.02, after the router was taken out of the inventory, SSH once in five tries gave break-glass no session for about four minutes. The cause isn't known, and no results note records it. Wait and try again.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: saving after stopping port49d</p>
+<p>Stopping port49d so that it can't reach its store, pasting, then typing <code>end</code> and saving with <code>write memory</code> before starting port49d again was not measured.</p>
+</div>
+<h3 id="taking-port49-off">Taking port49 off<a class="headerlink" href="#taking-port49-off" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The lines on the setup page were measured once on 17.13.01a and once on 17.18.02, on a Catalyst 8000V and its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>). The router was out of the inventory only for the first five lines, and back in it for the rest.</li>
+<li>With the console's own lists turned on, break-glass can log in on the console after every block of lines, with port49d running or stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>Over SSH, break-glass is refused while the router is in the inventory and port49d runs, until <code>aaa authentication login default local</code> is in. From then on it gets full control (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>A port49 user can't log in any more once <code>aaa authorization exec default local</code> is in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>After the last line, the router doesn't ask port49 any more, even if it is still in the inventory. <code>aaa new-model</code> stays on, with the login and exec lists set to <code>local</code>. Two lines stay: <code>privilege exec level 15 clear counters</code> and <code>privilege exec level 1 clear</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The list doesn't remove the trustpoints of <code>cisco_iosxe-tls.cfg</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: parts of taking port49 off</p>
+<p>Saving, a reload, a port49 user typing the lines, the TLS file, and a router with the console's own lists off were not measured. What the two staying <code>privilege</code> lines do wasn't measured. With the console's own lists off, the console is expected to do as SSH does while a back-out stops partway; that wasn't measured.</p>
+</div>
+<h3 id="tls-rfc-9887">TLS (RFC 9887)<a class="headerlink" href="#tls-rfc-9887" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Over TLS with no port set the device dials 6049, it sends no server name, and it sends its leaf and its intermediate (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cells a, c, e).</li>
+<li>IOS XE accepts a server certificate that names only a DNS name, and one that names another IP address, though it was configured by address. It refuses an expired certificate and one from an unknown CA with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell d). So it does not check what port49d's certificate names: keep the trust to your own CA.</li>
+<li>The reference over TLS on 17.18.02 passed cells a, b, d, e and f: break-glass in 20 ms with port49d stopped and 770 ms with its listeners closed (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>, cell h).</li>
+<li>The revocation settings are left to you: the lab used <code>revocation-check none</code> because its CAs publish no CRL (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
+<li>Each server object carries <code>tls port</code>, <code>tls trustpoint client</code>, <code>tls trustpoint server port49-root</code> and <code>single-connection</code> in place of a key. IOS XE opens one connection per login even with <code>single-connection</code> set (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_iosxe.md">L94-cisco_iosxe.md</a>).</li>
+<li>IOL-XE 17.18.02 offers no RFC 9887 client in its configuration help: <code>tacacs-server host &lt;address&gt;</code> lists <code>&lt;cr&gt;</code> only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a>).</li>
+</ul>
+<h3 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h3>
+<ul>
+<li>An ERROR is final. It gives no break-glass over TCP until port49d closes its listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>), and gave none over TLS in the one measured run (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>A refused token login right after port49d returns is the device's own dead window, not port49: wait it out, or use break-glass (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f2).</li>
+<li>Set the TLS <code>port</code>: with none the device dials 6049, not port49d's listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell a).</li>
+</ul>
+<h3 id="tls-a-mixed-list-and-an-error-answer">TLS: a mixed list and an ERROR answer<a class="headerlink" href="#tls-a-mixed-list-and-an-error-answer" title="Permanent link">&para;</a></h3>
+<ul>
+<li>With no port set, IOS XE dials 6049 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell a).</li>
+<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell j, case j2).</li>
+<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass was refused: IOS XE did not fall to its local login (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on IOS XE (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: a header on the wire</p>
+<p>Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a <code>tls</code> device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.</p>
+</div>
+<h2 id="not-measured">Not measured<a class="headerlink" href="#not-measured" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: why the second-server login once failed</p>
+<p>One earlier full reference run failed the second-server cell without an explanation and did not repeat in the three runs after it. The cause is unknown (<a href="../../lab-register/#l52">L52</a>, open; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">the evidence run</a> is its history).</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: the IOS XE SSH condition after refusals</p>
+<p>A run of refusals to an unrecognised reply attribute stopped the device answering SSH for about a minute without sending port49 a packet. Whether that is the vty pool is unknown (<a href="../../lab-register/#l18">L18</a>, open; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-cisco_iosxe.md">the reply-attribute note</a>).</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: two server objects at one address</p>
+<p>The reference file says that 17.18.02 drops a second TLS server object that shares an address, so give the two servers distinct addresses; this comes from the file's own comment, and no results note shows the device doing it.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Unmeasured: other IOS XE releases and hardware</p>
+<p>The lab ran Catalyst 8000V 17.13.01a and 17.18.02 and IOL-XE 17.18.02. What other releases and hardware do is unknown.</p>
+</div>
+<h2 id="lab-evidence">Lab evidence<a class="headerlink" href="#lab-evidence" title="Permanent link">&para;</a></h2>
+<!-- generated by make docs from code; do not edit -->
+
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>Platform</th>
+<th>Image</th>
+<th>Date</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../lab-register/#l1">L1 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-cisco_iosxe.md">L1-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l1">L1 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-23</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-restconf-cisco_iosxe.md">L1-restconf-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l2">L2 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-10-01</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L2-cisco_iosxe.md">L2-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l3">L3 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L3-cisco_iosxe.md">L3-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l4">L4 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l4">L4 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-24</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l5">L5 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L5-cisco_iosxe.md">L5-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l6">L6 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L6-cisco_iosxe.md">L6-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l8">L8 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L8-cisco_iosxe.md">L8-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l10">L10 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L10-cisco_iosxe.md">L10-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l13">L13 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L13-cisco_iosxe.md">L13-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l18">L18 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-22</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-cisco_iosxe.md">L18-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l20">L20 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-24</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L20-cisco_iosxe.md">L20-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l21">L21 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-24</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-cisco_iosxe.md">L21-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l22">L22 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-carried-cisco_iosxe.md">L22-carried-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l22">L22 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-cisco_iosxe.md">L22-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l28">L28 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-cisco_iosxe.md">L28-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l28">L28 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-fin-cisco_iosxe.md">L28-fin-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l28">L28 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-held-cisco_iosxe.md">L28-held-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l29">L29 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-cisco_iosxe.md">L29-reload-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l31">L31 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l31">L31 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-09-30</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_iosxe.md">L31-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l34">L34 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L34-cisco_iosxe.md">L34-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l35">L35 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l35">L35 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-cisco_iosxe.md">L35-restore-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l37">L37 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L37-cisco_iosxe.md">L37-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l38">L38 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L38-cisco_iosxe.md">L38-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l41">L41 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l49">L49 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-cisco_iosxe.md">L49-oxidized-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l51">L51 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V autonomous, <code>show version</code>: <code>Cisco IOS XE Software, Version 17.13.01a</code></td>
+<td>2026-10-09</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L51-cisco_iosxe.md">L51-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l53">L53 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L53-cisco_iosxe.md">L53-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l54">L54 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-10-09</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L54-cisco_iosxe.md">L54-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l64">L64 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L64-cisco_iosxe.md">L64-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l65">L65 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L65-cisco_iosxe.md">L65-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l66">L66 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-07</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L66-cisco_iosxe.md">L66-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l71">L71 (closed)</a></td>
+<td>cisco_iol-xe</td>
+<td>IOL-XE 17.18.02</td>
+<td>2026-10-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l71">L71 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iosxe.md">L71-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l73">L73 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-11-05</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-03</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-11-04</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-11-04</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l88">L88 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-11-04</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l94">L94 (open)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-06</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_iosxe.md">L94-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l96">L96 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe-iosxe1718.md">L96-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l96">L96 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l97">L97 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe-iosxe1718.md">L97-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l97">L97 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l98">L98 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-18</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l102">L102 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l102">L102 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l102">L102 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l102">L102 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l102">L102 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.18.02</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l102">L102 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l103">L103 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-20</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a></td>
+</tr>
+<tr>
+<td><a href="../../lab-register/#l104">L104 (closed)</a></td>
+<td>cisco_iosxe</td>
+<td>Catalyst 8000V 17.13.01a</td>
+<td>2026-12-22</td>
+<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L104-cisco_iosxe.md">L104-cisco_iosxe.md</a></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

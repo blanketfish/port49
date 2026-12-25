@@ -6,14 +6,14 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Why port49 refuses an inventory that removes more than a tenth of your devices, and how to remove many on purpose.">
+        <meta name="description" content="Raise port49's limit on removed devices for one planned change, and put it back afterwards.">
       
       
       
         <link rel="canonical" href="https://blanketfish.github.io/port49/latest/operate/devices/remove-many/">
       
       
-        <link rel="prev" href="../changed-keys/">
+        <link rel="prev" href="../held-changes/">
       
       
         <link rel="next" href="../protect/">
@@ -99,7 +99,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../../.." title="port49" class="md-header__button md-logo" aria-label="port49" data-md-component="logo">
       
@@ -214,13 +214,185 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../start/is-it-for-you/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../install/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Install
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../use/log-in/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Use
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../check-health/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operate
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../fix/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Fix
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/commands/port49/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -234,8 +406,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../../.." title="port49" class="md-nav__button md-logo" aria-label="port49" data-md-component="logo">
       
@@ -302,30 +476,32 @@
       
         
       
-    
-    
-    
-      
         
+      
         
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
         
           
-          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Start here
+    Start
   
 
     
@@ -341,11 +517,39 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Start here
+    Start
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/is-it-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Is port49 right for you?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -389,7 +593,7 @@
   <span class="md-ellipsis">
     
   
-    Try it on one machine
+    Try it on your laptop
   
 
     
@@ -410,14 +614,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../start/words-we-use/" class="md-nav__link">
+      <a href="../../../start/pilot/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Words we use
+    A small pilot
   
 
     
@@ -426,6 +630,156 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Background
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/background/identities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/background/tokens-and-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tokens and sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../start/background/revocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revocation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -469,16 +823,16 @@
       
         
       
-    
-    
-    
-      
-        
         
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
@@ -504,7 +858,7 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
@@ -541,6 +895,7 @@
     
     
     
+      
       
     
     
@@ -689,9 +1044,12 @@
       
         
       
+        
+      
     
     
     
+      
       
     
     
@@ -738,6 +1096,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../../install/sign-in/which-one-is-yours/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which one is yours?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../install/sign-in/oidc/" class="md-nav__link">
         
   
@@ -766,7 +1152,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../install/sign-in/client-certificates/" class="md-nav__link">
+      <a href="../../../install/sign-in/client-certificate/" class="md-nav__link">
         
   
   
@@ -822,14 +1208,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../install/sign-in/directory/" class="md-nav__link">
+      <a href="../../../install/sign-in/groups/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Connect the directory
+    Groups from your directory
   
 
     
@@ -900,13 +1286,10 @@
       
         
       
-        
+    
+    
+    
       
-        
-      
-    
-    
-    
       
     
     
@@ -990,98 +1373,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../install/devices/what-is-read/" class="md-nav__link">
+      <a href="../../../install/devices/what-the-sync-reads/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Choose what is read
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../install/devices/custom-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Settings that need a custom field
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../install/devices/site-region-room/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Site, region and room
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../install/devices/virtual-machines/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machines
+    What the sync reads
   
 
     
@@ -1110,6 +1409,34 @@
     
   
     From a file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/devices/move-from-a-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move from a file
   
 
     
@@ -1189,6 +1516,7 @@
     
     
     
+      
       
     
     
@@ -1476,14 +1804,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../install/backups-and-monitoring/" class="md-nav__link">
+      <a href="../../../install/backups/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Turn on backups and monitoring
+    Turn on backups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Turn on monitoring
   
 
     
@@ -1524,16 +1880,17 @@
     
     
       
+      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
         
           
-          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
             
   
   
@@ -1551,8 +1908,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_10">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1561,6 +1918,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../install/second-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A second server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1709,14 +2094,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../install/memory-store/" class="md-nav__link">
+      <a href="../../../install/scripts-and-services/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    A trial without etcd
+    Scripts and services
   
 
     
@@ -1730,8 +2115,23 @@
 
               
             
+          </ul>
+        </nav>
+      
+    </li>
+  
+
               
-                
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
   
   
   
@@ -1740,7 +2140,11 @@
     
       
         
-          
+      
+        
+      
+        
+      
         
       
         
@@ -1750,6 +2154,7 @@
     
     
     
+      
       
     
     
@@ -1757,18 +2162,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../../install/workloads/" class="md-nav__link ">
-              
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Scripts and services
+    Use
   
 
     
@@ -1776,43 +2180,35 @@
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_3_10_7" id="__nav_3_10_7_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_10_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_10_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Scripts and services
+    Use
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
               
-            
-              
                 
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../../install/workloads/oxidized/" class="md-nav__link">
+      <a href="../../../use/log-in/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Oxidized and step-ca
+    Log in to a device
   
 
     
@@ -1833,14 +2229,126 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../install/workloads/kubernetes/" class="md-nav__link">
+      <a href="../../../use/install-client/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Kubernetes service accounts
+    Install the client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/hardware-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/ansible/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ansible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/ai-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Let an AI agent run commands
   
 
     
@@ -1860,22 +2368,6 @@
     </li>
   
 
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
     
       
       
@@ -1898,12 +2390,15 @@
       
         
       
+        
+      
     
     
     
       
         
         
+      
       
     
     
@@ -1911,10 +2406,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
             
   
   
@@ -1932,8 +2427,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1942,6 +2437,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../check-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check that everything is healthy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1966,13 +2489,10 @@
       
         
       
-        
+    
+    
+    
       
-        
-      
-    
-    
-    
       
     
     
@@ -1980,10 +2500,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" checked>
         
           
-          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
             
   
   
@@ -2001,8 +2521,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_4_1">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2054,35 +2574,7 @@
   <span class="md-ellipsis">
     
   
-    Allow a held change
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../changed-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Keys that change with the inventory
+    A sync is held or refused
   
 
     
@@ -2163,10 +2655,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-limit-max_removed_percent" class="md-nav__link">
+  <a href="#look-at-the-change-first" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The limit: max_removed_percent
+        Look at the change first
       
     </span>
   </a>
@@ -2177,7 +2669,7 @@
   <a href="#a-deliberate-large-removal" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Remove many devices on purpose
+        Raise the limit, remove, lower it again
       
     </span>
   </a>
@@ -2185,10 +2677,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-a-change-before-it-ships" class="md-nav__link">
+  <a href="#a-small-network-with-netbox-or-nautobot" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check a change before it ships
+        A small network with NetBox or Nautobot
       
     </span>
   </a>
@@ -2257,7 +2749,7 @@
   <span class="md-ellipsis">
     
   
-    Move a device to TLS
+    Move devices to TLS
   
 
     
@@ -2278,42 +2770,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../move-synced-to-tls/" class="md-nav__link">
+      <a href="../start-a-sync/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Move devices from NetBox or Nautobot to TLS
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../inventory-service/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    The inventory service
+    Start a sync by hand
   
 
     
@@ -2345,22 +2809,6 @@
     
       
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
       
         
       
@@ -2371,6 +2819,7 @@
     
     
     
+      
       
     
     
@@ -2378,12 +2827,193 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../policy/" class="md-nav__link ">
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    People
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    People
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
               
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../people/give-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Give someone access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../people/revoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Someone left or lost a laptop
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../people/reset-second-factor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reset a second factor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../people/recreated-directory-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A directory entry was re-created
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -2397,17 +3027,11 @@
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_2">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2418,22 +3042,20 @@
           <ul class="md-nav__list" data-md-scrollfix>
             
               
-            
-              
                 
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../policy/change/" class="md-nav__link">
+      <a href="../../policy/examples/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Change the policy or the inventory file
+    Example policies
   
 
     
@@ -2454,14 +3076,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../policy/rules/" class="md-nav__link">
+      <a href="../../policy/roles-scopes-grants/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Rules and scopes
+    Roles, scopes and grants
   
 
     
@@ -2482,14 +3104,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../policy/roles-and-grants/" class="md-nav__link">
+      <a href="../../policy/test-and-review/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Roles and grants
+    Test and review a change
   
 
     
@@ -2510,98 +3132,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../policy/tests/" class="md-nav__link">
+      <a href="../../policy/put-in-place/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Test the policy
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../policy/review/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Review a policy change
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../policy/explain/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    See why port49 decided something
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../policy/key-changes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    An edit that changes many keys
+    Put a policy in place
   
 
     
@@ -2643,211 +3181,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../policy/platform-sets-junos/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Move Junos devices to a newer set
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../policy/junos-reply-size/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    A Junos reply over 255 bytes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    People
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    People
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../people/revoke/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Revoke access and give it back
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../people/reset-second-factor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Reset a lost authenticator or hardware key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../people/recreated-directory-entry/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Someone's directory entry was re-created
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -2879,13 +3212,10 @@
       
         
       
-        
+    
+    
+    
       
-        
-      
-    
-    
-    
       
     
     
@@ -2893,7 +3223,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2915,14 +3245,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_4">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_5">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2969,34 +3299,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../keys/device-key-retire/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Retire the old device key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../keys/encryption-key/" class="md-nav__link">
         
   
@@ -3005,34 +3307,6 @@
     
   
     Rotate the encryption key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../keys/encryption-key-waits/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Before you remove the old encryption key
   
 
     
@@ -3109,14 +3383,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../keys/etcd-ca/" class="md-nav__link">
+      <a href="../../keys/etcd-certificates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Replace etcd's CA
+    etcd's certificates
   
 
     
@@ -3155,9 +3429,12 @@
       
         
       
+        
+      
     
     
     
+      
       
     
     
@@ -3165,10 +3442,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_6" >
         
           
-          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_6" id="__nav_5_6_label" tabindex="0">
             
   
   
@@ -3186,8 +3463,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_5">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3196,104 +3473,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../servers/check-health/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Check that everything is healthy
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5_2" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../servers/upgrade/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrade
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4_5_2" id="__nav_4_5_2_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_5_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_5_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Upgrade
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
             
               
                 
@@ -3309,7 +3488,7 @@
   <span class="md-ellipsis">
     
   
-    systemd
+    Upgrade with systemd
   
 
     
@@ -3337,7 +3516,7 @@
   <span class="md-ellipsis">
     
   
-    Containers
+    Upgrade with containers
   
 
     
@@ -3365,7 +3544,7 @@
   <span class="md-ellipsis">
     
   
-    Helm
+    Upgrade with Helm
   
 
     
@@ -3374,14 +3553,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -3477,40 +3648,18 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
       
-        
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -3521,7 +3670,7 @@
   <span class="md-ellipsis">
     
   
-    Fix a problem
+    Fix
   
 
     
@@ -3532,24 +3681,84 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Fix a problem
+    Fix
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
               
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logins
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Logins
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3641,6 +3850,42 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../../fix/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -3650,9 +3895,14 @@
       
         
       
+        
+      
+        
+      
     
     
     
+      
       
     
     
@@ -3660,17 +3910,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" >
         
           
-          <label class="md-nav__link" for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    port49 won't start
+    Servers
   
 
     
@@ -3681,12 +3931,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_5">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
             <span class="md-nav__icon md-icon"></span>
             
   
-    port49 won't start
+    Servers
   
 
           </label>
@@ -3706,7 +3956,7 @@
   <span class="md-ellipsis">
     
   
-    systemd
+    port49 won't start (systemd)
   
 
     
@@ -3734,7 +3984,7 @@
   <span class="md-ellipsis">
     
   
-    Containers
+    port49 won't start (containers)
   
 
     
@@ -3762,7 +4012,7 @@
   <span class="md-ellipsis">
     
   
-    Helm
+    port49 won't start (Helm)
   
 
     
@@ -3771,14 +4021,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -3819,34 +4061,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../fix/store-unavailable/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    A login was refused store_unavailable
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../../fix/admin-command-refused/" class="md-nav__link">
         
   
@@ -3867,6 +4081,72 @@
   
 
               
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_4" id="__nav_6_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Inventory
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3930,65 +4210,6 @@
   
   
   
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
-        
-          
-          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    A lost or leaked inventory key
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_11">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    A lost or leaked inventory key
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
     <li class="md-nav__item">
       <a href="../../../fix/inventory-key/" class="md-nav__link">
         
@@ -4011,371 +4232,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../fix/inventory-key-put-back/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Put the signing key back
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../fix/inventory-key-new-signing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Make a new signing key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../fix/inventory-key-new-name/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Give the inventory service a new name
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../fix/tls/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    TLS problems
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../fix/alerts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    An alert fired
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../fix/log-lines/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Log lines
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../../use/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Sign in and connect
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Sign in and connect
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../use/install-client/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Install the client
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../use/login/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Log in
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../use/connect/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Connect to a device
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../use/hardware-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Hardware keys
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -4413,26 +4272,24 @@
     
     
       
-        
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Automate
+    Reference
   
 
     
@@ -4448,603 +4305,6 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Automate
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../automate/python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Python library
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../automate/python-host-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Python host keys: every case
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../automate/ansible/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Ansible collection
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../automate/ansible-host-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Ansible host keys: every case
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../automate/ai-agents/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    AI agents
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../automate/ai-agents-setup/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Let an AI agent set port49 up
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../../how-it-works/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How it works
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    How it works
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/identities/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Identities
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/tokens-receipts-contexts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tokens, receipts and contexts
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/trust-domains/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Trust domains
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/revocation/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Revocation
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/the-inventory/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How port49 uses the inventory
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/stores/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    What the stores do
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/restore/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    What a restore does
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/secret-files/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How port49 reads secret files
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../how-it-works/connection-limit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    What happens at the connection limit
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Reference
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
     Reference
   
 
@@ -5057,34 +4317,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../reference/requirements/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Requirements
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
     
     
       
@@ -5095,6 +4327,7 @@
     
     
     
+      
       
     
     
@@ -5102,10 +4335,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
         
           
-          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
             
   
   
@@ -5123,8 +4356,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_2">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_1">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5141,14 +4374,100 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../reference/commands/" class="md-nav__link">
+      <a href="../../../reference/commands/port49/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Command reference
+    Client commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_1_2" id="__nav_7_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_7_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Server commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/port49d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d commands
   
 
     
@@ -5169,14 +4488,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../reference/client-commands/" class="md-nav__link">
+      <a href="../../../reference/commands/port49-broker/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Client exit codes and JSON
+    port49-broker commands
   
 
     
@@ -5185,6 +4504,42 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/commands/port49-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-inventory commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -5217,9 +4572,12 @@
       
         
       
+        
+      
     
     
     
+      
       
     
     
@@ -5227,17 +4585,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
         
           
-          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Configuration files
+    Configuration
   
 
     
@@ -5248,12 +4606,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_3">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Configuration files
+    Configuration
   
 
           </label>
@@ -5273,7 +4631,7 @@
   <span class="md-ellipsis">
     
   
-    port49d configuration
+    port49d and the broker
   
 
     
@@ -5385,7 +4743,7 @@
   <span class="md-ellipsis">
     
   
-    Client configuration
+    Client
   
 
     
@@ -5394,14 +4752,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -5435,237 +4785,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_9_5" id="__nav_9_5_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How each platform behaves
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_5">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    How each platform behaves
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/platforms/arista-eos/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Arista EOS
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/platforms/cisco-ios-xe/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cisco IOS XE
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/platforms/cisco-nx-os/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cisco NX-OS
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/platforms/cisco-ios-xr/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cisco IOS XR
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/platforms/juniper-junos/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Juniper Junos
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/platforms/nokia-sr-linux/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Nokia SR Linux
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -5680,15 +4799,43 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../reference/health-checks/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Health checks
+    Logs, metrics and alerts
   
 
     
@@ -5696,11 +4843,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Logs, metrics and alerts
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -5709,14 +4864,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../reference/failure-matrix/" class="md-nav__link">
+      <a href="../../../reference/decision-log/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Decision log
   
 
     
@@ -5765,14 +4920,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../reference/decision-log/" class="md-nav__link">
+      <a href="../../../reference/log-lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Decision log
+    Log lines
   
 
     
@@ -5849,14 +5004,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../reference/lab-register/" class="md-nav__link">
+      <a href="../../../reference/health-checks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Lab register
+    Health checks
   
 
     
@@ -5876,80 +5031,6 @@
     </li>
   
 
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../../contributing/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Contributing
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Contributing
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
               
             
               
@@ -5959,14 +5040,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../contributing/qualification/" class="md-nav__link">
+      <a href="../../../reference/requirements/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Qualification
+    Requirements
   
 
     
@@ -5987,14 +5068,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../contributing/releasing/" class="md-nav__link">
+      <a href="../../../reference/versions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Releasing
+    Versions
   
 
     
@@ -6015,42 +5096,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../contributing/deployment-design/" class="md-nav__link">
+      <a href="../../../reference/words-we-use/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Deployment design
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../contributing/docs-style/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Writing the docs
+    Words we use
   
 
     
@@ -6098,10 +5151,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#the-limit-max_removed_percent" class="md-nav__link">
+  <a href="#look-at-the-change-first" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The limit: max_removed_percent
+        Look at the change first
       
     </span>
   </a>
@@ -6112,7 +5165,7 @@
   <a href="#a-deliberate-large-removal" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Remove many devices on purpose
+        Raise the limit, remove, lower it again
       
     </span>
   </a>
@@ -6120,10 +5173,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-a-change-before-it-ships" class="md-nav__link">
+  <a href="#a-small-network-with-netbox-or-nautobot" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check a change before it ships
+        A small network with NetBox or Nautobot
       
     </span>
   </a>
@@ -6162,112 +5215,92 @@
 
 
 <h1 id="remove-many-devices">Remove many devices<a class="headerlink" href="#remove-many-devices" title="Permanent link">&para;</a></h1>
-<p>port49 refuses an inventory that takes more than 10% of your devices out of service. This page explains the limit, how to
-remove many devices on purpose, and how to check a change before it ships.</p>
-<h2 id="the-limit-max_removed_percent">The limit: <code>max_removed_percent</code><a class="headerlink" href="#the-limit-max_removed_percent" title="Permanent link">&para;</a></h2>
-<p>A partly available source, a mistyped filter or a short NetBox page would otherwise silently lock the fleet out. So every
-sync, and every inventory reload in port49d, is <strong>refused</strong> when it takes more than <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>max_removed_percent</code></a> of the devices in
-force out of service. A device counts when it is removed, newly refused admission, left with no address, or
-<a href="#nobody-can-log-in">left with no scope that a grant uses</a>.</p>
+<p>port49 refuses a new list that takes more than 10% of your devices away, because that is usually a broken filter or a half-read NetBox.
+Logins go on with the old list. Here you raise the limit for one planned removal, and lower it again.</p>
+<p>With an inventory file, a single device can always go, as long as another one stays. A sync from NetBox or Nautobot has no such
+exception: it runs unattended, and could otherwise empty a small network one device at a time.</p>
+<h2 id="look-at-the-change-first">Look at the change first<a class="headerlink" href="#look-at-the-change-first" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The default is <strong>10</strong>, on the service (<a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, or a source's own <code>safety:</code>) and in port49d
-  (<a href="../../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a>).</li>
-<li><code>0</code> refuses every removal. <code>100</code> turns the limit off.</li>
-<li>One device in a reload of an inventory file always passes while another stays, so a fleet of fewer than ten devices can still
-  remove one. From two devices on, the percentage decides. The sync and the reload of the service's document have no such
-  exception: they run unattended, and one device per sync would empty a fleet step by step.</li>
-<li>A device that gets another shared key, transport or address doesn't count here. Those are
-  <a href="../held-changes/">held</a>.</li>
-<li>A refused change keeps the last good snapshot serving. It raises <code>port49_inventory_sync_refused</code> on the service, or
-  <code>port49_inventory_file_refused</code> or <code>port49_inventory_bundle_refused</code> in port49d. An empty inventory, and one the policy
-  admits no device of, are refused whatever the limit says. To take the last device off port49, stop port49d: the device then uses its local account.</li>
+<li>
+<p><strong>File:</strong> compare the two files. The last line says <code>ok</code> or <code>refused</code>:</p>
+<div class="highlight"><span class="filename">In your policy repository</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>old.yaml<span class="w"> </span>new.yaml
+</code></pre></div>
+</li>
+<li>
+<p><strong>NetBox or Nautobot:</strong> make your edit there, and run <a href="../start-a-sync/">the sync with <code>--dry-run</code></a>. It says how many devices would go.</p>
+</li>
 </ul>
-<h2 id="a-deliberate-large-removal">Remove many devices on purpose<a class="headerlink" href="#a-deliberate-large-removal" title="Permanent link">&para;</a></h2>
-<p>Decommissioning more than a tenth of the fleet is a planned change. Do it in daytime, with the source's owner reachable.
-Raise <strong>both</strong> limits, in this order. The service has one, and port49d and the broker each have one.</p>
+<p>Reference: <a href="../../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>.</p>
+<h2 id="a-deliberate-large-removal">Raise the limit, remove, lower it again<a class="headerlink" href="#a-deliberate-large-removal" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
-<p class="admonition-title">Put the limits back afterwards</p>
-<p>While they are at 100, one wrong edit can take every device out of port49, and nobody can log in through it. Step 4 puts them back.</p>
+<p class="admonition-title">Don't stop after step 3</p>
+<p>While the limit is at 100, one wrong edit can take almost every device out of port49. Step 4 brings the protection back.</p>
 </div>
 <ol>
-<li>If the devices come from the service, raise <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> (or the source's own) in
-   <code>port49-inventory.yaml</code> and restart the service.</li>
 <li>
-<p>Raise the limit in <code>port49d.yaml</code> and in <code>port49-broker.yaml</code>, and make both read it. The setting is
-   <a href="../../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> in each. It also limits what a
-   policy edit does to admission, so it applies to an edit that newly refuses or quarantines devices.</p>
+<p><strong>Only with NetBox or Nautobot:</strong> set the service's
+   <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> to 100, and restart the service:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Add <code>inventory: {max_removed_percent: 100}</code> to both files in <code>/etc/port49/</code>, then make both read it:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>port49d<span class="w"> </span>port49-broker
+<p>Add <code>safety: {max_removed_percent: 100}</code> to <code>/etc/port49-inventory/port49-inventory.yaml</code>.</p>
+<div class="highlight"><span class="filename">On the inventory sync server</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49-inventory
 </code></pre></div>
-<p><strong>You should see</strong> in the log of both: <code>SIGHUP: inventory.max_removed_percent is now 100% (was 10%)</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>Add <code>inventory: {max_removed_percent: 100}</code> to <code>config/port49d.yaml</code> and to <code>config/port49-broker.yaml</code>. Copy them into the volumes, check them (<a href="../../../reference/commands/#port49d-check-config"><code>port49d check-config</code></a>, <a href="../../../reference/commands/#port49-broker-check-config"><code>port49-broker check-config</code></a>), and send both processes SIGHUP.
-<code>kill</code> prints <code>Killed</code>, and the containers stay up:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
-docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49d<span class="w"> </span>check-config
-docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>port49-broker<span class="w"> </span>check-config
-docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>-s<span class="w"> </span>SIGHUP<span class="w"> </span>port49d<span class="w"> </span>port49-broker
+<p>Add <code>safety: {max_removed_percent: 100}</code> to <code>config/port49-inventory.yaml</code>.</p>
+<div class="highlight"><span class="filename">On the inventory sync server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
+docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-inventory
 </code></pre></div>
-<p><strong>You should see</strong> in the log of both: <code>SIGHUP: inventory.max_removed_percent is now 100% (was 10%)</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>A pod reads the limit when it starts, so a change of the limit restarts the pods, one after the other. Logins go on. Your other values stay:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>config.port49d.inventory.max_removed_percent<span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>config.broker.inventory.max_removed_percent<span class="o">=</span><span class="m">100</span>
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
-</code></pre></div>
+<p>Step 2 does both.</p>
 </div>
 </div>
 </div>
 </li>
 <li>
-<p>Make the change, as <a href="../../policy/change/">Change the policy or the inventory file</a> says, and watch every process apply it.</p>
+<p>Set <a href="../../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> to 100 for port49d and the broker:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Add <code>inventory: {max_removed_percent: 100}</code> to <code>port49d.yaml</code> and <code>port49-broker.yaml</code> in <code>/etc/port49/</code>. If the file has an
+<code>inventory:</code> block already, add the setting there.</p>
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>reload<span class="w"> </span>port49d<span class="w"> </span>port49-broker
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>Add <code>inventory: {max_removed_percent: 100}</code> to <code>config/port49d.yaml</code> and <code>config/port49-broker.yaml</code>.</p>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
+docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>-s<span class="w"> </span>HUP<span class="w"> </span>port49d<span class="w"> </span>port49-broker
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>Leave the last line out if you use a file. The pods restart one after the other, and logins go on.</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>config.port49d.inventory.max_removed_percent<span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>config.broker.inventory.max_removed_percent<span class="o">=</span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>config.inventory.safety.max_removed_percent<span class="o">=</span><span class="m">100</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>With systemd and containers the log says <code>inventory.max_removed_percent is now 100% (was 10%)</code>. Docker prints <code>Killed</code>, but the containers go on
+running.</p>
 </li>
-<li><strong>Lower both back</strong>, and make both read the lower limit. In the service, set its limit back and restart it. With systemd, take the line out of both files in <code>/etc/port49/</code> and run <code>sudo systemctl reload port49d port49-broker</code> again. With containers, take the line out of both files and run the four commands of step 2 again. With Helm, set both back with <code>helm upgrade --reuse-values --set config.port49d.inventory.max_removed_percent=10 --set config.broker.inventory.max_removed_percent=10</code>.</li>
+<li>
+<p>Remove the devices, and <a href="../change/#check-that-port49-took-it">check that port49 took it</a>.</p>
+</li>
+<li>Do steps 1 and 2 again with <code>10</code> in place of <code>100</code>.</li>
 </ol>
-<p>Keep the default at 10, not 100. A service's first sync after its state is lost has no earlier bundle to compare to. So port49d's limit is then the only thing between a partial NetBox page and most of the fleet leaving admission.</p>
-<h2 id="check-a-change-before-it-ships">Check a change before it ships<a class="headerlink" href="#check-a-change-before-it-ships" title="Permanent link">&para;</a></h2>
-<p><a href="../../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a> runs the same check offline, on a workstation or in CI. For a ten-device <code>old.yaml</code> and a <code>new.yaml</code>
-without the last two devices:</p>
-<div class="highlight"><span class="filename">In your policy repository</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>old.yaml<span class="w"> </span>new.yaml
-</code></pre></div>
-<p>Look for the final <code>refused:</code> line and a nonzero exit:</p>
-<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>bundle sha256:&lt;digest&gt; → sha256:&lt;digest&gt;: +0 device(s), -2, 0 changed
-  device removed edge1 (cisco_iosxe)
-  device removed edge2 (cisco_iosxe)
-  scope all_devices: edge1 left
-  scope all_devices: edge2 left
-refused: the new inventory removes 2 of 10 devices and refuses 0 more (20%), more than inventory.max_removed_percent (10%); fix the file, or, if the change is meant, raise inventory.max_removed_percent in port49d.yaml and send SIGHUP, which re-reads it with the reload
-</code></pre></div>
-<p>It exits 1 on a refusal. With <code>--max-removed-percent 20</code> the same files end with <code>ok: port49d would take the new inventory
-(inventory.max_removed_percent 20%)</code> and exit 0.</p>
+<h2 id="a-small-network-with-netbox-or-nautobot">A small network with NetBox or Nautobot<a class="headerlink" href="#a-small-network-with-netbox-or-nautobot" title="Permanent link">&para;</a></h2>
+<p>With fewer than ten devices, 10% is less than one device, so every removal is refused. You can set both limits for good to the share of
+one device: <code>20</code> for five devices, <code>34</code> for three. The price is that a broken source could then take one device away at each sync.</p>
 <h2 id="nobody-can-log-in">A device that nobody can log in to<a class="headerlink" href="#nobody-can-log-in" title="Permanent link">&para;</a></h2>
-<p>A device can lose every grant without leaving the inventory. Its platform or an attribute such as <code>site</code> or <code>region</code> changes
-in NetBox or Nautobot, and no scope that a grant uses selects it any more. Nothing is wrong with the device, but nobody can
-log in to it through port49. port49 says so, once for the change:</p>
-<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>! nobody can log in to mx1 any more: no scope with a grant selects it now. Check its platform and attributes in the source, or change the scope
-</code></pre></div>
-<p>The line is in <a href="../../../reference/commands/#port49-inventory-diff"><code>port49 inventory diff</code></a>, in the <a href="../../../fix/#read-the-log">log</a> of port49-inventory and of port49d, and in the answer of
-<a href="../../../reference/commands/#port49-inventory-sync"><code>port49 inventory sync</code></a> (<code>no_access</code> in <code>--json</code>). With many devices it counts them and names the first ten.</p>
-<p>A few devices are published. Many are refused, as a removal is: such a device counts toward <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>max_removed_percent</code></a>, on the
-service and in port49d, each device under one reason only. The refusal names them:</p>
-<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>the new inventory removes 12 of 400 devices and refuses 0 more, and nobody could log in to 40 more (13%), more than inventory.max_removed_percent (10%); nobody could log in to: mx01, mx02, mx03, mx04, mx05 and 35 more, because no scope with a grant selects them now; ...
-</code></pre></div>
-<p>What to do: check the device's platform and attributes in the source of truth. If the change is a mistake, fix it there. If
-you took the device out of every scope on purpose, nothing more is needed.</p>
-<p>These never count:</p>
-<ul>
-<li>a device that had no grant before;</li>
-<li>a device port49d couldn't serve, because it was refused or had no address;</li>
-<li>a device whose grant expired;</li>
-<li>a device that a policy edit alone left without a grant. <a href="../../../reference/commands/#port49-policy-diff"><code>port49 policy diff</code></a> shows those.</li>
-</ul>
+<p>The log says <code>nobody can log in to mx1 any more</code>. The device is still on the list, but no scope that gives access matches it now, because its
+platform, <code>site</code> or another field changed. Correct the field, or change the scope. If you meant it, do nothing.</p>
+<p>Such devices count toward the limit as removed ones do. So does a device that lost its address, or that the policy now refuses.
+<a href="../../../agents/inventory/#removal-limit">Every case</a>.</p>
 
 
 
@@ -6320,7 +5353,7 @@ you took the device out of every scope on purpose, nothing more is needed.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
     
     
       <script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>

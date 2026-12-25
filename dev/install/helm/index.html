@@ -16,7 +16,7 @@
         <link rel="prev" href="../containers/">
       
       
-        <link rel="next" href="../sign-in/oidc/">
+        <link rel="next" href="../sign-in/which-one-is-yours/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>Install with Helm - port49</title>
+        <title>Install the servers with Helm - port49</title>
       
     
     
@@ -74,7 +74,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#install-with-helm" class="md-skip">
+        <a href="#helm" class="md-skip">
           Skip to content
         </a>
       
@@ -99,7 +99,7 @@
 
   
 
-<header class="md-header md-header--shadow" data-md-component="header">
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="port49" class="md-header__button md-logo" aria-label="port49" data-md-component="logo">
       
@@ -121,7 +121,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Install with Helm
+              Install the servers with Helm
             
           </span>
         </div>
@@ -214,13 +214,185 @@
     
   </nav>
   
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../start/is-it-for-you/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Start
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Install
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../use/log-in/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Use
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operate/check-health/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operate
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../fix/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Fix
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../reference/commands/port49/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
 </header>
     
     <div class="md-container" data-md-component="container">
       
       
-        
-          
         
       
       <main class="md-main" data-md-component="main">
@@ -234,8 +406,10 @@
                     
 
 
+  
 
-<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="port49" class="md-nav__button md-logo" aria-label="port49" data-md-component="logo">
       
@@ -302,30 +476,32 @@
       
         
       
-    
-    
-    
-      
         
+      
         
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
         
           
-          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Start here
+    Start
   
 
     
@@ -341,11 +517,39 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Start here
+    Start
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/is-it-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Is port49 right for you?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -389,7 +593,7 @@
   <span class="md-ellipsis">
     
   
-    Try it on one machine
+    Try it on your laptop
   
 
     
@@ -410,14 +614,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../start/words-we-use/" class="md-nav__link">
+      <a href="../../start/pilot/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Words we use
+    A small pilot
   
 
     
@@ -426,6 +630,156 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Background
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/background/identities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/background/tokens-and-sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tokens and sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../start/background/revocation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Revocation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -471,12 +825,15 @@
       
         
       
+        
+      
     
     
     
       
         
         
+      
       
     
     
@@ -545,6 +902,7 @@
     
     
     
+      
       
     
     
@@ -856,9 +1214,12 @@
       
         
       
+        
+      
     
     
     
+      
       
     
     
@@ -905,6 +1266,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../sign-in/which-one-is-yours/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which one is yours?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../sign-in/oidc/" class="md-nav__link">
         
   
@@ -933,7 +1322,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../sign-in/client-certificates/" class="md-nav__link">
+      <a href="../sign-in/client-certificate/" class="md-nav__link">
         
   
   
@@ -989,14 +1378,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../sign-in/directory/" class="md-nav__link">
+      <a href="../sign-in/groups/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Connect the directory
+    Groups from your directory
   
 
     
@@ -1067,13 +1456,10 @@
       
         
       
-        
+    
+    
+    
       
-        
-      
-    
-    
-    
       
     
     
@@ -1157,98 +1543,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../devices/what-is-read/" class="md-nav__link">
+      <a href="../devices/what-the-sync-reads/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Choose what is read
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../devices/custom-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Settings that need a custom field
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../devices/site-region-room/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Site, region and room
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../devices/virtual-machines/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Virtual machines
+    What the sync reads
   
 
     
@@ -1277,6 +1579,34 @@
     
   
     From a file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../devices/move-from-a-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move from a file
   
 
     
@@ -1356,6 +1686,7 @@
     
     
     
+      
       
     
     
@@ -1643,14 +1974,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../backups-and-monitoring/" class="md-nav__link">
+      <a href="../backups/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Turn on backups and monitoring
+    Turn on backups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Turn on monitoring
   
 
     
@@ -1691,16 +2050,17 @@
     
     
       
+      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
         
           
-          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
             
   
   
@@ -1718,8 +2078,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_10">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1728,6 +2088,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../second-server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A second server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1876,14 +2264,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../memory-store/" class="md-nav__link">
+      <a href="../scripts-and-services/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    A trial without etcd
+    Scripts and services
   
 
     
@@ -1897,8 +2285,23 @@
 
               
             
+          </ul>
+        </nav>
+      
+    </li>
+  
+
               
-                
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
   
   
   
@@ -1907,7 +2310,11 @@
     
       
         
-          
+      
+        
+      
+        
+      
         
       
         
@@ -1917,6 +2324,7 @@
     
     
     
+      
       
     
     
@@ -1924,169 +2332,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10_7" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../workloads/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scripts and services
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_3_10_7" id="__nav_3_10_7_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_10_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3_10_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Scripts and services
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../workloads/oxidized/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Oxidized and step-ca
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../workloads/kubernetes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Kubernetes service accounts
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Operate
+    Use
   
 
     
@@ -2102,11 +2358,278 @@
             <span class="md-nav__icon md-icon"></span>
             
   
+    Use
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/log-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Log in to a device
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/install-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install the client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/hardware-keys/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/ansible/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ansible
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/ai-agents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Let an AI agent run commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operate
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
     Operate
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/check-health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Check that everything is healthy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2129,13 +2652,10 @@
       
         
       
-        
+    
+    
+    
       
-        
-      
-    
-    
-    
       
     
     
@@ -2143,10 +2663,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2" >
         
           
-          <label class="md-nav__link" for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
             
   
   
@@ -2164,8 +2684,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_1">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2217,35 +2737,7 @@
   <span class="md-ellipsis">
     
   
-    Allow a held change
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/devices/changed-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Keys that change with the inventory
+    A sync is held or refused
   
 
     
@@ -2329,7 +2821,7 @@
   <span class="md-ellipsis">
     
   
-    Move a device to TLS
+    Move devices to TLS
   
 
     
@@ -2350,42 +2842,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/devices/move-synced-to-tls/" class="md-nav__link">
+      <a href="../../operate/devices/start-a-sync/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Move devices from NetBox or Nautobot to TLS
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/devices/inventory-service/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    The inventory service
+    Start a sync by hand
   
 
     
@@ -2417,22 +2881,6 @@
     
       
         
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
       
         
       
@@ -2443,6 +2891,7 @@
     
     
     
+      
       
     
     
@@ -2450,12 +2899,193 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3" >
         
           
-          <div class="md-nav__link md-nav__container">
-            <a href="../../operate/policy/" class="md-nav__link ">
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    People
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    People
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
               
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/people/give-access/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Give someone access
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/people/revoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Someone left or lost a laptop
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/people/reset-second-factor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reset a second factor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/people/recreated-directory-entry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A directory entry was re-created
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
@@ -2469,17 +3099,11 @@
   
   
 
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_2">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2490,22 +3114,20 @@
           <ul class="md-nav__list" data-md-scrollfix>
             
               
-            
-              
                 
   
   
   
   
     <li class="md-nav__item">
-      <a href="../../operate/policy/change/" class="md-nav__link">
+      <a href="../../operate/policy/examples/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Change the policy or the inventory file
+    Example policies
   
 
     
@@ -2526,14 +3148,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/policy/rules/" class="md-nav__link">
+      <a href="../../operate/policy/roles-scopes-grants/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Rules and scopes
+    Roles, scopes and grants
   
 
     
@@ -2554,14 +3176,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/policy/roles-and-grants/" class="md-nav__link">
+      <a href="../../operate/policy/test-and-review/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Roles and grants
+    Test and review a change
   
 
     
@@ -2582,98 +3204,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/policy/tests/" class="md-nav__link">
+      <a href="../../operate/policy/put-in-place/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Test the policy
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/policy/review/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Review a policy change
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/policy/explain/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    See why port49 decided something
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/policy/key-changes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    An edit that changes many keys
+    Put a policy in place
   
 
     
@@ -2715,211 +3253,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/policy/platform-sets-junos/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Move Junos devices to a newer set
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/policy/junos-reply-size/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    A Junos reply over 255 bytes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    People
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    People
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/people/revoke/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Revoke access and give it back
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/people/reset-second-factor/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Reset a lost authenticator or hardware key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/people/recreated-directory-entry/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Someone's directory entry was re-created
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -2951,13 +3284,10 @@
       
         
       
-        
+    
+    
+    
       
-        
-      
-    
-    
-    
       
     
     
@@ -2965,7 +3295,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2987,14 +3317,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_4">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_5">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3041,34 +3371,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/keys/device-key-retire/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Retire the old device key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../operate/keys/encryption-key/" class="md-nav__link">
         
   
@@ -3077,34 +3379,6 @@
     
   
     Rotate the encryption key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/keys/encryption-key-waits/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Before you remove the old encryption key
   
 
     
@@ -3181,14 +3455,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operate/keys/etcd-ca/" class="md-nav__link">
+      <a href="../../operate/keys/etcd-certificates/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Replace etcd's CA
+    etcd's certificates
   
 
     
@@ -3227,9 +3501,12 @@
       
         
       
+        
+      
     
     
     
+      
       
     
     
@@ -3237,10 +3514,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_6" >
         
           
-          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5_6" id="__nav_5_6_label" tabindex="0">
             
   
   
@@ -3258,8 +3535,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_5">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -3268,104 +3545,6 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../operate/servers/check-health/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Check that everything is healthy
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5_2" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../operate/servers/upgrade/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Upgrade
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_4_5_2" id="__nav_4_5_2_label" tabindex="0">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_5_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4_5_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Upgrade
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
             
               
                 
@@ -3381,7 +3560,7 @@
   <span class="md-ellipsis">
     
   
-    systemd
+    Upgrade with systemd
   
 
     
@@ -3409,7 +3588,7 @@
   <span class="md-ellipsis">
     
   
-    Containers
+    Upgrade with containers
   
 
     
@@ -3437,7 +3616,7 @@
   <span class="md-ellipsis">
     
   
-    Helm
+    Upgrade with Helm
   
 
     
@@ -3446,14 +3625,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -3549,40 +3720,18 @@
       
         
       
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
     
     
     
       
-        
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -3593,7 +3742,7 @@
   <span class="md-ellipsis">
     
   
-    Fix a problem
+    Fix
   
 
     
@@ -3604,24 +3753,84 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="">
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Fix a problem
+    Fix
   
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
               
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logins
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Logins
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -3713,6 +3922,42 @@
   
   
   
+    <li class="md-nav__item">
+      <a href="../../fix/tls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TLS problems
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
     
     
       
@@ -3722,9 +3967,14 @@
       
         
       
+        
+      
+        
+      
     
     
     
+      
       
     
     
@@ -3732,17 +3982,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" >
         
           
-          <label class="md-nav__link" for="__nav_5_5" id="__nav_5_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    port49 won't start
+    Servers
   
 
     
@@ -3753,12 +4003,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_5">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_3">
             <span class="md-nav__icon md-icon"></span>
             
   
-    port49 won't start
+    Servers
   
 
           </label>
@@ -3778,7 +4028,7 @@
   <span class="md-ellipsis">
     
   
-    systemd
+    port49 won't start (systemd)
   
 
     
@@ -3806,7 +4056,7 @@
   <span class="md-ellipsis">
     
   
-    Containers
+    port49 won't start (containers)
   
 
     
@@ -3834,7 +4084,7 @@
   <span class="md-ellipsis">
     
   
-    Helm
+    port49 won't start (Helm)
   
 
     
@@ -3843,14 +4093,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -3891,34 +4133,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../fix/store-unavailable/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    A login was refused store_unavailable
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../fix/admin-command-refused/" class="md-nav__link">
         
   
@@ -3939,6 +4153,72 @@
   
 
               
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_6_4" id="__nav_6_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inventory
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Inventory
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -4002,65 +4282,6 @@
   
   
   
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_11" >
-        
-          
-          <label class="md-nav__link" for="__nav_5_11" id="__nav_5_11_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    A lost or leaked inventory key
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5_11">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    A lost or leaked inventory key
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
     <li class="md-nav__item">
       <a href="../../fix/inventory-key/" class="md-nav__link">
         
@@ -4083,371 +4304,9 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../fix/inventory-key-put-back/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Put the signing key back
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../fix/inventory-key-new-signing/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Make a new signing key
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../fix/inventory-key-new-name/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Give the inventory service a new name
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../fix/tls/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    TLS problems
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../fix/alerts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    An alert fired
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../fix/log-lines/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Log lines
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../use/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Sign in and connect
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Sign in and connect
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../use/install-client/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Install the client
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../use/login/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Log in
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../use/connect/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Connect to a device
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../use/hardware-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Hardware keys
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -4485,26 +4344,24 @@
     
     
       
-        
-        
       
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Automate
+    Reference
   
 
     
@@ -4520,603 +4377,6 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Automate
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../automate/python/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Python library
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../automate/python-host-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Python host keys: every case
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../automate/ansible/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Ansible collection
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../automate/ansible-host-keys/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Ansible host keys: every case
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../automate/ai-agents/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    AI agents
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../automate/ai-agents-setup/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Let an AI agent set port49 up
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../how-it-works/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How it works
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    How it works
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/identities/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Identities
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/tokens-receipts-contexts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tokens, receipts and contexts
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/trust-domains/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Trust domains
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/revocation/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Revocation
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/the-inventory/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How port49 uses the inventory
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/stores/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    What the stores do
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/restore/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    What a restore does
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/secret-files/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How port49 reads secret files
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../how-it-works/connection-limit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    What happens at the connection limit
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Reference
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
     Reference
   
 
@@ -5129,34 +4389,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../reference/requirements/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Requirements
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
     
     
       
@@ -5167,6 +4399,7 @@
     
     
     
+      
       
     
     
@@ -5174,10 +4407,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1" >
         
           
-          <label class="md-nav__link" for="__nav_9_2" id="__nav_9_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7_1" id="__nav_7_1_label" tabindex="0">
             
   
   
@@ -5195,8 +4428,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_2">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_1">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -5213,14 +4446,100 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/commands/" class="md-nav__link">
+      <a href="../../reference/commands/port49/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Command reference
+    Client commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_1_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_1_2" id="__nav_7_1_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server commands
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_7_1_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_1_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Server commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/port49d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d commands
   
 
     
@@ -5241,14 +4560,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/client-commands/" class="md-nav__link">
+      <a href="../../reference/commands/port49-broker/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Client exit codes and JSON
+    port49-broker commands
   
 
     
@@ -5257,6 +4576,42 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/commands/port49-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49-inventory commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -5289,9 +4644,12 @@
       
         
       
+        
+      
     
     
     
+      
       
     
     
@@ -5299,17 +4657,17 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
         
           
-          <label class="md-nav__link" for="__nav_9_3" id="__nav_9_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Configuration files
+    Configuration
   
 
     
@@ -5320,12 +4678,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_3">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Configuration files
+    Configuration
   
 
           </label>
@@ -5345,7 +4703,7 @@
   <span class="md-ellipsis">
     
   
-    port49d configuration
+    port49d and the broker
   
 
     
@@ -5457,7 +4815,7 @@
   <span class="md-ellipsis">
     
   
-    Client configuration
+    Client
   
 
     
@@ -5466,14 +4824,6 @@
   
 
       </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
     </li>
   
 
@@ -5507,237 +4857,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    
-    
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_9_5" id="__nav_9_5_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    How each platform behaves
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_9_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9_5">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    How each platform behaves
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/platforms/arista-eos/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Arista EOS
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/platforms/cisco-ios-xe/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cisco IOS XE
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/platforms/cisco-nx-os/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cisco NX-OS
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/platforms/cisco-ios-xr/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Cisco IOS XR
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/platforms/juniper-junos/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Juniper Junos
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/platforms/nokia-sr-linux/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Nokia SR Linux
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -5752,15 +4871,43 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../reference/health-checks/" class="md-nav__link">
+    
+    
+      
         
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Health checks
+    Logs, metrics and alerts
   
 
     
@@ -5768,11 +4915,19 @@
   
   
 
-      </a>
-    </li>
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Logs, metrics and alerts
   
 
-              
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
             
               
                 
@@ -5781,14 +4936,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/failure-matrix/" class="md-nav__link">
+      <a href="../../reference/decision-log/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Failure matrix
+    Decision log
   
 
     
@@ -5837,14 +4992,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/decision-log/" class="md-nav__link">
+      <a href="../../reference/log-lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Decision log
+    Log lines
   
 
     
@@ -5921,14 +5076,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/lab-register/" class="md-nav__link">
+      <a href="../../reference/health-checks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Lab register
+    Health checks
   
 
     
@@ -5948,80 +5103,6 @@
     </li>
   
 
-    
-      
-      
-  
-  
-  
-  
-    
-    
-      
-        
-          
-        
-      
-        
-      
-        
-      
-        
-      
-        
-      
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
-        
-          
-          <div class="md-nav__link md-nav__container">
-            <a href="../../contributing/" class="md-nav__link ">
-              
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Contributing
-  
-
-    
-  </span>
-  
-  
-
-            </a>
-            
-              
-              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
-                <span class="md-nav__icon md-icon"></span>
-              </label>
-            
-          </div>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Contributing
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
               
             
               
@@ -6031,14 +5112,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../contributing/qualification/" class="md-nav__link">
+      <a href="../../reference/requirements/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Qualification
+    Requirements
   
 
     
@@ -6059,14 +5140,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../contributing/releasing/" class="md-nav__link">
+      <a href="../../reference/versions/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Releasing
+    Versions
   
 
     
@@ -6087,42 +5168,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../contributing/deployment-design/" class="md-nav__link">
+      <a href="../../reference/words-we-use/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Deployment design
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../contributing/docs-style/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Writing the docs
+    Words we use
   
 
     
@@ -6305,176 +5358,145 @@
   
 
 
-<h1 id="install-with-helm">Install with Helm<a class="headerlink" href="#install-with-helm" title="Permanent link">&para;</a></h1>
-<p>This page installs port49 on Kubernetes with the Helm chart. At the end <code>port49d</code> (the TACACS+ server) and <code>port49-broker</code> (the
-program that signs people in) run as two StatefulSets on your own etcd, and every pod is <code>Ready</code>. Have your
-<a href="https://blanketfish.github.io/port49/latest/install/#the-certificates">certificates ready</a> first.</p>
-<p>Before you start, read <a href="https://blanketfish.github.io/port49/latest/install/">Before you start</a>. It lists the cluster, the
-certificates and the choices you need. You need a cluster, <code>kubectl</code>, <code>helm</code> 3.14 or later and <code>yq</code> version 4 (step 5 uses it).</p>
-<p>The steps are the same, in the same order, as in the <a href="https://blanketfish.github.io/port49/latest/install/systemd/">systemd</a>
-and <a href="https://blanketfish.github.io/port49/latest/install/containers/">containers</a> guides. Run every command on the machine where you run
-<code>kubectl</code> and <code>helm</code>, from the root of the repository, unless a step says otherwise. The examples use the namespace <code>port49</code> and the release name <code>port49</code>, and <code>port49-etcd</code> for etcd. With another release name, replace <code>port49-</code> at the start of each name the chart makes, such as <code>port49-port49d-0</code>.</p>
+<h1 id="helm">Helm<a class="headerlink" href="#helm" title="Permanent link">&para;</a></h1>
+<p>At the end of this page port49d (the TACACS+ server) and the broker (the program that signs people in) run in your cluster, two pods of
+each, with their own three-member etcd.</p>
+<p>You need everything on <a href="https://blanketfish.github.io/port49/latest/install/">Before you start</a>, above all <a href="https://blanketfish.github.io/port49/latest/install/#the-certificates">the certificates</a>.</p>
+<p>Run every command where you run <code>kubectl</code> and <code>helm</code>, in the root of the repository. The examples use the namespace <code>port49</code>, the release
+name <code>port49</code>, and <code>port49-etcd</code> for etcd.</p>
 <h2 id="1-get-the-software">1. Get the software<a class="headerlink" href="#1-get-the-software" title="Permanent link">&para;</a></h2>
-<p>The chart pulls the image <code>ghcr.io/blanketfish/port49</code> at the chart's version. You need the chart from the repository and a
-namespace for it.</p>
+<p>You need the chart, from the repository, and the <code>port49d</code> program on this computer, to make keys. The cluster pulls the image itself.</p>
 <ol>
 <li>
-<p>Get a copy of the repository, check out the release you install, and open its root:</p>
+<p>Get the release:</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
 git<span class="w"> </span>checkout<span class="w"> </span>v&lt;version&gt;
 </code></pre></div>
-2. Check that the release workflow built the image. This needs the <code>gh</code> CLI, logged in:</p>
+2. Download <code>port49-server_&lt;version&gt;_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a>,
+   unpack <code>port49d</code> from it, and put it in your <code>PATH</code>.
+3. Check that port49's release workflow built the image. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:&lt;version&gt;<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>.
-3. Create the namespace and make it enforce Pod Security <code>baseline</code>. The volume setup's root init container uses <code>CHOWN</code>, <code>FOWNER</code>
-   and <code>FSETID</code> only, all in <code>baseline</code>'s list. A namespace enforcing <code>restricted</code> refuses it, so no pod is created. The chart
-   does not set this label itself: the namespace belongs to the cluster admin, and a chart should not loosen its own security level.</p>
+4. Make both namespaces. The chart prepares its volumes as root, so its namespace must allow the Pod Security level <code>baseline</code>. In a
+   <code>restricted</code> one, no pod starts:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>port49
+kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>port49-etcd
 kubectl<span class="w"> </span>label<span class="w"> </span>--overwrite<span class="w"> </span>ns<span class="w"> </span>port49<span class="w"> </span>pod-security.kubernetes.io/enforce<span class="o">=</span>baseline
 </code></pre></div>
 </li>
 </ol>
 <h2 id="2-set-up-etcd">2. Set up etcd<a class="headerlink" href="#2-set-up-etcd" title="Permanent link">&para;</a></h2>
-<p>etcd is the database port49 keeps its records in: revocations, people's second factors and open sessions. port49 does not create
-or run etcd. It needs its own cluster of three members. <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd">Requirements</a> names the oldest version port49 accepts. <code>examples/etcd/</code> is a three-member
-example that the kind smoke runs. You can use it as it is, or point the chart at your own etcd.</p>
-<div class="admonition info">
-<p class="admonition-title">etcd's disk</p>
-<p>etcd waits for the disk to confirm each write. That wait (etcd calls it WAL fsync p99) must stay under 10 ms. Use
-datacenter NVMe or a cloud SSD volume. A slow disk makes logins fail in bursts. See
-<a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">Requirements</a>.</p>
-</div>
+<p>etcd is port49's database. It holds revocations, second factors and open sessions. The chart doesn't install it. This step runs the
+three-member example in <code>examples/etcd/</code>. Never use the cluster's own etcd.</p>
+<p>etcd needs <a href="https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk">a fast disk</a>: on a slow one, logins fail in bursts.</p>
 <ol>
 <li>
-<p>Create the namespace for etcd:</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>port49-etcd
+<p>Put the certificates in a Secret. They are on this computer in <code>~/port49-pki</code>, a folder that only you can read:</p>
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>etcd-tls<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca.pem"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>etcd-0.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-0.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>etcd-0.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-0-key.pem"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>etcd-1.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-1.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>etcd-1.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-1-key.pem"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>etcd-2.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-2.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>etcd-2.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-2-key.pem"</span>
 </code></pre></div>
-2. Make the Secret <code>etcd-tls</code> in that namespace. It holds <code>ca.crt</code>, and a server and peer certificate and key per member
-   as <code>etcd-N.crt</code> and <code>etcd-N.key</code>, with the name <code>etcd-N.etcd.port49-etcd.svc</code> in each certificate. With the example etcd, the members are <code>etcd-0</code>, <code>etcd-1</code> and <code>etcd-2</code>, so N is 0, 1 and 2.
-3. Apply the example's Service and StatefulSet. The folder also holds <code>etcd-init-job.yaml</code>, which you apply in step 5, so name the
-   two files:</p>
+2. In <code>deploy/helm/port49/examples/etcd/statefulset.yaml</code>, raise <code>storage: 1Gi</code> to <code>20Gi</code>. The example lets etcd grow to 8 GiB, and a
+   full volume stops every login.
+3. Start etcd:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/etcd/service.yaml<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/etcd/statefulset.yaml
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>get<span class="w"> </span>pods
 </code></pre></div>
 </li>
 </ol>
-<p>To check, list the members:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>get<span class="w"> </span>pods
-</code></pre></div>
-<p><strong>You should see:</strong> all three members <code>Ready</code>.</p>
+<p><strong>You should see:</strong> <code>etcd-0</code>, <code>etcd-1</code> and <code>etcd-2</code>, all <code>Running</code>.</p>
 <h2 id="3-make-the-secrets">3. Make the secrets<a class="headerlink" href="#3-make-the-secrets" title="Permanent link">&para;</a></h2>
-<p>A Kubernetes Secret holds each file. Make each from a file with <code>--from-file</code>, never <code>--from-literal</code>, so no secret reaches a shell
-history or a process list. Keep the files outside the repository, so that no key gets into a commit.</p>
-<p>First make the two keys that port49 needs, as yourself. Neither needs root. The commands need the <code>port49d</code> program on this machine. Download <code>port49-server_&lt;version&gt;_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a> and unpack <code>port49d</code> from it. Step 5 needs it too. <a href="https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-device"><code>port49d key device</code></a> makes the key you type into each device, and
-<a href="https://blanketfish.github.io/port49/latest/reference/commands/#port49d-key-sealing"><code>port49d key sealing</code></a> makes the 32-byte key that encrypts what port49 stores in etcd. The sealing command also writes a
-<code>broker-encryption.key</code> that this chart does not use:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>~/port49-secrets
-port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core_v1<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--device-owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--device-group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-gn<span class="k">)</span><span class="s2">"</span>
-port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
-</code></pre></div>
-<p>Keep a copy of <code>~/port49-secrets/encryption.key</code> offline now, for example on a USB stick in a safe, before you go on. If every copy is lost, the second factors people enrolled and every other record port49 stores in etcd, backups included, can't be opened again. Never keep the copy beside the etcd snapshots: whoever reads both can open the records.</p>
-<p>Put the certificates and their keys into <code>~/port49-secrets</code> too, under the names below. Then make the six Secrets. Each has one
-job:</p>
+<p>Every secret is a file in a Kubernetes Secret.</p>
 <ol>
 <li>
-<p><code>port49-device-keys</code> holds one entry per version of the device key. Give each version its own name, such as <code>core_v1</code> and
-   <code>core_v2</code>; the policy's <code>secret_ref</code> points at it. Never overwrite a version that is still in use.</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-device-keys<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span><span class="nv">core_v1</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/core_v1"</span>
+<p>Make a folder for the two keys, outside the repository:</p>
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</span><span class="w"> </span>~/port49-secrets
 </code></pre></div>
-2. <code>port49-encryption</code> holds the sealing key. It is the same in both pods. Keep it as long as any backup exists: without it, nobody
-   can open the backup's records.</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-encryption<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>encryption.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/encryption.key"</span>
+2. Make the encryption key with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing"><code>port49d key sealing</code></a>. It encrypts what port49
+   keeps in etcd:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>sealing<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--daemon-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--broker-user<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
-3. <code>port49-etcd-ca</code> holds etcd's CA, so that <code>port49d</code> and the broker trust etcd.</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-ca<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/etcd-ca.crt"</span>
+<div class="admonition warning">
+<p class="admonition-title">Copy <code>~/port49-secrets/encryption.key</code> to offline storage now</p>
+<p>Without this key nobody can read port49's records, or any backup of them. Never keep it beside the backups: whoever has both
+can read everything.</p>
+</div>
+<ol>
+<li>Make the TACACS+ key, the shared secret between your devices and port49d, with
+   <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device"><code>port49d key device</code></a>. A group of devices can share one:</li>
+</ol>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core_v1<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--device-owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--device-group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-gn<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
-4. <code>port49-etcd-port49d</code> holds <code>port49d</code>'s login to etcd: a client certificate from etcd's CA with the common name <code>port49d</code>.</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-port49d<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/port49d.crt"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/port49d.key"</span>
+<p>You type this key into each device later. <code>cat ~/port49-secrets/core_v1</code> shows it: do that where nobody else sees your screen.
+4. Put the keys and certificates into the six Secrets that the chart reads:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-device-keys<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">core_v1</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/core_v1"</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-encryption<span class="w"> </span>--from-file<span class="o">=</span>encryption.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/encryption.key"</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-ca<span class="w"> </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca.pem"</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-port49d<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/port49d.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/port49d-key.pem"</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-broker<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/port49-broker.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/port49-broker-key.pem"</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-broker-tls<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/broker.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/broker-key.pem"</span>
 </code></pre></div>
-5. <code>port49-etcd-broker</code> holds the broker's login to etcd: a client certificate from etcd's CA with the common name <code>port49-broker</code>.</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-broker<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker-etcd.crt"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker-etcd.key"</span>
-</code></pre></div>
-6. <code>port49-broker-tls</code> holds the broker's TLS certificate, which people's computers check. Step 4 says how to choose how people sign in.
-   Without certificate sign-in (OIDC or a directory password only), make it from the two files:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-broker-tls<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker.crt"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker.key"</span>
-</code></pre></div>
-<p>With certificate sign-in, it also holds <code>ca.crt</code>, the CA that issued your people's certificates:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-broker-tls<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker.crt"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker.key"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/client-ca.crt"</span>
-</code></pre></div>
+<p>If people sign in with a certificate, add <code>--from-file=ca.crt="$HOME/port49-pki/client-ca.pem"</code> to the last one.</p>
 </li>
 </ol>
-<p>The chart runs two broker pods behind one Service. Give that Service one name, and use the name in three places: the certificate in
-<code>port49-broker-tls</code>, <a href="https://blanketfish.github.io/port49/latest/reference/config/client/#broker"><code>broker:</code></a> in every client config, and the
-provider's logout URL. Any broker serves any person, because their sessions and logouts are in etcd.</p>
-<p><strong>People can't reach the broker from outside the cluster until you open it.</strong> Its Service is a <code>ClusterIP</code>. To give it an address, add
-this to the values file of step 4, and point the name at that address:</p>
-<div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">brokerService</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LoadBalancer</span>
-</code></pre></div>
-<p>An ingress works only if it passes TLS through, because the broker checks client certificates itself. The chart renders with this value. We
-haven't tested either way on a cluster.</p>
-<div class="admonition warning">
-<p class="admonition-title">The key shows on your screen</p>
-<p>Do this where nobody can see the screen, and clear the terminal afterwards.</p>
-</div>
-<p>To type the device key into a device, read it with the command below. Each device in the group gets the same one.</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cat<span class="w"> </span>~/port49-secrets/core_v1
-</code></pre></div>
-<p>Keep <code>~/port49-secrets</code> until the check in step 5 passes: that step reads the certificates in it. Then save it with your other secrets, and delete it here.</p>
-<p>To sync the device keys from Vault instead, use <code>examples/external-secret.yaml</code>: one Secret key per version
-(<code>core_v1</code>, <code>core_v2</code>), each from its own remote key, so adding a version adds a remote key and an entry.</p>
-<div class="admonition warning">
-<p class="admonition-title">A ClusterSecretStore can be read from every namespace</p>
-<p>The example's store is a namespaced <code>SecretStore</code>, usable only from the release's namespace. A
-cluster-wide <code>ClusterSecretStore</code> without <code>conditions</code> lets anyone who can create an ExternalSecret
-anywhere read the device keys through your Vault role. <code>examples/external-secret-clusterstore.yaml</code>
-shows the option, with the namespace named.</p>
-</div>
-<p>To check, list the Secrets:</p>
+<p>To check, list them:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret
 </code></pre></div>
-<p><strong>You should see:</strong> all six listed.</p>
+<p><strong>You should see:</strong> all six. Delete <code>~/port49-secrets</code> once your devices have their key and the offline copy is safe.</p>
 <h2 id="4-write-the-config">4. Write the config<a class="headerlink" href="#4-write-the-config" title="Permanent link">&para;</a></h2>
-<p>The config tells <code>port49d</code> and the broker where etcd is, which devices exist and what people may do. In the chart, you give it as
-Helm values and two files.</p>
 <ol>
-<li>Write <code>policy.yaml</code>. Without a policy <code>port49d</code> refuses to start. The example policy is a starting point. You write your own in a later Install step.</li>
-<li>Write <code>inventory.yaml</code> with one line, <code>devices: []</code>, an empty list. Don't list a device yet. A device goes in at the step of its own
-   <a href="https://blanketfish.github.io/port49/latest/install/device/">device page</a>, so that <code>port49d</code> doesn't answer it while you paste its configuration
-   (<a href="https://blanketfish.github.io/port49/latest/install/devices/#set-up-later">why</a>). Both programs start with the empty list. <code>check-config</code> and the start print a warning that it lists no devices, and port49d's log says <code>0 devices admitted</code>. That is right until the first device page. If your devices are in NetBox or Nautobot, leave the list empty too: <a href="https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/">First sync</a> says when to switch.</li>
 <li>
-<p>Name your devices' break-glass account (the local account that works when port49 can't answer), so that its logins are readable in the
-   <a href="https://blanketfish.github.io/port49/latest/reference/decision-log/#usernames-port49d-doesnt-know">decision log</a>. Put this in a values file and add it to the install with <code>-f</code>. Set <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames"><code>decision_log.local_usernames</code></a>:</p>
-<p><div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
+<p>Copy the starting policy and inventory:</p>
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cp<span class="w"> </span>deploy/systemd/config/policy.yaml<span class="w"> </span>deploy/systemd/config/inventory.yaml<span class="w"> </span>.
+</code></pre></div>
+2. In <code>policy.yaml</code>, change the key file <code>/etc/port49/keys/example-v1</code> to <code>/run/port49/keys/core_v1</code>, and replace <code>192.0.2.0/24</code> in
+   <a href="https://blanketfish.github.io/port49/latest/reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> with the network your devices connect from. port49d refuses a device
+   outside it.
+3. Leave <code>inventory.yaml</code> with its empty list, <code>devices: []</code>. A device goes in later, on its own setup page, so that port49d doesn't
+   answer it while you change it. Devices from <a href="https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/">NetBox or Nautobot</a> come later too.
+4. Write <code>values.yaml</code>. If you run your own etcd, name its members instead. In
+   <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames"><code>local_usernames</code></a> put the name of your devices' local emergency account, so that
+   you can find its logins in port49's log:</p>
+<div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-device-keys</span><span class="p p-Indicator">}</span>
+<span class="nt">encryption</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-encryption</span><span class="p p-Indicator">}</span>
+<span class="nt">etcd</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">endpoints</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://etcd-0.etcd.port49-etcd.svc:2379</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://etcd-1.etcd.port49-etcd.svc:2379</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://etcd-2.etcd.port49-etcd.svc:2379</span>
+<span class="w">  </span><span class="nt">caSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49-etcd-ca</span>
+<span class="w">  </span><span class="nt">port49d</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-etcd-port49d</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-etcd-broker</span><span class="p p-Indicator">}</span>
+<span class="nt">broker</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tls</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-broker-tls</span><span class="p p-Indicator">}</span>
+<span class="nt">brokerService</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">LoadBalancer</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># people reach the broker from outside the cluster</span>
+<span class="nt">config</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">port49d</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">decision_log</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">local_usernames</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">breakglass</span><span class="p p-Indicator">]}</span>
 </code></pre></div>
-4. Choose how people sign in, as the next part says.</p>
 </li>
 </ol>
 <h3 id="how-people-sign-in">How people sign in<a class="headerlink" href="#how-people-sign-in" title="Permanent link">&para;</a></h3>
-<p>Pick the way your people sign in, and put it in the values file <code>values.yaml</code> now: a broker with the wrong choice won't start, and step 7
-needs it. The provider's own side is on the page for each choice.</p>
-<p><strong>Client certificates only.</strong> Add nothing. The chart trusts <code>ca.crt</code> from the Secret <code>port49-broker-tls</code> (step 3). See <a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/">Client certificates</a>.</p>
-<p><strong>OIDC only.</strong> In <code>values.yaml</code>:</p>
-<ol>
-<li>Add the values below. They replace the chart's <code>humans:</code> list, so its <code>x509</code> entry goes.</li>
-<li>They also turn on certificate issuance with <code>issuance: {}</code>.</li>
-<li>Leave <code>ca.crt</code> out of the Secret <code>port49-broker-tls</code> in step 3.</li>
-</ol>
-<p>The <a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/">OIDC page</a> has the provider's side. <code>check-config</code> doesn't ask the provider, so it passes with a wrong <code>issuer</code>: the first sign-in tests it.</p>
+<p>Add one of these to <code>values.yaml</code> now, under the same <code>config:</code>. The broker doesn't start with a half-made choice. Not sure? See
+<a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/">Which one is yours?</a></p>
+<p><strong>Client certificates.</strong> Add this if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
+and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/">how</a>).</p>
+<div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">broker</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">broker</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">certificate_status</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">ocsp</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">use_aia</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}}</span>
+</code></pre></div>
+<div class="admonition warning">
+<p class="admonition-title">Never set <code>certificate_status</code> to <code>disabled</code> outside a trial</p>
+<p>With it, a certificate that your CA revoked still signs in.</p>
+</div>
+<p><strong>OIDC.</strong> Add this, and leave <code>ca.crt</code> out of the Secret <code>port49-broker-tls</code>:</p>
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">broker</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">broker</span><span class="p">:</span>
@@ -6484,24 +5506,20 @@ needs it. The provider's own side is on the page for each choice.</p>
 <span class="w">            </span><span class="nt">issuer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://idp.example.com/realms/corp</span>
 <span class="w">            </span><span class="nt">client_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49</span>
 <span class="w">            </span><span class="nt">principal_claim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">email</span>
+<span class="w">            </span><span class="nt">scopes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">email</span><span class="p p-Indicator">]</span>
 <span class="w">            </span><span class="nt">principal_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">        </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
-<p>The keys:</p>
 <ul>
-<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer"><code>issuer</code></a>: your provider's issuer address</li>
-<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id"><code>client_id</code></a>: a name you will register at the provider</li>
-<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim"><code>principal_claim</code></a>: the token claim that names the person. Its value must be <code>name@domain</code>, with the domain in <code>principal_domains</code>, and with <code>email</code> the provider must send <code>email_verified: true</code>. Keycloak's <code>preferred_username</code> is a bare name by default, and port49 refuses it. For Microsoft Entra ID, use <code>preferred_username</code> (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up">why</a>).</li>
+<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-issuer"><code>issuer</code></a>: your provider's address</li>
+<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-client_id"><code>client_id</code></a>: the name you will register port49 under</li>
+<li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_claim"><code>principal_claim</code></a>: <code>email</code> for Keycloak. For Entra ID
+  and Okta, <code>preferred_username</code> with <code>scopes: [profile]</code>. Entra ID also needs a setting of its own (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up">both, untested</a>).</li>
 <li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains"><code>principal_domains</code></a>: the domains whose people may sign in</li>
 </ul>
-<p><strong>Directory password only.</strong> In <code>values.yaml</code>:</p>
-<ol>
-<li>Add the values below, with <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-issuance-certificate_lifetime"><code>issuance: {}</code></a>.</li>
-<li>Leave <code>ca.crt</code> out of the Secret.</li>
-<li>Add the <code>broker.directory</code> block from <a href="https://blanketfish.github.io/port49/latest/install/sign-in/directory/">Connect the directory</a> under <code>config.broker.broker</code>. For a Kerberos bind, also set <a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/values.yaml"><code>broker.directory.keytabSecret</code></a>.</li>
-<li>The directory supplies usernames, so delete <code>username:</code> from every subject in <code>policy.yaml</code>.</li>
-</ol>
-<p>See <a href="https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/">Directory password</a>.</p>
+<p><strong>Directory password.</strong> Add this, and leave <code>ca.crt</code> out of the Secret. Add the <code>directory:</code> block from
+<a href="https://blanketfish.github.io/port49/latest/install/sign-in/groups/">Groups from your directory</a> under <code>config.broker.broker</code>. In <code>policy.yaml</code>, delete <code>username:</code> from every
+subject, because the directory supplies the names.</p>
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">broker</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">broker</span><span class="p">:</span>
@@ -6512,177 +5530,101 @@ needs it. The provider's own side is on the page for each choice.</p>
 <span class="w">            </span><span class="nt">principal_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
 <span class="w">        </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
-<p><strong>More than one.</strong> List one entry for each way under <code>humans:</code>. Keep <code>- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}</code> for certificates, and keep <code>ca.crt</code> in the Secret.</p>
-<div class="admonition warning">
-<p class="admonition-title">Before the first certificate sign-in</p>
-<p>If your CA has no OCSP responder, set <code>crls:</code> under <code>config.broker.broker.certificate_status</code> first.
-See <a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/">Client certificates</a>.</p>
-</div>
+<p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. For certificates that is
+<code>- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}</code>, with <code>ca.crt</code> in the Secret and <code>certificate_status</code> as above.</p>
 <h2 id="5-give-port49-its-etcd-roles">5. Give port49 its etcd roles<a class="headerlink" href="#5-give-port49-its-etcd-roles" title="Permanent link">&para;</a></h2>
-<p>etcd decides who may read and write what with roles. port49 needs two: one for the broker, and a narrower one for <code>port49d</code> that
-cannot lift a revocation. This step makes the commands that create them, and a Job runs them as etcd's root and turns on etcd
-authentication.</p>
+<p>etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. port49d doesn't start
+until the roles are in and etcd's login check is on.</p>
 <ol>
 <li>
-<p>Make local copies of both configs, from what the chart would render. The rendered files name paths inside the pod, which <code>port49d store-roles</code> can't open here, so the commands point them at your copies in <code>~/port49-secrets</code>. Give <code>helm template</code> the same <code>-f</code>, <code>--set</code> and <code>--set-file</code> flags as the install in step 6. <code>yq</code> (version 4) picks each file out of its ConfigMap. The two certificates must differ, because <a href="https://blanketfish.github.io/port49/latest/reference/commands/#port49d-store-roles"><code>port49d store-roles</code></a> refuses two components with one common name:</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>template<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--show-only<span class="w"> </span>templates/configmaps.yaml<span class="w"> </span>&lt;the<span class="w"> </span>flags<span class="w"> </span>of<span class="w"> </span>step<span class="w"> </span><span class="m">6</span>&gt;<span class="w"> </span>&gt;<span class="w"> </span>rendered.yaml
-yq<span class="w"> </span><span class="s1">'select(.metadata.name == "port49-port49d") | .data."port49d.yaml"'</span><span class="w"> </span>rendered.yaml<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s#/etc/port49/etcd-ca/ca.crt#</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/etcd-ca.crt#"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s#/etc/port49/etcd/tls.crt#</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/port49d.crt#"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s#/etc/port49/etcd/tls.key#</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/port49d.key#"</span><span class="w"> </span>&gt;<span class="w"> </span>port49d.yaml
-yq<span class="w"> </span><span class="s1">'select(.metadata.name == "port49-broker") | .data."port49-broker.yaml"'</span><span class="w"> </span>rendered.yaml<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-e<span class="w"> </span><span class="s2">"s#/etc/port49/etcd-ca/ca.crt#</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/etcd-ca.crt#"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s#/etc/port49/etcd/tls.crt#</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker-etcd.crt#"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">        </span>-e<span class="w"> </span><span class="s2">"s#/etc/port49/etcd/tls.key#</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/broker-etcd.key#"</span><span class="w"> </span>&gt;<span class="w"> </span>port49-broker.yaml
+<p>Tell <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a> which certificates port49 uses, and let it print the
+   commands:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cat<span class="w"> </span>&gt;<span class="w"> </span>stores.yaml<span class="w"> </span><span class="s">&lt;&lt;EOF</span>
+<span class="s">stores:</span>
+<span class="s">  directory:</span>
+<span class="s">    backend: etcd</span>
+<span class="s">    etcd:</span>
+<span class="s">      endpoints: [https://etcd-0.etcd.port49-etcd.svc:2379]</span>
+<span class="s">      ca_file: $HOME/port49-pki/etcd-ca.pem</span>
+<span class="s">      daemon: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}</span>
+<span class="s">      broker: {cert_file: $HOME/port49-pki/port49-broker.pem, key_file: $HOME/port49-pki/port49-broker-key.pem}</span>
+<span class="s">EOF</span>
+port49d<span class="w"> </span>store-roles<span class="w"> </span>--config<span class="w"> </span>stores.yaml<span class="w"> </span>&gt;<span class="w"> </span>roles.sh
 </code></pre></div>
-2. Make the roles script and put it in a ConfigMap. If <code>store-roles</code> prints an error and no commands, see <a href="https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands"><code>store-roles</code> refuses</a>:</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>store-roles<span class="w"> </span>--config<span class="w"> </span>port49d.yaml<span class="w"> </span>--broker-config<span class="w"> </span>port49-broker.yaml<span class="w"> </span>&gt;<span class="w"> </span>roles.sh
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>create<span class="w"> </span>configmap<span class="w"> </span>port49-etcd-roles<span class="w"> </span>--from-file<span class="o">=</span>roles.sh
-</code></pre></div>
-3. Make the Secret <code>port49-etcd-root</code> in <code>port49-etcd</code> with etcd's root client certificate (<code>ca.crt</code>, <code>tls.crt</code>, <code>tls.key</code>). The Job's header
-   comment lists every Secret it needs.
-4. Run the Job:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/etcd/etcd-init-job.yaml
+<p>An error and no commands? See <a href="https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands"><code>store-roles</code> refuses</a>.
+2. Run them as etcd's root, in a Job. It also turns on etcd's login check. The Job downloads <code>etcdctl</code> from Alpine's package mirror, so
+   it needs internet access:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>create<span class="w"> </span>configmap<span class="w"> </span>port49-etcd-roles<span class="w"> </span>--from-file<span class="o">=</span>roles.sh
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-root<span class="w"> </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca.pem"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/root.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/root-key.pem"</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/etcd/etcd-init-job.yaml
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/etcd-init<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
 </li>
 </ol>
-<p>To check, wait for the Job:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/etcd-init<span class="w"> </span>--timeout<span class="o">=</span>300s
-</code></pre></div>
-<p><strong>You should see:</strong> the Job completes.</p>
+<p><strong>You should see:</strong> <code>job.batch/etcd-init condition met</code>.</p>
 <h2 id="6-start-port49">6. Start port49<a class="headerlink" href="#6-start-port49" title="Permanent link">&para;</a></h2>
-<p>Installing the chart starts both StatefulSets. These values are required:</p>
 <ol>
-<li><code>etcd.endpoints</code>: every member, at least three. The schema refuses fewer, a repeated or non-https member, and an empty Secret
-   name. A client given one URL has no failover.</li>
-<li><code>keys.existingSecret</code>: mounted whole at <code>/run/port49/keys</code>, in <code>port49d</code>'s pod only, mode 0440 under <code>fsGroup</code>.</li>
-<li><code>encryption.existingSecret</code> and <code>encryption.id</code>: mounted in both pods.</li>
-<li><code>policy</code> and <code>inventory</code>, with <code>--set-file</code>.</li>
-<li><code>-f values.yaml</code>: your values file from step 4, with the break-glass account and how people sign in.</li>
-</ol>
+<li>
+<p>Install the chart. It has no check of its own before the start: a config that port49 refuses shows as a pod that keeps restarting.</p>
 <div class="admonition warning">
-<p class="admonition-title">Expose port 49 so devices keep their address</p>
-<p><code>port49d</code> admits a device by the address it sees. <code>service.type</code> defaults to LoadBalancer with <code>externalTrafficPolicy: Local</code>.
-Keep <code>Local</code>: with <code>Cluster</code>, <code>port49d</code> sees a pod-network or node address and every login fails. Give devices the
-LoadBalancer address, not a node's address. For an anycast address, set <code>service.anycast.enabled: true</code> and
-<code>service.anycast.address</code>. The chart then requires <code>service.type: LoadBalancer</code>, <code>externalTrafficPolicy: Local</code> and
-<code>port49d.preStopSeconds</code> of at least 15, and refuses anything else. We haven't tested a cloud load balancer.</p>
+<p class="admonition-title">Keep <code>externalTrafficPolicy: Local</code>, the chart's default</p>
+<p>port49d knows a device by its source address. With <code>Cluster</code> it sees the cluster's address instead, and every login fails. We haven't
+tested a cloud load balancer.</p>
 </div>
-<p>Install:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>keys.existingSecret<span class="o">=</span>port49-device-keys<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>encryption.existingSecret<span class="o">=</span>port49-encryption<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>etcd.caSecret<span class="o">=</span>port49-etcd-ca<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>etcd.port49d.existingSecret<span class="o">=</span>port49-etcd-port49d<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>etcd.broker.existingSecret<span class="o">=</span>port49-etcd-broker<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>broker.tls.existingSecret<span class="o">=</span>port49-broker-tls<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span><span class="s1">'etcd.endpoints={https://etcd-0:2379,https://etcd-1:2379,https://etcd-2:2379}'</span><span class="w"> </span><span class="se">\</span>
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>install<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-f<span class="w"> </span>values.yaml<span class="w"> </span>--set-file<span class="w"> </span><span class="nv">policy</span><span class="o">=</span>policy.yaml<span class="w"> </span>--set-file<span class="w"> </span><span class="nv">inventory</span><span class="o">=</span>inventory.yaml
 </code></pre></div>
-<p>With the example etcd, the endpoints are <code>https://etcd-0.etcd.port49-etcd.svc:2379</code>, <code>etcd-1</code> and <code>etcd-2</code> the same way. A schema refusal names the value at fault before anything is created. To check, list the pods and ask <code>port49d</code> if it is ready:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>port-forward<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="m">9049</span>:9049<span class="w"> </span><span class="p">&amp;</span>
-curl<span class="w"> </span>-fsS<span class="w"> </span><span class="m">127</span>.0.0.1:9049/readyz
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'at or above the floor'</span>
+2. Wait a minute, and ask if it is ready:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods,services
 </code></pre></div>
-<p><strong>You should see:</strong> every pod <code>Ready</code>, <code>/readyz</code> printing <code>serving</code>, and a log line that names every etcd member and says each is at or above the floor. If you chose OIDC or directory password, the broker's log also says its issuing CA is missing. That is right until step 7.</p>
-<p>If a pod does not start, see <a href="https://blanketfish.github.io/port49/latest/fix/wont-start-helm/">Fix: port49 won't start on Helm</a>.</p>
-<details class="info">
-<summary>How we tested this</summary>
-<p>On kind, with kube-proxy in iptables mode, a device outside every node and a NodePort Service
-(<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l39">L39</a>):</p>
-<table>
-<thead>
-<tr>
-<th>Setting, and where the device dials</th>
-<th>Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Cluster</code>, a node running the pod</td>
-<td>fails: the source port49d sees is a pod-network address</td>
-</tr>
-<tr>
-<td><code>Cluster</code>, a node not running the pod</td>
-<td>fails: the source is that node's own address</td>
-</tr>
-<tr>
-<td><code>Local</code>, a node running the pod</td>
-<td>works: port49d sees the device's own address</td>
-</tr>
-<tr>
-<td><code>Local</code>, a node not running the pod</td>
-<td>times out, and port49d logs nothing</td>
-</tr>
-</tbody>
-</table>
-<p>MetalLB in BGP mode advertises the address only from nodes with a ready pod
-(<a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l85">L85</a>). The mounted key files' mode under
-<code>fsGroup</code> was measured on kind in <a href="https://blanketfish.github.io/port49/latest/reference/lab-register/#l82">L82</a>.</p>
-</details>
+<p><strong>You should see:</strong> four pods, all <code>1/1</code>, and an external address for <code>port49-port49d</code> and <code>port49-broker</code>. With OIDC or a directory
+password the broker's log says its issuing CA is missing. Step 7 makes it.
+3. Give your devices the external address of <code>port49-port49d</code>, never a node's. Give the broker's address the name that is in its
+   certificate. We haven't tested the broker's <code>LoadBalancer</code>. An ingress works only if it
+   passes TLS through.</p>
+</li>
+</ol>
+<p>If a pod doesn't start, see <a href="https://blanketfish.github.io/port49/latest/fix/wont-start-helm/">port49 won't start</a>.</p>
 <h2 id="7-make-the-issuing-ca">7. Make the issuing CA<a class="headerlink" href="#7-make-the-issuing-ca" title="Permanent link">&para;</a></h2>
-<p>The issuing CA is a certificate authority inside the broker. It signs the short-lived certificates people get when they sign
-in. Do this if you added <code>issuance: {}</code> in step 4, as OIDC and directory password need: <code>init-issuer</code> refuses a broker without it. With
-client certificates only, skip it.</p>
-<p>Every broker must hold the same CA, or it refuses to start against the store's record of it. Each broker keeps its CA on its own
-volume, so a script makes it once and copies it.</p>
+<p>Only for OIDC and a directory password, which have <code>issuance: {}</code> in step 4. The broker signs a short-lived certificate for each person who
+signs in, with a CA of its own.</p>
 <div class="admonition warning">
-<p class="admonition-title">Do not run forget-issuer</p>
-<p>It removes the store's record of the CA, and every certificate issued under the old CA stops working.
-It is for the case where every broker lost the CA and no copy exists. The command is
-<code>port49-broker forget-issuer --current sha256:&lt;fingerprint&gt;</code>, with the fingerprint a broker's start line
-prints, and a record that holds a different CA is kept. After it, run <code>init-issuer</code> on one broker and copy
-the CA to the others. Stop every broker on the store before starting one on another CA.</p>
+<p class="admonition-title">Run <code>init-issuer</code> once</p>
+<p>A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup or another broker.</p>
 </div>
 <ol>
 <li>
-<p>Run the script. <code>--from</code> names the broker whose CA is the one to keep. If no broker holds a CA, the script makes one in a
-   one-shot pod (<a href="https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>). It copies the CA to each other broker and refuses to overwrite a different one, naming both
-   sha256s. Then it restarts the brokers and prints each pod's <code>issuing as</code> log line:</p>
+<p>Run this script. It makes the CA with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a> on the
+   first broker, copies it to the other, and restarts both. It never replaces a CA:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>deploy/helm/port49/scripts/copy-issuer.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--from<span class="w"> </span><span class="m">0</span>
 </code></pre></div>
 </li>
 </ol>
-<p><strong>You should see:</strong> the <code>(sha256:...)</code> fingerprint, the same on every broker.</p>
-<p>A broker whose volume was lost gets its CA from one that has it, never from <code>init-issuer</code>:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>deploy/helm/port49/scripts/copy-issuer.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--from<span class="w"> </span><span class="m">1</span><span class="w"> </span>--to<span class="w"> </span><span class="m">0</span>
-</code></pre></div>
+<p><strong>You should see:</strong> a line <code>issuing as ... (sha256:...)</code> for each broker, with the same fingerprint.</p>
 <h2 id="8-create-the-enrollment-store">8. Create the enrollment store<a class="headerlink" href="#8-create-the-enrollment-store" title="Permanent link">&para;</a></h2>
-<p>The enrollment store holds each person's second factor (their authenticator) for directory password sign-in. Do this only for
-directory password sign-in. Skip it otherwise.</p>
+<p>Only for a directory password. It holds each person's authenticator.</p>
 <div class="admonition warning">
-<p class="admonition-title">Run this once, by hand. Never as a Helm hook or an init container.</p>
-<ol>
-<li>It refuses when a store already exists, so every run after the first would fail.</li>
-<li>A lost store would be hidden. A hook that creates the store would make an empty one, and every
-   enrolled person would lose their authenticator. Without it, the broker says <code>enrollment_store_lost</code>
-   and you restore with <code>port49 directory import</code>.</li>
-</ol>
+<p class="admonition-title">Run this once, by hand, never as a Helm hook</p>
+<p>If the store were ever lost, a hook that makes a new one would hide it, and everyone would lose their authenticator.</p>
 </div>
 <ol>
-<li>Adapt the names in <code>examples/init-enrollments-job.yaml</code> to your values. The Job runs <a href="https://blanketfish.github.io/port49/latest/reference/commands/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a>.</li>
+<li>In <code>deploy/helm/port49/examples/init-enrollments-job.yaml</code>, set the image's version. Take out the <code>attestation-roots</code> and <code>directory</code> volumes and their mounts if
+   you made no such ConfigMap or Secret: with a missing one, the Job never starts.</li>
 <li>
-<p>Run it once, by hand:</p>
+<p>Run <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> in that Job:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/init-enrollments-job.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/port49-init-enrollments<span class="w"> </span>--timeout<span class="o">=</span>300s
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>job/port49-init-enrollments
 </code></pre></div>
 </li>
 </ol>
-<p><strong>You should see:</strong> the Job completes. A running broker finds the store within 30 seconds. Until then its sign-ins answer <code>enrollment_store_lost</code>.</p>
+<p><strong>You should see:</strong> <code>created the enrollment store; password sign-in is on</code>. The broker finds the store within 30 seconds.</p>
 <h2 id="what-next">What next<a class="headerlink" href="#what-next" title="Permanent link">&para;</a></h2>
-<p>port49d and the broker run. Do these in order:</p>
-<ol>
-<li>Finish how people sign in, with the provider's or directory's side: <a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/">OIDC</a>, <a href="https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/">client certificates</a> or <a href="https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/">directory password</a>.</li>
-<li><a href="https://blanketfish.github.io/port49/latest/install/your-client/">Set up your own client</a>, and sign in once.</li>
-<li><a href="https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/">Tell port49 about your devices</a> from NetBox or Nautobot (<code>inventoryService</code>), or from a file.</li>
-<li><a href="https://blanketfish.github.io/port49/latest/install/first-policy/">Write your first policy</a>.</li>
-<li><a href="https://blanketfish.github.io/port49/latest/install/device/">Set up a device</a>.</li>
-<li><a href="https://blanketfish.github.io/port49/latest/install/admin-access/">Set up admin access</a>.</li>
-<li><a href="https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/">Turn on backups and monitoring</a>.</li>
-</ol>
-<p>Optional: <a href="https://blanketfish.github.io/port49/latest/install/tls/">TACACS+ over TLS</a> (<code>tlsListener.enabled</code>), <a href="https://blanketfish.github.io/port49/latest/install/several-regions/">several regions</a>, and <a href="https://blanketfish.github.io/port49/latest/install/secret-managers/">Secrets</a> from Vault or another store. Chart settings are under
-<a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/README.md#chart-options">Chart options</a> in the chart README.</p>
+<p><strong>Next:</strong> <a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/">Choose how people sign in</a> has the provider's side of the choice you made in step 4.</p>
+<p>When you need it: <a href="https://blanketfish.github.io/port49/latest/install/second-server/">a second server</a>, <a href="https://blanketfish.github.io/port49/latest/install/tls/">TACACS+ over TLS</a>,
+<a href="https://blanketfish.github.io/port49/latest/install/several-regions/">several regions</a>, <a href="https://blanketfish.github.io/port49/latest/install/secret-managers/">secrets in a secrets manager</a>, and the
+<a href="https://blanketfish.github.io/port49/latest/reference/helm-chart/">chart's settings</a>.</p>
 
 
 
@@ -6735,7 +5677,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.indexes", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"alias": true, "default": "latest", "provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>

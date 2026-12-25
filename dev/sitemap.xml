@@ -2,578 +2,590 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://blanketfish.github.io/port49/latest/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/automate/ai-agents-setup/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/automate/ai-agents/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/ansible/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/automate/ansible-host-keys/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/client/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/automate/ansible/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/failure-matrix/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/automate/python-host-keys/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/inventory/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/automate/python/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/lab-register/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/contributing/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/operate/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/contributing/deployment-design/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/contributing/docs-style/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/policy/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/contributing/qualification/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/problems/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/contributing/releasing/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/agents/restores/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/rules/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/servers/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/set-up-port49/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/sign-in/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/stores/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/arista-eos/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xe/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xr/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/cisco-nx-os/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/juniper-junos/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/alerts/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/decision-log/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/health-checks/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/helm-chart/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/log-lines/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/metrics/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/reason-codes/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/requirements/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-broker/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-inventory/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/commands/port49/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/commands/port49d/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/config/client/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/config/inventory/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/config/policy/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/config/port49-inventory/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/agents/reference/config/port49d/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/admin-command-refused/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/fix/alerts/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/break-glass/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/devices-left-out/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/etcd/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/fix/inventory-key-new-name/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/fix/inventory-key-new-signing/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/fix/inventory-key-put-back/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/inventory-key/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/fix/log-lines/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/one-login-fails/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/fix/store-unavailable/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/sync-fails/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/tls/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/wont-start-containers/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/wont-start-helm/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/connection-limit/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/identities/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/restore/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/revocation/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/secret-files/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/stores/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/the-inventory/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/tokens-receipts-contexts/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/how-it-works/trust-domains/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/admin-access/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/backups-and-monitoring/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/install/backups/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/containers/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/first-policy/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/helm/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/memory-store/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/install/monitoring/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/install/scripts-and-services/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/second-factor-per-login/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/install/second-server/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/secret-managers/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/several-regions/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/systemd/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/tls/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/velero/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/your-client/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/arista-eos/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xe/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/cisco-ios-xr/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/cisco-nx-os/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/juniper-junos/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/device/other-platforms/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/devices/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/devices/custom-fields/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/devices/file/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/install/devices/move-from-a-file/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/devices/site-region-room/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/devices/virtual-machines/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/devices/what-is-read/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/sign-in/client-certificates/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/sign-in/directory-password/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/sign-in/directory/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/install/sign-in/groups/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/install/sign-in/oidc/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/workloads/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/workloads/kubernetes/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/install/workloads/oxidized/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/operate/check-health/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/devices/change/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/devices/changed-keys/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/devices/held-changes/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/devices/inventory-service/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/devices/move-synced-to-tls/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/devices/protect/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/devices/remove-many/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/keys/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/keys/device-key-retire/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/keys/device-key/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/keys/encryption-key-waits/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/keys/etcd-ca/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/operate/keys/etcd-certificates/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/keys/inventory-signing-key/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/operate/people/give-access/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/people/recreated-directory-entry/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/people/revoke/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/change/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/explain/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/junos-reply-size/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/key-changes/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/platform-sets-junos/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/operate/policy/examples/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/review/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/roles-and-grants/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/operate/policy/roles-scopes-grants/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/rules/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/policy/tests/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/servers/check-health/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/servers/etcd/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/servers/restore/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/operate/servers/upgrade/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/servers/upgrade/containers/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/servers/upgrade/helm/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/operate/servers/upgrade/systemd/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/alerts/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/client-commands/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/commands/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/decision-log/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/failure-matrix/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/health-checks/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/helm-chart/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/lab-register/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/reference/log-lines/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/metrics/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/reason-codes/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/requirements/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/versions/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/words-we-use/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/commands/port49/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/reference/commands/port49d/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/config/client/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/config/inventory/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/config/policy/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/config/port49-inventory/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/reference/config/port49d/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/platforms/arista-eos/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xe/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/platforms/cisco-ios-xr/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/platforms/cisco-nx-os/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/platforms/juniper-junos/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://blanketfish.github.io/port49/latest/reference/platforms/nokia-sr-linux/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/start/how-a-login-works/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/start/is-it-for-you/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/start/pilot/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/start/try-it/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/start/words-we-use/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/start/background/identities/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/use/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/start/background/revocation/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/use/connect/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/start/background/tokens-and-sessions/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/use/ai-agents/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/use/ansible/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/use/hardware-keys/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://blanketfish.github.io/port49/latest/use/install-client/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <lastmod>2026-12-25</lastmod>
     </url>
     <url>
-         <loc>https://blanketfish.github.io/port49/latest/use/login/</loc>
-         <lastmod>2026-12-24</lastmod>
+         <loc>https://blanketfish.github.io/port49/latest/use/log-in/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://blanketfish.github.io/port49/latest/use/python/</loc>
+         <lastmod>2026-12-25</lastmod>
     </url>
 </urlset>
