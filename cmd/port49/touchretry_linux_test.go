@@ -165,26 +165,30 @@ func TestAnOIDCRetryWithATooOldTokenSaysToLogInAgain(t *testing.T) {
 	}
 }
 
-// A code is sent only while the broker still takes it as the request opens (it reads its clock then, not when
-// the body arrives after the touch): the rule leaves a margin, and no more (review finding 5).
+// A code is sent only while the broker will surely still take it as the request opens (it reads its clock then,
+// not when the body arrives after the touch). A code counts from when it appeared on the screen, not from Enter:
+// read in the last second of its step and entered up to 8 s later, it is taken for at least 22 s after Enter, and
+// the rule asks for a new one after 20 s (re-review: the first number, 27 s, was too tight).
 func TestACodeIsOnlySentWhileTheBrokerStillTakesIt(t *testing.T) {
 	secret := []byte("12345678901234567890")
-	// The worst moment to type a code: the last second of its step.
-	typed := time.Unix(1_700_000_010-1_700_000_010%30+29, 0)
-	code, err := totp.Code(secret, typed)
+	read := time.Unix(1_700_000_010-1_700_000_010%30+29, 0) // the last second of its step: the worst moment to read
+	code, err := totp.Code(secret, read)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for age := time.Duration(0); age <= 45*time.Second; age += time.Second {
-		if !codeStillTaken(typed, typed.Add(age)) {
-			continue
-		}
-		if _, err := totp.Check(secret, code, typed.Add(age), 0); err != nil {
-			t.Fatalf("a code sent as the request opened at %v was refused: %v", age, err)
+	for typing := time.Duration(0); typing <= 8*time.Second; typing += time.Second {
+		enter := read.Add(typing)
+		for age := time.Duration(0); age <= 45*time.Second; age += time.Second {
+			if !codeStillTaken(enter, enter.Add(age)) {
+				continue
+			}
+			if _, err := totp.Check(secret, code, enter.Add(age), 0); err != nil {
+				t.Fatalf("a code entered %v after it was read and sent %v after Enter was refused: %v", typing, age, err)
+			}
 		}
 	}
-	if !codeStillTaken(typed, typed.Add(27*time.Second)) || codeStillTaken(typed, typed.Add(28*time.Second)) {
-		t.Error("the limit is not 27 s: the 30 s the broker takes, less a 3 s margin, and no touch")
+	if !codeStillTaken(read, read.Add(20*time.Second)) || codeStillTaken(read, read.Add(21*time.Second)) {
+		t.Error("the limit is not 20 s from Enter")
 	}
 }
 
@@ -302,4 +306,41 @@ func TestTheFreshCodeAskedForARetryIsTheOneSent(t *testing.T) {
 			t.Fatalf("code %d: %v (%q)", code, err, stderr)
 		}
 	})
+}
+
+// With no touch asked for and the login key on a token, the PIN is still typed between the code and the request:
+// a slow one gets a fresh code, not a counted attempt (re-review finding 5).
+func TestASlowPINWithoutATouchAsksAFreshCode(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	w.session.SetState(hwkey.Locked)
+	var clock atomic.Int64
+	retryWorld(t, w, true, &clock)
+	d := newDirectoryLabPIV(t, w.piv) // the broker asks for no touch
+	d.enrolled(t)
+	savedPIN := readPIN
+	t.Cleanup(func() { readPIN = savedPIN })
+	readPIN = func(string) ([]byte, error) {
+		clock.Add(int64(65 * time.Second))
+		d.step(65 * time.Second)
+		return []byte("123456"), nil
+	}
+	asked := 0
+	var so lockedBuffer
+	typed := d.nextCode(t, labSecret)
+	driveLogin(t, labDirName, so.String, func(p, _ string) string {
+		if p == passwordPrompt {
+			return labDirPassword
+		}
+		if asked++; asked > 1 {
+			return codeAt(t, labSecret, d.now())
+		}
+		return typed
+	})
+	sf := realFlags(t, d.url, d.dir, w)
+	sf.issuedKeyStore = storePKCS
+	sf.directory, sf.signInName = true, labDirName
+	code, err, _, _ := issueAt(t, sf, &so)
+	if code != 0 || asked != 2 {
+		t.Fatalf("code %d: %v; codes asked %d (the second is the fresh one)", code, err, asked)
+	}
 }

@@ -112,6 +112,11 @@ type signInAttempt struct {
 }
 
 // newSignInAttempt is a sign-in's state; a confirm's records are enroll's.
+//
+// The attempt's clock is read here, when the request's headers arrive, before the body (which carries the code,
+// and for a touched request comes only after the touch). The client relies on this: cmd/port49's codeStillTaken
+// counts only the time before the request opens, never the touch. TestTheBrokerTakesACodeThatWas19SecondsOld...
+// (cmd/port49/codeage_linux_test.go) fails if a handler reads the clock after readSignInBody.
 func (b *Broker) newSignInAttempt(w http.ResponseWriter, r *http.Request, event string) *signInAttempt {
 	return &signInAttempt{b: b, w: w, now: b.Now(), src: sourcePrefix(r.RemoteAddr), event: event}
 }
@@ -606,7 +611,7 @@ func (b *Broker) signIn(w http.ResponseWriter, r *http.Request) {
 			"(broker.identity has no directory_password verifier)")
 		return
 	}
-	s := b.newSignInAttempt(w, r, decision.EventIssue)
+	s := b.newSignInAttempt(w, r, decision.EventIssue) // the code is judged at this clock, before the body: the client relies on it
 	if b.enrollmentLost() != "" {
 		s.storeLost("")
 		return
@@ -818,7 +823,7 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 			"(broker.identity has no directory_password verifier)")
 		return
 	}
-	s := b.newSignInAttempt(w, r, decision.EventEnroll)
+	s := b.newSignInAttempt(w, r, decision.EventEnroll) // as signIn: the clock is read before the body
 	if b.enrollmentLost() != "" {
 		s.storeLost("")
 		return

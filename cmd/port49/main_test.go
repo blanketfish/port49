@@ -348,6 +348,17 @@ func TestMain(m *testing.M) {
 	if sock, ok := askpassCall(os.Args[1:]); ok {
 		os.Exit(askpassMain(sock, os.Args[1:], os.Stdout, os.Stderr))
 	}
+	// A silent agent for the logout tests: its command line is `<binary> agent`, as an agent's is, and it holds
+	// its socket and never answers.
+	if sock := os.Getenv("PORT49_HELPER_SILENT_SOCK"); sock != "" && len(os.Args) > 1 && os.Args[1] == "agent" {
+		ln, err := net.Listen("unix", sock)
+		if err != nil {
+			os.Exit(1)
+		}
+		defer ln.Close()
+		time.Sleep(time.Minute)
+		os.Exit(0)
+	}
 	if os.Getenv(runCLIEnv) == "1" {
 		os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 	}

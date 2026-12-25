@@ -159,9 +159,10 @@ func TestTheRetryWindowIsCheckedAfterEnter(t *testing.T) {
 	readLine = func(string, io.Writer) (string, error) { hours.Add(1); return "", nil }
 	calls := 0
 	var stderr bytes.Buffer
-	_, err := withTouchRetries(&stderr, func() error { return nil }, func() (int, error) { calls++; return 0, missed() })
-	if calls != 1 || err == nil || !strings.Contains(stderr.String(), "run `port49 login` again") {
-		t.Fatalf("%d touches, err %v, said %q; the second came an hour after the first", calls, err, stderr.String())
+	readied := false
+	_, err := withTouchRetries(&stderr, func() error { readied = true; return nil }, func() (int, error) { calls++; return 0, missed() })
+	if calls != 1 || readied || err == nil || !strings.Contains(stderr.String(), "run `port49 login` again") {
+		t.Fatalf("%d touches, a fresh code asked: %v, err %v, said %q; the second came an hour after the first", calls, readied, err, stderr.String())
 	}
 }
 
@@ -187,5 +188,46 @@ func TestThePromptEndsWhenTheWindowCloses(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the prompt is still open long after the window closed")
+	}
+}
+
+// The window covers the fresh-code prompt too, and is checked again after it (re-review finding 4).
+func TestTheWindowIsCheckedAfterTheFreshCode(t *testing.T) {
+	retryRig(t, true)
+	saved := touchNow
+	t.Cleanup(func() { touchNow = saved })
+	start := time.Now()
+	var hours atomic.Int64
+	touchNow = func() time.Time { return start.Add(time.Duration(hours.Load()) * time.Hour) }
+	calls := 0
+	var stderr bytes.Buffer
+	_, err := withTouchRetries(&stderr, func() error { hours.Add(1); return nil },
+		func() (int, error) { calls++; return 0, missed() })
+	if calls != 1 || err == nil || !strings.Contains(stderr.String(), "run `port49 login` again") {
+		t.Fatalf("%d touches, err %v, said %q; the second came an hour after the first", calls, err, stderr.String())
+	}
+}
+
+// A fresh-code prompt left open ends itself when the window closes.
+func TestTheFreshCodePromptEndsWhenTheWindowCloses(t *testing.T) {
+	retryRig(t, true)
+	savedWindow := touchRetryWindow
+	touchRetryWindow = 300 * time.Millisecond
+	t.Cleanup(func() { touchRetryWindow = savedWindow })
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	done := make(chan error, 1)
+	go func() {
+		var stderr bytes.Buffer
+		_, err := withTouchRetries(&stderr, func() error { <-release; return nil }, func() (int, error) { return 0, missed() })
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("no error")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the fresh-code prompt is still open long after the window closed")
 	}
 }

@@ -18,7 +18,7 @@ func TestLogoutEndsTheSessionTheAgentHolds(t *testing.T) {
 	var log logBuffer
 	r.a.log = &log
 	c := socketFor(t, r.a)
-	if err := c.Logout(context.Background()); err != nil {
+	if _, err := c.Logout(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -34,7 +34,7 @@ func TestLogoutEndsTheSessionTheAgentHolds(t *testing.T) {
 		t.Fatalf("a mint after logout: %v", err)
 	}
 	// A second logout, the session being over already, is no error.
-	if err := c.Logout(context.Background()); err != nil {
+	if _, err := c.Logout(context.Background()); err != nil {
 		t.Fatalf("a second logout: %v", err)
 	}
 }

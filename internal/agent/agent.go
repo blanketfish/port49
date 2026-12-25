@@ -2056,6 +2056,13 @@ type Status struct {
 	SessionKeyStore string `json:"session_key_store,omitempty"`
 }
 
+// LogoutInfo is what POST /logout answers: the broker the agent was signed in to and the reference of its
+// session key (never a PIN), so `port49 logout` knows which certificate port49 issued it.
+type LogoutInfo struct {
+	Broker string `json:"broker"`
+	KeyRef string `json:"key_ref,omitempty"`
+}
+
 // TokenKey is a key on a PKCS#11 token: the module it was opened through and
 // the token's serial name the token (pkcs11.Signer's methods).
 type TokenKey interface {
@@ -2191,7 +2198,9 @@ func (a *Agent) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
 		// The answer goes first: the process exits on Done, and its socket server
 		// lets this answer finish (shutdownSocket).
-		writeJSON(w, http.StatusOK, struct{}{})
+		// It names the broker and the key it held, from what it already knows, never by asking the key: a key
+		// held for a touch in another window must not make this answer wait, or look silent.
+		writeJSON(w, http.StatusOK, LogoutInfo{Broker: a.broker, KeyRef: a.keyRef})
 		a.SignOut()
 	})
 	mux.HandleFunc("POST /admin", a.adminHandler)

@@ -525,8 +525,10 @@ func (c *Client) Unlock(ctx context.Context, pin []byte) error {
 // agent answers first and exits after, so a call that finds the socket gone
 // has reached no agent (ErrNoAgent). A running agent that predates the route
 // is ErrAgentTooOld.
-func (c *Client) Logout(ctx context.Context) error {
-	return c.roundTrip(ctx, http.MethodPost, "/logout", nil, &struct{}{})
+func (c *Client) Logout(ctx context.Context) (LogoutInfo, error) {
+	var info LogoutInfo
+	err := c.roundTrip(ctx, http.MethodPost, "/logout", nil, &info)
+	return info, err
 }
 
 // Status asks the agent whose session it holds.

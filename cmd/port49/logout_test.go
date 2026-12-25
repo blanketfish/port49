@@ -33,6 +33,17 @@ func leavingAgent(t *testing.T, broker string) (sock string, signedOut *atomic.I
 // leavingAgentKey is leavingAgent whose session key is keyRef.
 func leavingAgentKey(t *testing.T, broker, keyRef string) (sock string, signedOut *atomic.Int32) {
 	t.Helper()
+	return leavingAgentSlowStatus(t, broker, 0, keyRef)
+}
+
+// leavingAgentSlowStatus is an agent whose /status waits for statusTakes, as it does while its key is held for a
+// touch; its /logout answers at once, with the broker and the key it holds.
+func leavingAgentSlowStatus(t *testing.T, broker string, statusTakes time.Duration, keyRef ...string) (sock string, signedOut *atomic.Int32) {
+	t.Helper()
+	ref := ""
+	if len(keyRef) > 0 {
+		ref = keyRef[0]
+	}
 	d, err := os.MkdirTemp("", "p49c")
 	if err != nil {
 		t.Fatal(err)
@@ -49,10 +60,11 @@ func leavingAgentKey(t *testing.T, broker, keyRef string) (sock string, signedOu
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
 		case "GET /status":
-			_ = json.NewEncoder(w).Encode(agent.Status{Broker: broker, KeyRef: keyRef})
+			time.Sleep(statusTakes)
+			_ = json.NewEncoder(w).Encode(agent.Status{Broker: broker, KeyRef: ref})
 		case "POST /logout":
 			signedOut.Add(1)
-			_, _ = w.Write([]byte("{}"))
+			_ = json.NewEncoder(w).Encode(agent.LogoutInfo{Broker: broker, KeyRef: ref})
 			go func() { time.Sleep(150 * time.Millisecond); _ = srv.Close(); _ = os.Remove(sock) }()
 		default:
 			w.WriteHeader(http.StatusNotFound)

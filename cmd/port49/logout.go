@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"syscall"
 	"time"
 
 	"github.com/blanketfish/port49/internal/agent"
@@ -37,10 +36,11 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 	ctx, c := context.Background(), agent.NewClient(agent.SocketPath())
 
 	// The agent first: whatever is wrong with the config file, a person who asks to sign out is signed out.
-	// "Nobody was signed in" is said only when nothing listens at the socket.
-	var brokers []string
-	var keyRefs []string
-	stopped := false
+	// "Nobody was signed in" is said only when nothing listens at the socket. The agent answers /logout from
+	// what it already knows (never by asking its key, which may be held for a touch in another window), and
+	// says its broker and its key, so the certificate to delete is the one it used.
+	var brokers, keyRefs []string
+	stopped, brokerUnknown := false, false
 	listening, pid, err := c.Presence()
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 logout:", unprefixed(err))
@@ -50,31 +50,33 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 		pid = 0 // never this process, whatever listens in it (a test's agent)
 	}
 	if listening {
-		sctx, cancel := context.WithTimeout(ctx, agentAnswerWait)
-		st, err := c.Status(sctx)
+		lctx, cancel := context.WithTimeout(ctx, agentAnswerWait)
+		info, err := c.Logout(lctx)
 		cancel()
-		if err == nil {
-			brokers = append(brokers, st.Broker)
-			if st.KeyRef != "" {
-				keyRefs = append(keyRefs, st.KeyRef)
-			}
-			lctx, cancel := context.WithTimeout(ctx, agentAnswerWait)
-			err = c.Logout(lctx)
-			cancel()
-			if errors.Is(err, agent.ErrAgentTooOld) {
-				fmt.Fprintln(stderr, "port49 logout: the running agent is older than this port49 and cannot be told to stop; "+
-					"end it with `kill "+pidWords(pid)+"`, then run `port49 logout` again")
-				return 1
-			}
-		}
-		if err != nil {
-			// It took the connection and did not answer: stopped, or stuck. Not "no agent".
+		switch {
+		case errors.Is(err, agent.ErrAgentTooOld):
+			fmt.Fprintln(stderr, "port49 logout: the running agent is older than this port49 and cannot be told to stop; "+
+				"end it with `kill "+pidWords(pid)+"`, then run `port49 logout` again")
+			return 1
+		case err != nil:
+			// It took the connection and did not answer: stopped, or stuck. Not "no agent", and its broker is not known.
 			if !endSilentAgent(c, pid, stderr) {
 				return 1
 			}
-		} else if !agentGone(c, pid) {
-			fmt.Fprintln(stderr, "port49 logout: the agent was told to stop and is still running; run `port49 logout` again")
-			return 1
+			brokerUnknown = true
+		default:
+			if info.Broker != "" {
+				brokers = append(brokers, info.Broker)
+			} else {
+				brokerUnknown = true // an agent that answered no broker
+			}
+			if info.KeyRef != "" {
+				keyRefs = append(keyRefs, info.KeyRef)
+			}
+			if !agentGone(c, pid) {
+				fmt.Fprintln(stderr, "port49 logout: the agent was told to stop and is still running; run `port49 logout` again")
+				return 1
+			}
 		}
 		stopped = true
 	}
@@ -118,6 +120,12 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 			removed = removed || did
 		}
 	}
+	if brokerUnknown && *broker == "" {
+		fmt.Fprintln(stderr, "port49 logout: your agent is stopped, but it never said which broker you were signed in to, so a "+
+			"certificate port49 issued you may be left, and your next `port49 login` may need no password. Run "+
+			"`port49 logout --broker URL` with the broker you logged in to")
+		return 1
+	}
 	if stopped || removed {
 		fmt.Fprintln(stdout, "port49: signed out")
 	} else {
@@ -126,8 +134,9 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// agentAnswerWait is how long logout waits for an agent that holds the socket to answer.
-var agentAnswerWait = 5 * time.Second
+// agentAnswerWait is how long logout waits for an agent that holds the socket to answer: longer than a touch
+// (15 s), for an agent that was started before /logout answered without waiting for its key.
+var agentAnswerWait = 20 * time.Second
 
 func pidWords(pid int) string {
 	if pid > 0 {
@@ -136,17 +145,23 @@ func pidWords(pid int) string {
 	return "<the agent's process id>"
 }
 
-// endSilentAgent handles an agent that holds its socket and does not answer. It ends it only when the socket's
-// peer credentials prove it is this user's process (never this process itself), and says so when it cannot. True
-// is an agent that is gone.
+// endSilentAgent handles an agent that holds its socket and does not answer. It ends it only when it can prove the
+// process at the socket is this user's port49 agent (endProcessAt), and says what is known and how to end it when it
+// cannot. True is an agent that is gone.
 func endSilentAgent(c *agent.Client, pid int, stderr io.Writer) bool {
 	if pid <= 0 {
-		fmt.Fprintln(stderr, "port49 logout: your agent holds its socket and does not answer, so nobody was signed out. "+
-			"Find it with `ps -u $USER` (its command is `port49 agent`), end it with `kill`, then run `port49 logout` again")
+		fmt.Fprintln(stderr, "port49 logout: your agent holds its socket and does not answer, so nobody was signed out, and "+
+			"this system cannot say which process it is. Find it with `ps -u $USER` (its command is `port49 agent`), end it with "+
+			"`kill`, then run `port49 logout` again")
+		return false
+	}
+	if err := endProcessAt(c, pid); err != nil {
+		fmt.Fprintf(stderr, "port49 logout: the process at your agent's socket (process %d) does not answer, and it is not shown to be a "+
+			"port49 agent (%v), so it was left running. If it is your agent, end it with `kill %d`, then run `port49 logout` again\n",
+			pid, err, pid)
 		return false
 	}
 	fmt.Fprintf(stderr, "port49 logout: your agent (process %d) does not answer; ending it\n", pid)
-	_ = syscall.Kill(pid, syscall.SIGTERM)
 	if agentGone(c, pid) {
 		return true
 	}
@@ -176,12 +191,11 @@ func removeIssuedFiles(sf *sessionFlags) (bool, error) {
 	if _, _, err := userconfig.IssuedPaths(sf.broker); err != nil {
 		return false, nil
 	}
-	stores := []string{sf.issuedKeyStore}
-	if sf.issuedKeyStore == "" || sf.issuedKeyStore == storeAuto {
-		stores = []string{storeFile, storeTPM}
-		if sf.issuedKey != "" {
-			stores = append(stores, storePKCS)
-		}
+	// Every store, whatever the config names: the login that left the certificate may have used another config
+	// or flags, and the names are port49's own, so there is nothing to lose by looking.
+	stores := []string{storeFile, storeTPM, storeEncl}
+	if sf.issuedKey != "" {
+		stores = append(stores, storePKCS)
 	}
 	removed := false
 	for _, store := range stores {

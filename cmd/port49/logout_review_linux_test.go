@@ -13,6 +13,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/blanketfish/port49/internal/agent"
+	"github.com/blanketfish/port49/internal/userconfig"
 )
 
 // Review findings 1 to 3 of c4c5cde4f: logout says "signed out" or "nobody was signed in" only
@@ -58,37 +61,135 @@ func TestHelperSilentAgent(t *testing.T) {
 	time.Sleep(time.Minute)
 }
 
-// A silent agent that is provably this user's own process (the socket's peer credentials) is ended.
-func TestALogoutEndsASilentAgentItCanProveIsTheirs(t *testing.T) {
-	f := logoutHome(t, "method: directory\nissued_key_store: file\n")
-	keep(t, f.cert, f.key)
-	sock := privateSocket(t)
-	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperSilentAgent$")
+// startSilent starts a process that holds sock and never answers. As an agent its command line is
+// `<binary> agent`; otherwise it is a test helper that merely listens (a program that forwards the socket, say).
+func startSilent(t *testing.T, sock string, asAgent bool) (reaped chan struct{}, pid int) {
+	t.Helper()
+	var cmd *exec.Cmd
+	if asAgent {
+		cmd = exec.Command(os.Args[0], "agent")
+	} else {
+		cmd = exec.Command(os.Args[0], "-test.run=^TestHelperSilentAgent$")
+	}
 	cmd.Env = append(os.Environ(), "PORT49_HELPER_SILENT_SOCK="+sock)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	reaped := make(chan struct{})
+	reaped = make(chan struct{})
 	go func() { _ = cmd.Wait(); close(reaped) }()
 	t.Cleanup(func() { _ = cmd.Process.Kill() })
-	for i := 0; i < 100; i++ {
-		if _, err := os.Lstat(sock); err == nil {
-			break
-		}
+	for i := 0; i < 100 && !exists(sock); i++ {
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	return reaped, cmd.Process.Pid
+}
+
+func quickAnswerWait(t *testing.T) {
 	saved := agentAnswerWait
 	agentAnswerWait = 300 * time.Millisecond
 	t.Cleanup(func() { agentAnswerWait = saved })
+}
+
+// A silent agent that is provably this user's own port49 agent is ended.
+func TestALogoutEndsASilentAgentItCanProveIsTheirs(t *testing.T) {
+	f := logoutHome(t, "method: directory\nissued_key_store: file\n")
+	keep(t, f.cert, f.key)
+	sock := privateSocket(t)
+	reaped, _ := startSilent(t, sock, true)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	quickAnswerWait(t)
 	var out, errb bytes.Buffer
-	code := run([]string{"logout"}, &out, &errb)
+	// The agent never named its broker, so the config's is the one cleaned, and the person is told of the rest.
+	code := run([]string{"logout", "--broker", logoutBroker}, &out, &errb)
 	select {
 	case <-reaped:
 	case <-time.After(time.Second):
 		t.Fatalf("the silent agent is still running: code %d stdout %q stderr %q", code, out.String(), errb.String())
 	}
 	if code != 0 || out.String() != "port49: signed out\n" || exists(f.cert) {
+		t.Fatalf("code %d stdout %q stderr %q; certificate left: %v", code, out.String(), errb.String(), exists(f.cert))
+	}
+}
+
+// A process at the socket that is not a port49 agent (an ssh -L or a socat that forwards it) gets no signal.
+func TestALogoutSignalsNothingThatIsNotAnAgent(t *testing.T) {
+	logoutHome(t, "method: directory\nissued_key_store: file\n")
+	sock := privateSocket(t)
+	reaped, _ := startSilent(t, sock, false)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	quickAnswerWait(t)
+	var out, errb bytes.Buffer
+	code := run([]string{"logout"}, &out, &errb)
+	select {
+	case <-reaped:
+		t.Fatal("a process that is not an agent was signalled")
+	case <-time.After(500 * time.Millisecond):
+	}
+	if code != 1 || strings.Contains(out.String(), "signed out") || !strings.Contains(errb.String(), "not shown to be a port49 agent") {
+		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+}
+
+// If the socket no longer names the same process just before the signal, nothing is signalled (pid reuse).
+func TestALogoutSignalsNothingWhenTheSocketNamesAnotherProcessNow(t *testing.T) {
+	logoutHome(t, "method: directory\nissued_key_store: file\n")
+	sock := privateSocket(t)
+	reaped, pid := startSilent(t, sock, true)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	quickAnswerWait(t)
+	saved := presenceAgain
+	presenceAgain = func(c *agent.Client) (bool, int, error) { return true, pid + 1, nil }
+	t.Cleanup(func() { presenceAgain = saved })
+	var out, errb bytes.Buffer
+	code := run([]string{"logout"}, &out, &errb)
+	select {
+	case <-reaped:
+		t.Fatal("the process was signalled although the socket named another one")
+	case <-time.After(500 * time.Millisecond):
+	}
+	if code != 1 || strings.Contains(out.String(), "signed out") {
+		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+}
+
+// An agent that ended with its broker unknown (a login by flags, no config file) may leave its certificate: said, and
+// exit 1, with the way to delete it.
+func TestAnEndedSilentAgentWithNoKnownBrokerSaysACertificateMayBeLeft(t *testing.T) {
+	home := privateDir(t)
+	t.Setenv("HOME", home)
+	t.Setenv(userconfig.EnvConfig, "")
+	cert, key, err := userconfig.IssuedPaths(logoutBroker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep(t, cert, key)
+	sock := privateSocket(t)
+	reaped, _ := startSilent(t, sock, true)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	quickAnswerWait(t)
+	var out, errb bytes.Buffer
+	code := run([]string{"logout"}, &out, &errb)
+	<-reaped
+	if code != 1 || strings.Contains(out.String(), "signed out") || !strings.Contains(errb.String(), "port49 logout --broker URL") {
+		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+	// The way it names works.
+	out.Reset()
+	if code := run([]string{"logout", "--broker", logoutBroker}, &out, &errb); code != 0 || exists(cert) {
+		t.Fatalf("with --broker: code %d %q; certificate left: %v", code, out.String(), exists(cert))
+	}
+}
+
+// An agent whose key is held for a touch in another window answers /logout at once, with its broker: it never
+// looks silent, and its certificate is found (review finding 16).
+func TestAnAgentHoldingItsKeyForATouchStillAnswersLogout(t *testing.T) {
+	f := logoutHome(t, "method: oidc\nissued_key_store: file\n")
+	keep(t, f.cert, f.key)
+	sock, _ := leavingAgentSlowStatus(t, logoutBroker, 3*time.Second)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	quickAnswerWait(t)
+	var out, errb bytes.Buffer
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: signed out\n" || exists(f.cert) {
 		t.Fatalf("code %d stdout %q stderr %q; certificate left: %v", code, out.String(), errb.String(), exists(f.cert))
 	}
 }
@@ -211,3 +312,29 @@ func TestLogoutAfterAnOIDCLoginOverAnX509ConfigDeletesTheIssuedCertificate(t *te
 }
 
 var _ = syscall.SIGTERM
+
+// The login used another config, whose store is not the one this config names (review finding 3).
+func TestANamedStoreDoesNotHideTheOtherLoginsCertificate(t *testing.T) {
+	for name, c := range map[string]struct {
+		config, ref string
+		kept        func(f logoutFiles) string
+	}{
+		"config says file, the agent holds a token key": {"issued_key_store: file\n", "pkcs11:token=YubiKey;id=%01",
+			func(f logoutFiles) string { return f.tokenCert }},
+		"config says pkcs11, the agent holds a file key": {"issued_key_store: pkcs11\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n", "",
+			func(f logoutFiles) string { return f.cert }},
+		"config says tpm, the agent holds a file key": {"issued_key_store: tpm\n", "", func(f logoutFiles) string { return f.cert }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := logoutHome(t, "method: oidc\n"+c.config)
+			keep(t, c.kept(f))
+			sock, _ := leavingAgentKey(t, logoutBroker, c.ref)
+			t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+			var out, errb bytes.Buffer
+			code := run([]string{"logout"}, &out, &errb)
+			if code != 0 || exists(c.kept(f)) {
+				t.Errorf("code %d %q: the certificate that login kept is %v", code, out.String(), exists(c.kept(f)))
+			}
+		})
+	}
+}

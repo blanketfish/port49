@@ -355,11 +355,13 @@ var touchRetryWindow = 2 * time.Minute
 // at least one 30 s step after it was typed, whatever second of its step that was. The broker reads its clock
 // when a request's HEADERS arrive (newSignInAttempt, before readSignInBody), and the body that carries the
 // code follows after the touch, so the touch does not age the code: only what passes before the request
-// opens does. codeMargin is left for the connection and a clock that is a little off. The tests that run the
+// opens does. A code counts from when it appeared on the authenticator's screen, not from Enter: read in the last
+// second of its step and entered up to 8 s later, it is taken until 22 s after Enter. codeMargin (10 s) covers that,
+// the connection and a clock that is a little off. The tests that run the
 // real broker handler (codeage_linux_test.go) fail if the broker ever reads its clock after the body.
 const (
 	codeTakenFor = 30 * time.Second
-	codeMargin   = 3 * time.Second
+	codeMargin   = 10 * time.Second
 )
 
 // codeStillTaken is whether a code typed at typed is surely still taken by the broker when a request that
@@ -419,9 +421,22 @@ func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func(
 			fmt.Fprintln(stderr, "port49: it has been too long since you signed in to try the touch again: run `port49 login` again")
 			return v, err
 		}
-		if rerr := ready(); rerr != nil {
-			var zero T
-			return zero, rerr
+		// ready may ask for a fresh code: that prompt is inside the window too, and the window is checked after it.
+		readied := make(chan error, 1)
+		go func() { readied <- ready() }()
+		select {
+		case rerr := <-readied:
+			if rerr != nil {
+				var zero T
+				return zero, rerr
+			}
+		case <-time.After(max(touchRetryWindow-touchNow().Sub(start), 0)):
+			fmt.Fprintln(stderr, "\nport49: it has been too long since you signed in to try the touch again: run `port49 login` again")
+			return v, err
+		}
+		if touchNow().Sub(start) > touchRetryWindow {
+			fmt.Fprintln(stderr, "port49: it has been too long since you signed in to try the touch again: run `port49 login` again")
+			return v, err
 		}
 	}
 }

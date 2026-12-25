@@ -154,7 +154,7 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 	// asks a fresh one and nothing else.
 	// A code typed before a slow PIN or a long wait is replaced before the touch: asked here, never after.
 	fresh := func() error {
-		if sf.touch == nil || stripSpace(code) == "" || codeStillTaken(codeAt, touchNow()) {
+		if stripSpace(code) == "" || codeStillTaken(codeAt, touchNow()) {
 			return nil
 		}
 		next, err := readSecret(codeTooOld("code from your authenticator"), stderr)
@@ -429,7 +429,7 @@ func confirmEnrollment(ctx context.Context, sf *sessionFlags, pool *x509.CertPoo
 		typedAt := touchNow()
 		req := api.ConfirmRequest{Handle: enroll.Handle, Code: code, CSR: base64.RawURLEncoding.EncodeToString(csr)}
 		fresh := func() error {
-			if sf.touch == nil || codeStillTaken(typedAt, touchNow()) {
+			if codeStillTaken(typedAt, touchNow()) {
 				return nil
 			}
 			next, err := readSecret(codeTooOld("first code from your authenticator"), stderr)
@@ -442,9 +442,7 @@ func confirmEnrollment(ctx context.Context, sf *sessionFlags, pool *x509.CertPoo
 			req.Code, typedAt = stripSpace(next), touchNow()
 			return nil
 		}
-		if err := fresh(); err != nil {
-			return api.IssueResponse{}, err
-		}
+		// No PIN or other wait comes between typing this code and the request, so the first try needs no check.
 		resp, err := withTouchRetries(stderr, fresh, func() (api.IssueResponse, error) {
 			return postConfirm(ctx, sf.broker, pool, verify, req, name, sf.touch)
 		})

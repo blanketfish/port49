@@ -32,7 +32,7 @@ func touchTakes12s(d *dirLab) {
 	d.step(12 * time.Second)
 }
 
-func TestTheBrokerTakesACodeThatWas25SecondsOldWhenTheRequestOpenedAndTheTouchTook12(t *testing.T) {
+func TestTheBrokerTakesACodeThatWas19SecondsOldWhenTheRequestOpenedAndTheTouchTook12(t *testing.T) {
 	t.Run("sign-in", func(t *testing.T) {
 		w := newTouchWorld(t, pivattest.TouchAlways)
 		w.session.SetState(hwkey.Locked)
@@ -43,14 +43,14 @@ func TestTheBrokerTakesACodeThatWas25SecondsOldWhenTheRequestOpenedAndTheTouchTo
 		d.b.RequireHardwareKeyTouch = true
 		atTheLastSecondOfAStep(d)
 		var so lockedBuffer
-		// The code is typed now. The PIN then takes 25 s, so the request opens with a code 25 s old; the touch
-		// takes 12 s more, so the body, and the code in it, arrives 37 s after it was typed.
+		// The code is typed now. The PIN then takes 19 s, so the request opens with a code 19 s old; the touch
+		// takes 12 s more, so the body, and the code in it, arrives 31 s after it was typed.
 		driveLogin(t, labDirName, so.String, signingIn(t, labDirPassword, d.nextCode(t, labSecret)))
 		savedPIN := readPIN
 		t.Cleanup(func() { readPIN = savedPIN })
 		readPIN = func(string) ([]byte, error) {
-			clock.Add(int64(25 * time.Second))
-			d.step(25 * time.Second)
+			clock.Add(int64(19 * time.Second))
+			d.step(19 * time.Second)
 			return []byte("123456"), nil
 		}
 		w.touch.OnSign(func() error { touchTakes12s(d); w.note("touch"); return nil })
@@ -73,12 +73,12 @@ func TestTheBrokerTakesACodeThatWas25SecondsOldWhenTheRequestOpenedAndTheTouchTo
 		var so lockedBuffer
 		driveLogin(t, labDirName, so.String, enrollingBy(t, labDirPassword, func(secret []byte, try int) string {
 			if try > 1 {
-				t.Errorf("the first code was refused and asked again: the broker did not take a code 25 s old at the request's opening")
+				t.Errorf("the first code was refused and asked again: the broker did not take a code 19 s old at the request's opening")
 			}
 			code := codeAt(t, secret, d.now())
-			// The person types it slowly: 25 s pass before the request opens (the client's own clock moves too).
-			clock.Add(int64(25 * time.Second))
-			d.step(25 * time.Second)
+			// The person types it slowly: 19 s pass before the request opens (the client's own clock moves too).
+			clock.Add(int64(19 * time.Second))
+			d.step(19 * time.Second)
 			return code
 		}))
 		var touches atomic.Int32

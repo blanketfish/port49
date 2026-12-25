@@ -185,9 +185,9 @@ Stops your agent, so your session ends, and deletes the certificate port49 issue
 
 It does not end device sessions that are open: a device keeps the session it has until its own timeout; to end them too, run `port49 revoke --mine` before you sign out. It is not `port49 revoke`, which ends someone's access at the broker: a certificate copied before you signed out still works until it expires or is revoked.
 
-If nobody is signed in, it says so and exits 0. If your agent holds its socket and does not answer, it ends it when it can prove the process is yours, and otherwise says how; it exits 1 when it could not sign you out.
+If nobody is signed in, it says so and exits 0. If your agent holds its socket and does not answer for 20 seconds, it ends it only when it can prove the process is your port49 agent, and otherwise says how; it exits 1 when it could not sign you out.
 
-A `port49 login` still waiting in another terminal is not seen: when it finishes it signs you in again, so run `port49 logout` once it has.
+If the agent's broker is not known, it says a certificate may be left: run it again with `--broker URL`. A `port49 login` still waiting in another terminal is not seen: when it finishes it signs you in again, so run `port49 logout` once it has.
 
 | Flag | Takes | Meaning |
 |---|---|---|
