@@ -51,7 +51,7 @@ What you see depends on how your company set it up:
 
 With a hardware key for your sign-in key, the PIN comes last: after your password and code, right before the touch ([Hardware keys](hardware-keys.md#log-in)).
 
-**You should see:** `port49: logged in to <broker>; the session ends at <time>`. Until then you don't sign in again, in any terminal.
+**You should see:** `Signed in as <you> until 08:49 tomorrow (12h)`, in your local time. (Piped or in a script, it prints `port49: logged in to <broker>; the session ends at <time>` instead.) Until then you don't sign in again, in any terminal.
 
 ## 4. Connect {#connect-to-a-device}
 

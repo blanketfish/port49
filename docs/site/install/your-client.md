@@ -60,7 +60,7 @@ the [client reference](../reference/config/client.md).
 port49 login
 ```
 
-You should see `port49: logged in to <broker>; the session ends at <time>`. You don't need a policy or a device for this. If it fails,
+You should see `Signed in as <you> until <time> (<hours>)`. You don't need a policy or a device for this. If it fails,
 [Log in to a device](../use/log-in.md#sign-in) says what the message means.
 
 [`port49 login`](../reference/commands/port49.md#port49-login) leaves a small program running, the agent, which holds your session. To sign out, run [`port49 logout`](../reference/commands/port49.md#port49-logout).

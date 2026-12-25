@@ -654,13 +654,18 @@ func login(args []string, stdout, stderr io.Writer) int {
 
 // refreshRunning refreshes the session of the agent that is already logged in.
 func refreshRunning(ctx context.Context, sf *sessionFlags, st agent.Status, stdout, stderr io.Writer) int {
-	fmt.Fprintf(stdout, "port49: already logged in to %s; refreshing\n", st.Broker)
+	if !humanOut(stdout) {
+		fmt.Fprintf(stdout, "port49: already logged in to %s; refreshing\n", st.Broker)
+	}
 	out, err := agent.NewClient(sf.socket).Refresh(ctx, "")
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 login: refreshing the running agent's session:", unprefixed(err))
 		return 1
 	}
-	printRefresh(stdout, out)
+	printLoginRefresh(stdout, out)
+	if humanOut(stdout) {
+		sayLoggedIn(ctx, sf, stdout)
+	}
 	return 0
 }
 
@@ -779,8 +784,11 @@ func startAgentDown(sf *sessionFlags, issued bool, stdout, stderr io.Writer) (in
 		case <-time.After(100 * time.Millisecond):
 		}
 		if st, err := agent.NewClient(sf.socket).Status(ctx); err == nil {
-			fmt.Fprintf(stdout, "port49: logged in to %s; the session ends at %s (agent pid %d, log %s)\n",
-				st.Broker, st.SessionEndsAt, cmd.Process.Pid, logPath)
+			// A script reads the pid and the log from this line; a person at a terminal gets one closing line.
+			if !humanOut(stdout) {
+				fmt.Fprintf(stdout, "port49: logged in to %s; the session ends at %s (agent pid %d, log %s)\n",
+					st.Broker, st.SessionEndsAt, cmd.Process.Pid, logPath)
+			}
 			// The session is up whatever the refresh does: a failure is
 			// said, and the login still succeeds, unless the broker refused
 			// a certificate it issued.
@@ -795,7 +803,10 @@ func startAgentDown(sf *sessionFlags, issued bool, stdout, stderr io.Writer) (in
 				fmt.Fprintln(stderr, "port49 login: logged in, but the refresh of your live device sessions failed:",
 					unprefixed(err))
 			default:
-				printRefresh(stdout, out)
+				printLoginRefresh(stdout, out)
+			}
+			if humanOut(stdout) {
+				sayLoggedIn(ctx, sf, stdout)
 			}
 			return 0, false
 		}

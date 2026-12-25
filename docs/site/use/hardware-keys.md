@@ -6,7 +6,7 @@ description: Keep your port49 sign-in key on a YubiKey, check it with port49 hwk
 # Hardware keys
 
 This page puts your port49 key on a YubiKey, so a stolen laptop isn't enough to log in as you. It also lets you log in to devices whose
-policy asks for a touch. At the end [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) prints `ready`.
+policy asks for a touch. At the end [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) prints `Ready.`
 
 We've tested one model, a YubiKey 5C Nano FIPS, on Linux. We haven't run `port49 hwkey` itself on a real key, and we haven't tested a
 YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
@@ -69,7 +69,7 @@ port49 hwkey setup
 port49 hwkey status
 ```
 
-**You should see** one line for each check, `ok` or `FAIL` with the reason, and `ready` at the end.
+**You should see** a short head (which key, where the roots came from), one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end. Piped, or with `--json`, it prints the check ids as before.
 
 To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers `--roots FILE`. Take that file only from whoever runs port49.

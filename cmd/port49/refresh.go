@@ -64,6 +64,11 @@ func printRefresh(w io.Writer, r api.RefreshResponse) {
 	if len(r.Sessions) == 0 {
 		fmt.Fprintln(w, "  no live device session to extend")
 	}
+	printSessions(w, r)
+}
+
+// printSessions is one line a device session the refresh looked at.
+func printSessions(w io.Writer, r api.RefreshResponse) {
 	width := 0
 	for _, s := range r.Sessions {
 		width = max(width, len(s.Device)+len(s.Username)+3)

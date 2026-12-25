@@ -157,7 +157,8 @@ func newTouchSigner(sf *sessionFlags, session hwkey.Key, conf api.Config, stderr
 		return fail("your security key shows no attestation the broker could check; %s", hwkeySetupAdvice)
 	}
 	ok = true
-	return &touchSigner{key: tk, chain: chain, say: func(s string) { fmt.Fprintln(stderr, s) }}, nil
+	st := styleOf(stderr)
+	return &touchSigner{key: tk, chain: chain, say: func(s string) { fmt.Fprintln(stderr, st.BoldYellow(s)) }}, nil
 }
 
 // unlock opens the touch key with the PIN the login asked, once every

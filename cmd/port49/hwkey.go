@@ -24,6 +24,7 @@ import (
 	"github.com/blanketfish/port49/internal/hwkey/pkcs11"
 	"github.com/blanketfish/port49/internal/hwkey/serialmask"
 	"github.com/blanketfish/port49/internal/hwkeysetup"
+	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
 
@@ -57,6 +58,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	setup := args[0] == "setup"
 	raw := stderr
+	style := styleOf(stdout) // before the mask wraps it: only the real stream is a terminal
 	stdout, stderr = maskWriter{stdout}, maskWriter{stderr}
 	fs := flag.NewFlagSet("port49 hwkey "+args[0], flag.ContinueOnError)
 	setHelp(fs, raw) // the help names no serial, and the mask would take the number in PKCS#11 for one
@@ -84,7 +86,8 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	if _, ok := hwkeysetup.SlotIDs[*sessionSlot]; !ok || *sessionSlot == "9c" {
 		return cmdhelp.Wrong(fs, "--session-slot must be 9a, or 9e if your site keeps the key you sign in with there")
 	}
-	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot}
+	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot, style: style,
+		human: style.Terminal && !*asJSON}
 
 	userPath := userconfig.Path()
 	cfg, _, err := userconfig.LoadAll(userPath, false)
@@ -131,7 +134,11 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	if h.json {
 		info = stderr
 	}
+	if h.human {
+		info = io.Discard // the head says where the roots came from, and the module is said only when it is the problem
+	}
 	h.info = info
+	h.head.Roots = roots.Source
 	fmt.Fprintf(info, "roots: %s\n", roots.Source)
 
 	path, rc := h.findModule(*module)
@@ -145,6 +152,9 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	var tok pkcs11.Token
 	switch {
+	case len(tokens) == 0 && h.human:
+		fmt.Fprintln(stdout, "No security key found: plug it in and run `port49 hwkey "+args[0]+"` again.")
+		return 1
 	case len(tokens) == 0:
 		fmt.Fprintf(stdout, "no token found in %s: insert your security key\n", path)
 		return 1
@@ -192,6 +202,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	keys.Touch, keys.TouchWhy = open("9c")
 
 	h.module, h.token = path, tok
+	h.head.Model = cmpOr(tok.Model, strings.TrimSpace(strings.SplitN(tok.MaskedLabel, "#", 2)[0]))
 	h.keys = keys
 	report := hwkeysetup.Inspect(keys, &roots.Anchors, time.Now())
 	report.Token, report.Roots = tok.MaskedLabel, roots.Source
@@ -214,6 +225,9 @@ type hwkeyRun struct {
 	module         string
 	token          pkcs11.Token
 	keys           hwkeysetup.Keys
+	style          termstyle.Style
+	human          bool // a person's words, at a terminal (not --json)
+	head           hwHead
 }
 
 // loadRoots is the roots, or the exit code that says why not.
@@ -380,6 +394,9 @@ func (h *hwkeyRun) finish(r hwkeysetup.Report) int {
 		_ = enc.Encode(r)
 		return exitOf(r)
 	}
+	if h.human {
+		return h.finishHuman(r)
+	}
 	if r.Token != "" {
 		fmt.Fprintf(h.stdout, "token: %s\n", r.Token)
 	}
@@ -411,6 +428,38 @@ func (h *hwkeyRun) finish(r hwkeysetup.Report) int {
 		return h.writeKeys()
 	}
 	fmt.Fprintln(h.stdout, "ready")
+	return 0
+}
+
+// finishHuman is finish at a terminal: the head, a line a check, and an ending that is "Ready." or what to do.
+func (h *hwkeyRun) finishHuman(r hwkeysetup.Report) int {
+	for _, l := range humanReport(h.style, r, h.slot, h.head) {
+		fmt.Fprintln(h.stdout, l)
+	}
+	if !r.Ready {
+		if words := r.ChainFailure(); words != "" {
+			fmt.Fprintln(h.stdout, words)
+			return 1
+		}
+		if !h.setup {
+			fmt.Fprintln(h.stdout, h.style.Bold("Not ready:")+" run `port49 hwkey setup`.")
+			return 1
+		}
+		advice := hwkeysetup.Advice(r, h.slot)
+		for _, l := range advice {
+			fmt.Fprintln(h.stdout, l)
+		}
+		if len(advice) == 0 {
+			fmt.Fprintln(h.stdout, h.style.Bold("Not ready:")+" fix what is marked above, then run `port49 hwkey setup` again.")
+		}
+		return 1
+	}
+	if h.setup {
+		if code := h.writeKeys(); code != 0 {
+			return code
+		}
+	}
+	fmt.Fprintln(h.stdout, h.style.Green(h.style.Bold("Ready.")))
 	return 0
 }
 

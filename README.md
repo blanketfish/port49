@@ -28,7 +28,7 @@ port49 ssh <device>                      # a shell; the token never reaches your
 port49 ssh <device> -- show version      # one command
 ```
 
-`port49 login` prints the broker it logged in to and when the session ends.
+`port49 login` prints who you are signed in as and when the session ends.
 
 ## Status
 

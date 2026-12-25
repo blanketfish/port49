@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/blanketfish/port49/internal/termstyle"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -117,8 +119,8 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 	switch {
 	case o.Paste != nil:
 		fmt.Fprintf(o.Out, "port49: waiting up to %s.\n", SignInWait)
-		fmt.Fprintln(o.Out, "If the browser ends on a page that cannot be reached, copy its address and paste it here (it is not "+
-			"shown), then press Enter:")
+		fmt.Fprintln(o.Out, termstyle.New(o.Out, os.Getenv).Dim("If the browser ends on a page that cannot be reached, copy its address and paste it here (it is not "+
+			"shown), then press Enter:"))
 		go w.readPastes(o.Paste, o.Out)
 	case !opened:
 		fmt.Fprintf(o.Out, "port49: waiting up to %s for the browser to come back to %s; from another host, forward "+

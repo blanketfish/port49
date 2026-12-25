@@ -110,18 +110,23 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 				s.Principal, rfc3339(held.Leaf.NotAfter))
 			return 1
 		}
-		fmt.Fprintf(stdout, "port49: already logged in to %s as %s; refreshing\n", st.Broker, s.Principal)
+		if !humanOut(stdout) {
+			fmt.Fprintf(stdout, "port49: already logged in to %s as %s; refreshing\n", st.Broker, s.Principal)
+		}
 		out, err := agent.NewClient(sf.socket).Refresh(ctx, "")
 		if err != nil {
 			fmt.Fprintln(stderr, "port49 login: refreshing the running agent's session:", unprefixed(err))
 			return 1
 		}
-		printRefresh(stdout, out)
+		printLoginRefresh(stdout, out)
 		if api.LateRenewal(held.Leaf, time.Now()) {
 			// The agent ends with the certificate, and --sign-in is refused
 			// while it runs: say how to renew before then.
 			fmt.Fprintf(stdout, "port49: your certificate ends at %s, and the agent with it; to renew before then, "+
 				"run `port49 logout`, then `port49 login`\n", rfc3339(held.Leaf.NotAfter))
+		}
+		if humanOut(stdout) {
+			sayLoggedIn(ctx, sf, stdout)
 		}
 		return 0
 	}
@@ -141,8 +146,10 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 	}
 	usable := heldErr == nil && now.Before(held.Leaf.NotAfter)
 	if usable && !sf.signIn && !api.LateRenewal(held.Leaf, now) {
-		fmt.Fprintf(stdout, "port49: using your certificate for %s (%s), valid until %s; "+
-			"`port49 login --sign-in` signs in again\n", s.Principal, signedInWhere(s), rfc3339(held.Leaf.NotAfter))
+		if !humanOut(stdout) {
+			fmt.Fprintf(stdout, "port49: using your certificate for %s (%s), valid until %s; "+
+				"`port49 login --sign-in` signs in again\n", s.Principal, signedInWhere(s), rfc3339(held.Leaf.NotAfter))
+		}
 		return startIssued(sf, pair, true, stdout, stderr)
 	}
 	issued, code, err := issueCertificate(ctx, sf, pool, stdout, stderr)
@@ -577,7 +584,9 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 	// The unnamed .key is never removed here, whatever the store: on a home
 	// shared with a file host it is that host's (decision 45 ruling 7), and
 	// pickHeldPair looks for this machine's own pair before it.
-	fmt.Fprint(stdout, signedInLine(si, p.Issuer, sf.broker, leaf.NotAfter))
+	if !humanOut(stdout) {
+		fmt.Fprint(stdout, signedInLine(si, p.Issuer, sf.broker, leaf.NotAfter))
+	}
 	return target, 0, nil
 }
 

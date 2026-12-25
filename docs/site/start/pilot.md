@@ -109,8 +109,8 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
       --broker-ca local/broker/broker-ca.pem
     ```
 
-    **You should see:** `port49: logged in to https://127.0.0.1:8443; the session ends at ...`. The line also
-    gives an `agent pid`: note it for the way back.
+    **You should see:** `Signed in as <you> until <time> (<hours>)`, in your local time. To end it, run
+    [`port49 logout`](../reference/commands/port49.md#port49-logout).
 
 ## 4. Set up the switch
 

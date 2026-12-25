@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -28,6 +29,7 @@ import (
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/oidc/oidctest"
 	"github.com/blanketfish/port49/internal/store"
+	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -799,5 +801,50 @@ func TestALateCertificateUnderARunningAgentSaysWhenItEnds(t *testing.T) {
 		!strings.Contains(out.String(), "port49: your certificate ends at ") ||
 		!strings.Contains(out.String(), "run `port49 logout`, then `port49 login`") {
 		t.Fatalf("second login: code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+}
+
+// At a terminal a login says one thing at its end, and not the broker's address, the certificate's end in
+// UTC, the agent's pid or its log; a pipe gets the lines scripts read.
+func TestALoginAtATerminalEndsWithOneLine(t *testing.T) {
+	o := newOIDCLab(t, true)
+	driveBrowser(t, o.iss)
+	sock := privateSocket(t)
+	t.Cleanup(func() { stopAgentAt(sock) })
+	t.Setenv(runCLIEnv, "1")
+	saved := styleOf
+	t.Cleanup(func() { styleOf = saved })
+	styleOf = func(io.Writer) termstyle.Style { return plainTerminal }
+	var out, errb bytes.Buffer
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 {
+		t.Fatalf("login: %d %q", code, errb.String())
+	}
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	last := lines[len(lines)-1]
+	if !strings.HasPrefix(last, "Signed in as user:alice@example.com until ") || !strings.HasSuffix(last, "h)") && !strings.HasSuffix(last, "m)") {
+		t.Fatalf("the last line: %q\n%s", last, out.String())
+	}
+	for _, old := range []string{"logged in to", "agent pid", "signed in at", "refreshed at", "no live device session"} {
+		if strings.Contains(out.String(), old) {
+			t.Errorf("a terminal is told %q:\n%s", old, out.String())
+		}
+	}
+	if len(lines) > 2 {
+		t.Errorf("%d lines, want the device sessions it extended and the closing line:\n%s", len(lines), out.String())
+	}
+	// A second login, to the agent already running: the same line.
+	out.Reset()
+	o.step(11 * time.Second)
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "Signed in as user:alice@example.com until ") || strings.Contains(out.String(), "already logged in") {
+		t.Fatalf("a second login: %d %q %q", code, out.String(), errb.String())
+	}
+	// Not a terminal: the lines scripts read, unchanged.
+	styleOf = func(io.Writer) termstyle.Style { return termstyle.Style{} }
+	out.Reset()
+	stopAgentAt(sock)
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "port49: logged in to "+o.url) || !strings.Contains(out.String(), "agent pid ") {
+		t.Fatalf("a pipe: %d %q %q", code, out.String(), errb.String())
 	}
 }
