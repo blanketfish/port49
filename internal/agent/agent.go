@@ -550,6 +550,16 @@ func (a *Agent) end(why error) {
 	})
 }
 
+// SignOut ends the session because the person asked (`port49 logout`), once: Done
+// closes, so the agent process exits and lets go of the key. It is not a
+// revocation and ends no device session that is open; the broker is not told.
+func (a *Agent) SignOut() {
+	a.endOnce.Do(func() {
+		fmt.Fprintln(a.log, "port49 agent: signed out (port49 logout); exiting")
+		close(a.done)
+	})
+}
+
 // Mint asks the broker for a fresh token for one device. A transport failure
 // is retried once, on a new connection, under the same Idempotency-Key, so a
 // mint whose response was lost is replayed rather than cut again (design
@@ -2177,6 +2187,12 @@ func (a *Agent) Handler() http.Handler {
 			return
 		}
 		answer(w, struct{}{}, err)
+	})
+	mux.HandleFunc("POST /logout", func(w http.ResponseWriter, r *http.Request) {
+		// The answer goes first: the process exits on Done, and its socket server
+		// lets this answer finish (shutdownSocket).
+		writeJSON(w, http.StatusOK, struct{}{})
+		a.SignOut()
 	})
 	mux.HandleFunc("POST /admin", a.adminHandler)
 	mux.HandleFunc("POST /unlock", a.unlock)
