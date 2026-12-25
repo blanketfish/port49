@@ -291,6 +291,22 @@ func (r *touchRig) denies(t *testing.T, event, reason string) int {
 	return n
 }
 
+// lastTouchWhy is certificate_touch.why on the last issue_touch_refused record of
+// event: a fixed word, never the cause the answer gives.
+func (r *touchRig) lastTouchWhy(t *testing.T, event string) string {
+	t.Helper()
+	recs := r.recs(t)
+	for i := len(recs) - 1; i >= 0; i-- {
+		rec := recs[i]
+		if rec["event"] == event && rec["reason"] == "issue_touch_refused" {
+			ct, _ := rec["certificate_touch"].(map[string]any)
+			why, _ := ct["why"].(string)
+			return why
+		}
+	}
+	return "(no record)"
+}
+
 // A good touch is issued a certificate on each route, for the CSR's key, and the
 // record says the touch was proved (ruling 4).
 func TestAGoodTouchIsIssuedACertificate(t *testing.T) {
@@ -346,42 +362,43 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 	type refused struct {
 		name string
 		p    func(t *testing.T, c *mfaConn) proof
+		why  string // the fixed word the record carries as certificate_touch.why
 	}
 	cases := []refused{
-		{"a proof for another request's CSR", func(t *testing.T, c *mfaConn) proof { return proof{over: csrFor(t, r.sess, "another")} }},
+		{"a proof for another request's CSR", func(t *testing.T, c *mfaConn) proof { return proof{over: csrFor(t, r.sess, "another")} }, "bad_signature"},
 		{"a proof made on another connection", func(t *testing.T, c *mfaConn) proof {
 			return proof{ekm: exporterUnder(t, r.dialBare(t), api.IssueExporterLabel)}
-		}},
-		{"a per-login proof's exporter value", func(t *testing.T, c *mfaConn) proof { return proof{label: api.MFAExporterLabel} }},
-		{"an admin proof's exporter value", func(t *testing.T, c *mfaConn) proof { return proof{label: api.AdminExporterLabel} }},
+		}, "bad_signature"},
+		{"a per-login proof's exporter value", func(t *testing.T, c *mfaConn) proof { return proof{label: api.MFAExporterLabel} }, "bad_signature"},
+		{"an admin proof's exporter value", func(t *testing.T, c *mfaConn) proof { return proof{label: api.AdminExporterLabel} }, "bad_signature"},
 		{"a per-login message replayed here", func(t *testing.T, c *mfaConn) proof {
 			return proof{msg: perLoginMsg, label: api.MFAExporterLabel}
-		}},
+		}, "bad_signature"},
 		{"a per-login message over this connection's issue exporter value", func(t *testing.T, c *mfaConn) proof {
 			return proof{msg: perLoginMsg}
-		}},
+		}, "bad_signature"},
 		{"an admin message replayed here", func(t *testing.T, c *mfaConn) proof {
 			return proof{msg: adminMsg, label: api.AdminExporterLabel}
-		}},
+		}, "bad_signature"},
 		{"an admin message over this connection's issue exporter value", func(t *testing.T, c *mfaConn) proof {
 			return proof{msg: adminMsg}
-		}},
-		{"the signature of a key that is not the touch key", func(t *testing.T, c *mfaConn) proof { return proof{key: other} }},
-		{"a touch policy of never", func(t *testing.T, c *mfaConn) proof { return proof{key: neverKey, atts: neverAtts} }},
-		{"a touch policy of cached", func(t *testing.T, c *mfaConn) proof { return proof{key: cachedKey, atts: cachedAtts} }},
+		}, "bad_signature"},
+		{"the signature of a key that is not the touch key", func(t *testing.T, c *mfaConn) proof { return proof{key: other} }, "bad_signature"},
+		{"a touch policy of never", func(t *testing.T, c *mfaConn) proof { return proof{key: neverKey, atts: neverAtts} }, "touch_policy"},
+		{"a touch policy of cached", func(t *testing.T, c *mfaConn) proof { return proof{key: cachedKey, atts: cachedAtts} }, "touch_policy"},
 		{"two devices", func(t *testing.T, c *mfaConn) proof {
 			return proof{key: twoTouch, atts: [][]byte{r.slotCert(t, otherDev, otherDevKey, &twoTouch.PublicKey, pivattest.TouchAlways),
 				r.device.Raw, r.atts[2]}}
-		}},
-		{"a session slot whose key is not the CSR's", func(t *testing.T, c *mfaConn) proof { return proof{key: elseKey, atts: elseAtts} }},
+		}, "touch_slot_chain"},
+		{"a session slot whose key is not the CSR's", func(t *testing.T, c *mfaConn) proof { return proof{key: elseKey, atts: elseAtts} }, "session_key"},
 		{"a device the roots do not cover", func(t *testing.T, c *mfaConn) proof {
 			return proof{key: rogueTouch, atts: [][]byte{r.slotCert(t, rogueDev, rogueDevKey, &rogueTouch.PublicKey, pivattest.TouchAlways),
 				rogueDev.Raw, r.slotCert(t, rogueDev, rogueDevKey, r.sess.Public(), pivattest.TouchNever)}}
-		}},
-		{"too few attestations", func(t *testing.T, c *mfaConn) proof { return proof{atts: r.atts[:2]} }},
+		}, "touch_slot_chain"},
+		{"too few attestations", func(t *testing.T, c *mfaConn) proof { return proof{atts: r.atts[:2]} }, "malformed_proof"},
 		{"an attestation that is not a certificate", func(t *testing.T, c *mfaConn) proof {
 			return proof{atts: [][]byte{r.atts[0], []byte("not a certificate"), r.atts[2]}}
-		}},
+		}, "malformed_proof"},
 	}
 	for _, rt := range r.routes(t) {
 		rt.begin()
@@ -398,6 +415,9 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 			}
 			if n := r.denies(t, rt.event, "issue_touch_refused"); n != before+1 {
 				t.Errorf("%s, %s: %d new deny records, want 1", rt.name, tc.name, n-before)
+			}
+			if got := r.lastTouchWhy(t, rt.event); got != tc.why {
+				t.Errorf("%s, %s: the record's certificate_touch.why is %q, want %q", rt.name, tc.name, got, tc.why)
 			}
 			rt.untouched()
 		}

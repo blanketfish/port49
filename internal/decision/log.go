@@ -67,6 +67,9 @@ type Record struct {
 	// judged under, or a proof record's method and challenge hash (spec
 	// §5.7; §13 decision 45 ruling 19).
 	PerLoginMFA *PerLoginMFA `json:"per_login_mfa,omitempty"`
+	// CertificateTouch is an issue_touch_refused record's fixed cause (spec
+	// §5.7; §13 decision 77).
+	CertificateTouch *CertificateTouch `json:"certificate_touch,omitempty"`
 	// Admin is an admin_touch record's operation, target and challenge hash
 	// (spec §5.1.6; §5.7).
 	Admin *Admin `json:"admin,omitempty"`
@@ -150,6 +153,15 @@ type Admin struct {
 	Target          string `json:"target"`
 	ChallengeSHA256 string `json:"challenge_sha256,omitempty"`
 	Why             string `json:"why,omitempty"`
+}
+
+// CertificateTouch is what an issue_touch_refused record says of the proof: one
+// fixed word of the set the admin_touch record's `why` uses (malformed_proof,
+// no_exporter, touch_slot_chain, session_slot_chain, device_mismatch,
+// touch_policy, session_key, bad_signature). Never the cause text, which can
+// quote the request, and never the signature or an attestation.
+type CertificateTouch struct {
+	Why string `json:"why"`
 }
 
 // Certificate is the certificate an issue record names: its serial, as
