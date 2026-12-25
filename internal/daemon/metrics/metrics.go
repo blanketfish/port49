@@ -395,7 +395,7 @@ type Metrics struct {
 	AdminTouch *prometheus.CounterVec
 	// port49_issue_touch_total{outcome,why}: the security key's touch a
 	// certificate request carries, when require_hardware_key_touch is on (spec
-	// §13 decision 77). outcome is proved, required, refused, unavailable or abandoned (the body never arrived: a missed touch, a cancelled login or a dropped connection; nothing judged, nothing recorded);
+	// §13 decision 77). outcome is proved, required, refused, unavailable or abandoned (the body never arrived: a missed touch, a cancelled login or a dropped connection; recorded as issue_touch_required when an OIDC sign-in names the person);
 	// why is "none" except on refused, where it is one of IssueTouchWhys. No
 	// person, source or device.
 	IssueTouch *prometheus.CounterVec

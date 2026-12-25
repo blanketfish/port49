@@ -530,8 +530,20 @@ func TestARequestWhoseBodyNeverArrivesIsNoBadCredential(t *testing.T) {
 		if got := testutil.ToFloat64(r.b.Metrics.IssueTouch.WithLabelValues("abandoned", "none")); got != was+1 {
 			t.Errorf("%s: abandoned is %v, want %v", c.path, got, was+1)
 		}
-		if n := len(r.recs(t)); n != before {
-			t.Errorf("%s: %d records were written for a body that never arrived: %v", c.path, n-before, r.recs(t)[before:])
+		if c.hdr == nil { // nobody was named, so there is nobody to record
+			if n := len(r.recs(t)); n != before {
+				t.Errorf("%s: %d records were written for a body that never arrived: %v", c.path, n-before, r.recs(t)[before:])
+			}
+			continue
+		}
+		// The bearer's sign-in verified, so whoever holds it leaves a trace: a touch was needed and none came. It is no bad credential.
+		for len(r.recs(t)) == before && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		recs := r.recs(t)[before:]
+		if len(recs) != 1 || recs[0]["event"] != "issue" || recs[0]["verdict"] != "deny" ||
+			recs[0]["reason"] != "issue_touch_required" || recs[0]["principal"] == nil {
+			t.Errorf("%s: want one issue deny issue_touch_required naming the person, got %d records", c.path, len(recs))
 		}
 	}
 }

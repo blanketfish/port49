@@ -161,8 +161,11 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if derr := decodeOne(dec, &req); derr != nil {
 		if b.bodyAbandoned(derr) {
-			// Nothing was judged: no record against the person (the token is unspent).
+			// The sign-in verified and no touch came with it: the record says that, never a bad credential. Whoever holds the
+			// token leaves a trace, so a stolen one can't be tried unseen. The token is unspent.
 			b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
+			b.emit(decision.Record{TS: now, Event: decision.EventIssue, Verdict: decision.VerdictDeny,
+				Reason: decision.IssueTouchRequired, Principal: c.principal, Auth: c.auth()})
 			writeError(w, http.StatusBadRequest, "bad_request", "the request's body did not arrive")
 			return
 		}
@@ -259,7 +262,8 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 
 // bodyAbandoned says, and counts, that a request's body never arrived: with require_hardware_key_touch on, a
 // missed touch, a cancelled login or a dropped connection ends the body after the headers. It is not a bad
-// credential, so it is not recorded. A body that arrived and is wrong is not this.
+// credential: with an OIDC sign-in, whose bearer verified, the caller records issue_touch_required; with a directory password nobody
+// is named yet and there is no record. A body that arrived and is wrong is not this.
 func (b *Broker) bodyAbandoned(err error) bool {
 	var syn *json.SyntaxError
 	var typ *json.UnmarshalTypeError

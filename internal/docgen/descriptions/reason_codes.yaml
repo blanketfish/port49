@@ -220,8 +220,8 @@ admin_touch_unavailable:
   full: "The broker can't check hardware key touches, because `attestation_roots_file` is not loaded, so admin commands that need one don't work. The API answers 503. This is a configuration fault, so alert on it."
 issue_touch_required:
   short: "A certificate needs a security key's touch, and the request had none. Nothing was spent."
-  do: "Run `port49 login` from a computer with the person's security key, set up with `port49 hwkey setup`."
-  full: "The broker has `require_hardware_key_touch` on, and a sign-in asked for a certificate without a touch proof. Nothing was issued, and nothing was spent: the sign-in, the password attempts and the code are all untouched. The API answers 401. A client without a security key, or an older client, gets this."
+  do: "One record is usually a missed touch: run `port49 login` again, with a key set up by `port49 hwkey setup`. Several that the person can't explain mean that somebody else may hold their sign-in: revoke it with `port49 revoke`."
+  full: "The broker has `require_hardware_key_touch` on, and a sign-in asked for a certificate without a touch proof. Nothing was issued, and nothing was spent: the sign-in, the password attempts and the code are all untouched. The API answers 401. A client without a security key, or an older client, gets this. So does an OIDC sign-in whose person missed the touch or cancelled: the record then names them. With a directory password a missed touch leaves no record, because nobody is named yet; it is counted in `port49_issue_touch_total` as `abandoned`."
 issue_touch_refused:
   short: "A certificate's touch proof was refused. With OIDC that is a real person without a usable key. With a password it proves nothing about the password."
   do: "Alert on a run of them. With OIDC the record names the person: ask them. With a password, look at `sign_in.source`, and at `certificate_touch.why`: two words about a chain mean something other than `port49 login` is sending requests, or a key that is not a YubiKey."
