@@ -116,9 +116,9 @@ With Helm, put the block under `config.broker` in `values.yaml`. Then check the 
 
 You try the sign-in on the next page. If it is refused, the broker's log says why, in a line that starts `identity: a bearer token was refused`.
 
-## When someone leaves {#back-channel-logout}
+## When someone leaves your company {#back-channel-logout}
 
-!!! warning "Run `port49 revoke` for everyone who leaves"
+!!! warning "Run `port49 revoke` for everyone who leaves your company"
     Disabling a person at the provider only stops their next sign-in. The certificate they have works for up to 12 hours more, and a
     device session that is open can last longer. [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) ends it now
     ([how](../../operate/people/revoke.md)).

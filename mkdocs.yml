@@ -97,7 +97,7 @@ validation:
 nav:
   - "Home": index.md
   - "Start":
-      - "Is port49 right for you?": start/is-it-for-you.md
+      - "What you need": start/is-it-for-you.md
       - "How a login works": start/how-a-login-works.md
       - "Try it on your laptop": start/try-it.md
       - "A small pilot": start/pilot.md
@@ -163,7 +163,7 @@ nav:
           - "Start a sync by hand": operate/devices/start-a-sync.md
       - "People":
           - "Give someone access": operate/people/give-access.md
-          - "Someone left or lost a laptop": operate/people/revoke.md
+          - "Someone left the company or lost a laptop": operate/people/revoke.md
           - "Reset a second factor": operate/people/reset-second-factor.md
           - "A directory entry was re-created": operate/people/recreated-directory-entry.md
       - "Policy":

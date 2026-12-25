@@ -1,93 +1,67 @@
 ---
-title: "Is port49 right for you?"
-description: What port49 needs, what it costs to run, what we haven't tested yet, and when it is the wrong choice.
+title: "What you need"
+description: The devices, servers and sign-in port49 works with, and what to know before you go to production.
 ---
 
-# Is port49 right for you?
+# What you need
 
-## When it is the wrong choice
-
-Look for something else, for now, if one of these is you:
-
-- Most people who log in to devices work only on Windows.
-- Nobody can look after etcd, the database port49 uses, and its certificates.
-- NAT you can't remove sits between your devices and port49d.
-- You need a support contract or a stable configuration.
-- Your platforms aren't listed and you can't test them.
+You can try port49 [on your laptop](try-it.md) without touching a device, then on [one real switch](pilot.md) beside your current
+TACACS+ server. This page is for the step after that: what a real install needs.
 
 ## Your devices
 
-The lab tested Arista EOS, Cisco IOS XE, IOS XR and NX-OS, Juniper Junos and Nokia SR Linux, on virtual images
-([the list](../install/device/index.md)). Other TACACS+ devices may work, untested
-([Other platforms](../install/device/other-platforms.md)).
+port49 works with the TACACS+ your devices already speak. You add a few configuration lines, and move one device at a time. The others stay on
+your old server.
 
-Devices keep their software and get new TACACS+ lines. port49d knows a device by its source address, so NAT
-between the two breaks every login ([why](../reference/requirements.md#device-source-address)).
+We tested Arista EOS, Cisco IOS XE, IOS XR and NX-OS, Juniper Junos and Nokia SR Linux, on virtual images
+([setup pages](../install/device/index.md)). For anything else that speaks TACACS+, start with
+[Other platforms](../install/device/other-platforms.md).
 
-## What you run
+port49 knows a device by its address. If there is NAT on the way, put port49d on the devices' side of it, or give each device a fixed
+address of its own ([why](../reference/requirements.md#device-source-address)).
 
-port49d answers the devices. The broker signs people in. Both keep their data in a three-member etcd that you install.
-An optional program reads NetBox or Nautobot.
+## Your servers
 
-| Method | Machines | One failure stops logins? |
+Pick what you already run:
+
+| Method | Machines | Logins go on when one fails |
 |---|---|---|
-| systemd | three for etcd, and two that each run port49d and the broker (you can start with one) | no |
-| Containers | one Docker host, one port49d | yes |
-| Helm | your Kubernetes cluster: two port49d, two brokers, etcd | no |
+| Containers | one Docker host. The quickest start. | no |
+| systemd | three for etcd, and two for port49. You can start with one of the two. | yes, with both port49 servers |
+| Helm | your Kubernetes cluster | yes |
 
-You look after etcd's backups and fast disk, NTP, and certificate renewals.
+port49 keeps its data in etcd, a small database that you install with it. The install pages take you through it, and
+[backups](../install/backups.md) and [alerts](../install/monitoring.md) come with port49.
 
-## Certificates
+## How your people sign in
 
-A container trial makes them all. For production:
+Use what you have:
 
-- A new CA for etcd, and six certificates from it: three members, and logins for port49d, the broker and you.
-- A TLS certificate for the broker, from any CA. You give people that CA's file.
-- Your people's CA, if they sign in with certificates.
-- The TACACS+ key on your devices.
+- **Your identity provider (OIDC).** Tested with Keycloak. We haven't tested Entra ID or Okta yet
+  ([set it up](../install/sign-in/oidc.md)).
+- **Certificates** from your CA.
+- **A directory password** and authenticator code, with LDAP or Active Directory. This one can also give access by group.
 
-port49 makes the rest. It alerts before its own etcd logins expire, not before the etcd members' certificates or the broker's TLS
-certificate do
-([the full list](../install/index.md#the-certificates)).
+When someone leaves your company, run [`port49 revoke`](../operate/people/revoke.md). It ends their access to every device. Do this even if you disable
+them in Entra ID, because a sign-in they already have lasts up to 12 hours, and an open device session can last longer.
 
-The people who administer port49 itself need a security key (YubiKey), for example to revoke someone's access. Everyone else needs one only
-if your policy asks for a touch at login.
+## What your people run
 
-## How people sign in
+`port49` is one program for Linux and macOS. [`port49 ssh`](../reference/commands/port49.md#port49-ssh) opens a session on a device. For
+another SSH program, [`port49 token`](../reference/commands/port49.md#port49-token) prints a temporary password to paste.
 
-- **Your identity provider (OIDC):** tested with Keycloak only. Entra ID and Okta are untested
-  ([read this first](../install/sign-in/oidc.md)).
-- **Client certificates** from your CA.
-- **A directory password** and authenticator code, against LDAP or Active Directory.
+There is no Windows client yet, and we haven't tested WSL.
 
-Disabling someone in Entra ID doesn't end their port49 access: they can get into devices for up to 12 hours more, and a device session
-that is open can last longer.
-[`port49 revoke`](../operate/people/revoke.md) ends it now.
-The broker needn't be reachable from the internet, except for
-[back-channel logout](../install/sign-in/oidc.md#back-channel-logout), which Entra doesn't offer.
+The people who administer port49 also need a security key (YubiKey).
 
-Access by group needs LDAP or Active Directory; port49 doesn't read the identity provider's groups. Without one, list
-each person in the policy.
+## If port49 is down
 
-## The client
+Your devices go back to their own local account, as they do with TACACS+ today. While port49 answers, they refuse that account, so
+[test it](../install/device/index.md#break-glass-password) once on each platform.
 
-`port49` runs on Linux and macOS; no Windows client, WSL untested. OIDC and directory sign-ins last 12 hours by default.
+## Versions
 
-[`port49 ssh`](../reference/commands/port49.md#port49-ssh) connects with OpenSSH. For SecureCRT or PuTTY,
-[`port49 token`](../reference/commands/port49.md#port49-token) prints a token for one device and username, to paste at the
-password prompt. Use it within 30s to 15m ([`token_ttl`](../reference/config/policy.md#subjects-token_ttl)).
-Because devices retry, that device accepts it again for 15 minutes after each use, 2 hours at most
-([`receipt_idle_ttl`](../reference/config/port49d.md#receipt_idle_ttl)).
+port49 is new: `v0.1.0` will be the first beta. Until `1.0.0` a new version may change the configuration, and its release notes say how
+([Versions](../reference/versions.md)).
 
-## Break-glass
-
-As with `group tacacs+ local` today, the device's local account works when no port49d answers, even one that
-has lost its database. While port49 answers, devices refuse it, usually on the console too, so a wrong password
-goes unnoticed until an emergency. [Test it](../install/device/index.md#break-glass-password) on each platform.
-
-## It is pre-release
-
-The first beta will be v0.1.0; until 1.0.0, configuration may change ([Versions](../reference/versions.md)).
-Devices you haven't moved stay on your old TACACS+ server.
-
-Next: [How a login works](how-a-login-works.md). In a hurry? Go to [a small pilot](pilot.md), one switch beside your old TACACS+ server.
+**Next:** [How a login works](how-a-login-works.md), or go straight to [Try it on your laptop](try-it.md).

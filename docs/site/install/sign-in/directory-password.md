@@ -68,7 +68,7 @@ If the store is lost, nobody can sign in with a password (`enrollment_store_lost
     It throws away every authenticator that port49 can't read, for good, and lets everyone enroll again with the password alone. If the broker's log says that a key is missing, put
     the old key back as [`encryption.previous`](../../reference/config/port49d.md#encryption-previous) and restart the broker. Everything then works again.
 
-When someone leaves, run [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) too ([how](../../operate/people/revoke.md)). Disabling
+When someone leaves your company, run [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) too ([how](../../operate/people/revoke.md)). Disabling
 their account stops the next sign-in, and their certificate works for up to 12 hours more.
 
 Next: [Set up your own client](../your-client.md), and sign in.

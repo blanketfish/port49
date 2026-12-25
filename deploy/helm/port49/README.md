@@ -384,7 +384,7 @@ comm -23 \
 
 [L89](https://blanketfish.github.io/port49/latest/agents/lab-register/#l89) runs these two commands verbatim, from this file, in CI after its backup (lab-kind run 41870212174): each printed nothing on a good backup, and with a claim no pod mounts the second printed exactly that claim.
 
-Break-glass revoke with no broker reachable: [Someone left or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
+Break-glass revoke with no broker reachable: [Someone left the company or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
 <!-- --8<-- [start:upgrade] -->
 This page upgrades a Helm install of port49. At the end every pod runs the new version. Devices that list a second port49d use it while the first restarts.

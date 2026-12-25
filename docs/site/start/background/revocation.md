@@ -5,9 +5,9 @@ description: What happens when you revoke someone, how fast it works, and the se
 
 # Revocation
 
-To revoke is to end access that someone already has, for example when a laptop is stolen or a person leaves. This page says what a
+To revoke is to end access that someone already has, for example when a laptop is stolen or a person leaves the company. This page says what a
 revocation does and what it can't do. To revoke someone now, go to
-[Someone left or lost a laptop](../../operate/people/revoke.md).
+[Someone left the company or lost a laptop](../../operate/people/revoke.md).
 
 ## What happens
 

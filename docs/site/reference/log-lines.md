@@ -161,7 +161,7 @@ You need the `forget_principals` right, and your own entry must open.
 may try again. If it doesn't, the person's open sessions go on.
 
 **Do this:** look in the [decision log](decision-log.md) for a `revoke` record for this person, with the origin `backchannel_logout`, just before the
-line. You need the `revoke_others` and `lift_revocations` rights ([Someone left or lost a laptop](../operate/people/revoke.md)).
+line. You need the `revoke_others` and `lift_revocations` rights ([Someone left the company or lost a laptop](../operate/people/revoke.md)).
 
 | Record | Steps |
 |---|---|
