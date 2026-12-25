@@ -165,8 +165,8 @@ func TestAnOIDCRetryWithATooOldTokenSaysToLogInAgain(t *testing.T) {
 	}
 }
 
-// A code is sent only if the broker will still take it when the touch is done: the longest touch is counted,
-// and a code that would be too old is replaced before the touch prompt (review finding 5).
+// A code is sent only while the broker still takes it as the request opens (it reads its clock then, not when
+// the body arrives after the touch): the rule leaves a margin, and no more (review finding 5).
 func TestACodeIsOnlySentWhileTheBrokerStillTakesIt(t *testing.T) {
 	secret := []byte("12345678901234567890")
 	// The worst moment to type a code: the last second of its step.
@@ -179,13 +179,12 @@ func TestACodeIsOnlySentWhileTheBrokerStillTakesIt(t *testing.T) {
 		if !codeStillTaken(typed, typed.Add(age)) {
 			continue
 		}
-		// It is judged as the touch ends, up to touchLongest after the check.
-		if _, err := totp.Check(secret, code, typed.Add(age+touchLongest), 0); err != nil {
-			t.Fatalf("a code checked at %v and sent after a %v touch was refused: %v", age, touchLongest, err)
+		if _, err := totp.Check(secret, code, typed.Add(age), 0); err != nil {
+			t.Fatalf("a code sent as the request opened at %v was refused: %v", age, err)
 		}
 	}
-	if codeStillTaken(typed, typed.Add(30*time.Second)) || !codeStillTaken(typed, typed.Add(time.Second)) {
-		t.Error("the limit is not between a second and half a minute")
+	if !codeStillTaken(typed, typed.Add(27*time.Second)) || codeStillTaken(typed, typed.Add(28*time.Second)) {
+		t.Error("the limit is not 27 s: the 30 s the broker takes, less a 3 s margin, and no touch")
 	}
 }
 

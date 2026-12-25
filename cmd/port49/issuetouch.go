@@ -352,19 +352,20 @@ const touchTries = 3
 var touchRetryWindow = 2 * time.Minute
 
 // A typed authenticator code is taken by the broker for a step either side of its own (totp.Window 1), so
-// at least one 30 s step after it was typed, whatever second of its step that was. It is judged when the
-// request's body arrives, which is after the touch: up to touchLongest after the check. codeMargin is left
-// for the network and a clock that is a little off.
+// at least one 30 s step after it was typed, whatever second of its step that was. The broker reads its clock
+// when a request's HEADERS arrive (newSignInAttempt, before readSignInBody), and the body that carries the
+// code follows after the touch, so the touch does not age the code: only what passes before the request
+// opens does. codeMargin is left for the connection and a clock that is a little off. The tests that run the
+// real broker handler (codeage_linux_test.go) fail if the broker ever reads its clock after the body.
 const (
 	codeTakenFor = 30 * time.Second
-	touchLongest = 15 * time.Second // hwkey.ErrTouchTimeout: "no touch within 15s"
 	codeMargin   = 3 * time.Second
 )
 
-// codeStillTaken is whether a code typed at typed is surely still taken by the broker when a touch that starts
-// at now has ended. When it is not, a fresh one is asked before the touch prompt.
+// codeStillTaken is whether a code typed at typed is surely still taken by the broker when a request that
+// opens at now reaches it. When it is not, a fresh one is asked before the touch prompt.
 func codeStillTaken(typed, now time.Time) bool {
-	return now.Sub(typed)+touchLongest+codeMargin <= codeTakenFor
+	return now.Sub(typed)+codeMargin <= codeTakenFor
 }
 
 // touchNow is the clock of the retries, a var so a test moves it.
