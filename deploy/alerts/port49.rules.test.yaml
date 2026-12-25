@@ -1179,6 +1179,36 @@ tests:
       - eval_time: 5m
         alertname: port49_oidc_tokens_unavailable
         exp_alerts: []
+  # port49_issue_touch_attestation_refused
+  - interval: 1m
+    input_series:
+      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"touch_slot_chain\"}", values: "0 0 1 2 2 2 2 2 2 2 2 2"}
+      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"session_slot_chain\"}", values: "0 0 0 0 0 1 1 1 1 1 1 1"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_issue_touch_attestation_refused
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Either your people's keys are newer than your copy of that file, so update it, or somebody is trying with something that is not a YubiKey. Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. In the decision log, look for `issue` records with `issue_touch_refused`: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. If people with real keys are refused, update the roots file and reload the broker."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issue_touch_attestation_refused"
+  # two refusals in the hour are not enough
+  - interval: 1m
+    input_series:
+      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"touch_slot_chain\"}", values: "0 0 1 2 2 2 2 2 2 2 2 2"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_issue_touch_attestation_refused
+        exp_alerts: []
+  # many refusals for another reason (a signature that is wrong) are not this alert
+  - interval: 1m
+    input_series:
+      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"bad_signature\"}", values: "0+5x30"}
+      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"required\",why=\"none\"}", values: "0+5x30"}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: port49_issue_touch_attestation_refused
+        exp_alerts: []
   # port49_workload_certificates_renewal_late
   - interval: 1m
     input_series:

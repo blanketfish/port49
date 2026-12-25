@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/broker/api"
+	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/directory"
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/pivattest"
@@ -26,6 +27,8 @@ import (
 	"github.com/blanketfish/port49/internal/store/memory"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/internal/totp"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 )
 
 // A certificate for a person needs a security key's touch when
@@ -450,6 +453,48 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 				t.Errorf("%s: the log holds an attestation", rt.name)
 			}
 		}
+	}
+}
+
+// port49_issue_touch_total counts each outcome of a certificate request's touch,
+// on every route, with a fixed word and nothing else: no person, source or device.
+func TestTheIssueTouchCounterCountsEachOutcomeWithItsWord(t *testing.T) {
+	r := newTouchRig(t)
+	count := func(outcome, why string) int {
+		return int(testutil.ToFloat64(r.b.Metrics.IssueTouch.WithLabelValues(outcome, why)))
+	}
+	routes := r.routes(t)
+	for _, rt := range routes {
+		rt.begin()
+		c := r.dialBare(t)
+		csr := csrFor(t, r.sess, "good")
+		rt.post(c, csr, r.touchFor(t, c, csr, proof{}))
+		c = r.dialBare(t)
+		rt.post(c, csr, r.touchFor(t, c, csr, proof{over: csrFor(t, r.sess, "another")}))
+		rt.post(r.dialBare(t), csr, nil)
+		neverKey, neverAtts := r.newToken(t, r.sess.Public(), pivattest.TouchNever)
+		c = r.dialBare(t)
+		rt.post(c, csr, r.touchFor(t, c, csr, proof{key: neverKey, atts: neverAtts}))
+		r.b.SetAttestationRoots(nil)
+		rt.post(r.dialBare(t), csr, nil)
+		r.b.SetAttestationRoots(r.roots)
+	}
+	// The confirm route's start is a sign-in with a good touch of its own.
+	n := len(routes)
+	for _, want := range []struct {
+		outcome, why string
+		n            int
+	}{{"proved", "none", n + 1}, {"required", "none", n}, {"refused", "bad_signature", n}, {"refused", "touch_policy", n},
+		{"unavailable", "none", n}, {"refused", "session_key", 0}} {
+		if got := count(want.outcome, want.why); got != want.n {
+			t.Errorf("port49_issue_touch_total{outcome=%q,why=%q} is %d, want %d", want.outcome, want.why, got, want.n)
+		}
+	}
+	// Every series exists from the first scrape, so an alert has a zero to start from.
+	reg := prometheus.NewRegistry()
+	metrics.New(reg)
+	if n, err := testutil.GatherAndCount(reg, "port49_issue_touch_total"); err != nil || n != 11 {
+		t.Errorf("a fresh broker exports %d issue-touch series (%v), want 11", n, err)
 	}
 }
 

@@ -697,6 +697,18 @@ increase(port49_oidc_logouts_total{outcome=~"store_error|partial"}[10m]) > 0
 increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
 ```
 
+### port49_issue_touch_attestation_refused {#port49_issue_touch_attestation_refused}
+
+**ticket**, at once. Three or more certificate requests in an hour were refused because the security key's proof does not trace back to the Yubico certificates the broker trusts. Your keys may be newer than your copy of them, or someone is trying with something that is not a YubiKey.
+
+**Do:** Look for `issue` records with `issue_touch_refused` in the decision log: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. If people with real keys are refused, update the file `attestation_roots_file` names, and reload the broker.
+
+**Don't:** take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.
+
+```promql title="expr in port49.rules.yaml"
+sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|session_slot_chain"}[1h])) >= 3
+```
+
 ### port49_workload_certificates_renewal_late {#port49_workload_certificates_renewal_late}
 
 **ticket**, at once. A script or service uses a certificate that should have been renewed. When it expires, the job gets no tokens.

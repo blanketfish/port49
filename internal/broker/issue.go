@@ -280,6 +280,23 @@ const touchNeededWords = "this broker issues a certificate only with a touch of 
 // is the fixed word the record carries instead (certificate_touch.why).
 func (b *Broker) issueTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey, touch *api.IssueTouch,
 	now time.Time) (out touchOutcome, cause, why string) {
+	out, cause, why = b.judgeTouch(r, csrDER, pub, touch, now)
+	switch out {
+	case touchProved:
+		b.Metrics.IssueTouch.WithLabelValues("proved", "none").Inc()
+	case touchMissing:
+		b.Metrics.IssueTouch.WithLabelValues("required", "none").Inc()
+	case touchRefused:
+		b.Metrics.IssueTouch.WithLabelValues("refused", why).Inc()
+	case touchNoRoots:
+		b.Metrics.IssueTouch.WithLabelValues("unavailable", "none").Inc()
+	}
+	return out, cause, why
+}
+
+// judgeTouch is issueTouch's judgement, before it is counted.
+func (b *Broker) judgeTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey, touch *api.IssueTouch,
+	now time.Time) (out touchOutcome, cause, why string) {
 	if !b.RequireHardwareKeyTouch {
 		return touchNotNeeded, "", ""
 	}

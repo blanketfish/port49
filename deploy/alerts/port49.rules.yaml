@@ -375,6 +375,12 @@ groups:
         annotations:
           summary: "The broker is refusing sign-ins because it has no usable signing keys for an identity provider (the issuer label says which). People and workloads that sign in through it cannot get new device tokens. Check that the broker can reach the provider. The broker recovers by itself once it fetches the keys."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_oidc_tokens_unavailable"
+      - alert: port49_issue_touch_attestation_refused
+        expr: "sum by (instance) (increase(port49_issue_touch_total{outcome=\"refused\",why=~\"touch_slot_chain|session_slot_chain\"}[1h])) >= 3"
+        labels: {severity: ticket}
+        annotations:
+          summary: "Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Either your people's keys are newer than your copy of that file, so update it, or somebody is trying with something that is not a YubiKey. Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. In the decision log, look for `issue` records with `issue_touch_refused`: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. If people with real keys are refused, update the roots file and reload the broker."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issue_touch_attestation_refused"
       - alert: port49_workload_certificates_renewal_late
         expr: "sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0"
         labels: {severity: ticket}

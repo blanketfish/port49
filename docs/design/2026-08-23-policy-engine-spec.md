@@ -2808,7 +2808,11 @@ that the re-authentication warning is not reaching operators (§5.6).
 token or another person's sign-in, and `admin_touch_refused` likewise: someone with a stolen
 certificate or bearer trying an admin call. `port49_admin_touch_total{outcome}` counts them,
 `outcome` one of `required`, `proved`, `refused` and `unavailable`, with no device or principal
-label. `sign_in_throttled`, `enrollment_store_lost` and `second_factor_enrolled` MUST be alertable
+label. `issue_touch_refused` counts the same way in `port49_issue_touch_total{outcome,why}`, `outcome`
+one of `required`, `proved`, `refused` and `unavailable` and `why` `none` except on `refused`, where it is
+a word of the `issue` record's `certificate_touch.why`, with no person, source or device label; three or
+more refusals in an hour with `why` `touch_slot_chain` or `session_slot_chain` raise the ticket
+`port49_issue_touch_attestation_refused`. `sign_in_throttled`, `enrollment_store_lost` and `second_factor_enrolled` MUST be alertable
 on
 their own: a run of the first is a spray, the second is every password sign-in refused, and the
 third outside a rollout is someone enrolling.
