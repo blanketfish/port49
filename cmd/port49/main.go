@@ -317,8 +317,8 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&s.oidc, "oidc", false, "Sign in at your identity provider, in a browser.")
 	fs.BoolVar(&s.directory, "directory", false, "Sign in with your directory password and authenticator code. It asks "+
 		"for both, and helps you set up an authenticator the first time.")
-	fs.StringVar(&s.signInName, "name", "", "The name to offer at the --directory prompt. Default: sign_in_name in your "+
-		"config file, or your user name on this computer.")
+	fs.StringVar(&s.signInName, "name", "", "The directory username to offer at the --directory prompt, not your e-mail "+
+		"address. Default: sign_in_name in your config file, or your user name on this computer.")
 	fs.StringVar(&s.issuer, "issuer", "", "With --oidc: the issuer URL of the identity provider to use. Needed only when "+
 		"the broker lists more than one.")
 	fs.StringVar(&s.oidcCA, "oidc-ca", "", "With --oidc: a PEM file with the CA that issued the identity provider's "+

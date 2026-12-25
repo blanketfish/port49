@@ -586,3 +586,16 @@ func TestTheSignedInLinesNameTheMethod(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// The name prompt says which form it wants: a person who types an e-mail address is refused as if the
+// password were wrong, and nothing else on the screen says the name was the trouble.
+func TestTheNamePromptSaysWhichFormItWants(t *testing.T) {
+	b := newSignInBroker(t, nil, issuedAnswer(), nil)
+	asked := typing(t, "", fakePassword, fakeCode)
+	if _, err := directorySignIn(context.Background(), signInFlags(b), b.pool, nil, fakeCSRFunc, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if len(*asked) == 0 || !strings.HasPrefix((*asked)[0], "directory username, not your e-mail address [alice-cfg]: ") {
+		t.Fatalf("the prompts: %q", *asked)
+	}
+}

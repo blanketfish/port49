@@ -99,7 +99,7 @@ If an agent is already running for the same broker and certificate, this refresh
 | `--directory` | nothing | Sign in with your directory password and authenticator code. It asks for both, and helps you set up an authenticator the first time. |
 | `--issuer` | `URL` | With --oidc: the issuer URL of the identity provider to use. Needed only when the broker lists more than one. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only you can read, or a pkcs11: or tpm: reference to a key in hardware. |
-| `--name` | `NAME` | The name to offer at the --directory prompt. Default: sign_in_name in your config file, or your user name on this computer. |
+| `--name` | `NAME` | The directory username to offer at the --directory prompt, not your e-mail address. Default: sign_in_name in your config file, or your user name on this computer. |
 | `--no-browser` | nothing | With --oidc: print the address to sign in at, and open no browser. |
 | `--oidc` | nothing | Sign in at your identity provider, in a browser. |
 | `--oidc-ca` | `FILE` | With --oidc: a PEM file with the CA that issued the identity provider's certificate. Needed only when this computer doesn't already trust it. |

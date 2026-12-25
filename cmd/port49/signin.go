@@ -112,13 +112,13 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 	if u, err := user.Current(); name == "" && err == nil { // as ssh.go reads the login user
 		name = u.Username
 	}
-	if typed, err := readLine(fmt.Sprintf("directory name [%s]: ", name), stderr); err != nil {
+	if typed, err := readLine(fmt.Sprintf("directory username, not your e-mail address [%s]: ", name), stderr); err != nil {
 		return api.IssueResponse{}, err
 	} else if typed != "" {
 		name = typed
 	}
 	if strings.TrimSpace(name) == "" {
-		return api.IssueResponse{}, errors.New("a directory name is needed: type it, or give --name or sign_in_name")
+		return api.IssueResponse{}, errors.New("a directory username is needed: type it, or give --name or sign_in_name")
 	}
 	password, err := readSecret("password: ", stderr)
 	if err != nil {

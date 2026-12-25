@@ -473,7 +473,7 @@ func TestLoginDirectoryEnrollsIssuesAndMints(t *testing.T) {
 	if !strings.ContainsAny(r.screen, "█▀▄") {
 		t.Error("the enrollment drew no QR code")
 	}
-	if len(r.asked) != 4 || !strings.HasPrefix(r.asked[0], "directory name [") || r.asked[1] != passwordPrompt ||
+	if len(r.asked) != 4 || !strings.HasPrefix(r.asked[0], "directory username, not your e-mail address [") || r.asked[1] != passwordPrompt ||
 		!strings.HasPrefix(r.asked[2], codePrompt) || r.asked[3] != firstCodePrompt {
 		t.Errorf("the prompts: %q", r.asked)
 	}
