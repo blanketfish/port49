@@ -30,7 +30,7 @@ import (
 // sign-in may be exchanged for a certificate: the sign-in's own wait
 // (oidcclient.SignInWait), so a login is a fresh authentication (decision 43
 // ruling 8; R3).
-const issueFresh = 5 * time.Minute
+const issueFresh = api.IssueTokenFresh
 
 // issueKey is a sign-in's once-only key: its ID token's SHA-256, so the
 // store never holds a token.

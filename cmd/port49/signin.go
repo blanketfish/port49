@@ -131,6 +131,7 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 	if err != nil {
 		return api.IssueResponse{}, err
 	}
+	codeAt := touchNow()
 	if strings.TrimSpace(code) == "" && !stdoutIsTerminal() {
 		// No code says no authenticator yet: the broker would start an enrollment
 		// and count an attempt, and the secret could not be shown here.
@@ -142,9 +143,35 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 		password, code = "", ""
 		return api.IssueResponse{}, err
 	}
-	resp, enroll, err := postSignIn(ctx, sf.broker, pool, verify, api.SignInRequest{Name: name, Password: password,
-		Code: stripSpace(code), CSR: base64.RawURLEncoding.EncodeToString(csr)}, name, sf.touch)
-	password, code = "", ""
+	request := api.SignInRequest{Name: name, Password: password, Code: stripSpace(code),
+		CSR: base64.RawURLEncoding.EncodeToString(csr)}
+	type answered struct {
+		resp   api.IssueResponse
+		enroll *api.Enrollment
+	}
+	// A touch not made in time is tried again, at a terminal: the password and code stay in memory only until
+	// this call returns, and for at most touchRetryWindow. A code typed long ago may have expired, and a retry
+	// asks a fresh one and nothing else.
+	got, err := withTouchRetries(stderr, func() error {
+		if stripSpace(code) == "" || touchNow().Sub(codeAt) <= codeFresh {
+			return nil
+		}
+		fresh, err := readSecret("code from your authenticator (the one you typed has expired): ", stderr)
+		if err != nil {
+			return err
+		}
+		if stripSpace(fresh) == "" {
+			return errors.New("no code was typed; run `port49 login` again")
+		}
+		code, codeAt = fresh, touchNow()
+		request.Code = stripSpace(code)
+		return nil
+	}, func() (answered, error) {
+		r, e, err := postSignIn(ctx, sf.broker, pool, verify, request, name, sf.touch)
+		return answered{r, e}, err
+	})
+	resp, enroll := got.resp, got.enroll
+	request, password, code = api.SignInRequest{}, "", ""
 	if err != nil || enroll == nil {
 		return resp, err
 	}
@@ -388,8 +415,24 @@ func confirmEnrollment(ctx context.Context, sf *sessionFlags, pool *x509.CertPoo
 			fmt.Fprintln(stderr, "port49 login: a code is needed to finish the enrollment")
 			continue
 		}
-		resp, err := postConfirm(ctx, sf.broker, pool, verify, api.ConfirmRequest{Handle: enroll.Handle, Code: code,
-			CSR: base64.RawURLEncoding.EncodeToString(csr)}, name, sf.touch)
+		typedAt := touchNow()
+		req := api.ConfirmRequest{Handle: enroll.Handle, Code: code, CSR: base64.RawURLEncoding.EncodeToString(csr)}
+		resp, err := withTouchRetries(stderr, func() error {
+			if touchNow().Sub(typedAt) <= codeFresh {
+				return nil
+			}
+			fresh, err := readSecret("first code from your authenticator (the one you typed has expired): ", stderr)
+			if err != nil {
+				return err
+			}
+			if stripSpace(fresh) == "" {
+				return errors.New("no code was typed; run `port49 login` again")
+			}
+			req.Code, typedAt = stripSpace(fresh), touchNow()
+			return nil
+		}, func() (api.IssueResponse, error) {
+			return postConfirm(ctx, sf.broker, pool, verify, req, name, sf.touch)
+		})
 		if err == nil || !wrongCode(err) {
 			return resp, err
 		}

@@ -94,7 +94,8 @@ browser or asks for a password. If they aren't set up, it stops and tells you to
 3. `touch your key now`: touch the key once
 
 A first-time enrollment asks the PIN once, before its first touch, and touches again at the end of its second step. A wrong PIN costs no
-password attempt and no code. If you pull the key or miss the touch, run `port49 login` again.
+password attempt and no code. If you miss the touch, at a terminal port49 says `No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to
+three times, with the same sign-in. If you pull the key, or you are not at a terminal, run `port49 login` again.
 
 ## Good to know
 

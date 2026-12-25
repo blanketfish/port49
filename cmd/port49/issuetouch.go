@@ -337,3 +337,63 @@ func issueFailureIsTouch(err error) bool {
 	var tf *touchFailed
 	return errors.As(err, &tf)
 }
+
+// A touch not made in time may be tried again, at a terminal, with the sign-in that is still good: a
+// new request on a new connection, with a new exporter value and a new signature. The broker has spent
+// nothing on the first (it never got its body). Only a missed touch is retried: a wrong PIN, a pulled
+// key, a changed connection, Ctrl-C and any answer of the broker end the login, and a request whose body
+// was sent is never sent again.
+const touchTries = 3
+
+// touchRetryWindow is how long after a request's first try a retry is still offered. It bounds how long a
+// password and a code the person typed stay in memory while they wait: until the last try, at most this
+// long after the first, plus the touch's own 15 s.
+var touchRetryWindow = 2 * time.Minute
+
+// codeFresh is how long a typed authenticator code is surely still taken: the broker accepts a step either
+// side (totp.Window), so a code is good for at least one 30 s step after it was typed. A retry after more
+// than this asks a fresh code.
+const codeFresh = 20 * time.Second
+
+// touchNow is the clock of the retries, a var so a test moves it.
+var touchNow = time.Now
+
+const noTouchPrompt = "port49: No touch in time. Press Enter to try again, or Ctrl-C to stop. "
+
+// missedTouch is whether err is a touch that was not made in time, as distinct from every other way a
+// touch or its request fails.
+func missedTouch(err error) bool {
+	var tf *touchFailed
+	return errors.As(err, &tf) && errors.Is(tf.err, hwkey.ErrTouchTimeout)
+}
+
+// tokenFreshForRetry is nil while an ID token received at received is surely still taken by the broker
+// (api.IssueTokenFresh after the provider issued it), with a margin for the next touch.
+func tokenFreshForRetry(received, now time.Time) error {
+	if now.Sub(received)+30*time.Second >= api.IssueTokenFresh {
+		return fmt.Errorf("your sign-in is too old for the broker to take again (it takes one for %s): run `port49 login` again",
+			api.IssueTokenFresh)
+	}
+	return nil
+}
+
+// withTouchRetries runs attempt, a request that carries a touch. When the touch was missed, at a terminal,
+// within the window and under the limit of touchTries, it asks the person to press Enter, calls ready (which
+// may refuse the retry, or ask for what went stale), and runs attempt again.
+func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func() (T, error)) (T, error) {
+	start := touchNow()
+	for try := 1; ; try++ {
+		v, err := attempt()
+		if err == nil || !missedTouch(err) || try >= touchTries || !loginStdinIsTerminal() ||
+			touchNow().Sub(start) > touchRetryWindow {
+			return v, err
+		}
+		if _, rerr := readLine(noTouchPrompt, stderr); rerr != nil {
+			return v, err
+		}
+		if rerr := ready(); rerr != nil {
+			var zero T
+			return zero, rerr
+		}
+	}
+}

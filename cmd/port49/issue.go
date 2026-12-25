@@ -528,7 +528,16 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		if err != nil {
 			return failed(err)
 		}
-		if resp, err = requestCertificateTouched(ctx, sf.broker, pool, tokens.IDRaw, csr, verify, ts); err != nil {
+		if ts == nil {
+			resp, err = requestCertificateTouched(ctx, sf.broker, pool, tokens.IDRaw, csr, verify, nil)
+		} else {
+			// A touch missed is tried again with the same sign-in while the broker still takes it.
+			resp, err = withTouchRetries(stderr, func() error { return tokenFreshForRetry(tokens.Received, touchNow()) },
+				func() (api.IssueResponse, error) {
+					return requestCertificateTouched(ctx, sf.broker, pool, tokens.IDRaw, csr, verify, ts)
+				})
+		}
+		if err != nil {
 			return failed(err)
 		}
 	}

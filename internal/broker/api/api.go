@@ -166,3 +166,8 @@ type Error struct {
 	// Admin is the challenge of a 401 admin_touch_required (spec §5.1.6).
 	Admin *AdminChallenge `json:"admin,omitempty"`
 }
+
+// IssueTokenFresh is how long after the provider issued a sign-in's ID token the broker still takes it
+// for a certificate (POST /v1/certificate): the sign-in's own wait. A client that offers a second try of a
+// request must know it, so it never sends a token the broker will refuse.
+const IssueTokenFresh = 5 * time.Minute

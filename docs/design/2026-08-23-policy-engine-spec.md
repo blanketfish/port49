@@ -13334,7 +13334,14 @@ every broker the agent or the config file names, in every store the config could
 `port49 login` with no sign-in (decision 43 ruling 12), so one left behind would let a person who signed out sign in again with no password. It never deletes a key on a
 security key, in a TPM or in the Secure Enclave (they are the person's hardware, and the certificate alone ends the reuse), and never a person's own `x509` files. It ends no
 device session that is open and revokes nothing: a certificate copied before the logout works until it expires or is revoked (`port49 revoke`); `port49 revoke --mine` ends
-the sessions, and is run first, since it needs the agent. Every message that said "stop that agent" names `port49 logout`.
+the sessions, and is run first, since it needs the agent. Every message that said "stop that agent" names `port49 logout`. Ruling 9 (what the person sees at an OIDC login with a key): the terminal says, before the address, that after the browser comes the PIN and
+the touch, and the page the browser ends on says "One more step: go back to your terminal", never that the person is signed in (the page cannot know the login will succeed). The PIN is typed after the browser, so the touch
+window starts when the person is back at the terminal; with no PIN to hold them there (the key already unlocked), a terminal login asks them to press Enter first. Ruling 10 (a missed touch can be tried again): at a terminal, a touch not made
+in time is offered again ("No touch in time. Press Enter to try again, or Ctrl-C to stop."), as a new request on a new connection with a new exporter value and signature, and the same sign-in, which the broker has not spent (it never got the
+body; an OIDC request leaves an `issue_touch_required` record each time, as intended). At most 3 touches per request (an enrollment's two requests each have 3), and none after 2 minutes from the request's first try, so a typed password and code
+stay in memory at most that long plus a touch. Only a missed touch is retried: a wrong PIN, a pulled key, a changed connection, Ctrl-C or any answer of the broker ends the login, and a request whose body was sent is never sent again.
+An OIDC retry needs an ID token the broker still takes (`api.IssueTokenFresh`, 5 minutes, less a margin), else the login says to run `port49 login` again. A directory retry keeps the password and asks a fresh code, and nothing else, when
+the typed one is over 20 s old (the broker takes a step either side, so a code is good for at least 30 s). Without a terminal there is no retry. No broker rule changes.
 
 ## 14. Required test assertions
 
