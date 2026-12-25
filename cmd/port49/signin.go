@@ -152,21 +152,27 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 	// A touch not made in time is tried again, at a terminal: the password and code stay in memory only until
 	// this call returns, and for at most touchRetryWindow. A code typed long ago may have expired, and a retry
 	// asks a fresh one and nothing else.
-	got, err := withTouchRetries(stderr, func() error {
-		if stripSpace(code) == "" || touchNow().Sub(codeAt) <= codeFresh {
+	// A code typed before a slow PIN or a long wait is replaced before the touch: asked here, never after.
+	fresh := func() error {
+		if sf.touch == nil || stripSpace(code) == "" || codeStillTaken(codeAt, touchNow()) {
 			return nil
 		}
-		fresh, err := readSecret("code from your authenticator (the one you typed has expired): ", stderr)
+		next, err := readSecret(codeTooOld("code from your authenticator"), stderr)
 		if err != nil {
 			return err
 		}
-		if stripSpace(fresh) == "" {
+		if stripSpace(next) == "" {
 			return errors.New("no code was typed; run `port49 login` again")
 		}
-		code, codeAt = fresh, touchNow()
+		code, codeAt = next, touchNow()
 		request.Code = stripSpace(code)
 		return nil
-	}, func() (answered, error) {
+	}
+	if err := fresh(); err != nil {
+		request, password, code = api.SignInRequest{}, "", ""
+		return api.IssueResponse{}, err
+	}
+	got, err := withTouchRetries(stderr, fresh, func() (answered, error) {
 		r, e, err := postSignIn(ctx, sf.broker, pool, verify, request, name, sf.touch)
 		return answered{r, e}, err
 	})
@@ -176,6 +182,11 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 		return resp, err
 	}
 	return confirmEnrollment(ctx, sf, pool, verify, name, *enroll, csr, stdout, stderr)
+}
+
+// codeTooOld is the prompt for a code that replaces one the broker may no longer take.
+func codeTooOld(what string) string {
+	return what + " (the one you typed is too old: the broker takes a code for about 30 seconds): "
 }
 
 // stripSpace is a code as the authenticator shows it ("123 456") without its spaces.
@@ -417,20 +428,24 @@ func confirmEnrollment(ctx context.Context, sf *sessionFlags, pool *x509.CertPoo
 		}
 		typedAt := touchNow()
 		req := api.ConfirmRequest{Handle: enroll.Handle, Code: code, CSR: base64.RawURLEncoding.EncodeToString(csr)}
-		resp, err := withTouchRetries(stderr, func() error {
-			if touchNow().Sub(typedAt) <= codeFresh {
+		fresh := func() error {
+			if sf.touch == nil || codeStillTaken(typedAt, touchNow()) {
 				return nil
 			}
-			fresh, err := readSecret("first code from your authenticator (the one you typed has expired): ", stderr)
+			next, err := readSecret(codeTooOld("first code from your authenticator"), stderr)
 			if err != nil {
 				return err
 			}
-			if stripSpace(fresh) == "" {
+			if stripSpace(next) == "" {
 				return errors.New("no code was typed; run `port49 login` again")
 			}
-			req.Code, typedAt = stripSpace(fresh), touchNow()
+			req.Code, typedAt = stripSpace(next), touchNow()
 			return nil
-		}, func() (api.IssueResponse, error) {
+		}
+		if err := fresh(); err != nil {
+			return api.IssueResponse{}, err
+		}
+		resp, err := withTouchRetries(stderr, fresh, func() (api.IssueResponse, error) {
 			return postConfirm(ctx, sf.broker, pool, verify, req, name, sf.touch)
 		})
 		if err == nil || !wrongCode(err) {

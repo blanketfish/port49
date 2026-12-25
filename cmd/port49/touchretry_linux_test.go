@@ -12,6 +12,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/pivattest"
+	"github.com/blanketfish/port49/internal/totp"
 )
 
 // retryWorld records, in w's log, each "No touch in time" prompt as "retry", each other terminal
@@ -44,6 +45,7 @@ func retryWorld(t *testing.T, w *touchWorld, terminal bool, clock *atomic.Int64)
 		readSecret = func(p string, e io.Writer) (string, error) {
 			if strings.HasPrefix(p, "code from your authenticator") {
 				w.note("code")
+				fmt.Fprintln(e, p)
 			}
 			return secret(p, e)
 		}
@@ -161,4 +163,65 @@ func TestAnOIDCRetryWithATooOldTokenSaysToLogInAgain(t *testing.T) {
 	if err == nil || code == 0 || !strings.Contains(err.Error(), "run `port49 login` again") || w.touch.Signs() != 1 {
 		t.Fatalf("code %d: %v, %d touches", code, err, w.touch.Signs())
 	}
+}
+
+// A code is sent only if the broker will still take it when the touch is done: the longest touch is counted,
+// and a code that would be too old is replaced before the touch prompt (review finding 5).
+func TestACodeIsOnlySentWhileTheBrokerStillTakesIt(t *testing.T) {
+	secret := []byte("12345678901234567890")
+	// The worst moment to type a code: the last second of its step.
+	typed := time.Unix(1_700_000_010-1_700_000_010%30+29, 0)
+	code, err := totp.Code(secret, typed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for age := time.Duration(0); age <= 45*time.Second; age += time.Second {
+		if !codeStillTaken(typed, typed.Add(age)) {
+			continue
+		}
+		// It is judged as the touch ends, up to touchLongest after the check.
+		if _, err := totp.Check(secret, code, typed.Add(age+touchLongest), 0); err != nil {
+			t.Fatalf("a code checked at %v and sent after a %v touch was refused: %v", age, touchLongest, err)
+		}
+	}
+	if codeStillTaken(typed, typed.Add(30*time.Second)) || !codeStillTaken(typed, typed.Add(time.Second)) {
+		t.Error("the limit is not between a second and half a minute")
+	}
+}
+
+// The PIN now comes between the code and the request: a slow one makes a fresh code, asked before the touch.
+func TestASlowPINAsksAFreshCodeBeforeTheTouch(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	w.session.SetState(hwkey.Locked)
+	var clock atomic.Int64
+	retryWorld(t, w, true, &clock)
+	savedPIN := readPIN
+	t.Cleanup(func() { readPIN = savedPIN })
+	readPIN = func(string) ([]byte, error) {
+		w.note("pin")
+		clock.Add(int64(65 * time.Second))
+		return []byte("123456"), nil
+	}
+	w.touch.OnSign(func() error { w.note("touch"); return nil })
+	code, err, _, stderr := touchRoutes()["directory password"](t, w)
+	ev := w.log()
+	if err != nil || code != 0 || count(ev, "code") != 2 || indexOf(ev, "pin") > indexOf(ev, "touch") {
+		t.Fatalf("code %d: %v (%q) events %v", code, err, stderr, ev)
+	}
+	// The second code is asked after the PIN and before the touch, and says why.
+	if i := lastIndexOf(ev, "code"); i < indexOf(ev, "pin") || i > indexOf(ev, "touch") {
+		t.Fatalf("the fresh code was not asked between the PIN and the touch: %v", ev)
+	}
+	if !strings.Contains(stderr, "about 30 seconds") {
+		t.Errorf("the prompt does not say how long the broker takes a code: %q", stderr)
+	}
+}
+
+func lastIndexOf(events []string, e string) int {
+	for i := len(events) - 1; i >= 0; i-- {
+		if events[i] == e {
+			return i
+		}
+	}
+	return -1
 }

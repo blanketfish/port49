@@ -351,10 +351,21 @@ const touchTries = 3
 // long after the first, plus the touch's own 15 s.
 var touchRetryWindow = 2 * time.Minute
 
-// codeFresh is how long a typed authenticator code is surely still taken: the broker accepts a step either
-// side (totp.Window), so a code is good for at least one 30 s step after it was typed. A retry after more
-// than this asks a fresh code.
-const codeFresh = 20 * time.Second
+// A typed authenticator code is taken by the broker for a step either side of its own (totp.Window 1), so
+// at least one 30 s step after it was typed, whatever second of its step that was. It is judged when the
+// request's body arrives, which is after the touch: up to touchLongest after the check. codeMargin is left
+// for the network and a clock that is a little off.
+const (
+	codeTakenFor = 30 * time.Second
+	touchLongest = 15 * time.Second // hwkey.ErrTouchTimeout: "no touch within 15s"
+	codeMargin   = 3 * time.Second
+)
+
+// codeStillTaken is whether a code typed at typed is surely still taken by the broker when a touch that starts
+// at now has ended. When it is not, a fresh one is asked before the touch prompt.
+func codeStillTaken(typed, now time.Time) bool {
+	return now.Sub(typed)+touchLongest+codeMargin <= codeTakenFor
+}
 
 // touchNow is the clock of the retries, a var so a test moves it.
 var touchNow = time.Now
@@ -389,7 +400,21 @@ func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func(
 			touchNow().Sub(start) > touchRetryWindow {
 			return v, err
 		}
-		if _, rerr := readLine(noTouchPrompt, stderr); rerr != nil {
+		// The prompt ends itself when the window closes, and the window is checked again after Enter: the
+		// password and code kept for the retry are not held for a person who left.
+		answered := make(chan error, 1)
+		go func() { _, rerr := readLine(noTouchPrompt, stderr); answered <- rerr }()
+		select {
+		case rerr := <-answered:
+			if rerr != nil {
+				return v, err
+			}
+		case <-time.After(max(touchRetryWindow-touchNow().Sub(start), 0)):
+			fmt.Fprintln(stderr, "\nport49: it has been too long since you signed in to try the touch again: run `port49 login` again")
+			return v, err
+		}
+		if touchNow().Sub(start) > touchRetryWindow {
+			fmt.Fprintln(stderr, "port49: it has been too long since you signed in to try the touch again: run `port49 login` again")
 			return v, err
 		}
 		if rerr := ready(); rerr != nil {

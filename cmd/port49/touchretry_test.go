@@ -146,3 +146,44 @@ func TestAnIDTokenIsFreshEnoughForARetry(t *testing.T) {
 		t.Fatalf("nearly too old: %v", err)
 	}
 }
+
+// The window is checked after Enter too: a person who answers an hour later starts nothing (review finding 4).
+func TestTheRetryWindowIsCheckedAfterEnter(t *testing.T) {
+	retryRig(t, true)
+	saved := touchNow
+	t.Cleanup(func() { touchNow = saved })
+	now := time.Now()
+	touchNow = func() time.Time { return now }
+	readLine = func(string, io.Writer) (string, error) { now = now.Add(time.Hour); return "", nil }
+	calls := 0
+	var stderr bytes.Buffer
+	_, err := withTouchRetries(&stderr, func() error { return nil }, func() (int, error) { calls++; return 0, missed() })
+	if calls != 1 || err == nil || !strings.Contains(stderr.String(), "run `port49 login` again") {
+		t.Fatalf("%d touches, err %v, said %q; the second came an hour after the first", calls, err, stderr.String())
+	}
+}
+
+// The prompt itself ends when the window closes, so the password does not wait in memory for a person who left.
+func TestThePromptEndsWhenTheWindowCloses(t *testing.T) {
+	retryRig(t, true)
+	savedWindow := touchRetryWindow
+	touchRetryWindow = 150 * time.Millisecond
+	t.Cleanup(func() { touchRetryWindow = savedWindow })
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	readLine = func(string, io.Writer) (string, error) { <-release; return "", nil }
+	done := make(chan error, 1)
+	go func() {
+		var stderr bytes.Buffer
+		_, err := withTouchRetries(&stderr, func() error { return nil }, func() (int, error) { return 0, missed() })
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("no error")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the prompt is still open long after the window closed")
+	}
+}
