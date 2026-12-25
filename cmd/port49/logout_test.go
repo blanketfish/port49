@@ -27,6 +27,12 @@ const logoutBroker = "https://broker.example:8443"
 // signedOut counts the logouts it was asked.
 func leavingAgent(t *testing.T, broker string) (sock string, signedOut *atomic.Int32) {
 	t.Helper()
+	return leavingAgentKey(t, broker, "")
+}
+
+// leavingAgentKey is leavingAgent whose session key is keyRef.
+func leavingAgentKey(t *testing.T, broker, keyRef string) (sock string, signedOut *atomic.Int32) {
+	t.Helper()
 	d, err := os.MkdirTemp("", "p49c")
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +49,7 @@ func leavingAgent(t *testing.T, broker string) (sock string, signedOut *atomic.I
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
 		case "GET /status":
-			_ = json.NewEncoder(w).Encode(agent.Status{Broker: broker})
+			_ = json.NewEncoder(w).Encode(agent.Status{Broker: broker, KeyRef: keyRef})
 		case "POST /logout":
 			signedOut.Add(1)
 			_, _ = w.Write([]byte("{}"))
@@ -173,22 +179,27 @@ func TestLogoutWithNoAgent(t *testing.T) {
 	}
 }
 
-// A person's own certificate and key are never deleted: the agent is stopped and nothing else is.
+// A person's own certificate and key are never deleted; what port49 issued is, whatever the config names.
 func TestLogoutNeverDeletesAPersonsOwnCertificate(t *testing.T) {
 	own := privateDir(t)
 	cert, key := filepath.Join(own, "me.pem"), filepath.Join(own, "me-key.pem")
 	keep(t, cert, key)
 	f := logoutHome(t, "method: x509\ncert: "+cert+"\nkey: "+key+"\n")
-	keep(t, f.cert, f.key) // issued files of some earlier login stay too: this login did not use them
+	keep(t, f.cert, f.key) // what port49 issued is deleted all the same, whatever the config names
 	sock, signedOut := leavingAgent(t, logoutBroker)
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
 	var out, errb bytes.Buffer
 	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: signed out\n" || signedOut.Load() != 1 {
 		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
 	}
-	for _, p := range []string{cert, key, f.cert, f.key} {
+	for _, p := range []string{cert, key} {
 		if !exists(p) {
 			t.Errorf("%s was deleted", p)
+		}
+	}
+	for _, p := range []string{f.cert, f.key} {
+		if exists(p) {
+			t.Errorf("%s, which port49 issued, was left: the next login would need no password", p)
 		}
 	}
 }
@@ -219,5 +230,20 @@ func TestLogoutHelpSaysWhatItDoesNotDo(t *testing.T) {
 		if !strings.Contains(help, want) {
 			t.Errorf("the help lacks %q: %s", want, help)
 		}
+	}
+}
+
+// A login with another config than the default one: the key the agent holds names the certificate to delete.
+func TestLogoutDeletesTheCertificateOfTheKeyTheAgentHolds(t *testing.T) {
+	f := logoutHome(t, "method: oidc\n") // this config names no issued_key
+	keep(t, f.tokenCert)
+	sock, _ := leavingAgentKey(t, logoutBroker, "pkcs11:token=YubiKey;id=%01")
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	var out, errb bytes.Buffer
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: signed out\n" {
+		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+	if exists(f.tokenCert) {
+		t.Fatal("the certificate for the key the agent held was left")
 	}
 }

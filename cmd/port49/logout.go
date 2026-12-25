@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"syscall"
 	"time"
 
 	"github.com/blanketfish/port49/internal/agent"
@@ -36,28 +37,46 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 	ctx, c := context.Background(), agent.NewClient(agent.SocketPath())
 
 	// The agent first: whatever is wrong with the config file, a person who asks to sign out is signed out.
+	// "Nobody was signed in" is said only when nothing listens at the socket.
 	var brokers []string
+	var keyRefs []string
 	stopped := false
-	switch st, err := c.Status(ctx); {
-	case err == nil:
-		brokers = append(brokers, st.Broker)
-		if err := c.Logout(ctx); err != nil {
+	listening, pid, err := c.Presence()
+	if err != nil {
+		fmt.Fprintln(stderr, "port49 logout:", unprefixed(err))
+		return 1
+	}
+	if pid == os.Getpid() {
+		pid = 0 // never this process, whatever listens in it (a test's agent)
+	}
+	if listening {
+		sctx, cancel := context.WithTimeout(ctx, agentAnswerWait)
+		st, err := c.Status(sctx)
+		cancel()
+		if err == nil {
+			brokers = append(brokers, st.Broker)
+			if st.KeyRef != "" {
+				keyRefs = append(keyRefs, st.KeyRef)
+			}
+			lctx, cancel := context.WithTimeout(ctx, agentAnswerWait)
+			err = c.Logout(lctx)
+			cancel()
 			if errors.Is(err, agent.ErrAgentTooOld) {
 				fmt.Fprintln(stderr, "port49 logout: the running agent is older than this port49 and cannot be told to stop; "+
-					"stop it with `kill <agent pid>`, the number `port49 login` printed")
-			} else {
-				fmt.Fprintln(stderr, "port49 logout:", unprefixed(err))
+					"end it with `kill "+pidWords(pid)+"`, then run `port49 logout` again")
+				return 1
 			}
-			return 1
 		}
-		if !agentGone(ctx, c) {
+		if err != nil {
+			// It took the connection and did not answer: stopped, or stuck. Not "no agent".
+			if !endSilentAgent(c, pid, stderr) {
+				return 1
+			}
+		} else if !agentGone(c, pid) {
 			fmt.Fprintln(stderr, "port49 logout: the agent was told to stop and is still running; run `port49 logout` again")
 			return 1
 		}
 		stopped = true
-	case !errors.Is(err, agent.ErrNoAgent):
-		fmt.Fprintln(stderr, "port49 logout:", unprefixed(err))
-		return 1
 	}
 
 	// Never read the CAs: a config file that names one that is gone must not stop a logout.
@@ -79,17 +98,18 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 		brokers = append(brokers, f.Broker)
 	}
 
-	// A person's own certificate and key are never deleted: only what port49 issued, in its own folder.
-	own := f.Method == "x509" || (f.Method == "" && (f.Cert != "" || f.Key != ""))
+	// Only what port49 issued is deleted, in its own folder, whatever the config or the flags name as the
+	// person's own certificate: those files are never touched. The key the agent held is tried too, since the
+	// login may have used another config than this one.
 	removed := false
-	if !own {
-		seen := map[string]bool{}
-		for _, b := range brokers {
-			if seen[b] {
+	seen := map[string]bool{}
+	for _, b := range brokers {
+		for _, ref := range append([]string{f.IssuedKey}, keyRefs...) {
+			if seen[b+"\x00"+ref] {
 				continue
 			}
-			seen[b] = true
-			sf := &sessionFlags{broker: b, issuedKeyStore: f.IssuedKeyStore, issuedKey: f.IssuedKey}
+			seen[b+"\x00"+ref] = true
+			sf := &sessionFlags{broker: b, issuedKeyStore: f.IssuedKeyStore, issuedKey: ref}
 			did, err := removeIssuedFiles(sf)
 			if err != nil {
 				fmt.Fprintf(stderr, "port49 logout: %v; until it is deleted, `port49 login` may sign you in with no password\n", err)
@@ -106,11 +126,40 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// agentGone waits until the agent that was told to sign out has left its socket, so a login that follows
-// at once starts a new agent and does not find this one still listening.
-func agentGone(ctx context.Context, c *agent.Client) bool {
+// agentAnswerWait is how long logout waits for an agent that holds the socket to answer.
+var agentAnswerWait = 5 * time.Second
+
+func pidWords(pid int) string {
+	if pid > 0 {
+		return fmt.Sprint(pid)
+	}
+	return "<the agent's process id>"
+}
+
+// endSilentAgent handles an agent that holds its socket and does not answer. It ends it only when the socket's
+// peer credentials prove it is this user's process (never this process itself), and says so when it cannot. True
+// is an agent that is gone.
+func endSilentAgent(c *agent.Client, pid int, stderr io.Writer) bool {
+	if pid <= 0 {
+		fmt.Fprintln(stderr, "port49 logout: your agent holds its socket and does not answer, so nobody was signed out. "+
+			"Find it with `ps -u $USER` (its command is `port49 agent`), end it with `kill`, then run `port49 logout` again")
+		return false
+	}
+	fmt.Fprintf(stderr, "port49 logout: your agent (process %d) does not answer; ending it\n", pid)
+	_ = syscall.Kill(pid, syscall.SIGTERM)
+	if agentGone(c, pid) {
+		return true
+	}
+	fmt.Fprintf(stderr, "port49 logout: your agent (process %d) is still running; end it with `kill -9 %d`, then run `port49 logout` again\n", pid, pid)
+	return false
+}
+
+// agentGone waits until the agent that was told to sign out has left: nothing listens at its socket and, when
+// its process is known, the process has exited. A login that follows at once then starts a new agent and does
+// not find this one, or have its socket deleted by it.
+func agentGone(c *agent.Client, pid int) bool {
 	for deadline := time.Now().Add(agentShutdownWait + 3*time.Second); time.Now().Before(deadline); {
-		if _, err := c.Status(ctx); errors.Is(err, agent.ErrNoAgent) {
+		if l, _, err := c.Presence(); err == nil && !l && (pid <= 0 || !processRunning(pid)) {
 			return true
 		}
 		time.Sleep(50 * time.Millisecond)

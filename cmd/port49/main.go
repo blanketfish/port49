@@ -879,7 +879,10 @@ func agentMain(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "port49 agent:", unprefixed(err))
 		return 1
 	}
-	defer os.Remove(sf.socket)
+	// Remove the socket at exit only while it is this agent's own: a login that follows a logout at once
+	// makes a new agent's socket at this path while this one still waits for calls in progress.
+	mine, _ := os.Lstat(sf.socket)
+	defer removeSocketIfOwn(sf.socket, mine)
 	srv := &http.Server{Handler: panicsafe.Wrap(a.Handler(), nil), ReadHeaderTimeout: 10 * time.Second, ConnContext: agent.ConnContext}
 	go func() { _ = srv.Serve(ln) }()
 	fmt.Fprintf(stderr, "port49 agent: connected to %s; the session ends at %s (max_session_age %ds)\n",
@@ -950,6 +953,17 @@ func revokedWords(agentLog string) string {
 		}
 	}
 	return "it was revoked"
+}
+
+// removeSocketIfOwn removes path only if it is still the file mine describes (the same file, made at the same
+// instant: a freed inode is reused).
+func removeSocketIfOwn(path string, mine os.FileInfo) {
+	if mine == nil {
+		return
+	}
+	if now, err := os.Lstat(path); err == nil && os.SameFile(mine, now) && mine.ModTime().Equal(now.ModTime()) {
+		_ = os.Remove(path)
+	}
 }
 
 // shutdownSocket ends the agent's socket server. Shutdown, not Close: the
