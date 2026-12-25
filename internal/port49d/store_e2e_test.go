@@ -125,7 +125,15 @@ func lastCommandPrincipal(t *testing.T, log *syncBuffer) string {
 // to the context's ceiling there, not at the login.
 func loginSession(t *testing.T, dev tacacsClient, tok string, log *syncBuffer) {
 	t.Helper()
-	if st := dev.login("alice", tok); st != wire.AuthenStatusPass {
+	// ERROR is store_unavailable: a store call past the fleet's 200ms call_timeout on a loaded runner leaves the token
+	// unspent, and a device asks again (#102). Any other refusal fails at once, and so does an ERROR that stays for 10s.
+	st, begin := dev.login("alice", tok), time.Now()
+	for st == wire.AuthenStatusError && time.Since(begin) < 10*time.Second {
+		time.Sleep(200 * time.Millisecond)
+		st = dev.login("alice", tok)
+		t.Logf("login: ERROR, asked again after %v", time.Since(begin).Round(time.Millisecond))
+	}
+	if st != wire.AuthenStatusPass {
 		t.Fatalf("login: %d; log %s", st, log.String())
 	}
 	if r := dev.authorize("alice"); r.Status != wire.AuthorStatusPassAdd {
