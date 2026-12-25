@@ -5292,7 +5292,7 @@
 <ul>
 <li><code>iss</code> equals <a href="../../reference/config/port49d/#broker-identity-humans-issuer"><code>issuer</code></a>, and <code>aud</code> names
   <a href="../../reference/config/port49d/#broker-identity-humans-client_id"><code>client_id</code></a>.</li>
-<li><code>exp</code>, <code>iat</code> and <code>auth_time</code> are numbers. A token without <code>auth_time</code> is refused with <code>it has no auth_time, so no session ceiling can be set</code>.</li>
+<li><code>exp</code>, <code>iat</code> and <code>auth_time</code> are numbers. A token without <code>auth_time</code> is refused with <code>the provider did not send the auth_time claim</code> and the fix. In Entra ID an admin adds <code>auth_time</code> as an optional claim on the ID token.</li>
 <li><code>sub</code> is 1 to 255 printable ASCII characters.</li>
 <li>The claim in <a href="../../reference/config/port49d/#broker-identity-humans-principal_claim"><code>principal_claim</code></a> (<code>email</code>, <code>preferred_username</code> or
   <code>upn</code>) is a string in printable ASCII with an <code>@</code>, at most 255 characters. port49 lower-cases it into <code>user:&lt;value&gt;</code>.</li>

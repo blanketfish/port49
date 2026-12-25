@@ -5312,7 +5312,7 @@ port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w">
 <div class="admonition warning">
 <p class="admonition-title">A passing diff still needs a reader</p>
 <p><code>policy diff</code> fails when a protection gets weaker. It passes when someone gets a new grant or a new command, and when someone loses access,
-you too. It also passes when a shared key stops working. Read every <code>access:</code>, <code>widens:</code>, <code>narrows:</code> and <code>keys:</code> line:</p>
+you too. It also passes when a shared key stops working. It opens with <code>NO ACCESS LEFT</code> if nobody keeps a grant. Read every <code>access:</code>, <code>widens:</code>, <code>narrows:</code> and <code>keys:</code> line:</p>
 <div class="highlight"><span class="filename">You should see</span><pre><span></span><code>access: bob gains every grant on leaf1
 access: alice loses every grant on core1
 widens: bob on core1: "clear counters" was no_rule_matched, now permitted by "clear counters **" (helpdesk)

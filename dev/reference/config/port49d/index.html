@@ -6487,7 +6487,7 @@
 <td><a id="broker-identity-humans-issuer"></a><code>broker.identity.humans.[].issuer</code></td>
 <td>string</td>
 <td>required</td>
-<td><code>oidc</code>: your provider's issuer URL, spelled exactly as in its discovery document.</td>
+<td><code>oidc</code>: your provider's issuer URL, spelled exactly as in its discovery document. It must send <code>auth_time</code> in ID tokens.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-client_id"></a><code>broker.identity.humans.[].client_id</code></td>
@@ -6499,7 +6499,7 @@
 <td><a id="broker-identity-humans-principal_claim"></a><code>broker.identity.humans.[].principal_claim</code></td>
 <td>string</td>
 <td><code>preferred_username</code></td>
-<td><code>oidc</code>, required: the claim that names the person: <code>preferred_username</code>, <code>email</code> or <code>upn</code>. Choose one that only your provider's administrators can set.</td>
+<td><code>oidc</code>, required: the claim that names the person: <code>preferred_username</code> (needs <code>scopes: [profile]</code>), <code>email</code> (needs <code>scopes: [email]</code>) or <code>upn</code>. Choose one that only your provider's administrators can set.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-principal_domains"></a><code>broker.identity.humans.[].principal_domains</code></td>
@@ -6511,7 +6511,7 @@
 <td><a id="broker-identity-humans-scopes"></a><code>broker.identity.humans.[].scopes</code></td>
 <td>list of string</td>
 <td></td>
-<td><code>oidc</code>: more scopes to ask for, besides <code>openid</code>.</td>
+<td><code>oidc</code>: more scopes to ask for. <code>openid</code> is always added; <code>preferred_username</code> needs <code>profile</code>, <code>email</code> needs <code>email</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-algorithms"></a><code>broker.identity.humans.[].algorithms</code></td>

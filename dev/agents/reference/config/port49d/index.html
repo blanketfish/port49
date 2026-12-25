@@ -6070,7 +6070,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-humans-issuer"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-issuer"><code>broker.identity.humans.[].issuer</code></a></td>
 <td>string</td>
-<td><code>oidc</code> and <code>k8s</code>: the provider's issuer URL, <code>https</code> with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required.</td>
+<td><code>oidc</code> under <code>humans</code>: the provider's issuer URL, <code>https</code> with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required.<br><br>The provider must also put <code>auth_time</code> in its ID tokens, because port49 refuses a token that does not say when the person signed in; in Microsoft Entra ID an admin adds it as an optional claim on the ID token in the app registration.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-client_id"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-client_id"><code>broker.identity.humans.[].client_id</code></a></td>
@@ -6080,7 +6080,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-humans-principal_claim"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-principal_claim"><code>broker.identity.humans.[].principal_claim</code></a></td>
 <td>string</td>
-<td><code>oidc</code> under <code>humans</code>, required, with no default: <code>preferred_username</code>, <code>email</code> or <code>upn</code>. Choose the claim only your provider's administrators can set.</td>
+<td><code>oidc</code> under <code>humans</code>, required, with no default: <code>preferred_username</code>, <code>email</code> or <code>upn</code>.<br><br>Choose the claim only your provider's administrators can set. port49 adds only the <code>openid</code> scope on its own, and most providers send <code>preferred_username</code> only when the scope <code>profile</code> is asked for and <code>email</code> only for the scope <code>email</code>: list the one you need under <code>scopes</code> (<code>scopes: [profile]</code> or <code>scopes: [email]</code>). With <code>email</code>, the token must also say <code>email_verified: true</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-principal_domains"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-principal_domains"><code>broker.identity.humans.[].principal_domains</code></a></td>
@@ -6090,7 +6090,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-humans-scopes"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-scopes"><code>broker.identity.humans.[].scopes</code></a></td>
 <td>list of string</td>
-<td><code>oidc</code> under <code>humans</code>: extra scopes to request beyond <code>openid</code>, each printable ASCII with no space.</td>
+<td><code>oidc</code> under <code>humans</code>: extra scopes to request beyond <code>openid</code>, which is always added, each printable ASCII with no space. port49 asks for no other scope for you: <code>principal_claim: preferred_username</code> needs <code>scopes: [profile]</code>, and <code>principal_claim: email</code> needs <code>scopes: [email]</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-algorithms"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-algorithms"><code>broker.identity.humans.[].algorithms</code></a></td>
