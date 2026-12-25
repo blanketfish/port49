@@ -326,20 +326,20 @@ broker.identity.humans.[].trust_anchor_file:
   short: "`x509`: the one CA certificate that signs people's certificates."
   full: &id_anchor "`x509` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `x509` verifier per list, and the two lists may not name the same file. Read once, at start."
 broker.identity.humans.[].issuer:
-  short: "`oidc`: your provider's issuer URL, spelled exactly as in its discovery document."
-  full: &id_issuer "`oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required."
+  short: "`oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens."
+  full: "`oidc` under `humans`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required. The provider must also put `auth_time` in its ID tokens, because port49 refuses a token that does not say when the person signed in; in Microsoft Entra ID an admin adds it as an optional claim on the ID token in the app registration."
 broker.identity.humans.[].client_id:
   short: "`oidc`, required: the client id you registered for port49."
   full: &id_client_id "`oidc` under `humans`, required: the public client's id, which a person's ID token names in `aud`."
 broker.identity.humans.[].principal_claim:
-  short: "`oidc`, required: the claim that names the person: `preferred_username`, `email` or `upn`. Choose one that only your provider's administrators can set."
-  full: &id_claim "`oidc` under `humans`, required, with no default: `preferred_username`, `email` or `upn`. Choose the claim only your provider's administrators can set."
+  short: "`oidc`, required: the claim that names the person: `preferred_username` (needs `scopes: [profile]`), `email` (needs `scopes: [email]`) or `upn`. Choose one that only your provider's administrators can set."
+  full: "`oidc` under `humans`, required, with no default: `preferred_username`, `email` or `upn`. Choose the claim only your provider's administrators can set. port49 adds only the `openid` scope on its own, and most providers send `preferred_username` only when the scope `profile` is asked for and `email` only for the scope `email`: list the one you need under `scopes` (`scopes: [profile]` or `scopes: [email]`). With `email`, the token must also say `email_verified: true`."
 broker.identity.humans.[].principal_domains:
   short: "`oidc` and `directory_password`, required: the domains whose people may sign in here. Subdomains don't count."
   full: &id_domains "`oidc` and `directory_password` under `humans`, required: the domains whose people this verifier may name (`user:<name>@<domain>`), each a name with a dot and no `@`, lower-cased. Matched exactly; no subdomain is implied. Two verifiers at different issuers may not share a domain, and a `directory_password` verifier may not share one with an `oidc` verifier."
 broker.identity.humans.[].scopes:
-  short: "`oidc`: more scopes to ask for, besides `openid`."
-  full: &id_scopes "`oidc` under `humans`: extra scopes to request beyond `openid`, each printable ASCII with no space."
+  short: "`oidc`: more scopes to ask for. `openid` is always added; `preferred_username` needs `profile`, `email` needs `email`."
+  full: "`oidc` under `humans`: extra scopes to request beyond `openid`, which is always added, each printable ASCII with no space. port49 asks for no other scope for you: `principal_claim: preferred_username` needs `scopes: [profile]`, and `principal_claim: email` needs `scopes: [email]`."
 broker.identity.humans.[].algorithms:
   short: "`oidc`: the token signature algorithms accepted, from `RS256`, `PS256`, `ES256`, `ES384` and `EdDSA`."
   full: &id_algs "`oidc` and `k8s`: the token signature algorithms accepted, from `RS256`, `PS256`, `ES256`, `ES384` and `EdDSA`. Default `RS256`. `none` and the `HS` algorithms are refused."
@@ -384,7 +384,7 @@ broker.identity.machines.[].spiffe_trust_domains:
   full: "`x509` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ."
 broker.identity.machines.[].issuer:
   short: "`oidc` and `k8s`: the issuer URL, spelled exactly as in the discovery document."
-  full: *id_issuer
+  full: "`oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required."
 broker.identity.machines.[].audience:
   short: "`oidc` and `k8s`, required: the audience a token must be made for."
   full: "Required for `oidc` (the API identifier a client-credentials token names in `aud`) and for `k8s` (the audience your pods' projected token volume asks for)."

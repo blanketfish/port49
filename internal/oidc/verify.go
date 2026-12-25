@@ -447,7 +447,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		at, ok := numericDate(c.AuthTime)
 		switch {
 		case !ok:
-			return Assertion{}, refuse(ErrInvalid, "invalid", "it has no auth_time, so no session ceiling can be set")
+			return Assertion{}, refuse(ErrInvalid, "invalid", "%s", noAuthTime)
 		case at.After(now.Add(t.ClockSkew)):
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its auth_time is ahead of the broker's clock by more "+
 				"than broker.identity.clock_skew")

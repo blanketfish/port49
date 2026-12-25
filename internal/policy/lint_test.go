@@ -62,6 +62,26 @@ grants:
 			t.Errorf("%s: %q, want one finding containing %q", kind, got[kind], want)
 		}
 	}
+	// A subject that holds api: and no grant is not told to go.
+	api := mustParse(t, `
+roles:
+  - {name: ro, privilege: readonly, permit: [show **]}
+subjects:
+  - {name: bot, identity: "user:bot@example.com", username: bot, token_ttl: 60s, api: [revoke_others]}
+  - {name: gone, identity: "user:gone@example.com", username: gone, token_ttl: 60s}
+`)
+	msgs := map[string]string{}
+	for _, f := range api.Lint(noon) {
+		if f.Kind == FindingGrantlessSubject {
+			msgs[strings.SplitN(f.Message, " has", 2)[0]] = f.Message
+		}
+	}
+	if m := msgs[`subject "bot"`]; strings.Contains(m, "remove the block") || !strings.Contains(m, "API-only") {
+		t.Errorf("api-only subject: %q", m)
+	}
+	if m := msgs[`subject "gone"`]; !strings.Contains(m, "remove the block") {
+		t.Errorf("plain grantless subject: %q", m)
+	}
 	if _, ok := got[FindingGroupSubject]; ok {
 		t.Error("no group subject here")
 	}

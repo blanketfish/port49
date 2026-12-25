@@ -152,7 +152,16 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	}
 	for name, sub := range p.subs {
 		if len(p.Grants(name)) == 0 {
-			add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block", name)
+			if len(sub.API) > 0 {
+				// Spec §5.1.5: a block with no grants is still reported. An
+				// api: subject may be API-only on purpose, so it is not told
+				// to go; its rights are reported by api_rights as well.
+				add(FindingGrantlessSubject, "subject %q has no grant, so it cannot log in to any device; it holds "+
+					"api: rights only. If it is an API-only subject, leave it; if it should log in to devices, add a grant",
+					name)
+			} else {
+				add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block", name)
+			}
 		}
 		if sub.Domain == DomainMachines && len(sub.Identity) > 0 && sub.Username == "" && allSPIFFE(sub.Identity) &&
 			len(p.Grants(name)) > 0 {
@@ -662,6 +671,22 @@ func (p *Policy) Reach(platformName string, now time.Time) (devices, subjects in
 		}
 	}
 	return devices, len(holds)
+}
+
+// SubjectsWithAccess is the names of the subjects that hold a grant on at
+// least one device of the inventory at now, sorted. `policy diff` compares two
+// of these to say when a change leaves nobody, or a subject, with no access.
+func (p *Policy) SubjectsWithAccess(now time.Time) []string {
+	var out []string
+	for _, name := range sortedKeys(p.subs) {
+		for _, d := range p.env.Devices {
+			if len(p.compose(p.subs[name], d, now).grants) > 0 {
+				out = append(out, name)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // onGeneric reports whether a platform's adapter is the generic one, or a

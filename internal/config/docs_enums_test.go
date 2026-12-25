@@ -59,7 +59,8 @@ func portEnums() []portEnum {
 		{key: "broker.identity.machines.[].type", accept: []string{"x509", "oidc", "directory_password", "k8s"},
 			others: []string{"humans", "machines"}, takes: identityType},
 		{key: "broker.identity.humans.[].principal_claim",
-			accept: []string{oidc.ClaimPreferredUsername, oidc.ClaimEmail, oidc.ClaimUPN}, others: []string{"oidc", "humans"},
+			accept: []string{oidc.ClaimPreferredUsername, oidc.ClaimEmail, oidc.ClaimUPN},
+			others: []string{"oidc", "humans", "openid", "profile", "scopes"}, // the scopes a claim needs
 			takes: func(t *testing.T, v string) bool {
 				_, err := checkOIDCVerifier("broker.identity.humans[0]", oidc.Humans, identityVerifierYAML{Type: "oidc",
 					Issuer: "https://sso.example.com/realms/corp", ClientID: "c", PrincipalClaim: v,

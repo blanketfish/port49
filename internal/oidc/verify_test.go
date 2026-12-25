@@ -310,6 +310,24 @@ func TestRequiredClaims(t *testing.T) {
 	}
 }
 
+// A provider that leaves auth_time out is told what to change: the operator
+// reads this in the log and the person at port49 login.
+func TestMissingAuthTimeSaysWhatToDo(t *testing.T) {
+	iss, c := oidctest.NewIssuer(t), newClock()
+	set := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername))
+	raw := iss.IDToken(t, "k1", clientID, "x", c.Now(), map[string]any{"preferred_username": "alice@corp.example.com",
+		"auth_time": nil})
+	_, err := set.Verify(context.Background(), raw)
+	if err == nil {
+		t.Fatal("accepted")
+	}
+	for _, want := range []string{"did not send the auth_time claim", "when the person signed in", "Entra ID", "optional claim"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("%q lacks %q", err, want)
+		}
+	}
+}
+
 func TestThePrincipalClaim(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
 	for _, k := range []struct {

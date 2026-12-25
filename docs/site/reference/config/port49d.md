@@ -288,11 +288,11 @@ broker:
 | <a id="broker-identity-humans"></a>`broker.identity.humans` | block |  | How people sign in: `x509` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way. |
 | <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string |  | The way to sign in: `x509`, `oidc` or `directory_password`. |
 | <a id="broker-identity-humans-trust_anchor_file"></a>`broker.identity.humans.[].trust_anchor_file` | string |  | `x509`: the one CA certificate that signs people's certificates. |
-| <a id="broker-identity-humans-issuer"></a>`broker.identity.humans.[].issuer` | string | required | `oidc`: your provider's issuer URL, spelled exactly as in its discovery document. |
+| <a id="broker-identity-humans-issuer"></a>`broker.identity.humans.[].issuer` | string | required | `oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens. |
 | <a id="broker-identity-humans-client_id"></a>`broker.identity.humans.[].client_id` | string |  | `oidc`, required: the client id you registered for port49. |
-| <a id="broker-identity-humans-principal_claim"></a>`broker.identity.humans.[].principal_claim` | string | `preferred_username` | `oidc`, required: the claim that names the person: `preferred_username`, `email` or `upn`. Choose one that only your provider's administrators can set. |
+| <a id="broker-identity-humans-principal_claim"></a>`broker.identity.humans.[].principal_claim` | string | `preferred_username` | `oidc`, required: the claim that names the person: `preferred_username` (needs `scopes: [profile]`), `email` (needs `scopes: [email]`) or `upn`. Choose one that only your provider's administrators can set. |
 | <a id="broker-identity-humans-principal_domains"></a>`broker.identity.humans.[].principal_domains` | list of string |  | `oidc` and `directory_password`, required: the domains whose people may sign in here. Subdomains don't count. |
-| <a id="broker-identity-humans-scopes"></a>`broker.identity.humans.[].scopes` | list of string |  | `oidc`: more scopes to ask for, besides `openid`. |
+| <a id="broker-identity-humans-scopes"></a>`broker.identity.humans.[].scopes` | list of string |  | `oidc`: more scopes to ask for. `openid` is always added; `preferred_username` needs `profile`, `email` needs `email`. |
 | <a id="broker-identity-humans-algorithms"></a>`broker.identity.humans.[].algorithms` | list of string | `RS256` | `oidc`: the token signature algorithms accepted, from `RS256`, `PS256`, `ES256`, `ES384` and `EdDSA`. |
 | <a id="broker-identity-humans-ca_file"></a>`broker.identity.humans.[].ca_file` | string |  | `oidc`: the CA of the provider's TLS certificate. Without it, the system's CAs are used. |
 | <a id="broker-identity-humans-second_factor"></a>`broker.identity.humans.[].second_factor` | string |  | `directory_password`, required: `totp`, the only value. |

@@ -310,7 +310,8 @@ func transportRefusal(d Device) string {
 			"transport and transport_field lines back as they were, and restart port49-inventory. Otherwise write tls in " +
 			"the device's transport field, or tcp to move it to the shared key"
 	default:
-		return fmt.Sprintf("has transport %q, which is not tcp or tls", d.Transport)
+		return fmt.Sprintf("has transport %q, which is not tcp or tls: write one of them, in lower case and with nothing "+
+			"else, in the device's transport field", d.Transport)
 	}
 }
 
