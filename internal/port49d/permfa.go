@@ -149,7 +149,7 @@ func readLimited(path string, limit int64, what string) ([]byte, error) {
 	return fence.Read(path, limit, what)
 }
 
-// issueTouchX509Notice is the line check-config and the start say when require_hardware_key_touch is on
+// issueTouchX509Notice is the line check-config (as a notice) and the start say when require_hardware_key_touch is on
 // and an x509 verifier for people is also listed: a certificate from the organization's own CA is not
 // port49's to issue, so the setting cannot reach it (spec §13 decision 77 ruling 6). "" otherwise.
 func issueTouchX509Notice(cfg config.Config) string {

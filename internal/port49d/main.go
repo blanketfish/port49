@@ -412,6 +412,9 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		b.PerLoginMFA = loadPerLoginMFAUnder(proc, id.PerLoginMFA, b.RequireHardwareKeyTouch, func(format string, args ...any) {
 			fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
 		})
+		if w := issueTouchX509Notice(cfg); w != "" {
+			fmt.Fprintf(stderr, "%s: broker: %s\n", proc, w)
+		}
 	}
 	// Once the verifiers are known: a requirement none of them meets is said
 	// now, never refused (decision 45 ruling 18); each swap says it again.

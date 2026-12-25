@@ -430,6 +430,9 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 		code, raw := rt.post(c, csrFor(t, r.sess, "good"), nil)
 		if e := answerOf(t, raw); code != 401 || e.Error != "issue_touch_required" || e.Detail == "" {
 			t.Errorf("%s, no proof: answered %d %s, want 401 issue_touch_required", rt.name, code, e.Error)
+		} else if !strings.Contains(e.Detail, "update port49") || !strings.Contains(e.Detail, "port49 hwkey setup") {
+			// An older client cannot send a touch, so setting its key up does not help it.
+			t.Errorf("%s, no proof: the answer %q does not say to set up the key and then to update port49", rt.name, e.Detail)
 		}
 		if n := r.denies(t, rt.event, "issue_touch_required"); n != before+1 {
 			t.Errorf("%s, no proof: %d new deny records, want 1", rt.name, n-before)

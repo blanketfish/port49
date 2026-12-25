@@ -319,10 +319,20 @@ func TestNoSecurityKeyIsSaidBeforeAnythingIsAsked(t *testing.T) {
 	typingInto(t, w, "")
 	sf := signInFlags(tb.signInBroker) // no issued_key, no touch_key
 	var out, errb bytes.Buffer
+	opened := 0
+	savedOpen := openKeyRef
+	openKeyRef = func(ref string, pin []byte) (hwkey.Key, error) { opened++; return savedOpen(ref, pin) }
+	t.Cleanup(func() { openKeyRef = savedOpen })
 	_, code, err := issueCertificate(context.Background(), sf, tb.pool, &out, &errb)
+	// The words of the first check, made from the configuration alone: the later check (the login's key is
+	// not on a security key) says other words, so a login that skipped this one fails here.
 	if err == nil || code != 1 || !strings.Contains(err.Error(), "touch of your security key") ||
-		!strings.Contains(err.Error(), "port49 hwkey setup") && !strings.Contains(err.Error(), "security key support") {
+		!strings.Contains(err.Error(), "names no security key for it (issued_key and touch_key)") ||
+		!strings.Contains(err.Error(), "port49 hwkey setup") {
 		t.Fatalf("%d %v", code, err)
+	}
+	if opened != 0 || errb.Len() != 0 {
+		t.Fatalf("a key was opened %d times, and %q was said, before the refusal", opened, errb.String())
 	}
 	if ev := w.log(); len(ev) != 0 {
 		t.Fatalf("something happened before the refusal: %v", ev)

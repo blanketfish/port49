@@ -268,7 +268,8 @@ const (
 )
 
 const touchNeededWords = "this broker issues a certificate only with a touch of your security key: plug the key in and " +
-	"run `port49 login` again; if it is not set up for port49 yet, run `port49 hwkey setup` first"
+	"run `port49 login` again; if it is not set up for port49 yet, run `port49 hwkey setup` first; if you have done " +
+	"that, update port49, because an older one cannot send the touch"
 
 // issueTouch judges the touch a certificate request carries, before anything
 // is spent, counted or asked of the directory (decision 77 rulings 2 and 3).
