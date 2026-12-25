@@ -419,8 +419,17 @@ func TestATouchNotMadePostsNothing(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "touch was not made") || strings.Contains(err.Error(), "unreachable") {
 		t.Fatalf("%v", err)
 	}
-	if n := len(tb.to("/v1/sign-in")); n != 0 {
-		t.Fatalf("%d sign-in requests were sent after a touch that was not made", n)
+	// The headers went first and the connection was then dropped: a request may have
+	// been seen, and none carries a body (the password and the proof are in the body).
+	for _, sent := range tb.to("/v1/sign-in") {
+		if len(bytes.TrimSpace(sent.body)) != 0 {
+			t.Fatal("a body reached the broker after a touch that was not made")
+		}
+	}
+	for _, j := range tb.judgements() { // the broker may have seen the headers and judged an empty body
+		if j != "sign-in none" {
+			t.Fatalf("the broker judged %q after a touch that was not made", j)
+		}
 	}
 }
 
