@@ -133,7 +133,7 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 			"second factor's secret; run `port49 login` at a terminal, or type your authenticator's code")
 	}
 	resp, enroll, err := postSignIn(ctx, sf.broker, pool, verify, api.SignInRequest{Name: name, Password: password,
-		Code: stripSpace(code), CSR: base64.RawURLEncoding.EncodeToString(csr)}, name)
+		Code: stripSpace(code), CSR: base64.RawURLEncoding.EncodeToString(csr)}, name, sf.touch)
 	password, code = "", ""
 	if err != nil || enroll == nil {
 		return resp, err
@@ -147,14 +147,29 @@ func stripSpace(s string) string { return strings.Join(strings.Fields(s), "") }
 // postSignIn is POST /v1/sign-in. The request, and the password in it, is
 // not kept: the body is built and the request's copy cleared before it is sent.
 func postSignIn(ctx context.Context, broker string, pool *x509.CertPool, verify func(tls.ConnectionState) error,
-	req api.SignInRequest, name string) (api.IssueResponse, *api.Enrollment, error) {
-	body, err := json.Marshal(req)
-	req.Password, req.Code = "", ""
-	if err != nil {
-		return api.IssueResponse{}, nil, err
+	req api.SignInRequest, name string, ts *touchSigner) (api.IssueResponse, *api.Enrollment, error) {
+	var status int
+	var header http.Header
+	var raw []byte
+	var err error
+	if ts == nil {
+		var body []byte
+		body, err = json.Marshal(req)
+		req.Password, req.Code = "", ""
+		if err != nil {
+			return api.IssueResponse{}, nil, err
+		}
+		status, header, raw, err = postJSON(ctx, broker, "/v1/sign-in", pool, verify, body)
+		clear(body) // hygiene: the password and code were in it
+	} else {
+		status, header, raw, err = postJSONTouched(ctx, broker, "/v1/sign-in", pool, verify, ts, req.CSR,
+			func(t *api.IssueTouch) ([]byte, error) {
+				req.Touch = t
+				b, err := json.Marshal(req)
+				req.Password, req.Code = "", "" // hygiene: the body has them now
+				return b, err
+			})
 	}
-	status, header, raw, err := postJSON(ctx, broker, "/v1/sign-in", pool, verify, body)
-	clear(body) // hygiene: the password and code were in it
 	if err != nil {
 		return api.IssueResponse{}, nil, err
 	}
@@ -175,12 +190,24 @@ func postSignIn(ctx context.Context, broker string, pool *x509.CertPool, verify 
 
 // postConfirm is POST /v1/sign-in/confirm.
 func postConfirm(ctx context.Context, broker string, pool *x509.CertPool, verify func(tls.ConnectionState) error,
-	req api.ConfirmRequest, name string) (api.IssueResponse, error) {
-	body, err := json.Marshal(req)
-	if err != nil {
-		return api.IssueResponse{}, err
+	req api.ConfirmRequest, name string, ts *touchSigner) (api.IssueResponse, error) {
+	var status int
+	var header http.Header
+	var raw []byte
+	var err error
+	if ts == nil {
+		var body []byte
+		if body, err = json.Marshal(req); err != nil {
+			return api.IssueResponse{}, err
+		}
+		status, header, raw, err = postJSON(ctx, broker, "/v1/sign-in/confirm", pool, verify, body)
+	} else {
+		status, header, raw, err = postJSONTouched(ctx, broker, "/v1/sign-in/confirm", pool, verify, ts, req.CSR,
+			func(t *api.IssueTouch) ([]byte, error) {
+				req.Touch = t
+				return json.Marshal(req)
+			})
 	}
-	status, header, raw, err := postJSON(ctx, broker, "/v1/sign-in/confirm", pool, verify, body)
 	if err != nil {
 		return api.IssueResponse{}, err
 	}
@@ -215,6 +242,43 @@ func postJSON(ctx context.Context, broker, path string, pool *x509.CertPool, ver
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
 	resp, err := c.Do(req)
 	if err != nil {
+		if refused := refusedByCRL(err); refused != nil {
+			return 0, nil, nil, refused
+		}
+		return 0, nil, nil, &brokerDownError{fmt.Errorf("the broker at %s is unreachable: %w", broker, err)}
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return 0, nil, nil, &brokerDownError{fmt.Errorf("the broker at %s: %w", broker, err)}
+	}
+	if err := agent.Redirected(resp); err != nil {
+		return 0, nil, nil, err
+	}
+	return resp.StatusCode, resp.Header, raw, nil
+}
+
+// postJSONTouched is postJSON for a request that carries a security key's touch
+// (spec §13 decision 77): csrB64 is the request's CSR, and body builds the body
+// with the proof once the touch is made, last, on the connection it posts on.
+func postJSONTouched(ctx context.Context, broker, path string, pool *x509.CertPool, verify func(tls.ConnectionState) error,
+	ts *touchSigner, csrB64 string, body func(*api.IssueTouch) ([]byte, error)) (int, http.Header, []byte, error) {
+	csr, err := base64.RawURLEncoding.DecodeString(csrB64)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second) // the touch takes the person's time
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(broker, "/")+path, nil)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := ts.do(ctx, pool, verify, req, csr, body)
+	if err != nil {
+		if issueFailureIsTouch(err) {
+			return 0, nil, nil, err
+		}
 		if refused := refusedByCRL(err); refused != nil {
 			return 0, nil, nil, refused
 		}
@@ -315,7 +379,7 @@ func confirmEnrollment(ctx context.Context, sf *sessionFlags, pool *x509.CertPoo
 			continue
 		}
 		resp, err := postConfirm(ctx, sf.broker, pool, verify, api.ConfirmRequest{Handle: enroll.Handle, Code: code,
-			CSR: base64.RawURLEncoding.EncodeToString(csr)}, name)
+			CSR: base64.RawURLEncoding.EncodeToString(csr)}, name, sf.touch)
 		if err == nil || !wrongCode(err) {
 			return resp, err
 		}

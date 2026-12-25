@@ -246,6 +246,9 @@ type sessionFlags struct {
 	// pin is the key's PIN while it is held: read from pinFD in the agent,
 	// asked in the login. Never logged; zeroed by whoever sets it.
 	pin []byte
+	// touch proves a security key's touch for a certificate request, when the
+	// broker asks for one (decision 77); set by issueCertificate, nil otherwise.
+	touch *touchSigner
 }
 
 // brokerVerifier is the VerifyConnection that checks the broker's

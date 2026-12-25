@@ -352,6 +352,13 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		return issuedPair{}, 1, fmt.Errorf("the broker at %s issues no certificates (its broker.identity has no "+
 			"issuance), so %s cannot log in there; log in with a certificate (--cert and --key)", sf.broker, flag)
 	}
+	if touchRequired(conf) {
+		// Before the store, the key or any prompt: a computer with no security
+		// key set up costs no browser and no password (decision 77 ruling 5).
+		if err := requireSecurityKey(sf, clientkey.HasPKCS11); err != nil {
+			return issuedPair{}, 1, err
+		}
+	}
 	if conf.Issuance.Unavailable() {
 		// Before the sign-in: a password and MFA for a certain 503 is the
 		// 3am cost the config's word spares (ruling 18).
@@ -427,6 +434,22 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 			return issuedPair{}, 1, saidError{}
 		}
 	}
+	// With a touch asked for, the touch key is opened and checked here, with the
+	// login key open and unlocked and before the browser or the password.
+	var ts *touchSigner
+	if touchRequired(conf) {
+		session, ok := key.(hwkey.Key)
+		if !ok || store != storePKCS {
+			return failed(errors.New("the broker issues a certificate only with a touch of your security key, and this " +
+				"login's key is not on one; " + hwkeySetupAdvice))
+		}
+		if ts, err = newTouchSigner(sf, session, conf, stderr); err != nil {
+			return failed(err)
+		}
+		defer ts.close()
+		sf.touch = ts
+		defer func() { sf.touch = nil }()
+	}
 	var resp api.IssueResponse
 	if sf.directory {
 		csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
@@ -450,7 +473,7 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		if err != nil {
 			return failed(err)
 		}
-		if resp, err = requestCertificate(ctx, sf.broker, pool, tokens.IDRaw, csr, verify); err != nil {
+		if resp, err = requestCertificateTouched(ctx, sf.broker, pool, tokens.IDRaw, csr, verify, ts); err != nil {
 			return failed(err)
 		}
 	}
@@ -519,14 +542,30 @@ func signedInWhere(si issuer.SignIn) string {
 // The token is in a header, never a URL, and is not kept.
 func requestCertificate(ctx context.Context, broker string, pool *x509.CertPool, idToken string,
 	csr []byte, verify func(tls.ConnectionState) error) (api.IssueResponse, error) {
-	body, err := json.Marshal(api.IssueRequest{CSR: base64.RawURLEncoding.EncodeToString(csr)})
-	if err != nil {
-		return api.IssueResponse{}, err
+	return requestCertificateTouched(ctx, broker, pool, idToken, csr, verify, nil)
+}
+
+// requestCertificateTouched is requestCertificate carrying, when ts is not nil,
+// the touch of a security key the broker asks for (spec §13 decision 77): the
+// touch is made last, right before this request, on its connection.
+func requestCertificateTouched(ctx context.Context, broker string, pool *x509.CertPool, idToken string,
+	csr []byte, verify func(tls.ConnectionState) error, ts *touchSigner) (api.IssueResponse, error) {
+	csrB64 := base64.RawURLEncoding.EncodeToString(csr)
+	var body io.Reader
+	if ts == nil {
+		raw, err := json.Marshal(api.IssueRequest{CSR: csrB64})
+		if err != nil {
+			return api.IssueResponse{}, err
+		}
+		body = bytes.NewReader(raw)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	limit := 30 * time.Second
+	if ts != nil {
+		limit = 90 * time.Second // the touch takes the person's time
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(broker, "/")+"/v1/certificate",
-		bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(broker, "/")+"/v1/certificate", body)
 	if err != nil {
 		return api.IssueResponse{}, err
 	}
@@ -534,10 +573,20 @@ func requestCertificate(ctx context.Context, broker string, pool *x509.CertPool,
 	req.Header.Set("Content-Type", "application/json")
 	// No redirect is followed: the ID token and the CSR go to the broker
 	// named and nowhere else (final review client I4).
-	c := &http.Client{CheckRedirect: mfatouch.NoRedirect, Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
-	resp, err := c.Do(req)
+	var resp *http.Response
+	if ts == nil {
+		c := &http.Client{CheckRedirect: mfatouch.NoRedirect, Transport: &http.Transport{TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
+		resp, err = c.Do(req)
+	} else {
+		resp, err = ts.do(ctx, pool, verify, req, csr, func(t *api.IssueTouch) ([]byte, error) {
+			return json.Marshal(api.IssueRequest{CSR: csrB64, Touch: t})
+		})
+	}
 	if err != nil {
+		if issueFailureIsTouch(err) {
+			return api.IssueResponse{}, err
+		}
 		if refused := refusedByCRL(err); refused != nil {
 			return api.IssueResponse{}, refused
 		}
