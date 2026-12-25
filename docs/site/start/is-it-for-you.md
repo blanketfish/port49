@@ -10,8 +10,8 @@ TACACS+ server. This page is for the step after that: what a real install needs.
 
 ## Your devices
 
-port49 works with the TACACS+ your devices already speak. You add a few configuration lines, and move one device at a time. The others stay on
-your old server.
+Your devices get the normal TACACS+ configuration you already know, pointed at port49. There is nothing to install on them. Move one
+device at a time: the others stay on your old TACACS+ server.
 
 We tested Arista EOS, Cisco IOS XE, IOS XR and NX-OS, Juniper Junos and Nokia SR Linux, on virtual images
 ([setup pages](../install/device/index.md)). For anything else that speaks TACACS+, start with
