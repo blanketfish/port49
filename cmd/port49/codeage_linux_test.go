@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -116,5 +117,46 @@ func TestTheBrokerRefusesACodeThatWas31SecondsOldWhenTheRequestOpened(t *testing
 	sf.directory, sf.signInName = true, labDirName
 	if code, err, _, _ := issueAt(t, sf, &so); err == nil && code == 0 {
 		t.Fatal("a code 31 s old was taken")
+	}
+}
+
+// A code read in the last second of its step, Enter pressed a few seconds later, and a slow PIN: the broker counts
+// the 30 s from when the code was read, so the client's 20 s from Enter is the rule that never sends a code the
+// broker refuses (review finding 19). Up to 20 s from Enter the code is sent; past it, a fresh one is asked first.
+func TestACodeReadBeforeItRolledIsNeverSentToBeRefused(t *testing.T) {
+	for _, c := range []struct{ typing, pin, codes int }{{4, 20, 1}, {8, 20, 1}, {4, 27, 2}, {8, 23, 2}} {
+		t.Run(fmt.Sprintf("entered %d s after it was read, PIN %d s", c.typing, c.pin), func(t *testing.T) {
+			w := newTouchWorld(t, pivattest.TouchAlways)
+			w.session.SetState(hwkey.Locked)
+			var clock atomic.Int64
+			retryWorld(t, w, true, &clock)
+			d := newDirectoryLabPIV(t, w.piv)
+			d.enrolled(t)
+			d.b.RequireHardwareKeyTouch = true
+			atTheLastSecondOfAStep(d)
+			move := func(s int) { clock.Add(int64(s) * int64(time.Second)); d.step(time.Duration(s) * time.Second) }
+			var so lockedBuffer
+			asked := 0
+			driveLogin(t, labDirName, so.String, func(p, _ string) string {
+				if p == passwordPrompt {
+					return labDirPassword
+				}
+				asked++
+				code := codeAt(t, labSecret, d.now()) // read from the screen now
+				if asked == 1 {
+					move(c.typing) // and entered a few seconds later
+				}
+				return code
+			})
+			savedPIN := readPIN
+			t.Cleanup(func() { readPIN = savedPIN })
+			readPIN = func(string) ([]byte, error) { move(c.pin); return []byte("123456"), nil }
+			sf := realFlags(t, d.url, d.dir, w)
+			sf.directory, sf.signInName = true, labDirName
+			code, err, _, stderr := issueAt(t, sf, &so)
+			if err != nil || code != 0 || asked != c.codes {
+				t.Fatalf("code %d: %v (%q); codes asked %d, want %d", code, err, stderr, asked, c.codes)
+			}
+		})
 	}
 }
