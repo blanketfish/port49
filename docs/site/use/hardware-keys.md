@@ -81,7 +81,7 @@ touch. When you connect to a device that asks for a touch, port49 says `touch yo
 seconds. If you miss it, run the command again.
 
 !!! warning "Too many wrong PINs lock the key"
-    At a terminal, a wrong PIN says `Wrong PIN. Try again:` and asks once more, only if the key has more than one try left. port49 never uses the key's last try. Without a terminal it tries once. A wrong PIN sends nothing to the broker. To unlock the key you need its PUK:
+    At a terminal, a wrong PIN says `Wrong PIN. Try again:` and asks once more, but not when the next wrong PIN would lock the key. Three wrong PINs in a row, in any programs, lock a YubiKey. Elsewhere port49 asks once. A wrong PIN sends nothing to the broker. To unlock the key you need its PUK:
     `ykman piv access unblock-pin`. Never let a script try PINs.
 
 ## If your broker needs a touch to log in {#login-needs-touch}

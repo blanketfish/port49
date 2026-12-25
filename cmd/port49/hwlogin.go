@@ -179,9 +179,12 @@ const pinAsks = 2
 
 // unlockForAgent asks a Locked key's PIN and unlocks the key with it in this
 // process, so a wrong PIN is found here. At a terminal a wrong PIN is asked
-// again, at most pinAsks times in all and only while the token's own flags,
-// read fresh before each ask, say it is not on its last try and not locked: this
-// command alone can never use up the last try. Without a terminal it is one try.
+// again, at most pinAsks times in all, only for a token that reports its tries (a
+// YubiKey), and only when the token's refusal of this try says it is not on its last
+// try and not locked. The count libykcs11 gives before the first ask can be a stale
+// copy, so a warning there may be missing; the count in a refusal is its own. Three
+// wrong PINs typed across programs at once can still lock the key. Without a
+// terminal it is one try.
 // The PIN is kept in sf.pin for the agent the login starts; the caller zeroes it.
 // False is a login that has said why and ends.
 func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
@@ -215,7 +218,7 @@ func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
 		pe := hwkey.MarkBlocked(k, err) // the token says whether this PIN can be tried again
 		if pe != nil && n < asks && !pe.Blocked && !pe.Final {
 			// The refusal's own flags were read at the failure; read the token again before asking.
-			if low, final, known := hwkey.PINTries(k); known && !final && !pinBlocked(k) {
+			if low, final, known := hwkey.PINTries(k); known && !final {
 				if low || pe.Low {
 					fmt.Fprintln(stderr, "port49 login: Wrong PIN. Few tries are left. Try again:")
 				} else {
@@ -227,11 +230,6 @@ func unlockForAgent(sf *sessionFlags, k hwkey.Key, stderr io.Writer) bool {
 		pinFailure(err, stderr)
 		return false
 	}
-}
-
-func pinBlocked(k hwkey.Key) bool {
-	b, ok := k.(hwkey.Blocker)
-	return ok && b.PINBlocked()
 }
 
 // loginToHeldKey is `port49 login` with a key reference while an agent runs

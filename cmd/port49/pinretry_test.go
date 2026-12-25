@@ -219,3 +219,102 @@ func TestATokenThatCannotSayItsTriesIsAskedOnce(t *testing.T) {
 
 // The tests ask their PIN through readPIN, so a terminal is taken to be there; the test of finding 6 asks the real answer.
 func init() { pinAvailable = func() bool { return true } }
+
+// Review findings 12 to 15: the second ask depends on what the key's own refusal of this run's wrong PIN says,
+// and on nothing else that could make it ask more.
+
+// Never a third ask, whatever the token says: with tries to spare, two wrong PINs still end the run.
+func TestNeverAThirdAsk(t *testing.T) {
+	atATerminal(t, true)
+	asked := typingPINs(t, "a", "b", "c")
+	k := newPinToken(t, 9)
+	k.flagsAt = func(int) (bool, bool) { return false, false }
+	var sf sessionFlags
+	var out bytes.Buffer
+	if unlockForAgent(&sf, k, &out) || len(*asked) != 2 || k.tries != 2 {
+		t.Fatalf("asked %d, tries %d: %s", len(*asked), k.tries, out.String())
+	}
+}
+
+// A refusal that says the next wrong PIN locks the key is believed, whatever the cached count says.
+func TestTheRefusalsOwnFinalTryIsBelievedOverTheCachedCount(t *testing.T) {
+	atATerminal(t, true)
+	asked := typingPINs(t, "a", "b")
+	k := newPinToken(t, 9)
+	k.flagsAt = func(int) (bool, bool) { return false, false } // the cached count: plenty
+	refusing := &sayingFinal{pinToken: k}
+	var sf sessionFlags
+	var out bytes.Buffer
+	if unlockForAgent(&sf, refusing, &out) || len(*asked) != 1 {
+		t.Fatalf("asked %d: %s", len(*asked), out.String())
+	}
+}
+
+type sayingFinal struct{ *pinToken }
+
+func (k *sayingFinal) Unlock(pin []byte) error {
+	_ = k.pinToken.Unlock(pin)
+	return &hwkey.PINError{Final: true}
+}
+
+// A token that says its PIN is blocked is not asked again, even when its refusal and its tries flags did not say.
+func TestABlockedTokenIsNotAskedAgain(t *testing.T) {
+	atATerminal(t, true)
+	asked := typingPINs(t, "a", "b")
+	k := newPinToken(t, 9)
+	k.flagsAt = func(int) (bool, bool) { return false, false }
+	blocked := &blockedAfterOne{pinToken: k}
+	var sf sessionFlags
+	var out bytes.Buffer
+	if unlockForAgent(&sf, blocked, &out) || len(*asked) != 1 {
+		t.Fatalf("asked %d: %s", len(*asked), out.String())
+	}
+}
+
+type blockedAfterOne struct{ *pinToken }
+
+func (k *blockedAfterOne) Unlock(pin []byte) error {
+	_ = k.pinToken.Unlock(pin)
+	return &hwkey.PINError{} // no flags in the refusal
+}
+func (k *blockedAfterOne) PINBlocked() bool { return k.tries >= 1 }
+
+// Each wrong PIN the person typed is cleared at once (the key clears its own copy).
+func TestEachWrongPINIsClearedAtOnce(t *testing.T) {
+	atATerminal(t, true)
+	var typed [][]byte
+	saved := readPIN
+	readPIN = func(string) ([]byte, error) {
+		p := []byte("wrong")
+		typed = append(typed, p)
+		return p, nil
+	}
+	t.Cleanup(func() { readPIN = saved })
+	k := newPinToken(t, 9)
+	k.flagsAt = func(int) (bool, bool) { return false, false }
+	keeping := &keepsWhatItIsGiven{pinToken: k}
+	var sf sessionFlags
+	var out bytes.Buffer
+	unlockForAgent(&sf, keeping, &out)
+	if len(typed) != 2 {
+		t.Fatalf("asked %d times", len(typed))
+	}
+	for i, p := range typed {
+		if !bytes.Equal(p, make([]byte, len(p))) {
+			t.Errorf("the PIN typed on ask %d was not cleared: %q", i+1, p)
+		}
+	}
+}
+
+// keepsWhatItIsGiven is a key that refuses every PIN.
+type keepsWhatItIsGiven struct {
+	*pinToken
+	given [][]byte
+}
+
+func (k *keepsWhatItIsGiven) Unlock(pin []byte) error {
+	k.given = append(k.given, pin)
+	k.tries++
+	k.left--
+	return &hwkey.PINError{}
+}
