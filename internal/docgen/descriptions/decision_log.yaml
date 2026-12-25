@@ -246,6 +246,7 @@ certificate.serial: "The serial of the certificate issued, as `port49 revoke --c
 certificate.issuer: "The distinguished name of the CA that issued it."
 certificate.fingerprint: "Its SHA-256 fingerprint."
 certificate.not_after: "When it expires."
+certificate.touch_proved: "Present and true when the certificate was issued on a security key's touch, because `require_hardware_key_touch` is on."
 per_login_mfa.accept: "On a `mint` or `refresh` record for a device that asks for a second factor at every login, the methods it accepts."
 per_login_mfa.reuse_for_seconds: "How long a proof is reused for, in seconds."
 per_login_mfa.levels: "The privilege levels that need the second factor."

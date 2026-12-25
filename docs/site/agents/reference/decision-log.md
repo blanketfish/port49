@@ -214,6 +214,7 @@ A report event is not a decision, so it has no verdict.
 | `certificate.issuer` | string | The distinguished name of the CA that issued it. |
 | `certificate.fingerprint` | string | Its SHA-256 fingerprint. |
 | `certificate.not_after` | string | When it expires. |
+| `certificate.touch_proved` | boolean | Present and true when the certificate was issued on a security key's touch, because `require_hardware_key_touch` is on. |
 | `per_login_mfa.accept` | list of string | On a `mint` or `refresh` record for a device that asks for a second factor at every login, the methods it accepts. |
 | `per_login_mfa.reuse_for_seconds` | integer | How long a proof is reused for, in seconds. |
 | `per_login_mfa.levels` | list of string | The privilege levels that need the second factor. |

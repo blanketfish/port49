@@ -160,6 +160,9 @@ type Certificate struct {
 	Issuer      string `json:"issuer"`
 	Fingerprint string `json:"fingerprint"`
 	NotAfter    string `json:"not_after"`
+	// TouchProved is set when the certificate was issued on a security
+	// key's touch (spec §13 decision 77 ruling 4); absent otherwise.
+	TouchProved bool `json:"touch_proved,omitempty"`
 }
 
 type Auth struct {
