@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/blanketfish/port49/internal/hwkey"
@@ -259,5 +261,113 @@ func TestHeldKeyOutLine(t *testing.T) {
 	}
 	if line, stop := heldKeyOut(tpm, true); stop || strings.Contains(line, "--sign-in") {
 		t.Errorf("%q %v", line, stop)
+	}
+}
+
+// proxyTo is a TCP listener on 127.0.0.1 that forwards each connection to target and calls onConn for
+// each one. The lab broker's certificate is for 127.0.0.1, so a login through it verifies as before.
+func proxyTo(t *testing.T, target string, onConn func()) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			onConn()
+			go func() {
+				defer c.Close()
+				up, err := net.Dial("tcp", target)
+				if err != nil {
+					return
+				}
+				defer up.Close()
+				go func() { _, _ = io.Copy(up, c) }()
+				_, _ = io.Copy(c, up)
+			}()
+		}
+	}()
+	return "https://" + ln.Addr().String()
+}
+
+// With an OIDC sign-in, no request to the broker is opened until the person is back at the terminal
+// and has typed the PIN: the touch window (15 s) must start when they can act on it.
+func TestNoRequestOpensBeforeThePINAtAnOIDCLogin(t *testing.T) {
+	w := newTouchWorld(t, pivattest.TouchAlways)
+	w.session.SetState(hwkey.Locked)
+	o := newOIDCLabPIV(t, true, w.piv)
+	o.b.RequireHardwareKeyTouch = true
+	driveBrowser(t, o.iss)
+	var mu sync.Mutex
+	conns := 0
+	proxied := proxyTo(t, strings.TrimPrefix(o.url, "https://"), func() { mu.Lock(); conns++; mu.Unlock() })
+	count := func() int { mu.Lock(); defer mu.Unlock(); return conns }
+	var atBrowser, atPIN int
+	saved, savedPIN := openBrowser, readPIN
+	t.Cleanup(func() { openBrowser, readPIN = saved, savedPIN })
+	openBrowser = func(u string) error { atBrowser = count(); return saved(u) }
+	readPIN = func(string) ([]byte, error) { atPIN = count(); w.note("pin"); return []byte("123456"), nil }
+	sf := realFlags(t, proxied, o.dir, w)
+	sf.oidc, sf.oidcCAPEM = true, o.iss.CertPEM()
+	code, err, _, stderr := issueAt(t, sf, &lockedBuffer{})
+	if err != nil || code != 0 {
+		t.Fatalf("code %d: %v (%q)", code, err, stderr)
+	}
+	if atBrowser == 0 || atPIN != atBrowser {
+		t.Fatalf("%d connections when the browser opened, %d when the PIN was asked: a request opened in between", atBrowser, atPIN)
+	}
+	if count() != atPIN+1 {
+		t.Fatalf("%d connections in all, want the config's and the certificate request's", count())
+	}
+}
+
+// When no PIN is asked (the key is already unlocked), nothing would hold the person at the terminal
+// after the browser, so at a terminal they are asked to press Enter when ready to touch. Not at a
+// terminal, and not when the PIN prompt holds them, nothing is asked.
+func TestPressEnterWhenNothingHoldsThePersonAtTheTerminal(t *testing.T) {
+	for name, c := range map[string]struct {
+		terminal, locked, wantEnter bool
+	}{
+		"unlocked, at a terminal": {true, false, true},
+		"unlocked, no terminal":   {false, false, false},
+		"locked, at a terminal":   {true, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newTouchWorld(t, pivattest.TouchAlways)
+			if c.locked {
+				w.session.SetState(hwkey.Locked)
+			}
+			o := newOIDCLabPIV(t, true, w.piv)
+			o.b.RequireHardwareKeyTouch = true
+			driveBrowser(t, o.iss)
+			savedLine, savedIn, savedPIN, savedHook := readLine, loginStdinIsTerminal, readPIN, issueHook
+			t.Cleanup(func() { readLine, loginStdinIsTerminal, readPIN, issueHook = savedLine, savedIn, savedPIN, savedHook })
+			loginStdinIsTerminal = func() bool { return c.terminal }
+			readLine = func(p string, _ io.Writer) (string, error) {
+				if strings.Contains(p, "Enter") {
+					w.note("enter")
+				}
+				return "", nil
+			}
+			readPIN = func(string) ([]byte, error) { w.note("pin"); return []byte("123456"), nil }
+			sf := realFlags(t, o.url, o.dir, w)
+			sf.oidc, sf.oidcCAPEM = true, o.iss.CertPEM()
+			code, err, _, stderr := issueAt(t, sf, &lockedBuffer{})
+			if err != nil || code != 0 {
+				t.Fatalf("code %d: %v (%q)", code, err, stderr)
+			}
+			ev := w.log()
+			if got := count(ev, "enter") == 1; got != c.wantEnter {
+				t.Fatalf("enter asked: %v, want %v: %v", got, c.wantEnter, ev)
+			}
+			if c.wantEnter && indexOf(ev, "enter") > indexOf(ev, "touch") {
+				t.Fatalf("the Enter came after the touch: %v", ev)
+			}
+		})
 	}
 }

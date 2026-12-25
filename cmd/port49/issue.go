@@ -498,11 +498,32 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		if err != nil {
 			return failed(err)
 		}
-		tokens, err := signIn(ctx, p, e, nonce, "", sf.redirectPort, sf.noBrowser, stderr)
+		// What is left at the terminal when the browser is done, said before the browser and on its page.
+		then := ""
+		keyLocked := false
+		if k, ok := key.(hwkey.Key); ok && store == storePKCS {
+			keyLocked = k.State() == hwkey.Locked
+			switch {
+			case keyLocked && ts != nil:
+				then = "your PIN and a touch"
+			case keyLocked:
+				then = "your PIN"
+			case ts != nil:
+				then = "a touch"
+			}
+		}
+		tokens, err := signIn(ctx, p, e, nonce, "", sf.redirectPort, sf.noBrowser, then, stderr)
 		if err != nil {
 			return failed(err)
 		}
 		warnSkew(stderr, "port49 login", tokens)
+		// With no PIN to ask, nothing holds the person at the terminal, and the touch window (about 15 s)
+		// would start while they are still at the browser: ask them to say when they are ready.
+		if ts != nil && !keyLocked && loginStdinIsTerminal() {
+			if _, err := readLine("port49: press Enter when you are ready to touch your key: ", stderr); err != nil {
+				return failed(err)
+			}
+		}
 		csr, err := makeCSR()
 		if err != nil {
 			return failed(err)
@@ -671,8 +692,8 @@ var (
 // off (guardedPaste): Ctrl-C there must not leave the operator's shell
 // typing blind.
 func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, nonce, acr string, port int,
-	noBrowser bool, stderr io.Writer) (oidcclient.Tokens, error) {
-	o := oidcclient.LoginOptions{Nonce: nonce, ACRValues: acr, Port: port, Out: stderr, Now: time.Now}
+	noBrowser bool, then string, stderr io.Writer) (oidcclient.Tokens, error) {
+	o := oidcclient.LoginOptions{Nonce: nonce, ACRValues: acr, Port: port, Out: stderr, Now: time.Now, Then: then}
 	if !noBrowser {
 		o.Browser = openBrowser
 	}

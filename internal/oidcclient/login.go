@@ -45,6 +45,10 @@ type LoginOptions struct {
 	// Paste, when not nil, reads one address the browser ended on, from a
 	// terminal and not echoed (decision 43 ruling 5).
 	Paste func() (string, error)
+	// Then, when not empty, is what the person does at the terminal after the browser (for instance
+	// "your PIN and a touch"). The terminal says so before the address, and the page the browser ends
+	// on says there is one more step, and never that the person is signed in.
+	Then string
 	// Out is where the address and the waiting line go: stderr.
 	Out io.Writer
 	Now func() time.Time
@@ -83,7 +87,7 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 		ln.Close()
 		return Tokens{}, err
 	}
-	w := &waiter{state: state, issuer: p.Issuer, requireIss: e.IssParameter, redirect: redirect,
+	w := &waiter{state: state, issuer: p.Issuer, requireIss: e.IssParameter, redirect: redirect, then: o.Then,
 		done: make(chan answer, 1)}
 	srv := &http.Server{Handler: panicsafe.Wrap(w, nil), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
@@ -94,6 +98,9 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 	provider := p.Issuer
 	if u, err := url.Parse(p.Issuer); err == nil && u.Host != "" {
 		provider = u.Host
+	}
+	if o.Then != "" && (opened || o.Paste != nil || o.Port != 0) {
+		fmt.Fprintf(o.Out, "port49: sign in in the browser, then come back here for %s.\n", o.Then)
 	}
 	switch {
 	case opened:
@@ -109,8 +116,9 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 	}
 	switch {
 	case o.Paste != nil:
-		fmt.Fprintf(o.Out, "port49: waiting up to %s. If the browser ends on a page that cannot be reached (it runs on "+
-			"another host), copy that page's address and paste it here (it is not shown), then press Enter:\n", SignInWait)
+		fmt.Fprintf(o.Out, "port49: waiting up to %s.\n", SignInWait)
+		fmt.Fprintln(o.Out, "If the browser ends on a page that cannot be reached, copy its address and paste it here (it is not "+
+			"shown), then press Enter:")
 		go w.readPastes(o.Paste, o.Out)
 	case !opened:
 		fmt.Fprintf(o.Out, "port49: waiting up to %s for the browser to come back to %s; from another host, forward "+
@@ -145,6 +153,7 @@ type answer struct {
 // port (decision 43 ruling 4).
 type waiter struct {
 	state, issuer, redirect string
+	then                    string // what is left at the terminal; "" for nothing
 	requireIss              bool
 	once                    sync.Once
 	done                    chan answer
@@ -170,7 +179,13 @@ func (w *waiter) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(rw, "port49: the sign-in failed; your terminal says why.")
 		return
 	}
-	fmt.Fprintln(rw, "port49: signed in. You can close this tab and go back to your terminal.")
+	// Static, and never "signed in": whether the login succeeds is not known here, and with a PIN or a
+	// touch still to come it is not finished.
+	if w.then != "" {
+		fmt.Fprintln(rw, "One more step: go back to your terminal. port49 needs your security key there.")
+		return
+	}
+	fmt.Fprintln(rw, "Go back to your terminal.")
 }
 
 // deliver hands the first answer to Login; later ones are dropped.
