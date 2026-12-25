@@ -5126,28 +5126,28 @@ your calendar: port49 doesn't warn about those.</p>
 <tr>
 <td>etcd's three members</td>
 <td>365 days in our example</td>
-<td><strong>nothing</strong></td>
+<td><a href="../../reference/alerts/#port49_store_member_cert_expiring">an alert</a>, 30 days before</td>
 <td>port49 loses etcd: nobody logs in</td>
 <td><a href="etcd-certificates/#renew">Renew</a></td>
 </tr>
 <tr>
 <td>etcd's <code>root</code></td>
 <td>365 days in our example</td>
-<td><strong>nothing</strong></td>
+<td><strong>nothing</strong>; the failed backup <a href="../../reference/alerts/#port49_backup_job_failed">raises an alert</a></td>
 <td>the etcd backups stop</td>
 <td><a href="etcd-certificates/#renew">Renew</a></td>
 </tr>
 <tr>
 <td>etcd's CA</td>
 <td>10 years in our example</td>
-<td><strong>nothing</strong></td>
+<td><a href="../../reference/alerts/#port49_store_ca_cert_expiring">an alert</a>, 90 days before</td>
 <td>port49d and the broker don't start</td>
 <td><a href="etcd-certificates/#replace-the-ca">Replace the CA</a></td>
 </tr>
 <tr>
 <td>The broker's web certificate, which people's computers check</td>
 <td>as your CA says</td>
-<td><strong>nothing</strong></td>
+<td><a href="../../reference/alerts/#port49_broker_tls_certificate_expiring">an alert</a>, 30 days before</td>
 <td>nobody can sign in</td>
 <td>Replace <a href="../../reference/config/port49d/#broker-tls_cert_file"><code>broker.tls_cert_file</code></a> and its key, then restart the broker</td>
 </tr>

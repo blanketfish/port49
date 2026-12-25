@@ -5196,9 +5196,10 @@
 <p>This page renews the certificates for port49's etcd, and replaces the CA that signs them. Made with our
 <a href="../../../install/#the-certificates">example</a>, the certificates last a year and the CA ten.</p>
 <div class="admonition warning">
-<p class="admonition-title">Nothing warns you about etcd's members, <code>root</code> or the CA</p>
-<p>When a member's certificate ends, port49 loses etcd and nobody can log in. When <code>root</code>'s ends, the
-<a href="../../../install/backups/">etcd backups</a> stop without a word. Put all the dates in your calendar.</p>
+<p class="admonition-title">Nothing warns you about <code>root</code></p>
+<p>Alerts warn before a member's certificate ends (<a href="../../../reference/alerts/#port49_store_member_cert_expiring">30 days</a>) and before the CA's
+(<a href="../../../reference/alerts/#port49_store_ca_cert_expiring">90 days</a>). port49 can't see <code>root</code>'s: when it ends, the
+<a href="../../../install/backups/">etcd backups</a> fail, and that failure raises an alert. Put its date in your calendar.</p>
 </div>
 <h2 id="see-when-they-end">See when they end<a class="headerlink" href="#see-when-they-end" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>

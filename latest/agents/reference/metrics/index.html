@@ -5454,6 +5454,13 @@
 <td><a href="../alerts/#port49_broker_mint_gate_closed">port49_broker_mint_gate_closed</a></td>
 </tr>
 <tr>
+<td><a id="port49_broker_tls_certificate_expiry_timestamp_seconds"></a><code>port49_broker_tls_certificate_expiry_timestamp_seconds</code></td>
+<td>gauge</td>
+<td></td>
+<td>When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds, as loaded when it started. A renewed file shows here after a restart. Absent where no broker runs.</td>
+<td><a href="../alerts/#port49_broker_tls_certificate_expiring">port49_broker_tls_certificate_expiring</a></td>
+</tr>
+<tr>
 <td><a id="port49_broker_tls_handshake_failures_total"></a><code>port49_broker_tls_handshake_failures_total</code></td>
 <td>counter</td>
 <td><code>reason</code></td>
@@ -5881,6 +5888,13 @@
 <td></td>
 </tr>
 <tr>
+<td><a id="port49_store_ca_cert_expiry_timestamp_seconds"></a><code>port49_store_ca_cert_expiry_timestamp_seconds</code></td>
+<td>gauge</td>
+<td><code>component</code></td>
+<td>When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of its last connection. Renewing the CA shows here after this process connects again, which a restart does.</td>
+<td><a href="../alerts/#port49_store_ca_cert_expiring">port49_store_ca_cert_expiring</a></td>
+</tr>
+<tr>
 <td><a id="port49_store_call_seconds"></a><code>port49_store_call_seconds</code></td>
 <td>histogram</td>
 <td><code>component</code>, <code>pool</code></td>
@@ -5998,6 +6012,13 @@
 <td></td>
 <td>Logouts sent by the identity provider that this region accepted while the directory store did not answer, and has not yet passed on to it.</td>
 <td><a href="../alerts/#port49_store_logouts_pending">port49_store_logouts_pending</a></td>
+</tr>
+<tr>
+<td><a id="port49_store_member_cert_expiry_timestamp_seconds"></a><code>port49_store_member_cert_expiry_timestamp_seconds</code></td>
+<td>gauge</td>
+<td><code>component</code>, <code>member</code></td>
+<td>When the certificate each etcd member showed this process expires, in Unix seconds, as of its last connection to that member. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here after this process connects again, which a restart does.</td>
+<td><a href="../alerts/#port49_store_member_cert_expiring">port49_store_member_cert_expiring</a></td>
 </tr>
 <tr>
 <td><a id="port49_store_member_suspect_total"></a><code>port49_store_member_suspect_total</code></td>
@@ -6214,7 +6235,7 @@
 <td>counter</td>
 <td><code>component</code></td>
 <td>Checks that could not tell whether a certificate is revoked, by component.</td>
-<td><a href="../alerts/#port49_tls_cert_status_unavailable">port49_tls_cert_status_unavailable</a></td>
+<td><a href="../alerts/#port49_tls_cert_status_unavailable">port49_tls_cert_status_unavailable</a>, <a href="../alerts/#port49_broker_cert_status_unavailable">port49_broker_cert_status_unavailable</a></td>
 </tr>
 <tr>
 <td><a id="port49_crl_loads_total"></a><code>port49_crl_loads_total</code></td>
@@ -6228,7 +6249,7 @@
 <td>gauge</td>
 <td><code>component</code>, <code>crl</code></td>
 <td>The next-update time, in Unix seconds, of the certificate revocation list (CRL) in use. Past it, the list is out of date.</td>
-<td><a href="../alerts/#port49_crl_next_update_passed">port49_crl_next_update_passed</a></td>
+<td><a href="../alerts/#port49_crl_next_update_passed">port49_crl_next_update_passed</a>, <a href="../alerts/#port49_broker_crl_next_update_passed">port49_broker_crl_next_update_passed</a></td>
 </tr>
 <tr>
 <td><a id="port49_tls_device_certificate_lifetime_left_ratio"></a><code>port49_tls_device_certificate_lifetime_left_ratio</code></td>

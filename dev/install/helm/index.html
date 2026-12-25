@@ -5453,9 +5453,9 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <ol>
 <li>
 <p>Copy the starting policy and inventory:</p>
-<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cp<span class="w"> </span>deploy/systemd/config/policy.yaml<span class="w"> </span>deploy/systemd/config/inventory.yaml<span class="w"> </span>.
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cp<span class="w"> </span>deploy/helm/port49/examples/policy.yaml<span class="w"> </span>deploy/helm/port49/examples/inventory.yaml<span class="w"> </span>.
 </code></pre></div>
-2. In <code>policy.yaml</code>, change the key file <code>/etc/port49/keys/example-v1</code> to <code>/run/port49/keys/core_v1</code>, and replace <code>192.0.2.0/24</code> in
+2. In <code>policy.yaml</code>, replace <code>192.0.2.0/24</code> in
    <a href="https://blanketfish.github.io/port49/latest/reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> with the network your devices connect from. port49d refuses a device
    outside it.
 3. Leave <code>inventory.yaml</code> with its empty list, <code>devices: []</code>. A device goes in later, on its own setup page, so that port49d doesn't

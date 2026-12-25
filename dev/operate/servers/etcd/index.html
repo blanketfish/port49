@@ -5209,7 +5209,7 @@ ETCD_QUOTA_BACKEND_BYTES: "8589934592"
   <a href="../../../fix/etcd/#etcd-make-room">make room</a>.</li>
 <li><strong>An etcd before 3.6</strong> doesn't tell port49 its limit. port49 then speaks up at 80% of 2 GiB. If you set a higher limit yourself, there is nothing to do.</li>
 <li><strong>The disk.</strong> A slow disk makes logins fail in bursts (<a href="../../../reference/requirements/#etcd-disk">what etcd needs</a>).</li>
-<li><strong>The certificates.</strong> Those from our example end after a year, and nothing warns you about etcd's own
+<li><strong>The certificates.</strong> Those from our example end after a year, and an alert warns you about etcd's members and CA, but not <code>root</code>
   (<a href="../../keys/etcd-certificates/">renew them</a>).</li>
 <li><strong>The backups.</strong> Look now and then whether today's file is there, and copied to another machine (<a href="../../../install/backups/">Turn on backups</a>).</li>
 </ul>

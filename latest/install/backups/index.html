@@ -5216,17 +5216,18 @@
 <p>At the end of this page your backups run by themselves, and you know what else to keep. If you lose etcd without
 them, people whose access you revoked can get back in, and everyone's second factor is gone. You need a working <a href="../">install</a>.</p>
 <div class="admonition warning">
-<p class="admonition-title">Nothing warns you when a backup fails</p>
-<p>Look at the date of the newest file every week. etcd's <code>root</code> certificate also expires, after 365 days if you made it with our script, and
-then etcd backups stop.</p>
+<p class="admonition-title">What warns you when a backup fails</p>
+<p>With <a href="../monitoring/">monitoring</a> on, a failed backup raises a ticket alert on Helm and on systemd, not on containers. No alert
+notices a timer that is off or a server that is down, so look at the date of the newest file every week. port49
+can't see when etcd's <code>root</code> certificate expires (after 365 days, if our script made it). A failed backup is how you find out.</p>
 </div>
 <h2 id="1-back-up-etcd">1. Back up etcd<a class="headerlink" href="#1-back-up-etcd" title="Permanent link">&para;</a></h2>
-<p>A snapshot is one file with everything in etcd. It lists your people and devices in readable form, so keep it private and off the etcd servers.</p>
+<p>A snapshot holds everything in etcd, with your people and devices in readable form. Keep it private and off the etcd servers.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour, and keeps one file for each of the
-last 14 days.</p>
+<p>Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour and keeps
+one file for each of the last 14 days.</p>
 <ol>
 <li>Put <code>root.pem</code> and <code>root-key.pem</code> in <code>/root/port49-etcd</code> (mode 0700), as in <a href="../systemd/#2-set-up-etcd">step 2 of the install</a>.</li>
 <li>
@@ -5253,12 +5254,13 @@ systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> 
 <p><strong>You should see:</strong> one file <code>etcd-&lt;date&gt;.db</code>.</p>
 </li>
 <li>
-<p>Copy <code>/var/backups/port49/</code> to another computer every day, with a job of your own.</p>
+<p>Copy <code>/var/backups/port49/</code> to another computer every day.</p>
 </li>
 </ol>
+<p>A failed run raises <a href="../../reference/alerts/#port49_backup_unit_failed">port49_backup_unit_failed</a>, if node_exporter runs with <code>--collector.systemd</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>The stack has no backup job, so you schedule this yourself.</p>
+<p>The stack has no backup job, so you schedule this yourself. Set <code>MAILTO=</code> in the crontab.</p>
 <ol>
 <li>
 <p>Take a snapshot:</p>
@@ -5277,8 +5279,8 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 </ol>
 </div>
 <div class="tabbed-block">
-<p>The example job runs every 6 hours and keeps 14 days. It needs a volume, a PersistentVolumeClaim named <code>port49-backups</code> in the namespace
-<code>port49</code>, that only the backup jobs use.</p>
+<p>The example job runs every 6 hours and keeps 14 days. It needs a PersistentVolumeClaim of its own, named <code>port49-backups</code>,
+in the namespace <code>port49</code>.</p>
 <ol>
 <li>
 <p>Give the job etcd's root certificate:</p>
@@ -5295,17 +5297,17 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <p><strong>You should see:</strong> <code>condition met</code>.</p>
 </li>
 <li>
-<p>Copy the volume's files out of the cluster every day, with a job of your own.</p>
+<p>Copy the volume's files out of the cluster every day.</p>
 </li>
 </ol>
-<p>One failed run stops every later one until you delete the <code>.new</code> file it left on the volume. <code>kubectl -n port49 get jobs</code> shows failures.</p>
+<p>A failed run raises <a href="../../reference/alerts/#port49_backup_job_failed">port49_backup_job_failed</a>, if kube-state-metrics runs.</p>
 </div>
 </div>
 </div>
 <h2 id="2-back-up-the-enrollment-store">2. Back up the enrollment store<a class="headerlink" href="#2-back-up-the-enrollment-store" title="Permanent link">&para;</a></h2>
-<p>Only if people sign in with a directory password. This keeps everyone's second factor in a file of its own, for 14 days. It uses
+<p>Only if people sign in with a directory password. This keeps everyone's second factor in a file, for 14 days, with
 <a href="../../reference/commands/port49-broker/#port49-broker-export-enrollments"><code>port49-broker export-enrollments</code></a>. We haven't tested it with
-enrolled people in the store, so try a restore before you rely on it.</p>
+enrolled people in the store, so try a restore first.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -5320,7 +5322,7 @@ systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> 
 <p><strong>You should see:</strong> one file <code>enrollments-&lt;date&gt;.json</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>Make a volume that the broker may write, then export into it every day from cron. Copy the files to another computer, and delete the old ones.</p>
+<p>Make a volume that the broker may write, then export into it daily from cron. Copy the files elsewhere, and delete old ones.</p>
 <div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>port49-exports
 docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49-exports:/out<span class="w"> </span>--entrypoint<span class="w"> </span>chown<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="m">65532</span>:65532<span class="w"> </span>/out
 docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>-T<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>-v<span class="w"> </span>port49-exports:/out<span class="w"> </span>port49-broker<span class="w"> </span><span class="se">\</span>
@@ -5341,14 +5343,14 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>export-check<span class="w"> </span>--from<span class="o">=</span>cronjob/port49-enrollments-export
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/export-check<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
-<p><strong>You should see:</strong> <code>condition met</code>. A failed run stops the later ones, as in step 1.</p>
+<p><strong>You should see:</strong> <code>condition met</code>.</p>
 </li>
 </ol>
 </div>
 </div>
 </div>
 <h2 id="what-to-back-up">3. Keep the other things a restore needs<a class="headerlink" href="#what-to-back-up" title="Permanent link">&para;</a></h2>
-<p>Copy these off the server too, on the same schedule as the snapshot:</p>
+<p>Copy these off the server as often as the snapshot:</p>
 <table>
 <thead>
 <tr>
@@ -5403,14 +5405,14 @@ them in. Whoever can write port49d's folder can choose the policy it starts with
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p><code>systemctl list-timers 'port49-*'</code> shows the last runs. Read the log with <code>sudo journalctl -u port49-etcd-snapshot.service</code> or
-<code>-u port49-enrollments-export.service</code>. It is usually etcd's root certificate or a full disk. Fix it, and start the service once.</p>
+<code>-u port49-enrollments-export.service</code>. It is usually etcd's root certificate or a full disk. Fix it and start the service.</p>
 </div>
 <div class="tabbed-block">
 <p>Check the job you made.</p>
 </div>
 <div class="tabbed-block">
-<p>Read the log with <code>kubectl -n port49 logs job/&lt;name&gt; -c stale-check</code>. If it names a <code>.new</code> file, delete that file from
-a temporary pod that mounts the backup volume.</p>
+<p>Read the log with <code>kubectl -n port49 logs job/&lt;name&gt; -c stale-check</code>. A failed run can leave a <code>.new</code> file,
+which stops the next runs until it is a day old. To go on sooner, delete it from a temporary pod that mounts the backup volume.</p>
 </div>
 </div>
 </div>

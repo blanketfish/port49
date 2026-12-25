@@ -5235,7 +5235,7 @@ openssl<span class="w"> </span>verify<span class="w"> </span>-CAfile<span class=
 <div class="admonition warning">
 <p class="admonition-title">Write down the expiry date</p>
 <p>These certificates last 365 days. When they expire, port49 can't reach etcd and logins stop. <a href="../reference/alerts/#port49_store_client_cert_expiring">port49 warns you</a>
-30 days before for its own two only. Nothing warns about the etcd members', <code>root</code>'s or the CA's.</p>
+30 days before for its own two, and for the etcd members' certificates (<a href="../reference/alerts/#port49_store_member_cert_expiring">port49_store_member_cert_expiring</a>) and the CA (<a href="../reference/alerts/#port49_store_ca_cert_expiring">port49_store_ca_cert_expiring</a>, 90 days). <code>root</code>'s end can't be seen: put it in your calendar.</p>
 </div>
 <p>Before they end, <a href="../operate/keys/etcd-certificates/#renew">renew them</a>.</p>
 <p>If you will run port49-inventory, the optional program that reads NetBox or Nautobot, make its certificate in the same shell:

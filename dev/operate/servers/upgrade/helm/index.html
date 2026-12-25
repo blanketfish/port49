@@ -5305,8 +5305,9 @@ helm<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </s
    <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a>, as in point 1 of
    <a href="https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles">step 5 of the install</a>.</li>
 <li>
-<p>Start the pod <a href="https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm"><code>etcd-root-shell</code></a>, and run the file in it as etcd's root. The Job of the install can't do this: it
-   stops when etcd is already set up. <code>already exists</code> errors are normal.</p>
+<p>Start the pod <a href="https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm"><code>etcd-root-shell</code></a>, and run the file in it as etcd's root. The Job of the install can do this too, but a Job runs once: replace the ConfigMap <code>port49-etcd-roles</code> with the new <code>roles.sh</code>, delete the Job
+   <code>etcd-init</code>, and apply
+   <code>examples/etcd/etcd-init-job.yaml</code> again. It applies the roles as etcd's root. The pod below does it by hand, and <code>already exists</code> errors are normal.</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>etcd-root-shell<span class="w"> </span>--<span class="w"> </span>sh<span class="w"> </span>&lt;<span class="w"> </span>roles.sh
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>etcd-root-shell
 </code></pre></div>
