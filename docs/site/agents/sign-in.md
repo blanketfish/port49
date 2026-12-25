@@ -344,6 +344,17 @@ person's password and computer but not their key gets no certificate, and cannot
 
 A certificate issued on a touch has `touch_proved: true` in its `certificate` record. With the setting off, a proof that is sent is ignored.
 
+A new YubiKey model shows up as people reporting this message from `port49 login`: "port49 does not know the certificate this key's maker used, usually
+because the key is newer than the broker's list. Tell whoever runs port49 to update attestation_roots_file". `port49 hwkey status` and `setup` say the same.
+`port49 login` checks the key against the roots the broker serves before it sends anything, so those people never reach the broker, and the alert
+`port49_issue_touch_attestation_refused` is not for them: it is for requests from something other than `port49 login`, or a key that is not a YubiKey. Update
+the file only from Yubico's own published roots: install the roots file of a newer port49 release over `attestation_roots_file` (the package and the tarball
+carry Yubico's current one), then reload the broker (SIGHUP). A reload that finds a bad file keeps the roots it has.
+
+Each login holds one of its address's `broker.max_pending_conns_per_source` connection slots
+([setting](../reference/config/port49d.md#broker-max_pending_conns_per_source)) while the person touches the key, because the broker does not yet know
+who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.
+
 Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
 [a second server](../install/second-server.md), trust each other's certificates).
 

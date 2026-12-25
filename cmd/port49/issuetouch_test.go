@@ -514,3 +514,28 @@ func TestABrokerThatAsksForNoTouchIsAskedForNone(t *testing.T) {
 		t.Fatalf("the sign-in was %v, with %d config requests", sent, len(b.to("/v1/config")))
 	}
 }
+
+// A key the broker's roots do not cover is told the cause in plain words, before any browser or password:
+// not "run port49 hwkey setup", and not a check that was "not checked".
+func TestAKeyNewerThanTheBrokersRootsIsToldTheCause(t *testing.T) {
+	other := newTouchWorld(t, pivattest.TouchAlways)
+	w := newTouchWorld(t, pivattest.TouchAlways) // the key under test, whose opener is the one in force
+	conf := w.config(true)
+	conf.HardwareKeyTouch = &api.HardwareKeyTouchConfig{AttestationRootsPEM: other.rootsPEM}
+	sf := &sessionFlags{broker: "https://broker.example.com:4950", touchKey: "pkcs11:x"}
+	_, err := newTouchSigner(sf, w.session, conf, io.Discard)
+	if err == nil {
+		t.Fatal("a key the roots do not cover was accepted")
+	}
+	for _, want := range []string{"does not know the certificate this key's maker used", "newer than the broker's list",
+		"update attestation_roots_file", "broker.example.com"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the message lacks %q: %v", want, err)
+		}
+	}
+	for _, bad := range []string{"hwkey setup", "not checked"} {
+		if strings.Contains(err.Error(), bad) {
+			t.Errorf("the message says %q: %v", bad, err)
+		}
+	}
+}

@@ -394,6 +394,10 @@ func (h *hwkeyRun) finish(r hwkeysetup.Report) int {
 		}
 	}
 	if !r.Ready {
+		if words := r.ChainFailure(); words != "" {
+			fmt.Fprintln(h.stdout, words)
+			return 1
+		}
 		if h.setup {
 			for _, l := range hwkeysetup.Advice(r, h.slot) {
 				fmt.Fprintln(h.stdout, l)

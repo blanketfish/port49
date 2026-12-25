@@ -137,11 +137,12 @@ func newTouchSigner(sf *sessionFlags, session hwkey.Key, conf api.Config, stderr
 	}
 	keys := hwkeysetup.Keys{Session: session, Touch: tk, SessionSlot: "", RootsFrom: sf.broker}
 	if report := hwkeysetup.Inspect(keys, &anchors, time.Now()); !report.Ready {
-		for _, c := range report.Checks {
-			if !c.OK {
-				return fail("your security key would not be accepted by the broker (%s: %s); run `port49 hwkey status` "+
-					"to see each check, and `port49 hwkey setup` to fix it", c.Name, printsafe.Line(c.Why, 300))
-			}
+		if words := report.ChainFailure(); words != "" {
+			return fail("your security key would not be accepted by the broker at %s: %s", sf.broker, words)
+		}
+		if c, ok := report.FirstFailure(); ok {
+			return fail("your security key would not be accepted by the broker (%s: %s); run `port49 hwkey status` "+
+				"to see each check, and `port49 hwkey setup` to fix it", c.Name, printsafe.Line(c.Why, 300))
 		}
 		return fail("your security key would not be accepted by the broker; run `port49 hwkey status`")
 	}

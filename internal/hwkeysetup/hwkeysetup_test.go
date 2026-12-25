@@ -425,3 +425,29 @@ func TestTheNoModuleLineSaysPassModuleOnAMac(t *testing.T) {
 		t.Errorf("linux: %q", got)
 	}
 }
+
+// A key whose attestation does not chain to the roots is said in plain words, with the check that really
+// failed, never one that was "not checked"; and a key that fails for another reason says nothing of roots.
+func TestAChainFailureIsSaidInPlainWords(t *testing.T) {
+	now := time.Now()
+	tok := newToken(t, now, pivattest.TouchAlways, fakeSerial)
+	other := newToken(t, now, pivattest.TouchAlways, fakeSerial)
+	r := Inspect(tok.keys(), anchorsOf(t, other.piv), now)
+	words := r.ChainFailure()
+	for _, want := range []string{"does not know the certificate this key's maker used", "newer than the broker's list",
+		"update attestation_roots_file"} {
+		if !strings.Contains(words, want) {
+			t.Errorf("the words lack %q: %q", want, words)
+		}
+	}
+	if c, ok := r.FirstFailure(); !ok || strings.HasPrefix(c.Why, "not checked") || c.Name != CheckTouchAttested {
+		t.Errorf("the first failure is %+v", c)
+	}
+	never := newToken(t, now, pivattest.TouchNever, fakeSerial)
+	if w := Inspect(never.keys(), anchorsOf(t, never.piv), now).ChainFailure(); w != "" {
+		t.Errorf("a touch policy fault was called a chain fault: %q", w)
+	}
+	if w := Inspect(tok.keys(), anchorsOf(t, tok.piv), now).ChainFailure(); w != "" {
+		t.Errorf("a ready token has a chain fault: %q", w)
+	}
+}
