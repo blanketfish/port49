@@ -18,6 +18,7 @@
     "port49 keys show": "reference/commands/port49.md#port49-keys-show",
     "port49 keys status": "reference/commands/port49.md#port49-keys-status",
     "port49 login": "reference/commands/port49.md#port49-login",
+    "port49 logout": "reference/commands/port49.md#port49-logout",
     "port49 platform export": "reference/commands/port49.md#port49-platform-export",
     "port49 platform list": "reference/commands/port49.md#port49-platform-list",
     "port49 platform show": "reference/commands/port49.md#port49-platform-show",

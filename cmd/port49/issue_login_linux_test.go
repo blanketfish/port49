@@ -306,13 +306,52 @@ func TestALoginOverAHeldCertificateSignsInNoMore(t *testing.T) {
 	}
 	errb.Reset()
 	if code := run(append([]string{"login"}, o.flags(t, sock, "--sign-in")...), &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), "stop that agent first") {
+		!strings.Contains(errb.String(), "run `port49 logout` first") {
 		t.Fatalf("--sign-in with the agent running: code %d stderr %q", code, errb.String())
 	}
 	if n := len(o.as.Authorizations()); n != 1 {
 		t.Fatalf("%d sign-ins; one was due", n)
 	}
 	o.credentialsNowhere(t, out.String(), errb.String(), agentLog(sock))
+}
+
+// `port49 logout` stops the real agent and deletes the certificate it issued, so
+// the next login signs in again instead of using the held one with no password.
+func TestLogoutThenLoginSignsInAgain(t *testing.T) {
+	o := newOIDCLab(t, true)
+	driveBrowser(t, o.iss)
+	sock := privateSocket(t)
+	t.Cleanup(func() { stopAgentAt(sock) })
+	t.Setenv(runCLIEnv, "1")
+	var out, errb bytes.Buffer
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 {
+		t.Fatalf("login: %d %q", code, errb.String())
+	}
+	certPath, keyPath := o.issuedPaths(t)
+	if !exists(certPath) || !exists(keyPath) {
+		t.Fatal("the login kept no pair")
+	}
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	out.Reset()
+	errb.Reset()
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: signed out\n" {
+		t.Fatalf("logout: code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+	if exists(certPath) || exists(keyPath) {
+		t.Fatal("logout left the issued pair, so the next login would need no password")
+	}
+	if _, err := os.Lstat(sock); err == nil {
+		t.Fatal("the agent's socket is still there")
+	}
+	out.Reset()
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: nobody was signed in\n" {
+		t.Fatalf("a second logout: code %d stdout %q", code, out.String())
+	}
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "port49: signed in at ") || len(o.as.Authorizations()) != 2 {
+		t.Fatalf("login after logout: code %d stdout %q stderr %q, %d sign-ins", code, out.String(), errb.String(),
+			len(o.as.Authorizations()))
+	}
 }
 
 // A held certificate with under a quarter of its life left is replaced by a
@@ -758,7 +797,7 @@ func TestALateCertificateUnderARunningAgentSaysWhenItEnds(t *testing.T) {
 	out.Reset()
 	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "port49: your certificate ends at ") ||
-		!strings.Contains(out.String(), "stop the agent and run `port49 login`") {
+		!strings.Contains(out.String(), "run `port49 logout`, then `port49 login`") {
 		t.Fatalf("second login: code %d stdout %q stderr %q", code, out.String(), errb.String())
 	}
 }

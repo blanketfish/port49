@@ -101,12 +101,12 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 		}
 		if other != "" {
 			fmt.Fprintf(stderr, "port49 login: %s already holds the agent; run 'port49 refresh' to extend that session, "+
-				"or stop that agent first\n", other)
+				"or run `port49 logout` to stop that agent first\n", other)
 			return 1
 		}
 		if sf.signIn {
 			fmt.Fprintf(stderr, "port49 login: an agent already holds your session at %s, with your certificate for %s "+
-				"valid until %s; `port49 refresh` extends it; to sign in again, stop that agent first\n", st.Broker,
+				"valid until %s; `port49 refresh` extends it; to sign in again, run `port49 logout` first\n", st.Broker,
 				s.Principal, rfc3339(held.Leaf.NotAfter))
 			return 1
 		}
@@ -121,7 +121,7 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 			// The agent ends with the certificate, and --sign-in is refused
 			// while it runs: say how to renew before then.
 			fmt.Fprintf(stdout, "port49: your certificate ends at %s, and the agent with it; to renew before then, "+
-				"stop the agent and run `port49 login`\n", rfc3339(held.Leaf.NotAfter))
+				"run `port49 logout`, then `port49 login`\n", rfc3339(held.Leaf.NotAfter))
 		}
 		return 0
 	}
@@ -217,13 +217,13 @@ func loginToIssuedHeldKey(ctx context.Context, sf *sessionFlags, pair issuedPair
 	}
 	if sf.signIn {
 		fmt.Fprintf(stderr, "port49 login: an agent already holds your session at %s on this key; `port49 refresh` "+
-			"extends it; to sign in again, stop that agent first\n", st.Broker)
+			"extends it; to sign in again, run `port49 logout` first\n", st.Broker)
 		return 1, true
 	}
 	code = loginThroughAgent(ctx, sf, c, st, refLabel(pair.key), stdout, stderr)
 	if leaf, err := readLeaf(pair.cert); code == 0 && err == nil && api.LateRenewal(leaf, time.Now()) {
 		fmt.Fprintf(stdout, "port49: your certificate ends at %s, and the agent with it; to renew before then, "+
-			"stop the agent and run `port49 login`\n", rfc3339(leaf.NotAfter))
+			"run `port49 logout`, then `port49 login`\n", rfc3339(leaf.NotAfter))
 	}
 	return code, true
 }

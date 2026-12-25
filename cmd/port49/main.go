@@ -54,6 +54,7 @@ const usage = `usage:
   port49 login [--config FILE] [--broker URL] --delete-key
   port49 token [--enable] [--ttl DURATION] [--json] DEVICE
   port49 refresh
+  port49 logout [--config FILE] [--broker URL]
   port49 identity [--json]
   port49 ssh [--ttl DURATION] [--port N] [--ssh PATH] [--ssh-config FILE] [-v]
              DEVICE [-- COMMAND...]
@@ -150,6 +151,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"login":    login,
 	"token":    tokenCmd,
 	"refresh":  refreshCmd,
+	"logout":   logoutCmd,
 	"identity": identityCmd,
 	"ssh":      sshCmd,
 	// What login starts; not for typing.
@@ -325,7 +327,7 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 		"Set it if your identity provider accepts only one. Default: any free port.")
 	fs.BoolVar(&s.noBrowser, "no-browser", false, "With --oidc: print the address to sign in at, and open no browser.")
 	fs.BoolVar(&s.signIn, "sign-in", false, "With --oidc or --directory: sign in again even if your certificate is still "+
-		"good. Stop the running agent first: `port49 login` printed its process ID (agent pid) when it started it.")
+		"good. Run `port49 logout` first, which stops the running agent.")
 	fs.StringVar(&s.broker, "broker", "", "The broker's address, https://HOST:PORT. Required here or in your config file.")
 	fs.StringVar(&s.cert, "cert", "", "Your own client certificate, a PEM file. Leave it out if it is on the security key "+
 		"that --key names.")
@@ -635,7 +637,7 @@ func login(args []string, stdout, stderr io.Writer) int {
 		}
 		if other != "" {
 			fmt.Fprintf(stderr, "port49 login: %s already holds the agent; run 'port49 refresh' to extend that session, "+
-				"or stop that agent first\n", other)
+				"or run `port49 logout` to stop that agent first\n", other)
 			return 1
 		}
 		return refreshRunning(ctx, &sf, st, stdout, stderr)

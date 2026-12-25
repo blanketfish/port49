@@ -912,7 +912,7 @@ func TestLoginWithAnAgentRunningRefreshes(t *testing.T) {
 		errb.Reset()
 		if code := run(args(p), &out, &errb); code != 1 || out.Len() != 0 || refreshes.Load() != 0 ||
 			!strings.HasPrefix(errb.String(), c.want+"the agent; run 'port49 refresh' to extend that session, "+
-				"or stop that agent first\n") {
+				"or run `port49 logout` to stop that agent first\n") {
 			t.Errorf("%s: code %d, %d refreshes, stdout %q stderr %q", name, code, refreshes.Load(), out.String(), errb.String())
 		}
 	}

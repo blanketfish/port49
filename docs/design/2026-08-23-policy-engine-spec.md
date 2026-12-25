@@ -13322,7 +13322,19 @@ and an `issue` record says when a touch was proved. Ruling 5: `GET /v1/config` s
 keys before it opens a browser or asks for a password. Ruling 6: the limits are said where the setting is described. The broker checks
 that the key is a genuine one, not whose it is; registering a key to its person is the next step, after `v0.1.0`. A certificate from the
 organization's own CA (`x509`) is not port49's to issue, so the setting does not reach it, and check-config says so when both are
-configured. A certificate issued before the setting was turned on lasts until it expires. Brokers that share an issuing CA accept one another's certificates, so a broker without the setting still issues certificates the others accept: it is turned on at every broker.
+configured. A certificate issued before the setting was turned on lasts until it expires. Brokers that share an issuing CA accept one another's certificates, so a broker without the setting still issues certificates the others accept: it is turned on at every broker. Ruling 7 (the order of a login's prompts; Ryan, 2026-12-25, after a first sign-in on a real YubiKey): everything that
+needs no PIN is checked before anything is asked (the key is there, both slots, the attestations, the roots, the policy, the PIN not blocked),
+so a missing or wrong key still stops the login first. Then the name, the password and the code, or the browser; then the PIN, once; then the request opens and the key
+is touched. The PIN is never asked while the broker waits (its body window is for the touch), and an enrollment asks it once, before its first touch. The
+same order holds wherever the login key is on a token, with or without a touch, since nothing before the request needs the unlocked key (a public key and the attestations
+are read from a locked key). A wrong PIN after the credentials sends nothing, so no attempt or code is spent; the one-try-per-run rule stays, since a second
+try is how a key locks. Ruling 8 (`port49 logout`, which amends decision 43 ruling 12's "stop the agent first"): it asks the agent, over its own same-user socket
+(`POST /logout`), to end the session and exit, and says `port49: signed out`, or that nobody was signed in (exit 0). It also deletes the certificate port49 issued, for
+every broker the agent or the config file names, in every store the config could have kept it in, and the key when it is a file: a held certificate is used by a later
+`port49 login` with no sign-in (decision 43 ruling 12), so one left behind would let a person who signed out sign in again with no password. It never deletes a key on a
+security key, in a TPM or in the Secure Enclave (they are the person's hardware, and the certificate alone ends the reuse), and never a person's own `x509` files. It ends no
+device session that is open and revokes nothing: a certificate copied before the logout works until it expires or is revoked (`port49 revoke`); `port49 revoke --mine` ends
+the sessions, and is run first, since it needs the agent. Every message that said "stop that agent" names `port49 logout`.
 
 ## 14. Required test assertions
 
