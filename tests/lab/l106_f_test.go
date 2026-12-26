@@ -235,5 +235,14 @@ func l106FixPlans(platform string) []l106FixPlan {
 			return c
 		}}}
 	}
+	if strings.HasPrefix(platform, "juniper_") {
+		kill := `start shell command "pkill -f 'sshd: ` + sliceUser + ` '"`
+		return []l106FixPlan{
+			{`start shell command "pkill -f 'sshd: <name> '"`, func(string) []string { return []string{kill} }},
+			{`request system logout user <name> all, then start shell command "pkill -f 'sshd: <name> '"`, func(string) []string {
+				return []string{"request system logout user " + sliceUser + " all", kill}
+			}},
+		}
+	}
 	return nil
 }
