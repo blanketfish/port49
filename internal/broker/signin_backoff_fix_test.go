@@ -120,3 +120,22 @@ func TestResetAllLeavesTheWaitsAlone(t *testing.T) {
 		t.Fatalf("a wait ended by reset --all: %d", code)
 	}
 }
+
+// A person who lost their phone, and tried wrong codes until port49 made them wait: the operator's reset
+// ends the wait, and their next sign-in enrolls.
+func TestAResetEndsTheWaitOfAPersonWhoLostTheirPhone(t *testing.T) {
+	f, _ := newSignInFixture(t)
+	secret := f.enrolled(t, alicePrincipal, "uuid:alice")
+	for range 5 {
+		f.try(t, secret, "wrong")
+	}
+	if code, _, _ := f.try(t, secret, "wrong"); code != 429 {
+		t.Fatalf("not waiting: %d", code)
+	}
+	if _, err := f.b.ResetSecondFactor(context.Background(), alicePrincipal, false, "op"); err != nil {
+		t.Fatal(err)
+	}
+	if c := f.enrollTry(t, "right"); c != 202 {
+		t.Fatalf("after the operator's reset: %d", c)
+	}
+}
