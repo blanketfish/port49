@@ -118,8 +118,8 @@ func wireSignIn(ctx context.Context, cfg config.Config, b *broker.Broker, keys c
 	wg.Add(1)
 	go func() { defer wg.Done(); recheckEnrollmentStore(ctx, b, broker.EnrollmentRecheckEvery) }()
 	say("broker: directory-password sign-in on (second factor totp; principal domains %s; enrollments in %s; %s; "+
-		"limits %d per principal, %s, per %s)", strings.Join(p.PrincipalDomains, ", "), where, enrollWindow(p),
-		p.FailuresPerPrincipal, perSource(p), durText(p.Window))
+		"limits: waits from the %dth wrong try for a person, %s)", strings.Join(p.PrincipalDomains, ", "), where, enrollWindow(p),
+		p.FailuresPerPrincipal, perSource(p))
 	go func() { wg.Wait(); close(done) }()
 	return done
 }
@@ -201,7 +201,7 @@ func perSource(p oidc.PasswordSignIn) string {
 	if p.FailuresPerSource == 0 {
 		return "no per-source limit"
 	}
-	return fmt.Sprintf("%d per source", p.FailuresPerSource)
+	return fmt.Sprintf("%d per source in %s", p.FailuresPerSource, durText(p.Window))
 }
 
 // durText is d as 336h or 15m, without the zero units Duration.String adds.

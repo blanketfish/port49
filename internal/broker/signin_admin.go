@@ -346,7 +346,7 @@ func (b *Broker) UnlockSignIn(ctx context.Context, principal, origin string) (st
 	// This region's count under the key the unlock replaced, for the record;
 	// a failure here costs nothing, the unlock is in force, and the record
 	// then carries no count rather than a zero.
-	n, err := b.Store.ClearSignInAttempts(ctx, attemptKey(principal, prev))
+	n, err := b.Store.ClearSignInTries(ctx, attemptKey(principal, prev))
 	if err != nil {
 		b.logf("broker: the unlock of %s is in force; this region's old count could not be read: %v",
 			printsafe.Line(principal, 200), err)

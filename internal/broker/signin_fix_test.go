@@ -92,7 +92,7 @@ func TestTheConfirmsRefusalsAreEnrollDenies(t *testing.T) {
 	f.confirm(t, api.ConfirmRequest{Handle: e.Handle, Code: wrongCode(t, secret, f.now), CSR: csrOf(t, newECKey(t))})
 	f.confirm(t, api.ConfirmRequest{Handle: "no-such-handle", Code: "123456", CSR: csrOf(t, newECKey(t))})
 	for i := range 5 {
-		if _, _, err := f.b.Store.NoteSignInAttempt(context.Background(), alicePrincipalKey, f.b.PasswordSignIn.Window); err != nil {
+		if _, err := f.b.Store.NoteSignInTry(context.Background(), alicePrincipalKey, f.b.PasswordSignIn.FailuresPerPrincipal); err != nil {
 			t.Fatal(i, err)
 		}
 	}

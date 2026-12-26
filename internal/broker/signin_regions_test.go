@@ -60,7 +60,7 @@ func TestAnUnlockReachesEveryRegionsCount(t *testing.T) {
 	a, b := twoRegions(t)
 	secret := a.enrolled(t, alicePrincipal, "uuid:alice")
 	for range 5 {
-		if _, _, err := b.b.Store.NoteSignInAttempt(ctx, alicePrincipalKey, b.b.PasswordSignIn.Window); err != nil {
+		if _, err := b.b.Store.NoteSignInTry(ctx, alicePrincipalKey, b.b.PasswordSignIn.FailuresPerPrincipal); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -155,6 +155,10 @@ func TestUnlockOnALostStoreSaysSo(t *testing.T) {
 type failingClears struct{ store.Store }
 
 func (failingClears) ClearSignInAttempts(context.Context, string) (int, error) {
+	return 0, store.ErrUnavailable
+}
+
+func (failingClears) ClearSignInTries(context.Context, string) (int, error) {
 	return 0, store.ErrUnavailable
 }
 

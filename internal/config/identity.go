@@ -75,7 +75,8 @@ type enrollmentYAML struct {
 	ReopenFor     *time.Duration `yaml:"reopen_for"`
 }
 
-// rateLimitsYAML is its attempt limits (decision 47 D5).
+// rateLimitsYAML is its attempt limits (decision 47 D5). window is the per-source limit's alone: a person's
+// wrong tries are counted without a window, and start waits that grow.
 type rateLimitsYAML struct {
 	FailuresPerPrincipal *int           `yaml:"failures_per_principal"`
 	FailuresPerSource    *int           `yaml:"failures_per_source"`

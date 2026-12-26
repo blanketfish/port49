@@ -147,7 +147,7 @@ func TestPort49dWiresThePasswordSignIn(t *testing.T) {
 		"port49d: broker: directory-password sign-in on (second factor totp; principal domains example.com; " +
 			"enrollments in " + file + "; enrollment open until " + decision.FormatTime(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)) +
 			", new entries for 336h; " +
-			"limits 5 per principal, 50 per source, per 15m)",
+			"limits: waits from the 5th wrong try for a person, 50 per source in 15m)",
 		"init-enrollments",
 	} {
 		if !strings.Contains(got, want) {
