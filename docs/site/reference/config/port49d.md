@@ -301,9 +301,9 @@ broker:
 | <a id="broker-identity-humans-enrollment-open_until"></a>`broker.identity.humans.[].enrollment.open_until` | string |  | `directory_password`: until this time, such as `2026-12-01T00:00:00Z`, anyone who has no authenticator can set one up with only their directory password. |
 | <a id="broker-identity-humans-enrollment-new_entries_for"></a>`broker.identity.humans.[].enrollment.new_entries_for` | duration | `336h` | `directory_password`: how long a new person may take to set up an authenticator, from when their directory entry was made. `0s` turns it off; at most `2160h` (90 days). |
 | <a id="broker-identity-humans-enrollment-reopen_for"></a>`broker.identity.humans.[].enrollment.reopen_for` | duration | `24h` | `directory_password`: how long someone may set up a new authenticator after an admin reset theirs, `1h` to `168h`. |
-| <a id="broker-identity-humans-rate_limits-failures_per_principal"></a>`broker.identity.humans.[].rate_limits.failures_per_principal` | integer | `5` | `directory_password`: failed sign-ins allowed for one person within `window`, `1` to `100`. |
+| <a id="broker-identity-humans-rate_limits-failures_per_principal"></a>`broker.identity.humans.[].rate_limits.failures_per_principal` | integer | `5` | `directory_password`: wrong tries one person gets before port49 makes them wait, `1` to `100`. |
 | <a id="broker-identity-humans-rate_limits-failures_per_source"></a>`broker.identity.humans.[].rate_limits.failures_per_source` | integer | `50` | `directory_password`: failed sign-ins allowed from one address within `window`, `0` to `10000`. |
-| <a id="broker-identity-humans-rate_limits-window"></a>`broker.identity.humans.[].rate_limits.window` | duration | `15m` | `directory_password`: the time these limits count over, `1m` to `24h`. |
+| <a id="broker-identity-humans-rate_limits-window"></a>`broker.identity.humans.[].rate_limits.window` | duration | `15m` | `directory_password`: the time `failures_per_source` counts over, `1m` to `24h`. |
 | <a id="broker-identity-humans-totp_label"></a>`broker.identity.humans.[].totp_label` | string |  | `directory_password`: the name an authenticator app shows. |
 
 ## `broker.identity.machines`

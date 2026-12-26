@@ -29,7 +29,7 @@ To see who set it up, look for the `enroll` record in the broker's [log](../../f
 
 ## They tried too often
 
-The answer is `429 sign_in_throttled`. Clear the count with
+The answer is `429 sign_in_throttled`: port49 makes a person wait after 5 wrong tries, 1 minute at first and up to 1 hour, and the wait ends by itself. Their directory may have locked the account too, and an unlock here does not clear that. To clear port49's wait now, run
 [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock):
 
 ```sh title="On your workstation"

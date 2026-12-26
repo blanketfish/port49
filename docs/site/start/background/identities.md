@@ -38,9 +38,7 @@ small CA of its own. No device ever sees it.
   a TPM or a [hardware key](../../use/hardware-keys.md) can't be copied.
   [`issued_key_store`](../../reference/config/client.md#issued_key_store) says where it is kept.
 
-!!! warning "Directory passwords: check your directory's lockout limit"
-    port49 stops a person after 5 failed sign-ins in 15 minutes, but up to 9 can fall around the end of one such period. Keep the
-    directory's own lockout limit above 9, or someone who guesses passwords can lock people's accounts.
+**Wrong passwords.** Your directory's own lockout rules apply: a wrong password at `port49 login` counts there, as it does anywhere else. port49 also makes you wait after 5 wrong tries, for 1 minute at first and up to 1 hour. An admin can clear that with [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock). Logging in to a device never uses your directory password.
 
 ## People and scripts stay apart {#trust-domains}
 
