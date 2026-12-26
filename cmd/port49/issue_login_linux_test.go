@@ -14,6 +14,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -28,6 +29,7 @@ import (
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/oidc/oidctest"
 	"github.com/blanketfish/port49/internal/store"
+	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -42,10 +44,14 @@ type oidcLab struct {
 	idpCA string
 }
 
-func newOIDCLab(t *testing.T, issue bool) *oidcLab {
+func newOIDCLab(t *testing.T, issue bool) *oidcLab { return newOIDCLabPIV(t, issue, nil) }
+
+// newOIDCLabPIV is newOIDCLab for a broker holding piv's root as its
+// attestation anchors, which a broker that asks for a touch needs.
+func newOIDCLabPIV(t *testing.T, issue bool, piv *testpki.PIV) *oidcLab {
 	t.Helper()
 	iss := oidctest.NewIssuer(t)
-	l := newLabBrokerWith(t, 12*time.Hour, iss, issue)
+	l := newLabBrokerOpts(t, labOpts{maxAge: 12 * time.Hour, iss: iss, issue: issue, piv: piv})
 	o := &oidcLab{labBroker: l, iss: iss,
 		as: iss.AuthServer(t, "port49-cli", "sub-alice", map[string]any{"preferred_username": "alice@example.com"})}
 	o.as.Now = l.now
@@ -302,13 +308,52 @@ func TestALoginOverAHeldCertificateSignsInNoMore(t *testing.T) {
 	}
 	errb.Reset()
 	if code := run(append([]string{"login"}, o.flags(t, sock, "--sign-in")...), &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), "stop that agent first") {
+		!strings.Contains(errb.String(), "run `port49 logout` first") {
 		t.Fatalf("--sign-in with the agent running: code %d stderr %q", code, errb.String())
 	}
 	if n := len(o.as.Authorizations()); n != 1 {
 		t.Fatalf("%d sign-ins; one was due", n)
 	}
 	o.credentialsNowhere(t, out.String(), errb.String(), agentLog(sock))
+}
+
+// `port49 logout` stops the real agent and deletes the certificate it issued, so
+// the next login signs in again instead of using the held one with no password.
+func TestLogoutThenLoginSignsInAgain(t *testing.T) {
+	o := newOIDCLab(t, true)
+	driveBrowser(t, o.iss)
+	sock := privateSocket(t)
+	t.Cleanup(func() { stopAgentAt(sock) })
+	t.Setenv(runCLIEnv, "1")
+	var out, errb bytes.Buffer
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 {
+		t.Fatalf("login: %d %q", code, errb.String())
+	}
+	certPath, keyPath := o.issuedPaths(t)
+	if !exists(certPath) || !exists(keyPath) {
+		t.Fatal("the login kept no pair")
+	}
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	out.Reset()
+	errb.Reset()
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: signed out\n" {
+		t.Fatalf("logout: code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+	if exists(certPath) || exists(keyPath) {
+		t.Fatal("logout left the issued pair, so the next login would need no password")
+	}
+	if _, err := os.Lstat(sock); err == nil {
+		t.Fatal("the agent's socket is still there")
+	}
+	out.Reset()
+	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: nobody was signed in\n" {
+		t.Fatalf("a second logout: code %d stdout %q", code, out.String())
+	}
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "port49: signed in at ") || len(o.as.Authorizations()) != 2 {
+		t.Fatalf("login after logout: code %d stdout %q stderr %q, %d sign-ins", code, out.String(), errb.String(),
+			len(o.as.Authorizations()))
+	}
 }
 
 // A held certificate with under a quarter of its life left is replaced by a
@@ -462,11 +507,11 @@ func TestLoginOIDCWithAPastedAddress(t *testing.T) {
 	saved := [3]any{openBrowser, stdinIsTerminal, readPaste}
 	openBrowser = func(u string) error { urls <- u; return fmt.Errorf("no display") }
 	stdinIsTerminal = func() bool { return true }
-	readPaste = func() (string, error) { return o.iss.Redirected(<-urls) }
+	readPaste = func(context.Context) (string, error) { return o.iss.Redirected(<-urls) }
 	t.Cleanup(func() {
 		openBrowser = saved[0].(func(string) error)
 		stdinIsTerminal = saved[1].(func() bool)
-		readPaste = saved[2].(func() (string, error))
+		readPaste = saved[2].(func(context.Context) (string, error))
 	})
 	var out, errb bytes.Buffer
 	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
@@ -754,7 +799,52 @@ func TestALateCertificateUnderARunningAgentSaysWhenItEnds(t *testing.T) {
 	out.Reset()
 	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "port49: your certificate ends at ") ||
-		!strings.Contains(out.String(), "stop the agent and run `port49 login`") {
+		!strings.Contains(out.String(), "run `port49 logout`, then `port49 login`") {
 		t.Fatalf("second login: code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+}
+
+// At a terminal a login says one thing at its end, and not the broker's address, the certificate's end in
+// UTC, the agent's pid or its log; a pipe gets the lines scripts read.
+func TestALoginAtATerminalEndsWithOneLine(t *testing.T) {
+	o := newOIDCLab(t, true)
+	driveBrowser(t, o.iss)
+	sock := privateSocket(t)
+	t.Cleanup(func() { stopAgentAt(sock) })
+	t.Setenv(runCLIEnv, "1")
+	saved := styleOf
+	t.Cleanup(func() { styleOf = saved })
+	styleOf = func(io.Writer) termstyle.Style { return plainTerminal }
+	var out, errb bytes.Buffer
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 {
+		t.Fatalf("login: %d %q", code, errb.String())
+	}
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	last := lines[len(lines)-1]
+	if !strings.HasPrefix(last, "Signed in as user:alice@example.com until ") || !strings.HasSuffix(last, "h)") && !strings.HasSuffix(last, "m)") {
+		t.Fatalf("the last line: %q\n%s", last, out.String())
+	}
+	for _, old := range []string{"logged in to", "agent pid", "signed in at", "refreshed at", "no live device session"} {
+		if strings.Contains(out.String(), old) {
+			t.Errorf("a terminal is told %q:\n%s", old, out.String())
+		}
+	}
+	if len(lines) > 2 {
+		t.Errorf("%d lines, want the device sessions it extended and the closing line:\n%s", len(lines), out.String())
+	}
+	// A second login, to the agent already running: the same line.
+	out.Reset()
+	o.step(11 * time.Second)
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "Signed in as user:alice@example.com until ") || strings.Contains(out.String(), "already logged in") {
+		t.Fatalf("a second login: %d %q %q", code, out.String(), errb.String())
+	}
+	// Not a terminal: the lines scripts read, unchanged.
+	styleOf = func(io.Writer) termstyle.Style { return termstyle.Style{} }
+	out.Reset()
+	stopAgentAt(sock)
+	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||
+		!strings.Contains(out.String(), "port49: logged in to "+o.url) || !strings.Contains(out.String(), "agent pid ") {
+		t.Fatalf("a pipe: %d %q %q", code, out.String(), errb.String())
 	}
 }

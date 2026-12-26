@@ -20,4 +20,6 @@ config:
             principal_claim: email
             principal_domains: [example.com]
             scopes: [email]
+        # Highly recommended once everyone has a YubiKey: a stolen password or laptop alone then can't create a certificate.
+        # issuance: {require_hardware_key_touch: true}
         issuance: {}

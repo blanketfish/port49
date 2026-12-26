@@ -97,8 +97,13 @@ func errNoDirectoryPassword(broker string) error {
 // broker answers 202, and the certificate. It does not check that the broker
 // takes a directory password: its caller, issueCertificate, does that from
 // the broker's config before the store, the key or any prompt.
+//
+// makeCSR is called once the name, password and code are in, and before the
+// request opens: it is where a security key's PIN is asked, so the PIN comes
+// last of all the prompts (a request that waits for a touch has no PIN asked
+// while the broker waits).
 func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool, verify func(tls.ConnectionState) error,
-	csr []byte, stdout, stderr io.Writer) (api.IssueResponse, error) {
+	makeCSR func() ([]byte, error), stdout, stderr io.Writer) (api.IssueResponse, error) {
 	if !loginStdinIsTerminal() {
 		return api.IssueResponse{}, errors.New("a directory sign-in reads your password at a terminal, and stdin " +
 			"is not one; run `port49 login --directory` at a terminal (use `ssh -t` on a remote host)")
@@ -107,13 +112,13 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 	if u, err := user.Current(); name == "" && err == nil { // as ssh.go reads the login user
 		name = u.Username
 	}
-	if typed, err := readLine(fmt.Sprintf("directory name [%s]: ", name), stderr); err != nil {
+	if typed, err := readLine(fmt.Sprintf("directory username, not your e-mail address [%s]: ", name), stderr); err != nil {
 		return api.IssueResponse{}, err
 	} else if typed != "" {
 		name = typed
 	}
 	if strings.TrimSpace(name) == "" {
-		return api.IssueResponse{}, errors.New("a directory name is needed: type it, or give --name or sign_in_name")
+		return api.IssueResponse{}, errors.New("a directory username is needed: type it, or give --name or sign_in_name")
 	}
 	password, err := readSecret("password: ", stderr)
 	if err != nil {
@@ -126,19 +131,62 @@ func directorySignIn(ctx context.Context, sf *sessionFlags, pool *x509.CertPool,
 	if err != nil {
 		return api.IssueResponse{}, err
 	}
+	codeAt := touchNow()
 	if strings.TrimSpace(code) == "" && !stdoutIsTerminal() {
 		// No code says no authenticator yet: the broker would start an enrollment
 		// and count an attempt, and the secret could not be shown here.
 		return api.IssueResponse{}, errors.New("with no code, the broker would start an enrollment, which shows your " +
 			"second factor's secret; run `port49 login` at a terminal, or type your authenticator's code")
 	}
-	resp, enroll, err := postSignIn(ctx, sf.broker, pool, verify, api.SignInRequest{Name: name, Password: password,
-		Code: stripSpace(code), CSR: base64.RawURLEncoding.EncodeToString(csr)}, name)
-	password, code = "", ""
+	csr, err := makeCSR()
+	if err != nil {
+		password, code = "", ""
+		return api.IssueResponse{}, err
+	}
+	request := api.SignInRequest{Name: name, Password: password, Code: stripSpace(code),
+		CSR: base64.RawURLEncoding.EncodeToString(csr)}
+	type answered struct {
+		resp   api.IssueResponse
+		enroll *api.Enrollment
+	}
+	// A touch not made in time is tried again, at a terminal: the password and code stay in memory only until
+	// this call returns, and for at most touchRetryWindow. A code typed long ago may have expired, and a retry
+	// asks a fresh one and nothing else.
+	// A code typed before a slow PIN or a long wait is replaced before the touch: asked here, never after.
+	fresh := func() error {
+		if stripSpace(code) == "" || codeStillTaken(codeAt, touchNow()) {
+			return nil
+		}
+		next, err := readSecret(codeTooOld("code from your authenticator"), stderr)
+		if err != nil {
+			return err
+		}
+		if stripSpace(next) == "" {
+			return errors.New("no code was typed; run `port49 login` again")
+		}
+		code, codeAt = next, touchNow()
+		request.Code = stripSpace(code)
+		return nil
+	}
+	if err := fresh(); err != nil {
+		request, password, code = api.SignInRequest{}, "", ""
+		return api.IssueResponse{}, err
+	}
+	got, err := withTouchRetries(stderr, fresh, func() (answered, error) {
+		r, e, err := postSignIn(ctx, sf.broker, pool, verify, request, name, sf.touch)
+		return answered{r, e}, err
+	})
+	resp, enroll := got.resp, got.enroll
+	request, password, code = api.SignInRequest{}, "", ""
 	if err != nil || enroll == nil {
 		return resp, err
 	}
 	return confirmEnrollment(ctx, sf, pool, verify, name, *enroll, csr, stdout, stderr)
+}
+
+// codeTooOld is the prompt for a code that replaces one the broker may no longer take.
+func codeTooOld(what string) string {
+	return what + " (the one you typed is too old: the broker takes a code for about 30 seconds): "
 }
 
 // stripSpace is a code as the authenticator shows it ("123 456") without its spaces.
@@ -147,14 +195,29 @@ func stripSpace(s string) string { return strings.Join(strings.Fields(s), "") }
 // postSignIn is POST /v1/sign-in. The request, and the password in it, is
 // not kept: the body is built and the request's copy cleared before it is sent.
 func postSignIn(ctx context.Context, broker string, pool *x509.CertPool, verify func(tls.ConnectionState) error,
-	req api.SignInRequest, name string) (api.IssueResponse, *api.Enrollment, error) {
-	body, err := json.Marshal(req)
-	req.Password, req.Code = "", ""
-	if err != nil {
-		return api.IssueResponse{}, nil, err
+	req api.SignInRequest, name string, ts *touchSigner) (api.IssueResponse, *api.Enrollment, error) {
+	var status int
+	var header http.Header
+	var raw []byte
+	var err error
+	if ts == nil {
+		var body []byte
+		body, err = json.Marshal(req)
+		req.Password, req.Code = "", ""
+		if err != nil {
+			return api.IssueResponse{}, nil, err
+		}
+		status, header, raw, err = postJSON(ctx, broker, "/v1/sign-in", pool, verify, body)
+		clear(body) // hygiene: the password and code were in it
+	} else {
+		status, header, raw, err = postJSONTouched(ctx, broker, "/v1/sign-in", pool, verify, ts, req.CSR,
+			func(t *api.IssueTouch) ([]byte, error) {
+				req.Touch = t
+				b, err := json.Marshal(req)
+				req.Password, req.Code = "", "" // hygiene: the body has them now
+				return b, err
+			})
 	}
-	status, header, raw, err := postJSON(ctx, broker, "/v1/sign-in", pool, verify, body)
-	clear(body) // hygiene: the password and code were in it
 	if err != nil {
 		return api.IssueResponse{}, nil, err
 	}
@@ -175,12 +238,24 @@ func postSignIn(ctx context.Context, broker string, pool *x509.CertPool, verify 
 
 // postConfirm is POST /v1/sign-in/confirm.
 func postConfirm(ctx context.Context, broker string, pool *x509.CertPool, verify func(tls.ConnectionState) error,
-	req api.ConfirmRequest, name string) (api.IssueResponse, error) {
-	body, err := json.Marshal(req)
-	if err != nil {
-		return api.IssueResponse{}, err
+	req api.ConfirmRequest, name string, ts *touchSigner) (api.IssueResponse, error) {
+	var status int
+	var header http.Header
+	var raw []byte
+	var err error
+	if ts == nil {
+		var body []byte
+		if body, err = json.Marshal(req); err != nil {
+			return api.IssueResponse{}, err
+		}
+		status, header, raw, err = postJSON(ctx, broker, "/v1/sign-in/confirm", pool, verify, body)
+	} else {
+		status, header, raw, err = postJSONTouched(ctx, broker, "/v1/sign-in/confirm", pool, verify, ts, req.CSR,
+			func(t *api.IssueTouch) ([]byte, error) {
+				req.Touch = t
+				return json.Marshal(req)
+			})
 	}
-	status, header, raw, err := postJSON(ctx, broker, "/v1/sign-in/confirm", pool, verify, body)
 	if err != nil {
 		return api.IssueResponse{}, err
 	}
@@ -215,6 +290,43 @@ func postJSON(ctx context.Context, broker, path string, pool *x509.CertPool, ver
 		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
 	resp, err := c.Do(req)
 	if err != nil {
+		if refused := refusedByCRL(err); refused != nil {
+			return 0, nil, nil, refused
+		}
+		return 0, nil, nil, &brokerDownError{fmt.Errorf("the broker at %s is unreachable: %w", broker, err)}
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return 0, nil, nil, &brokerDownError{fmt.Errorf("the broker at %s: %w", broker, err)}
+	}
+	if err := agent.Redirected(resp); err != nil {
+		return 0, nil, nil, err
+	}
+	return resp.StatusCode, resp.Header, raw, nil
+}
+
+// postJSONTouched is postJSON for a request that carries a security key's touch
+// (spec §13 decision 77): csrB64 is the request's CSR, and body builds the body
+// with the proof once the touch is made, last, on the connection it posts on.
+func postJSONTouched(ctx context.Context, broker, path string, pool *x509.CertPool, verify func(tls.ConnectionState) error,
+	ts *touchSigner, csrB64 string, body func(*api.IssueTouch) ([]byte, error)) (int, http.Header, []byte, error) {
+	csr, err := base64.RawURLEncoding.DecodeString(csrB64)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second) // the touch takes the person's time
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(broker, "/")+path, nil)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := ts.do(ctx, pool, verify, req, csr, body)
+	if err != nil {
+		if issueFailureIsTouch(err) {
+			return 0, nil, nil, err
+		}
 		if refused := refusedByCRL(err); refused != nil {
 			return 0, nil, nil, refused
 		}
@@ -314,8 +426,26 @@ func confirmEnrollment(ctx context.Context, sf *sessionFlags, pool *x509.CertPoo
 			fmt.Fprintln(stderr, "port49 login: a code is needed to finish the enrollment")
 			continue
 		}
-		resp, err := postConfirm(ctx, sf.broker, pool, verify, api.ConfirmRequest{Handle: enroll.Handle, Code: code,
-			CSR: base64.RawURLEncoding.EncodeToString(csr)}, name)
+		typedAt := touchNow()
+		req := api.ConfirmRequest{Handle: enroll.Handle, Code: code, CSR: base64.RawURLEncoding.EncodeToString(csr)}
+		fresh := func() error {
+			if codeStillTaken(typedAt, touchNow()) {
+				return nil
+			}
+			next, err := readSecret(codeTooOld("first code from your authenticator"), stderr)
+			if err != nil {
+				return err
+			}
+			if stripSpace(next) == "" {
+				return errors.New("no code was typed; run `port49 login` again")
+			}
+			req.Code, typedAt = stripSpace(next), touchNow()
+			return nil
+		}
+		// No PIN or other wait comes between typing this code and the request, so the first try needs no check.
+		resp, err := withTouchRetries(stderr, fresh, func() (api.IssueResponse, error) {
+			return postConfirm(ctx, sf.broker, pool, verify, req, name, sf.touch)
+		})
 		if err == nil || !wrongCode(err) {
 			return resp, err
 		}

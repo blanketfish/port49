@@ -112,4 +112,5 @@ var labTitles = map[string]string{
 	"L102": "The IOS XE file with its console lines off",
 	"L103": "Servers that give no answer at all",
 	"L104": "IOS XE while the session etcd is full",
+	"L105": "A real login at a broker that needs a security key touch",
 }

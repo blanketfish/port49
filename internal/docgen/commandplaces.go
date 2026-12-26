@@ -43,7 +43,7 @@ func at(p Place) []PlaceUse { return []PlaceUse{{Place: p}} }
 // client's policy and inventory commands read files, so they run where those files are.
 var commandPlaces = func() map[string][]PlaceUse {
 	m := map[string][]PlaceUse{}
-	for _, c := range []string{"version", "login", "token", "refresh", "identity", "ssh", "inventory sync", "inventory export",
+	for _, c := range []string{"version", "login", "token", "refresh", "logout", "identity", "ssh", "inventory sync", "inventory export",
 		"hwkey setup", "hwkey status", "revoke", "directory forget", "directory reset-second-factor", "directory unlock",
 		"directory import"} {
 		m["port49 "+c] = at(onWorkstation)

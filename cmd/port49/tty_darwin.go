@@ -25,3 +25,9 @@ func isTerminal(f *os.File) bool {
 	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TIOCGETA)
 	return err == nil
 }
+
+// dropTyped throws away what was typed at the terminal and not read yet. Best
+// effort, as echoOff.
+func dropTyped(fd int) {
+	_ = unix.IoctlSetPointerInt(fd, unix.TIOCFLUSH, unix.TCIFLUSH)
+}

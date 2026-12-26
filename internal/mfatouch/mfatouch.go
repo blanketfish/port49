@@ -100,6 +100,12 @@ func AdminExporter(cs tls.ConnectionState) ([]byte, error) {
 	return exporter(cs, api.AdminExporterLabel)
 }
 
+// IssueExporter is the connection's exporter value for the touch that a
+// certificate's request carries (spec §13 decision 77).
+func IssueExporter(cs tls.ConnectionState) ([]byte, error) {
+	return exporter(cs, api.IssueExporterLabel)
+}
+
 func exporter(cs tls.ConnectionState, label string) ([]byte, error) {
 	ekm, err := cs.ExportKeyingMaterial(label, nil, 32)
 	if err != nil {
@@ -121,6 +127,14 @@ func Sign(touch crypto.Signer, challenge, ekm []byte) ([]byte, error) {
 // touch happens inside; the caller holds no connection across it.
 func SignAdmin(touch crypto.Signer, challenge []byte, request [32]byte, ekm []byte) ([]byte, error) {
 	return api.SignRefresh(touch, api.AdminMessage(challenge, request, ekm))
+}
+
+// SignIssue is the touch key's signature over api.IssueMessage for one
+// certificate request, as the broker verifies it: the SHA-256 of the request's
+// CSR and the connection's issue exporter value. The touch happens inside; the
+// caller holds no connection across it other than the one ekm came from.
+func SignIssue(touch crypto.Signer, csrSHA256 [32]byte, ekm []byte) ([]byte, error) {
+	return api.SignRefresh(touch, api.IssueMessage(csrSHA256, ekm))
 }
 
 // AdminHeader is the Port49-Admin-Proof header's value for a signed

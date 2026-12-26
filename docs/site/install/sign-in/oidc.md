@@ -13,6 +13,10 @@ application at your provider.
     The steps for Entra ID and Okta come from their documentation and port49's code. Nobody has run them. Sign in with a test
     account before people depend on it.
 
+!!! tip "Highly recommended: require a YubiKey touch"
+    With [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) on, a stolen password or
+    laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. [Turn it on](which-one-is-yours.md#security-key).
+
 ## 1. Register port49 at your provider {#set-it-up}
 
 After the sign-in, the provider sends the browser to port 18749 on the person's own computer, where `port49` waits for it.

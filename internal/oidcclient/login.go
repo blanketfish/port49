@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/blanketfish/port49/internal/termstyle"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,8 +45,15 @@ type LoginOptions struct {
 	// browser opened.
 	Browser func(url string) error
 	// Paste, when not nil, reads one address the browser ended on, from a
-	// terminal and not echoed (decision 43 ruling 5).
-	Paste func() (string, error)
+	// terminal and not echoed (decision 43 ruling 5). It returns soon after
+	// ctx ends, with nothing left reading the terminal: Login ends ctx when
+	// the browser has answered and waits for Paste to return, since the next
+	// thing typed is for another prompt (a security key's PIN).
+	Paste func(ctx context.Context) (string, error)
+	// Then, when not empty, is what the person does at the terminal after the browser (for instance
+	// "your PIN and a touch"). The terminal says so before the address, and the page the browser ends
+	// on says there is one more step, and never that the person is signed in.
+	Then string
 	// Out is where the address and the waiting line go: stderr.
 	Out io.Writer
 	Now func() time.Time
@@ -83,7 +92,7 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 		ln.Close()
 		return Tokens{}, err
 	}
-	w := &waiter{state: state, issuer: p.Issuer, requireIss: e.IssParameter, redirect: redirect,
+	w := &waiter{state: state, issuer: p.Issuer, requireIss: e.IssParameter, redirect: redirect, then: o.Then,
 		done: make(chan answer, 1)}
 	srv := &http.Server{Handler: panicsafe.Wrap(w, nil), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
@@ -94,6 +103,9 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 	provider := p.Issuer
 	if u, err := url.Parse(p.Issuer); err == nil && u.Host != "" {
 		provider = u.Host
+	}
+	if o.Then != "" && (opened || o.Paste != nil || o.Port != 0) {
+		fmt.Fprintf(o.Out, "port49: sign in in the browser, then come back here for %s.\n", o.Then)
 	}
 	switch {
 	case opened:
@@ -107,11 +119,19 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 		fmt.Fprintf(o.Out, "port49: open this address in a browser to sign in with your identity provider (%s):\n  %s\n",
 			provider, authURL)
 	}
+	pasting, endPaste := context.WithCancel(ctx)
+	defer endPaste()
+	pasteEnded := make(chan struct{})
 	switch {
 	case o.Paste != nil:
-		fmt.Fprintf(o.Out, "port49: waiting up to %s. If the browser ends on a page that cannot be reached (it runs on "+
-			"another host), copy that page's address and paste it here (it is not shown), then press Enter:\n", SignInWait)
-		go w.readPastes(o.Paste, o.Out)
+		fmt.Fprintf(o.Out, "port49: waiting up to %s.\n", SignInWait)
+		fmt.Fprintln(o.Out, termstyle.New(o.Out, os.Getenv).Dim("If the browser ends on a page that cannot be reached, copy its address and paste it here (it is not "+
+			"shown), then press Enter:"))
+		go func() {
+			defer close(pasteEnded)
+			w.readPastes(pasting, o.Paste, o.Out)
+		}()
+		defer func() { endPaste(); <-pasteEnded }()
 	case !opened:
 		fmt.Fprintf(o.Out, "port49: waiting up to %s for the browser to come back to %s; from another host, forward "+
 			"that port first (ssh -L %d:127.0.0.1:%d)\n", SignInWait, redirect, o.Port, o.Port)
@@ -145,6 +165,7 @@ type answer struct {
 // port (decision 43 ruling 4).
 type waiter struct {
 	state, issuer, redirect string
+	then                    string // what is left at the terminal; "" for nothing
 	requireIss              bool
 	once                    sync.Once
 	done                    chan answer
@@ -170,7 +191,13 @@ func (w *waiter) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(rw, "port49: the sign-in failed; your terminal says why.")
 		return
 	}
-	fmt.Fprintln(rw, "port49: signed in. You can close this tab and go back to your terminal.")
+	// Static, and never "signed in": whether the login succeeds is not known here, and with a PIN or a
+	// touch still to come it is not finished.
+	if w.then != "" {
+		fmt.Fprintln(rw, "One more step: go back to your terminal. port49 needs your security key there.")
+		return
+	}
+	fmt.Fprintln(rw, "Go back to your terminal.")
 }
 
 // deliver hands the first answer to Login; later ones are dropped.
@@ -208,10 +235,10 @@ func (w *waiter) judge(q url.Values) (answer, bool) {
 
 // readPastes reads pasted addresses until one is this sign-in's answer, or
 // paste fails (the terminal closed). Nothing pasted is printed.
-func (w *waiter) readPastes(paste func() (string, error), out io.Writer) {
+func (w *waiter) readPastes(ctx context.Context, paste func(context.Context) (string, error), out io.Writer) {
 	for {
-		s, err := paste()
-		if err != nil {
+		s, err := paste(ctx)
+		if err != nil || ctx.Err() != nil {
 			return
 		}
 		a, why := w.pasted(s)

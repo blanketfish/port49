@@ -16,6 +16,11 @@ import (
 	"github.com/blanketfish/port49/internal/store/guard"
 )
 
+// IssueTouchWhys are the fixed words a refused issue touch carries (spec §5.7's
+// issue row): the closed set of port49_issue_touch_total's why on refused.
+var IssueTouchWhys = []string{"malformed_proof", "no_exporter", "touch_slot_chain", "session_slot_chain",
+	"device_mismatch", "touch_policy", "session_key", "bad_signature"}
+
 type Metrics struct {
 	Requests       *prometheus.CounterVec   // port49_requests_total{exchange, outcome}
 	Latency        *prometheus.HistogramVec // port49_request_seconds{exchange}
@@ -388,6 +393,12 @@ type Metrics struct {
 	// proved, refused, unavailable; spec §5.1.6, §5.7). No principal, no
 	// device.
 	AdminTouch *prometheus.CounterVec
+	// port49_issue_touch_total{outcome,why}: the security key's touch a
+	// certificate request carries, when require_hardware_key_touch is on (spec
+	// §13 decision 77). outcome is proved, required, refused, unavailable or abandoned (the body never arrived: a missed touch, a cancelled login or a dropped connection; recorded as issue_touch_required when an OIDC sign-in names the person);
+	// why is "none" except on refused, where it is one of IssueTouchWhys. No
+	// person, source or device.
+	IssueTouch *prometheus.CounterVec
 	// port49_issuing_ca_not_after_timestamp_seconds: the Unix time the
 	// issuing CA in use expires; 0 when none is loaded. Where issuance is
 	// configured, alert once it is at or before now, and within 90 days of it.
@@ -972,6 +983,12 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Admin calls that need a hardware key touch, by outcome (required, proved, refused, unavailable). " +
 				"Alert on a run of refused: someone who can sign in is trying an admin call without the key."},
 			[]string{"outcome"}),
+		IssueTouch: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_issue_touch_total",
+			Help: "Security key touches that certificate requests carry, when require_hardware_key_touch is on, by " +
+				"outcome (proved, required, refused, unavailable, abandoned) and why (none, except on refused: malformed_proof, " +
+				"no_exporter, touch_slot_chain, session_slot_chain, device_mismatch, touch_policy, session_key, " +
+				"bad_signature). Alert on a run of refused with touch_slot_chain or session_slot_chain."},
+			[]string{"outcome", "why"}),
 		IssuingCANotAfter: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_issuing_ca_not_after_timestamp_seconds",
 			Help: "The Unix time the CA that issues port49's certificates expires. 0 when none is loaded."}),
 		DirectoryPasswordConfigured: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_directory_password_configured",
@@ -1200,7 +1217,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.InventorySnapshotAge,
 		m.InventoryChanges, m.InventoryBundleSequence, m.InventoryPersistFailed, m.InventoryBundleRefused,
 		m.InventoryPolicyMismatch, m.InventoryMirrorUnreadable, m.InventoryFetches, m.WorkloadRenewalLate,
-		m.CertificatesIssued, m.SignIns, m.DirectoryEnrollmentStoreOK, m.PerLoginMFA, m.AdminTouch, m.IssuingCANotAfter, m.IssuingCAConfigured, m.DirectoryPasswordConfigured)
+		m.CertificatesIssued, m.SignIns, m.DirectoryEnrollmentStoreOK, m.PerLoginMFA, m.AdminTouch, m.IssueTouch, m.IssuingCANotAfter, m.IssuingCAConfigured, m.DirectoryPasswordConfigured)
 	// Nothing is known to differ until a read says so: a process with no
 	// runner to compare with (memory) reads 1.
 	m.PolicyBundleMatchesRunner.Set(1)
@@ -1227,6 +1244,13 @@ func New(reg prometheus.Registerer) *Metrics {
 	// Every admin-touch outcome exists at 0 from the first scrape.
 	for _, o := range []string{"required", "proved", "refused", "unavailable"} {
 		m.AdminTouch.WithLabelValues(o)
+	}
+	// Every issue-touch outcome and word exists at 0 from the first scrape.
+	for _, o := range []string{"proved", "required", "unavailable", "abandoned"} {
+		m.IssueTouch.WithLabelValues(o, "none")
+	}
+	for _, why := range IssueTouchWhys {
+		m.IssueTouch.WithLabelValues("refused", why)
 	}
 	// Both outcomes exist at 0 from the first scrape.
 	m.StoreHealthChecks.WithLabelValues("pass")

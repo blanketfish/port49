@@ -17,6 +17,7 @@ A script should read a command's exit code, not its text: the words are for a pe
 | [`port49 login`](#port49-login) | Sign in to the broker, and start the agent that keeps you signed in. |
 | [`port49 token`](#port49-token) | Get a single-use login token for one device. |
 | [`port49 refresh`](#port49-refresh) | Extend your signed-in session, and the device sessions you have open. |
+| [`port49 logout`](#port49-logout) | Sign out: stop the agent that keeps you signed in, and delete the certificate port49 issued you. |
 | [`port49 identity`](#port49-identity) | Show who the broker says you are. |
 | [`port49 ssh`](#port49-ssh) | Connect to a device with ssh, with a token as the password. |
 | [`port49 workload token`](#port49-workload-token) | Get login tokens for devices from a script or a job, with no person signed in. |
@@ -92,12 +93,12 @@ If an agent is already running for the same broker and certificate, this refresh
 | `--directory` | nothing | Sign in with your directory password and authenticator code. It asks for both, and helps you set up an authenticator the first time. |
 | `--issuer` | `URL` | With --oidc: the issuer URL of the identity provider to use. Needed only when the broker lists more than one. |
 | `--key` | `FILE` | The private key of --cert: a PEM file only you can read, or a pkcs11: or tpm: reference to a key in hardware. |
-| `--name` | `NAME` | The name to offer at the --directory prompt. Default: sign_in_name in your config file, or your user name on this computer. |
+| `--name` | `NAME` | The directory username to offer at the --directory prompt, not your e-mail address. Default: sign_in_name in your config file, or your user name on this computer. |
 | `--no-browser` | nothing | With --oidc: print the address to sign in at, and open no browser. |
 | `--oidc` | nothing | Sign in at your identity provider, in a browser. |
 | `--oidc-ca` | `FILE` | With --oidc: a PEM file with the CA that issued the identity provider's certificate. Needed only when this computer doesn't already trust it. |
 | `--redirect-port` | `PORT` | With --oidc: the port on this computer that the browser returns to. Set it if your identity provider accepts only one. Default: any free port. |
-| `--sign-in` | nothing | With --oidc or --directory: sign in again even if your certificate is still good. Stop the running agent first: `port49 login` printed its process ID (agent pid) when it started it. |
+| `--sign-in` | nothing | With --oidc or --directory: sign in again even if your certificate is still good. Run `port49 logout` first, which stops the running agent. |
 | `--touch-key` | `REF` | The key to touch when a device asks for a second factor at each login: a pkcs11: reference on the same security key as --key. `port49 hwkey setup` finds it for you. |
 
 Example:
@@ -163,6 +164,41 @@ Example:
 ```sh title="On your workstation"
 port49 refresh
 ```
+
+## port49 logout {#port49-logout}
+
+Sign out: stop the agent that keeps you signed in, and delete the certificate port49 issued you.
+
+Run it on: your workstation.
+
+```text title="Usage"
+port49 logout [--config FILE] [--broker URL]
+```
+
+Stops your agent, so your session ends, and deletes the certificate port49 issued you (and its key, when the key is a file), so your next `port49 login` asks you to sign in again. It never deletes a key on a security key or in a TPM, or a certificate and key of your own.
+
+It does not end device sessions that are open: a device keeps the session it has until its own timeout; to end them too, run `port49 revoke --mine` before you sign out. It is not `port49 revoke`, which ends someone's access at the broker: a certificate copied before you signed out still works until it expires or is revoked.
+
+If nobody is signed in, it says so and exits 0. If your agent holds its socket and does not answer for 20 seconds, it ends it only when it can prove the process is your port49 agent, and otherwise says how; it exits 1 when it could not sign you out.
+
+If the agent's broker is not known, it says a certificate may be left: run it again with `--broker URL`. A `port49 login` still waiting in another terminal is not seen: when it finishes it signs you in again, so run `port49 logout` once it has.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--broker` | `URL` | The broker whose certificate to delete. Default: the broker the running agent holds, and the one in your config file. |
+| `--config` | `FILE` | Your config file. Default: the file $PORT49_CONFIG names, or ~/.port49/config.yaml. |
+
+Example:
+
+```sh title="On your workstation"
+port49 logout
+```
+
+Exit codes:
+
+- `0`: you are signed out, or nobody was signed in
+- `1`: the agent or a file could not be stopped or deleted
+- `2`: the flags or the config file are wrong.
 
 ## port49 identity {#port49-identity}
 

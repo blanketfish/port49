@@ -214,6 +214,7 @@ A report event is not a decision, so it has no verdict.
 | `certificate.issuer` | string | The distinguished name of the CA that issued it. |
 | `certificate.fingerprint` | string | Its SHA-256 fingerprint. |
 | `certificate.not_after` | string | When it expires. |
+| `certificate.touch_proved` | boolean | Present and true when the certificate was issued on a security key's touch, because `require_hardware_key_touch` is on. |
 | `per_login_mfa.accept` | list of string | On a `mint` or `refresh` record for a device that asks for a second factor at every login, the methods it accepts. |
 | `per_login_mfa.reuse_for_seconds` | integer | How long a proof is reused for, in seconds. |
 | `per_login_mfa.levels` | list of string | The privilege levels that need the second factor. |
@@ -221,6 +222,7 @@ A report event is not a decision, so it has no verdict.
 | `per_login_mfa.proved_at` | string | When the person gave the second factor. |
 | `per_login_mfa.reused` | boolean | `true` when an earlier proof was reused. |
 | `per_login_mfa.challenge_sha256` | string | On a `per_login_mfa` record, the SHA-256 of the challenge. The challenge itself is never logged. |
+| `certificate_touch.why` | string | On an `issue_touch_refused` record, why the proof did not verify, as one fixed word: `malformed_proof` (the proof is not a signature and three attestations), `no_exporter`, `touch_slot_chain` or `session_slot_chain` (an attestation does not chain to your `attestation_roots_file`), `device_mismatch` (the two slots are not one device's), `touch_policy` (the touch key does not need a touch each time), `session_key` (the session slot's key is not the new certificate's key) or `bad_signature` (not signed for this request and connection).<br><br>The signature and attestations are never logged. |
 | `admin.operation` | string | On an `admin_touch` record, the operation the proof was for. |
 | `admin.target` | string | The operation's target, as the challenge shows it. |
 | `admin.challenge_sha256` | string | The SHA-256 of the challenge. The challenge, the signature and the attestation are never logged. |

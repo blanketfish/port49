@@ -107,6 +107,14 @@ const (
 	AdminTouchRefused     Reason = "admin_touch_refused"
 	AdminTouchUnavailable Reason = "admin_touch_unavailable"
 
+	// The touch at a certificate's creation (spec §5.7; §13 decision 77).
+	// IssueTouchRequired: the broker requires a security key's touch for a
+	// certificate and the request carried no proof. IssueTouchRefused: it
+	// carried one that does not verify. Both are on the issue event, and
+	// both are judged before anything is spent or counted.
+	IssueTouchRequired Reason = "issue_touch_required"
+	IssueTouchRefused  Reason = "issue_touch_refused"
+
 	// The directory-password sign-in (spec §5.7; §13 decision 47).
 	// SignInRefused: the name, password or code was not accepted, one reason
 	// to the caller for the three. SignInThrottled: the principal's or the
@@ -220,6 +228,7 @@ var reasons = []Reason{
 	APIRightMissing, CertificateIssued,
 	PerLoginMFARequired, PerLoginMFAProved, PerLoginMFARefused, PerLoginMFAUnavailable,
 	AdminTouchRequired, AdminTouchProved, AdminTouchRefused, AdminTouchUnavailable,
+	IssueTouchRequired, IssueTouchRefused,
 	SignInRefused, SignInThrottled, EnrollmentClosed, EnrollmentStoreLost, SecondFactorEnrolled,
 }
 

@@ -279,7 +279,7 @@ func proveBySignIn(ctx context.Context, sf *sessionFlags, st agent.Status, req a
 	if conf.PerLoginMFA != nil {
 		acr = conf.PerLoginMFA.ACRValues
 	}
-	tokens, err := signIn(ctx, p, e, api.MFANonce(ch), acr, sf.redirectPort, sf.noBrowser, stderr)
+	tokens, err := signIn(ctx, p, e, api.MFANonce(ch), acr, sf.redirectPort, sf.noBrowser, "", stderr)
 	if err != nil {
 		return err
 	}

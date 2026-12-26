@@ -37,8 +37,8 @@ var startWriters = map[string]struct {
 		"running two"},
 	"tlsListener.apply": {5, "sayExpired and sayUnidentifiable are shared; the rest says what was loaded"},
 	"preflight":         {5, "shared"},
-	"buildBrokerFrom": {13, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
-		"the admin touch and the roots file; left out: the directory's and the identity's settings, the issuing CA " +
+	"buildBrokerFrom": {14, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
+		"the admin touch, the roots file and the x509 notice of require_hardware_key_touch; left out: the directory's and the identity's settings, the issuing CA " +
 		"(a \"not checked\" line) and net/http's log"},
 	"runOnce": {36, "left out: what needs the store, a port, the open-file limit or the last run, and the settings " +
 		"said back; coverLines is shared"},

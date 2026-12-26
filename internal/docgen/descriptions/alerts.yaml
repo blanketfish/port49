@@ -239,6 +239,11 @@ port49_oidc_tokens_unavailable:
   family: identity-providers-and-restores
   short: "The broker refuses sign-ins, because it has no usable keys from an identity provider."
   do: "Check that the broker reaches the provider in the `issuer` label. It recovers by itself."
+port49_issue_touch_attestation_refused:
+  family: identity-providers-and-restores
+  short: "Three or more certificate requests in an hour were refused because the security key's proof does not trace back to the Yubico certificates the broker trusts. Most likely something other than `port49 login` is sending them, or someone is trying a key that is not a YubiKey."
+  do: "Look at the `issue` and `enroll` records with `issue_touch_refused` in the decision log: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file."
+  dont: "Change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password."
 port49_workload_certificates_renewal_late:
   family: identity-providers-and-restores
   short: "A script or service uses a certificate that should have been renewed. When it expires, the job gets no tokens."

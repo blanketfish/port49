@@ -98,6 +98,22 @@ const PINBlockedWords = "the key's PIN is blocked; unblock it with its PUK (ykma
 // Blocker is a key that can say its token's PIN is blocked (pkcs11.Signer).
 type Blocker interface{ PINBlocked() bool }
 
+// TryCounter is a key that can say, from its token's info (a copy the module may keep), how many PIN tries are
+// left: low (CKF_USER_PIN_COUNT_LOW) or only the last one (CKF_USER_PIN_FINAL_TRY).
+// known is false when the token could not be asked: a PIN is then never asked a
+// second time, since nothing says it is not the last try (pkcs11.Signer implements it).
+type TryCounter interface {
+	PINTries() (low, final, known bool)
+}
+
+// PINTries is k's tries-left flags, known only when the key could read them now.
+func PINTries(k any) (low, final, known bool) {
+	if c, ok := k.(TryCounter); ok {
+		return c.PINTries()
+	}
+	return false, false, false
+}
+
 // MarkBlocked sets Blocked on err's *PINError when k reports its PIN blocked,
 // which the token says (CKF_USER_PIN_LOCKED) both when a login is refused as
 // CKR_PIN_LOCKED and when the wrong PIN that just failed was the last try.

@@ -40,7 +40,7 @@ broker:
     #     audience: "api://port49-svc"
     #     clients:                             # required: each client, with its sub at the provider
     #       - {client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}
-    # issuance: {}                          # required for a human oidc entry (or idp_mfa beside x509)
+    # issuance: {}                          # required for a human oidc entry (or idp_mfa beside x509). Highly recommended: {require_hardware_key_touch: true}
     # clock_skew: 60s
     # max_token_age: 2h
     # jwks_refresh_interval: 1h

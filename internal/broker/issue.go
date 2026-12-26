@@ -14,6 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -28,7 +30,7 @@ import (
 // sign-in may be exchanged for a certificate: the sign-in's own wait
 // (oidcclient.SignInWait), so a login is a fresh authentication (decision 43
 // ruling 8; R3).
-const issueFresh = 5 * time.Minute
+const issueFresh = api.IssueTokenFresh
 
 // issueKey is a sign-in's once-only key: its ID token's SHA-256, so the
 // store never holds a token.
@@ -158,6 +160,15 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if derr := decodeOne(dec, &req); derr != nil {
+		if b.bodyAbandoned(derr) {
+			// The sign-in verified and no touch came with it: the record says that, never a bad credential. Whoever holds the
+			// token leaves a trace, so a stolen one can't be tried unseen. The token is unspent.
+			b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
+			b.emit(decision.Record{TS: now, Event: decision.EventIssue, Verdict: decision.VerdictDeny,
+				Reason: decision.IssueTouchRequired, Principal: c.principal, Auth: c.auth()})
+			writeError(w, http.StatusBadRequest, "bad_request", "the request's body did not arrive")
+			return
+		}
 		refuse(http.StatusBadRequest, "bad_request", `the body is not a certificate request: {"csr": base64url DER}`+trailingNote(derr))
 		return
 	}
@@ -176,6 +187,30 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 	if why := issuableKey(csr.PublicKey); why != "" {
 		refuse(http.StatusBadRequest, "bad_request", why)
 		return
+	}
+	// The touch, before the token is spent or anything else is looked at: a
+	// caller with a stolen ID token and no key gets nothing from the store
+	// (decision 77 ruling 3).
+	touched := false
+	switch out, cause, why := b.issueTouch(r, der, csr.PublicKey, req.Touch, now); out {
+	case touchNoRoots:
+		b.touchUnavailable(w)
+		return
+	case touchMissing, touchRefused:
+		reason, code := decision.IssueTouchRefused, string(decision.IssueTouchRefused)
+		var ct *decision.CertificateTouch
+		if out == touchMissing {
+			reason, code = decision.IssueTouchRequired, string(decision.IssueTouchRequired)
+		} else {
+			ct = &decision.CertificateTouch{Why: why}
+		}
+		b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
+		b.emit(decision.Record{TS: now, Event: decision.EventIssue, Verdict: decision.VerdictDeny, Reason: reason,
+			Principal: c.principal, Auth: c.auth(), CertificateTouch: ct})
+		writeError(w, http.StatusUnauthorized, code, cause)
+		return
+	case touchProved:
+		touched = true
 	}
 	if want, err := api.IssuanceNonce(csr.PublicKey); err != nil || c.oidc.Nonce != want {
 		refuse(http.StatusUnauthorized, "sign_in_not_bound", "the sign-in's nonce does not name this request's key: "+
@@ -222,7 +257,121 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 		storeError()
 		return
 	}
-	b.issueTo(w, now, csr.PublicKey, sign, c.auth(), nil)
+	b.issueTouched(w, now, csr.PublicKey, sign, c.auth(), nil, touched)
+}
+
+// bodyAbandoned says, and counts, that a request's body never arrived: with require_hardware_key_touch on, a
+// missed touch, a cancelled login or a dropped connection ends the body after the headers. It is not a bad
+// credential: with an OIDC sign-in, whose bearer verified, the caller records issue_touch_required; with a directory password nobody
+// is named yet and there is no record. A body that arrived and is wrong is not this.
+func (b *Broker) bodyAbandoned(err error) bool {
+	var syn *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	var big *http.MaxBytesError
+	var ne net.Error
+	if !b.RequireHardwareKeyTouch || errors.As(err, &syn) || errors.As(err, &typ) || errors.As(err, &big) ||
+		errors.Is(err, errTrailingData) {
+		return false
+	}
+	if !(errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) ||
+		errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ne)) {
+		return false
+	}
+	b.Metrics.IssueTouch.WithLabelValues("abandoned", "none").Inc()
+	return true
+}
+
+// touchOutcome is what judging a certificate request's touch came to (spec §13
+// decision 77).
+type touchOutcome int
+
+const (
+	// touchNotNeeded: the setting is off; any proof sent is ignored.
+	touchNotNeeded touchOutcome = iota
+	// touchProved: the proof verified for this request on this connection.
+	touchProved
+	// touchMissing: a proof is needed and none came (issue_touch_required).
+	touchMissing
+	// touchRefused: a proof came and does not verify (issue_touch_refused).
+	touchRefused
+	// touchNoRoots: no attestation roots are in force, so none can be judged:
+	// the broker issues nothing.
+	touchNoRoots
+)
+
+const touchNeededWords = "this broker issues a certificate only with a touch of your security key: plug the key in and " +
+	"run `port49 login` again; if it is not set up for port49 yet, run `port49 hwkey setup` first; if you have done " +
+	"that, update port49, because an older one cannot send the touch"
+
+// issueTouch judges the touch a certificate request carries, before anything
+// is spent, counted or asked of the directory (decision 77 rulings 2 and 3).
+// csrDER is the request's CSR as sent, pub its key. The touch key signed
+// IssueMessage over the SHA-256 of that CSR and this connection's exporter
+// value under IssueExporterLabel, and the session slot holds pub: the
+// certificate's key lives on the key that was touched. The roots are the
+// operator's alone. cause is for the API answer and may quote the caller; why
+// is the fixed word the record carries instead (certificate_touch.why).
+func (b *Broker) issueTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey, touch *api.IssueTouch,
+	now time.Time) (out touchOutcome, cause, why string) {
+	out, cause, why = b.judgeTouch(r, csrDER, pub, touch, now)
+	switch out {
+	case touchProved:
+		b.Metrics.IssueTouch.WithLabelValues("proved", "none").Inc()
+	case touchMissing:
+		b.Metrics.IssueTouch.WithLabelValues("required", "none").Inc()
+	case touchRefused:
+		b.Metrics.IssueTouch.WithLabelValues("refused", why).Inc()
+	case touchNoRoots:
+		b.Metrics.IssueTouch.WithLabelValues("unavailable", "none").Inc()
+	}
+	return out, cause, why
+}
+
+// judgeTouch is issueTouch's judgement, before it is counted.
+func (b *Broker) judgeTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey, touch *api.IssueTouch,
+	now time.Time) (out touchOutcome, cause, why string) {
+	if !b.RequireHardwareKeyTouch {
+		return touchNotNeeded, "", ""
+	}
+	if !b.mfaTouch() {
+		return touchNoRoots, "", ""
+	}
+	if touch == nil {
+		return touchMissing, touchNeededWords, ""
+	}
+	p, cause := parseTouch(api.MFAProofRequest{Signature: touch.Signature, Attestation: touch.Attestation})
+	if cause != "" {
+		return touchRefused, cause, "malformed_proof"
+	}
+	sha := sha256.Sum256(csrDER)
+	if cause, why := b.verifyTouchFor(r, p, api.IssueExporterLabel, func(ekm []byte) []byte {
+		return api.IssueMessage(sha, ekm)
+	}, now, pub, touchWords{
+		key: "the session slot's key is not the key of this request's CSR: the certificate is for the key on your security key",
+		sig: "the signature is not the touch key's over this request's CSR and this connection's exporter value",
+	}); cause != "" {
+		return touchRefused, cause, why
+	}
+	return touchProved, "", ""
+}
+
+// touchRootsGone says once that a broker that requires a touch has no roots to
+// judge it by, and so issues nothing.
+func (b *Broker) touchRootsGone() {
+	b.sayOnce("issue_touch_roots", sayEvery, "issuance: no certificate is issued: require_hardware_key_touch is on and "+
+		"no attestation roots are loaded. Set broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file "+
+		"to Yubico's roots file and reload, or fix the file it names (the broker's log from its start says what is wrong)")
+}
+
+// touchUnavailable answers 503 issuance_unavailable, unrecorded, when a
+// touch is required and there are no roots to judge it by: the fault is the
+// broker's, never the person's, and nothing is spent.
+func (b *Broker) touchUnavailable(w http.ResponseWriter) {
+	b.touchRootsGone()
+	b.Metrics.CertificatesIssued.WithLabelValues("unavailable").Inc()
+	w.Header().Set("Retry-After", "60")
+	writeError(w, http.StatusServiceUnavailable, "issuance_unavailable", "this broker cannot issue certificates "+
+		"now: it cannot check security keys; tell its operator (the broker's log says why)")
 }
 
 // issueTo signs pub a certificate over sign, records the issue permit with
@@ -231,6 +380,13 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 // has called CanIssue, and spent whatever the sign-in spends.
 func (b *Broker) issueTo(w http.ResponseWriter, now time.Time, pub crypto.PublicKey, sign issuer.SignIn,
 	auth *decision.Auth, extra *decision.SignIn) bool {
+	return b.issueTouched(w, now, pub, sign, auth, extra, false)
+}
+
+// issueTouched is issueTo, naming in the issue record whether the certificate
+// was issued on a security key's touch.
+func (b *Broker) issueTouched(w http.ResponseWriter, now time.Time, pub crypto.PublicKey, sign issuer.SignIn,
+	auth *decision.Auth, extra *decision.SignIn, touched bool) bool {
 	// A caller that skipped canIssue still issues nothing while held.
 	if b.issueHeld.Load() {
 		b.issuanceUnavailable(w, sign.Principal, errIssuanceHeld)
@@ -251,7 +407,7 @@ func (b *Broker) issueTo(w http.ResponseWriter, now time.Time, pub crypto.Public
 	b.emit(decision.Record{TS: now, Event: decision.EventIssue, Verdict: decision.VerdictPermit,
 		Reason: decision.CertificateIssued, Principal: sign.Principal, Auth: auth, SignIn: extra,
 		Certificate: &decision.Certificate{Serial: serial, Issuer: cert.Issuer.String(),
-			Fingerprint: issuer.Fingerprint(cert), NotAfter: notAfter}})
+			Fingerprint: issuer.Fingerprint(cert), NotAfter: notAfter, TouchProved: touched}})
 	writeJSON(w, http.StatusOK, api.IssueResponse{Certificate: string(b.Issuer.PEM(cert)), Principal: sign.Principal,
 		Serial: serial, NotAfter: notAfter})
 	return true

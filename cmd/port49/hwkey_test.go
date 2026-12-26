@@ -772,3 +772,18 @@ func TestSetupClosesTheKeysBeforeTheConfigWrite(t *testing.T) {
 		}
 	}
 }
+
+// A key the roots do not cover is said in plain words by status and by setup, with the cause and who
+// can fix it; `port49 hwkey setup` is not offered as the fix.
+func TestAKeyTheRootsDoNotCoverIsSaidInPlainWords(t *testing.T) {
+	other := newHWLab(t, pivattest.TouchAlways)
+	otherRoots := other.roots()
+	newHWLab(t, pivattest.TouchAlways) // the token under test: the one in force
+	for _, cmd := range []string{"status", "setup"} {
+		code, out, errb := hwRun(cmd, "--roots", otherRoots)
+		if code != 1 || !strings.Contains(out, "does not know the certificate this key's maker used") ||
+			!strings.Contains(out, "update attestation_roots_file") || strings.Contains(out, "not ready: run `port49 hwkey setup`") {
+			t.Errorf("%s: code %d\n%s%s", cmd, code, out, errb)
+		}
+	}
+}

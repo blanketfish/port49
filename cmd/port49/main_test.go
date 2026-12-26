@@ -348,6 +348,17 @@ func TestMain(m *testing.M) {
 	if sock, ok := askpassCall(os.Args[1:]); ok {
 		os.Exit(askpassMain(sock, os.Args[1:], os.Stdout, os.Stderr))
 	}
+	// A silent agent for the logout tests: its command line is `<binary> agent`, as an agent's is, and it holds
+	// its socket and never answers.
+	if sock := os.Getenv("PORT49_HELPER_SILENT_SOCK"); sock != "" && len(os.Args) > 1 && os.Args[1] == "agent" {
+		ln, err := net.Listen("unix", sock)
+		if err != nil {
+			os.Exit(1)
+		}
+		defer ln.Close()
+		time.Sleep(time.Minute)
+		os.Exit(0)
+	}
 	if os.Getenv(runCLIEnv) == "1" {
 		os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 	}
@@ -912,7 +923,7 @@ func TestLoginWithAnAgentRunningRefreshes(t *testing.T) {
 		errb.Reset()
 		if code := run(args(p), &out, &errb); code != 1 || out.Len() != 0 || refreshes.Load() != 0 ||
 			!strings.HasPrefix(errb.String(), c.want+"the agent; run 'port49 refresh' to extend that session, "+
-				"or stop that agent first\n") {
+				"or run `port49 logout` to stop that agent first\n") {
 			t.Errorf("%s: code %d, %d refreshes, stdout %q stderr %q", name, code, refreshes.Load(), out.String(), errb.String())
 		}
 	}

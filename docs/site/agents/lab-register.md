@@ -653,3 +653,9 @@ Results notes: [L103-both-silent-arista_eos.md](https://github.com/blanketfish/p
 **Closed**, measured 2026-12-22. What an operator on IOS XE sees when the session etcd reaches its quota (alarm `NOSPACE`) under a running port49d, and after the recovery that the stores page gives.
 
 Results notes: [L104-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L104-cisco_iosxe.md)
+
+### [L105](#l105): A real login at a broker that needs a security key touch {#l105}
+
+**Open.** A real `port49 login` at a broker with `require_hardware_key_touch` on, with a real YubiKey (a person must be at the machine): (a) a good `--directory` login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch.
+
+Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md)

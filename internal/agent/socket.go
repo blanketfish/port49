@@ -521,6 +521,16 @@ func (c *Client) Unlock(ctx context.Context, pin []byte) error {
 	return fmt.Errorf("agent: the agent at %s answered %s", c.socket, resp.Status)
 }
 
+// Logout asks the agent to end the session it holds and exit: POST /logout. The
+// agent answers first and exits after, so a call that finds the socket gone
+// has reached no agent (ErrNoAgent). A running agent that predates the route
+// is ErrAgentTooOld.
+func (c *Client) Logout(ctx context.Context) (LogoutInfo, error) {
+	var info LogoutInfo
+	err := c.roundTrip(ctx, http.MethodPost, "/logout", nil, &info)
+	return info, err
+}
+
 // Status asks the agent whose session it holds.
 func (c *Client) Status(ctx context.Context) (Status, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://agent/status", nil)

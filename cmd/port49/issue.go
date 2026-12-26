@@ -101,36 +101,41 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 		}
 		if other != "" {
 			fmt.Fprintf(stderr, "port49 login: %s already holds the agent; run 'port49 refresh' to extend that session, "+
-				"or stop that agent first\n", other)
+				"or run `port49 logout` to stop that agent first\n", other)
 			return 1
 		}
 		if sf.signIn {
 			fmt.Fprintf(stderr, "port49 login: an agent already holds your session at %s, with your certificate for %s "+
-				"valid until %s; `port49 refresh` extends it; to sign in again, stop that agent first\n", st.Broker,
+				"valid until %s; `port49 refresh` extends it; to sign in again, run `port49 logout` first\n", st.Broker,
 				s.Principal, rfc3339(held.Leaf.NotAfter))
 			return 1
 		}
-		fmt.Fprintf(stdout, "port49: already logged in to %s as %s; refreshing\n", st.Broker, s.Principal)
+		if !humanOut(stdout) {
+			fmt.Fprintf(stdout, "port49: already logged in to %s as %s; refreshing\n", st.Broker, s.Principal)
+		}
 		out, err := agent.NewClient(sf.socket).Refresh(ctx, "")
 		if err != nil {
 			fmt.Fprintln(stderr, "port49 login: refreshing the running agent's session:", unprefixed(err))
 			return 1
 		}
-		printRefresh(stdout, out)
+		printLoginRefresh(stdout, out)
 		if api.LateRenewal(held.Leaf, time.Now()) {
 			// The agent ends with the certificate, and --sign-in is refused
 			// while it runs: say how to renew before then.
 			fmt.Fprintf(stdout, "port49: your certificate ends at %s, and the agent with it; to renew before then, "+
-				"stop the agent and run `port49 login`\n", rfc3339(held.Leaf.NotAfter))
+				"run `port49 logout`, then `port49 login`\n", rfc3339(held.Leaf.NotAfter))
+		}
+		if humanOut(stdout) {
+			sayLoggedIn(ctx, sf, stdout)
 		}
 		return 0
 	}
 	now := time.Now()
 	switch {
 	case keyOut && keyErr.absent():
-		fmt.Fprintf(stderr, "port49 login: your key (%s) is not present: insert it, or `port49 login --sign-in` signs "+
-			"in for a new one\n", keyErr.store())
-		if !sf.signIn {
+		line, stop := heldKeyOut(keyErr, sf.signIn)
+		fmt.Fprintln(stderr, line)
+		if stop {
 			return 1
 		}
 	case errors.Is(heldErr, fs.ErrNotExist) && sf.issuedKeyStore == storeTPM:
@@ -141,8 +146,10 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 	}
 	usable := heldErr == nil && now.Before(held.Leaf.NotAfter)
 	if usable && !sf.signIn && !api.LateRenewal(held.Leaf, now) {
-		fmt.Fprintf(stdout, "port49: using your certificate for %s (%s), valid until %s; "+
-			"`port49 login --sign-in` signs in again\n", s.Principal, signedInWhere(s), rfc3339(held.Leaf.NotAfter))
+		if !humanOut(stdout) {
+			fmt.Fprintf(stdout, "port49: using your certificate for %s (%s), valid until %s; "+
+				"`port49 login --sign-in` signs in again\n", s.Principal, signedInWhere(s), rfc3339(held.Leaf.NotAfter))
+		}
 		return startIssued(sf, pair, true, stdout, stderr)
 	}
 	issued, code, err := issueCertificate(ctx, sf, pool, stdout, stderr)
@@ -198,6 +205,21 @@ func loginIssued(sf *sessionFlags, stdout, stderr io.Writer) int {
 	return code
 }
 
+// heldKeyOut is the one line for a held certificate whose key is out, and whether the login ends
+// there. A security key's is a plain line either way: port49 never makes a key on a token, so a new
+// sign-in would need the same key. Another store's key can be made again, so --sign-in goes on, and
+// the hint to type it is given only to a person who did not.
+func heldKeyOut(e *heldKeyError, signIn bool) (line string, stop bool) {
+	switch {
+	case e.store() == storePKCS:
+		return "port49 login: your security key isn't plugged in: plug it in and run `port49 login` again", true
+	case signIn:
+		return fmt.Sprintf("port49 login: your key (%s) is not present; signing in for a new one", e.store()), false
+	}
+	return fmt.Sprintf("port49 login: your key (%s) is not present: insert it, or `port49 login --sign-in` signs in for a "+
+		"new one", e.store()), true
+}
+
 // loginToIssuedHeldKey is loginToHeldKey for the issued pair (final review
 // client I2): when the running agent holds pair's key, its key state is read
 // first and the key is not opened here (spec decision 45 ruling 8), so a key
@@ -217,13 +239,13 @@ func loginToIssuedHeldKey(ctx context.Context, sf *sessionFlags, pair issuedPair
 	}
 	if sf.signIn {
 		fmt.Fprintf(stderr, "port49 login: an agent already holds your session at %s on this key; `port49 refresh` "+
-			"extends it; to sign in again, stop that agent first\n", st.Broker)
+			"extends it; to sign in again, run `port49 logout` first\n", st.Broker)
 		return 1, true
 	}
 	code = loginThroughAgent(ctx, sf, c, st, refLabel(pair.key), stdout, stderr)
 	if leaf, err := readLeaf(pair.cert); code == 0 && err == nil && api.LateRenewal(leaf, time.Now()) {
 		fmt.Fprintf(stdout, "port49: your certificate ends at %s, and the agent with it; to renew before then, "+
-			"stop the agent and run `port49 login`\n", rfc3339(leaf.NotAfter))
+			"run `port49 logout`, then `port49 login`\n", rfc3339(leaf.NotAfter))
 	}
 	return code, true
 }
@@ -352,6 +374,13 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		return issuedPair{}, 1, fmt.Errorf("the broker at %s issues no certificates (its broker.identity has no "+
 			"issuance), so %s cannot log in there; log in with a certificate (--cert and --key)", sf.broker, flag)
 	}
+	if touchRequired(conf) {
+		// Before the store, the key or any prompt: a computer with no security
+		// key set up costs no browser and no password (decision 77 ruling 5).
+		if err := requireSecurityKey(sf, hasPKCS11); err != nil {
+			return issuedPair{}, 1, err
+		}
+	}
 	if conf.Issuance.Unavailable() {
 		// Before the sign-in: a password and MFA for a certain 503 is the
 		// 3am cost the config's word spares (ruling 18).
@@ -415,25 +444,60 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 	case err == nil && store == storeTPM && cmp.Or(sf.issuedKeyStore, storeAuto) == storeAuto:
 		// Said once the key is made, so it is never contradicted by a second line.
 		fmt.Fprintf(stderr, "port49 login: %sthe key is made in this machine's TPM\n", ignoredClause(sf))
+	case err == nil && store == storePKCS && cmp.Or(sf.issuedKeyStore, storeAuto) == storeAuto:
+		// Said once the key was found: a key that is out has no such line.
+		fmt.Fprintln(stderr, "port49 login: the key is the one issued_key names, on your token")
 	}
 	if err != nil {
 		return failed(err)
 	}
 	// The agent opens its own session on a token; this process lets go of its
 	// own before the agent starts, whichever way the sign-in ends.
+	// What needs no PIN is checked here, before anything is asked: the key is
+	// there and its PIN is not blocked. The PIN itself is asked last (askPIN
+	// below), after every credential and before the request opens.
 	if k, ok := key.(hwkey.Key); ok {
 		defer k.Close()
-		if store == storePKCS && !unlockForAgent(sf, k, stderr) {
+		if store == storePKCS && !keyUsable(k, stderr) {
 			return issuedPair{}, 1, saidError{}
 		}
 	}
-	var resp api.IssueResponse
-	if sf.directory {
-		csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
-		if err != nil {
+	// With a touch asked for, the touch key is opened and checked here, with the
+	// login key open and unlocked and before the browser or the password.
+	var ts *touchSigner
+	if touchRequired(conf) {
+		session, ok := key.(hwkey.Key)
+		if !ok || store != storePKCS {
+			return failed(errors.New("the broker issues a certificate only with a touch of your security key, and this " +
+				"login's key is not on one; " + hwkeySetupAdvice))
+		}
+		if ts, err = newTouchSigner(sf, session, conf, stderr); err != nil {
 			return failed(err)
 		}
-		if resp, err = directorySignIn(ctx, sf, pool, verify, csr, stdout, stderr); err != nil {
+		defer ts.close()
+		sf.touch = ts
+		defer func() { sf.touch = nil }()
+	}
+	// makeCSR asks the PIN of a key on a token, once and last, then signs the
+	// request with it: a wrong PIN here sends nothing, so no attempt or code is
+	// spent, and the login ends (one try a run, which protects the key from
+	// lockout). The touch key, on the same token, is unlocked with it.
+	makeCSR := func() ([]byte, error) {
+		if k, ok := key.(hwkey.Key); ok && store == storePKCS {
+			if !unlockForAgent(sf, k, stderr) {
+				return nil, saidError{}
+			}
+			if ts != nil {
+				if err := ts.unlock(sf.pin); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+	}
+	var resp api.IssueResponse
+	if sf.directory {
+		if resp, err = directorySignIn(ctx, sf, pool, verify, makeCSR, stdout, stderr); err != nil {
 			return failed(err)
 		}
 	} else {
@@ -441,16 +505,46 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 		if err != nil {
 			return failed(err)
 		}
-		tokens, err := signIn(ctx, p, e, nonce, "", sf.redirectPort, sf.noBrowser, stderr)
+		// What is left at the terminal when the browser is done, said before the browser and on its page.
+		then := ""
+		keyLocked := false
+		if k, ok := key.(hwkey.Key); ok && store == storePKCS {
+			keyLocked = k.State() == hwkey.Locked
+			switch {
+			case keyLocked && ts != nil:
+				then = "your PIN and a touch"
+			case keyLocked:
+				then = "your PIN"
+			case ts != nil:
+				then = "a touch"
+			}
+		}
+		tokens, err := signIn(ctx, p, e, nonce, "", sf.redirectPort, sf.noBrowser, then, stderr)
 		if err != nil {
 			return failed(err)
 		}
 		warnSkew(stderr, "port49 login", tokens)
-		csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{}, key)
+		// With no PIN to ask, nothing holds the person at the terminal, and the touch window (about 15 s)
+		// would start while they are still at the browser: ask them to say when they are ready.
+		if ts != nil && !keyLocked && loginStdinIsTerminal() {
+			if _, err := readLine("port49: press Enter when you are ready to touch your key: ", stderr); err != nil {
+				return failed(err)
+			}
+		}
+		csr, err := makeCSR()
 		if err != nil {
 			return failed(err)
 		}
-		if resp, err = requestCertificate(ctx, sf.broker, pool, tokens.IDRaw, csr, verify); err != nil {
+		if ts == nil {
+			resp, err = requestCertificateTouched(ctx, sf.broker, pool, tokens.IDRaw, csr, verify, nil)
+		} else {
+			// A touch missed is tried again with the same sign-in while the broker still takes it.
+			resp, err = withTouchRetries(stderr, func() error { return tokenFreshForRetry(tokens.Received, touchNow()) },
+				func() (api.IssueResponse, error) {
+					return requestCertificateTouched(ctx, sf.broker, pool, tokens.IDRaw, csr, verify, ts)
+				})
+		}
+		if err != nil {
 			return failed(err)
 		}
 	}
@@ -490,7 +584,9 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 	// The unnamed .key is never removed here, whatever the store: on a home
 	// shared with a file host it is that host's (decision 45 ruling 7), and
 	// pickHeldPair looks for this machine's own pair before it.
-	fmt.Fprint(stdout, signedInLine(si, p.Issuer, sf.broker, leaf.NotAfter))
+	if !humanOut(stdout) {
+		fmt.Fprint(stdout, signedInLine(si, p.Issuer, sf.broker, leaf.NotAfter))
+	}
 	return target, 0, nil
 }
 
@@ -519,14 +615,30 @@ func signedInWhere(si issuer.SignIn) string {
 // The token is in a header, never a URL, and is not kept.
 func requestCertificate(ctx context.Context, broker string, pool *x509.CertPool, idToken string,
 	csr []byte, verify func(tls.ConnectionState) error) (api.IssueResponse, error) {
-	body, err := json.Marshal(api.IssueRequest{CSR: base64.RawURLEncoding.EncodeToString(csr)})
-	if err != nil {
-		return api.IssueResponse{}, err
+	return requestCertificateTouched(ctx, broker, pool, idToken, csr, verify, nil)
+}
+
+// requestCertificateTouched is requestCertificate carrying, when ts is not nil,
+// the touch of a security key the broker asks for (spec §13 decision 77): the
+// touch is made last, right before this request, on its connection.
+func requestCertificateTouched(ctx context.Context, broker string, pool *x509.CertPool, idToken string,
+	csr []byte, verify func(tls.ConnectionState) error, ts *touchSigner) (api.IssueResponse, error) {
+	csrB64 := base64.RawURLEncoding.EncodeToString(csr)
+	var body io.Reader
+	if ts == nil {
+		raw, err := json.Marshal(api.IssueRequest{CSR: csrB64})
+		if err != nil {
+			return api.IssueResponse{}, err
+		}
+		body = bytes.NewReader(raw)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	limit := 30 * time.Second
+	if ts != nil {
+		limit = 90 * time.Second // the touch takes the person's time
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(broker, "/")+"/v1/certificate",
-		bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(broker, "/")+"/v1/certificate", body)
 	if err != nil {
 		return api.IssueResponse{}, err
 	}
@@ -534,10 +646,20 @@ func requestCertificate(ctx context.Context, broker string, pool *x509.CertPool,
 	req.Header.Set("Content-Type", "application/json")
 	// No redirect is followed: the ID token and the CSR go to the broker
 	// named and nowhere else (final review client I4).
-	c := &http.Client{CheckRedirect: mfatouch.NoRedirect, Transport: &http.Transport{TLSClientConfig: &tls.Config{
-		MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
-	resp, err := c.Do(req)
+	var resp *http.Response
+	if ts == nil {
+		c := &http.Client{CheckRedirect: mfatouch.NoRedirect, Transport: &http.Transport{TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS13, RootCAs: pool, VerifyConnection: verify}}}
+		resp, err = c.Do(req)
+	} else {
+		resp, err = ts.do(ctx, pool, verify, req, csr, func(t *api.IssueTouch) ([]byte, error) {
+			return json.Marshal(api.IssueRequest{CSR: csrB64, Touch: t})
+		})
+	}
 	if err != nil {
+		if issueFailureIsTouch(err) {
+			return api.IssueResponse{}, err
+		}
 		if refused := refusedByCRL(err); refused != nil {
 			return api.IssueResponse{}, refused
 		}
@@ -574,10 +696,26 @@ var (
 	openBrowser = launchBrowser
 	// stdinIsTerminal is whether a pasted address can be read.
 	stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
-	// readPaste reads one pasted address with echo off.
-	readPaste = func() (string, error) {
-		b, err := term.ReadPassword(int(os.Stdin.Fd()))
-		return strings.TrimSpace(string(b)), err
+	// readPaste reads one pasted address with echo off. When ctx ends first it
+	// returns and reads nothing more, and what was half typed is thrown away:
+	// the next prompt is a security key's PIN, and neither may take its line
+	// nor put characters in front of it.
+	readPaste = func(ctx context.Context) (string, error) {
+		fd := int(os.Stdin.Fd())
+		echoOff(fd)
+		for {
+			ready, err := lineReady(fd, 50*time.Millisecond)
+			switch {
+			case ctx.Err() != nil:
+				dropTyped(fd)
+				return "", ctx.Err()
+			case err != nil:
+				return "", err
+			case ready:
+				b, err := term.ReadPassword(fd)
+				return strings.TrimSpace(string(b)), err
+			}
+		}
 	}
 )
 
@@ -588,8 +726,8 @@ var (
 // off (guardedPaste): Ctrl-C there must not leave the operator's shell
 // typing blind.
 func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, nonce, acr string, port int,
-	noBrowser bool, stderr io.Writer) (oidcclient.Tokens, error) {
-	o := oidcclient.LoginOptions{Nonce: nonce, ACRValues: acr, Port: port, Out: stderr, Now: time.Now}
+	noBrowser bool, then string, stderr io.Writer) (oidcclient.Tokens, error) {
+	o := oidcclient.LoginOptions{Nonce: nonce, ACRValues: acr, Port: port, Out: stderr, Now: time.Now, Then: then}
 	if !noBrowser {
 		o.Browser = openBrowser
 	}
@@ -600,8 +738,8 @@ func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, 
 			restore = func() { _ = term.Restore(fd, saved) }
 			defer restore()
 		}
-		o.Paste = func() (string, error) {
-			return guardedPaste(readPaste, restore, os.Exit, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		o.Paste = func(ctx context.Context) (string, error) {
+			return guardedPaste(func() (string, error) { return readPaste(ctx) }, restore, os.Exit, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		}
 	}
 	t, err := oidcclient.Login(ctx, p, e, o)
@@ -615,9 +753,7 @@ func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, 
 // guardedPaste is read with sigs caught: a signal that arrives while read
 // holds the terminal with echo off restores it first, then ends the process
 // as the signal would (exit 128+signal, 130 for SIGINT). Catching stops when
-// read returns. When the browser wins, read does not return: it stays in
-// ReadPassword, so the signals stay caught for the rest of the login, and one
-// still restores the terminal and exits as above.
+// read returns.
 func guardedPaste(read func() (string, error), restore func(), exit func(int), sigs ...os.Signal) (string, error) {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, sigs...)

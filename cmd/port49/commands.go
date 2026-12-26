@@ -12,6 +12,7 @@ var commandPurposes = map[string]string{
 	"login":                         "Sign in to the broker, and start the agent that keeps you signed in.",
 	"token":                         "Get a single-use login token for one device.",
 	"refresh":                       "Extend your signed-in session, and the device sessions you have open.",
+	"logout":                        "Sign out: stop the agent that keeps you signed in, and delete the certificate port49 issued you.",
 	"identity":                      "Show who the broker says you are.",
 	"ssh":                           "Connect to a device with ssh, with a token as the password.",
 	"workload token":                "Get login tokens for devices from a script or a job, with no person signed in.",
@@ -54,6 +55,12 @@ var commandNotes = map[string]string{
 		"that device once, so treat it as one. Put the flags before DEVICE.",
 	"refresh": "Needs `port49 login` first. A device session is extended only if your policy still grants it. You " +
 		"may be asked for your second factor.",
+	"logout": "Stops your agent, so your session ends, and deletes the certificate port49 issued you (and its key, when " +
+		"the key is a file), so your next `port49 login` asks you to sign in again. It never deletes a key on a security " +
+		"key or in a TPM, or a certificate and key of your own. It does not end device sessions that are open: a device " +
+		"keeps the session it has until its own timeout; to end them too, run `port49 revoke --mine` before you sign out. " +
+		"It is not `port49 revoke`, which ends someone's access at the broker: a certificate copied before you signed " +
+		"out still works until it expires or is revoked.\n\nIf nobody is signed in, it says so and exits 0. If your agent holds its socket and does not answer for 20 seconds, it ends it only when it can prove the process is your port49 agent, and otherwise says how; it exits 1 when it could not sign you out. If the agent's broker is not known, it says a certificate may be left: run it again with `--broker URL`. A `port49 login` still waiting in another terminal is not seen: when it finishes it signs you in again, so run `port49 logout` once it has.",
 	"identity": "Needs `port49 login` first.",
 	"ssh": "Needs `port49 login` first, and OpenSSH 8.5 or later. A device's host key is saved to your known_hosts " +
 		"the first time, and a changed one is refused. Put the flags before DEVICE.",
@@ -120,6 +127,7 @@ var commandExamples = map[string]string{
 	"login":                         "port49 login --oidc",
 	"token":                         "port49 token --ttl 2m leaf1",
 	"refresh":                       "port49 refresh",
+	"logout":                        "port49 logout",
 	"identity":                      "port49 identity",
 	"ssh":                           "port49 ssh leaf1 -- show version",
 	"workload token":                "port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \\\n  --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2",
@@ -153,6 +161,7 @@ var commandExamples = map[string]string{
 // commandExits is the exit codes the code defines for a command, where a script needs them. The
 // longer tables are in docs/site/_snippets/client-output.md, the end of the client's page.
 var commandExits = map[string]string{
+	"logout":               "0 you are signed out, or nobody was signed in; 1 the agent or a file could not be stopped or deleted; 2 the flags or the config file are wrong.",
 	"login":                "0 signed in, or the running agent's session was refreshed; 1 not signed in; 2 the flags or the config file are wrong.",
 	"token":                "0 the token was printed; 1 there is no token; 2 the flags are wrong.",
 	"ssh":                  "ssh's own status; 255 the connection failed; 1 port49 stopped before it ran ssh; 2 the flags or the device name are wrong.",
