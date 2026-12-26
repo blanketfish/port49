@@ -11205,7 +11205,8 @@ Decisions D1–D13 were ruled by the controller on 2026-10-14; D2, D4, D7, D8, D
   count keeps its last counted time); an undo that lands after a clear takes one try from the new
   count (a directory fault on a try in flight during a success, one extra guess; an unlock changes the
   key and is safe); and during a rolling upgrade old and new brokers read each other's record as
-  ended, so the limit is weak until the last old broker stops and counts at the upgrade are lost.
+  ended, so the limit is weak until the last old broker stops and counts at the upgrade are lost; and a clock stepped back lengthens a wait by the size of the step
+  (the 24 hour life bounds it on etcd; an unlock ends it; the earlier fixed window had the same flaw).
 - **D6. `auth.amr`.** `["pwd", "otp"]` (RFC 8176), in a new record block `auth.directory_password:
   {amr, auth_time, entry_sha256}` on the `issue` and `enroll` permits and on every record a
   directory sign-in's certificate makes, as `auth.oidc` is for 9b's. The certificate's URI carries

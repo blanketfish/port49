@@ -50,7 +50,7 @@ const l67Claim = "A person's simple bind and port49's directory-password sign-in
 	"password never opens a connection; (c) what a bind answers for an expired, a must-change, a disabled and a locked " +
 	"account, with the right password and with a wrong one, and whether the state shows without the password; (d) the " +
 	"directory's failed-password count after six sign-ins with a wrong password through a broker at port49's default limits " +
-	"(the sixth throttled, no bind) and after nine across a window boundary against the directory's lockout threshold of ten; " +
+	"(the sixth throttled, no bind) and after nine in a row against the directory's lockout threshold of ten (the first five judged, the other four refused by port49 with no bind; the first measurement, 2026-10-15, ran this across a window boundary against the earlier fixed windows); " +
 	"(e) a wrong code is refused before the directory is asked; (f) the creation time the sign-in reads; and (g) the " +
 	"sign-in end to end, `login --directory` enrolling, `token` minting, and the directory stopped, on the compose stack's " +
 	"broker on etcd and on port49d on the memory store."
@@ -64,10 +64,11 @@ const (
 	// reach the directory for one principal (oidc.DefaultFailuresPerPrincipal);
 	// the next is throttled. The cell sends one more.
 	l67Defaults = 5
-	// l67Before and l67After are the nine wrong passwords across a window
-	// boundary: four before it ends, five after (I11), one under l67Threshold.
+	// l67Before and l67After are the nine wrong passwords of cell d: the first
+	// measurement (2026-10-15) sent four before a fixed window ended and five after
+	// (I11), one under l67Threshold; a rerun sends the nine in a row.
 	l67Before, l67After = 4, 5
-	// l67Window is rate_limits.window for the straddle.
+	// l67Window is rate_limits.window, which counts the per-source limit only.
 	l67Window = 2 * time.Minute
 )
 
@@ -79,7 +80,7 @@ var l67Cells = []l67Cell{
 	{"a", "check_password", "CheckPassword binds a person with the right password over LDAPS and StartTLS, after the broker's own bind; a wrong one is a PasswordRefusal"},
 	{"b", "empty_password", "an unauthenticated bind is recorded, and CheckPassword with an empty password sends nothing (the server's connection count is unchanged)"},
 	{"c", "account_states", "an expired, must-change, disabled and locked account answers a bind with the right and a wrong password"},
-	{"d", "attempt_limits", "six wrong passwords at the default limits reach the directory five times; nine across a window boundary do not lock"},
+	{"d", "attempt_limits", "six wrong passwords at the default limits reach the directory five times; nine in a row reach it five times (four are refused with no bind) and do not lock"},
 	{"e", "wrong_code", "a wrong code is sign_in_refused and the directory's failed count does not move"},
 	{"f", "created_at", "SignInEntry reads a creation time within a minute of the seed"},
 	{"g", "end_to_end", "login --directory enrols, token mints, and with the directory stopped token mints from grace and login exits 1"},
@@ -1077,7 +1078,9 @@ func (x *l67X) cellD(t *testing.T) {
 	}
 	var seq []string
 	for i := 1; i <= l67Before+l67After; i++ {
-		ans, _, _ := x.wrongSignIn(t, a, "dave", true)
+		// Only a try that reaches the directory waits for the next code step (about 30 s); the refused ones go
+		// out at once, as the carol cell's sixth does, so none of them falls after port49's 1 minute wait.
+		ans, _, _ := x.wrongSignIn(t, a, "dave", i <= l67Defaults)
 		ds, _ := x.state(t, "dave")
 		seq = append(seq, fmt.Sprintf("%d: %d, count %d", i, ans.Status, ds.Count))
 		c := ds.Count
