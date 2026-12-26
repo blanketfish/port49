@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -336,5 +337,81 @@ func TestANamedStoreDoesNotHideTheOtherLoginsCertificate(t *testing.T) {
 				t.Errorf("code %d %q: the certificate that login kept is %v", code, out.String(), exists(c.kept(f)))
 			}
 		})
+	}
+}
+
+// An agent that answers /logout and names no broker: the agent is stopped, but the certificate may be left, and
+// logout says so (re-review finding 22).
+func TestAnAgentThatNamesNoBrokerLeavesTheWordsAndExit1(t *testing.T) {
+	f := logoutHome(t, "method: oidc\nissued_key_store: file\n")
+	keep(t, f.cert, f.key)
+	sock, _ := leavingAgent(t, "") // answers /logout with no broker
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	var out, errb bytes.Buffer
+	code := run([]string{"logout"}, &out, &errb)
+	if code != 1 || strings.Contains(out.String(), "signed out") || !strings.Contains(errb.String(), "port49 logout --broker URL") {
+		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
+	}
+}
+
+// The advice after an agent that never named its broker covers a login made with another config file (re-review
+// finding 21): it says so, and following it deletes the certificate that config's token key made.
+func TestTheAdviceAfterASilentAgentNamesTheConfigFile(t *testing.T) {
+	f := logoutHome(t, "")
+	keep(t, f.tokenCert)
+	sock := privateSocket(t)
+	reaped, _ := startSilent(t, sock, true)
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
+	quickAnswerWait(t)
+	var out, errb bytes.Buffer
+	run([]string{"logout"}, &out, &errb)
+	<-reaped
+	if !strings.Contains(errb.String(), "`--config FILE`") {
+		t.Fatalf("the advice does not name --config: %q", errb.String())
+	}
+	other := filepath.Join(filepath.Dir(f.config), "other.yaml")
+	if err := os.WriteFile(other, []byte("broker: "+logoutBroker+"\nissued_key_store: pkcs11\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errb.Reset()
+	if code := run([]string{"logout", "--broker", logoutBroker, "--config", other}, &out, &errb); code != 0 || exists(f.tokenCert) {
+		t.Fatalf("following the advice: code %d %q %q; token certificate left: %v", code, out.String(), errb.String(), exists(f.tokenCert))
+	}
+}
+
+// Only a command line that is a port49 agent's is signalled: not an `agent` of another program (finding 22).
+func TestOnlyAPort49AgentCommandLineIsAnAgent(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"/usr/local/bin/port49", "agent", "--broker", "b"}, true},
+		{[]string{"port49", "agent"}, true},
+		{[]string{"/usr/bin/socat", "agent"}, false},
+		{[]string{"/usr/local/bin/port49", "login"}, false},
+		{[]string{"/usr/local/bin/port49"}, false},
+		{nil, false},
+	} {
+		if got := isAgentCommand(c.args); got != c.want {
+			t.Errorf("%q: %v, want %v", c.args, got, c.want)
+		}
+	}
+}
+
+// Every store is looked in, the Secure Enclave's too: only a Mac can make its certificate, so the list itself is
+// what a test can hold on another system (finding 22).
+func TestLogoutLooksInEveryStore(t *testing.T) {
+	got := issuedStoresToClean("")
+	for _, want := range []string{storeFile, storeTPM, storeEncl} {
+		if !slices.Contains(got, want) {
+			t.Errorf("the stores %v lack %s", got, want)
+		}
+	}
+	if slices.Contains(got, storePKCS) {
+		t.Error("the token's store is looked in with no key reference")
+	}
+	if !slices.Contains(issuedStoresToClean("pkcs11:token=lab;id=%01"), storePKCS) {
+		t.Error("the token's store is not looked in with a key reference")
 	}
 }

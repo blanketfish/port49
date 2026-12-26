@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"github.com/blanketfish/port49/internal/hwkey"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -52,5 +53,33 @@ func TestOnlyAPostSignsOut(t *testing.T) {
 	case <-r.a.Done():
 		t.Fatal("a GET ended the session")
 	default:
+	}
+}
+
+// A key held for a touch in another window answers nothing until the touch ends. /logout must not wait for it:
+// it answers at once, with the broker and the key reference the agent already knows (re-review finding 22).
+type heldKey struct {
+	hwkey.Key
+	release chan struct{}
+}
+
+func (k heldKey) State() hwkey.State { <-k.release; return hwkey.Present }
+func (k heldKey) Probe() hwkey.State { <-k.release; return hwkey.Present }
+
+func TestLogoutAnswersWithoutAskingTheKey(t *testing.T) {
+	r := newRealRig(t)
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	r.a.key = heldKey{release: release}
+	r.a.keyRef = "pkcs11:token=lab;id=%01"
+	c := socketFor(t, r.a)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	info, err := c.Logout(ctx)
+	if err != nil {
+		t.Fatalf("logout waited for the key: %v", err)
+	}
+	if info.Broker != r.a.broker || info.Broker == "" || info.KeyRef != "pkcs11:token=lab;id=%01" {
+		t.Fatalf("answered %+v, want the agent's broker %q and its key reference", info, r.a.broker)
 	}
 }

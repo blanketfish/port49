@@ -123,7 +123,7 @@ func logoutCmd(args []string, stdout, stderr io.Writer) int {
 	if brokerUnknown && *broker == "" {
 		fmt.Fprintln(stderr, "port49 logout: your agent is stopped, but it never said which broker you were signed in to, so a "+
 			"certificate port49 issued you may be left, and your next `port49 login` may need no password. Run "+
-			"`port49 logout --broker URL` with the broker you logged in to")
+			"`port49 logout --broker URL` with the broker you logged in to, and `--config FILE`, if you logged in with one")
 		return 1
 	}
 	if stopped || removed {
@@ -182,6 +182,16 @@ func agentGone(c *agent.Client, pid int) bool {
 	return false
 }
 
+// issuedStoresToClean is every store a login could have kept its certificate in: the file, the TPM and the Secure
+// Enclave always, and the token when a key reference is known.
+func issuedStoresToClean(issuedKey string) []string {
+	stores := []string{storeFile, storeTPM, storeEncl}
+	if issuedKey != "" {
+		stores = append(stores, storePKCS)
+	}
+	return stores
+}
+
 // removeIssuedFiles deletes the certificate a login kept for sf.broker, in every store the config could have
 // kept it in (a later login uses a held certificate with no sign-in, in whichever store), and the key when it
 // is a file. A key on a token, in a TPM or in the Secure Enclave is never deleted: the certificate alone ends
@@ -193,10 +203,7 @@ func removeIssuedFiles(sf *sessionFlags) (bool, error) {
 	}
 	// Every store, whatever the config names: the login that left the certificate may have used another config
 	// or flags, and the names are port49's own, so there is nothing to lose by looking.
-	stores := []string{storeFile, storeTPM, storeEncl}
-	if sf.issuedKey != "" {
-		stores = append(stores, storePKCS)
-	}
+	stores := issuedStoresToClean(sf.issuedKey)
 	removed := false
 	for _, store := range stores {
 		if store == storePKCS && sf.issuedKey == "" {

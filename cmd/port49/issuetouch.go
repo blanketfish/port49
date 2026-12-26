@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -9,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"golang.org/x/term"
 	"io"
 	"net"
 	"net/http"
@@ -397,6 +400,16 @@ func tokenFreshForRetry(received, now time.Time) error {
 // may refuse the retry, or ask for what went stale), and runs attempt again.
 func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func() (T, error)) (T, error) {
 	start := touchNow()
+	// A prompt left behind when the window closes may have turned the terminal's echo off (a hidden code, read by
+	// readSecret in its own goroutine, whose own restore then never runs because the login exits). The terminal's
+	// state is saved before each prompt and put back on every way out while one is still open.
+	var restore func()
+	open := false
+	defer func() {
+		if open && restore != nil {
+			restore()
+		}
+	}()
 	for try := 1; ; try++ {
 		v, err := attempt()
 		if err == nil || !missedTouch(err) || try >= touchTries || !loginStdinIsTerminal() ||
@@ -405,11 +418,13 @@ func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func(
 		}
 		// The prompt ends itself when the window closes, and the window is checked again after Enter: the
 		// password and code kept for the retry are not held for a person who left.
+		restore, open = saveStdinTerminal(), true
 		answered := make(chan error, 1)
 		ask := readLine
 		go func() { _, rerr := ask(noTouchPrompt, stderr); answered <- rerr }()
 		select {
 		case rerr := <-answered:
+			open = false
 			if rerr != nil {
 				return v, err
 			}
@@ -422,10 +437,12 @@ func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func(
 			return v, err
 		}
 		// ready may ask for a fresh code: that prompt is inside the window too, and the window is checked after it.
+		restore, open = saveStdinTerminal(), true
 		readied := make(chan error, 1)
 		go func() { readied <- ready() }()
 		select {
 		case rerr := <-readied:
+			open = false
 			if rerr != nil {
 				var zero T
 				return zero, rerr
@@ -439,4 +456,15 @@ func withTouchRetries[T any](stderr io.Writer, ready func() error, attempt func(
 			return v, err
 		}
 	}
+}
+
+// saveStdinTerminal saves the state of the terminal on stdin and returns what puts it back: nothing to do when
+// stdin is not a terminal.
+func saveStdinTerminal() func() {
+	fd := int(os.Stdin.Fd())
+	saved, err := term.GetState(fd)
+	if err != nil {
+		return func() {}
+	}
+	return func() { _ = term.Restore(fd, saved) }
 }
