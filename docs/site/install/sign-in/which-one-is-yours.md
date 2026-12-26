@@ -42,8 +42,7 @@ configuration has them.
 
 Good to know:
 
-- **Try it with one person first.** We have tested this login with simulated keys, and the touch itself on a real YubiKey, but not the two
-  together yet.
+- **Try it with one person first.** We have tested it on one real YubiKey 5, with a directory password and with Keycloak.
 - **Keep a second factor at your identity provider.** port49 checks that the YubiKey is real, not whose it is. Someone who can fully sign in
   as you could use a YubiKey of their own.
 - **Turn it on at every broker.** One without it still issues certificates the others accept.

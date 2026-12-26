@@ -658,4 +658,4 @@ Results notes: [L104-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/
 
 **Open.** A real `port49 login` at a broker with `require_hardware_key_touch` on, with a real YubiKey (a person must be at the machine): (a) a good `--directory` login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch.
 
-No results note yet.
+Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md)
