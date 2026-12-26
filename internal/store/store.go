@@ -1151,6 +1151,48 @@ type Store interface {
 	// drops the count and returns what it held.
 	UndoSignInAttempt(ctx context.Context, key string) error
 	ClearSignInAttempts(ctx context.Context, key string) (int, error)
+	// NoteSignInTry is the per-person count, with waits that grow (spec
+	// section 13 decision 47 D5). In one step: a try inside a wait is
+	// refused (Held) and nothing is written; any other try is counted, and
+	// the Fth and later ones (F is free) start the wait SignInWait gives.
+	// The count ends 24 h after the last counted try (SignInCountLife).
+	NoteSignInTry(ctx context.Context, key string, free int) (SignInTry, error)
+	// UndoSignInTry gives back a counted try (never a refused one), and the
+	// wait it started when that wait is still the record's.
+	UndoSignInTry(ctx context.Context, key string, t SignInTry) error
+	// ClearSignInTries drops the person's count and wait and returns the
+	// count it held (0 for none, or one past its life).
+	ClearSignInTries(ctx context.Context, key string) (int, error)
+}
+
+// SignInTry is NoteSignInTry's answer. Held: the try is inside a wait that
+// ends at Until, and nothing was written. Otherwise the try is counted as
+// the Nth, Until is the end of the wait it started (zero when none), and
+// Prev is the wait end the record held before it, for UndoSignInTry.
+type SignInTry struct {
+	Held  bool
+	N     int
+	Until time.Time
+	Prev  time.Time
+}
+
+// SignInWaits is the schedule, the one table: the Fth counted try starts
+// the first wait, the next the second, and so on; the last is every later
+// one's. Capped at an hour: a person is never locked out for a day, and
+// an attacker gets about 24 guesses a day for one name.
+var SignInWaits = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour}
+
+// SignInCountLife is how long after the last counted try a person's count
+// ends by itself.
+const SignInCountLife = 24 * time.Hour
+
+// SignInWait is the wait the nth counted try starts when free tries are
+// judged freely: 0 before the Fth.
+func SignInWait(n, free int) time.Duration {
+	if n < free {
+		return 0
+	}
+	return SignInWaits[min(n-free, len(SignInWaits)-1)]
 }
 
 // SecondFactor is a person's TOTP second factor (plan 9e; spec §13 decision

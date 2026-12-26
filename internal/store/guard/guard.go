@@ -62,6 +62,7 @@ var pools = map[string]Pool{
 	"PutOnce": Token, "TakeOnce": Token, "PutOIDCOwner": Token, "OIDCOwner": Token, "PutLogout": Token,
 	"GetLogout": Token, "PutMFAProof": Token, "GetMFAProof": Token,
 	"NoteSignInAttempt": Token, "UndoSignInAttempt": Token, "ClearSignInAttempts": Token,
+	"NoteSignInTry": Token, "UndoSignInTry": Token, "ClearSignInTries": Token,
 
 	// store.Enrollments (plan 9e), guarded by WrapEnrollments.
 	"GetSecondFactor": Token, "SwapSecondFactor": Token, "GetEnrollmentMark": Token,
@@ -895,6 +896,20 @@ func (g *guarded) NoteSignInAttempt(ctx context.Context, key string, window time
 
 func (g *guarded) UndoSignInAttempt(ctx context.Context, key string) error {
 	return g.do(ctx, Token, func(ctx context.Context) error { return g.inner.UndoSignInAttempt(ctx, key) })
+}
+
+func (g *guarded) NoteSignInTry(ctx context.Context, key string, free int) (t store.SignInTry, err error) {
+	err = g.do(ctx, Token, func(ctx context.Context) (e error) { t, e = g.inner.NoteSignInTry(ctx, key, free); return })
+	return
+}
+
+func (g *guarded) UndoSignInTry(ctx context.Context, key string, t store.SignInTry) error {
+	return g.do(ctx, Token, func(ctx context.Context) error { return g.inner.UndoSignInTry(ctx, key, t) })
+}
+
+func (g *guarded) ClearSignInTries(ctx context.Context, key string) (n int, err error) {
+	err = g.do(ctx, Token, func(ctx context.Context) (e error) { n, e = g.inner.ClearSignInTries(ctx, key); return })
+	return
 }
 
 func (g *guarded) ClearSignInAttempts(ctx context.Context, key string) (n int, err error) {
