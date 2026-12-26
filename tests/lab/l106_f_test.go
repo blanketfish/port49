@@ -236,10 +236,16 @@ func l106FixPlans(platform string) []l106FixPlan {
 		}}}
 	}
 	if strings.HasPrefix(platform, "juniper_") {
-		kill := `start shell command "pkill -f 'sshd: ` + sliceUser + ` '"`
+		// The user's sshd runs twice: as root, titled with the login name ("sshd: alice [priv]"), and
+		// as the template user under it ("sshd: remote@2"), which a super-user's shell may kill. The
+		// one-liner kills the children of every sshd titled with the name; [s] keeps awk from
+		// matching its own command line.
+		pat := `for p in $(ps -axo pid,command | awk '/[s]shd: ` + sliceUser + ` .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done`
+		kill := `start shell command "` + pat + `"`
+		const desc = `start shell command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"`
 		return []l106FixPlan{
-			{`start shell command "pkill -f 'sshd: <name> '"`, func(string) []string { return []string{kill} }},
-			{`request system logout user <name> all, then start shell command "pkill -f 'sshd: <name> '"`, func(string) []string {
+			{desc, func(string) []string { return []string{kill} }},
+			{`request system logout user <name> all, then ` + desc, func(string) []string {
 				return []string{"request system logout user " + sliceUser + " all", kill}
 			}},
 		}
