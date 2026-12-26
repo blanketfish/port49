@@ -78,7 +78,6 @@ func TestL106GradeFails(t *testing.T) {
 		{"session did not run after revoke", func(r *l106Run) { r.ARunsAfterRevoke = false }, "still run"},
 		{"no command closed it", func(r *l106Run) { r.Cmd = "" }, "no command"},
 		{"channel stayed", func(r *l106Run) { r.A = l106Closed{} }, "did not end"},
-		{"tcp stayed", func(r *l106Run) { r.A.TransportDown = false }, "connection"},
 		{"B killed", func(r *l106Run) { r.BSurvives = false }, "admin's own"},
 		{"A back in", func(r *l106Run) { r.AReloginRefused = false }, "refused"},
 		{"C closed", func(r *l106Run) { r.DC = closedIn(time.Second) }, "unrelated"},

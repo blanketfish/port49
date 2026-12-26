@@ -94,12 +94,12 @@ func l106Alive(l *lab, sh *labShell) (bool, string) {
 }
 
 // l106Watch waits up to d from t0 for sh's channel to end; then it asks the SSH connection with a
-// keepalive every 2 s for up to 30 s whether it is still there.
+// keepalive every 2 s for up to 10 s whether it is still there.
 func l106Watch(sh *labShell, t0 time.Time, d time.Duration) l106Closed {
 	for time.Now().Before(t0.Add(d)) {
 		if sh.ended() {
 			c := l106Closed{Ended: true, After: time.Since(t0)}
-			for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(2 * time.Second) {
+			for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(2 * time.Second) {
 				if sh.c.keepalive == nil || sh.c.keepalive(5*time.Second) != nil {
 					c.TransportDown, c.TransportAfter = true, time.Since(t0)
 					break
@@ -243,7 +243,7 @@ func l106Run1(t *testing.T, l *lab) {
 	// table listed (counting from 0, or from the end when idx is negative) and watches victim.
 	// It returns the commands typed and what the client saw. On Junos the commands are alternatives
 	// and the first that ends the session stops the search; on SR Linux they are steps, run one after
-	// the other until the channel and the connection are both gone.
+	// the other until the session's channel has ended. The SSH connection itself is only observed: OpenSSH's sshd leaves it up after the last channel closes and the ssh client closes it on exit.
 	closeA := func(closer, victim *labShell, listed string, idx int, tag string) (cmds []string, c l106Closed) {
 		if junos {
 			for _, cmd := range l106Candidates(l.p.name, sliceUser, l106First(l106JunosTTYs(listed, sliceUser))) {
@@ -279,7 +279,7 @@ func l106Run1(t *testing.T, l *lab) {
 			cmds = append(cmds, cmd)
 			c = l106Watch(victim, t0, 40*time.Second)
 			note("%s: after `%s`: the session's channel ended %v after %s; the SSH connection gone %v after %s", tag, cmd, c.Ended, c.After.Round(100*time.Millisecond), c.TransportDown, c.TransportAfter.Round(100*time.Millisecond))
-			if c.Ended && c.TransportDown {
+			if c.Ended {
 				return cmds, c
 			}
 			listed = listOf(closer)

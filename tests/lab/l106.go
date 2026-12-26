@@ -14,7 +14,7 @@ import (
 // l106Closed is what the client saw of one session after the close command.
 type l106Closed struct {
 	Ended         bool          // the session's channel ended
-	TransportDown bool          // the SSH connection was gone too (a keepalive got no answer)
+	TransportDown bool          // the SSH connection was gone too (a keepalive got no answer); an observation, not a grade
 	After         time.Duration // from the command's Enter to the channel's end
 	// TransportAfter is from the Enter to the first keepalive the SSH connection did not answer.
 	TransportAfter time.Duration
@@ -108,8 +108,6 @@ func l106Grade(r l106Run) []string {
 	default:
 		if !r.A.Ended {
 			add("(b) A's session did not end after `%s`", r.Cmd)
-		} else if !r.A.TransportDown {
-			add("(b) A's session ended but the SSH connection stayed up")
 		}
 	}
 	if !r.BSurvives {
@@ -124,7 +122,7 @@ func l106Grade(r l106Run) []string {
 	if r.DC.Ended || !r.DCRuns {
 		add("(d) the unrelated user's session did not survive the command")
 	}
-	if !r.E.Ended || !r.E.TransportDown {
+	if !r.E.Ended {
 		add("(e) break-glass with port49d stopped did not close A's session")
 	}
 	return f
@@ -145,15 +143,15 @@ func l106Answer(r l106Run) string {
 	if n == 1 {
 		scope = "one of A's two sessions"
 	}
-	return fmt.Sprintf("`%s` closed A's session (%s after Enter, SSH connection gone: %v); with two open it closed %s; the unrelated user's session stayed",
-		r.Cmd, r.A.After.Round(100*time.Millisecond), r.A.TransportDown, scope)
+	return fmt.Sprintf("`%s` closed A's session (its channel ended %s after Enter); with two open it closed %s; the unrelated user's session stayed",
+		r.Cmd, r.A.After.Round(100*time.Millisecond), scope)
 }
 
 // l106Clean is device output fit for a note: no line that mentions a credential word, and a long
 // run of token characters masked.
 func l106Clean(s string) string {
 	var keep []string
-	for _, ln := range strings.Split(strings.ReplaceAll(s, "\r", ""), "\n") {
+	for _, ln := range strings.Split(strings.ReplaceAll(l106ANSI.ReplaceAllString(s, ""), "\r", ""), "\n") {
 		low := strings.ToLower(ln)
 		if strings.Contains(low, "password") || strings.Contains(low, "token") || strings.Contains(low, "secret") ||
 			strings.Contains(ln, "eyJ") || strings.Contains(low, "payload") {
@@ -163,6 +161,8 @@ func l106Clean(s string) string {
 	}
 	return strings.TrimSpace(strings.Join(keep, "\n"))
 }
+
+var l106ANSI = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
 
 var l106Long = regexp.MustCompile(`[A-Za-z0-9_+/=.-]{24,}`)
 
