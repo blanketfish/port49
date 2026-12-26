@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -63,7 +64,7 @@ func stubSignInBrowser(t *testing.T, iss *oidctest.Issuer) {
 		go func() { _ = iss.Browser()(u) }()
 		return nil
 	}
-	readPaste = func() (string, error) {
+	readPaste = func(context.Context) (string, error) {
 		read <- struct{}{}
 		return "", io.EOF
 	}

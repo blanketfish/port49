@@ -228,7 +228,7 @@ func TestAPastedAddressCompletesTheSignIn(t *testing.T) {
 	var mu sync.Mutex
 	var out bytes.Buffer
 	pastes := 0
-	paste := func() (string, error) {
+	paste := func(context.Context) (string, error) {
 		mu.Lock()
 		pastes++
 		n := pastes
@@ -272,7 +272,7 @@ func TestOnlyTheAuthorizationAddressIsALink(t *testing.T) {
 		if !opened {
 			authURL := make(chan string, 1)
 			o.Browser = func(u string) error { authURL <- u; return errors.New("no display") }
-			o.Paste = func() (string, error) { return iss.Redirected(<-authURL) }
+			o.Paste = func(context.Context) (string, error) { return iss.Redirected(<-authURL) }
 		}
 		if _, err := Login(context.Background(), p, e, o); err != nil {
 			t.Fatalf("opened %v: %v", opened, err)

@@ -696,10 +696,26 @@ var (
 	openBrowser = launchBrowser
 	// stdinIsTerminal is whether a pasted address can be read.
 	stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
-	// readPaste reads one pasted address with echo off.
-	readPaste = func() (string, error) {
-		b, err := term.ReadPassword(int(os.Stdin.Fd()))
-		return strings.TrimSpace(string(b)), err
+	// readPaste reads one pasted address with echo off. When ctx ends first it
+	// returns and reads nothing more, and what was half typed is thrown away:
+	// the next prompt is a security key's PIN, and neither may take its line
+	// nor put characters in front of it.
+	readPaste = func(ctx context.Context) (string, error) {
+		fd := int(os.Stdin.Fd())
+		echoOff(fd)
+		for {
+			ready, err := lineReady(fd, 50*time.Millisecond)
+			switch {
+			case ctx.Err() != nil:
+				dropTyped(fd)
+				return "", ctx.Err()
+			case err != nil:
+				return "", err
+			case ready:
+				b, err := term.ReadPassword(fd)
+				return strings.TrimSpace(string(b)), err
+			}
+		}
 	}
 )
 
@@ -722,8 +738,8 @@ func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, 
 			restore = func() { _ = term.Restore(fd, saved) }
 			defer restore()
 		}
-		o.Paste = func() (string, error) {
-			return guardedPaste(readPaste, restore, os.Exit, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		o.Paste = func(ctx context.Context) (string, error) {
+			return guardedPaste(func() (string, error) { return readPaste(ctx) }, restore, os.Exit, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		}
 	}
 	t, err := oidcclient.Login(ctx, p, e, o)
@@ -737,9 +753,7 @@ func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, 
 // guardedPaste is read with sigs caught: a signal that arrives while read
 // holds the terminal with echo off restores it first, then ends the process
 // as the signal would (exit 128+signal, 130 for SIGINT). Catching stops when
-// read returns. When the browser wins, read does not return: it stays in
-// ReadPassword, so the signals stay caught for the rest of the login, and one
-// still restores the terminal and exits as above.
+// read returns.
 func guardedPaste(read func() (string, error), restore func(), exit func(int), sigs ...os.Signal) (string, error) {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, sigs...)

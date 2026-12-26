@@ -507,11 +507,11 @@ func TestLoginOIDCWithAPastedAddress(t *testing.T) {
 	saved := [3]any{openBrowser, stdinIsTerminal, readPaste}
 	openBrowser = func(u string) error { urls <- u; return fmt.Errorf("no display") }
 	stdinIsTerminal = func() bool { return true }
-	readPaste = func() (string, error) { return o.iss.Redirected(<-urls) }
+	readPaste = func(context.Context) (string, error) { return o.iss.Redirected(<-urls) }
 	t.Cleanup(func() {
 		openBrowser = saved[0].(func(string) error)
 		stdinIsTerminal = saved[1].(func() bool)
-		readPaste = saved[2].(func() (string, error))
+		readPaste = saved[2].(func(context.Context) (string, error))
 	})
 	var out, errb bytes.Buffer
 	if code := run(append([]string{"login"}, o.flags(t, sock)...), &out, &errb); code != 0 ||

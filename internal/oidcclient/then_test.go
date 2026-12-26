@@ -62,7 +62,7 @@ func TestThePasteInstructionsAreALineOfTheirOwn(t *testing.T) {
 	defer cancel()
 	_, _ = Login(ctx, p, e, LoginOptions{
 		Browser: func(string) error { return http.ErrNotSupported },
-		Paste:   func() (string, error) { return "", context.Canceled }, Out: &out})
+		Paste:   func(context.Context) (string, error) { return "", context.Canceled }, Out: &out})
 	_ = iss
 	for _, l := range strings.Split(out.String(), "\n") {
 		if strings.Contains(l, "waiting up to") && strings.Contains(l, "cannot be reached") {

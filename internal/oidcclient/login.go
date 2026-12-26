@@ -45,8 +45,11 @@ type LoginOptions struct {
 	// browser opened.
 	Browser func(url string) error
 	// Paste, when not nil, reads one address the browser ended on, from a
-	// terminal and not echoed (decision 43 ruling 5).
-	Paste func() (string, error)
+	// terminal and not echoed (decision 43 ruling 5). It returns soon after
+	// ctx ends, with nothing left reading the terminal: Login ends ctx when
+	// the browser has answered and waits for Paste to return, since the next
+	// thing typed is for another prompt (a security key's PIN).
+	Paste func(ctx context.Context) (string, error)
 	// Then, when not empty, is what the person does at the terminal after the browser (for instance
 	// "your PIN and a touch"). The terminal says so before the address, and the page the browser ends
 	// on says there is one more step, and never that the person is signed in.
@@ -116,12 +119,19 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 		fmt.Fprintf(o.Out, "port49: open this address in a browser to sign in with your identity provider (%s):\n  %s\n",
 			provider, authURL)
 	}
+	pasting, endPaste := context.WithCancel(ctx)
+	defer endPaste()
+	pasteEnded := make(chan struct{})
 	switch {
 	case o.Paste != nil:
 		fmt.Fprintf(o.Out, "port49: waiting up to %s.\n", SignInWait)
 		fmt.Fprintln(o.Out, termstyle.New(o.Out, os.Getenv).Dim("If the browser ends on a page that cannot be reached, copy its address and paste it here (it is not "+
 			"shown), then press Enter:"))
-		go w.readPastes(o.Paste, o.Out)
+		go func() {
+			defer close(pasteEnded)
+			w.readPastes(pasting, o.Paste, o.Out)
+		}()
+		defer func() { endPaste(); <-pasteEnded }()
 	case !opened:
 		fmt.Fprintf(o.Out, "port49: waiting up to %s for the browser to come back to %s; from another host, forward "+
 			"that port first (ssh -L %d:127.0.0.1:%d)\n", SignInWait, redirect, o.Port, o.Port)
@@ -225,10 +235,10 @@ func (w *waiter) judge(q url.Values) (answer, bool) {
 
 // readPastes reads pasted addresses until one is this sign-in's answer, or
 // paste fails (the terminal closed). Nothing pasted is printed.
-func (w *waiter) readPastes(paste func() (string, error), out io.Writer) {
+func (w *waiter) readPastes(ctx context.Context, paste func(context.Context) (string, error), out io.Writer) {
 	for {
-		s, err := paste()
-		if err != nil {
+		s, err := paste(ctx)
+		if err != nil || ctx.Err() != nil {
 			return
 		}
 		a, why := w.pasted(s)
