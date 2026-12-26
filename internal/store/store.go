@@ -1186,6 +1186,19 @@ var SignInWaits = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute
 // ends by itself.
 const SignInCountLife = 24 * time.Hour
 
+// ClampSignInWait is a wait that ends at until, seen at now, cut to its
+// scheduled length w (the longest wait when w is 0): a clock stepped back
+// must not make a wait longer than its schedule.
+func ClampSignInWait(until, now time.Time, w time.Duration) time.Time {
+	if w <= 0 {
+		w = SignInWaits[len(SignInWaits)-1]
+	}
+	if until.Sub(now) > w {
+		return now.Add(w)
+	}
+	return until
+}
+
 // SignInWait is the wait the nth counted try starts when free tries are
 // judged freely: 0 before the Fth.
 func SignInWait(n, free int) time.Duration {

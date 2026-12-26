@@ -300,3 +300,46 @@ func SignInTriesClear(t *testing.T, b Backend) {
 		t.Fatal("an empty key is refused")
 	}
 }
+
+// SignInWaitNeverLongerThanScheduled: a clock stepped back does not make a wait
+// longer than its schedule.
+func SignInWaitNeverLongerThanScheduled(t *testing.T, b Backend) {
+	ctx := context.Background()
+	c := &tryClock{now: t0}
+	s := b.New(t, c.Now)
+	for range 5 {
+		s.NoteSignInTry(ctx, tryKey, 5)
+	}
+	c.Add(-10 * time.Hour)
+	if got, _ := s.NoteSignInTry(ctx, tryKey, 5); got.Held && got.Until.Sub(c.Now()) > time.Hour {
+		t.Errorf("the clock went back 10 h: held for %s", got.Until.Sub(c.Now()))
+	}
+}
+
+// SignInTriesRaceWithGiveBack: racers that count and give back: never more than 5 stand, and after all is given back nothing is held.
+func SignInTriesRaceWithGiveBack(t *testing.T, b Backend) {
+	ctx := context.Background()
+	s := b.New(t, func() time.Time { return t0 })
+	var wg sync.WaitGroup
+	for range 24 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			g, err := s.NoteSignInTry(ctx, tryKey, 5)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if !g.Held {
+				if err := s.UndoSignInTry(ctx, tryKey, g); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	got, err := s.NoteSignInTry(ctx, tryKey, 5)
+	if err != nil || got.Held || got.N != 1 {
+		t.Errorf("everything given back, yet: %+v %v", got, err)
+	}
+}
