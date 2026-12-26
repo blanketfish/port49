@@ -97,6 +97,7 @@ func TestL106GradeFails(t *testing.T) {
 
 func TestL106AnswerNamesCommandAndCount(t *testing.T) {
 	r := goodRun()
+	r.DCmd = r.Cmd
 	a := l106Answer(r)
 	if !strings.Contains(a, "request system logout user slice01") || !strings.Contains(a, "both") {
 		t.Errorf("answer: %q", a)
@@ -104,6 +105,11 @@ func TestL106AnswerNamesCommandAndCount(t *testing.T) {
 	r.DA2 = l106Closed{}
 	if a := l106Answer(r); !strings.Contains(a, "one of") {
 		t.Errorf("a command that closes one of two says so: %q", a)
+	}
+	r.DCmd, r.DRest = "request system logout terminal pts/2", "request system logout user slice01 all"
+	a = l106Answer(r)
+	if !strings.Contains(a, "did not work as typed") || !strings.Contains(a, "terminal pts/2") || !strings.Contains(a, "user slice01 all` the other") {
+		t.Errorf("a command that needs a second form says so: %q", a)
 	}
 }
 

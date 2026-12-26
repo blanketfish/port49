@@ -333,7 +333,9 @@ func l106Run1(t *testing.T, l *lab) {
 		if junos {
 			note("(d) Junos help, B typed `request system logout user %s ?`:\n\n```\n%s\n```", sliceUser, l106Help(shB, "request system logout user "+sliceUser))
 		}
-		_, run.DA1 = closeA(shB, shA1, mid, 0, "(d)")
+		var dCmds []string
+		dCmds, run.DA1 = closeA(shB, shA1, mid, 0, "(d)")
+		run.DCmd = l106Last(dCmds)
 		run.DA2 = l106Watch(shA2, time.Now(), 5*time.Second)
 		if junos && !run.DA2.Ended {
 			// What closes the rest of a user's sessions at once, as the help offers it.
@@ -342,6 +344,9 @@ func l106Run1(t *testing.T, l *lab) {
 			out, took, _, err := l106Cmd(l, shB, cmd, 60*time.Second)
 			note("(d) `%s` typed: back after %s (err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
 			run.DA2 = l106Watch(shA2, t0, 15*time.Second)
+			if run.DA2.Ended {
+				run.DRest = cmd
+			}
 			note("(d) after `%s`: A's other session ended %v after %s; C's still there: %v", cmd, run.DA2.Ended, run.DA2.After.Round(100*time.Millisecond), !shC.ended())
 			if !run.DA2.Ended { // clean up for cell (e) by terminal
 				if tt := l106JunosTTYs(listOf(shB), sliceUser); len(tt) > 0 {
@@ -402,4 +407,11 @@ func l106First(l []string) string {
 		return l[0]
 	}
 	return ""
+}
+
+func l106Last(l []string) string {
+	if len(l) == 0 {
+		return ""
+	}
+	return l[len(l)-1]
 }

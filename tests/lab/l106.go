@@ -30,6 +30,8 @@ type l106Run struct {
 	BSurvives        bool // B's own session ran a show command after the close
 	AReloginRefused  bool // cell c
 	DA1, DA2         l106Closed
+	DCmd             string     // the command that closed A's first of two sessions (cell d)
+	DRest            string     // the command that closed A's other one, when a second command did
 	DC               l106Closed // C's session after the command named A
 	DCRuns           bool       // C's session still ran a show command
 	E                l106Closed // cell e, with break-glass and port49d stopped
@@ -133,18 +135,19 @@ func l106Answer(r l106Run) string {
 	if r.Cmd == "" {
 		return "no candidate command closed the session"
 	}
-	n := 0
-	for _, c := range []l106Closed{r.DA1, r.DA2} {
-		if c.Ended {
-			n++
-		}
+	ans := fmt.Sprintf("`%s` closed A's session (its channel ended %s after Enter)", r.Cmd, r.A.After.Round(100*time.Millisecond))
+	switch {
+	case r.DCmd != "" && r.DCmd != r.Cmd:
+		ans += fmt.Sprintf("; with two of A's sessions open that command did not work as typed and `%s` closed one", r.DCmd)
+	case r.DA1.Ended && r.DA2.Ended:
+		ans += "; with two open it closed both of A's sessions"
+	default:
+		ans += "; with two open it closed one of A's two sessions"
 	}
-	scope := "both of A's sessions"
-	if n == 1 {
-		scope = "one of A's two sessions"
+	if r.DRest != "" {
+		ans += fmt.Sprintf(", and `%s` the other", r.DRest)
 	}
-	return fmt.Sprintf("`%s` closed A's session (its channel ended %s after Enter); with two open it closed %s; the unrelated user's session stayed",
-		r.Cmd, r.A.After.Round(100*time.Millisecond), scope)
+	return ans + "; the unrelated user's session stayed"
 }
 
 // l106Clean is device output fit for a note: no line that mentions a credential word, and a long
