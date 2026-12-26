@@ -636,10 +636,10 @@ func TestLockedOutAtThreeAM(t *testing.T) {
 	if r.code != 1 || r.out != "" {
 		t.Fatalf("a sign-in while locked out: code %d stdout %q stderr %q", r.code, r.out, r.err)
 	}
-	// The broker's "in N minutes" becomes the person's local time.
-	if !regexp.MustCompile(`Too many wrong tries\. port49 will let you try again at (\d{4}-\d\d-\d\d )?\d\d:\d\d\. `+
+	// The broker's words keep their duration; the client adds the time of day in the person's zone.
+	if !regexp.MustCompile(`Too many wrong tries\. port49 will let you try again in \d+ (second|minute|hour)s?\. `+
 		"Your directory has its own limit, and may have locked your account too\\. An operator can clear port49's wait with "+
-		"`port49 directory unlock`\\. \\(sign_in_throttled\\)").MatchString(r.err) || strings.Contains(r.err, "this account") {
+		"`port49 directory unlock`\\. Try again at (\\d{4}-\\d\\d-\\d\\d )?\\d\\d:\\d\\d\\. \\(sign_in_throttled\\)").MatchString(r.err) || strings.Contains(r.err, "this account") {
 		t.Fatalf("the lock-out as said: %q", r.err)
 	}
 	noAgent(t, sock)

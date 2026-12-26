@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"os/user"
-	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -354,13 +353,14 @@ type signInAnswer struct {
 
 func (e *signInAnswer) Error() string { return e.msg }
 
-// waitLeft is the broker's "try again in 5 minutes." in a wait's words (broker.WaitWords).
-var waitLeft = regexp.MustCompile(`try again in \d+ (?:second|minute|hour)s?\.`)
-
-// waitEnds is the time of day secs seconds after now, in now's zone, with the date when it is not
+// waitEnds is the time of day secs seconds after now, in now's zone, rounded up to the next whole
+// minute (a time said early sends the person back to be refused again), with the date when it is not
 // the same day: "10:05", or "2026-12-27 00:30".
 func waitEnds(now time.Time, secs int) string {
 	end := now.Add(time.Duration(secs) * time.Second)
+	if t := end.Truncate(time.Minute); t.Before(end) {
+		end = t.Add(time.Minute)
+	}
 	if end.YearDay() == now.YearDay() && end.Year() == now.Year() {
 		return end.Format("15:04")
 	}
@@ -380,14 +380,10 @@ func signInError(status int, header http.Header, raw []byte, name string) error 
 		detail = fmt.Sprintf("%d %s", status, http.StatusText(status))
 	}
 	if status == http.StatusTooManyRequests {
+		// The broker cannot know the person's time zone: the time of day is said here, from Retry-After,
+		// whatever the broker's own words are.
 		if n, err := strconv.Atoi(header.Get("Retry-After")); err == nil && n > 0 && n <= 86400 {
-			// The broker cannot know the person's time zone: its words give the time left, and the
-			// time of day is said here, from Retry-After.
-			if at := waitEnds(touchNow(), n); waitLeft.MatchString(detail) {
-				detail = waitLeft.ReplaceAllString(detail, "try again at "+at+".")
-			} else {
-				detail += fmt.Sprintf(" (retry in %s)", time.Duration(n)*time.Second)
-			}
+			detail += " Try again at " + waitEnds(touchNow(), n) + "."
 		}
 	}
 	msg := fmt.Sprintf("the broker did not sign you in: %s (%s)", detail, cmp.Or(code, strconv.Itoa(status)))

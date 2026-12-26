@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -383,10 +382,10 @@ func TestTheBrokersRefusalsAreSaid(t *testing.T) {
 		{"the account's state", 401, "sign_in_refused", "your directory account is locked. port49 didn't lock it: ask your " +
 			"directory administrator", nil, []string{"your directory account is locked. port49 didn't lock it"}, nil},
 		{"the principal's wait", 429, "sign_in_throttled", throttled, []string{"Retry-After", "300"},
-			[]string{"Too many wrong tries. port49 will let you try again at ", "Your directory has its own limit",
-				"port49 directory unlock"}, []string{"in 5 minutes", "retry in", "alice-cfg"}},
+			[]string{"Too many wrong tries. port49 will let you try again in 5 minutes.", " Try again at ",
+				"Your directory has its own limit", "port49 directory unlock"}, []string{"retry in", "alice-cfg"}},
 		{"the source's limit", 429, "sign_in_throttled", "too many failed sign-ins from this address; try again after " +
-			"2026-10-14T12:00:00Z", []string{"Retry-After", "60"}, []string{"from this address", "2026-10-14T12:00:00Z", "1m0s"},
+			"2026-10-14T12:00:00Z", []string{"Retry-After", "60"}, []string{"from this address", "2026-10-14T12:00:00Z", " Try again at "},
 			[]string{"alice-cfg"}},
 		{"enrollment closed", 403, "enrollment_closed", "you have no second factor, and enrollment is closed for you: ask an " +
 			"operator to run `port49 directory reset-second-factor` for your account", nil,
@@ -431,7 +430,7 @@ func TestTheBrokersRefusalsAreSaid(t *testing.T) {
 	b := newSignInBroker(t, nil, enrollAnswer(), answerWith(429, "sign_in_throttled", throttled, "Retry-After", "300"))
 	typing(t, "", fakePassword, "", fakeCode2)
 	_, err := directorySignIn(context.Background(), signInFlags(b), b.pool, nil, fakeCSRFunc, io.Discard, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "try again at ") || len(b.to("/v1/sign-in/confirm")) != 1 {
+	if err == nil || !strings.Contains(err.Error(), " Try again at ") || len(b.to("/v1/sign-in/confirm")) != 1 {
 		t.Errorf("a throttled confirm: %v, %d confirms", err, len(b.to("/v1/sign-in/confirm")))
 	}
 
@@ -601,31 +600,32 @@ func TestTheNamePromptSaysWhichFormItWants(t *testing.T) {
 	}
 }
 
-// A wait is said as the person's local time, from Retry-After, with the date
-// when it is not today; the broker's own "in N minutes" is not shown.
+// Every 429 says the time of day it ends, from Retry-After, rounded up to a whole minute and with
+// the date when it is not today; the broker's own words are left as they are.
 func TestAWaitIsSaidAsTheLocalTime(t *testing.T) {
 	zone := time.FixedZone("test", -5*3600)
 	saved := touchNow
 	t.Cleanup(func() { touchNow = saved })
-	const words = "Too many wrong tries. port49 will let you try again in %s. Your directory has its own limit, and may " +
-		"have locked your account too. An operator can clear port49's wait with `port49 directory unlock`."
 	for _, c := range []struct {
 		now    time.Time
 		retry  string
-		in     string
 		wantAt string
 	}{
-		{time.Date(2026, 12, 26, 10, 0, 0, 0, zone), "60", "1 minute", "10:01"},
-		{time.Date(2026, 12, 26, 10, 0, 30, 0, zone), "300", "5 minutes", "10:05"},
-		{time.Date(2026, 12, 26, 23, 30, 0, 0, zone), "3600", "1 hour", "2026-12-27 00:30"},
-		{time.Date(2026, 12, 31, 23, 59, 30, 0, zone), "60", "1 minute", "2027-01-01 00:00"},
+		{time.Date(2026, 12, 26, 10, 0, 0, 0, zone), "60", "10:01"},
+		{time.Date(2026, 12, 26, 10, 0, 50, 0, zone), "60", "10:02"}, // ends 10:01:50: said 10:02, never 10:01
+		{time.Date(2026, 12, 26, 10, 0, 30, 0, zone), "300", "10:06"},
+		{time.Date(2026, 12, 26, 23, 30, 0, 0, zone), "3600", "2026-12-27 00:30"},
+		{time.Date(2026, 12, 31, 23, 59, 30, 0, zone), "60", "2027-01-01 00:01"},
+		{time.Date(2026, 12, 26, 23, 59, 30, 0, zone), "15", "2026-12-27 00:00"},
 	} {
 		touchNow = func() time.Time { return c.now }
-		err := signInError(429, http.Header{"Retry-After": {c.retry}}, mustJSON(t, api.Error{Error: "sign_in_throttled",
-			Detail: fmt.Sprintf(words, c.in)}), "alice")
-		want := "port49 will let you try again at " + c.wantAt + "."
-		if !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "in "+c.in) {
-			t.Errorf("%s: %v", c.wantAt, err)
+		for _, detail := range []string{"Too many wrong tries. port49 will let you try again in 5 minutes.",
+			"too many failed sign-ins from this address; try again after 2026-12-26T15:00:00Z"} {
+			err := signInError(429, http.Header{"Retry-After": {c.retry}}, mustJSON(t, api.Error{Error: "sign_in_throttled",
+				Detail: detail}), "alice")
+			if want := detail + " Try again at " + c.wantAt + "."; !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: %v", c.wantAt, err)
+			}
 		}
 	}
 }
@@ -637,4 +637,16 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestTheTimeSaidIsNotBeforeTheWaitEnds(t *testing.T) {
+	now := time.Date(2026, 12, 26, 10, 0, 50, 0, time.UTC)
+	end := now.Add(time.Minute)
+	said, err := time.Parse("2006-01-02 15:04", "2026-12-26 "+waitEnds(now, 60))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said.Before(end) {
+		t.Errorf("says %s, the wait ends %s", said.Format("15:04:05"), end.Format("15:04:05"))
+	}
 }
