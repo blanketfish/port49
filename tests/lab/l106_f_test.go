@@ -241,8 +241,8 @@ func l106FixPlans(platform string) []l106FixPlan {
 		// one-liner kills the children of every sshd titled with the name; [s] keeps awk from
 		// matching its own command line.
 		pat := `for p in $(ps -axo pid,command | awk '/[s]shd: ` + sliceUser + ` .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done`
-		kill := `start shell command "` + pat + `"`
-		const desc = `start shell command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"`
+		kill := `start shell sh command "` + pat + `"`
+		const desc = `start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"`
 		return []l106FixPlan{
 			{desc, func(string) []string { return []string{kill} }},
 			{`request system logout user <name> all, then ` + desc, func(string) []string {

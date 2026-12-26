@@ -382,6 +382,7 @@ func l106Run1(t *testing.T, l *lab) {
 		listed := listOf(shB)
 		note("%s: sessions with A's two new logins (this client and OpenSSH):\n\n```\n%s\n```", tag, l106Clean(listed))
 		if junos {
+			note("%s: Junos help, B typed `start shell ?`:\n\n```\n%s\n```", tag, l106Help(shB, "start shell"))
 			for _, q := range []string{`start shell command "ps -axo pid,ppid,user,command | grep -i sshd | grep -v grep"`, "show system connections | match 172.100.100.1"} {
 				ps, _, _, _ := l106Cmd(l, shB, q, 60*time.Second)
 				note("%s: `%s`:\n\n```\n%s\n```", tag, q, l106Clean(ps))
