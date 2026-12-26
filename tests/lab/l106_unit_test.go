@@ -17,7 +17,7 @@ func TestL106NotReached(t *testing.T) {
 
 func TestL106Candidates(t *testing.T) {
 	j := l106Candidates("juniper_vjunos-router", "slice01", "4321")
-	if len(j) != 2 || j[0] != "request system logout user slice01" || j[1] != "request system logout pid 4321" {
+	if len(j) != 2 || j[0] != "request system logout user slice01" || j[1] != "request system logout terminal 4321" {
 		t.Fatalf("junos candidates: %v", j)
 	}
 	s := l106Candidates("nokia_srlinux", "slice01", "17")
@@ -103,5 +103,21 @@ func TestL106SessionID(t *testing.T) {
 	}
 	if got := l106SessionIDs(out, "nobody"); len(got) != 0 {
 		t.Errorf("ids for nobody: %v", got)
+	}
+}
+
+func TestL106Clean(t *testing.T) {
+	in := "ok line\nthe password is x\nA token here\nid abcdefghijklmnopqrstuvwxyz0123 end"
+	got := l106Clean(in)
+	if strings.Contains(got, "password") || strings.Contains(got, "token") || strings.Contains(got, "abcdefghijklmnop") ||
+		!strings.Contains(got, "ok line") || !strings.Contains(got, "<LONG>") {
+		t.Errorf("clean: %q", got)
+	}
+}
+
+func TestL106JunosTTYs(t *testing.T) {
+	out := "USER     TTY      FROM       LOGIN@  IDLE WHAT\nslice01  p0       10.0.0.1   9:00PM  -    cli\nslice02  p1       10.0.0.1   9:00PM  -    cli\nslice01  p2       10.0.0.1   9:01PM  -    cli\n"
+	if got := l106JunosTTYs(out, "slice01"); len(got) != 2 || got[0] != "p0" || got[1] != "p2" {
+		t.Errorf("ttys: %v", got)
 	}
 }

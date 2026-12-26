@@ -2,6 +2,7 @@ package lab
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -39,13 +40,13 @@ func l106NotReached(text string) bool {
 }
 
 // l106Candidates are the commands to try, in order, for user's sessions. id is an SR Linux
-// session id from the session table.
+// session id from the session table; on Junos it is the session's terminal.
 func l106Candidates(platform, user, id string) []string {
 	switch {
 	case strings.HasPrefix(platform, "juniper_"):
 		c := []string{"request system logout user " + user}
-		if id != "" { // the pid of the session's login process, from `show system users`
-			c = append(c, "request system logout pid "+id)
+		if id != "" { // the session's terminal, from `show system users`
+			c = append(c, "request system logout terminal "+id)
 		}
 		return c
 	case platform == "nokia_srlinux":
@@ -124,4 +125,33 @@ func l106Answer(r l106Run) string {
 	}
 	return fmt.Sprintf("`%s` closed A's session (%s after Enter, SSH connection gone: %v); with two open it closed %s; the unrelated user's session stayed",
 		r.Cmd, r.A.After.Round(100*time.Millisecond), r.A.TransportDown, scope)
+}
+
+// l106Clean is device output fit for a note: no line that mentions a credential word, and a long
+// run of token characters masked.
+func l106Clean(s string) string {
+	var keep []string
+	for _, ln := range strings.Split(strings.ReplaceAll(s, "\r", ""), "\n") {
+		low := strings.ToLower(ln)
+		if strings.Contains(low, "password") || strings.Contains(low, "token") || strings.Contains(low, "secret") ||
+			strings.Contains(ln, "eyJ") || strings.Contains(low, "payload") {
+			continue
+		}
+		keep = append(keep, l106Long.ReplaceAllString(ln, "<LONG>"))
+	}
+	return strings.TrimSpace(strings.Join(keep, "\n"))
+}
+
+var l106Long = regexp.MustCompile(`[A-Za-z0-9_+/=.-]{24,}`)
+
+// l106JunosTTYs are the terminals of user's rows in Junos's `show system users`.
+func l106JunosTTYs(out, user string) []string {
+	var ttys []string
+	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		f := strings.Fields(ln)
+		if len(f) >= 2 && f[0] == user {
+			ttys = append(ttys, f[1])
+		}
+	}
+	return ttys
 }
