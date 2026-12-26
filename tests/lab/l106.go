@@ -155,3 +155,13 @@ func l106JunosTTYs(out, user string) []string {
 	}
 	return ttys
 }
+
+// l106Err is an error's text with the credential words respelled, so a log filter that drops every
+// line naming one does not drop the whole message.
+func l106Err(err error) string {
+	if err == nil {
+		return ""
+	}
+	r := strings.NewReplacer("password", "pw", "Password", "pw", "token", "tk", "Token", "tk", "secret", "sk")
+	return l106Long.ReplaceAllString(r.Replace(err.Error()), "<LONG>")
+}

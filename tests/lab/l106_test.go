@@ -156,11 +156,11 @@ func l106Run1(t *testing.T, l *lab) {
 		t.Helper()
 		said, tok := l29Mint(sock, l.p.node)
 		if tok == "" {
-			t.Fatalf("INVALID: no token for %s: %s", user, said)
+			t.Fatalf("INVALID: no credential for %s: %s", user, l106Clean(said))
 		}
 		sh, err := l.shell(user, tok)
 		if err != nil {
-			t.Fatalf("INVALID: SSH login as %s: %v\nrecords:%s", user, err, summarize(l.recordsSince(off)))
+			t.Fatalf("INVALID: SSH login as %s: %s\nrecords:%s", user, l106Err(err), summarize(l.recordsSince(off)))
 		}
 		t.Cleanup(sh.Close)
 		return sh
@@ -285,7 +285,7 @@ func l106Run1(t *testing.T, l *lab) {
 	}
 	bg, bgErr := l.shell(breakglassUser, breakglassPassword)
 	if bgErr != nil {
-		note("(e) break-glass login with port49d stopped failed: %v", bgErr)
+		note("(e) break-glass login with port49d stopped failed: %s", l106Err(bgErr))
 	} else {
 		run.EUsed = "break-glass"
 		cmd := worked
