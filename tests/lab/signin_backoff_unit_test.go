@@ -25,8 +25,9 @@ func TestL67AndL75StillSeeTheSixthTryRefused(t *testing.T) {
 
 // L67 (d)'s nine wrong passwords across a window boundary no longer happen
 // back to back: the waits between the 5th and the 9th try alone exceed
-// l67Window many times over, so that cell, rerun, measures something else and
-// is unmeasured for the new schedule.
+// l67Window many times over. Cell d of L67 now expects five judged and four
+// refused by port49, so a rerun judges the new behaviour; the old straddle is
+// unmeasured for the new schedule.
 func TestL67TheStraddleCellMeasuredTheOldFixedWindow(t *testing.T) {
 	free := oidc.DefaultFailuresPerPrincipal
 	var waits int64

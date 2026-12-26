@@ -11153,15 +11153,25 @@ Decisions D1–D13 were ruled by the controller on 2026-10-14; D2, D4, D7, D8, D
   judged, in one atomic step, so parallel attempts cannot pass the limit. **Per source:** 50 failures per
   15 minutes in a fixed window (`failures_per_source`, `window`); `window` concerns the source alone.
   Why growing: a flat count either locks out a person who mistypes twice or lets a guesser start over
-  each window; a wait that grows costs the person who forgot a password a minute, and costs a guesser
-  about 31 tries a day for one name. Why capped at 1 hour: a person is never locked out for a day by
-  someone else's guessing, and an unlock is the exception, not the routine. Why not stay under the
-  directory's lockout: the directory's own lockout is the directory's business. A wrong password at
+  each window; a wait that grows costs the person who forgot a password a minute. What it costs a
+  guesser, for one name: 31 tries in the first 24 hours (5 at once, then at 1, 6 and 21 minutes, then
+  one an hour: 5 + 3 + 23), and 24 a day after that, because the count ends only 24 hours after their
+  last counted try. Why capped at 1 hour: a longer wait would only hand more of a person's day to
+  whoever guesses at their name. The cap does not stop that: someone who keeps guessing can keep a
+  person from signing in with a password for as long as they go on, because after each wait the one
+  judged try is theirs to take. An unlock helps only until their next tries. People already signed in
+  are unaffected: a held certificate keeps working. (The earlier fixed windows had the same exposure.)
+  Why not stay under the directory's lockout: the directory's own lockout is the directory's business. A wrong password at
   `port49 login` counts there as it does anywhere else; port49 does not try to stay under it, and says so
   (see the words below). The counts are the session store's, so per region: N regions allow N times as
   many tries, and an unlock moves every region's count to a new key at once (R15). A success clears the
-  person's count and takes its own attempt back from the source's (a 202 that starts an enrollment
-  gives back its source attempt only: the confirm clears the person's). A broker fault (`503
+  person's count and takes its own attempt back from the source's. A 202 that starts an enrollment
+  gives back its source attempt and the person's try, with any wait that try started: the password was
+  right, and the confirm that follows must not meet the wait (this holds at `failures_per_principal` 1
+  too). The confirm's own try is counted, so wrong codes there are limited, and a right one clears the
+  count. An `enrollment_closed` answer judged no password or code, so it gives the person's try back
+  too (the source's stays). `port49 directory reset-second-factor <principal>` starts that person's
+  count again as an unlock does; `--all` leaves counts alone. A broker fault (`503
   directory_unavailable`, `store_unavailable`, `issuance_unavailable`, or a lost enrollment store
   found mid-request) gives back every count the attempt took, and the wait it started if that try
   started one, since nothing about the person was judged: an outage must not leave anyone blocked when
@@ -11171,8 +11181,9 @@ Decisions D1–D13 were ruled by the controller on 2026-10-14; D2, D4, D7, D8, D
   reason code. The words of a person's wait: "Too many wrong tries. port49 will let you try again in
   <time left>. Your directory has its own limit, and may have locked your account too. An operator can
   clear port49's wait with `port49 directory unlock`." The broker cannot know the client's time zone, so
-  its text gives the time left and `port49 login` prints the local time from `Retry-After`, with the date
-  when it is not today. A locked directory account (775, `account_locked`) says "your directory account
+  its text gives the time left and `port49 login` adds "Try again at <local time>." from `Retry-After` to
+  every 429, rounded up to the next whole minute, with the date when it is not today; it matches none of
+  the broker's words. A locked directory account (775, `account_locked`) says "your directory account
   is locked. port49 didn't lock it: ask your directory administrator", still only after a right code or
   a proven password; the general refusal adds, in the same words for everyone, that the directory
   account may be locked. `port49 directory unlock <principal>` clears a person's count and wait at
@@ -11188,8 +11199,13 @@ Decisions D1–D13 were ruled by the controller on 2026-10-14; D2, D4, D7, D8, D
   5th and the 9th try total 81 minutes), so the growing schedule, and the directory's failed count
   after a run of tries over several waits, are unmeasured in the lab; so is the per-region count
   under the new record (L75 (c) and (d) measured the old one, and their "refused at try 6" and unlock
-  expectations hold by construction: `tests/lab/signin_backoff_unit_test.go`). No lab entry is open
-  for them yet.
+  expectations hold by construction: `tests/lab/signin_backoff_unit_test.go`). L67's cell d now
+  expects five judged and four refused with no bind, so a rerun judges the new behaviour. No lab entry
+  is open for them yet. **Accepted as they are:** a given-back try still moves the 24 hours (the
+  count keeps its last counted time); an undo that lands after a clear takes one try from the new
+  count (a directory fault on a try in flight during a success, one extra guess; an unlock changes the
+  key and is safe); and during a rolling upgrade old and new brokers read each other's record as
+  ended, so the limit is weak until the last old broker stops and counts at the upgrade are lost.
 - **D6. `auth.amr`.** `["pwd", "otp"]` (RFC 8176), in a new record block `auth.directory_password:
   {amr, auth_time, entry_sha256}` on the `issue` and `enroll` permits and on every record a
   directory sign-in's certificate makes, as `auth.oidc` is for 9b's. The certificate's URI carries

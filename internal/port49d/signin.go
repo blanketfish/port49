@@ -118,7 +118,7 @@ func wireSignIn(ctx context.Context, cfg config.Config, b *broker.Broker, keys c
 	wg.Add(1)
 	go func() { defer wg.Done(); recheckEnrollmentStore(ctx, b, broker.EnrollmentRecheckEvery) }()
 	say("broker: directory-password sign-in on (second factor totp; principal domains %s; enrollments in %s; %s; "+
-		"limits: waits from the %dth wrong try for a person, %s)", strings.Join(p.PrincipalDomains, ", "), where, enrollWindow(p),
+		"limits: waits after %d wrong tries for a person, %s)", strings.Join(p.PrincipalDomains, ", "), where, enrollWindow(p),
 		p.FailuresPerPrincipal, perSource(p))
 	go func() { wg.Wait(); close(done) }()
 	return done

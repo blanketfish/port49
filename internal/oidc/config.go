@@ -174,8 +174,8 @@ type PasswordSignIn struct {
 	OpenUntil        time.Time     // zero: no rollout window
 	NewEntriesFor    time.Duration // 0: off
 	ReopenFor        time.Duration
-	// FailuresPerPrincipal is the wrong tries judged freely per person: the next starts a wait, and the
-	// waits grow (store.SignInWaits). The count has no window; it ends 24 h after the last counted try.
+	// FailuresPerPrincipal is the tries judged per person: the last of them, if wrong, starts a wait of
+	// a minute, and each wrong try after it a longer one (store.SignInWaits). The count has no window; it ends 24 h after the last counted try.
 	FailuresPerPrincipal int
 	FailuresPerSource    int // 0: off
 	// Window is the fixed window of the per-source limit alone.
