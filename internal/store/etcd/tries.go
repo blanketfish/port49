@@ -16,8 +16,6 @@ type signInTriesRec struct {
 	N     int       `json:"n"`
 	Last  time.Time `json:"last"`
 	Until time.Time `json:"until,omitzero"`
-	// Wait is the length the wait in force was scheduled at.
-	Wait time.Duration `json:"wait,omitempty"`
 }
 
 func (r signInTriesRec) live(now time.Time) bool {
@@ -36,15 +34,15 @@ func (s *Store) NoteSignInTry(ctx context.Context, key string, free int) (store.
 	err := casAs(ctx, s.tok, s.tokLeases, s.k.signInAttempts(key), "sign-in try count",
 		func(r signInTriesRec) bool { return r.live(now) },
 		func(r *signInTriesRec, found bool) (bool, time.Time, bool, error) {
-			if until := store.ClampSignInWait(r.Until, now, r.Wait); now.Before(until) {
-				out = store.SignInTry{Held: true, Until: until}
+			if now.Before(r.Until) {
+				out = store.SignInTry{Held: true, Until: r.Until}
 				return false, time.Time{}, false, nil
 			}
 			out = store.SignInTry{Prev: r.Until}
 			r.N++
 			r.Last = now
 			if w := store.SignInWait(r.N, free); w > 0 {
-				r.Until, r.Wait = now.Add(w), w
+				r.Until = now.Add(w)
 				out.Until = r.Until
 			}
 			out.N = r.N
@@ -68,7 +66,7 @@ func (s *Store) UndoSignInTry(ctx context.Context, key string, t store.SignInTry
 			}
 			r.N--
 			if !t.Until.IsZero() && r.Until.Equal(t.Until) {
-				r.Until, r.Wait = t.Prev, 0
+				r.Until = t.Prev
 			}
 			return true, time.Time{}, true, nil
 		})

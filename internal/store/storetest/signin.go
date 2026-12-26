@@ -301,21 +301,6 @@ func SignInTriesClear(t *testing.T, b Backend) {
 	}
 }
 
-// SignInWaitNeverLongerThanScheduled: a clock stepped back does not make a wait
-// longer than its schedule.
-func SignInWaitNeverLongerThanScheduled(t *testing.T, b Backend) {
-	ctx := context.Background()
-	c := &tryClock{now: t0}
-	s := b.New(t, c.Now)
-	for range 5 {
-		s.NoteSignInTry(ctx, tryKey, 5)
-	}
-	c.Add(-10 * time.Hour)
-	if got, _ := s.NoteSignInTry(ctx, tryKey, 5); got.Held && got.Until.Sub(c.Now()) > time.Hour {
-		t.Errorf("the clock went back 10 h: held for %s", got.Until.Sub(c.Now()))
-	}
-}
-
 // SignInTriesRaceWithGiveBack: racers that count and give back: never more than 5 stand, and after all is given back nothing is held.
 func SignInTriesRaceWithGiveBack(t *testing.T, b Backend) {
 	ctx := context.Background()

@@ -1170,7 +1170,6 @@ func Run(t *testing.T, b Backend) {
 		{"SignInTriesCountEveryRacer", SignInTriesCountEveryRacer},
 		{"SignInTriesGiveBack", SignInTriesGiveBack},
 		{"SignInTriesClear", SignInTriesClear},
-		{"SignInWaitNeverLongerThanScheduled", SignInWaitNeverLongerThanScheduled},
 		{"SignInTriesRaceWithGiveBack", SignInTriesRaceWithGiveBack},
 		{"OIDCRecordsRefuseWhatCannotBeKept", OIDCRecordsRefuseWhatCannotBeKept},
 	} {

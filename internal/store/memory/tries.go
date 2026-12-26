@@ -13,7 +13,6 @@ type memTries struct {
 	n     int
 	last  time.Time
 	until time.Time
-	wait  time.Duration // the length the wait in force was scheduled at
 }
 
 func (m memTries) live(now time.Time) bool { return now.Before(m.last.Add(store.SignInCountLife)) }
@@ -29,14 +28,14 @@ func (s *Store) NoteSignInTry(_ context.Context, key string, free int) (store.Si
 	if !m.live(now) {
 		m = memTries{}
 	}
-	if until := store.ClampSignInWait(m.until, now, m.wait); now.Before(until) {
-		return store.SignInTry{Held: true, Until: until}, nil // refused: nothing written
+	if now.Before(m.until) {
+		return store.SignInTry{Held: true, Until: m.until}, nil // refused: nothing written
 	}
 	try := store.SignInTry{Prev: m.until}
 	m.n++
 	m.last = now
 	if w := store.SignInWait(m.n, free); w > 0 {
-		m.until, m.wait = now.Add(w), w
+		m.until = now.Add(w)
 		try.Until = m.until
 	}
 	try.N = m.n
@@ -54,7 +53,7 @@ func (s *Store) UndoSignInTry(_ context.Context, key string, t store.SignInTry) 
 	}
 	m.n--
 	if !t.Until.IsZero() && m.until.Equal(t.Until) {
-		m.until, m.wait = t.Prev, 0
+		m.until = t.Prev
 	}
 	s.tries[key] = m
 	return nil
