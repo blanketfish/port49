@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -366,8 +367,8 @@ func TestAWrongEnrollmentCodeIsAskedAgain(t *testing.T) {
 // operator's command, directory_unavailable and enrollment_store_lost
 // saying holders keep working.
 func TestTheBrokersRefusalsAreSaid(t *testing.T) {
-	const throttled = "too many failed sign-ins for this account; try again after 2026-10-14T12:00:00Z, or an operator " +
-		"can clear it with `port49 directory unlock` for your account"
+	const throttled = "Too many wrong tries. port49 will let you try again in 5 minutes. Your directory has its own " +
+		"limit, and may have locked your account too. An operator can clear port49's wait with `port49 directory unlock`."
 	for _, c := range []struct {
 		label  string
 		status int
@@ -379,11 +380,11 @@ func TestTheBrokersRefusalsAreSaid(t *testing.T) {
 	}{
 		{"a wrong name, password or code", 401, "sign_in_refused", "the broker did not accept that name, password and code; " +
 			"check each and run `port49 login` again", nil, []string{"did not accept that name, password and code"}, nil},
-		{"the account's state", 401, "sign_in_refused", "your directory account is locked: ask your directory administrator",
-			nil, []string{"your directory account is locked: ask your directory administrator"}, nil},
-		{"the principal's limit", 429, "sign_in_throttled", throttled, []string{"Retry-After", "300"},
-			[]string{"too many failed sign-ins for alice-cfg", "2026-10-14T12:00:00Z", "5m0s", "port49 directory unlock"},
-			[]string{"this account"}},
+		{"the account's state", 401, "sign_in_refused", "your directory account is locked. port49 didn't lock it: ask your " +
+			"directory administrator", nil, []string{"your directory account is locked. port49 didn't lock it"}, nil},
+		{"the principal's wait", 429, "sign_in_throttled", throttled, []string{"Retry-After", "300"},
+			[]string{"Too many wrong tries. port49 will let you try again at ", "Your directory has its own limit",
+				"port49 directory unlock"}, []string{"in 5 minutes", "retry in", "alice-cfg"}},
 		{"the source's limit", 429, "sign_in_throttled", "too many failed sign-ins from this address; try again after " +
 			"2026-10-14T12:00:00Z", []string{"Retry-After", "60"}, []string{"from this address", "2026-10-14T12:00:00Z", "1m0s"},
 			[]string{"alice-cfg"}},
@@ -426,12 +427,12 @@ func TestTheBrokersRefusalsAreSaid(t *testing.T) {
 		}
 	}
 
-	// The enrollment's confirm names the typed name on a throttle too.
+	// A wait at the confirm is said the same way, and the confirm is not asked again: a held try is no wrong code.
 	b := newSignInBroker(t, nil, enrollAnswer(), answerWith(429, "sign_in_throttled", throttled, "Retry-After", "300"))
 	typing(t, "", fakePassword, "", fakeCode2)
 	_, err := directorySignIn(context.Background(), signInFlags(b), b.pool, nil, fakeCSRFunc, io.Discard, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "too many failed sign-ins for alice-cfg") {
-		t.Errorf("a throttled confirm: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "try again at ") || len(b.to("/v1/sign-in/confirm")) != 1 {
+		t.Errorf("a throttled confirm: %v, %d confirms", err, len(b.to("/v1/sign-in/confirm")))
 	}
 
 	// A body that is not the broker's error shape is never printed.
@@ -598,4 +599,42 @@ func TestTheNamePromptSaysWhichFormItWants(t *testing.T) {
 	if len(*asked) == 0 || !strings.HasPrefix((*asked)[0], "directory username, not your e-mail address [alice-cfg]: ") {
 		t.Fatalf("the prompts: %q", *asked)
 	}
+}
+
+// A wait is said as the person's local time, from Retry-After, with the date
+// when it is not today; the broker's own "in N minutes" is not shown.
+func TestAWaitIsSaidAsTheLocalTime(t *testing.T) {
+	zone := time.FixedZone("test", -5*3600)
+	saved := touchNow
+	t.Cleanup(func() { touchNow = saved })
+	const words = "Too many wrong tries. port49 will let you try again in %s. Your directory has its own limit, and may " +
+		"have locked your account too. An operator can clear port49's wait with `port49 directory unlock`."
+	for _, c := range []struct {
+		now    time.Time
+		retry  string
+		in     string
+		wantAt string
+	}{
+		{time.Date(2026, 12, 26, 10, 0, 0, 0, zone), "60", "1 minute", "10:01"},
+		{time.Date(2026, 12, 26, 10, 0, 30, 0, zone), "300", "5 minutes", "10:05"},
+		{time.Date(2026, 12, 26, 23, 30, 0, 0, zone), "3600", "1 hour", "2026-12-27 00:30"},
+		{time.Date(2026, 12, 31, 23, 59, 30, 0, zone), "60", "1 minute", "2027-01-01 00:00"},
+	} {
+		touchNow = func() time.Time { return c.now }
+		err := signInError(429, http.Header{"Retry-After": {c.retry}}, mustJSON(t, api.Error{Error: "sign_in_throttled",
+			Detail: fmt.Sprintf(words, c.in)}), "alice")
+		want := "port49 will let you try again at " + c.wantAt + "."
+		if !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "in "+c.in) {
+			t.Errorf("%s: %v", c.wantAt, err)
+		}
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
