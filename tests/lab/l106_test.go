@@ -49,10 +49,40 @@ func TestL106(t *testing.T) {
 	})
 }
 
-// l106Alive says whether sh still runs a show command.
-func l106Alive(sh *labShell) bool {
-	_, _, ended, err := sh.runOrEnd("show version", 30*time.Second)
-	return !ended && err == nil
+// l106Cmd types cmd at sh and returns its output once the device is done. On Junos that is the next
+// prompt. SR Linux redraws the prompt with every keystroke, so a prompt in the transcript proves
+// nothing; there the output counts as done when it has been quiet for a second.
+func l106Cmd(l *lab, sh *labShell, cmd string, per time.Duration) (out string, took time.Duration, ended bool, err error) {
+	if strings.HasPrefix(l.p.name, "juniper_") {
+		return sh.runOrEnd(cmd, per)
+	}
+	from := len(sh.c.transcript())
+	t0 := time.Now()
+	if err := sh.c.send(cmd); err != nil && sh.ended() {
+		return "", time.Since(t0), true, nil
+	}
+	last, lastAt := from, time.Now()
+	for {
+		s := sh.c.transcript()
+		if len(s) != last {
+			last, lastAt = len(s), time.Now()
+		}
+		switch {
+		case sh.ended():
+			return s[min(from, len(s)):], time.Since(t0), true, nil
+		case time.Since(lastAt) >= time.Second:
+			return s[min(from, len(s)):], time.Since(t0) - time.Second, false, nil
+		case time.Since(t0) >= per:
+			return s[min(from, len(s)):], time.Since(t0), false, fmt.Errorf("the output did not settle within %s", per)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// l106Alive says whether sh still runs `show version` and prints its answer.
+func l106Alive(l *lab, sh *labShell) bool {
+	out, _, ended, err := l106Cmd(l, sh, "show version", 30*time.Second)
+	return !ended && err == nil && (strings.Contains(out, "Software Version") || strings.Contains(out, "Junos:"))
 }
 
 // l106Watch waits up to d from t0 for sh to end and, if it did, asks the SSH connection whether it
@@ -72,11 +102,9 @@ func l106Watch(sh *labShell, t0 time.Time, d time.Duration) l106Closed {
 
 // l106Help types text and a `?` at sh without a newline, reads what the device offers, and clears the line.
 func l106Help(sh *labShell, text string) string {
-	out, err := sh.c.sendKeysExpect(text+" ?", 20*time.Second, sh.prompts...)
-	sh.c.sendKeysExpect("\x15", 5*time.Second, sh.prompts...)
-	if err != nil {
-		out += " (no prompt: " + err.Error() + ")"
-	}
+	out, err := sh.c.sendKeysExpect(text+" ?", 3*time.Second, "\x00never")
+	_ = err // the wait only lets the screen settle
+	sh.c.sendKeysExpect(strings.Repeat("\x7f", len(text)+2), time.Second, "\x00never")
 	return l106Clean(out)
 }
 
@@ -167,9 +195,9 @@ func l106Run1(t *testing.T, l *lab) {
 	}
 	listOf := func(sh *labShell) (out string) {
 		if junos {
-			out, _, _ = sh.Run("show system users", 30*time.Second)
+			out, _, _, _ = l106Cmd(l, sh, "show system users", 30*time.Second)
 		} else {
-			out, _, _ = sh.Run("show system aaa authentication session", 30*time.Second)
+			out, _, _, _ = l106Cmd(l, sh, "show system aaa authentication session", 30*time.Second)
 		}
 		return out
 	}
@@ -184,7 +212,7 @@ func l106Run1(t *testing.T, l *lab) {
 	revText, revCode := bobAdmin.run("--principal", slicePrincipal)
 	run.RevokeText = revText
 	note("(a) `port49 revoke --principal %s` exit %d:\n\n```\n%s\n```", slicePrincipal, revCode, l106Clean(revText))
-	run.ARunsAfterRevoke = l106Alive(shA)
+	run.ARunsAfterRevoke = l106Alive(l, shA)
 	note("(a) A's open session after the revocation runs `show version`: %v", run.ARunsAfterRevoke)
 
 	// (b)
@@ -197,37 +225,55 @@ func l106Run1(t *testing.T, l *lab) {
 			note("SR Linux help, B typed `%s ?`:\n\n```\n%s\n```", h, l106Help(shB, h))
 		}
 	}
-	id := ""
-	if len(ids) > 0 {
-		id = ids[0]
-	}
 	if junos {
 		note("Junos help, B typed `request system logout ?`:\n\n```\n%s\n```", l106Help(shB, "request system logout"))
+	} else if len(ids) > 0 {
+		note("SR Linux help, B typed `tools system aaa authentication session %s ?`:\n\n```\n%s\n```", ids[0],
+			l106Help(shB, "tools system aaa authentication session "+ids[0]))
+	}
+	// attempts are the commands to try; idx is which of A's ids (SR Linux lists a login twice, the sshd
+	// row and the srlinux-cli row) a command names, in table order.
+	type attempt struct {
+		cmd string
+		idx int
+	}
+	var attempts []attempt
+	if junos {
+		for _, c := range l106Candidates(l.p.name, sliceUser, l106First(ids)) {
+			attempts = append(attempts, attempt{c, 0})
+		}
+	} else {
+		for i, id := range ids {
+			for _, c := range l106Candidates(l.p.name, sliceUser, id) {
+				attempts = append(attempts, attempt{c, i})
+			}
+		}
 	}
 	var worked string
-	for _, cmd := range l106Candidates(l.p.name, sliceUser, id) {
+	workedIdx := 0
+	for _, at := range attempts {
+		cmd := at.cmd
 		t0 := time.Now()
-		out, took, ended, err := shB.runOrEnd(cmd, 60*time.Second)
-		note("(b) B typed `%s`: prompt back in %s (ended %v, err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), ended, err, l106Clean(out))
+		out, took, ended, err := l106Cmd(l, shB, cmd, 60*time.Second)
+		note("(b) B typed `%s`: back after %s (B's session ended %v, err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), ended, err, l106Clean(out))
 		if ended {
 			break
 		}
 		c := l106Watch(shA, t0, 30*time.Second)
 		if c.Ended {
-			run.A, worked = c, cmd
+			run.A, worked, workedIdx = c, cmd, at.idx
 			break
 		}
 		note("(b) A's session did not end within 30s of `%s`", cmd)
-		ev := listOf(shB)
-		note("(b) device evidence after the failed `%s`, sessions:\n\n```\n%s\n```", cmd, l106Clean(ev))
+		note("(b) sessions after the failed `%s`:\n\n```\n%s\n```", cmd, l106Clean(listOf(shB)))
 		if junos {
-			log, _, _ := shB.Run("show log messages | last 40 | no-more", 30*time.Second)
+			log, _, _, _ := l106Cmd(l, shB, "show log messages | last 40 | no-more", 30*time.Second)
 			note("(b) `show log messages | last 40`:\n\n```\n%s\n```", l106Clean(log))
 		}
 	}
 	run.Cmd = worked
-	run.BSurvives = l106Alive(shB)
-	cStays := l106Alive(shC)
+	run.BSurvives = l106Alive(l, shB)
+	cStays := l106Alive(l, shC)
 	note("(b) after the close: B's session runs `show version`: %v; C's: %v", run.BSurvives, cStays)
 
 	// (c) A's agent is ended by the revocation; a mint is refused.
@@ -250,13 +296,13 @@ func l106Run1(t *testing.T, l *lab) {
 		cmd := worked
 		if !junos {
 			ids2 := l106SessionIDs(mid, sliceUser)
-			if len(ids2) == 0 {
+			if len(ids2) <= workedIdx {
 				t.Fatalf("INVALID: A's two sessions are not in the table:\n%s", l106Clean(mid))
 			}
-			cmd = l106Candidates(l.p.name, sliceUser, ids2[0])[indexOfCandidate(l, worked, id)]
+			cmd = l106Fill(worked, ids2[workedIdx])
 		}
 		t0 := time.Now()
-		out, took, _, _ := shB.runOrEnd(cmd, 60*time.Second)
+		out, took, _, _ := l106Cmd(l, shB, cmd, 60*time.Second)
 		note("(d) B typed `%s`: prompt back in %s:\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), l106Clean(out))
 		run.DA1 = l106Watch(shA1, t0, 30*time.Second)
 		run.DA2 = l106Watch(shA2, t0, 5*time.Second)
@@ -264,7 +310,7 @@ func l106Run1(t *testing.T, l *lab) {
 		if shC.ended() {
 			run.DC.Ended = true
 		}
-		run.DCRuns = !shC.ended() && l106Alive(shC)
+		run.DCRuns = !shC.ended() && l106Alive(l, shC)
 		note("(d) after: A's first session %+v, A's second %+v, C's ended %v and runs %v", run.DA1, run.DA2, run.DC.Ended, run.DCRuns)
 		note("(d) sessions after:\n\n```\n%s\n```", l106Clean(listOf(shB)))
 	}
@@ -277,8 +323,8 @@ func l106Run1(t *testing.T, l *lab) {
 		if ts := l106JunosTTYs(eList, sliceUser); len(ts) > 0 {
 			eID = ts[len(ts)-1]
 		}
-	} else if ids := l106SessionIDs(eList, sliceUser); len(ids) > 0 {
-		eID = ids[len(ids)-1]
+	} else if ids := l106SessionIDs(eList, sliceUser); len(ids) >= 2 {
+		eID = ids[len(ids)-2+workedIdx%2]
 	}
 	if err := l.stopDaemon(); err != nil {
 		t.Fatalf("could not stop port49d for cell (e): %v", err)
@@ -292,13 +338,13 @@ func l106Run1(t *testing.T, l *lab) {
 		if worked == "" {
 			cmd = l106Candidates(l.p.name, sliceUser, eID)[0]
 		} else if !junos {
-			cmd = l106Candidates(l.p.name, sliceUser, eID)[indexOfCandidate(l, worked, id)]
+			cmd = l106Fill(worked, eID)
 		}
 		t0 := time.Now()
-		out, took, _, _ := bg.runOrEnd(cmd, 60*time.Second)
+		out, took, _, _ := l106Cmd(l, bg, cmd, 60*time.Second)
 		note("(e) break-glass typed `%s`: prompt back in %s:\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), l106Clean(out))
 		run.E = l106Watch(shE, t0, 30*time.Second)
-		note("(e) A's session: %+v; break-glass session still runs: %v", run.E, l106Alive(bg))
+		note("(e) A's session: %+v; break-glass session still runs: %v", run.E, l106Alive(l, bg))
 		bg.Close()
 	}
 	if err := l.startDaemonWith(cfg, true); err != nil {
@@ -325,12 +371,9 @@ func l106Run1(t *testing.T, l *lab) {
 	}
 }
 
-// indexOfCandidate is where cmd, found for session id, sits in the platform's candidate list.
-func indexOfCandidate(l *lab, cmd, id string) int {
-	for i, c := range l106Candidates(l.p.name, sliceUser, id) {
-		if c == cmd {
-			return i
-		}
+func l106First(l []string) string {
+	if len(l) > 0 {
+		return l[0]
 	}
-	return 0
+	return ""
 }

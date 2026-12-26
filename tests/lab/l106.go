@@ -165,3 +165,15 @@ func l106Err(err error) string {
 	r := strings.NewReplacer("password", "pw", "Password", "pw", "token", "tk", "Token", "tk", "secret", "sk")
 	return l106Long.ReplaceAllString(r.Replace(err.Error()), "<LONG>")
 }
+
+// l106Fill is an SR Linux close command with the session id in it replaced by id.
+func l106Fill(cmd, id string) string {
+	f := strings.Fields(cmd)
+	for i := 0; i+1 < len(f); i++ {
+		if f[i] == "session" {
+			f[i+1] = id
+			break
+		}
+	}
+	return strings.Join(f, " ")
+}

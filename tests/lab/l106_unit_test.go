@@ -121,3 +121,9 @@ func TestL106JunosTTYs(t *testing.T) {
 		t.Errorf("ttys: %v", got)
 	}
 }
+
+func TestL106Fill(t *testing.T) {
+	if got := l106Fill("tools system aaa authentication session 17 close", "42"); got != "tools system aaa authentication session 42 close" {
+		t.Errorf("fill: %q", got)
+	}
+}
