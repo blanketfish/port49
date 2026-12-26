@@ -90,7 +90,11 @@ func l106Alive(l *lab, sh *labShell) (bool, string) {
 		return false, "no answer: " + err.Error()
 	}
 	ok := strings.Contains(out, "Software Version") || strings.Contains(out, "Junos:")
-	return ok, firstLine(strings.TrimSpace(strings.TrimPrefix(c, "show version")))
+	c = strings.Join(strings.Fields(c), " ")
+	if len(c) > 500 {
+		c = c[:500] + "..."
+	}
+	return ok, c
 }
 
 // l106Watch waits up to d from t0 for sh's channel to end; then it asks the SSH connection with a
