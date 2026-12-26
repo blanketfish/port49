@@ -5460,6 +5460,11 @@ and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused
 <p class="admonition-title">Replace the shipped <code>certificate_status: {disabled: true}</code></p>
 <p>It is there for the trial. With it, a certificate that your CA revoked still signs in.</p>
 </div>
+<div class="admonition tip">
+<p class="admonition-title">Highly recommended with OIDC or a directory password: require a YubiKey touch</p>
+<p>Write <code>issuance: {require_hardware_key_touch: true}</code> in place of <code>issuance: {}</code> below. A stolen password or laptop alone then can't create a
+certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key">how it works</a>).</p>
+</div>
 <p><strong>OIDC.</strong> Replace the whole <code>humans:</code> list with this one, add <code>issuance: {}</code>, and delete the <code>certificate_status</code> line. Keep <code>per_login_mfa:</code>.</p>
 <div class="highlight"><span class="filename">config/port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>

@@ -5391,8 +5391,8 @@ curl<span class="w"> </span><span class="m">127</span>.0.0.1:9049/readyz
 <span class="w">  </span>--cert<span class="w"> </span>local/broker/client.pem<span class="w"> </span>--key<span class="w"> </span>local/broker/client-key.pem<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--broker-ca<span class="w"> </span>local/broker/broker-ca.pem
 </code></pre></div>
-<p><strong>You should see:</strong> <code>port49: logged in to https://127.0.0.1:8443; the session ends at ...</code>. The line also
-gives an <code>agent pid</code>: note it for the way back.</p>
+<p><strong>You should see:</strong> <code>Signed in as &lt;you&gt; until &lt;time&gt; (&lt;hours&gt;)</code>, in your local time. To end it, run
+<a href="../../reference/commands/port49/#port49-logout"><code>port49 logout</code></a>.</p>
 </li>
 </ol>
 <h2 id="4-set-up-the-switch">4. Set up the switch<a class="headerlink" href="#4-set-up-the-switch" title="Permanent link">&para;</a></h2>
@@ -5462,8 +5462,8 @@ with break-glass, fix what went wrong, and start port49d again with <code>docker
    takes the switch out of the inventory: stopping port49d did that. Then put back the AAA and TACACS+ lines from
    the copy you saved, and check that your old login works over SSH and on the console before you close the session.</li>
 <li>
-<p>Stop the client's agent, with the <code>agent pid</code> that <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> printed:</p>
-<div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code><span class="nb">kill</span><span class="w"> </span>&lt;agent<span class="w"> </span>pid&gt;
+<p>Run <a href="../../reference/commands/port49/#port49-logout"><code>port49 logout</code></a>, which stops the client's agent:</p>
+<div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span><span class="nb">logout</span>
 </code></pre></div>
 </li>
 <li>

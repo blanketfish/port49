@@ -5349,6 +5349,16 @@
 <td>Set <code>attestation_roots_file</code> on the broker.</td>
 </tr>
 <tr>
+<td><a id="issue_touch_required"></a><code>issue_touch_required</code></td>
+<td>A certificate needs a security key's touch, and the request had none. Nothing was spent.</td>
+<td>One record is usually a missed touch: run <a href="../commands/port49/#port49-login"><code>port49 login</code></a> again, with a key set up by <a href="../commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>. Several that the person can't explain mean that somebody else may hold their sign-in: revoke it with <a href="../commands/port49/#port49-revoke"><code>port49 revoke</code></a>.</td>
+</tr>
+<tr>
+<td><a id="issue_touch_refused"></a><code>issue_touch_refused</code></td>
+<td>A certificate's touch proof was refused. With OIDC that is a real person without a usable key. With a password it proves nothing about the password.</td>
+<td>Alert on a run of them. With OIDC the record names the person: ask them. With a password, look at <code>sign_in.source</code>, and at <code>certificate_touch.why</code>: two words about a chain mean something other than <a href="../commands/port49/#port49-login"><code>port49 login</code></a> is sending requests, or a key that is not a YubiKey.</td>
+</tr>
+<tr>
 <td><a id="sign_in_refused"></a><code>sign_in_refused</code></td>
 <td>A password sign-in failed.</td>
 <td><code>sign_in.failed</code> says what was wrong: the name, the password, the code or the account.</td>

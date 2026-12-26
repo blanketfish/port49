@@ -5195,6 +5195,11 @@
 <h1 id="directory-password">Directory password<a class="headerlink" href="#directory-password" title="Permanent link">&para;</a></h1>
 <p>People sign in with their Active Directory or LDAP password and a six-digit code from an authenticator app. port49 then gives each of
 them a certificate that lasts 12 hours. Choose this if you have no web sign-in page and no CA for people.</p>
+<div class="admonition tip">
+<p class="admonition-title">Highly recommended: require a YubiKey touch</p>
+<p>With <a href="../../../reference/config/port49d/#broker-identity-issuance-require_hardware_key_touch"><code>require_hardware_key_touch</code></a> on, a stolen password or
+laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. <a href="../which-one-is-yours/#security-key">Turn it on</a>.</p>
+</div>
 <p>You need:</p>
 <ul>
 <li>the directory connected: <a href="../groups/">Groups from your directory</a></li>
@@ -5253,7 +5258,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 <h2 id="enrolling-the-authenticator">2. Add your authenticator<a class="headerlink" href="#enrolling-the-authenticator" title="Permanent link">&para;</a></h2>
 <p>You do this on the next page, when you sign in for the first time:</p>
 <ol>
-<li><a href="../../../reference/commands/port49/#port49-login"><code>port49 login --directory</code></a> asks for your name, your password and a code.</li>
+<li><a href="../../../reference/commands/port49/#port49-login"><code>port49 login --directory</code></a> asks for your directory username (not your e-mail address), your password and a code.</li>
 <li>Leave the code empty. port49 shows a QR code.</li>
 <li>Scan it with your authenticator app, and type the code the app shows.</li>
 </ol>

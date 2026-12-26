@@ -5215,12 +5215,11 @@ curl<span class="w"> </span><span class="m">127</span>.0.0.1:9049/readyz
 <span class="w">  </span>--broker-ca<span class="w"> </span>deploy/compose/local/broker/broker-ca.pem
 ./port49<span class="w"> </span>identity
 </code></pre></div>
-<p><strong>You should see</strong> <code>port49: logged in to https://127.0.0.1:8443; the session ends at ...</code>, then who port49 thinks you are:
+<p><strong>You should see</strong> <code>Signed in as &lt;you&gt; until &lt;time&gt; (&lt;hours&gt;)</code>, then who port49 thinks you are:
 <code>user:alice@example.com</code>, with the role <code>network_admin</code> on <code>all_devices</code>.</p>
 <h2 id="3-remove-it">3. Remove it<a class="headerlink" href="#3-remove-it" title="Permanent link">&para;</a></h2>
-<p>Stop the client with the <code>agent pid</code> that <code>port49 login</code> printed. Then remove the containers and their data:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code><span class="nb">kill</span><span class="w"> </span>&lt;agent<span class="w"> </span>pid&gt;
-docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>deploy/compose/compose.yaml<span class="w"> </span>down<span class="w"> </span>-v
+<p>Stop the client with <code>port49 logout</code>. Then remove the containers and their data:</p>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>deploy/compose/compose.yaml<span class="w"> </span>down<span class="w"> </span>-v
 </code></pre></div>
 <p>Next: <a href="../pilot/">A small pilot</a>, a login to one real switch.</p>
 

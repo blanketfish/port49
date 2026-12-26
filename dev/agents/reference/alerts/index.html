@@ -5863,6 +5863,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_issue_touch_attestation_refused" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_issue_touch_attestation_refused
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_workload_certificates_renewal_late" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6442,7 +6453,7 @@
 <tr>
 <td><a href="#identity-providers-and-restores">Identity providers and restores</a></td>
 <td><a href="#port49_redemption_restore_unjudged">port49_redemption_restore_unjudged</a></td>
-<td><a href="#port49_oidc_keys_stale">port49_oidc_keys_stale</a>, <a href="#port49_oidc_logouts_failing">port49_oidc_logouts_failing</a>, <a href="#port49_oidc_tokens_unavailable">port49_oidc_tokens_unavailable</a>, <a href="#port49_workload_certificates_renewal_late">port49_workload_certificates_renewal_late</a>, <a href="#port49_store_restore_detected">port49_store_restore_detected</a></td>
+<td><a href="#port49_oidc_keys_stale">port49_oidc_keys_stale</a>, <a href="#port49_oidc_logouts_failing">port49_oidc_logouts_failing</a>, <a href="#port49_oidc_tokens_unavailable">port49_oidc_tokens_unavailable</a>, <a href="#port49_issue_touch_attestation_refused">port49_issue_touch_attestation_refused</a>, <a href="#port49_workload_certificates_renewal_late">port49_workload_certificates_renewal_late</a>, <a href="#port49_store_restore_detected">port49_store_restore_detected</a></td>
 </tr>
 <tr>
 <td><a href="#directory-and-password-sign-in">Directory and password sign-in</a></td>
@@ -7026,6 +7037,17 @@
 <p><strong>Do:</strong> Check that the broker reaches the provider in the <code>issuer</code> label. It recovers by itself.</p>
 <p><strong>Why this threshold:</strong> Each one is someone who could not sign in because the broker has no usable keys from the identity provider.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_oidc_tokens_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">unavailable</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+<h3 id="port49_issue_touch_attestation_refused">port49_issue_touch_attestation_refused<a class="headerlink" href="#port49_issue_touch_attestation_refused" title="Permanent link">&para;</a></h3>
+<p><strong>Severity:</strong> ticket. <strong>For:</strong> none. <strong>Family:</strong> <a href="#identity-providers-and-restores">Identity providers and restores</a>.</p>
+<p>Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (<code>attestation_roots_file</code>). Most likely something other than <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> is sending requests to the broker, or somebody is trying a key that is not a YubiKey.</p>
+<p>People with a newer YubiKey are stopped by <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> itself, before it sends anything, and they will tell you what it said. In the decision log, look at the <code>issue</code> and <code>enroll</code> records with <code>issue_touch_refused</code>: <code>certificate_touch.why</code> says which check failed, and a password sign-in's <code>sign_in.source</code> says where it came from.</p>
+<p>Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. Only if people report that login message, replace <code>attestation_roots_file</code> with Yubico's own current published file.</p>
+<p><strong>Do:</strong> Look at the <code>issue</code> and <code>enroll</code> records with <code>issue_touch_refused</code> in the decision log: <code>certificate_touch.why</code> says which check failed, and a password sign-in's <code>sign_in.source</code> says where it came from. People with a newer YubiKey are stopped by <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> itself and will tell you what it said. Only then, replace the file <code>attestation_roots_file</code> names with Yubico's own current published file.</p>
+<p><strong>Don't:</strong> change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.</p>
+<p><strong>Why this threshold:</strong> Only where <code>require_hardware_key_touch</code> is on. Most likely something other than <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> is sending requests, or someone is trying a key that is not a YubiKey: <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> itself stops a person whose key is newer than the roots, before it sends anything.</p>
+<p>Anyone who can reach the broker can cause it, because a password sign-in's key is checked before the name and password.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">instance</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_issue_touch_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">refused</span><span class="p">",</span><span class="nl">why</span><span class="o">=~</span><span class="p">"</span><span class="s">touch_slot_chain|session_slot_chain</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">3</span>
 </code></pre></div>
 <h3 id="port49_workload_certificates_renewal_late">port49_workload_certificates_renewal_late<a class="headerlink" href="#port49_workload_certificates_renewal_late" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> none. <strong>Family:</strong> <a href="#identity-providers-and-restores">Identity providers and restores</a>.</p>

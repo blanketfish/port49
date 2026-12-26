@@ -2355,10 +2355,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-log-in" class="md-nav__link">
+  <a href="#log-in" class="md-nav__link">
     <span class="md-ellipsis">
       
         3. Log in
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#login-needs-touch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If your broker needs a touch to log in
       
     </span>
   </a>
@@ -5193,10 +5204,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-log-in" class="md-nav__link">
+  <a href="#log-in" class="md-nav__link">
     <span class="md-ellipsis">
       
         3. Log in
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#login-needs-touch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If your broker needs a touch to log in
       
     </span>
   </a>
@@ -5236,7 +5258,7 @@
 
 <h1 id="hardware-keys">Hardware keys<a class="headerlink" href="#hardware-keys" title="Permanent link">&para;</a></h1>
 <p>This page puts your port49 key on a YubiKey, so a stolen laptop isn't enough to log in as you. It also lets you log in to devices whose
-policy asks for a touch. At the end <a href="../../reference/commands/port49/#port49-hwkey-status"><code>port49 hwkey status</code></a> prints <code>ready</code>.</p>
+policy asks for a touch. At the end <a href="../../reference/commands/port49/#port49-hwkey-status"><code>port49 hwkey status</code></a> prints <code>Ready.</code></p>
 <p>We've tested one model, a YubiKey 5C Nano FIPS, on Linux. We haven't run <code>port49 hwkey</code> itself on a real key, and we haven't tested a
 YubiKey on a Mac (<a href="../../agents/client/#hardware-keys">what we measured</a>).</p>
 <div class="admonition warning">
@@ -5280,8 +5302,17 @@ Set up the YubiKey before such a policy goes live.</p>
 <p>If you sign in with a certificate of your own that is already on the key, skip the steps: set
 <a href="../../reference/config/client/#key"><code>key</code></a> to its <code>pkcs11:</code> address.</p>
 <h2 id="1-set-the-key-up">1. Set the key up<a class="headerlink" href="#1-set-the-key-up" title="Permanent link">&para;</a></h2>
-<p>port49 uses two keys on the YubiKey. The one in slot <code>9a</code> signs you in and asks for the PIN. The one in slot <code>9c</code> answers when a
-device asks for a touch.</p>
+<div class="admonition warning">
+<p class="admonition-title">Change the factory PIN and PUK first</p>
+<p>A new YubiKey has the PIN <code>123456</code> and the PUK <code>12345678</code>. Anyone who holds the key can use them. Change both before anything else:</p>
+<div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>ykman<span class="w"> </span>piv<span class="w"> </span>access<span class="w"> </span>change-pin
+ykman<span class="w"> </span>piv<span class="w"> </span>access<span class="w"> </span>change-puk
+</code></pre></div>
+<p>This is the PIN of the smart card (PIV). It is not the one for websites and passkeys. port49 can't tell whether you still have the
+factory PIN, and it never tries it.</p>
+</div>
+<p>port49 uses two keys on the YubiKey. The one in slot <code>9a</code> is who you are, and port49 uses it all day. The one in slot <code>9c</code> is that you are
+there now, and it needs a touch each time.</p>
 <p>Plug the YubiKey in and run <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>. It changes nothing on the
 YubiKey:</p>
 <div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span>hwkey<span class="w"> </span>setup
@@ -5289,34 +5320,48 @@ YubiKey:</p>
 <ul>
 <li><strong>If both keys are there,</strong> it writes them to your config file, as <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> and
   <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a>.</li>
-<li><strong>If one is missing,</strong> it prints the <code>ykman</code> commands that add it. Run them, then run <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> again.</li>
+<li><strong>If a key is missing,</strong> it prints the <code>ykman</code> commands that make it, for <code>9a</code> and then <code>9c</code>: first <code>keys generate</code>, then
+  <code>certificates generate</code>. The last one needs a touch. Run them, then run <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> again.</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title"><code>ykman piv keys generate</code> replaces the key in the slot</p>
-<p>The old key is gone for good, with everything that used it. port49 can't always tell an empty slot from one whose key has no
-certificate. Run <code>ykman piv info</code> first. If the slot holds a key, run only the <code>certificates generate</code> line. If you aren't sure
-what it holds, don't run <code>keys generate</code>.</p>
+<p>The old key is gone for good, with everything that used it. If <code>ykman piv info</code> shows that a slot already holds a key, skip its
+<code>keys generate</code> line and run only its <code>certificates generate</code> line.</p>
 </div>
 <h2 id="2-check-it">2. Check it<a class="headerlink" href="#2-check-it" title="Permanent link">&para;</a></h2>
 <div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span>hwkey<span class="w"> </span>status
 </code></pre></div>
-<p><strong>You should see</strong> one line for each check, <code>ok</code> or <code>FAIL</code> with the reason, and <code>ready</code> at the end.</p>
+<p><strong>You should see</strong> a short head (which key, where the roots came from), one line for each check with a green check mark or a red cross and, under a cross, what to do, and <code>Ready.</code> at the end. Piped, or with <code>--json</code>, it prints the check ids as before.</p>
 <p>To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers <code>--roots FILE</code>. Take that file only from whoever runs port49.</p>
-<h2 id="3-log-in">3. Log in<a class="headerlink" href="#3-log-in" title="Permanent link">&para;</a></h2>
-<p>Run <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> and type the PIN. When you connect to a device that asks for a touch, port49 says <code>touch your key now</code> and the key
-blinks. You have about 15 seconds. If you miss it, run the command again.</p>
+<h2 id="log-in">3. Log in<a class="headerlink" href="#log-in" title="Permanent link">&para;</a></h2>
+<p>Run <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>. If your key is on the YubiKey, port49 asks for the PIN last: after your name, password and code, and right before the
+touch. When you connect to a device that asks for a touch, port49 says <code>touch your key now</code> and the key blinks. You have about 15
+seconds. If you miss it, run the command again.</p>
 <div class="admonition warning">
 <p class="admonition-title">Too many wrong PINs lock the key</p>
-<p>port49 sends each PIN once and warns you when few tries are left. To unlock the key you need its PUK:
+<p>At a terminal, a wrong PIN says <code>Wrong PIN. Try again:</code> and asks once more, but not when the next wrong PIN would lock the key. Three wrong PINs in a row, in any programs, lock a YubiKey. Elsewhere port49 asks once. A wrong PIN sends nothing to the broker. To unlock the key you need its PUK:
 <code>ykman piv access unblock-pin</code>. Never let a script try PINs.</p>
 </div>
+<h2 id="login-needs-touch">If your broker needs a touch to log in<a class="headerlink" href="#login-needs-touch" title="Permanent link">&para;</a></h2>
+<p>Some brokers give a certificate only to someone who touches their key. <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> checks your keys first, with no PIN, before it opens a
+browser or asks for a password. If they aren't set up, it stops and tells you to run <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>. Otherwise it asks, in this order:</p>
+<ol>
+<li>your name, password and code, or the browser</li>
+<li>the PIN</li>
+<li><code>touch your key now</code>: touch the key once</li>
+</ol>
+<p>A first-time enrollment asks the PIN once, before its first touch, and touches again at the end of its second step. A wrong PIN costs no
+password attempt and no code. If you miss the touch, at a terminal port49 says <code>No touch in time. Press Enter to try again, or Ctrl-C to stop.</code> You can try up to
+three times, with the same sign-in. If you pull the key, or you are not at a terminal, run <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> again.</p>
 <h2 id="good-to-know">Good to know<a class="headerlink" href="#good-to-know" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A wrong PIN in one program can lock out another.</strong> After a wrong PIN anywhere on the computer, port49 may say <code>your key needs its
   PIN</code>. Run <code>port49 login</code> to log in again.</li>
 <li><strong>Your key and its PIN are your login.</strong> Never lend them. If the key is lost, tell whoever runs port49 right away. They
   <a href="../../operate/people/revoke/">revoke it</a>.</li>
+<li><strong>To sign out,</strong> run <a href="../../reference/commands/port49/#port49-logout"><code>port49 logout</code></a>. It stops your agent and deletes the certificate port49
+  issued you, never the key on the YubiKey. It doesn't end device sessions that are open.</li>
 <li><strong>Before an Ansible play or a script</strong> that reaches such devices, run <a href="../../reference/commands/port49/#port49-ssh"><code>port49 ssh &lt;device&gt;</code></a> once and touch the key. Whether that
   touch also covers the play depends on the policy (<a href="../../reference/config/policy/#roles-per_login_mfa-reuse_for"><code>reuse_for</code></a>).</li>
 </ul>

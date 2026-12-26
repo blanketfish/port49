@@ -5230,6 +5230,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#issue-touch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A security key to get a certificate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#per-login" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5645,6 +5656,73 @@ After you change the path, run <code>sudo systemctl restart port49-broker</code>
 </div>
 <p>A running broker that re-reads a file it can't use keeps the old roots and logs one line. One that starts without usable roots refuses every admin
 call: <a href="../../fix/admin-command-refused/">An admin command is refused</a>.</p>
+<h2 id="issue-touch">A security key to get a certificate<a class="headerlink" href="#issue-touch" title="Permanent link">&para;</a></h2>
+<p><a href="../../reference/config/port49d/#broker-identity-issuance-require_hardware_key_touch"><code>require_hardware_key_touch</code></a>, under <code>issuance</code>, is <code>false</code> by default. Off, nothing
+changes for anyone. On, the broker issues a person's certificate only to a request that proves a touch on a genuine security key, and the
+certificate's private key is the one in that key's slot. It covers all three ways a person gets a certificate: an OIDC sign-in
+(<code>POST /v1/certificate</code>), a directory password (<code>POST /v1/sign-in</code>) and the end of an enrollment (<code>POST /v1/sign-in/confirm</code>). Someone with the
+person's password and computer but not their key gets no certificate, and cannot start an enrollment either.</p>
+<ol>
+<li>The broker refuses to load without <a href="../../reference/config/port49d/#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"><code>attestation_roots_file</code></a>,
+   the roots the proof is judged by. With no roots in force it issues nothing: <code>503 issuance_unavailable</code>, unrecorded,
+   nothing spent. Only a start without usable roots leaves none: a reload with a file that does not load keeps the roots the broker has.</li>
+<li><code>GET /v1/config</code> says <code>issuance.hardware_key_touch_required: true</code>, and nothing when it is off. <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> reads it, and before any browser or password it
+   checks, with no PIN, that <a href="../../reference/config/client/#issued_key"><code>issued_key</code></a> and <a href="../../reference/config/client/#touch_key"><code>touch_key</code></a> are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
+   Otherwise it stops and says <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a>. It then asks the name, password and code (or opens the browser), and the key's PIN last, before the request opens.
+   A wrong PIN sends nothing, so no attempt or code is spent, and the PIN is asked at most twice per run, at a terminal and only for a YubiKey, never a second time when the refusal says the next wrong PIN would lock it; with no terminal or another token it is asked once.</li>
+<li>The client makes the touch last, on the request's own connection. It sends the <code>POST</code> with its headers first and a chunked body, reads that connection's exporter
+   value (label <code>EXPORTER-port49-issue</code>), and the touch key signs it with the SHA-256 of the CSR; the body then follows on the same connection, with the proof in a
+   <code>touch</code> object: <code>signature</code> and <code>attestation</code>, the touch slot's, the device's and the session slot's, each base64url DER. The broker closes a connection that showed no
+   client certificate after one answer, so the exporter value cannot come from an earlier request, and the broker's idle and close rules are not changed for the touch
+   (its <code>ReadHeaderTimeout</code> is met by the headers, and its whole-request limit is longer than a touch). A client sends nothing more if the touch is not made. An enrollment takes two touches, one for <code>/v1/sign-in</code> and one for <code>/v1/sign-in/confirm</code>.</li>
+<li>The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the session slot's key is the
+   CSR's key; and the signature is over this CSR and this connection. There is no challenge: the exporter value is new for each connection. A proof made for a per-login
+   or admin call, another request or another connection does not verify, and an issue proof is none of those.</li>
+<li>The proof is judged before the ID token is spent, before any attempt is counted, before the directory is asked and before a code's step is taken, so a caller without a key
+   can neither guess a password nor use up a code. A refused request spends and counts nothing.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Answer</th>
+<th>Record</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>401 issue_touch_required</code></td>
+<td><code>issue</code> or <code>enroll</code> deny <code>issue_touch_required</code></td>
+<td>no <code>touch</code> object</td>
+</tr>
+<tr>
+<td><code>401 issue_touch_refused</code></td>
+<td><code>issue</code> or <code>enroll</code> deny <code>issue_touch_refused</code>, with <code>certificate_touch.why</code></td>
+<td>the proof does not verify. The answer says why. <strong>Alert on a run of these.</strong> With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and <code>sign_in.source</code> is the thing to look at.</td>
+</tr>
+<tr>
+<td><code>503 issuance_unavailable</code></td>
+<td>none</td>
+<td>the broker has no attestation roots in force</td>
+</tr>
+</tbody>
+</table>
+<p>A certificate issued on a touch has <code>touch_proved: true</code> in its <code>certificate</code> record. With the setting off, a proof that is sent is ignored.</p>
+<p>A new YubiKey model shows up as people reporting this message from <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>: "port49 does not know the certificate this key's maker used, usually
+because the key is newer than the broker's list. Tell whoever runs port49 to update attestation_roots_file". <a href="../../reference/commands/port49/#port49-hwkey-status"><code>port49 hwkey status</code></a> and <code>setup</code> say the same.
+<a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> checks the key against the roots the broker serves before it sends anything, so those people never reach the broker, and the alert
+<code>port49_issue_touch_attestation_refused</code> is not for them: it is for requests from something other than <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>, or a key that is not a YubiKey. Update
+the file only from Yubico's own published roots: install the roots file of a newer port49 release over <code>attestation_roots_file</code> (the package and the tarball
+carry Yubico's current one), then reload the broker (SIGHUP). A reload that finds a bad file keeps the roots it has.</p>
+<p>Each login holds one of its address's <a href="../../reference/config/port49d/#broker-max_pending_conns_per_source"><code>broker.max_pending_conns_per_source</code></a> connection slots
+(<a href="../../reference/config/port49d/#broker-max_pending_conns_per_source">setting</a>) while the person touches the key, because the broker does not yet know
+who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.</p>
+<p>Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
+<a href="../../install/second-server/">a second server</a>, trust each other's certificates).</p>
+<p><strong>What it does not do.</strong> The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
+keys are registered to people (planned after <code>v0.1.0</code>). A certificate from your own CA (<code>x509</code> under <code>humans</code>) is not port49's to issue, so the setting does not reach
+it, and <code>check-config</code> says so when both are set. A certificate issued before you turned it on lasts until it expires.</p>
+<p>The broker must end the TLS connection itself, as the admin proof needs: behind a proxy that does, the exporter value is the proxy's and every proof is refused.</p>
 <h2 id="per-login">A second factor at each device login<a class="headerlink" href="#per-login" title="Permanent link">&para;</a></h2>
 <ol>
 <li>The strictest level wins. On a device the requirement is what the <code>accept</code> lists of <code>defaults:</code>, the role and the scope have in common, with the

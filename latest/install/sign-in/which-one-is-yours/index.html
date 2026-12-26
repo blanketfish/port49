@@ -1112,6 +1112,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which one is yours?
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -1128,6 +1146,36 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#security-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Require a YubiKey touch (highly recommended)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -5063,6 +5111,25 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#security-key" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Require a YubiKey touch (highly recommended)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -5110,8 +5177,38 @@
 </tbody>
 </table>
 <p>You can add a second way later.</p>
+<div class="admonition tip">
+<p class="admonition-title">Highly recommended: require a YubiKey touch</p>
+<p>With <a href="../../../reference/config/port49d/#broker-identity-issuance-require_hardware_key_touch"><code>require_hardware_key_touch</code></a> on, a stolen password or
+laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. <a href="./#security-key">Turn it on</a>.</p>
+</div>
 <p><strong>Do you want to give access by group?</strong> Then you also need Active Directory or LDAP, whichever row you took: port49 can't read
 groups from Entra ID or Okta. See <a href="../groups/">Groups from your directory</a>. Without one, you list each person in the policy.</p>
+<h2 id="security-key">Require a YubiKey touch (highly recommended)<a class="headerlink" href="#security-key" title="Permanent link">&para;</a></h2>
+<p>port49 then gives a certificate only to someone who touches a real YubiKey that holds the certificate's key. It works with OIDC and with a
+directory password. It is off until you turn it on.</p>
+<ol>
+<li>Have everyone <a href="../../../use/hardware-keys/">set up their YubiKey</a>. Without one, they can't sign in once this is on.</li>
+<li>
+<p>Turn on <a href="../../../reference/config/port49d/#broker-identity-issuance-require_hardware_key_touch"><code>require_hardware_key_touch</code></a>, and restart the broker:</p>
+<div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">require_hardware_key_touch</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+</li>
+</ol>
+<p>The broker also needs Yubico's certificates, in
+<a href="../../../reference/config/port49d/#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"><code>attestation_roots_file</code></a>. The shipped
+configuration has them.</p>
+<p>Good to know:</p>
+<ul>
+<li><strong>Try it with one person first.</strong> We have tested it on one real YubiKey 5, with a directory password and with Keycloak.</li>
+<li><strong>Keep a second factor at your identity provider.</strong> port49 checks that the YubiKey is real, not whose it is. Someone who can fully sign in
+  as you could use a YubiKey of their own.</li>
+<li><strong>Turn it on at every broker.</strong> One without it still issues certificates the others accept.</li>
+<li><strong>Certificates from your own CA aren't covered.</strong> Your CA decides how those are made.</li>
+<li><strong>Certificates people already have</strong> work until they expire, 12 hours at most unless you changed that.</li>
+</ul>
 <p>Next: the page of your choice.</p>
 
 

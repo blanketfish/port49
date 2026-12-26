@@ -5278,9 +5278,9 @@ the <a href="../../reference/config/client/">client reference</a>.</p>
 <h2 id="4-sign-in">4. Sign in<a class="headerlink" href="#4-sign-in" title="Permanent link">&para;</a></h2>
 <div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span>login
 </code></pre></div>
-<p>You should see <code>port49: logged in to &lt;broker&gt;; the session ends at &lt;time&gt;</code>. You don't need a policy or a device for this. If it fails,
+<p>You should see <code>Signed in as &lt;you&gt; until &lt;time&gt; (&lt;hours&gt;)</code>. You don't need a policy or a device for this. If it fails,
 <a href="../../use/log-in/#sign-in">Log in to a device</a> says what the message means.</p>
-<p><a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> leaves a small program running, the agent, which holds your session. To sign out, stop it: <code>kill &lt;pid&gt;</code>, with the <code>agent pid</code> that <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> printed.</p>
+<p><a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> leaves a small program running, the agent, which holds your session. To sign out, run <a href="../../reference/commands/port49/#port49-logout"><code>port49 logout</code></a>.</p>
 <h2 id="5-what-to-give-your-colleagues">5. What to give your colleagues<a class="headerlink" href="#5-what-to-give-your-colleagues" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The broker's CA file and a config like yours. On a shared computer, one copy at <code>/etc/port49/config.yaml</code> serves everyone.</li>

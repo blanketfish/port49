@@ -6098,6 +6098,11 @@
 <td>When it expires.</td>
 </tr>
 <tr>
+<td><code>certificate.touch_proved</code></td>
+<td>boolean</td>
+<td>Present and true when the certificate was issued on a security key's touch, because <code>require_hardware_key_touch</code> is on.</td>
+</tr>
+<tr>
 <td><code>per_login_mfa.accept</code></td>
 <td>list of string</td>
 <td>On a <code>mint</code> or <code>refresh</code> record for a device that asks for a second factor at every login, the methods it accepts.</td>
@@ -6131,6 +6136,11 @@
 <td><code>per_login_mfa.challenge_sha256</code></td>
 <td>string</td>
 <td>On a <code>per_login_mfa</code> record, the SHA-256 of the challenge. The challenge itself is never logged.</td>
+</tr>
+<tr>
+<td><code>certificate_touch.why</code></td>
+<td>string</td>
+<td>On an <code>issue_touch_refused</code> record, why the proof did not verify, as one fixed word: <code>malformed_proof</code> (the proof is not a signature and three attestations), <code>no_exporter</code>, <code>touch_slot_chain</code> or <code>session_slot_chain</code> (an attestation does not chain to your <code>attestation_roots_file</code>), <code>device_mismatch</code> (the two slots are not one device's), <code>touch_policy</code> (the touch key does not need a touch each time), <code>session_key</code> (the session slot's key is not the new certificate's key) or <code>bad_signature</code> (not signed for this request and connection).<br><br>The signature and attestations are never logged.</td>
 </tr>
 <tr>
 <td><code>admin.operation</code></td>

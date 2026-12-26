@@ -6424,6 +6424,12 @@
 <td>How long a certificate from port49 is good after a sign-in, <code>1h</code> to <code>24h</code>. <code>issuance: {}</code> turns certificates on with the default.</td>
 </tr>
 <tr>
+<td><a id="broker-identity-issuance-require_hardware_key_touch"></a><code>broker.identity.issuance.require_hardware_key_touch</code></td>
+<td>boolean</td>
+<td></td>
+<td><code>true</code> issues a person a certificate only with a security key's touch, even if someone has their password. Default <code>false</code>. Needs <code>attestation_roots_file</code>.</td>
+</tr>
+<tr>
 <td><a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a><code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code></td>
 <td>string</td>
 <td></td>

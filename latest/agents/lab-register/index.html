@@ -6213,6 +6213,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#l105" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L105: A real login at a broker that needs a security key touch
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6571,6 +6582,9 @@ rows below are shortened from it. Follow the spec link for a row's full wording.
 <h3 id="l104"><a href="#l104">L104</a>: IOS XE while the session etcd is full<a class="headerlink" href="#l104" title="Permanent link">&para;</a></h3>
 <p><strong>Closed</strong>, measured 2026-12-22. What an operator on IOS XE sees when the session etcd reaches its quota (alarm <code>NOSPACE</code>) under a running port49d, and after the recovery that the stores page gives.</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L104-cisco_iosxe.md">L104-cisco_iosxe.md</a></p>
+<h3 id="l105"><a href="#l105">L105</a>: A real login at a broker that needs a security key touch<a class="headerlink" href="#l105" title="Permanent link">&para;</a></h3>
+<p><strong>Open.</strong> A real <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> at a broker with <code>require_hardware_key_touch</code> on, with a real YubiKey (a person must be at the machine): (a) a good <code>--directory</code> login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch.</p>
+<p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md">L105-ser8.md</a></p>
 
 
 

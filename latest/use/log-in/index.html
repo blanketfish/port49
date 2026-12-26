@@ -5340,11 +5340,12 @@ install<span class="w"> </span>-m<span class="w"> </span><span class="m">600</sp
 <ul>
 <li><strong>Company login:</strong> a browser opens. Sign in there as usual. On a remote host without a browser, port49 prints an address to open
   and says how to bring the answer back.</li>
-<li><strong>Directory password:</strong> port49 asks for your name, your password and a code from your authenticator app. The first time, leave the
-  code empty: port49 shows a QR code to scan with the app.</li>
+<li><strong>Directory password:</strong> port49 asks for your directory username (not your e-mail address), your password and a code from your
+  authenticator app. The first time, leave the code empty: port49 shows a QR code to scan with the app.</li>
 <li><strong>Certificate:</strong> port49 uses your certificate. <code>config.yaml</code> says where its files must be. If it is on a <a href="../hardware-keys/">hardware key</a>, it asks for the PIN.</li>
 </ul>
-<p><strong>You should see:</strong> <code>port49: logged in to &lt;broker&gt;; the session ends at &lt;time&gt;</code>. Until then you don't sign in again, in any terminal.</p>
+<p>With a hardware key for your sign-in key, the PIN comes last: after your password and code, right before the touch (<a href="../hardware-keys/#log-in">Hardware keys</a>).</p>
+<p><strong>You should see:</strong> <code>Signed in as &lt;you&gt; until 08:49 tomorrow (12h)</code>, in your local time. (Piped or in a script, it prints <code>port49: logged in to &lt;broker&gt;; the session ends at &lt;time&gt;</code> instead.) Until then you don't sign in again, in any terminal.</p>
 <h2 id="connect-to-a-device">4. Connect<a class="headerlink" href="#connect-to-a-device" title="Permanent link">&para;</a></h2>
 <p>Give <a href="../../reference/commands/port49/#port49-ssh"><code>port49 ssh</code></a> the device's name, not its address:</p>
 <div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span>ssh<span class="w"> </span>core-sw01<span class="w">                    </span><span class="c1"># a prompt on the device</span>
@@ -5405,7 +5406,9 @@ port49<span class="w"> </span>token<span class="w"> </span>--json<span class="w"
 <h2 id="end-your-session">End your session<a class="headerlink" href="#end-your-session" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Stay signed in longer:</strong> <a href="../../reference/commands/port49/#port49-refresh"><code>port49 refresh</code></a> extends your session and the devices you are on.</li>
-<li><strong>Sign out now:</strong> <code>kill &lt;agent pid&gt;</code>, with the number <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> printed.</li>
+<li><strong>Sign out now:</strong> <a href="../../reference/commands/port49/#port49-logout"><code>port49 logout</code></a>. It stops your agent and deletes the certificate port49 issued
+  you, so the next <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> asks for your password again. Device sessions you have open stay until they time out: run
+  <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --mine</code></a> first to end them.</li>
 <li><strong>Lost your laptop or your key?</strong> Tell whoever runs port49 right away. They can end your access everywhere.</li>
 </ul>
 <p>When you need it: <a href="../hardware-keys/">Hardware keys</a>, <a href="../python/">Python library</a>, <a href="../ansible/">Ansible collection</a>.</p>
