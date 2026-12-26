@@ -385,7 +385,7 @@ func TestTheBrokersRefusalsAreSaid(t *testing.T) {
 			[]string{"Too many wrong tries. port49 will let you try again in 5 minutes.", " Try again at ",
 				"Your directory has its own limit", "port49 directory unlock"}, []string{"retry in", "alice-cfg"}},
 		{"the source's limit", 429, "sign_in_throttled", "too many failed sign-ins from this address; try again after " +
-			"2026-10-14T12:00:00Z", []string{"Retry-After", "60"}, []string{"from this address", "2026-10-14T12:00:00Z", " Try again at "},
+			"2026-10-14T12:00:00Z.", []string{"Retry-After", "60"}, []string{"from this address", "2026-10-14T12:00:00Z", " Try again at "},
 			[]string{"alice-cfg"}},
 		{"enrollment closed", 403, "enrollment_closed", "you have no second factor, and enrollment is closed for you: ask an " +
 			"operator to run `port49 directory reset-second-factor` for your account", nil,
@@ -620,7 +620,7 @@ func TestAWaitIsSaidAsTheLocalTime(t *testing.T) {
 	} {
 		touchNow = func() time.Time { return c.now }
 		for _, detail := range []string{"Too many wrong tries. port49 will let you try again in 5 minutes.",
-			"too many failed sign-ins from this address; try again after 2026-12-26T15:00:00Z"} {
+			"too many failed sign-ins from this address; try again after 2026-12-26T15:00:00Z."} {
 			err := signInError(429, http.Header{"Retry-After": {c.retry}}, mustJSON(t, api.Error{Error: "sign_in_throttled",
 				Detail: detail}), "alice")
 			if want := detail + " Try again at " + c.wantAt + "."; !strings.Contains(err.Error(), want) {

@@ -376,7 +376,7 @@ func (s *signInAttempt) underSourceLimit(ctx context.Context, cfg *oidc.Password
 		return true
 	}
 	return s.underLimit(ctx, cfg, "source:"+s.src, "source_limit", "", cfg.FailuresPerSource,
-		"too many failed sign-ins from this address; try again after %s")
+		"too many failed sign-ins from this address; try again after %s.")
 }
 
 // attemptKey is the principal's failed-attempt count key under its latest

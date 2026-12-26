@@ -139,3 +139,14 @@ func TestAResetEndsTheWaitOfAPersonWhoLostTheirPhone(t *testing.T) {
 		t.Fatalf("after the operator's reset: %d", c)
 	}
 }
+
+// Only clearing this region's old count failed after the reset moved the key: the count is restarted, and the
+// operator is not told to run an unlock.
+func TestAResetWhoseClearFailedDoesNotSendTheOperatorToUnlock(t *testing.T) {
+	f, _ := newSignInFixture(t)
+	f.b.Store = failingClears{f.b.Store}
+	text, err := f.b.ResetSecondFactor(context.Background(), alicePrincipal, false, "op")
+	if err != nil || strings.Contains(text, "unlock") || !strings.Contains(text, "starts again") {
+		t.Fatalf("%q %v", text, err)
+	}
+}
