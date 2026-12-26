@@ -140,3 +140,14 @@ func TestL106JunosTTYs(t *testing.T) {
 		t.Errorf("ttys: %v", got)
 	}
 }
+
+func TestL106AnswerSameCommandOnAnotherSession(t *testing.T) {
+	r := goodRun()
+	r.Platform = "nokia_srlinux"
+	r.Cmd = "tools system aaa authentication session 19 disconnect"
+	r.DCmd = "tools system aaa authentication session 21 disconnect"
+	r.DA2 = l106Closed{}
+	if a := l106Answer(r); strings.Contains(a, "did not work") || !strings.Contains(a, "one of A's two") {
+		t.Errorf("the same command on another id was taken for a different one: %q", a)
+	}
+}

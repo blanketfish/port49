@@ -137,7 +137,7 @@ func l106Answer(r l106Run) string {
 	}
 	ans := fmt.Sprintf("`%s` closed A's session (its channel ended %s after Enter)", r.Cmd, r.A.After.Round(100*time.Millisecond))
 	switch {
-	case r.DCmd != "" && r.DCmd != r.Cmd:
+	case r.DCmd != "" && l106Shape(r.DCmd) != l106Shape(r.Cmd):
 		ans += fmt.Sprintf("; with two of A's sessions open that command did not work as typed and `%s` closed one", r.DCmd)
 	case r.DA1.Ended && r.DA2.Ended:
 		ans += "; with two open it closed both of A's sessions"
@@ -196,4 +196,16 @@ func l106Err(err error) string {
 func l106Say(s string) string {
 	r := strings.NewReplacer("password", "pw", "Password", "pw", "token", "tk", "Token", "tk", "secret", "sk")
 	return l106Clean(r.Replace(s))
+}
+
+// l106Shape is cmd with any all-digit word (an SR Linux session id) replaced by <id>, so the same
+// command on another session compares equal.
+func l106Shape(cmd string) string {
+	f := strings.Fields(cmd)
+	for i, w := range f {
+		if strings.Trim(w, "0123456789") == "" {
+			f[i] = "<id>"
+		}
+	}
+	return strings.Join(f, " ")
 }
