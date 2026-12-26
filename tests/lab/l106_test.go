@@ -362,8 +362,81 @@ func l106Run1(t *testing.T, l *lab) {
 	}
 	_ = shA1
 
+	// (f) The connection that outlived the closed session: can A open a new channel on it? Each
+	// round logs A in twice (this client, and a real OpenSSH with ControlMaster), revokes, closes
+	// every session of A's with the documented command, and then tries new channels.
+	fRound := func(tag string, fix func(listed string) []string) l106NewChan {
+		n := l106NewChan{Tried: true}
+		bobAdmin.cli("--lift", "--principal", slicePrincipal)
+		sock, _, stopSock := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
+		defer stopSock()
+		goSh := login(sliceUser, sock)
+		said, tok := l29Mint(sock, l.p.node)
+		if tok == "" {
+			t.Fatalf("INVALID: no credential for the OpenSSH login: %s", l106Say(said))
+		}
+		mux, err := l106StartMux(t, l, sliceUser, tok)
+		if err != nil {
+			t.Fatalf("INVALID: the OpenSSH login: %s", l106Err(err))
+		}
+		listed := listOf(shB)
+		note("%s: sessions with A's two new logins (this client and OpenSSH):\n\n```\n%s\n```", tag, l106Clean(listed))
+		if junos {
+			ps, _, _, _ := l106Cmd(l, shB, "show system processes extensive no-more | match sshd", 60*time.Second)
+			note("%s: `show system processes extensive | match sshd`:\n\n```\n%s\n```", tag, l106Clean(ps))
+		}
+		rev, rcode := bobAdmin.run("--principal", slicePrincipal)
+		note("%s: B revoked A (exit %d): %s", tag, rcode, l106Say(firstLine(rev)))
+		// The documented command, for every session of A's.
+		t0 := time.Now()
+		var cmds []string
+		if junos {
+			cmds = []string{"request system logout user " + sliceUser + " all"}
+		} else {
+			for _, id := range l106Rows(listed, sliceUser, "srlinux-cli") {
+				cmds = append(cmds, l106StepCmd(l106Steps[0], id))
+			}
+		}
+		if fix != nil {
+			cmds = append(cmds, fix(listed)...)
+		}
+		for _, cmd := range cmds {
+			out, took, _, err := l106Cmd(l, shB, cmd, 60*time.Second)
+			note("%s: B typed `%s`: back after %s (err %v):\n\n```\n%s\n```", tag, cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
+		}
+		c := l106Watch(goSh, t0, 40*time.Second)
+		muxEnded := false
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
+			if muxEnded = mux.ended(); muxEnded {
+				break
+			}
+		}
+		masterUp, masterSaid := mux.check()
+		note("%s: this client's session ended %v after %s; OpenSSH's session ended %v; this client's connection still answers a keepalive: %v; OpenSSH master: running %v (%s)",
+			tag, c.Ended, c.After.Round(100*time.Millisecond), muxEnded, !c.TransportDown, masterUp, masterSaid)
+		mark := l.mark()
+		l106GoChannels(goSh.c.client, l, &n, func(f string, a ...any) { note("%s: "+f, append([]any{tag}, a...)...) })
+		if masterUp {
+			mux.channels(l, &n, func(f string, a ...any) { note("%s: "+f, append([]any{tag}, a...)...) })
+		}
+		time.Sleep(3 * time.Second)
+		n.Records = l106RecordLines(l.recordsSince(mark), sliceUser)
+		note("%s: port49d recorded for %s while the new channels were tried: %s", tag, sliceUser, strings.Join(n.Records, "; "))
+		note("%s: B's view after:\n\n```\n%s\n```", tag, l106Clean(listOf(shB)))
+		time.Sleep(60 * time.Second)
+		n.UpAfter60 = goSh.c.keepalive != nil && goSh.c.keepalive(5*time.Second) == nil
+		n.MuxUpAfter60, masterSaid = mux.check()
+		note("%s: 60 s later: this client's connection answers a keepalive: %v; OpenSSH master running: %v (%s)", tag, n.UpAfter60, n.MuxUpAfter60, masterSaid)
+		note("%s: %s", tag, n.Summary())
+		return n
+	}
+	run.F = fRound("(f)", nil)
+	bobAdmin.cli("--lift", "--principal", slicePrincipal)
+
 	// (e) A in again, port49d stopped, break-glass closes it.
-	shE := login(sliceUser, aliceSock2)
+	aliceSock3, _, stopAlice3 := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
+	defer stopAlice3()
+	shE := login(sliceUser, aliceSock3)
 	eList := listOf(shB)
 	if err := l.stopDaemon(); err != nil {
 		t.Fatalf("could not stop port49d for cell (e): %v", err)

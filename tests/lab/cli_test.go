@@ -40,6 +40,9 @@ type cliConn struct {
 	// at most within (an SSH CLI only; nil elsewhere). It is neither CLI input
 	// nor TACACS+ traffic, so it cannot change what the device authorizes.
 	keepalive func(within time.Duration) error
+	// client is the SSH connection the channel runs on (an SSH CLI only), for a test that opens another
+	// channel on it.
+	client *ssh.Client
 }
 
 // syncBuf collects device output. The ssh package writes to it from its own
@@ -177,10 +180,11 @@ func (l *lab) sshCLIRows(user, password string, rows int) (*cliConn, error) {
 		close(done)
 	}()
 	return &cliConn{
-		name: "SSH CLI as " + user,
-		in:   in,
-		out:  buf,
-		done: done,
+		name:   "SSH CLI as " + user,
+		client: c,
+		in:     in,
+		out:    buf,
+		done:   done,
 		keepalive: func(within time.Duration) error {
 			res := make(chan error, 1)
 			go func() {
