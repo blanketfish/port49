@@ -365,7 +365,7 @@ func l106Run1(t *testing.T, l *lab) {
 	// (f) The connection that outlived the closed session: can A open a new channel on it? Each
 	// round logs A in twice (this client, and a real OpenSSH with ControlMaster), revokes, closes
 	// every session of A's with the documented command, and then tries new channels.
-	fRound := func(tag string, fix func(listed string) []string) l106NewChan {
+	fRound := func(tag string, only func(listed string) []string) l106NewChan {
 		n := l106NewChan{Tried: true}
 		bobAdmin.cli("--lift", "--principal", slicePrincipal)
 		sock, _, stopSock := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
@@ -397,8 +397,8 @@ func l106Run1(t *testing.T, l *lab) {
 				cmds = append(cmds, l106StepCmd(l106Steps[0], id))
 			}
 		}
-		if fix != nil {
-			cmds = append(cmds, fix(listed)...)
+		if only != nil { // a fix plan replaces the documented command with its own
+			cmds = only(listed)
 		}
 		for _, cmd := range cmds {
 			out, took, _, err := l106Cmd(l, shB, cmd, 60*time.Second)
@@ -431,6 +431,16 @@ func l106Run1(t *testing.T, l *lab) {
 		return n
 	}
 	run.F = fRound("(f)", nil)
+	if run.F.Ran() {
+		for _, fp := range l106FixPlans(l.p.name) {
+			n := fRound("(f) with "+fp.desc, fp.cmds)
+			run.FFix, run.FFixed = fp.desc, n
+			if !n.Open() && !n.Ran() {
+				break
+			}
+			run.FFix = ""
+		}
+	}
 	bobAdmin.cli("--lift", "--principal", slicePrincipal)
 
 	// (e) A in again, port49d stopped, break-glass closes it.

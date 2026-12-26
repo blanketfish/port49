@@ -216,3 +216,32 @@ func (m *l106Mux) channels(l *lab, n *l106NewChan, say func(string, ...any)) {
 func l106PtySSH(cfg string) *exec.Cmd {
 	return exec.Command("script", "-qfec", "stty rows 50 cols 200; exec ssh -F "+cfg+" -tt l106", "/dev/null")
 }
+
+// l106FixPlan is a way to end the SSH connection itself, tried when new channels ran on the one the
+// documented command left. cmds are the commands B types for the sessions listed, instead of the documented one.
+type l106FixPlan struct {
+	desc string
+	cmds func(listed string) []string
+}
+
+func l106FixPlans(platform string) []l106FixPlan {
+	if platform == "nokia_srlinux" {
+		stop := func(listed string) (c []string) {
+			for _, id := range l106Rows(listed, sliceUser, "sshd") {
+				c = append(c, l106StepCmd(l106Step{"sshd", "stop"}, id))
+			}
+			return c
+		}
+		return []l106FixPlan{
+			{"tools system aaa authentication session <sshd id> stop", stop},
+			{"tools system aaa authentication session <sshd id> stop, then <cli id> disconnect", func(listed string) []string {
+				c := stop(listed)
+				for _, id := range l106Rows(listed, sliceUser, "srlinux-cli") {
+					c = append(c, l106StepCmd(l106Steps[0], id))
+				}
+				return c
+			}},
+		}
+	}
+	return nil
+}
