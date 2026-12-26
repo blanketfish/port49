@@ -106,7 +106,7 @@ func l106StartMux(t *testing.T, l *lab, user, secret string) (*l106Mux, error) {
 	}
 	m := &l106Mux{dir: dir, cfg: cfg, out: &syncBuf{}, done: make(chan struct{}),
 		env: append(os.Environ(), "SSH_ASKPASS="+askpass, "SSH_ASKPASS_REQUIRE=force", "DISPLAY=none:0", "P49_L106_PW="+secret)}
-	m.cmd = exec.Command("ssh", "-F", cfg, "-tt", "l106")
+	m.cmd = l106PtySSH(cfg)
 	m.cmd.Env = m.env
 	if m.in, err = m.cmd.StdinPipe(); err != nil {
 		return nil, err
@@ -171,7 +171,7 @@ func (m *l106Mux) channels(l *lab, n *l106NewChan, say func(string, ...any)) {
 	n.MuxOpened = n.MuxRan || (err == nil) || (errors.As(err, &ee) && ee.ExitCode() != 255)
 	say("OpenSSH ControlMaster exec `show version`: opened %v, ran %v, error %s, first output %q", n.MuxOpened, n.MuxRan, l106Err(err), firstLine(l106Clean(buf.String())))
 
-	sh := exec.Command("ssh", "-F", m.cfg, "-tt", "l106")
+	sh := l106PtySSH(m.cfg)
 	sh.Env = m.env
 	in, _ := sh.StdinPipe()
 	var sbuf syncBuf
@@ -209,4 +209,10 @@ func (m *l106Mux) channels(l *lab, n *l106NewChan, say func(string, ...any)) {
 	}
 	n.MuxOpened = n.MuxOpened || shRan
 	say("OpenSSH ControlMaster pty shell: ran show version %v, first output %q", shRan, firstLine(l106Clean(sbuf.String())))
+}
+
+// l106PtySSH is `ssh -tt` on a pty of 50 rows by 200 columns, made by script(1): the clients here
+// read their input from a pipe, and a device's CLI waits on a terminal that has a size.
+func l106PtySSH(cfg string) *exec.Cmd {
+	return exec.Command("script", "-qfec", "stty rows 50 cols 200; exec ssh -F "+cfg+" -tt l106", "/dev/null")
 }
