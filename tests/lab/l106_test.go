@@ -89,7 +89,16 @@ func l106Alive(l *lab, sh *labShell) (bool, string) {
 	if err != nil {
 		return false, "no answer: " + err.Error()
 	}
-	ok := strings.Contains(out, "Software Version") || strings.Contains(out, "Junos:")
+	marker := func(s string) bool { return strings.Contains(s, "Software Version") || strings.Contains(s, "Junos:") }
+	ok := marker(out)
+	// A slow answer is still an answer: give it 20 s more before calling the session dead.
+	for end := time.Now().Add(20 * time.Second); !ok && !sh.ended() && time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
+		tr := sh.c.transcript()
+		if i := strings.LastIndex(tr, "show version"); i >= 0 && marker(tr[i:]) {
+			ok, out = true, tr[i:]
+			c = l106Clean(out) + " (late)"
+		}
+	}
 	c = strings.Join(strings.Fields(c), " ")
 	if len(c) > 500 {
 		c = c[:500] + "..."
