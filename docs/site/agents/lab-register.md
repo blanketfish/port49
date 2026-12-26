@@ -662,6 +662,6 @@ Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/te
 
 ### [L106](#l106): Ending a revoked person's open session on Junos, SR Linux {#l106}
 
-**Open.** How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login.
+**Closed**, measured 2026-12-26. How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login.
 
-No results note yet.
+Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md), [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md), [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md)
