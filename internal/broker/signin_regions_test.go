@@ -123,8 +123,8 @@ func TestTheConfirmCountsUnderTheUnlockedKey(t *testing.T) {
 	if w := f.confirm(t, api.ConfirmRequest{Handle: e.Handle, Code: "000000", CSR: csrOf(t, newECKey(t))}); w.Code == http.StatusOK {
 		t.Fatalf("a wrong code confirmed: %s", shown(w))
 	}
-	if n := f.counted(t, key); n != 2 {
-		t.Fatalf("the begin and the confirm held %d under the unlocked key, want 2", n)
+	if n := f.counted(t, key); n != 1 {
+		t.Fatalf("the confirm held %d under the unlocked key, want 1 (the begin's right password was given back)", n)
 	}
 	if n := f.counted(t, alicePrincipalKey); n != 0 {
 		t.Fatalf("%d held under the key before the unlock", n)

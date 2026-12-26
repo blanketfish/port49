@@ -195,7 +195,30 @@ func (b *Broker) ResetSecondFactor(ctx context.Context, principal string, all bo
 		SecondFactorReset: &rec})
 	b.say("sign-in: %s reset %s's second factor; they may enroll until %s", origin, printsafe.Line(principal, 200),
 		decision.FormatTime(until))
-	return fmt.Sprintf("%s; they may enroll until %s", was, decision.FormatTime(until)), nil
+	// The reset is the operator's word that this person may sign in: a wait they are in would refuse them
+	// the enrollment, so their count starts again, as an unlock does it (the --all reset leaves counts alone).
+	counts := "; their wrong-try count starts again"
+	if err := b.restartCount(ctx, principal); err != nil {
+		b.logf("broker: the reset of %s is in force; their wrong-try count could not be started again: %v",
+			printsafe.Line(principal, 200), err)
+		counts = "; their wrong-try count could not be cleared, so if they are waiting, run `port49 directory unlock` too"
+	}
+	return fmt.Sprintf("%s; they may enroll until %s%s", was, decision.FormatTime(until), counts), nil
+}
+
+// restartCount starts principal's wrong-try count again in every region, as
+// an unlock does, without an unlock's record: the unlock key moves, and this
+// region's old count is cleared.
+func (b *Broker) restartCount(ctx context.Context, principal string) error {
+	prev, err := b.Enrollments.GetUnlock(ctx, principal)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if err := b.Enrollments.PutUnlock(ctx, principal, b.Now()); err != nil {
+		return err
+	}
+	_, err = b.Store.ClearSignInTries(ctx, attemptKey(principal, prev))
+	return err
 }
 
 // resetAll is reset-second-factor --all (D7): every entry with no active

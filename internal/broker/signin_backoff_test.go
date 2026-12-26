@@ -276,7 +276,7 @@ func TestTheWordsForALockedDirectoryAccount(t *testing.T) {
 func TestWaitWords(t *testing.T) {
 	for d, want := range map[time.Duration]string{time.Millisecond: "1 second", 59 * time.Second: "59 seconds",
 		60 * time.Second: "1 minute", 61 * time.Second: "2 minutes", 15 * time.Minute: "15 minutes",
-		59*time.Minute + time.Second: "60 minutes", time.Hour: "1 hour"} {
+		59*time.Minute + time.Second: "1 hour", time.Hour: "1 hour"} {
 		if got := WaitWords(d); got != want {
 			t.Errorf("%v: %q, want %q", d, got, want)
 		}
