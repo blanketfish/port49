@@ -30,12 +30,67 @@ type l106Run struct {
 	BSurvives        bool // B's own session ran a show command after the close
 	AReloginRefused  bool // cell c
 	DA1, DA2         l106Closed
-	DCmd             string     // the command that closed A's first of two sessions (cell d)
-	DRest            string     // the command that closed A's other one, when a second command did
-	DC               l106Closed // C's session after the command named A
-	DCRuns           bool       // C's session still ran a show command
-	E                l106Closed // cell e, with break-glass and port49d stopped
-	EUsed            string     // who ran the command in cell e
+	DCmd             string      // the command that closed A's first of two sessions (cell d)
+	DRest            string      // the command that closed A's other one, when a second command did
+	DC               l106Closed  // C's session after the command named A
+	DCRuns           bool        // C's session still ran a show command
+	E                l106Closed  // cell e, with break-glass and port49d stopped
+	EUsed            string      // who ran the command in cell e
+	F                l106NewChan // cell f: new channels on the connection that outlived the session
+	FFix             string      // what ended the connection itself, when the documented command did not
+	FFixed           l106NewChan // cell f again after FFix
+}
+
+// l106NewChan is what a revoked person got when they opened a new channel on the SSH connection
+// that outlived their closed session: a pty shell, an exec, and a channel on an OpenSSH
+// ControlMaster connection.
+type l106NewChan struct {
+	Tried                   bool
+	PtyOpened, PtyRan       bool
+	ExecOpened, ExecRan     bool
+	MuxOpened, MuxRan       bool
+	UpAfter60, MuxUpAfter60 bool // the connection still answered 60 s later
+	Records                 []string
+}
+
+// Ran is whether any new channel ran a command.
+func (n l106NewChan) Ran() bool { return n.PtyRan || n.ExecRan || n.MuxRan }
+
+// Open is whether any new channel opened.
+func (n l106NewChan) Open() bool { return n.PtyOpened || n.ExecOpened || n.MuxOpened }
+
+// Summary is the cell's observation in words.
+func (n l106NewChan) Summary() string {
+	one := func(name string, opened, ran bool) string {
+		switch {
+		case ran:
+			return name + " opened and ran `show version`"
+		case opened:
+			return name + " opened but did not run `show version`"
+		}
+		return name + " refused"
+	}
+	return strings.Join([]string{one("pty shell", n.PtyOpened, n.PtyRan), one("exec", n.ExecOpened, n.ExecRan),
+		one("ControlMaster channel", n.MuxOpened, n.MuxRan)}, "; ")
+}
+
+// l106RecordLines is user's records as "event verdict reason", with nothing else from them.
+func l106RecordLines(recs []map[string]any, user string) []string {
+	var out []string
+	for _, r := range recs {
+		s, _ := r["session"].(map[string]any)
+		if u, _ := s["username"].(string); u != user {
+			continue
+		}
+		ev, _ := r["event"].(string)
+		if ev != "authorize_session" && ev != "authorize_command" && ev != "redeem" {
+			continue
+		}
+		v, _ := r["verdict"].(string)
+		re, _ := r["reason"].(string)
+		out = append(out, strings.TrimSpace(ev+" "+v+" "+re))
+	}
+	return out
 }
 
 // l106NotReached is whether the revoke answer lists a session as one it could not reach.
@@ -127,6 +182,14 @@ func l106Grade(r l106Run) []string {
 	if !r.E.Ended {
 		add("(e) break-glass with port49d stopped did not close A's session")
 	}
+	switch {
+	case !r.F.Tried:
+		add("(f) not measured")
+	case r.F.Ran() && r.FFix == "":
+		add("(f) a new channel on A's surviving SSH connection ran commands, and no command was found that ends the connection")
+	case r.F.Ran() && (r.FFixed.Open() || r.FFixed.Ran()):
+		add("(f) a new channel still opened on A's connection after `%s`", r.FFix)
+	}
 	return f
 }
 
@@ -147,7 +210,16 @@ func l106Answer(r l106Run) string {
 	if r.DRest != "" {
 		ans += fmt.Sprintf(", and `%s` the other", r.DRest)
 	}
-	return ans + "; the unrelated user's session stayed"
+	ans += "; the unrelated user's session stayed"
+	switch {
+	case r.F.Ran() && r.FFix != "":
+		ans += fmt.Sprintf("; that left A's SSH connection up and a new channel on it ran commands, so `%s` ends the connection too", r.FFix)
+	case r.F.Tried && !r.F.Open():
+		ans += "; the connection refused a new channel"
+	case r.F.Tried && !r.F.Ran():
+		ans += "; a new channel opened on the connection but ran nothing"
+	}
+	return ans
 }
 
 // l106Clean is device output fit for a note: no line that mentions a credential word, and a long

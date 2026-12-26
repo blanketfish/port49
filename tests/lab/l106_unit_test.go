@@ -58,7 +58,7 @@ func goodRun() l106Run {
 		Cmd: "request system logout user slice01", A: closedIn(2 * time.Second), BSurvives: true,
 		AReloginRefused: true,
 		DA1:             closedIn(time.Second), DA2: closedIn(time.Second), DC: l106Closed{}, DCRuns: true,
-		E: closedIn(time.Second), EUsed: "breakglass",
+		E: closedIn(time.Second), EUsed: "breakglass", F: l106NewChan{Tried: true},
 	}
 }
 
@@ -149,5 +149,76 @@ func TestL106AnswerSameCommandOnAnotherSession(t *testing.T) {
 	r.DA2 = l106Closed{}
 	if a := l106Answer(r); strings.Contains(a, "did not work") || !strings.Contains(a, "one of A's two") {
 		t.Errorf("the same command on another id was taken for a different one: %q", a)
+	}
+}
+
+func TestL106NewChannelGrade(t *testing.T) {
+	ok := goodRun()
+	ok.F = l106NewChan{Tried: true, PtyOpened: false, ExecOpened: false, MuxOpened: false}
+	if f := l106Grade(ok); len(f) != 0 {
+		t.Fatalf("refused new channels failed: %v", f)
+	}
+	notTried := goodRun()
+	notTried.F = l106NewChan{}
+	if f := strings.Join(l106Grade(notTried), ";"); !strings.Contains(f, "(f) not measured") {
+		t.Errorf("an unmeasured (f) passed: %q", f)
+	}
+	ran := goodRun()
+	ran.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
+	if f := strings.Join(l106Grade(ran), ";"); !strings.Contains(f, "(f)") || !strings.Contains(f, "no command was found") {
+		t.Errorf("a new channel that ran with no fix passed: %q", f)
+	}
+	fixed := ran
+	fixed.FFix = "request system logout pid 1"
+	fixed.FFixed = l106NewChan{Tried: true}
+	if f := l106Grade(fixed); len(f) != 0 {
+		t.Errorf("a fix that stops new channels failed: %v", f)
+	}
+	still := fixed
+	still.FFixed = l106NewChan{Tried: true, ExecOpened: true}
+	if f := strings.Join(l106Grade(still), ";"); !strings.Contains(f, "still") {
+		t.Errorf("a fix that leaves a channel open passed: %q", f)
+	}
+	mux := goodRun()
+	mux.F = l106NewChan{Tried: true, MuxOpened: true, MuxRan: true}
+	if !mux.F.Ran() {
+		t.Error("a ControlMaster channel that ran is not a run")
+	}
+}
+
+func TestL106AnswerSaysWhatEndsTheConnection(t *testing.T) {
+	r := goodRun()
+	r.DCmd = r.Cmd
+	r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
+	r.FFix = "start shell command \"kill 99\""
+	r.FFixed = l106NewChan{Tried: true}
+	if a := l106Answer(r); !strings.Contains(a, "kill 99") || !strings.Contains(a, "new channel") {
+		t.Errorf("answer: %q", a)
+	}
+	r.F, r.FFix = l106NewChan{Tried: true}, ""
+	if a := l106Answer(r); !strings.Contains(a, "refused a new channel") {
+		t.Errorf("answer: %q", a)
+	}
+}
+
+func TestL106ChannelSummary(t *testing.T) {
+	n := l106NewChan{Tried: true, PtyOpened: true, PtyRan: true, ExecOpened: true, MuxOpened: false}
+	s := n.Summary()
+	for _, want := range []string{"pty shell opened and ran", "exec opened but did not run", "ControlMaster channel refused"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("summary %q lacks %q", s, want)
+		}
+	}
+}
+
+func TestL106RecordLines(t *testing.T) {
+	recs := []map[string]any{
+		{"event": "authorize_session", "verdict": "deny", "reason": "credential_revoked", "session": map[string]any{"username": "slice01"}},
+		{"event": "account", "session": map[string]any{"username": "slice02"}},
+		{"event": "authorize_command", "verdict": "permit", "reason": "x", "session": map[string]any{"username": "slice01"}},
+	}
+	got := l106RecordLines(recs, "slice01")
+	if len(got) != 2 || got[0] != "authorize_session deny credential_revoked" {
+		t.Errorf("lines: %v", got)
 	}
 }
