@@ -226,22 +226,14 @@ type l106FixPlan struct {
 
 func l106FixPlans(platform string) []l106FixPlan {
 	if platform == "nokia_srlinux" {
-		stop := func(listed string) (c []string) {
-			for _, id := range l106Rows(listed, sliceUser, "sshd") {
-				c = append(c, l106StepCmd(l106Step{"sshd", "stop"}, id))
+		return []l106FixPlan{{"tools system aaa authentication session <id> stop on the sshd row, then disconnect on the srlinux-cli row", func(listed string) (c []string) {
+			for _, st := range l106Steps {
+				for _, id := range l106Rows(listed, sliceUser, st.Service) {
+					c = append(c, l106StepCmd(st, id))
+				}
 			}
 			return c
-		}
-		return []l106FixPlan{
-			{"tools system aaa authentication session <sshd id> stop", stop},
-			{"tools system aaa authentication session <sshd id> stop, then <cli id> disconnect", func(listed string) []string {
-				c := stop(listed)
-				for _, id := range l106Rows(listed, sliceUser, "srlinux-cli") {
-					c = append(c, l106StepCmd(l106Steps[0], id))
-				}
-				return c
-			}},
-		}
+		}}}
 	}
 	return nil
 }

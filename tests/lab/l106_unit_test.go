@@ -29,10 +29,10 @@ func TestL106Candidates(t *testing.T) {
 }
 
 func TestL106Steps(t *testing.T) {
-	if got := l106StepCmd(l106Steps[0], "19"); got != "tools system aaa authentication session 19 disconnect" {
+	if got := l106StepCmd(l106Steps[0], "19"); got != "tools system aaa authentication session 19 stop" {
 		t.Errorf("step 1: %q", got)
 	}
-	if got := l106StepCmd(l106Steps[1], "18"); got != "tools system aaa authentication session 18 stop" {
+	if got := l106StepCmd(l106Steps[1], "18"); got != "tools system aaa authentication session 18 disconnect" {
 		t.Errorf("step 2: %q", got)
 	}
 	out := "| ID | User | Service | Method | Priv | TTY | Login | Role |\n" +

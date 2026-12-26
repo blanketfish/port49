@@ -382,8 +382,10 @@ func l106Run1(t *testing.T, l *lab) {
 		listed := listOf(shB)
 		note("%s: sessions with A's two new logins (this client and OpenSSH):\n\n```\n%s\n```", tag, l106Clean(listed))
 		if junos {
-			ps, _, _, _ := l106Cmd(l, shB, "show system processes extensive no-more | match sshd", 60*time.Second)
-			note("%s: `show system processes extensive | match sshd`:\n\n```\n%s\n```", tag, l106Clean(ps))
+			for _, q := range []string{`start shell command "ps -axo pid,ppid,user,command | grep -i sshd | grep -v grep"`, "show system connections | match 172.100.100.1"} {
+				ps, _, _, _ := l106Cmd(l, shB, q, 60*time.Second)
+				note("%s: `%s`:\n\n```\n%s\n```", tag, q, l106Clean(ps))
+			}
 		}
 		rev, rcode := bobAdmin.run("--principal", slicePrincipal)
 		note("%s: B revoked A (exit %d): %s", tag, rcode, l106Say(firstLine(rev)))
@@ -393,7 +395,7 @@ func l106Run1(t *testing.T, l *lab) {
 		if junos {
 			cmds = []string{"request system logout user " + sliceUser + " all"}
 		} else {
-			for _, id := range l106Rows(listed, sliceUser, "srlinux-cli") {
+			for _, id := range l106Rows(listed, sliceUser, l106Steps[0].Service) {
 				cmds = append(cmds, l106StepCmd(l106Steps[0], id))
 			}
 		}
@@ -431,6 +433,15 @@ func l106Run1(t *testing.T, l *lab) {
 		return n
 	}
 	run.F = fRound("(f)", nil)
+	if !junos {
+		// The weaker command, for the note: it ends the CLI session and leaves the connection.
+		fRound("(f) with disconnect on the srlinux-cli row only", func(listed string) (c []string) {
+			for _, id := range l106Rows(listed, sliceUser, "srlinux-cli") {
+				c = append(c, l106StepCmd(l106Step{"srlinux-cli", "disconnect"}, id))
+			}
+			return c
+		})
+	}
 	if run.F.Ran() {
 		for _, fp := range l106FixPlans(l.p.name) {
 			n := fRound("(f) with "+fp.desc, fp.cmds)

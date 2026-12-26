@@ -116,11 +116,12 @@ func l106Candidates(platform, user, tty string) []string {
 // Service. SR Linux lists one login twice, as an sshd row and as a srlinux-cli row.
 type l106Step struct{ Service, Verb string }
 
-// l106Steps are SR Linux's commands in the order they are tried, each only if the connection is
-// still up after the one before: `disconnect` on the CLI row (the device's help calls it "disconnect the
-// cli session"), then `stop` on the sshd row (its help: the process belonging to the session is
-// terminated).
-var l106Steps = []l106Step{{"srlinux-cli", "disconnect"}, {"sshd", "stop"}}
+// l106Steps are SR Linux's commands in the order they are tried, each only if the session's channel
+// is still up after the one before: `stop` on the sshd row (the device's help: the process belonging
+// to the session is terminated), then `disconnect` on the CLI row ("disconnect the cli session").
+// `disconnect` alone ends the CLI session but leaves the SSH connection, on which a new shell opens
+// (cell f), so `stop` comes first.
+var l106Steps = []l106Step{{"sshd", "stop"}, {"srlinux-cli", "disconnect"}}
 
 // l106StepCmd is step's command for session id.
 func l106StepCmd(st l106Step, id string) string {
