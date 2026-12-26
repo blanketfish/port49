@@ -108,7 +108,17 @@ This page holds the measurements behind the [Juniper Junos setup page](../../ins
     The lab ran vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual. What other releases and hardware do is unknown, beyond the boxes above.
 
 !!! warning "Only one re-authorization"
-    Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../lab-register.md#l40), closed). A revocation made after that first check did not reach the session. Close it on the device, for example with `request system logout user <name>` (a Junos command the lab did not run).
+    Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../lab-register.md#l40), closed). A revocation made after that first check did not reach the session. Close it on the device with `request system logout user <name>`; see the next section.
+
+## Closing an open session
+
+Tested on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 ([L106](../lab-register.md#l106)), with the person's login name, from an admin's port49 session and from break-glass with port49d stopped:
+
+- `request system logout user <name>` ends the session, as seen by the client, within 0.1 s on vJunos-router and within 1.1 s on vSRX. The admin's own session and another user's session stay open.
+- With two sessions of that user open, the same command is refused: `need to qualify <name> with terminal or use 'all' flag`. `request system logout user <name> all` ends every session of that user; `request system logout terminal <pts/N>` ends one.
+- The command takes the login name. Two users that share the template user `remote` are told apart by their login names, and closing one left the other open.
+- The admin's login class has to allow it. The lab's `remote` template is `p49-readonly`, so the run gave it `super-user`.
+- The SSH connection was still answering keepalives 10 s after the session channel closed, as sshd leaves it; an `ssh` client exits when its session ends.
 
 ## Lab evidence
 

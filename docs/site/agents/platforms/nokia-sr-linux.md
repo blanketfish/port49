@@ -72,6 +72,16 @@ This page holds the measurements behind the [Nokia SR Linux setup page](../../in
 !!! warning "Unmeasured: commands in sessions already open"
     What SR Linux does with a session that is already open when port49 stops is unknown: the lab did not run it.
 
+## Closing an open session
+
+Tested on SR Linux 26.7.2-519 ([L106](../lab-register.md#l106)), from an admin's port49 session (priv-lvl 15) and from break-glass with port49d stopped:
+
+- A revoked person's open session still ran `show version`; `port49 revoke` listed it as not reached.
+- `show system aaa authentication session` lists each login twice: an `sshd` row and a `srlinux-cli` row. The device's own help, `tools system ?`, shows `aaa` and `disconnect`; `tools system aaa authentication session <id> ?` shows `disconnect` and `stop`.
+- `tools system aaa authentication session <id> disconnect` on the `srlinux-cli` row ends the session. In the lab the channel ended 2.7 to 12.7 s after Enter. The admin's session and another user's stayed open. On the `sshd` row it answers `Cannot disconnect aaa session`.
+- One command ends one session. With two of the user's sessions open, the one named ended and the other stayed.
+- The SSH connection was still answering keepalives 10 s after the channel closed; an `ssh` client exits when its session ends.
+
 !!! warning "Unmeasured: the default is full admin"
     That `priv-lvl-authorization false` grants full admin comes from the image's own YANG, not from a run: the lab measured only reads as that user ([the SR Linux privilege note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), section i). Treat it as true and set the option.
 

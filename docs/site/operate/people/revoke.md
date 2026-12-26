@@ -28,13 +28,30 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
     From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. The exit code is 0 when all of it
     worked. [What the others mean](../../reference/commands/port49.md#exit-codes-revoke).
 
-2. Close the sessions that port49 can't end. A device that asks only at login, such as Junos, lets an open session go on. The answer names them:
+2. Close the sessions that port49 can't end. A device that asks only at login, such as Junos or SR Linux, lets an open session go on. The answer names them:
 
     ```text title="You should see"
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
     ```
 
-    Close each one on the device. On Junos that is `request system logout user alice`, which we haven't tested.
+    Close each one on the device, logged in as an admin or with the [break-glass](../../reference/words-we-use.md) account. The break-glass account works while port49d is stopped. Use the login name the answer shows (`alice`), not a template user such as `remote`.
+
+    === "Junos"
+
+        ```text title="On the Junos device"
+        request system logout user alice
+        ```
+
+        If alice has two or more sessions open, Junos refuses with `need to qualify alice with terminal or use 'all' flag`. Then end them all with `request system logout user alice all`, or one at a time with `request system logout terminal pts/2` (the terminal is in `show system users`). The admin's login class must allow it.
+
+    === "SR Linux"
+
+        ```text title="On the SR Linux device"
+        show system aaa authentication session
+        tools system aaa authentication session 17 disconnect
+        ```
+
+        The first command lists the sessions. Each login has two rows: use the id on alice's `srlinux-cli` row, here 17. The session ends within 13 seconds. Repeat for each of alice's `srlinux-cli` rows.
 
 3. Take the person out of your directory or identity provider too, and revoke their certificate at your CA if they had one.
 
