@@ -29,11 +29,17 @@ var (
 // configured), and returns what it printed.
 func startSays(t *testing.T, policyBody, rootsFile string) string {
 	t.Helper()
+	return startSaysWith(t, policyBody, rootsFile, nil)
+}
+
+// startSaysWith is startSays for a broker with issuance, as the identity block says it.
+func startSaysWith(t *testing.T, policyBody, rootsFile string, issuance *oidc.Issuance) string {
+	t.Helper()
 	rig := newReloadRig(t, policyBody)
 	cfg := rig.cfg
 	if rootsFile != "" {
 		cfg.Broker.Identity = &oidc.Config{X509AnchorFile: cfg.Broker.ClientCAFile, Timing: oidc.DefaultTiming,
-			PerLoginMFA: &oidc.PerLoginMFA{AttestationRootsFile: rootsFile}}
+			PerLoginMFA: &oidc.PerLoginMFA{AttestationRootsFile: rootsFile}, Issuance: issuance}
 	}
 	var out syncBuffer
 	defer func(w io.Writer) { stderr = w }(stderr)
@@ -77,5 +83,24 @@ func TestTheStartSaysWhenAdminCallsHaveNoAttestationRoots(t *testing.T) {
 	}
 	if out := startSays(t, plainPolicy, ""); say(out) != 0 {
 		t.Errorf("no subject holds an admin right: said %d times, want none:\n%s", say(out), out)
+	}
+}
+
+// With require_hardware_key_touch on beside an x509 verifier, the start says what check-config says: the
+// setting does not reach a certificate from the organization's own CA. With it off, nothing; and with the
+// roots unusable, the start says that no one can log in.
+func TestTheStartSaysTheTouchSettingDoesNotReachTheOrganizationsOwnCA(t *testing.T) {
+	shipped := shippedRootsCopy(t)
+	const notice = "port49d: broker: broker.identity.issuance.require_hardware_key_touch is on"
+	if out := startSaysWith(t, plainPolicy, shipped, &oidc.Issuance{RequireHardwareKeyTouch: true}); strings.Count(out, notice) != 1 ||
+		!strings.Contains(out, "your own CA") {
+		t.Errorf("the setting on beside x509: the start did not say it once:\n%s", out)
+	}
+	if out := startSaysWith(t, plainPolicy, shipped, &oidc.Issuance{}); strings.Contains(out, "your own CA") {
+		t.Errorf("the setting off: the start said it:\n%s", out)
+	}
+	missing := filepath.Join(safeDir(t), "no-such-file.pem")
+	if out := startSaysWith(t, plainPolicy, missing, &oidc.Issuance{RequireHardwareKeyTouch: true}); !strings.Contains(out, "no one can log in: require_hardware_key_touch is on") {
+		t.Errorf("the setting on and no usable roots: the start did not say no one can log in:\n%s", out)
 	}
 }

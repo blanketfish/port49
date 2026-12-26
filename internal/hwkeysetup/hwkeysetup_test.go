@@ -205,20 +205,21 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	if !found {
 		t.Fatalf("%q", Advice(r, "9a"))
 	}
-	// The certificate alternative comes before the generate line: generating over a key replaces it,
-	// and libykcs11 may show a key with no certificate as an empty slot (L91 cell c, unmeasured).
+	// On a key with nothing in the slot, the key is made first and its certificate after: the
+	// certificate line reads the public key the generate line writes. A slot that already holds a
+	// key is a short remark, not the lead.
 	var lines = Advice(r, "9a")
 	cert, gen := -1, -1
 	for i, l := range lines {
-		if strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
+		if strings.HasPrefix(l, "ykman") && strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
 			cert = i
 		}
-		if strings.Contains(l, "keys generate") && strings.Contains(l, " 9c ") {
+		if strings.HasPrefix(l, "ykman") && strings.Contains(l, "keys generate") && strings.Contains(l, " 9c ") {
 			gen = i
 		}
 	}
-	if cert < 0 || gen < 0 || cert > gen {
-		t.Errorf("the certificate line is at %d and the destructive generate line at %d:\n%s", cert, gen, strings.Join(lines, "\n"))
+	if cert < 0 || gen < 0 || gen > cert {
+		t.Errorf("the key line is at %d and its certificate line at %d:\n%s", gen, cert, strings.Join(lines, "\n"))
 	}
 	// A site that keeps the session key in 9e is told 9e.
 	k = tok.keys()
@@ -227,6 +228,62 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 		if strings.Contains(l, "generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") && strings.Contains(l, "NEVER") {
 			t.Errorf("a 9e site is told %q", l)
 		}
+	}
+}
+
+// An empty key: both slots missing. The steps are in the order that works on a new key (keys
+// generate, then certificates generate, per slot, 9a then 9c), the last one is said to need a
+// touch, the warning that generate replaces a key stays, a slot that already holds a key is a short
+// remark, and the advice ends by saying to run setup again.
+func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
+	now := time.Now()
+	tok := newToken(t, now, pivattest.TouchAlways, fakeSerial)
+	k := tok.keys()
+	k.Session, k.Touch = nil, nil
+	lines := Advice(Inspect(k, anchorsOf(t, tok.piv), now), "9a")
+	var cmds []string
+	for _, l := range lines {
+		if strings.HasPrefix(l, "ykman") {
+			cmds = append(cmds, l)
+		}
+	}
+	wantOrder := []string{"keys generate", " 9a ", "certificates generate", " 9a ", "keys generate", " 9c ", "certificates generate", " 9c "}
+	if len(cmds) != 4 {
+		t.Fatalf("%d commands:\n%s", len(cmds), strings.Join(lines, "\n"))
+	}
+	for i, c := range cmds {
+		verb, slot := wantOrder[2*i], wantOrder[2*i+1]
+		if !strings.Contains(c, verb) || !strings.Contains(c, slot) {
+			t.Errorf("command %d is %q, want %q on%s", i+1, c, verb, slot)
+		}
+	}
+	text := strings.Join(lines, "\n")
+	for _, want := range []string{"needs a touch", "replaces", "already holds a key"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the advice never says %q:\n%s", want, text)
+		}
+	}
+	// The touch is said before the last command, which is the one that needs it.
+	if i := strings.Index(text, "needs a touch"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
+		t.Errorf("the touch is said after its command:\n%s", text)
+	}
+	if last := lines[len(lines)-1]; !strings.Contains(last, "run `port49 hwkey setup` again") {
+		t.Errorf("the advice ends with %q", last)
+	}
+	// A key made over a 9c key with the wrong touch policy needs its certificate again.
+	never := newToken(t, now, pivattest.TouchNever, fakeSerial)
+	policy := Advice(Inspect(never.keys(), anchorsOf(t, never.piv), now), "9a")
+	gen, cert := -1, -1
+	for i, l := range policy {
+		if strings.Contains(l, "keys generate") && strings.Contains(l, " 9c ") {
+			gen = i
+		}
+		if strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
+			cert = i
+		}
+	}
+	if gen < 0 || cert < gen {
+		t.Errorf("a replaced 9c key gets no certificate after it:\n%s", strings.Join(policy, "\n"))
 	}
 }
 
@@ -423,5 +480,31 @@ func TestTheNoModuleLineSaysPassModuleOnAMac(t *testing.T) {
 	}
 	if got := NoModuleMessage("linux"); got != ErrNoModule.Error() {
 		t.Errorf("linux: %q", got)
+	}
+}
+
+// A key whose attestation does not chain to the roots is said in plain words, with the check that really
+// failed, never one that was "not checked"; and a key that fails for another reason says nothing of roots.
+func TestAChainFailureIsSaidInPlainWords(t *testing.T) {
+	now := time.Now()
+	tok := newToken(t, now, pivattest.TouchAlways, fakeSerial)
+	other := newToken(t, now, pivattest.TouchAlways, fakeSerial)
+	r := Inspect(tok.keys(), anchorsOf(t, other.piv), now)
+	words := r.ChainFailure()
+	for _, want := range []string{"does not know the certificate this key's maker used", "newer than the broker's list",
+		"update attestation_roots_file"} {
+		if !strings.Contains(words, want) {
+			t.Errorf("the words lack %q: %q", want, words)
+		}
+	}
+	if c, ok := r.FirstFailure(); !ok || strings.HasPrefix(c.Why, "not checked") || c.Name != CheckTouchAttested {
+		t.Errorf("the first failure is %+v", c)
+	}
+	never := newToken(t, now, pivattest.TouchNever, fakeSerial)
+	if w := Inspect(never.keys(), anchorsOf(t, never.piv), now).ChainFailure(); w != "" {
+		t.Errorf("a touch policy fault was called a chain fault: %q", w)
+	}
+	if w := Inspect(tok.keys(), anchorsOf(t, tok.piv), now).ChainFailure(); w != "" {
+		t.Errorf("a ready token has a chain fault: %q", w)
 	}
 }

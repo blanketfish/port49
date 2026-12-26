@@ -8,6 +8,10 @@ description: Let people sign in with their Active Directory or LDAP password and
 People sign in with their Active Directory or LDAP password and a six-digit code from an authenticator app. port49 then gives each of
 them a certificate that lasts 12 hours. Choose this if you have no web sign-in page and no CA for people.
 
+!!! tip "Highly recommended: require a YubiKey touch"
+    With [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) on, a stolen password or
+    laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. [Turn it on](which-one-is-yours.md#security-key).
+
 You need:
 
 - the directory connected: [Groups from your directory](groups.md)
@@ -51,7 +55,7 @@ With Helm, put the block under `config.broker` in `values.yaml`. Then check the 
 
 You do this on the next page, when you sign in for the first time:
 
-1. [`port49 login --directory`](../../reference/commands/port49.md#port49-login) asks for your name, your password and a code.
+1. [`port49 login --directory`](../../reference/commands/port49.md#port49-login) asks for your directory username (not your e-mail address), your password and a code.
 2. Leave the code empty. port49 shows a QR code.
 3. Scan it with your authenticator app, and type the code the app shows.
 

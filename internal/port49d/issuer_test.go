@@ -459,3 +459,22 @@ func TestIssuingCAConfiguredFollowsTheConfig(t *testing.T) {
 		t.Fatalf("a broker with no issuance: %v", v)
 	}
 }
+
+// require_hardware_key_touch reaches the broker it is built into, and is off where it is not set
+// (spec §13 decision 77 ruling 1).
+func TestTheTouchSettingReachesTheBroker(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		iss := oidctest.NewIssuer(t)
+		cfg := brokerConfig(t, minimalPolicy)
+		cfg.Broker.ClientCAFile = ""
+		cfg.Broker.StateDir = stateDir(t)
+		cfg.Broker.Identity = oidcOnly(t, iss, t.TempDir())
+		cfg.Broker.Identity.Issuance = &oidc.Issuance{CertificateLifetime: 8 * time.Hour, RequireHardwareKeyTouch: on}
+		captureStderr(t)
+		_, b, err := buildBroker(cfg, "inventory_file x", memory.New(time.Now), seedMinter(),
+			decision.NewJSONLines(io.Discard), metrics.New(prometheus.NewRegistry()))
+		if err != nil || b.RequireHardwareKeyTouch != on {
+			t.Fatalf("setting %v: the broker has %v, %v", on, b != nil && b.RequireHardwareKeyTouch, err)
+		}
+	}
+}

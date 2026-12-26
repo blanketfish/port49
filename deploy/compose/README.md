@@ -38,15 +38,14 @@ You are `alice@example.com`, the trial's person. Stay in the same folder and run
 ./port49 identity
 ```
 
-**You should see** `port49: logged in to https://127.0.0.1:8443; the session ends at ...`, then who port49 thinks you are:
+**You should see** `Signed in as <you> until <time> (<hours>)`, then who port49 thinks you are:
 `user:alice@example.com`, with the role `network_admin` on `all_devices`.
 
 ## 3. Remove it
 
-Stop the client with the `agent pid` that `port49 login` printed. Then remove the containers and their data:
+Stop the client with `port49 logout`. Then remove the containers and their data:
 
 ```sh title="On the port49d server"
-kill <agent pid>
 docker compose -f deploy/compose/compose.yaml down -v
 ```
 <!-- --8<-- [end:trial] -->
@@ -174,6 +173,10 @@ and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](htt
 
 !!! warning "Replace the shipped `certificate_status: {disabled: true}`"
     It is there for the trial. With it, a certificate that your CA revoked still signs in.
+
+!!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
+    Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
 
 **OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep `per_login_mfa:`.
 

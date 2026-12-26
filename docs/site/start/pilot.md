@@ -109,8 +109,8 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
       --broker-ca local/broker/broker-ca.pem
     ```
 
-    **You should see:** `port49: logged in to https://127.0.0.1:8443; the session ends at ...`. The line also
-    gives an `agent pid`: note it for the way back.
+    **You should see:** `Signed in as <you> until <time> (<hours>)`, in your local time. To end it, run
+    [`port49 logout`](../reference/commands/port49.md#port49-logout).
 
 ## 4. Set up the switch
 
@@ -185,10 +185,10 @@ While port49d is stopped, don't run `docker compose up`: it starts port49d again
 2. Log in with break-glass. Follow "Turn it off again" on the switch's setup page, but skip its first step, which
    takes the switch out of the inventory: stopping port49d did that. Then put back the AAA and TACACS+ lines from
    the copy you saved, and check that your old login works over SSH and on the console before you close the session.
-3. Stop the client's agent, with the `agent pid` that `port49 login` printed:
+3. Run [`port49 logout`](../reference/commands/port49.md#port49-logout), which stops the client's agent:
 
     ```sh title="On your workstation"
-    kill <agent pid>
+    port49 logout
     ```
 
 4. Remove the containers, their data and the trial certificates, and undo your changes to the files:

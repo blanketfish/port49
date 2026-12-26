@@ -98,6 +98,28 @@ func (r Report) Failed(name string) bool {
 	return false
 }
 
+// FirstFailure is the first failed check that was made: one whose reason says "not checked" only follows
+// from an earlier failure and is never the cause.
+func (r Report) FirstFailure() (Check, bool) {
+	for _, c := range r.Checks {
+		if !c.OK && !strings.HasPrefix(c.Why, "not checked") {
+			return c, true
+		}
+	}
+	return Check{}, false
+}
+
+// ChainFailure is, in plain words, why a key is refused when the cause is that its attestation does not chain
+// to the roots in hand (the broker's list of the certificates of your key makers), and "" for any other cause.
+func (r Report) ChainFailure() string {
+	c, ok := r.FirstFailure()
+	if !ok || (c.Name != CheckTouchAttested && c.Name != CheckSessionAttested) || !strings.Contains(c.Why, "does not verify against the roots") {
+		return ""
+	}
+	return "port49 does not know the certificate this key's maker used, usually because the key is newer than the broker's list. " +
+		"Tell whoever runs port49 to update attestation_roots_file (Yubico publishes the current file)"
+}
+
 // Append adds checks to the report (status's, beyond ruling 16's), masked, and
 // recomputes Ready.
 func (r *Report) Append(checks ...Check) {

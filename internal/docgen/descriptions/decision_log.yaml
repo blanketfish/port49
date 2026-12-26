@@ -246,6 +246,8 @@ certificate.serial: "The serial of the certificate issued, as `port49 revoke --c
 certificate.issuer: "The distinguished name of the CA that issued it."
 certificate.fingerprint: "Its SHA-256 fingerprint."
 certificate.not_after: "When it expires."
+certificate.touch_proved: "Present and true when the certificate was issued on a security key's touch, because `require_hardware_key_touch` is on."
+certificate_touch.why: "On an `issue_touch_refused` record, why the proof did not verify, as one fixed word: `malformed_proof` (the proof is not a signature and three attestations), `no_exporter`, `touch_slot_chain` or `session_slot_chain` (an attestation does not chain to your `attestation_roots_file`), `device_mismatch` (the two slots are not one device's), `touch_policy` (the touch key does not need a touch each time), `session_key` (the session slot's key is not the new certificate's key) or `bad_signature` (not signed for this request and connection). The signature and attestations are never logged."
 per_login_mfa.accept: "On a `mint` or `refresh` record for a device that asks for a second factor at every login, the methods it accepts."
 per_login_mfa.reuse_for_seconds: "How long a proof is reused for, in seconds."
 per_login_mfa.levels: "The privilege levels that need the second factor."

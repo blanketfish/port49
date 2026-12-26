@@ -100,3 +100,31 @@ func TestTheSignInReasonsAreKnown(t *testing.T) {
 		}
 	}
 }
+
+// The touch at a certificate's creation has two reasons of its own (spec §5.7;
+// §13 decision 77 ruling 4), so a policy test may expect them and the
+// metrics count them.
+func TestTheIssueTouchReasonsAreKnown(t *testing.T) {
+	for r, want := range map[Reason]string{IssueTouchRequired: "issue_touch_required",
+		IssueTouchRefused: "issue_touch_refused"} {
+		if r != Reason(want) || !Known(r) {
+			t.Errorf("%q is not a known reason named %q", r, want)
+		}
+	}
+}
+
+// An issue permit says when a touch was proved, and an issue permit without one
+// does not carry the field (spec §5.7; §13 decision 77 ruling 4).
+func TestAnIssueRecordSaysATouchWasProved(t *testing.T) {
+	var b bytes.Buffer
+	l := NewJSONLines(&b)
+	l.Emit(Record{Event: EventIssue, Verdict: VerdictPermit, Reason: CertificateIssued,
+		Certificate: &Certificate{Serial: "01", Issuer: "CN=ca", Fingerprint: "sha256:ab", NotAfter: "2026-12-26T00:00:00Z",
+			TouchProved: true}})
+	l.Emit(Record{Event: EventIssue, Verdict: VerdictPermit, Reason: CertificateIssued,
+		Certificate: &Certificate{Serial: "02", Issuer: "CN=ca", Fingerprint: "sha256:cd", NotAfter: "2026-12-26T00:00:00Z"}})
+	lines := strings.Split(strings.TrimSpace(b.String()), "\n")
+	if !strings.Contains(lines[0], `"touch_proved":true`) || strings.Contains(lines[1], "touch_proved") {
+		t.Fatalf("issue records: %s\n%s", lines[0], lines[1])
+	}
+}

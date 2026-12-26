@@ -106,18 +106,33 @@ type signInAttempt struct {
 	// counted is the keys this attempt took a count on, so a broker fault can
 	// give them back.
 	counted []string
+	// touched is set once the request's security key touch was proved, and
+	// said in the issue record (spec §13 decision 77).
+	touched bool
 }
 
 // newSignInAttempt is a sign-in's state; a confirm's records are enroll's.
+//
+// The attempt's clock is read here, when the request's headers arrive, before the body (which carries the code,
+// and for a touched request comes only after the touch). The client relies on this: cmd/port49's codeStillTaken
+// counts only the time before the request opens, never the touch. TestTheBrokerTakesACodeThatWas19SecondsOld...
+// (cmd/port49/codeage_linux_test.go) fails if a handler reads the clock after readSignInBody.
 func (b *Broker) newSignInAttempt(w http.ResponseWriter, r *http.Request, event string) *signInAttempt {
 	return &signInAttempt{b: b, w: w, now: b.Now(), src: sourcePrefix(r.RemoteAddr), event: event}
 }
 
 // rec emits a deny record of event for principal ("" when none is known).
 func (s *signInAttempt) rec(event string, reason decision.Reason, principal string, si decision.SignIn) {
+	s.recTouch(event, reason, principal, si, nil)
+}
+
+// recTouch is rec for an issue_touch_refused record, which also carries the
+// proof's fixed cause.
+func (s *signInAttempt) recTouch(event string, reason decision.Reason, principal string, si decision.SignIn,
+	ct *decision.CertificateTouch) {
 	si.Source = s.src
 	s.b.emit(decision.Record{TS: s.now, Event: event, Verdict: decision.VerdictDeny, Reason: reason,
-		Principal: principal, Auth: &decision.Auth{Method: signInMethod}, SignIn: &si})
+		Principal: principal, Auth: &decision.Auth{Method: signInMethod}, SignIn: &si, CertificateTouch: ct})
 }
 
 // giveBack takes back the counts this attempt took, keys (every one when
@@ -242,7 +257,7 @@ func (s *signInAttempt) throttled(failed, principal, text string, end time.Time)
 // csrKey is the public key a sign-in's CSR proves, answering 400 when the
 // CSR does not parse, is not signed by its key, or holds a key no certificate
 // is issued for. Nothing is counted or recorded: it is no attempt.
-func (s *signInAttempt) csrKey(raw string) (crypto.PublicKey, bool) {
+func (s *signInAttempt) csrKey(raw string) (crypto.PublicKey, []byte, bool) {
 	der, err := base64.RawURLEncoding.DecodeString(raw)
 	var csr *x509.CertificateRequest
 	if err == nil {
@@ -253,13 +268,39 @@ func (s *signInAttempt) csrKey(raw string) (crypto.PublicKey, bool) {
 	}
 	if err != nil {
 		writeError(s.w, http.StatusBadRequest, "bad_request", "the CSR does not parse, or its signature is not its key's")
-		return nil, false
+		return nil, nil, false
 	}
 	if why := issuableKey(csr.PublicKey); why != "" {
 		writeError(s.w, http.StatusBadRequest, "bad_request", why)
-		return nil, false
+		return nil, nil, false
 	}
-	return csr.PublicKey, true
+	return csr.PublicKey, der, true
+}
+
+// touch judges the security key's touch the request carries, when the broker
+// requires one, before anything is counted, taken or asked of the directory
+// (spec §13 decision 77 ruling 3). It has answered, and returns false, when
+// the request goes no further. No principal is known yet, so none is recorded.
+func (s *signInAttempt) touch(r *http.Request, der []byte, pub crypto.PublicKey, touch *api.IssueTouch) bool {
+	out, cause, why := s.b.issueTouch(r, der, pub, touch, s.now)
+	switch out {
+	case touchNoRoots:
+		s.b.touchUnavailable(s.w)
+		return false
+	case touchMissing:
+		s.rec(s.event, decision.IssueTouchRequired, "", decision.SignIn{})
+		s.b.Metrics.SignIns.WithLabelValues("refused").Inc()
+		writeError(s.w, http.StatusUnauthorized, string(decision.IssueTouchRequired), cause)
+		return false
+	case touchRefused:
+		s.recTouch(s.event, decision.IssueTouchRefused, "", decision.SignIn{}, &decision.CertificateTouch{Why: why})
+		s.b.Metrics.SignIns.WithLabelValues("refused").Inc()
+		writeError(s.w, http.StatusUnauthorized, string(decision.IssueTouchRefused), cause)
+		return false
+	case touchProved:
+		s.touched = true
+	}
+	return true
 }
 
 // underLimit takes one attempt under key and reports whether it is within
@@ -497,7 +538,7 @@ func (s *signInAttempt) succeeded(ctx context.Context, cfg *oidc.PasswordSignIn,
 func (s *signInAttempt) issue(pub crypto.PublicKey, principal, entryID string) {
 	sign := s.signOf(principal, entryID)
 	auth := &decision.Auth{Method: signInMethod, DirectoryPassword: directoryPasswordAuth(sign)}
-	if s.b.issueTo(s.w, s.now, pub, sign, auth, &decision.SignIn{Source: s.src}) {
+	if s.b.issueTouched(s.w, s.now, pub, sign, auth, &decision.SignIn{Source: s.src}, s.touched) {
 		s.b.Metrics.SignIns.WithLabelValues("issued").Inc()
 	}
 }
@@ -542,10 +583,14 @@ func handleKey(handle string) string {
 
 // readSignInBody reads r's body into v, refusing a body with another member
 // and naming none of it.
-func readSignInBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
+func (b *Broker) readSignInBody(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
 	dec.DisallowUnknownFields()
 	if err := decodeOne(dec, v); err != nil {
+		if b.bodyAbandoned(err) {
+			writeError(w, http.StatusBadRequest, "bad_request", "the request's body did not arrive")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "bad_request", "the body is not a sign-in: "+shape+trailingNote(err))
 		return false
 	}
@@ -566,7 +611,7 @@ func (b *Broker) signIn(w http.ResponseWriter, r *http.Request) {
 			"(broker.identity has no directory_password verifier)")
 		return
 	}
-	s := b.newSignInAttempt(w, r, decision.EventIssue)
+	s := b.newSignInAttempt(w, r, decision.EventIssue) // the code is judged at this clock, before the body: the client relies on it
 	if b.enrollmentLost() != "" {
 		s.storeLost("")
 		return
@@ -576,11 +621,11 @@ func (b *Broker) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req api.SignInRequest
-	if !readSignInBody(w, r, &req, `{"name", "password", "code", "csr"}`) {
+	if !b.readSignInBody(w, r, &req, `{"name", "password", "code", "csr"}`) {
 		return
 	}
-	pub, ok := s.csrKey(req.CSR) // 400 on a bad CSR, before anything is counted
-	if !ok {
+	pub, der, ok := s.csrKey(req.CSR) // 400 on a bad CSR, before anything is counted
+	if !ok || !s.touch(r, der, pub, req.Touch) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), holdTimeout)
@@ -778,7 +823,7 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 			"(broker.identity has no directory_password verifier)")
 		return
 	}
-	s := b.newSignInAttempt(w, r, decision.EventEnroll)
+	s := b.newSignInAttempt(w, r, decision.EventEnroll) // as signIn: the clock is read before the body
 	if b.enrollmentLost() != "" {
 		s.storeLost("")
 		return
@@ -788,11 +833,11 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req api.ConfirmRequest
-	if !readSignInBody(w, r, &req, `{"handle", "code", "csr"}`) {
+	if !b.readSignInBody(w, r, &req, `{"handle", "code", "csr"}`) {
 		return
 	}
-	pub, ok := s.csrKey(req.CSR)
-	if !ok {
+	pub, der, ok := s.csrKey(req.CSR)
+	if !ok || !s.touch(r, der, pub, req.Touch) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), holdTimeout)

@@ -2194,7 +2194,7 @@ func l67Said(screen string, secrets ...string) string {
 	var out []string
 	for _, ln := range strings.Split(strings.ReplaceAll(screen, "\r", ""), "\n") {
 		ln = strings.TrimSpace(ln)
-		if ln == "" || !l67Printable.MatchString(ln) || strings.HasPrefix(ln, "key:") || strings.HasPrefix(ln, "directory name [") {
+		if ln == "" || !l67Printable.MatchString(ln) || strings.HasPrefix(ln, "key:") || strings.HasPrefix(ln, "directory name [") || strings.HasPrefix(ln, "directory username, not your e-mail address [") {
 			continue
 		}
 		for _, s := range secrets {

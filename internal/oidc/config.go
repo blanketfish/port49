@@ -192,4 +192,8 @@ const (
 type Issuance struct {
 	// CertificateLifetime is certificate_lifetime: 12h by default, 1h to 24h.
 	CertificateLifetime time.Duration
+	// RequireHardwareKeyTouch is require_hardware_key_touch (spec §13 decision
+	// 77): a certificate is issued to a person only with a security key's
+	// touch proof, judged by the per_login_mfa attestation roots.
+	RequireHardwareKeyTouch bool
 }

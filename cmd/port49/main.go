@@ -54,6 +54,7 @@ const usage = `usage:
   port49 login [--config FILE] [--broker URL] --delete-key
   port49 token [--enable] [--ttl DURATION] [--json] DEVICE
   port49 refresh
+  port49 logout [--config FILE] [--broker URL]
   port49 identity [--json]
   port49 ssh [--ttl DURATION] [--port N] [--ssh PATH] [--ssh-config FILE] [-v]
              DEVICE [-- COMMAND...]
@@ -150,6 +151,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"login":    login,
 	"token":    tokenCmd,
 	"refresh":  refreshCmd,
+	"logout":   logoutCmd,
 	"identity": identityCmd,
 	"ssh":      sshCmd,
 	// What login starts; not for typing.
@@ -246,6 +248,9 @@ type sessionFlags struct {
 	// pin is the key's PIN while it is held: read from pinFD in the agent,
 	// asked in the login. Never logged; zeroed by whoever sets it.
 	pin []byte
+	// touch proves a security key's touch for a certificate request, when the
+	// broker asks for one (decision 77); set by issueCertificate, nil otherwise.
+	touch *touchSigner
 }
 
 // brokerVerifier is the VerifyConnection that checks the broker's
@@ -312,8 +317,8 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&s.oidc, "oidc", false, "Sign in at your identity provider, in a browser.")
 	fs.BoolVar(&s.directory, "directory", false, "Sign in with your directory password and authenticator code. It asks "+
 		"for both, and helps you set up an authenticator the first time.")
-	fs.StringVar(&s.signInName, "name", "", "The name to offer at the --directory prompt. Default: sign_in_name in your "+
-		"config file, or your user name on this computer.")
+	fs.StringVar(&s.signInName, "name", "", "The directory username to offer at the --directory prompt, not your e-mail "+
+		"address. Default: sign_in_name in your config file, or your user name on this computer.")
 	fs.StringVar(&s.issuer, "issuer", "", "With --oidc: the issuer URL of the identity provider to use. Needed only when "+
 		"the broker lists more than one.")
 	fs.StringVar(&s.oidcCA, "oidc-ca", "", "With --oidc: a PEM file with the CA that issued the identity provider's "+
@@ -322,7 +327,7 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 		"Set it if your identity provider accepts only one. Default: any free port.")
 	fs.BoolVar(&s.noBrowser, "no-browser", false, "With --oidc: print the address to sign in at, and open no browser.")
 	fs.BoolVar(&s.signIn, "sign-in", false, "With --oidc or --directory: sign in again even if your certificate is still "+
-		"good. Stop the running agent first: `port49 login` printed its process ID (agent pid) when it started it.")
+		"good. Run `port49 logout` first, which stops the running agent.")
 	fs.StringVar(&s.broker, "broker", "", "The broker's address, https://HOST:PORT. Required here or in your config file.")
 	fs.StringVar(&s.cert, "cert", "", "Your own client certificate, a PEM file. Leave it out if it is on the security key "+
 		"that --key names.")
@@ -632,7 +637,7 @@ func login(args []string, stdout, stderr io.Writer) int {
 		}
 		if other != "" {
 			fmt.Fprintf(stderr, "port49 login: %s already holds the agent; run 'port49 refresh' to extend that session, "+
-				"or stop that agent first\n", other)
+				"or run `port49 logout` to stop that agent first\n", other)
 			return 1
 		}
 		return refreshRunning(ctx, &sf, st, stdout, stderr)
@@ -649,13 +654,18 @@ func login(args []string, stdout, stderr io.Writer) int {
 
 // refreshRunning refreshes the session of the agent that is already logged in.
 func refreshRunning(ctx context.Context, sf *sessionFlags, st agent.Status, stdout, stderr io.Writer) int {
-	fmt.Fprintf(stdout, "port49: already logged in to %s; refreshing\n", st.Broker)
+	if !humanOut(stdout) {
+		fmt.Fprintf(stdout, "port49: already logged in to %s; refreshing\n", st.Broker)
+	}
 	out, err := agent.NewClient(sf.socket).Refresh(ctx, "")
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 login: refreshing the running agent's session:", unprefixed(err))
 		return 1
 	}
-	printRefresh(stdout, out)
+	printLoginRefresh(stdout, out)
+	if humanOut(stdout) {
+		sayLoggedIn(ctx, sf, stdout)
+	}
 	return 0
 }
 
@@ -774,8 +784,11 @@ func startAgentDown(sf *sessionFlags, issued bool, stdout, stderr io.Writer) (in
 		case <-time.After(100 * time.Millisecond):
 		}
 		if st, err := agent.NewClient(sf.socket).Status(ctx); err == nil {
-			fmt.Fprintf(stdout, "port49: logged in to %s; the session ends at %s (agent pid %d, log %s)\n",
-				st.Broker, st.SessionEndsAt, cmd.Process.Pid, logPath)
+			// A script reads the pid and the log from this line; a person at a terminal gets one closing line.
+			if !humanOut(stdout) {
+				fmt.Fprintf(stdout, "port49: logged in to %s; the session ends at %s (agent pid %d, log %s)\n",
+					st.Broker, st.SessionEndsAt, cmd.Process.Pid, logPath)
+			}
 			// The session is up whatever the refresh does: a failure is
 			// said, and the login still succeeds, unless the broker refused
 			// a certificate it issued.
@@ -790,7 +803,10 @@ func startAgentDown(sf *sessionFlags, issued bool, stdout, stderr io.Writer) (in
 				fmt.Fprintln(stderr, "port49 login: logged in, but the refresh of your live device sessions failed:",
 					unprefixed(err))
 			default:
-				printRefresh(stdout, out)
+				printLoginRefresh(stdout, out)
+			}
+			if humanOut(stdout) {
+				sayLoggedIn(ctx, sf, stdout)
 			}
 			return 0, false
 		}
@@ -863,7 +879,10 @@ func agentMain(args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "port49 agent:", unprefixed(err))
 		return 1
 	}
-	defer os.Remove(sf.socket)
+	// Remove the socket at exit only while it is this agent's own: a login that follows a logout at once
+	// makes a new agent's socket at this path while this one still waits for calls in progress.
+	mine, _ := os.Lstat(sf.socket)
+	defer removeSocketIfOwn(sf.socket, mine)
 	srv := &http.Server{Handler: panicsafe.Wrap(a.Handler(), nil), ReadHeaderTimeout: 10 * time.Second, ConnContext: agent.ConnContext}
 	go func() { _ = srv.Serve(ln) }()
 	fmt.Fprintf(stderr, "port49 agent: connected to %s; the session ends at %s (max_session_age %ds)\n",
@@ -934,6 +953,17 @@ func revokedWords(agentLog string) string {
 		}
 	}
 	return "it was revoked"
+}
+
+// removeSocketIfOwn removes path only if it is still the file mine describes (the same file, made at the same
+// instant: a freed inode is reused).
+func removeSocketIfOwn(path string, mine os.FileInfo) {
+	if mine == nil {
+		return
+	}
+	if now, err := os.Lstat(path); err == nil && os.SameFile(mine, now) && mine.ModTime().Equal(now.ModTime()) {
+		_ = os.Remove(path)
+	}
 }
 
 // shutdownSocket ends the agent's socket server. Shutdown, not Close: the

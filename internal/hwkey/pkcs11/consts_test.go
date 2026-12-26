@@ -31,3 +31,22 @@ func TestFunctionIndexes(t *testing.T) {
 		}
 	}
 }
+
+// The token-info flags follow the PKCS#11 v2.40 header (pkcs11t.h). A wrong
+// CKF_USER_PIN_LOCKED made the blocked-PIN check read a different flag, so a real
+// blocked key was asked for its PIN. libykcs11 sets these three by the PIN's tries
+// left (2, 1, 0), as its C_GetTokenInfo shows.
+func TestTokenInfoFlagsAreTheHeaders(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		got, want uint
+	}{
+		{"CKF_USER_PIN_COUNT_LOW", ckfPINCountLow, 0x00010000},
+		{"CKF_USER_PIN_FINAL_TRY", ckfPINFinalTry, 0x00020000},
+		{"CKF_USER_PIN_LOCKED", ckfUserPINLocked, 0x00040000},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %#x, want %#x", c.name, c.got, c.want)
+		}
+	}
+}
