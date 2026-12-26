@@ -16,6 +16,8 @@ type l106Closed struct {
 	Ended         bool          // the session's channel ended
 	TransportDown bool          // the SSH connection was gone too (a keepalive got no answer)
 	After         time.Duration // from the command's Enter to the channel's end
+	// TransportAfter is from the Enter to the first keepalive the SSH connection did not answer.
+	TransportAfter time.Duration
 }
 
 // l106Run is everything one platform's run observed.
@@ -39,24 +41,44 @@ func l106NotReached(text string) bool {
 	return strings.Contains(strings.ToLower(text), "not reached")
 }
 
-// l106Candidates are the commands to try, in order, for user's sessions. id is an SR Linux
-// session id from the session table; on Junos it is the session's terminal.
-func l106Candidates(platform, user, id string) []string {
-	switch {
-	case strings.HasPrefix(platform, "juniper_"):
-		c := []string{"request system logout user " + user}
-		if id != "" { // the session's terminal, from `show system users`
-			c = append(c, "request system logout terminal "+id)
-		}
-		return c
-	case platform == "nokia_srlinux":
-		return []string{
-			"tools system aaa authentication session " + id + " close",
-			"tools system aaa authentication session " + id + " delete",
-			"tools system aaa authentication session " + id + " disconnect",
+// l106Candidates are the Junos commands to try, in order, for user's sessions; tty is a session's
+// terminal from `show system users`. Other platforms have none: SR Linux closes a session by its id
+// (l106Steps).
+func l106Candidates(platform, user, tty string) []string {
+	if !strings.HasPrefix(platform, "juniper_") {
+		return nil
+	}
+	c := []string{"request system logout user " + user}
+	if tty != "" {
+		c = append(c, "request system logout terminal "+tty)
+	}
+	return c
+}
+
+// l106Step is one SR Linux close command: the verb, run on the session-table row whose service is
+// Service. SR Linux lists one login twice, as an sshd row and as a srlinux-cli row.
+type l106Step struct{ Service, Verb string }
+
+// l106Steps are SR Linux's commands in the order they are tried, each only if the connection is
+// still up after the one before: `disconnect` on the CLI row (the device's help calls it "disconnect the
+// cli session"), then `stop` on the sshd row (its help: the process belonging to the session is
+// terminated).
+var l106Steps = []l106Step{{"srlinux-cli", "disconnect"}, {"sshd", "stop"}}
+
+// l106StepCmd is step's command for session id.
+func l106StepCmd(st l106Step, id string) string {
+	return "tools system aaa authentication session " + id + " " + st.Verb
+}
+
+// l106Rows are the ids of user's session-table rows with the given service, in table order.
+func l106Rows(out, user, service string) []string {
+	var ids []string
+	for _, s := range l76Sessions(out) {
+		if s.User == user && s.Service == service {
+			ids = append(ids, s.ID)
 		}
 	}
-	return nil
+	return ids
 }
 
 // l106SessionIDs are the ids of user's rows in SR Linux's session table.
@@ -166,14 +188,9 @@ func l106Err(err error) string {
 	return l106Long.ReplaceAllString(r.Replace(err.Error()), "<LONG>")
 }
 
-// l106Fill is an SR Linux close command with the session id in it replaced by id.
-func l106Fill(cmd, id string) string {
-	f := strings.Fields(cmd)
-	for i := 0; i+1 < len(f); i++ {
-		if f[i] == "session" {
-			f[i+1] = id
-			break
-		}
-	}
-	return strings.Join(f, " ")
+// l106Say is a command's or tool's own words for a note, with the credential words respelled so a
+// line that merely names a token is kept.
+func l106Say(s string) string {
+	r := strings.NewReplacer("password", "pw", "Password", "pw", "token", "tk", "Token", "tk", "secret", "sk")
+	return l106Clean(r.Replace(s))
 }

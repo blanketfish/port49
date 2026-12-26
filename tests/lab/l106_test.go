@@ -79,20 +79,32 @@ func l106Cmd(l *lab, sh *labShell, cmd string, per time.Duration) (out string, t
 	}
 }
 
-// l106Alive says whether sh still runs `show version` and prints its answer.
-func l106Alive(l *lab, sh *labShell) bool {
+// l106Alive says whether sh still runs `show version` and prints its answer, and what it printed.
+func l106Alive(l *lab, sh *labShell) (bool, string) {
 	out, _, ended, err := l106Cmd(l, sh, "show version", 30*time.Second)
-	return !ended && err == nil && (strings.Contains(out, "Software Version") || strings.Contains(out, "Junos:"))
+	c := l106Clean(out)
+	if ended {
+		return false, "the session ended"
+	}
+	if err != nil {
+		return false, "no answer: " + err.Error()
+	}
+	ok := strings.Contains(out, "Software Version") || strings.Contains(out, "Junos:")
+	return ok, firstLine(strings.TrimSpace(strings.TrimPrefix(c, "show version")))
 }
 
-// l106Watch waits up to d from t0 for sh to end and, if it did, asks the SSH connection whether it
-// is still there.
+// l106Watch waits up to d from t0 for sh's channel to end; then it asks the SSH connection with a
+// keepalive every 2 s for up to 30 s whether it is still there.
 func l106Watch(sh *labShell, t0 time.Time, d time.Duration) l106Closed {
 	for time.Now().Before(t0.Add(d)) {
 		if sh.ended() {
 			c := l106Closed{Ended: true, After: time.Since(t0)}
-			time.Sleep(time.Second)
-			c.TransportDown = sh.c.keepalive != nil && sh.c.keepalive(5*time.Second) != nil
+			for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(2 * time.Second) {
+				if sh.c.keepalive == nil || sh.c.keepalive(5*time.Second) != nil {
+					c.TransportDown, c.TransportAfter = true, time.Since(t0)
+					break
+				}
+			}
 			return c
 		}
 		time.Sleep(200 * time.Millisecond)
@@ -212,120 +224,118 @@ func l106Run1(t *testing.T, l *lab) {
 	revText, revCode := bobAdmin.run("--principal", slicePrincipal)
 	run.RevokeText = revText
 	note("(a) `port49 revoke --principal %s` exit %d:\n\n```\n%s\n```", slicePrincipal, revCode, l106Clean(revText))
-	run.ARunsAfterRevoke = l106Alive(l, shA)
-	note("(a) A's open session after the revocation runs `show version`: %v", run.ARunsAfterRevoke)
+	var aSaid string
+	run.ARunsAfterRevoke, aSaid = l106Alive(l, shA)
+	note("(a) A's open session after the revocation runs `show version`: %v (%s)", run.ARunsAfterRevoke, aSaid)
 
 	// (b)
-	var ids []string
+
 	if junos {
-		ids = l106JunosTTYs(before, sliceUser)
+
+		note("Junos help, B typed `request system logout ?`:\n\n```\n%s\n```", l106Help(shB, "request system logout"))
 	} else {
-		ids = l106SessionIDs(before, sliceUser)
-		for _, h := range []string{"tools", "tools system", "tools system aaa", "tools system aaa authentication", "tools system aaa authentication session"} {
+		for _, h := range []string{"tools system disconnect", "tools system aaa authentication session " + l106First(l106Rows(before, sliceUser, "srlinux-cli")),
+			"tools system aaa authentication session " + l106First(l106Rows(before, sliceUser, "sshd"))} {
 			note("SR Linux help, B typed `%s ?`:\n\n```\n%s\n```", h, l106Help(shB, h))
 		}
 	}
-	if junos {
-		note("Junos help, B typed `request system logout ?`:\n\n```\n%s\n```", l106Help(shB, "request system logout"))
-	} else if len(ids) > 0 {
-		note("SR Linux help, B typed `tools system aaa authentication session %s ?`:\n\n```\n%s\n```", ids[0],
-			l106Help(shB, "tools system aaa authentication session "+ids[0]))
-	}
-	// attempts are the commands to try; idx is which of A's ids (SR Linux lists a login twice, the sshd
-	// row and the srlinux-cli row) a command names, in table order.
-	type attempt struct {
-		cmd string
-		idx int
-	}
-	var attempts []attempt
-	if junos {
-		for _, c := range l106Candidates(l.p.name, sliceUser, l106First(ids)) {
-			attempts = append(attempts, attempt{c, 0})
-		}
-	} else {
-		for i, id := range ids {
-			for _, c := range l106Candidates(l.p.name, sliceUser, id) {
-				attempts = append(attempts, attempt{c, i})
-			}
-		}
-	}
-	var worked string
-	workedIdx := 0
-	for _, at := range attempts {
-		cmd := at.cmd
-		t0 := time.Now()
-		out, took, ended, err := l106Cmd(l, shB, cmd, 60*time.Second)
-		note("(b) B typed `%s`: back after %s (B's session ended %v, err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), ended, err, l106Clean(out))
-		if ended {
-			break
-		}
-		c := l106Watch(shA, t0, 30*time.Second)
-		if c.Ended {
-			run.A, worked, workedIdx = c, cmd, at.idx
-			break
-		}
-		note("(b) A's session did not end within 30s of `%s`", cmd)
-		note("(b) sessions after the failed `%s`:\n\n```\n%s\n```", cmd, l106Clean(listOf(shB)))
+	// closeA runs the platform's close commands from closer for user's login number idx in the
+	// table listed (counting from 0, or from the end when idx is negative) and watches victim.
+	// It returns the commands typed and what the client saw. On Junos the commands are alternatives
+	// and the first that ends the session stops the search; on SR Linux they are steps, run one after
+	// the other until the channel and the connection are both gone.
+	closeA := func(closer, victim *labShell, listed string, idx int, tag string) (cmds []string, c l106Closed) {
 		if junos {
-			log, _, _, _ := l106Cmd(l, shB, "show log messages | last 40 | no-more", 30*time.Second)
-			note("(b) `show log messages | last 40`:\n\n```\n%s\n```", l106Clean(log))
+			for _, cmd := range l106Candidates(l.p.name, sliceUser, l106First(l106JunosTTYs(listed, sliceUser))) {
+				t0 := time.Now()
+				out, took, ended, err := l106Cmd(l, closer, cmd, 60*time.Second)
+				note("%s: `%s` typed: back after %s (the closing session ended %v, err %v):\n\n```\n%s\n```", tag, cmd, took.Round(10*time.Millisecond), ended, err, l106Clean(out))
+				cmds = append(cmds, cmd)
+				c = l106Watch(victim, t0, 30*time.Second)
+				if c.Ended {
+					return cmds, c
+				}
+				note("%s: the session did not end within 30s of `%s`", tag, cmd)
+				note("%s: sessions after:\n\n```\n%s\n```", tag, l106Clean(listOf(shB)))
+				log, _, _, _ := l106Cmd(l, closer, "show log messages | last 40 | no-more", 30*time.Second)
+				note("%s: `show log messages | last 40`:\n\n```\n%s\n```", tag, l106Clean(log))
+			}
+			return cmds, c
 		}
+		for _, st := range l106Steps {
+			rows := l106Rows(listed, sliceUser, st.Service)
+			i := idx
+			if i < 0 {
+				i = len(rows) + i
+			}
+			if i < 0 || i >= len(rows) {
+				note("%s: no %s row number %d for the user in the table", tag, st.Service, idx)
+				return cmds, c
+			}
+			cmd := l106StepCmd(st, rows[i])
+			t0 := time.Now()
+			out, took, ended, err := l106Cmd(l, closer, cmd, 60*time.Second)
+			note("%s: `%s` typed: back after %s (the closing session ended %v, err %v):\n\n```\n%s\n```", tag, cmd, took.Round(10*time.Millisecond), ended, err, l106Clean(out))
+			cmds = append(cmds, cmd)
+			c = l106Watch(victim, t0, 40*time.Second)
+			note("%s: after `%s`: the session's channel ended %v after %s; the SSH connection gone %v after %s", tag, cmd, c.Ended, c.After.Round(100*time.Millisecond), c.TransportDown, c.TransportAfter.Round(100*time.Millisecond))
+			if c.Ended && c.TransportDown {
+				return cmds, c
+			}
+			listed = listOf(closer)
+		}
+		return cmds, c
 	}
-	run.Cmd = worked
-	run.BSurvives = l106Alive(l, shB)
-	cStays := l106Alive(l, shC)
-	note("(b) after the close: B's session runs `show version`: %v; C's: %v", run.BSurvives, cStays)
+	bCmds, bClosed := closeA(shB, shA, before, 0, "(b)")
+	run.A = bClosed
+	if len(bCmds) > 0 && bClosed.Ended {
+		run.Cmd = strings.Join(bCmds, "; ")
+	}
+	nWorked := len(bCmds)
+	note("(b) the sessions after:\n\n```\n%s\n```", l106Clean(listOf(shB)))
+	var bAlive, cAlive bool
+	var bSaid, cSaid string
+	bAlive, bSaid = l106Alive(l, shB)
+	cAlive, cSaid = l106Alive(l, shC)
+	run.BSurvives = bAlive
+	note("(b) after the close: B's session runs `show version`: %v (%s); C's: %v (%s)", bAlive, bSaid, cAlive, cSaid)
 
 	// (c) A's agent is ended by the revocation; a mint is refused.
 	gone := agentEnded(alicePID)
 	said, tok := l29Mint(aliceSock, l.p.node)
 	run.AReloginRefused = tok == ""
-	note("(c) A's agent ended: %v; a mint for A after the close: %s", gone, l106Clean(said))
+	note("(c) A's agent ended: %v; a mint for A after the close: %s", gone, l106Say(said))
 	shA.Close()
 
 	// (d) lift, then A has two sessions and C its one (C's is still open from the start).
 	liftText, liftOK := bobAdmin.cli("--lift", "--principal", slicePrincipal)
-	note("(d) lift: ok %v: %s", liftOK, l106Clean(liftText))
+	note("(d) lift: ok %v: %s", liftOK, l106Say(liftText))
 	aliceSock2, _, stopAlice2 := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
 	defer stopAlice2()
 	shA1 := login(sliceUser, aliceSock2)
 	shA2 := login(sliceUser, aliceSock2)
 	mid := listOf(shB)
 	note("(d) sessions with A's two and C's one:\n\n```\n%s\n```", l106Clean(mid))
-	if worked != "" {
-		cmd := worked
-		if !junos {
-			ids2 := l106SessionIDs(mid, sliceUser)
-			if len(ids2) <= workedIdx {
-				t.Fatalf("INVALID: A's two sessions are not in the table:\n%s", l106Clean(mid))
-			}
-			cmd = l106Fill(worked, ids2[workedIdx])
+	if run.Cmd != "" {
+		var dCmds []string
+		if junos {
+			dCmds, run.DA1 = closeA(shB, shA1, mid, 0, "(d)")
+			run.DA2 = l106Watch(shA2, time.Now(), 5*time.Second)
+		} else {
+			dCmds, run.DA1 = closeA(shB, shA1, mid, 0, "(d)")
+			run.DA2 = l106Watch(shA2, time.Now(), 5*time.Second)
 		}
-		t0 := time.Now()
-		out, took, _, _ := l106Cmd(l, shB, cmd, 60*time.Second)
-		note("(d) B typed `%s`: prompt back in %s:\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), l106Clean(out))
-		run.DA1 = l106Watch(shA1, t0, 30*time.Second)
-		run.DA2 = l106Watch(shA2, t0, 5*time.Second)
-		run.DC = l106Closed{}
-		if shC.ended() {
-			run.DC.Ended = true
-		}
-		run.DCRuns = !shC.ended() && l106Alive(l, shC)
-		note("(d) after: A's first session %+v, A's second %+v, C's ended %v and runs %v", run.DA1, run.DA2, run.DC.Ended, run.DCRuns)
+		_ = dCmds
+		run.DC = l106Closed{Ended: shC.ended()}
+		run.DCRuns, cSaid = l106Alive(l, shC)
+		note("(d) after: A's first session %+v, A's second %+v, C's ended %v and runs `show version` %v (%s)", run.DA1, run.DA2, run.DC.Ended, run.DCRuns, cSaid)
 		note("(d) sessions after:\n\n```\n%s\n```", l106Clean(listOf(shB)))
 	}
+	_ = shA1
 
 	// (e) A in again, port49d stopped, break-glass closes it.
 	shE := login(sliceUser, aliceSock2)
 	eList := listOf(shB)
-	eID := ""
-	if junos {
-		if ts := l106JunosTTYs(eList, sliceUser); len(ts) > 0 {
-			eID = ts[len(ts)-1]
-		}
-	} else if ids := l106SessionIDs(eList, sliceUser); len(ids) >= 2 {
-		eID = ids[len(ids)-2+workedIdx%2]
-	}
 	if err := l.stopDaemon(); err != nil {
 		t.Fatalf("could not stop port49d for cell (e): %v", err)
 	}
@@ -334,23 +344,15 @@ func l106Run1(t *testing.T, l *lab) {
 		note("(e) break-glass login with port49d stopped failed: %s", l106Err(bgErr))
 	} else {
 		run.EUsed = "break-glass"
-		cmd := worked
-		if worked == "" {
-			cmd = l106Candidates(l.p.name, sliceUser, eID)[0]
-		} else if !junos {
-			cmd = l106Fill(worked, eID)
-		}
-		t0 := time.Now()
-		out, took, _, _ := l106Cmd(l, bg, cmd, 60*time.Second)
-		note("(e) break-glass typed `%s`: prompt back in %s:\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), l106Clean(out))
-		run.E = l106Watch(shE, t0, 30*time.Second)
-		note("(e) A's session: %+v; break-glass session still runs: %v", run.E, l106Alive(l, bg))
+		_, run.E = closeA(bg, shE, eList, -1, "(e)")
+		bgAlive, bgSaid := l106Alive(l, bg)
+		note("(e) A's session: %+v; the break-glass session still runs `show version`: %v (%s)", run.E, bgAlive, bgSaid)
 		bg.Close()
 	}
 	if err := l.startDaemonWith(cfg, true); err != nil {
 		t.Fatalf("could not restart port49d after cell (e): %v", err)
 	}
-	_ = shA1
+	_ = nWorked
 
 	failed := l106Grade(run)
 	stop()

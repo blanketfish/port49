@@ -16,21 +16,35 @@ func TestL106NotReached(t *testing.T) {
 }
 
 func TestL106Candidates(t *testing.T) {
-	j := l106Candidates("juniper_vjunos-router", "slice01", "4321")
-	if len(j) != 2 || j[0] != "request system logout user slice01" || j[1] != "request system logout terminal 4321" {
+	j := l106Candidates("juniper_vjunos-router", "slice01", "p3")
+	if len(j) != 2 || j[0] != "request system logout user slice01" || j[1] != "request system logout terminal p3" {
 		t.Fatalf("junos candidates: %v", j)
 	}
-	s := l106Candidates("nokia_srlinux", "slice01", "17")
-	for _, c := range s {
-		if strings.Contains(c, "<id>") || strings.Contains(c, "slice01<") {
-			t.Errorf("a placeholder is left in %q", c)
-		}
+	if got := l106Candidates("juniper_vsrx", "x", ""); len(got) != 1 {
+		t.Errorf("without a terminal there is only the by-name command: %v", got)
 	}
-	if len(s) == 0 || !strings.Contains(s[0], "17") {
-		t.Errorf("srlinux candidates carry no session id: %v", s)
+	if got := l106Candidates("nokia_srlinux", "x", "1"); len(got) != 0 {
+		t.Errorf("SR Linux closes by session id, not by candidate: %v", got)
 	}
-	if got := l106Candidates("cisco_nxos", "x", ""); len(got) != 0 {
-		t.Errorf("a platform this entry does not measure has candidates: %v", got)
+}
+
+func TestL106Steps(t *testing.T) {
+	if got := l106StepCmd(l106Steps[0], "19"); got != "tools system aaa authentication session 19 disconnect" {
+		t.Errorf("step 1: %q", got)
+	}
+	if got := l106StepCmd(l106Steps[1], "18"); got != "tools system aaa authentication session 18 stop" {
+		t.Errorf("step 2: %q", got)
+	}
+	out := "| ID | User | Service | Method | Priv | TTY | Login | Role |\n" +
+		"| 17 | slice01 | sshd | tacacs | 15 | ssh | 2026 | p49-admin |\n" +
+		"| 18 | slice01 | srlinux-cli | tacacs | 15 | pts/1 | 2026 | p49-admin |\n" +
+		"| 19 | slice01 | sshd | tacacs | 15 | ssh | 2026 | p49-admin |\n" +
+		"| 20 | slice01 | srlinux-cli | tacacs | 15 | pts/2 | 2026 | p49-admin |\n"
+	if got := l106Rows(out, "slice01", "srlinux-cli"); len(got) != 2 || got[0] != "18" || got[1] != "20" {
+		t.Errorf("cli rows: %v", got)
+	}
+	if got := l106Rows(out, "slice01", "sshd"); len(got) != 2 || got[1] != "19" {
+		t.Errorf("sshd rows: %v", got)
 	}
 }
 
@@ -119,11 +133,5 @@ func TestL106JunosTTYs(t *testing.T) {
 	out := "USER     TTY      FROM       LOGIN@  IDLE WHAT\nslice01  p0       10.0.0.1   9:00PM  -    cli\nslice02  p1       10.0.0.1   9:00PM  -    cli\nslice01  p2       10.0.0.1   9:01PM  -    cli\n"
 	if got := l106JunosTTYs(out, "slice01"); len(got) != 2 || got[0] != "p0" || got[1] != "p2" {
 		t.Errorf("ttys: %v", got)
-	}
-}
-
-func TestL106Fill(t *testing.T) {
-	if got := l106Fill("tools system aaa authentication session 17 close", "42"); got != "tools system aaa authentication session 42 close" {
-		t.Errorf("fill: %q", got)
 	}
 }
