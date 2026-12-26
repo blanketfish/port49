@@ -32,6 +32,15 @@ grants:
   - {subject: slice_peer, scope: all_devices, roles: [network_admin], max_privilege: admin}
 # The device key sets live in the policy (decision 53 ruling 3); the lab
 # harness sets the secret for port49d.
+# SR Linux has no shipped adapter, so without this port49 sends it no priv-lvl and the device refuses
+# the login (its server group has priv-lvl-authorization on). The lab's config sends priv-lvl=15.
+platforms:
+  nokia_srlinux:
+    supports: [session]
+    privilege:
+      readonly: ["priv-lvl=1"]
+      operator: ["priv-lvl=1"]
+      admin: ["priv-lvl=15"]
 keys:
   lab_key:
     current: {version: 1, secret_ref: env:PORT49_KEY_LAB}
