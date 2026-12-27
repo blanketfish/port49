@@ -73,9 +73,10 @@ func binaries() []binary {
 		{Name: "port49d", Title: "port49d commands", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
 				names, err := tableCommandNames(root, "internal/port49d/main.go", "daemonSubcommands", "port49d")
-				// key is a word before three commands, each with its own flags.
+				// key is a word before four commands, each with its own flags.
 				if i := slices.Index(names, "port49d key"); i >= 0 {
-					names = slices.Insert(names, i+1, "port49d key sealing", "port49d key device", "port49d key inventory")
+					names = slices.Insert(names, i+1, "port49d key sealing", "port49d key device", "port49d key inventory",
+						"port49d key issuing-ca", "port49d key issuing-ca new", "port49d key issuing-ca stage", "port49d key issuing-ca switch", "port49d key issuing-ca finish")
 				}
 				return names, err
 			},

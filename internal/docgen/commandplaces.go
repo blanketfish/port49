@@ -70,6 +70,9 @@ var commandPlaces = func() map[string][]PlaceUse {
 		{onKubeAndHelm, "for a Helm install"}}
 	m["port49d key device"] = []PlaceUse{{onPort49d, ""}, {onKubeAndHelm, "for a Helm install"}}
 	m["port49d key inventory"] = []PlaceUse{{onInventory, ""}, {onKubeAndHelm, "for a Helm install"}}
+	for _, c := range []string{"", " new", " stage", " switch", " finish"} {
+		m["port49d key issuing-ca"+c] = at(onKubeAndHelm)
+	}
 
 	for _, c := range []string{"port49-broker", "port49-broker check-config", "port49-broker export-enrollments",
 		"port49-broker forget-issuing-ca", "port49-broker healthcheck", "port49-broker init-enrollments", "port49-broker init-issuing-ca",

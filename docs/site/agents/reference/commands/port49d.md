@@ -28,6 +28,11 @@ This page is written from the program's code. A command or flag that is not here
 | [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
 | [`port49d key device`](#port49d-key-device) | Make a shared key for your devices, in a file of its own. |
 | [`port49d key inventory`](#port49d-key-inventory) | Make the key pair the inventory service signs its inventory with. |
+| [`port49d key issuing-ca`](#port49d-key-issuing-ca) | Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it. |
+| [`port49d key issuing-ca new`](#port49d-key-issuing-ca-new) | Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal. |
+| [`port49d key issuing-ca stage`](#port49d-key-issuing-ca-stage) | Add the next issuing CA to the Secret that comes in on standard input, and print the result. |
+| [`port49d key issuing-ca switch`](#port49d-key-issuing-ca-switch) | Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result. |
+| [`port49d key issuing-ca finish`](#port49d-key-issuing-ca-finish) | Drop the previous issuing CA from the Secret that comes in, and print the result. |
 | [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which shared key a device is using, from a packet capture. |
 | [`port49d revoke`](#port49d-revoke) | Lock someone out, or undo that, while port49d is stopped. |
 | [`port49d rotate-issuing-ca`](#port49d-rotate-issuing-ca) | Replace the CA the broker signs people's certificates with, in two steps. |
@@ -339,6 +344,133 @@ Exit codes:
 
 - `0`: done
 - `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
+
+## port49d key issuing-ca {#port49d-key-issuing-ca}
+
+Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it.
+
+Run it on: the machine where you run kubectl and helm.
+
+```text title="Usage"
+port49d key issuing-ca new|stage|switch|finish
+```
+
+For the Helm chart, where the broker reads its issuing CA from a Kubernetes Secret, and for a secrets manager. Run it on your own computer. Every command prints the Secret, or flat JSON, on standard output and refuses a terminal, so the key goes through a pipe and never onto a screen, a disk or a command line.
+
+A rotation is `stage`, `switch` and `finish`, each followed by a restart of every broker. The commands that change a Secret read it on standard input, from `kubectl get secret port49-issuing-ca -o json`, and answer in the form they got.
+
+Example:
+
+```sh title="Where you run kubectl and helm"
+port49d key issuing-ca new | kubectl -n port49 create -f -
+```
+
+Exit codes:
+
+- `0`: done
+- `1`: nothing was printed, and it says why
+- `2`: the words are wrong.
+
+## port49d key issuing-ca new {#port49d-key-issuing-ca-new}
+
+Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal.
+
+Run it on: the machine where you run kubectl and helm.
+
+```text title="Usage"
+port49d key issuing-ca new [--secret NAME] [--json]
+```
+
+Create the Secret with `kubectl create`, never `apply`: `create` refuses a Secret that is there already, so a second run can't replace the CA. The Secret has no namespace, so `kubectl -n` decides. With `--json` it prints one object of file name to PEM text, for one secret in a secrets manager.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--json` | nothing | Print one JSON object of file name to PEM text, for a secrets manager, in place of a Secret. |
+| `--secret` | `NAME` | The name of the Kubernetes Secret. Default: port49-issuing-ca. |
+
+Example:
+
+```sh title="Where you run kubectl and helm"
+port49d key issuing-ca new | kubectl -n port49 create -f -
+```
+
+Exit codes:
+
+- `0`: done
+- `1`: nothing was printed, and it says why (standard output is a terminal, say)
+- `2`: the flags are wrong.
+
+## port49d key issuing-ca stage {#port49d-key-issuing-ca-stage}
+
+Add the next issuing CA to the Secret that comes in on standard input, and print the result.
+
+Run it on: the machine where you run kubectl and helm.
+
+```text title="Usage"
+port49d key issuing-ca stage
+```
+
+Every broker then trusts the new CA too, once restarted, and still signs with the current one. Run it again and it says it is staged already. It refuses a Secret that External Secrets manages: change the secret in your secrets manager, which holds the same files.
+
+Example:
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f -
+```
+
+Exit codes:
+
+- `0`: done
+- `1`: nothing was printed, and it says why
+- `2`: the flags are wrong.
+
+## port49d key issuing-ca switch {#port49d-key-issuing-ca-switch}
+
+Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result.
+
+Run it on: the machine where you run kubectl and helm.
+
+```text title="Usage"
+port49d key issuing-ca switch
+```
+
+Run it only after every broker restarted following `stage`. The new CA then signs, and the old certificate is kept as the previous one, so what the old CA signed still works. The old key is not kept. Restart the brokers one after the other.
+
+Example:
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f -
+```
+
+Exit codes:
+
+- `0`: done
+- `1`: nothing was printed, and it says why
+- `2`: the flags are wrong.
+
+## port49d key issuing-ca finish {#port49d-key-issuing-ca-finish}
+
+Drop the previous issuing CA from the Secret that comes in, and print the result.
+
+Run it on: the machine where you run kubectl and helm.
+
+```text title="Usage"
+port49d key issuing-ca finish
+```
+
+Run it a day after the last restart that followed `switch`, when every certificate the old CA signed has expired. Only the new CA is trusted after the restart that follows.
+
+Example:
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f -
+```
+
+Exit codes:
+
+- `0`: done
+- `1`: nothing was printed, and it says why
 - `2`: the flags are wrong.
 
 ## port49d keys-diagnose {#port49d-keys-diagnose}

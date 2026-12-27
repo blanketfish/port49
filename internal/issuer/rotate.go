@@ -131,3 +131,15 @@ func (s Set) Finish(now time.Time) (Set, error) {
 	delete(out, PreviousCertFile)
 	return out, nil
 }
+
+// Fingerprints are the fingerprints of the current, the staged next and the previous certificates of s, "" for
+// one that is not there or is not a certificate. A certificate is public, so this is safe to print.
+func (s Set) Fingerprints() (current, next, previous string) {
+	of := func(name string) string {
+		if c, err := readCA(Mem(s), name); err == nil && c != nil {
+			return Fingerprint(c)
+		}
+		return ""
+	}
+	return of(CertFile), of(NextCertFile), of(PreviousCertFile)
+}

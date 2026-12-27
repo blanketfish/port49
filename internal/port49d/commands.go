@@ -18,6 +18,11 @@ var commandPurposes = map[string]string{
 	"port49d key sealing":              "Make the key that port49d and the broker encrypt their stored records with.",
 	"port49d key device":               "Make a shared key for your devices, in a file of its own.",
 	"port49d key inventory":            "Make the key pair the inventory service signs its inventory with.",
+	"port49d key issuing-ca":           "Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it.",
+	"port49d key issuing-ca new":       "Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal.",
+	"port49d key issuing-ca stage":     "Add the next issuing CA to the Secret that comes in on standard input, and print the result.",
+	"port49d key issuing-ca switch":    "Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result.",
+	"port49d key issuing-ca finish":    "Drop the previous issuing CA from the Secret that comes in, and print the result.",
 	"port49d keys-diagnose":            "Find which shared key a device is using, from a packet capture.",
 	"port49d store-roles":              "Print the commands that create port49's users and roles in etcd.",
 	"port49d store-status":             "Show whether a running port49d can reach its stores.",
@@ -48,6 +53,11 @@ var commandUsage = map[string]string{
 	"port49d key sealing":              "port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]\n                    [--daemon-user USER] [--broker-user USER]",
 	"port49d key device":               "port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]",
 	"port49d key inventory":            "port49d key inventory --dir DIR",
+	"port49d key issuing-ca":           "port49d key issuing-ca new|stage|switch|finish",
+	"port49d key issuing-ca new":       "port49d key issuing-ca new [--secret NAME] [--json]",
+	"port49d key issuing-ca stage":     "port49d key issuing-ca stage",
+	"port49d key issuing-ca switch":    "port49d key issuing-ca switch",
+	"port49d key issuing-ca finish":    "port49d key issuing-ca finish",
 	"port49d keys-diagnose":            "port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]",
 	"port49d store-roles":              "port49d store-roles [--config FILE] [--broker-config FILE]",
 	"port49d store-status":             "port49d store-status [--metrics HOST:PORT]",
@@ -98,6 +108,23 @@ var commandNotes = map[string]string{
 		"(inventory.service.verify_key_files). Only the user who runs this can read signing.key. Use the user your " +
 		"service runs as, who must be able to write to the directory. It never replaces a file.\n\nIf you make a new pair, give port49d the new " +
 		"signing.pub before the service uses the new key, or port49d refuses new inventories.",
+	"port49d key issuing-ca": "For the Helm chart, where the broker reads its issuing CA from a Kubernetes Secret, and for a " +
+		"secrets manager. Run it on your own computer. Every command prints the Secret, or flat JSON, on standard output " +
+		"and refuses a terminal, so the key goes through a pipe and never onto a screen, a disk or a command line.\n\n" +
+		"A rotation is `stage`, `switch` and `finish`, each followed by a restart of every broker. The commands that " +
+		"change a Secret read it on standard input, as `kubectl` prints it with `-o json`, and answer in " +
+		"the form they got.",
+	"port49d key issuing-ca new": "Create the Secret with `kubectl create`, never `apply`: `create` refuses a Secret that " +
+		"is there already, so a second run can't replace the CA. The Secret has no namespace, so `kubectl -n` decides. " +
+		"With `--json` it prints one object of file name to PEM text, for one secret in a secrets manager.",
+	"port49d key issuing-ca stage": "Every broker then trusts the new CA too, once restarted, and still signs with the " +
+		"current one. Run it again and it says it is staged already. It refuses a Secret that External Secrets manages: " +
+		"change the secret in your secrets manager, which holds the same files.",
+	"port49d key issuing-ca switch": "Run it only after every broker restarted following `stage`. The new CA then signs, " +
+		"and the old certificate is kept as the previous one, so what the old CA signed still works. The old key is not " +
+		"kept. Restart the brokers one after the other.",
+	"port49d key issuing-ca finish": "Run it a day after the last restart that followed `switch`, when every certificate " +
+		"the old CA signed has expired. Only the new CA is trusted after the restart that follows.",
 	"port49d keys-diagnose": "Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port " +
 		"49'. It prints the key's name and version, never the key or the packet.",
 	"port49d store-roles": "It changes nothing and doesn't contact etcd. Read what it prints, then run it as etcd's root user. " +
@@ -156,6 +183,11 @@ var commandExamples = map[string]string{
 	"port49d key sealing":              "sudo port49d key sealing",
 	"port49d key device":               "sudo port49d key device leafs-v1",
 	"port49d key inventory":            "sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing",
+	"port49d key issuing-ca":           "port49d key issuing-ca new | kubectl -n port49 create -f -",
+	"port49d key issuing-ca new":       "port49d key issuing-ca new | kubectl -n port49 create -f -",
+	"port49d key issuing-ca stage":     "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f -",
+	"port49d key issuing-ca switch":    "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f -",
+	"port49d key issuing-ca finish":    "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f -",
 	"port49d keys-diagnose":            "sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap",
 	"port49d store-roles":              "port49d store-roles",
 	"port49d store-status":             "port49d store-status",
@@ -184,6 +216,11 @@ var commandExits = map[string]string{
 	"port49d key sealing":              "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key device":               "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key inventory":            "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
+	"port49d key issuing-ca":           "0 done; 1 nothing was printed, and it says why; 2 the words are wrong.",
+	"port49d key issuing-ca new":       "0 done; 1 nothing was printed, and it says why (standard output is a terminal, say); 2 the flags are wrong.",
+	"port49d key issuing-ca stage":     "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",
+	"port49d key issuing-ca switch":    "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",
+	"port49d key issuing-ca finish":    "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",
 	"port49d keys-diagnose":            "0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.",
 	"port49d store-status":             "0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.",
 	"port49-broker store-status":       "0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.",

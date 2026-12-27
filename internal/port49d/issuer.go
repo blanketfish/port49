@@ -244,7 +244,7 @@ func issuerCmd(proc, op, defaultConfig string, load func(string) (config.Config,
 	}
 	if dir, provided := issuerDir(cfg); provided {
 		fmt.Fprintf(stderr, "%s %s: the issuing CA is in broker.issuing_ca_dir (%s), which port49 doesn't write. "+
-			"Make or rotate it with \"port49d key issuing-ca\" and put the result where that folder comes from, "+
+			"Make or rotate it with port49d key issuing-ca and put the result where that folder comes from, "+
 			"such as the Kubernetes Secret\n", proc, op, dir)
 		return 1
 	}

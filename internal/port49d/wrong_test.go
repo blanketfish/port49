@@ -14,7 +14,7 @@ func wrongLines(name, why string) string {
 // line and exit 1, for a container runtime.
 func TestAWrongFlagIsTwoLines(t *testing.T) {
 	for name := range commandPurposes {
-		if name == "port49d key" {
+		if name == "port49d key" || name == "port49d key issuing-ca" {
 			continue // its commands have the flags
 		}
 		got, code := runAs(t, append(strings.Fields(name), "--no-such-flag"))
@@ -32,8 +32,8 @@ func TestAWrongFlagIsTwoLines(t *testing.T) {
 func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 	const noWords = "it takes flags and no other words"
 	for _, c := range []struct{ name, args, why string }{
-		{"port49d key", "", "say which key to make: sealing, device or inventory"},
-		{"port49d key", "nope", "say which key to make: sealing, device or inventory"},
+		{"port49d key", "", "say which key to make: sealing, device, inventory or issuing-ca"},
+		{"port49d key", "nope", "say which key to make: sealing, device, inventory or issuing-ca"},
 		{"port49d key sealing", "extra", noWords},
 		{"port49d key sealing", "--import", "--import needs a value after it"},
 		{"port49d key sealing", "--id a/b", `--id can have letters, digits, - _ and . (not first), up to 128 characters`},
