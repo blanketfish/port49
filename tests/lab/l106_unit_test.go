@@ -59,7 +59,7 @@ func goodRun() l106Run {
 		AReloginRefused: true,
 		DA1:             closedIn(time.Second), DA2: closedIn(time.Second), DC: l106Closed{}, DCRuns: true,
 		E: closedIn(time.Second), EUsed: "breakglass", ECmd: "request system logout user slice01", CStaysB: true,
-		F: l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true},
+		F: l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true}, MatchForm: l106DocumentedMatch,
 	}
 }
 
@@ -370,5 +370,23 @@ func TestL106MatchOnlyTheExactLogin(t *testing.T) {
 	}
 	if l106ListsOnly("", "slice01", "slice012") {
 		t.Error("an empty listing passed")
+	}
+}
+
+func TestL106JunosNeedsTheDocumentedMatchForm(t *testing.T) {
+	r := goodRun()
+	r.MatchForm = ""
+	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "match") {
+		t.Errorf("a Junos run with no exact match form passed: %q", f)
+	}
+	r.MatchForm = `show system processes | match "sshd: "`
+	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "match") {
+		t.Errorf("a Junos run that fell back to the broad listing passed: %q", f)
+	}
+	r = goodRun()
+	r.Platform = "nokia_srlinux"
+	r.MatchForm = ""
+	if f := l106Grade(r); len(f) != 0 {
+		t.Errorf("SR Linux has no match form to grade: %v", f)
 	}
 }

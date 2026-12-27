@@ -308,7 +308,7 @@ func l106PidCmds(prefix string, pids []string) (c []string) {
 const l106ProcsQuery = `show system processes | match "sshd: "`
 
 var l106MatchForms = []string{
-	`show system processes | match "sshd: ` + sliceUser + ` \[priv"`,
+	l106DocumentedMatch,
 	`show system processes | match "sshd: ` + sliceUser + ` .priv"`,
 	l106ProcsQuery,
 }

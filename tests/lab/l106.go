@@ -105,6 +105,9 @@ func l106RecordLines(recs []map[string]any, user string) []string {
 	return out
 }
 
+// l106DocumentedMatch is the `match` form the operator page carries, typed for the lab's A (slice01).
+const l106DocumentedMatch = `show system processes | match "sshd: slice01 \[priv"`
+
 // l106Similar is the login of a fourth person whose name starts with A's: no command that names A may touch it.
 const l106Similar = "slice012"
 
@@ -232,6 +235,9 @@ func l106Grade(r l106Run) []string {
 		if !g.ListChecked || g.LeftAfter != 0 {
 			add("(f) the listing still held lines of A's after `%s` (or was not read again)", cmd)
 		}
+	}
+	if strings.HasPrefix(r.Platform, "juniper_") && r.MatchForm != l106DocumentedMatch {
+		add("(f) no `match` form singled out A's login: the documented `%s` did not list only A", l106DocumentedMatch)
 	}
 	if !r.E.Ended || !r.E.TransportDown {
 		if r.E.Ended {
