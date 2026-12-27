@@ -83,6 +83,11 @@ Tested on SR Linux 26.7.2-519 ([L106](../lab-register.md#l106)), from an admin's
 - `show system aaa authentication session` lists each login twice: an `sshd` row and a `srlinux-cli` row. The device's own help, `tools system ?`, shows `aaa` and `disconnect`; `tools system aaa authentication session <id> ?` shows `disconnect` and `stop`.
 - `tools system aaa authentication session <sshd id> stop` ends the session and the SSH connection: the channel ended 1.1 s after Enter and the client's connection was gone. The admin's session, another user's and a user whose name starts with the first's stayed open. New channels on the connection were refused (pty shell, exec, and OpenSSH `ControlMaster`), the connection was still gone 60 s later, and listing again showed no row of the user's.
 - `disconnect` on the `srlinux-cli` row ends the CLI session (8 s in the last run) but not the connection. A revoked person who held it opened a new pty shell and an exec channel and ran `show version`, with no login and no request to port49d. The listing then shows no row of the user's either, so it does not show that the connection is open. Use `stop` on the `sshd` row.
+- A person who closes the shell but keeps the SSH connection (OpenSSH `ControlMaster`) has no row in the list at all, so `stop` has nothing to name. After the revoke, a new shell and an exec channel on that connection still ran `show version`. Nothing ended the connection, which was still up 60 s later with the admin's, another user's and a similar-named user's sessions untouched. Tried, as an admin from port49 unless noted:
+    - `tools system disconnect user <name>` found no session of that person and ended another user's whose name starts with the typed one. `info from state system ssh-server` and `tools system ssh-server` offer nothing to list or end connections.
+    - From `bash`: `ps` lists the person's `sshd-session ... [priv]` processes, but `kill` answered `Operation not permitted` and `sudo -n` printed nothing, as an admin and as break-glass.
+    - Disabling and enabling `system ssh-server mgmt` (`admin-state`) and `tools system app-management application sshd-mgmt restart` left the connection up.
+    - A reload of the device was not tried.
 - One command ends one login. With two logins open, the one named ended and the other stayed.
 
 ## Lab evidence
