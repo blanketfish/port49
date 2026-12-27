@@ -741,7 +741,7 @@ func newTree(t *testing.T) *tree {
 	}{
 		{"/etc/port49", 0o755}, {"/etc/port49/config", 0o755}, {"/etc/port49/secrets", 0o755},
 		{"/etc/port49/etcd-ca", 0o755}, {"/etc/port49/etcd", 0o755}, {"/etc/port49/broker", 0o755},
-		{"/etc/port49/tls", 0o755}, {"/etc/port49/attestation", 0o755},
+		{"/etc/port49/tls", 0o755}, {"/etc/port49/attestation", 0o755}, {"/etc/port49/issuing-ca", 0o755},
 		{"/etc/port49/keys", 0o750}, {"/var/spool/port49d", 0o700}, {"/var/spool/port49d/data", 0o700},
 		{"/var/lib/port49-broker", 0o700}, {"/var/lib/port49-broker/state", 0o700},
 		{"/etc/port49-inventory", 0o755}, {"/etc/port49/inventory", 0o755}, {"/etc/port49/inventory-tls", 0o755}, {"/var/lib/port49-inventory/state", 0o700},
@@ -1010,4 +1010,6 @@ var checks = []struct {
 	{"TestExtraObjectsAreRenderedThroughTpl", checkExtraObjects},
 	{"TestNoHookNoJobAndNoOptionalSecret", checkNoHooksAndNoJobs},
 	{"TestTheExtraObjectsExampleRenders", checkExtraObjectsExample},
+	{"TestTheBrokersGetTheIssuingCAFromASecretWhenTheyIssue", checkIssuingCASecret},
+	{"TestTheIssuingCAFolderLoads", checkIssuingCAConfigLoads},
 }

@@ -31,6 +31,12 @@ broker:
   # The broker's API serving certificate and key (tls.crt, tls.key) and the CA that signs the
   # people's client certificates (ca.crt). Required.
   tls: {existingSecret: ""}
+  # The issuing CA: a certificate and key with which the brokers sign a certificate for each person who signs in with OIDC or a
+  # directory password. A Secret made once, before the install: `port49d key issuing-ca new` prints it, `kubectl create` reads it.
+  # Every broker reads the same one, so more brokers is only a higher broker.replicas. Mounted at /etc/port49/issuing-ca in the
+  # brokers' pods only, and only when config.broker.broker.identity has `issuance` (examples/values-issuance.yaml). The Secret has
+  # to exist: a pod waits for it, so a restart after someone deleted it never starts a broker with no CA.
+  issuingCA: {existingSecret: port49-issuing-ca}
   # This broker's directory site (PORT49_SITE); the same for every replica of a release.
   site: ""
   # Admin calls (port49 revoke and the like) check that the person's key is a genuine YubiKey.

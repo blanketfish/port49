@@ -212,6 +212,17 @@ livenessProbe:
 {{- end }}
 
 {{/*
+Whether the brokers issue certificates, so that they read an issuing CA: "true" or empty. They do when config.broker.broker.identity
+has the key `issuance`, `{}` included (the documented way to turn it on with the defaults). hasKey, not a plain `if`: an empty map
+is false to a template.
+*/}}
+{{- define "port49.issues" -}}
+{{- $own := index .Values.config.broker "broker" | default dict -}}
+{{- $id := index $own "identity" | default dict -}}
+{{- if and (hasKey $id "issuance") (ne (index $id "issuance" | toJson) "null") }}true{{ end }}
+{{- end }}
+
+{{/*
 The broker's mounts and volumes but its data volume: the StatefulSet and the enrollments CronJob
 render them from here, so a mount added for one reaches the other (the config load fences each file
 the config names, so a drift would fail loudly, not silently). Called with the root context.

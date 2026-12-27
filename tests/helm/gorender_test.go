@@ -93,6 +93,23 @@ func goRender(t *testing.T, valuesFiles ...string) []doc {
 // goRenderErr is goRender that returns a template's own failure (a chart `fail`) instead of ending the test.
 func goRenderErr(t *testing.T, valuesFiles ...string) ([]doc, error) {
 	t.Helper()
+	docs, _, err := goRenderFull(t, valuesFiles...)
+	return docs, err
+}
+
+// goNotes is the text of templates/NOTES.txt for the values, which `helm install` prints.
+func goNotes(t *testing.T, valuesFiles ...string) string {
+	t.Helper()
+	_, notes, err := goRenderFull(t, valuesFiles...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return notes
+}
+
+// goRenderFull is the objects and the notes.
+func goRenderFull(t *testing.T, valuesFiles ...string) ([]doc, string, error) {
+	t.Helper()
 	read := func(p string) map[string]any {
 		b, err := os.ReadFile(p)
 		if err != nil {
@@ -178,6 +195,7 @@ func goRenderErr(t *testing.T, valuesFiles ...string) ([]doc, error) {
 			}
 			return v, nil
 		},
+		"hasKey":    func(m map[string]any, k string) bool { _, ok := m[k]; return ok },
 		"contains":  func(sub, s string) bool { return strings.Contains(s, sub) },
 		"hasPrefix": func(prefix, s string) bool { return strings.HasPrefix(s, prefix) },
 		"printf":    fmt.Sprintf,
@@ -207,16 +225,21 @@ func goRenderErr(t *testing.T, valuesFiles ...string) ([]doc, error) {
 		}
 	}
 	var docs []doc
+	var notes bytes.Buffer
 	for _, f := range files {
 		base := filepath.Base(f)
-		if strings.HasPrefix(base, "_") || base == "NOTES.txt" {
+		if strings.HasPrefix(base, "_") {
 			continue
 		}
 		var b bytes.Buffer
 		if err := root.ExecuteTemplate(&b, "port49/templates/"+base, data); err != nil {
-			return nil, fmt.Errorf("rendering %s: %v", base, err)
+			return nil, "", fmt.Errorf("rendering %s: %v", base, err)
+		}
+		if base == "NOTES.txt" {
+			notes = b
+			continue
 		}
 		docs = append(docs, decodeDocs(t, base, b.Bytes())...)
 	}
-	return docs, nil
+	return docs, notes.String(), nil
 }

@@ -40,6 +40,11 @@
           "properties": {"existingSecret": {"type": "string", "minLength": 1}},
           "additionalProperties": false
         },
+        "issuingCA": {
+          "type": "object",
+          "properties": {"existingSecret": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
+        },
         "site": {"type": "string"},
         "attestationRootsConfigMap": {"type": "string"},
         "resources": {"type": "object"},

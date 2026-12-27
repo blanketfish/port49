@@ -480,21 +480,26 @@ func TestAHalfDescribedPreviousEncryptionKeyIsRefusedAtRender(t *testing.T) {
 	}
 }
 
-// NOTES.txt tells the person who just installed what to run: the copy-issuer line is the exact command
-// (--from is required, and pasting it without gives the usage error), and only when issuance is on.
-func TestTheNotesGiveTheRunnableCopyIssuerLineOnlyWithIssuance(t *testing.T) {
-	s := read(t, "deploy/helm/port49/templates/NOTES.txt")
-	i := strings.Index(s, "copy-issuer.sh")
-	if i < 0 {
-		t.Fatal("NOTES.txt no longer names copy-issuer.sh")
-	}
-	line := s[i:]
-	line = line[:strings.Index(line, "\n")]
-	if !strings.Contains(line, "--from 0") {
-		t.Errorf("the NOTES line %q lacks --from 0", line)
-	}
-	if !strings.Contains(s[:i], `index $id "issuance"`) {
-		t.Error("the copy-issuer line is printed whether or not issuance is on")
+// NOTES.txt tells the person who just installed how the issuing CA is made, in the one command that works, and only
+// when the brokers issue. `issuance: {}` is an empty map, which a template takes for false: it is the documented way, so it is tested.
+func TestTheNotesGiveTheIssuingCACommandOnlyWithIssuance(t *testing.T) {
+	const command = "port49d key issuing-ca new --secret port49-issuing-ca | kubectl -n port49 create -f -"
+	for name, c := range map[string]struct {
+		extra string
+		want  bool
+	}{
+		"issuance: {}":   {withIssuance("{}"), true},
+		"with options":   {withIssuance("{require_hardware_key_touch: true}"), true},
+		"issuance: null": {withIssuance("null"), false},
+		"no issuance":    {"", false},
+	} {
+		notes := goNotes(t, baseValues(t, c.extra)...)
+		if got := strings.Contains(notes, command); got != c.want {
+			t.Errorf("%s: the notes name the command: %v, want %v:\n%s", name, got, c.want, notes)
+		}
+		if strings.Contains(notes, "copy-issuer") {
+			t.Errorf("%s: the notes name copy-issuer.sh, which is gone", name)
+		}
 	}
 }
 
