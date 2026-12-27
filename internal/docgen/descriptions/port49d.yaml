@@ -362,14 +362,14 @@ broker.identity.humans.[].enrollment.reopen_for:
   short: "`directory_password`: how long someone may set up a new authenticator after an admin reset theirs, `1h` to `168h`."
   full: &id_enr_reopen "`directory_password` only: how long a person's enrollment window stays open after an administrator resets their second factor, and how long `reset-second-factor --all` reopens enrollment. Default `24h`; `1h` to `168h`."
 broker.identity.humans.[].rate_limits.failures_per_principal:
-  short: "`directory_password`: failed sign-ins allowed for one person within `window`, `1` to `100`."
-  full: &id_rl_principal "`directory_password` only: failed sign-ins allowed per person within `window`. Default `5`; `1` to `100`."
+  short: "`directory_password`: the wrong try that makes a person wait: the 5th by default, `1` to `100`."
+  full: &id_rl_principal "`directory_password` only: the number of the wrong try that makes a person wait. With the default `5`, the 5th wrong try starts a wait of 1 minute, the 6th 5 minutes, the 7th 15 minutes, and the 8th and every later one 1 hour. The count ends on a right sign-in, on `port49 directory unlock`, or 24 hours after the last counted try; it does not use `window`. Default `5`; `1` to `100`."
 broker.identity.humans.[].rate_limits.failures_per_source:
   short: "`directory_password`: failed sign-ins allowed from one address within `window`, `0` to `10000`."
   full: &id_rl_source "`directory_password` only: failed sign-ins allowed per source address within `window`. Default `50`; `0` to `10000`."
 broker.identity.humans.[].rate_limits.window:
-  short: "`directory_password`: the time these limits count over, `1m` to `24h`."
-  full: &id_rl_window "`directory_password` only: the window the failure limits count over. Default `15m`; `1m` to `24h`."
+  short: "`directory_password`: the time `failures_per_source` counts over, `1m` to `24h`."
+  full: &id_rl_window "`directory_password` only: the window `failures_per_source` counts over. It does not apply to `failures_per_principal`, which counts without a window. Default `15m`; `1m` to `24h`."
 broker.identity.humans.[].totp_label:
   short: "`directory_password`: the name an authenticator app shows."
   full: &id_totp_label "`directory_password` only: the issuer name an authenticator app shows. Printable ASCII, no colon, at most 64 bytes."

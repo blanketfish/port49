@@ -25,11 +25,13 @@ This is for people who sign in with a directory password.
 3. Tell them to sign in right away. They set up the new authenticator then. The window closes after
    [24 hours](../../reference/config/port49d.md#broker-identity-humans-enrollment-reopen_for).
 
+The reset for one person also ends any wait they are in after wrong tries. `--all` leaves those waits alone.
+
 To see who set it up, look for the `enroll` record in the broker's [log](../../fix/index.md#read-the-log).
 
 ## They tried too often
 
-The answer is `429 sign_in_throttled`. Clear the count with
+The answer is `429 sign_in_throttled`: port49 makes a person wait after 5 wrong tries, 1 minute at first and up to 1 hour, and the wait ends by itself. Their directory may have locked the account too, and an unlock here does not clear that. To clear port49's wait now, run
 [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock):
 
 ```sh title="On your workstation"

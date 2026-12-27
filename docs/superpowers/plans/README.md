@@ -6706,16 +6706,17 @@ Task 1.
     is told enrollment is closed, and the password is not tried at all; that answer says the name
     exists and has not enrolled, which port49 accepts. port49 refuses an empty password before it
     dials, because Windows AD answers an empty-password bind as success (anonymous).
-  - **Limits.** 5 failures per person and 50 per source address (an IPv6 /64) in 15 minutes, counted
-    before they are judged, in `store:` (regional); a store error refuses. **Behind a load balancer
+  - **Limits.** A person's 5th wrong try starts a wait of 1 minute, the 6th 5 minutes, the 7th 15
+    minutes, the 8th and every later one 1 hour (the count ends on a success, an unlock, or 24 hours
+    after the last counted try); 50 failures per source address (an IPv6 /64) in 15 minutes. Both are
+    counted before they are judged, in `store:` (regional); a store error refuses. **Behind a load balancer
     or NAT that hides client addresses, every sign-in shares one source:** raise
-    `failures_per_source` or set it to 0. **Keep `2 × failures_per_principal` under your
-    directory's lockout threshold:** a fixed window lets up to `2 × 5 − 1 = 9` failures through
-    around a window boundary, one under AD's default of 10 (L67 (d) measured it). The 429 for a
-    person's limit says an operator can unlock the account; it never names the principal.
-    **Attempt counts are per `store:` (regional):** with K regions, a spray against a person inside
-    an enrollment window can reach K × (2 × `failures_per_principal` − 1) binds per window; size
-    `failures_per_principal` against the directory's lockout threshold with that in mind.
+    `failures_per_source` or set it to 0. **Your directory's own lockout is its own business:** a
+    wrong password at `port49 login` counts there as anywhere else, and port49 does not try to stay
+    under it (L67 (d) measured the earlier fixed windows; the waits are unmeasured). The 429 for a
+    person's wait says an operator can unlock the account; it never names the principal.
+    **Attempt counts are per `store:` (regional):** with K regions, a person can make K times as many
+    tries before the waits begin.
   - **Locked and disabled accounts, by directory.** port49 names an account's state to a person only
     after a right code, or when the directory's refusal proves the password (expired, must change).
     **Stock OpenLDAP answers a locked or disabled account like a wrong password** (`olcPPolicyUseLockout`

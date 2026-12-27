@@ -29,6 +29,7 @@ var sessionMethods = set(`
 	SupersedeTokens SupersedeAll SupersededAt
 	PutOnce TakeOnce PutOIDCOwner OIDCOwner PutMFAProof GetMFAProof
 	NoteSignInAttempt UndoSignInAttempt ClearSignInAttempts
+	NoteSignInTry UndoSignInTry ClearSignInTries
 	MembershipPrincipals MembershipSeals
 `)
 
