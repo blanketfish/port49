@@ -11,15 +11,23 @@
         "repository": {"type": "string", "minLength": 1},
         "tag": {"type": "string"},
         "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
-      }
+      },
+      "additionalProperties": false
     },
     "port49d": {
       "type": "object",
       "properties": {
         "replicas": {"type": "integer", "minimum": 1},
         "preStopSeconds": {"type": "integer", "minimum": 0},
-        "terminationGracePeriodSeconds": {"type": "integer", "minimum": 1}
-      }
+        "terminationGracePeriodSeconds": {"type": "integer", "minimum": 1},
+        "resources": {"type": "object"},
+        "spool": {
+          "type": "object",
+          "properties": {"size": {"type": "string"}, "storageClassName": {"type": "string"}},
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "broker": {
       "type": "object",
@@ -29,16 +37,30 @@
         "tls": {
           "type": "object",
           "required": ["existingSecret"],
-          "properties": {"existingSecret": {"type": "string", "minLength": 1}}
+          "properties": {"existingSecret": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
         },
         "site": {"type": "string"},
-        "attestationRootsConfigMap": {"type": "string"}
-      }
+        "attestationRootsConfigMap": {"type": "string"},
+        "resources": {"type": "object"},
+        "state": {
+          "type": "object",
+          "properties": {"size": {"type": "string"}, "storageClassName": {"type": "string"}},
+          "additionalProperties": false
+        },
+        "directory": {
+          "type": "object",
+          "properties": {"keytabSecret": {"type": "string"}},
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "keys": {
       "type": "object",
       "required": ["existingSecret"],
-      "properties": {"existingSecret": {"type": "string", "minLength": 1}}
+      "properties": {"existingSecret": {"type": "string", "minLength": 1}},
+      "additionalProperties": false
     },
     "encryption": {
       "type": "object",
@@ -49,13 +71,11 @@
         "existingSecret": {"type": "string", "minLength": 1},
         "previous": {
           "type": "object",
-          "properties": {
-            "id": {"type": "string"},
-            "key": {"type": "string", "pattern": "^[A-Za-z0-9._-]*$"}
-          },
+          "properties": {"id": {"type": "string"}, "key": {"type": "string", "pattern": "^[A-Za-z0-9._-]*$"}},
           "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "etcd": {
       "type": "object",
@@ -71,14 +91,17 @@
         "port49d": {
           "type": "object",
           "required": ["existingSecret"],
-          "properties": {"existingSecret": {"type": "string", "minLength": 1}}
+          "properties": {"existingSecret": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
         },
         "broker": {
           "type": "object",
           "required": ["existingSecret"],
-          "properties": {"existingSecret": {"type": "string", "minLength": 1}}
+          "properties": {"existingSecret": {"type": "string", "minLength": 1}},
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "tlsListener": {
       "type": "object",
@@ -88,7 +111,8 @@
         "port": {"type": "integer", "minimum": 1, "maximum": 65535}
       },
       "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
-      "then": {"properties": {"existingSecret": {"minLength": 1}}, "required": ["existingSecret"]}
+      "then": {"properties": {"existingSecret": {"minLength": 1}}, "required": ["existingSecret"]},
+      "additionalProperties": false
     },
     "service": {
       "type": "object",
@@ -97,25 +121,32 @@
         "externalTrafficPolicy": {"enum": ["Local", "Cluster"]},
         "anycast": {
           "type": "object",
-          "properties": {
-            "enabled": {"type": "boolean"},
-            "address": {"type": "string"}
-          },
+          "properties": {"enabled": {"type": "boolean"}, "address": {"type": "string"}},
           "additionalProperties": false
-        }
-      }
+        },
+        "annotations": {"type": "object"}
+      },
+      "additionalProperties": false
     },
     "autoscaling": {
       "type": "object",
-      "properties": {"enabled": {"type": "boolean"}}
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "minReplicas": {"type": "integer", "minimum": 1},
+        "maxReplicas": {"type": "integer", "minimum": 1},
+        "averageConnections": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
     },
     "prometheusRule": {
       "type": "object",
-      "properties": {"enabled": {"type": "boolean"}, "labels": {"type": "object"}}
+      "properties": {"enabled": {"type": "boolean"}, "labels": {"type": "object"}},
+      "additionalProperties": false
     },
     "issuerDiscovery": {
       "type": "object",
-      "properties": {"enabled": {"type": "boolean"}}
+      "properties": {"enabled": {"type": "boolean"}},
+      "additionalProperties": false
     },
     "backup": {
       "type": "object",
@@ -128,18 +159,17 @@
             "schedule": {"type": "string", "minLength": 1}
           },
           "if": {"properties": {"enabled": {"const": true}}, "required": ["enabled"]},
-          "then": {"properties": {"claimName": {"minLength": 1}}, "required": ["claimName"]}
+          "then": {"properties": {"claimName": {"minLength": 1}}, "required": ["claimName"]},
+          "additionalProperties": false
         }
-      }
+      },
+      "additionalProperties": false
     },
     "inventoryService": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "sync": {
-          "type": "array",
-          "items": {"type": "object", "required": ["name", "type"]}
-        },
+        "sync": {"type": "array", "items": {"type": "object", "required": ["name", "type"]}},
         "startOnly": {"type": "boolean"},
         "existingSecret": {"type": "string"},
         "tls": {
@@ -151,14 +181,31 @@
         "backupSigningPublicKey": {"type": "string"},
         "url": {"type": "string"},
         "resources": {"type": "object"},
-        "state": {"type": "object"}
+        "state": {
+          "type": "object",
+          "properties": {"size": {"type": "string"}, "storageClassName": {"type": "string"}},
+          "additionalProperties": false
+        }
       }
     },
     "policy": {"type": "string"},
     "inventory": {"type": "string"},
     "config": {
       "type": "object",
-      "properties": {"port49d": {"type": "object"}, "broker": {"type": "object"}, "inventory": {"type": "object"}}
+      "properties": {"port49d": {"type": "object"}, "broker": {"type": "object"}, "inventory": {"type": "object"}},
+      "additionalProperties": false
+    },
+    "initImage": {"type": "string"},
+    "global": {"type": "object"},
+    "extraObjects": {"type": "array", "items": {"type": ["object", "string"]}},
+    "brokerService": {
+      "type": "object",
+      "properties": {
+        "type": {"enum": ["LoadBalancer", "NodePort", "ClusterIP"]},
+        "annotations": {"type": "object"}
+      },
+      "additionalProperties": false
     }
-  }
+  },
+  "additionalProperties": false
 }
