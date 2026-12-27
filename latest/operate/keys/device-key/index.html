@@ -5334,8 +5334,8 @@ ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>port49_port49d-keys:/k<span class="w"> </span>--entrypoint<span class="w"> </span>port49d<span class="w"> </span>port49-setup:dev<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>key<span class="w"> </span>device<span class="w"> </span>tacacs_v2<span class="w"> </span>--dir<span class="w"> </span>/k<span class="w"> </span>--device-owner<span class="w"> </span><span class="m">0</span><span class="w"> </span>--device-group<span class="w"> </span><span class="m">65532</span>
 </code></pre></div>
-<p>In the policy its path is <code>/run/port49/keys/tacacs_v2</code>. Save a copy with your other secrets:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>cp<span class="w"> </span>port49d:/run/port49/keys/tacacs_v2<span class="w"> </span>-<span class="w"> </span>&gt;<span class="w"> </span>local/tacacs_v2.tar<span class="o">)</span>
+<p>In the policy its path is <code>/etc/port49/keys/tacacs_v2</code>. Save a copy with your other secrets:</p>
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code><span class="o">(</span><span class="nb">umask</span><span class="w"> </span><span class="m">077</span><span class="p">;</span><span class="w"> </span>docker<span class="w"> </span>compose<span class="w"> </span>cp<span class="w"> </span>port49d:/etc/port49/keys/tacacs_v2<span class="w"> </span>-<span class="w"> </span>&gt;<span class="w"> </span>local/tacacs_v2.tar<span class="o">)</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -5346,7 +5346,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <span class="w">  </span>--from-file<span class="o">=</span><span class="nv">core_v2</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/core_v2"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--dry-run<span class="o">=</span>client<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-
 </code></pre></div>
-<p>In the policy its path is <code>/run/port49/keys/core_v2</code>. Save <code>~/port49-secrets</code> again, and delete it here.</p>
+<p>In the policy its path is <code>/etc/port49/keys/core_v2</code>. Save <code>~/port49-secrets</code> again, and delete it here.</p>
 </div>
 </div>
 </div>

@@ -5366,12 +5366,16 @@
 <div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config<span class="w"> </span>--config<span class="w"> </span>/etc/port49/port49-broker.yaml
 </code></pre></div>
 <p>It checks what a start checks, as far as it can offline: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or <a href="../../../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>.</p>
-<p>It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:</p>
+<p>It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It also prints each file and folder the config uses, and says which ones the config left to a default, so you can see where port49d looks.</p>
+<p>It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:</p>
 <div class="highlight"><span class="filename">You should see</span><pre><span></span><code>port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+port49d check-config: path inventory_file: /etc/port49/inventory.yaml (default)
+port49d check-config: path policy.file: /etc/port49/policy.yaml (default)
+port49d check-config: path accounting.spool_path: /var/spool/port49d/acct.jsonl (default)
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
 port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved revocation lists, and what changed since its last run
-port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
+port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:9049, listen :49
 port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
 </code></pre></div>
 <p>When nothing is wrong, the last line is <code>0 refusals, N not checked; the offline checks pass</code>. A <code>warning:</code> line is a fault that does not stop a start: an expired certificate, an empty inventory, an unknown platform, a device the policy or the inventory keeps from being served, or a second factor this broker can't verify.</p>
@@ -5409,12 +5413,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="metrics_listen"></a><code>metrics_listen</code></td>
 <td>string</td>
-<td>Address of the metrics, <code>/healthz</code> and <code>/readyz</code> listener. Default <code>:9049</code>. Needs a restart.</td>
+<td>Address of the metrics, <code>/healthz</code> and <code>/readyz</code> listener. Default <code>127.0.0.1:9049</code>: only this host can scrape it. Write <code>:9049</code> for a Prometheus on another host, or in a container. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory_file"></a><a href="../../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a></td>
 <td>string</td>
-<td>Path of the device inventory. Exactly one of <a href="../../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a> and <code>inventory.service</code> is required. Without a <code>broker:</code> or <code>policy:</code> block, the file is read only at start, so a removed device is still answered until a restart.<br><br>With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory.</td>
+<td>Path of the device inventory. Default <code>/etc/port49/inventory.yaml</code>, used only when <code>inventory.service</code> is not set; name at most one of the two. If the default file is not there, port49d does not start and says so. Without a <code>broker:</code> or <code>policy:</code> block, the file is read only at start, so a removed device is still answered until a restart.<br><br>With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory.</td>
 </tr>
 <tr>
 <td><a id="receipt_idle_ttl"></a><a href="../../../../reference/config/port49d/#receipt_idle_ttl"><code>receipt_idle_ttl</code></a></td>
@@ -5429,7 +5433,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="context_idle_ttl"></a><a href="../../../../reference/config/port49d/#context_idle_ttl"><code>context_idle_ttl</code></a></td>
 <td>duration</td>
-<td>How long a context with no activity is kept. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
+<td>How long a context with no activity is kept. Default <code>12h</code>; must be greater than zero. It is also how long a session stays findable by a revocation, and the broker lists sessions again with its own value: set the same value in <code>port49d.yaml</code> and in <code>port49-broker.yaml</code>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -5439,7 +5443,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <span class="w">  </span><span class="nt">cert_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/server.pem</span>
 <span class="w">  </span><span class="nt">key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/server-key.pem</span>
 <span class="w">  </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/devices-ca.pem</span>
-<span class="w">  </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/lib/port49/tls</span>
+<span class="w">  </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/spool/port49d/tls</span>
 <span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">crls</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">devices</span>
@@ -5711,14 +5715,9 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 </thead>
 <tbody>
 <tr>
-<td><a id="accounting-spool_capacity"></a><a href="../../../../reference/config/port49d/#accounting-spool_capacity"><code>accounting.spool_capacity</code></a></td>
-<td>integer</td>
-<td>Has no effect today: the spool file can grow past it. Must be at least <code>1</code>. Default <code>10000</code>. Needs a restart.</td>
-</tr>
-<tr>
 <td><a id="accounting-spool_path"></a><a href="../../../../reference/config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a></td>
 <td>string</td>
-<td>Path of the accounting spool file. Default <code>/var/lib/port49/acct.jsonl</code>. It may not be the same file as <a href="../../../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a>. Needs a restart.</td>
+<td>Path of the accounting spool file. Default <code>/var/spool/port49d/acct.jsonl</code>, the folder the package and the image create. It may not be the same file as <a href="../../../../reference/config/port49d/#broker-revocations_file"><code>broker.revocations_file</code></a>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>
@@ -5767,11 +5766,6 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <td><a id="platforms-name-session_services"></a><a href="../../../../reference/config/port49d/#platforms-name-session_services"><code>platforms.&lt;name&gt;.session_services</code></a></td>
 <td>list of string</td>
 <td>Replaces the built-in list of authorization <code>service</code> values a session on this platform may arrive with. <code>&lt;name&gt;</code> must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done.<br><br>Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart.</td>
-</tr>
-<tr>
-<td><a id="platforms-name-enable_username"></a><code>platforms.&lt;name&gt;.enable_username</code></td>
-<td>string</td>
-<td>Moved to the <code>platforms:</code> block of the policy file, where <a href="../../../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reads it as port49d does. <code>principal</code>, the default, still loads with a notice; any other value is refused. Delete the line.</td>
 </tr>
 </tbody>
 </table>
@@ -5849,11 +5843,6 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <td>More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and <code>_</code>, starting with a letter. port49 does not check that the platform exists. Needs a restart.</td>
 </tr>
 <tr>
-<td><a id="session-index_ttl"></a><a href="../../../../reference/config/port49d/#session-index_ttl"><code>session.index_ttl</code></a></td>
-<td>duration</td>
-<td>How long port49 keeps the index entries that find a session by person, session id or certificate, counted from their last write. A revocation uses them to find open sessions. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
-</tr>
-<tr>
 <td><a id="session-max_session_age_default"></a><a href="../../../../reference/config/port49d/#session-max_session_age_default"><code>session.max_session_age_default</code></a></td>
 <td>duration</td>
 <td>How long a session may last when the policy sets no <code>max_session_age</code>, counted from when the person authenticated. Default <code>12h</code>; must be greater than zero. Needs a restart.</td>
@@ -5909,12 +5898,12 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-listen"></a><a href="../../../../reference/config/port49d/#broker-listen"><code>broker.listen</code></a></td>
 <td>string</td>
-<td>Address the broker's HTTPS API listens on. Required when <code>broker</code> is present. Needs a restart.</td>
+<td>Address the broker's HTTPS API listens on. Default <code>:8443</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-tls_cert_file"></a><a href="../../../../reference/config/port49d/#broker-tls_cert_file"><code>broker.tls_cert_file</code></a></td>
 <td>string</td>
-<td>The broker's server certificate. Required. Read once, at start.</td>
+<td>The broker's server certificate. Default <code>/etc/port49/broker/broker.pem</code>; without that file the broker does not start and says so. Read once, at start.</td>
 </tr>
 <tr>
 <td><a id="broker-tls_ca_bundle_file"></a><a href="../../../../reference/config/port49d/#broker-tls_ca_bundle_file"><code>broker.tls_ca_bundle_file</code></a></td>
@@ -5924,7 +5913,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-tls_key_file"></a><a href="../../../../reference/config/port49d/#broker-tls_key_file"><code>broker.tls_key_file</code></a></td>
 <td>string</td>
-<td>The server certificate's private key. Required. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start.</td>
+<td>The server certificate's private key. Default <code>/etc/port49/broker/broker-key.pem</code>; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start.</td>
 </tr>
 <tr>
 <td><a id="broker-client_ca_file"></a><a href="../../../../reference/config/port49d/#broker-client_ca_file"><code>broker.client_ca_file</code></a></td>
@@ -5934,7 +5923,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-policy_file"></a><a href="../../../../reference/config/port49d/#broker-policy_file"><code>broker.policy_file</code></a></td>
 <td>string</td>
-<td>Path of the policy file this process uses. Required. It is checked for a change every <code>policy_watch_interval</code> and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone.</td>
+<td>Path of the policy file this process uses. Default <code>/etc/port49/policy.yaml</code>; without that file the process does not start and says so. It is checked for a change every <code>policy_watch_interval</code> and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has.<br><br>The file and its directory must be writable by port49's user or root alone.</td>
 </tr>
 <tr>
 <td><a id="broker-batch_max"></a><a href="../../../../reference/config/port49d/#broker-batch_max"><code>broker.batch_max</code></a></td>
@@ -5964,7 +5953,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-state_dir"></a><a href="../../../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a></td>
 <td>string</td>
-<td>port49-broker.yaml only (refused as a key of <code>port49d.yaml</code>): absolute path of a directory that exists and that neither its group nor others can write (create it mode 0700), where port49-broker keeps the CRLs it verified and its other state, the issuing CA included. Keep it on a volume that survives a restart, and back it up. Required.<br><br>It may not be inside <a href="../../../../reference/config/port49d/#inventory-service-state_dir"><code>inventory.service.state_dir</code></a> or <a href="../../../../reference/config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a>, nor hold them. Needs a restart.</td>
+<td>port49-broker.yaml only (refused as a key of <code>port49d.yaml</code>): absolute path of a directory that exists and that neither its group nor others can write (create it mode 0700), where port49-broker keeps the CRLs it verified and its other state, the issuing CA included. Keep it on a volume that survives a restart, and back it up.<br><br>Default <code>/var/lib/port49-broker</code>; without that folder the broker does not start and says so. It may not be inside <a href="../../../../reference/config/port49d/#inventory-service-state_dir"><code>inventory.service.state_dir</code></a> or <a href="../../../../reference/config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a>, nor hold them. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-refresh_interval"></a><a href="../../../../reference/config/port49d/#broker-refresh_interval"><code>broker.refresh_interval</code></a></td>
@@ -6022,7 +6011,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a><a href="../../../../reference/config/port49d/#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"><code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code></a></td>
 <td>string</td>
-<td>The CA certificates (PEM) of your hardware keys' makers. They prove that a key is real hardware that needs a touch. Required when <code>hardware_key_touch</code> is present. SIGHUP re-reads it. If the new file does not load, the broker keeps the certificates it has.</td>
+<td>The CA certificates (PEM) of your hardware keys' makers. They prove that a key is real hardware that needs a touch. Default <code>/usr/share/port49/yubico-piv-attestation-roots.pem</code>, the file of Yubico's certificates that the package ships. Write it only to trust another maker's keys: copy the file, add their certificates to the copy, and name the copy here.<br><br>Without the file at that path the broker still starts, and admin calls and touches are refused; it does not start if <code>require_hardware_key_touch</code> is on or <code>hardware_key_touch</code> is written without a path. SIGHUP re-reads it. If the new file does not load, the broker keeps the certificates it has.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-per_login_mfa-idp_mfa-amr"></a><a href="../../../../reference/config/port49d/#broker-identity-per_login_mfa-idp_mfa-amr"><code>broker.identity.per_login_mfa.idp_mfa.amr</code></a></td>
@@ -6378,12 +6367,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-directory-site"></a><a href="../../../../reference/config/port49d/#broker-directory-site"><code>broker.directory.site</code></a></td>
 <td>string</td>
-<td>The site this broker runs in. Overrides <code>site_env</code>. Servers whose <code>site</code> matches are preferred. Needs a restart.</td>
-</tr>
-<tr>
-<td><a id="broker-directory-site_env"></a><a href="../../../../reference/config/port49d/#broker-directory-site_env"><code>broker.directory.site_env</code></a></td>
-<td>string</td>
-<td>Name of the environment variable that holds the site when <code>site</code> is not set. Default <code>PORT49_SITE</code>. It may not be the variable <code>bind.password_secret_ref</code> reads, because the site is logged. Needs a restart.</td>
+<td>The site this broker runs in. When it is not written, the broker reads it from the <code>PORT49_SITE</code> environment variable. Servers whose <code>site</code> matches are preferred. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-ca_file"></a><a href="../../../../reference/config/port49d/#broker-directory-ca_file"><code>broker.directory.ca_file</code></a></td>
@@ -6691,7 +6675,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="inventory-service-state_dir"></a><a href="../../../../reference/config/port49d/#inventory-service-state_dir"><code>inventory.service.state_dir</code></a></td>
 <td>string</td>
-<td>Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: <code>inventory</code> in the directory of <a href="../../../../reference/config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a>, so <code>/var/lib/port49/inventory</code> if you don't set that either. Default for the broker: <a href="../../../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> with <code>-inventory</code> at its end, so <code>/var/lib/port49-broker-inventory</code> for <code>/var/lib/port49-broker</code>. It must be outside <a href="../../../../reference/config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a>. Needs a restart.</td>
+<td>Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: <code>inventory</code> in the directory of <a href="../../../../reference/config/port49d/#accounting-spool_path"><code>accounting.spool_path</code></a>, so <code>/var/spool/port49d/inventory</code> if you don't set that either. Default for the broker: <a href="../../../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> with <code>-inventory</code> at its end, so <code>/var/lib/port49-broker-inventory</code> for <code>/var/lib/port49-broker</code>. It must be outside <a href="../../../../reference/config/port49-inventory/#mirror_dir"><code>mirror_dir</code></a>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="inventory-service-mirror_dir"></a><a href="../../../../reference/config/port49d/#inventory-service-mirror_dir"><code>inventory.service.mirror_dir</code></a></td>
@@ -6704,13 +6688,8 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <p>With one region, this is the only store you need (<a href="../../../stores/">what the stores do</a>).</p>
 <div class="highlight"><span class="filename">port49d.yaml</span><pre><span></span><code><span class="nt">stores</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">directory</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">etcd</span>
 <span class="w">    </span><span class="nt">etcd</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">endpoints</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//etcd-1.example.com</span><span class="p p-Indicator">:</span><span class="nv">2379</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//etcd-2.example.com</span><span class="p p-Indicator">:</span><span class="nv">2379</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//etcd-3.example.com</span><span class="p p-Indicator">:</span><span class="nv">2379</span><span class="p p-Indicator">]</span>
-<span class="w">      </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/etcd/ca.pem</span>
-<span class="w">      </span><span class="nt">daemon</span><span class="p">:</span>
-<span class="w">        </span><span class="nt">cert_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/etcd/port49d.pem</span>
-<span class="w">        </span><span class="nt">key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/etcd/port49d-key.pem</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6729,7 +6708,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-backend"></a><a href="../../../../reference/config/port49d/#stores-directory-backend"><code>stores.directory.backend</code></a></td>
 <td>string</td>
-<td>Where records live: <code>memory</code> (default) or <code>etcd</code>. A store block on <code>etcd</code> also needs its <code>etcd</code> block; <code>etcd</code> in port49d.yaml needs <code>policy:</code> and no <code>broker:</code> block, and <code>port49-broker.yaml</code> must use <code>etcd</code>. Needs a restart.</td>
+<td>Where records live: <code>memory</code> (default) or <code>etcd</code>. A store with an <code>etcd</code> block is on <code>etcd</code>, so leave this out; <code>memory</code> written beside an <code>etcd</code> block is refused. A store on <code>etcd</code> needs its <code>etcd</code> block; <code>etcd</code> in port49d.yaml needs <code>policy:</code> and no <code>broker:</code> block, and <code>port49-broker.yaml</code> must use <code>etcd</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-packet_deadline"></a><a href="../../../../reference/config/port49d/#stores-directory-packet_deadline"><code>stores.directory.packet_deadline</code></a></td>
@@ -6744,7 +6723,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-etcd-ca_file"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-ca_file"><code>stores.directory.etcd.ca_file</code></a></td>
 <td>string</td>
-<td>Absolute path of the PEM CA that verifies etcd's certificate. Required.</td>
+<td>Absolute path of the PEM CA that verifies etcd's certificate. Default <code>/etc/port49/etcd/ca.pem</code>; without that file the process does not start and says so.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-prefix"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-prefix"><code>stores.directory.etcd.prefix</code></a></td>
@@ -6754,22 +6733,22 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-directory-etcd-daemon-cert_file"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-daemon-cert_file"><code>stores.directory.etcd.daemon.cert_file</code></a></td>
 <td>string</td>
-<td>port49d's client certificate for etcd. Required in <code>port49d.yaml</code> on etcd, refused in <code>port49-broker.yaml</code>. Absolute path. Its CN is the etcd user, and a CN of <code>root</code> is refused.</td>
+<td>port49d's client certificate for etcd. Only in <code>port49d.yaml</code>, refused in <code>port49-broker.yaml</code>. Default <code>/etc/port49/etcd/port49d.pem</code>. Absolute path. Its CN is the etcd user, and a CN of <code>root</code> is refused.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-daemon-key_file"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-daemon-key_file"><code>stores.directory.etcd.daemon.key_file</code></a></td>
 <td>string</td>
-<td>The key of port49d's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit.</td>
+<td>The key of port49d's etcd client certificate, absolute path. Default <code>/etc/port49/etcd/port49d-key.pem</code>. Owned by port49's user or root with no group or other mode bit.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-broker-cert_file"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-broker-cert_file"><code>stores.directory.etcd.broker.cert_file</code></a></td>
 <td>string</td>
-<td>port49-broker's client certificate for etcd. Required in <code>port49-broker.yaml</code>, refused in <code>port49d.yaml</code>. Absolute path; a CN of <code>root</code> is refused.</td>
+<td>port49-broker's client certificate for etcd. Only in <code>port49-broker.yaml</code>, refused in <code>port49d.yaml</code>. Default <code>/etc/port49/etcd/port49-broker.pem</code>. Absolute path; a CN of <code>root</code> is refused.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-broker-key_file"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-broker-key_file"><code>stores.directory.etcd.broker.key_file</code></a></td>
 <td>string</td>
-<td>The key of port49-broker's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit.</td>
+<td>The key of port49-broker's etcd client certificate, absolute path. Default <code>/etc/port49/etcd/port49-broker-key.pem</code>. Owned by port49's user or root with no group or other mode bit.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-roles"></a><a href="../../../../reference/config/port49d/#stores-directory-etcd-roles"><code>stores.directory.etcd.roles</code></a></td>
@@ -6877,7 +6856,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-backend"></a><a href="../../../../reference/config/port49d/#stores-session-backend"><code>stores.session.backend</code></a></td>
 <td>string</td>
-<td>Where records live: <code>memory</code> (default) or <code>etcd</code>. A store block on <code>etcd</code> also needs its <code>etcd</code> block; <code>etcd</code> in port49d.yaml needs <code>policy:</code> and no <code>broker:</code> block, and <code>port49-broker.yaml</code> must use <code>etcd</code>. Needs a restart.</td>
+<td>Where records live: <code>memory</code> (default) or <code>etcd</code>. A store with an <code>etcd</code> block is on <code>etcd</code>, so leave this out; <code>memory</code> written beside an <code>etcd</code> block is refused. A store on <code>etcd</code> needs its <code>etcd</code> block; <code>etcd</code> in port49d.yaml needs <code>policy:</code> and no <code>broker:</code> block, and <code>port49-broker.yaml</code> must use <code>etcd</code>. Needs a restart.</td>
 </tr>
 <tr>
 <td><a id="stores-session-packet_deadline"></a><a href="../../../../reference/config/port49d/#stores-session-packet_deadline"><code>stores.session.packet_deadline</code></a></td>
@@ -6892,7 +6871,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-etcd-ca_file"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-ca_file"><code>stores.session.etcd.ca_file</code></a></td>
 <td>string</td>
-<td>Absolute path of the PEM CA that verifies etcd's certificate. Required.</td>
+<td>Absolute path of the PEM CA that verifies etcd's certificate. Default <code>/etc/port49/etcd/ca.pem</code>; without that file the process does not start and says so.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-prefix"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-prefix"><code>stores.session.etcd.prefix</code></a></td>
@@ -6902,22 +6881,22 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="stores-session-etcd-daemon-cert_file"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-daemon-cert_file"><code>stores.session.etcd.daemon.cert_file</code></a></td>
 <td>string</td>
-<td>port49d's client certificate for etcd. Required in <code>port49d.yaml</code> on etcd, refused in <code>port49-broker.yaml</code>. Absolute path. Its CN is the etcd user, and a CN of <code>root</code> is refused.</td>
+<td>port49d's client certificate for etcd. Only in <code>port49d.yaml</code>, refused in <code>port49-broker.yaml</code>. Default <code>/etc/port49/etcd/port49d.pem</code>. Absolute path. Its CN is the etcd user, and a CN of <code>root</code> is refused.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-daemon-key_file"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-daemon-key_file"><code>stores.session.etcd.daemon.key_file</code></a></td>
 <td>string</td>
-<td>The key of port49d's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit.</td>
+<td>The key of port49d's etcd client certificate, absolute path. Default <code>/etc/port49/etcd/port49d-key.pem</code>. Owned by port49's user or root with no group or other mode bit.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-broker-cert_file"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-broker-cert_file"><code>stores.session.etcd.broker.cert_file</code></a></td>
 <td>string</td>
-<td>port49-broker's client certificate for etcd. Required in <code>port49-broker.yaml</code>, refused in <code>port49d.yaml</code>. Absolute path; a CN of <code>root</code> is refused.</td>
+<td>port49-broker's client certificate for etcd. Only in <code>port49-broker.yaml</code>, refused in <code>port49d.yaml</code>. Default <code>/etc/port49/etcd/port49-broker.pem</code>. Absolute path; a CN of <code>root</code> is refused.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-broker-key_file"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-broker-key_file"><code>stores.session.etcd.broker.key_file</code></a></td>
 <td>string</td>
-<td>The key of port49-broker's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit.</td>
+<td>The key of port49-broker's etcd client certificate, absolute path. Default <code>/etc/port49/etcd/port49-broker-key.pem</code>. Owned by port49's user or root with no group or other mode bit.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-roles"></a><a href="../../../../reference/config/port49d/#stores-session-etcd-roles"><code>stores.session.etcd.roles</code></a></td>
@@ -7023,7 +7002,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="policy-file"></a><a href="../../../../reference/config/port49d/#policy-file"><code>policy.file</code></a></td>
 <td>string</td>
-<td>Path of the policy file, for a port49d with no <code>broker:</code> block. Required when <code>policy:</code> is present. Refused beside a <code>broker:</code> block, whose policy is <a href="../../../../reference/config/port49d/#broker-policy_file"><code>broker.policy_file</code></a>. Re-read every <code>watch_interval</code> and at SIGHUP.</td>
+<td>Path of the policy file, for a port49d with no <code>broker:</code> block. Default <code>/etc/port49/policy.yaml</code>, used when the file has no <code>keys:</code> of its own (a <code>keys:</code> block with no policy is the lab's mode, and has no policy). If the default file is not there, port49d does not start and says so.<br><br>Refused beside a <code>broker:</code> block, whose policy is <a href="../../../../reference/config/port49d/#broker-policy_file"><code>broker.policy_file</code></a>. Re-read every <code>watch_interval</code> and at SIGHUP.</td>
 </tr>
 <tr>
 <td><a id="policy-watch_interval"></a><a href="../../../../reference/config/port49d/#policy-watch_interval"><code>policy.watch_interval</code></a></td>
@@ -7054,7 +7033,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="key_secret_refs-file_dir"></a><a href="../../../../reference/config/port49d/#key_secret_refs-file_dir"><code>key_secret_refs.file_dir</code></a></td>
 <td>string</td>
-<td>A policy's key <code>secret_ref: file:/path</code> may name only files under this directory. Default <code>/run/port49/keys</code>; an absolute, clean path below <code>/</code>. Needs a restart.</td>
+<td>A policy's key <code>secret_ref: file:/path</code> may name only files under this directory. Default <code>/etc/port49/keys</code>; an absolute, clean path below <code>/</code>. Needs a restart.</td>
 </tr>
 </tbody>
 </table>

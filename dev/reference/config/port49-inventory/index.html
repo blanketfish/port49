@@ -5231,13 +5231,13 @@
 <tr>
 <td><a id="listen"></a><code>listen</code></td>
 <td>string</td>
-<td>required</td>
-<td>Where the service answers port49d, the brokers and people, for example <code>127.0.0.1:8443</code>.</td>
+<td><code>:8445</code></td>
+<td>Where the service answers port49d, the brokers and people.</td>
 </tr>
 <tr>
 <td><a id="metrics_listen"></a><code>metrics_listen</code></td>
 <td>string</td>
-<td><code>:9051</code></td>
+<td><code>127.0.0.1:9051</code></td>
 <td>Where <code>/metrics</code>, <code>/healthz</code> and <code>/readyz</code> answer.</td>
 </tr>
 <tr>
@@ -5261,19 +5261,19 @@
 <tr>
 <td><a id="tls_cert_file"></a><code>tls_cert_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49-inventory/server.pem</code></td>
 <td>The service's certificate. A renewed file is picked up without a restart.</td>
 </tr>
 <tr>
 <td><a id="tls_key_file"></a><code>tls_key_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49-inventory/server-key.pem</code></td>
 <td>Its private key. Only the service's user or root may own it, and nobody else may read it.</td>
 </tr>
 <tr>
 <td><a id="client_ca_file"></a><code>client_ca_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/etcd/ca.pem</code></td>
 <td>The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory.</td>
 </tr>
 <tr>
@@ -5297,7 +5297,7 @@
 <tr>
 <td><a id="signing_key_file"></a><code>signing_key_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49-inventory/signing/signing.key</code></td>
 <td>The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts.</td>
 </tr>
 <tr>
@@ -5315,13 +5315,13 @@
 <tr>
 <td><a id="policy_file"></a><code>policy_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/policy.yaml</code></td>
 <td>The policy file. The service checks each new inventory against it.</td>
 </tr>
 <tr>
 <td><a id="state_dir"></a><code>state_dir</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/var/lib/port49-inventory</code></td>
 <td>Where the service keeps its state. Not inside <a href="./#mirror_dir"><code>mirror_dir</code></a>.</td>
 </tr>
 <tr>
@@ -5376,7 +5376,6 @@
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://netbox.example.com</span>
 <span class="w">    </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49-inventory/source-ca.pem</span>
 <span class="w">    </span><span class="nt">token_secret_ref</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">file:/etc/port49-inventory/source-token</span>
-<span class="w">    </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="nv">active</span><span class="p p-Indicator">,</span><span class="nt"> tags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">port49</span><span class="p p-Indicator">]}</span>
 <span class="w">    </span><span class="nt">map</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="nv">platform.slug</span><span class="p p-Indicator">,</span><span class="nt"> site</span><span class="p">:</span><span class="w"> </span><span class="nv">site.slug</span><span class="p p-Indicator">,</span><span class="nt"> role</span><span class="p">:</span><span class="w"> </span><span class="nv">role.slug</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <table>
@@ -5470,8 +5469,8 @@
 <tr>
 <td><a id="sync-filter-tags"></a><code>sync.[].filter.tags</code></td>
 <td>list of string</td>
-<td></td>
-<td>Only devices that have every one of these tags.</td>
+<td><code>[port49]</code></td>
+<td>Only devices that have every one of these tags. Default <code>[port49]</code>; <code>[]</code> reads every active device.</td>
 </tr>
 <tr>
 <td><a id="sync-filter-has_primary_ip"></a><code>sync.[].filter.has_primary_ip</code></td>
@@ -5488,8 +5487,8 @@
 <tr>
 <td><a id="sync-virtual_machines-filter-tags"></a><code>sync.[].virtual_machines.filter.tags</code></td>
 <td>list of string</td>
-<td></td>
-<td>Read virtual machines too, those with every one of these tags. <code>[]</code> reads all of them. Without <code>virtual_machines</code>, none is read. <a href="../../../install/devices/what-the-sync-reads/#virtual-machines">Virtual machines</a>.</td>
+<td><code>[port49]</code></td>
+<td>Read virtual machines too, those with every one of these tags. Default <code>[port49]</code>; <code>[]</code> reads all of them. Without <code>virtual_machines</code>, none is read. <a href="../../../install/devices/what-the-sync-reads/#virtual-machines">Virtual machines</a>.</td>
 </tr>
 <tr>
 <td><a id="sync-virtual_machines-filter-has_primary_ip"></a><code>sync.[].virtual_machines.filter.has_primary_ip</code></td>

@@ -5722,13 +5722,13 @@
 <tr>
 <td><a id="metrics_listen"></a><code>metrics_listen</code></td>
 <td>string</td>
-<td><code>:9049</code></td>
+<td><code>127.0.0.1:9049</code></td>
 <td>Where <code>/metrics</code>, <code>/healthz</code> and <code>/readyz</code> answer.</td>
 </tr>
 <tr>
 <td><a id="inventory_file"></a><code>inventory_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/inventory.yaml</code></td>
 <td>The file that lists your devices. Set this or <code>inventory.service</code>. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a <code>broker:</code> or <code>policy:</code> block it reads the file only at start.</td>
 </tr>
 <tr>
@@ -5757,7 +5757,7 @@
 <span class="w">  </span><span class="nt">cert_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/server.pem</span>
 <span class="w">  </span><span class="nt">key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/server-key.pem</span>
 <span class="w">  </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/tls/devices-ca.pem</span>
-<span class="w">  </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/lib/port49/tls</span>
+<span class="w">  </span><span class="nt">state_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/var/spool/port49d/tls</span>
 <span class="w">  </span><span class="nt">certificate_status</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">crls</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">devices</span>
@@ -6075,15 +6075,9 @@
 </thead>
 <tbody>
 <tr>
-<td><a id="accounting-spool_capacity"></a><code>accounting.spool_capacity</code></td>
-<td>integer</td>
-<td><code>10000</code></td>
-<td>Has no effect today: the spool file can grow past it.</td>
-</tr>
-<tr>
 <td><a id="accounting-spool_path"></a><code>accounting.spool_path</code></td>
 <td>string</td>
-<td><code>/var/lib/port49/acct.jsonl</code></td>
+<td><code>/var/spool/port49d/acct.jsonl</code></td>
 <td>The file where port49d keeps accounting records until they are in the decision log.</td>
 </tr>
 </tbody>
@@ -6138,12 +6132,6 @@
 <td>list of string</td>
 <td></td>
 <td>The TACACS+ service names a session on this platform may use, in place of port49's list. While you rename the service on your devices, list both names.</td>
-</tr>
-<tr>
-<td><a id="platforms-name-enable_username"></a><code>platforms.&lt;name&gt;.enable_username</code></td>
-<td>string</td>
-<td></td>
-<td>Moved to the policy file. Delete the line.</td>
 </tr>
 </tbody>
 </table>
@@ -6231,12 +6219,6 @@
 <td>More platforms that show people a warning before their session ends.</td>
 </tr>
 <tr>
-<td><a id="session-index_ttl"></a><code>session.index_ttl</code></td>
-<td>duration</td>
-<td><code>12h</code></td>
-<td>How long port49 keeps the index that a revocation uses to find open sessions.</td>
-</tr>
-<tr>
 <td><a id="session-max_session_age_default"></a><code>session.max_session_age_default</code></td>
 <td>duration</td>
 <td><code>12h</code></td>
@@ -6298,13 +6280,13 @@
 <tr>
 <td><a id="broker-listen"></a><code>broker.listen</code></td>
 <td>string</td>
-<td></td>
+<td><code>:8443</code></td>
 <td>Where the broker's HTTPS API listens.</td>
 </tr>
 <tr>
 <td><a id="broker-tls_cert_file"></a><code>broker.tls_cert_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/broker/broker.pem</code></td>
 <td>The broker's server certificate.</td>
 </tr>
 <tr>
@@ -6316,7 +6298,7 @@
 <tr>
 <td><a id="broker-tls_key_file"></a><code>broker.tls_key_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/broker/broker-key.pem</code></td>
 <td>The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it.</td>
 </tr>
 <tr>
@@ -6328,7 +6310,7 @@
 <tr>
 <td><a id="broker-policy_file"></a><code>broker.policy_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/policy.yaml</code></td>
 <td>The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load.</td>
 </tr>
 <tr>
@@ -6364,7 +6346,7 @@
 <tr>
 <td><a id="broker-state_dir"></a><code>broker.state_dir</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/var/lib/port49-broker</code></td>
 <td>Only in <code>port49-broker.yaml</code>: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and <a href="../../../install/backups/#what-to-back-up">back it up</a>.</td>
 </tr>
 <tr>
@@ -6426,13 +6408,13 @@
 <tr>
 <td><a id="broker-identity-issuance-require_hardware_key_touch"></a><code>broker.identity.issuance.require_hardware_key_touch</code></td>
 <td>boolean</td>
-<td></td>
+<td><code>false</code></td>
 <td><code>true</code> issues a person a certificate only with a security key's touch, even if someone has their password. Default <code>false</code>. Needs <code>attestation_roots_file</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a><code>broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/usr/share/port49/yubico-piv-attestation-roots.pem</code></td>
 <td>The CA certificates of your security keys' makers, PEM. They prove that a key is real hardware. SIGHUP re-reads it.</td>
 </tr>
 <tr>
@@ -6848,13 +6830,7 @@
 <td><a id="broker-directory-site"></a><code>broker.directory.site</code></td>
 <td>string</td>
 <td></td>
-<td>The site this broker is in. It wins over <code>site_env</code>.</td>
-</tr>
-<tr>
-<td><a id="broker-directory-site_env"></a><code>broker.directory.site_env</code></td>
-<td>string</td>
-<td><code>PORT49_SITE</code></td>
-<td>The environment variable that holds the site when <code>site</code> is not set.</td>
+<td>The site this broker is in. Without it, the <code>PORT49_SITE</code> variable.</td>
 </tr>
 <tr>
 <td><a id="broker-directory-ca_file"></a><code>broker.directory.ca_file</code></td>
@@ -7231,13 +7207,8 @@
 <p>With one region, this is the only store you need (<a href="../../../agents/stores/">what the stores do</a>).</p>
 <div class="highlight"><span class="filename">port49d.yaml</span><pre><span></span><code><span class="nt">stores</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">directory</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">etcd</span>
 <span class="w">    </span><span class="nt">etcd</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">endpoints</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//etcd-1.example.com</span><span class="p p-Indicator">:</span><span class="nv">2379</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//etcd-2.example.com</span><span class="p p-Indicator">:</span><span class="nv">2379</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//etcd-3.example.com</span><span class="p p-Indicator">:</span><span class="nv">2379</span><span class="p p-Indicator">]</span>
-<span class="w">      </span><span class="nt">ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/etcd/ca.pem</span>
-<span class="w">      </span><span class="nt">daemon</span><span class="p">:</span>
-<span class="w">        </span><span class="nt">cert_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/etcd/port49d.pem</span>
-<span class="w">        </span><span class="nt">key_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/etcd/port49d-key.pem</span>
 </code></pre></div>
 <table>
 <thead>
@@ -7259,7 +7230,7 @@
 <td><a id="stores-directory-backend"></a><code>stores.directory.backend</code></td>
 <td>string</td>
 <td><code>memory</code></td>
-<td><code>memory</code> for a trial, or <code>etcd</code>.</td>
+<td><code>memory</code> for a trial, or <code>etcd</code>. A store with an <code>etcd</code> block is on etcd without it.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-packet_deadline"></a><code>stores.directory.packet_deadline</code></td>
@@ -7276,7 +7247,7 @@
 <tr>
 <td><a id="stores-directory-etcd-ca_file"></a><code>stores.directory.etcd.ca_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/etcd/ca.pem</code></td>
 <td>The CA of etcd's certificates, PEM, as an absolute path.</td>
 </tr>
 <tr>
@@ -7288,25 +7259,25 @@
 <tr>
 <td><a id="stores-directory-etcd-daemon-cert_file"></a><code>stores.directory.etcd.daemon.cert_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49d.pem</code></td>
 <td>port49d's client certificate for etcd. Only in <code>port49d.yaml</code>. Its CN is the etcd user, and <code>root</code> is refused.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-daemon-key_file"></a><code>stores.directory.etcd.daemon.key_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49d-key.pem</code></td>
 <td>Its key. Only port49's user or root may own it, and nobody else may read it.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-broker-cert_file"></a><code>stores.directory.etcd.broker.cert_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49-broker.pem</code></td>
 <td>The broker's client certificate for etcd. Only in <code>port49-broker.yaml</code>. A CN of <code>root</code> is refused.</td>
 </tr>
 <tr>
 <td><a id="stores-directory-etcd-broker-key_file"></a><code>stores.directory.etcd.broker.key_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49-broker-key.pem</code></td>
 <td>Its key. Only port49's user or root may own it, and nobody else may read it.</td>
 </tr>
 <tr>
@@ -7452,7 +7423,7 @@
 <tr>
 <td><a id="stores-session-etcd-ca_file"></a><code>stores.session.etcd.ca_file</code></td>
 <td>string</td>
-<td>required</td>
+<td><code>/etc/port49/etcd/ca.pem</code></td>
 <td>As <a href="#stores-directory-etcd-ca_file"><code>stores.directory.etcd.ca_file</code></a>.</td>
 </tr>
 <tr>
@@ -7464,25 +7435,25 @@
 <tr>
 <td><a id="stores-session-etcd-daemon-cert_file"></a><code>stores.session.etcd.daemon.cert_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49d.pem</code></td>
 <td>As <a href="#stores-directory-etcd-daemon-cert_file"><code>stores.directory.etcd.daemon.cert_file</code></a>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-daemon-key_file"></a><code>stores.session.etcd.daemon.key_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49d-key.pem</code></td>
 <td>As <a href="#stores-directory-etcd-daemon-key_file"><code>stores.directory.etcd.daemon.key_file</code></a>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-broker-cert_file"></a><code>stores.session.etcd.broker.cert_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49-broker.pem</code></td>
 <td>As <a href="#stores-directory-etcd-broker-cert_file"><code>stores.directory.etcd.broker.cert_file</code></a>.</td>
 </tr>
 <tr>
 <td><a id="stores-session-etcd-broker-key_file"></a><code>stores.session.etcd.broker.key_file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/etcd/port49-broker-key.pem</code></td>
 <td>As <a href="#stores-directory-etcd-broker-key_file"><code>stores.directory.etcd.broker.key_file</code></a>.</td>
 </tr>
 <tr>
@@ -7607,7 +7578,7 @@
 <tr>
 <td><a id="policy-file"></a><code>policy.file</code></td>
 <td>string</td>
-<td></td>
+<td><code>/etc/port49/policy.yaml</code></td>
 <td>The policy file, for a port49d with no <code>broker:</code> block. port49d loads a changed file by itself.</td>
 </tr>
 <tr>
@@ -7642,7 +7613,7 @@
 <tr>
 <td><a id="key_secret_refs-file_dir"></a><code>key_secret_refs.file_dir</code></td>
 <td>string</td>
-<td><code>/run/port49/keys</code></td>
+<td><code>/etc/port49/keys</code></td>
 <td>The only folder the policy's <code>file:</code> device keys may be in.</td>
 </tr>
 </tbody>

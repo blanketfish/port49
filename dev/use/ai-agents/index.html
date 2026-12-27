@@ -5251,7 +5251,7 @@ name is <code>spiffe://example.com/agent/netops-readonly</code>.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4.0</span>
 <span class="nt">keys</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">core</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">current</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> secret_ref</span><span class="p">:</span><span class="w"> </span><span class="s">"file:/run/port49/keys/core-v1"</span><span class="p p-Indicator">}</span>
+<span class="w">    </span><span class="nt">current</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="nt"> secret_ref</span><span class="p">:</span><span class="w"> </span><span class="s">"file:/etc/port49/keys/core-v1"</span><span class="p p-Indicator">}</span>
 <span class="nt">key_groups</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">cidr</span><span class="p">:</span><span class="w"> </span><span class="nv">192.0.2.0/24</span><span class="p p-Indicator">},</span><span class="nt"> key_ref</span><span class="p">:</span><span class="w"> </span><span class="nv">core</span><span class="p p-Indicator">}</span>
 
@@ -5294,8 +5294,7 @@ name is <code>spiffe://example.com/agent/netops-readonly</code>.</p>
 <p>Over SSH, an EOS switch sends port49 each command spelled out, so a deny catches <code>sh run</code> too. We haven't tested the other two.</p>
 </div>
 <h2 id="3-test-it-then-put-it-in-place">3. Test it, then put it in place<a class="headerlink" href="#3-test-it-then-put-it-in-place" title="Permanent link">&para;</a></h2>
-<p><a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> checks the policy against your inventory file. With a systemd
-install, add <code>--config port49d.yaml</code>, a copy of the server's file:</p>
+<p><a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> checks the policy against your inventory file:</p>
 <div class="highlight"><span class="filename">In your policy repository</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>
 <p><strong>You should see</strong> <code>PASS</code> for each test and <code>4 tests, 0 failed</code>. The last one ends in <code>deny no_grants_matched</code>: the agent has no access

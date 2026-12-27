@@ -5270,7 +5270,7 @@ port49-broker COMMAND [FLAGS]
 <p>Run it on: the broker server.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker check-config [--config FILE] [--as-root]
 </code></pre></div>
-<p>Run it after an edit and before a restart, as the user the broker runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd.</p>
+<p>Run it after an edit and before a restart, as the user the broker runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the config uses, and says which ones the config leaves to a default.</p>
 <table>
 <thead>
 <tr>

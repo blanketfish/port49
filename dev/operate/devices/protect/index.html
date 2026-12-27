@@ -5189,7 +5189,7 @@ can edit addresses in NetBox could then make another box pass for that router.</
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">match</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf1</span><span class="p p-Indicator">},</span><span class="nt"> key_ref</span><span class="p">:</span><span class="w"> </span><span class="nv">leaf1</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p><a href="../../../reference/config/policy/#keys-name-accept-version"><code>accept</code></a> is the key the device has today. It works until the end of
-<code>retire_after</code>, in UTC. With containers the files are in <code>/run/port49/keys/</code>, such as <code>tacacs_v1</code>, and with Helm there too, such as <code>core_v1</code>.
+<code>retire_after</code>, in UTC. The files are in <code>/etc/port49/keys/</code> with all three installs, such as <code>tacacs_v1</code> with containers and <code>core_v1</code> with Helm.
 Reference: <a href="../../../reference/config/policy/#keys-name-current-version"><code>keys</code></a>,
 <a href="../../../reference/config/policy/#key_groups-match-name"><code>key_groups</code></a>.</p>
 </li>

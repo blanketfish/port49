@@ -5288,6 +5288,7 @@ port49-inventory sync [FLAGS]
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-inventory check-config [--config FILE] [--as-root]
 </code></pre></div>
 <p>Run it after an edit and before a restart, as the user the service runs as, because it checks that this user may use each file. It reads no secret and doesn't ask NetBox or Nautobot, so it can't tell whether the token is right.</p>
+<p>It prints each file and folder the config uses, and says which ones the config leaves to a default.</p>
 <table>
 <thead>
 <tr>

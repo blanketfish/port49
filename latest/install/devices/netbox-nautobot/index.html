@@ -5327,10 +5327,9 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span><span class="w">       </span><span class="c1"># or nautobot</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://netbox.example.com</span>
-<span class="w">    </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">port49</span><span class="p p-Indicator">]}</span><span class="w">      </span><span class="c1"># new</span>
 </code></pre></div>
-<p>Reference: <a href="../../../reference/config/port49-inventory/#sync-type"><code>type</code></a>, <a href="../../../reference/config/port49-inventory/#sync-url"><code>url</code></a>,
-<a href="../../../reference/config/port49-inventory/#sync-filter-tags"><code>filter.tags</code></a>.</p>
+<p>The tag is <code>port49</code> (<a href="../../../reference/config/port49-inventory/#sync-filter-tags">another tag</a>).
+Reference: <a href="../../../reference/config/port49-inventory/#sync-type"><code>type</code></a>, <a href="../../../reference/config/port49-inventory/#sync-url"><code>url</code></a>.</p>
 <p>Then put your devices' network in the policy's <a href="../../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a>, in place of the
 example. Nobody can log in to a device that no key group covers.</p>
 <h2 id="4-start-it">4. Start it<a class="headerlink" href="#4-start-it" title="Permanent link">&para;</a></h2>
@@ -5371,7 +5370,8 @@ docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> 
 <p><a href="../../../reference/commands/port49-inventory/#port49-inventory-check-config"><code>check-config</code></a> must report 0 refusals. The dry run
 (<a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>) says:</p>
 <ul>
-<li><strong>On a new install:</strong> <code>the sources name no device</code>. That's right.</li>
+<li><strong>On a new install:</strong> <code>refused; no bundle is published yet: the sources name no device</code>, then
+  <code>source netbox read no device: ... That is normal until the first device has the tag</code>. That's right.</li>
 <li><strong>With tagged devices:</strong> <code>bundle 1 is current</code>. <code>--show-left-out</code> lists
   <a href="../../../fix/devices-left-out/">devices port49 can't serve</a>.</li>
 </ul>
@@ -5385,7 +5385,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> 
 <div class="tabbed-set tabbed-alternate" data-tabs="4:3"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><input id="__tabbed_4_3" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">systemd</label><label for="__tabbed_4_2">Containers</label><label for="__tabbed_4_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>In <code>port49d.yaml</code> and <code>port49-broker.yaml</code> on each host, put this in place of <a href="../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>:</p>
+<p>In <code>port49d.yaml</code> and <code>port49-broker.yaml</code> on each host, add this (the file at <code>/etc/port49/inventory.yaml</code> is then not read):</p>
 <div class="highlight"><span class="filename">/etc/port49/port49d.yaml</span><pre><span></span><code><span class="nt">inventory</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">service</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://port49-inventory.example.com:8445</span>

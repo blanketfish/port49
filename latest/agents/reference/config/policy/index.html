@@ -5357,11 +5357,6 @@
 <td>The configuration a device needs for this adapter to work, one printable ASCII line per item. <a href="../../../../reference/commands/port49/#port49-platform-show"><code>port49 platform show</code></a> prints it.</td>
 </tr>
 <tr>
-<td><a id="platforms-name-enable_username"></a><code>platforms.&lt;name&gt;.enable_username</code></td>
-<td>string</td>
-<td>The username the device sends in an enable exchange. The only accepted value is <code>principal</code>, the operator's own username. <code>$enab{level}$</code> is refused at load.</td>
-</tr>
-<tr>
 <td><a id="platforms-name-redact-match"></a><a href="../../../../reference/config/policy/#platforms-name-redact-match"><code>platforms.&lt;name&gt;.redact.[].match</code></a></td>
 <td>list of string</td>
 <td>Words that select the command this pattern applies to, <code>*</code> for one word and <code>**</code> for any number, at most two <code>**</code>. No regex or class.</td>
@@ -5685,7 +5680,7 @@
 <tr>
 <td><a id="subjects-api"></a><a href="../../../../reference/config/policy/#subjects-api"><code>subjects.[].api</code></a></td>
 <td>list of string</td>
-<td>The broker API rights the subject holds, a list from <a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a>, <a href="../../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a>, <a href="../../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a>, <a href="../../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a>, <a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a>, <code>sync</code>, <a href="../../../../reference/config/policy/#subjects-api-keys_show"><code>keys_show</code></a> and <code>replay</code>.</td>
+<td>The broker API rights the subject holds, a list from <a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a>, <a href="../../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a>, <a href="../../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a>, <a href="../../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a> and <a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a>.</td>
 </tr>
 <tr>
 <td><a id="subjects-api-revoke_others"></a><a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a></td>
@@ -5721,21 +5716,6 @@
 <td><a id="subjects-api-import_enrollments"></a><a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a></td>
 <td>right in <code>api</code></td>
 <td>Lets the subject run <a href="../../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key.</td>
-</tr>
-<tr>
-<td><a id="subjects-api-sync"></a><code>sync</code></td>
-<td>right in <code>api</code></td>
-<td>Reserved. port49 accepts the word and it grants nothing yet. It does not control <a href="../../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>: the inventory service's <code>syncers</code> setting does.</td>
-</tr>
-<tr>
-<td><a id="subjects-api-keys_show"></a><a href="../../../../reference/config/policy/#subjects-api-keys_show"><code>keys_show</code></a></td>
-<td>right in <code>api</code></td>
-<td>Reserved. port49 accepts the word and it grants nothing yet. <a href="../../../../reference/commands/port49/#port49-keys-show"><code>port49 keys show</code></a> reads your files and needs no right.</td>
-</tr>
-<tr>
-<td><a id="subjects-api-replay"></a><code>replay</code></td>
-<td>right in <code>api</code></td>
-<td>Reserved. port49 accepts the word and it grants nothing yet. <a href="../../../../reference/commands/port49/#port49-policy-replay"><code>port49 policy replay</code></a> reads a log file and needs no right.</td>
 </tr>
 </tbody>
 </table>

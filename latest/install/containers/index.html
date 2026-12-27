@@ -5422,7 +5422,7 @@ can read everything.</p>
 <p>You type this key into each device later. <code>cat local/keys/tacacs_v1</code> shows it: do that where nobody else sees your screen.</p>
 </li>
 </ol>
-<p>Both commands also print advice for a systemd install. Ignore it: here the policy names the key <code>/run/port49/keys/tacacs_v1</code>.</p>
+<p>Both commands also print advice for a systemd install. Ignore it: here the policy names the key <code>/etc/port49/keys/tacacs_v1</code>.</p>
 <p>To check, list the files:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>ls<span class="w"> </span>-l<span class="w"> </span>local/*
 </code></pre></div>
@@ -5465,7 +5465,7 @@ and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused
 <p>Write <code>issuance: {require_hardware_key_touch: true}</code> in place of <code>issuance: {}</code> below. A stolen password or laptop alone then can't create a
 certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key">how it works</a>).</p>
 </div>
-<p><strong>OIDC.</strong> Replace the whole <code>humans:</code> list with this one, add <code>issuance: {}</code>, and delete the <code>certificate_status</code> line. Keep <code>per_login_mfa:</code>.</p>
+<p><strong>OIDC.</strong> Replace the whole <code>humans:</code> list with this one, add <code>issuance: {}</code>, and delete the <code>certificate_status</code> line.</p>
 <div class="highlight"><span class="filename">config/port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
@@ -5484,8 +5484,7 @@ certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github
   and Okta, <code>preferred_username</code> with <code>scopes: [profile]</code>. Entra ID also needs a setting of its own (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up">both, untested</a>).</li>
 <li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains"><code>principal_domains</code></a>: the domains whose people may sign in</li>
 </ul>
-<p><strong>Directory password.</strong> Replace the whole <code>humans:</code> list with this one, add <code>issuance: {}</code>, and delete the <code>certificate_status</code> line. Keep
-<code>per_login_mfa:</code>. Add the <code>directory:</code> block from <a href="https://blanketfish.github.io/port49/latest/install/sign-in/groups/">Groups from your directory</a>. In <code>policy.yaml</code>, delete
+<p><strong>Directory password.</strong> Replace the whole <code>humans:</code> list with this one, add <code>issuance: {}</code>, and delete the <code>certificate_status</code> line. Add the <code>directory:</code> block from <a href="https://blanketfish.github.io/port49/latest/install/sign-in/groups/">Groups from your directory</a>. In <code>policy.yaml</code>, delete
 <code>username:</code> from every subject, because the directory supplies the names.</p>
 <div class="highlight"><span class="filename">config/port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>

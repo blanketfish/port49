@@ -5534,7 +5534,7 @@ gain there doesn't make the command fail. The second must not say <code>key_ref_
 <a href="../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>.</p>
 <h3 id="virtual-machines">Virtual machines<a class="headerlink" href="#virtual-machines" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The tags are required. <code>tags: []</code> reads every machine. <code>status</code> and <code>has_primary_ip</code> under <code>virtual_machines.filter</code> work as in the source's <code>filter</code>,
+<li>The tags default to <code>[port49]</code>, as for devices. <code>tags: []</code> reads every machine. <code>status</code> and <code>has_primary_ip</code> under <code>virtual_machines.filter</code> work as in the source's <code>filter</code>,
   which is for devices only.</li>
 <li><a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>max_removed_percent</code></a> is a share of everything the source gives. With 3,000 servers beside 100
   network devices, a sync that loses all 100 devices isn't refused.</li>

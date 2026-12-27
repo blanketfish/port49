@@ -5453,7 +5453,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 </ol>
 <h2 id="a-secret-file-is-missing-or-unreadable">A secret file is missing or unreadable<a class="headerlink" href="#a-secret-file-is-missing-or-unreadable" title="Permanent link">&para;</a></h2>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied
-config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...
+config: keys.k version 1 secret_ref file:/etc/port49/keys/tacacs_v1: ...
 </code></pre></div>
 <p><code>lstat</code> means the file is missing, and <code>open</code> means the service can't read it. A line with <code>keys.</code> names a device's key.</p>
 <ol>

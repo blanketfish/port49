@@ -5363,7 +5363,8 @@ room</a>.</p>
 </div>
 <h2 id="filter-devices">Choose the devices<a class="headerlink" href="#filter-devices" title="Permanent link">&para;</a></h2>
 <p>port49 reads active devices that have every tag in
-<a href="../../../reference/config/port49-inventory/#sync-filter-tags"><code>filter.tags</code></a>. Write a tag's slug, or its name in Nautobot.</p>
+<a href="../../../reference/config/port49-inventory/#sync-filter-tags"><code>filter.tags</code></a>, which is <code>[port49]</code> unless you write it. Write a tag's
+slug, or its name in Nautobot. <code>tags: []</code> reads every active device.</p>
 <div class="admonition warning">
 <p class="admonition-title">A working device without the tag loses its logins</p>
 <p>Before you add a tag to the filter of a running port49, tag every device port49 serves. Then do a dry run. It says how many devices
@@ -5444,8 +5445,9 @@ own type's name, with the same capitals.</p>
 <p>port49 reads virtual firewalls and routers only if you ask. Tag them in NetBox or Nautobot, then add:</p>
 <div class="highlight"><span class="filename">port49-inventory.yaml</span><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
-<span class="w">    </span><span class="nt">virtual_machines</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tags</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">port49</span><span class="p p-Indicator">]}}</span>
+<span class="w">    </span><span class="nt">virtual_machines</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
+<p>This reads the virtual machines that have the tag <code>port49</code>. To use other tags, write <code>virtual_machines: {filter: {tags: [firewall]}}</code>.</p>
 <p>Each needs a name, a platform and a primary IP, as a device does. Keep ordinary servers out: with many of them, the
 <a href="../../../operate/devices/remove-many/">limit on removed devices</a> no longer protects your network devices. In Nautobot, the tag must allow
 virtual machines among its content types. Reference:

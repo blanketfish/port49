@@ -5545,7 +5545,7 @@
 <tr>
 <td><a id="value-keys-existingSecret"></a><code>keys.existingSecret</code></td>
 <td><code>""</code></td>
-<td>Required. The name of the Secret that holds your device keys: one entry for each key version, named <code>&lt;name&gt;_v&lt;N&gt;</code>. It is mounted in port49d's pod only, at <code>/run/port49/keys</code>. A version you add to the Secret reaches port49d without a restart.</td>
+<td>Required. The name of the Secret that holds your device keys: one entry for each key version, named <code>&lt;name&gt;_v&lt;N&gt;</code>. It is mounted in port49d's pod only, at <code>/etc/port49/keys</code>. A version you add to the Secret reaches port49d without a restart.</td>
 </tr>
 </tbody>
 </table>

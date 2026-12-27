@@ -5295,38 +5295,22 @@ middle of a setup that locks you out. The device's <a href="../device/">setup pa
   <a href="../../reference/config/policy/#subjects-username"><code>username</code></a> is the name the device logs. If your broker has a directory, delete every
   <code>username:</code>. The directory gives the names, and the broker refuses the file otherwise.</li>
 <li><a href="../../reference/config/policy/#roles-permit"><code>permit</code></a> lists the commands a role allows. port49 denies the rest.</li>
-<li><a href="../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> must cover the addresses of your devices. The key file is in
-  <code>/etc/port49/keys/</code> with systemd, <code>/run/port49/keys/tacacs_v1</code> with containers and <code>/run/port49/keys/core_v1</code> with Helm.</li>
+<li><a href="../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> must cover the addresses of your devices. The key files are in
+  <code>/etc/port49/keys/</code> with all three installs, such as <code>/etc/port49/keys/tacacs_v1</code> with containers and <code>/etc/port49/keys/core_v1</code> with Helm.</li>
 <li><a href="../../reference/config/policy/#tests-subject"><code>tests</code></a> say what the policy must decide. They run every time you check it.</li>
 </ul>
 <p>Give yourself the admin role for now. When you set up a device, you save its configuration as a port49 user, and a smaller role can't do
 that.</p>
 <h2 id="3-test-it">3. Test it<a class="headerlink" href="#3-test-it" title="Permanent link">&para;</a></h2>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<p>Copy <code>/etc/port49/port49d.yaml</code> from a port49d server into the folder too. It says that your keys are in <code>/etc/port49/keys</code>. Without it, the
-test looks for them in another folder and fails.</p>
-<div class="highlight"><span class="filename">In your policy repository</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--config<span class="w"> </span>port49d.yaml
-</code></pre></div>
-</div>
-<div class="tabbed-block">
 <div class="highlight"><span class="filename">In your policy repository</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
 </code></pre></div>
-</div>
-<div class="tabbed-block">
-<div class="highlight"><span class="filename">In your policy repository</span><pre><span></span><code>port49<span class="w"> </span>policy<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml
-</code></pre></div>
-</div>
-</div>
-</div>
 <div class="highlight"><span class="filename">You should see</span><pre><span></span><code>platform_set: 1.4.0
 PASS user:alice@example.com on leaf1: session -&gt; level admin, max_privilege none, priv_lvl 15, enable none
 PASS user:bob@example.com on leaf1: session -&gt; level readonly, max_privilege none, priv_lvl 1, enable none
 PASS bob on router1: "configure terminal" -&gt; deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 </code></pre></div>
-<p>With containers and Helm, a line <code>keys: checked against the default key_secret_refs ...</code> comes too. Lines that start with <code>report:</code> or <code>note:</code> are
+<p>A line <code>keys: checked against the default key_secret_refs ...</code> comes too. Lines that start with <code>report:</code> or <code>note:</code> are
 information. If something is wrong, the command exits with code 1:</p>
 <table>
 <thead>
@@ -5346,7 +5330,7 @@ information. If something is wrong, the command exits with code 1:</p>
 </tr>
 <tr>
 <td><code>keys: ... refuses the policy</code></td>
-<td>The key file is in a folder port49d doesn't allow. Correct the path, or add <code>--config</code> with systemd.</td>
+<td>The path in the policy is outside <code>/etc/port49/keys</code>. Correct the path if the file is there. If you moved the key folder, add <code>--config</code> with a <a href="../../reference/config/port49d/#key_secret_refs-file_dir"><code>key_secret_refs</code></a> that names it.</td>
 </tr>
 </tbody>
 </table>
