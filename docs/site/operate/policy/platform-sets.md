@@ -7,7 +7,7 @@ description: See what a newer platform set changes for your devices, and move yo
 
 A platform set is a numbered version of port49's settings for each device platform, such as how a login reply looks. Your policy names one with
 [`platform_set`](../../reference/config/policy.md#platform_set), and port49 refuses a policy that names none. So an upgrade of port49 never changes what
-your devices get. You move to a newer set when you choose to, and this page shows how.
+your devices get. You move to a newer set when you choose to.
 
 ## Do you need to move?
 
@@ -30,7 +30,7 @@ the newest set, `1.4.0`:
 1. Upgrade every port49d, broker, port49-inventory and client first. An older version refuses a set it doesn't know.
 2. See what the move changes. You need the inventory port49 has now: a device that is missing from the file is missing from the answer.
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
     ```
 
@@ -49,7 +49,7 @@ the newest set, `1.4.0`:
    [`acknowledge:`](test-and-review.md#acknowledge), with your reason.
 4. Test it, and compare the two:
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
     ```

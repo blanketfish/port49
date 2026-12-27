@@ -49,14 +49,14 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
 ## The steps
 
-1. **Write the new policy as a copy.** On a workstation, set `platform_set: 1.4.0` in `copy.yaml` and take the Junos
+1. **Write the new policy as a copy.** On your computer, set `platform_set: 1.4.0` in `copy.yaml` and take the Junos
    attributes out: `local-user-name`, `user-permissions`, `allow-commands` and `deny-commands`. port49 refuses the copy while
    one is left, and names the first it finds.
-2. **See what changes for whom.** On the workstation:
+2. **See what changes for whom.** On your computer:
 
     Command reference: [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff).
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy diff --old policy.yaml --new copy.yaml --inventory inventory.yaml
     ```
 
@@ -68,7 +68,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
 
     Command reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test).
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy copy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
 
@@ -77,11 +77,11 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
     If it reports a reply over 255 bytes, [shorten that role first](../install/device/juniper-junos.md#junos-reply-size). On Junos hardware,
     that person may be locked out. When the diff passes and no reply is too long, have the copy reviewed.
 
-3. **Print the classes.** On the workstation, with your `port49d.yaml`:
+3. **Print the classes.** On your computer, with your `port49d.yaml`:
 
     Command reference: [`port49 platform export`](../reference/commands/port49.md#port49-platform-export).
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 platform export --classes --config port49d.yaml --policy copy.yaml --inventory inventory.yaml juniper_junos
     ```
 
@@ -114,7 +114,7 @@ All Junos devices on one policy move together. We tested the steps on virtual Ju
   they log out. On a device with `authorization-time-interval` this may differ, because Junos asks port49 again.
 - People whose grant sets `local-user-name` keep working as before until step 6.
 - People whose role is limited, such as `show **` alone, have no NETCONF on the newer set. [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) names them.
-- An [Oxidized](../install/scripts-and-services.md#oxidized-and-step-ca) backup no longer has the two lines for the TACACS+ keys, so the first new backup shows
+- An [Oxidized](../install/script-identities.md#step-ca) backup no longer has the two lines for the TACACS+ keys, so the first new backup shows
   them as removed. They are still on the device. The keys were never in the backup: before, Junos showed `/* SECRET-DATA */`
   in their place. Keep them somewhere else, because a device you restore needs them.
 

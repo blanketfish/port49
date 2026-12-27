@@ -1,26 +1,25 @@
 ---
 title: Test and review a change
-description: Check what a policy change gives to whom before it ships, write a test, clear a failed diff, and ask why port49 decided something.
+description: Check what a policy change gives to whom before it ships, write a test, clear a failed diff, and see why port49 decided something.
 ---
 
 # Test and review a change
 
-With this page you check a policy change before it reaches a device: that it still decides what you want, and who gains or loses access.
+Check what a policy change does, and who gains or loses access, before it reaches a device.
 
 ## Check a change {#review-a-policy-change}
 
-You need the changed `policy.yaml`, the version in use now (here `old-policy.yaml`) and an `inventory.yaml` with the devices port49 has now. If they come from
-NetBox or Nautobot, save the current list with [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export). An old list can hide
-a change.
+You need the changed `policy.yaml`, the version in use now (here `old-policy.yaml`) and an `inventory.yaml` with the devices port49 has now. From
+NetBox or Nautobot, save it with [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export).
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
 port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
 ```
 
 - [`policy test`](../../reference/commands/port49.md#port49-policy-test) loads the file as port49d does and runs its tests. You should see `0 failed`.
-  `port49d.yaml` is a copy of your server's file, which says where keys may be ([why](../../install/first-policy.md#3-test-it)). Read the `report:` lines too: they
-  don't fail the test, and one may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
+  `port49d.yaml` is a copy of your server's file ([why](../../install/first-policy.md#3-test-it)). Read the `report:` lines too: they
+  don't fail the test, and may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
   long](../../install/device/juniper-junos.md#junos-reply-size).
 - [`policy diff`](../../reference/commands/port49.md#port49-policy-diff) lists every change in access, for everyone on every device.
 
@@ -38,20 +37,30 @@ Both exit with code 1 if something needs you.
 
 ## Write a test
 
-A test is a line under [`tests:`](../../reference/config/policy.md#tests-subject) in the policy. There are two kinds:
+A test is a line under [`tests:`](../../reference/config/policy.md#tests-subject) in the policy. Test your groups first, with the name of the group's
+[`subject`](../../reference/config/policy.md#tests-subject):
+
+```yaml title="policy.yaml"
+subjects:
+  - {name: netops, group: "cn=netops,ou=groups,dc=example,dc=com", token_ttl: 5m}
+tests:
+  - {subject: netops, device: core1, command: "show version", expect: permit}
+  - {subject: netops, device: core1, command: "reload", expect: deny, reason: no_rule_matched}
+  - {subject: netops, device: core1, priv_lvl: 1}        # the privilege they get at login
+```
+
+One test names one device, so pick one of each kind. For one person or job, write [`principal`](../../reference/config/policy.md#tests-principal) in place of `subject`:
 
 ```yaml title="policy.yaml"
 tests:
-  # may this person run this command?
-  - {subject: bob, device: core1, command: "show version", expect: permit}
-  - {subject: bob, device: core1, command: "show ip bgp", expect: deny, reason: no_permit_dominates_deny}
-  # what does this person get at login?
   - {principal: "user:bob@example.com", device: core1, level: readonly}
 ```
 
-Name a [`subject`](../../reference/config/policy.md#tests-subject), or one person or job with [`principal`](../../reference/config/policy.md#tests-principal).
-An `expect: deny` passes for any reason, even if the person lost all access. Add a [`reason`](../../reference/config/policy.md#tests-reason) to make sure that a deny
-rule did it.
+A test is about that group alone, and it doesn't ask your directory who is in it. Someone in two groups gets the access of both together: the highest privilege, the
+shortest session, and every permit and deny.
+
+An `expect: deny` passes for any reason, even if the person lost all access. Add a [`reason`](../../reference/config/policy.md#tests-reason) to say which one
+you mean.
 
 ## When the diff fails
 
@@ -77,7 +86,7 @@ If the change is right, put that line under `tests:` and run both commands again
 | `KEYS` | many devices get another TACACS+ key | [see below](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | port49 would stop serving a device or a person | correct the policy. No test clears it |
 
-If your test clears nothing, [every case](../../agents/policy.md#what-clears-a-policy-diff-label) has the exact rules.
+Not cleared? [Every case](../../agents/policy.md#what-clears-a-policy-diff-label) has the exact rules.
 
 ### Acknowledge a change that no test can show {#acknowledge}
 
@@ -104,7 +113,7 @@ acknowledge:
 
 ## Run the checks on every pull request {#run-the-checks-in-ci}
 
-This is a GitHub Actions job; other CI works the same. It needs no password or key. Keep a copy of `port49d.yaml` and an up-to-date
+This is a GitHub Actions job. It needs no password or key. Keep a copy of `port49d.yaml` and an up-to-date
 `inventory.yaml` in the repository.
 
 ```yaml title=".github/workflows/policy.yml"
@@ -136,18 +145,15 @@ jobs:
           port49 policy diff --old "$RUNNER_TEMP/old-policy.yaml" --new policy.yaml --inventory inventory.yaml
 ```
 
-## Ask why {#port49-explain}
+## See why port49 decided something {#port49-explain}
 
 [`port49 explain`](../../reference/commands/port49.md#port49-explain) says what port49 decides for one person, device and command:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject bob --device core1 --command "configure terminal"
 ```
 
 You should see `deny no_rule_matched`, and further down `permitted by network_admin`: the role that would allow it.
 [`port49 access review`](../../reference/commands/port49.md#port49-access-review) lists everything one subject may reach.
-
-On Junos, a change reaches people when they log in the next time. An open session keeps its rights, so
-[end it on the device](../people/revoke.md) if someone must lose access now.
 
 Next: [Put a policy in place](put-in-place.md).

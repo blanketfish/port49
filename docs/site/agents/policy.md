@@ -7,7 +7,7 @@ description: Every rule of the policy engine and of policy diff that the short p
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
-This page holds the cases that [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md) and
+This page holds the cases that [How to write a policy](../operate/policy/roles-scopes-grants.md) and
 [Test and review a change](../operate/policy/test-and-review.md) leave out. It has no steps. Every key is in the
 [policy reference](../reference/config/policy.md).
 

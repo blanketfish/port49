@@ -5,7 +5,7 @@ description: Replace the starting policy with a small one of your own, test it, 
 
 # Write your first policy
 
-At the end, port49 lets you change your first two devices, lets a colleague only read them, and lets nobody else in.
+Write a small policy for your first two devices: you may change them, a colleague may only read them, and nobody else gets in.
 
 You need running [servers](index.md) and [your own client](your-client.md). The devices don't have to be in port49 yet: you test with a
 list of your own, and set the devices up in the next step.
@@ -30,13 +30,21 @@ and in the policy.
 
 ## 2. Write the policy
 
+A policy answers three questions: **who** (`subjects`), **where** (`scopes`) and **what** (`roles`). A **grant** puts the three together: this person gets this role
+on these devices. New to this? Read [How to write a policy](../operate/policy/roles-scopes-grants.md). Every key is in the
+[policy file reference](../reference/config/policy.md).
+
 Copy the policy your install uses into the same folder twice, as `policy.yaml` and as `old-policy.yaml`. It is `/etc/port49/policy.yaml` on a port49d server with systemd,
-`config/policy.yaml` with containers, and the `policy.yaml` you gave Helm.
+`config/policy.yaml` with containers, and the text under `policy:` in your `values.yaml` with Helm.
 
 Edit `policy.yaml`. Keep its `platform_set:`, `key_groups:` and `keys:`. Replace everything else with this, and change the names:
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
+
+subjects:                        # who
+  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m}
+  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 15m}
 
 scopes:                          # where
   - {name: first_devices, match: {name: [leaf1, router1]}}
@@ -50,10 +58,6 @@ roles:                           # what
     privilege: readonly
     permit: ["show **", "terminal length *"]
     max_session_age: 8h
-
-subjects:                        # who
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m}
-  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 15m}
 
 grants:                          # who gets what, where
   - {subject: alice, scope: first_devices, roles: [installer]}
@@ -89,19 +93,19 @@ that.
     Copy `/etc/port49/port49d.yaml` from a port49d server into the folder too. It says that your keys are in `/etc/port49/keys`. Without it, the
     test looks for them in another folder and fails.
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
 
 === "Containers"
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml
     ```
 
 === "Helm"
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml
     ```
 
@@ -134,14 +138,13 @@ uses it. Copy only `policy.yaml`.
 Sign in ([`port49 login`](../reference/commands/port49.md#port49-login)) and ask the broker what you may do
 ([`port49 identity`](../reference/commands/port49.md#port49-identity)):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 login
 port49 identity
 ```
 
 You should see `grants     first_devices [installer]`.
 
-When you need it: [example policies](../operate/policy/examples.md) for a whole team, and [every part of a
-policy](../operate/policy/roles-scopes-grants.md) explained.
+When you need it: [example policies](../operate/policy/examples.md) for a whole team.
 
 Next: [Set up a device](device/index.md).

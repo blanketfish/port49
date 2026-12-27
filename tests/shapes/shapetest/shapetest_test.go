@@ -74,11 +74,11 @@ func TestAdminRender(t *testing.T) {
 		t.Error("a config that names no shipped roots file was rendered")
 	}
 	pol := AdminPolicy(t, "subjects:\n  - {name: a}\ngrants:\n  - {}\n", "  - {name: operator}")
-	if pol != "subjects:\n  - {name: a}\n  - {name: operator}\ngrants:\n  - {}\n" {
+	if pol != "subjects:\n  - {name: operator}\n  - {name: a}\ngrants:\n  - {}\n" {
 		t.Fatalf("the subject went to the wrong place:\n%s", pol)
 	}
-	if !refuses(func(t *testing.T) { AdminPolicy(t, "subjects: []\n", "x") }) {
-		t.Error("a policy with no grants: line was rendered")
+	if !refuses(func(t *testing.T) { AdminPolicy(t, "subjects: []\ngrants: []\n", "x") }) {
+		t.Error("a policy with no subjects: block was rendered")
 	}
 }
 
@@ -91,7 +91,7 @@ func TestWithGrantedSubject(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"  - {name: bob, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 15m}\ngrants:\n",
+		"  - {name: bob, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 15m}\n  - {name: alice",
 		"grants:\n  - {subject: bob, scope: all_devices, roles: [network_admin]}\n  - {subject: alice",
 	} {
 		if !strings.Contains(got, want) {
