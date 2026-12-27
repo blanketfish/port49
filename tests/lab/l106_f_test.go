@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -311,4 +312,28 @@ var l106MatchForms = []string{
 	l106DocumentedMatch,
 	`show system processes | match "sshd: ` + sliceUser + ` .priv"`,
 	l106ProcsQuery,
+}
+
+// l106MasterPort is the local TCP port of the OpenSSH master connection whose pid `ssh -O check` printed
+// in check, read from ss(8) on this host, or "".
+func l106MasterPort(check string) string {
+	m := regexp.MustCompile(`pid=(\d+)`).FindStringSubmatch(check)
+	if m == nil {
+		return ""
+	}
+	out, err := exec.Command("ss", "-tnpH").Output()
+	if err != nil {
+		return ""
+	}
+	for _, ln := range strings.Split(string(out), "\n") {
+		if strings.Contains(ln, "pid="+m[1]+",") {
+			f := strings.Fields(ln)
+			if len(f) >= 4 {
+				if i := strings.LastIndex(f[3], ":"); i >= 0 {
+					return f[3][i+1:]
+				}
+			}
+		}
+	}
+	return ""
 }

@@ -504,6 +504,11 @@ func l106Run1(t *testing.T, l *lab) {
 			run.FFix = ""
 		}
 	}
+	// (g) SR Linux: a revoked person who holds the SSH connection with no shell open has no row in the
+	// session table, so `stop` has nothing to name. What ends that connection?
+	if !junos {
+		l106CellG(t, l, l106GEnv{note: note, listOf: listOf, shB: shB, shC: shC, shD: shD, bob: bobAdmin, login: login}, &run)
+	}
 	bobAdmin.cli("--lift", "--principal", slicePrincipal)
 
 	// (e) A in again, port49d stopped, break-glass closes it.
