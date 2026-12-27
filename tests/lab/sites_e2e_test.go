@@ -83,6 +83,39 @@ func sitesRename(t *testing.T, base, from, under, name string) {
 	t.Fatalf("no location %s under %s", from, under)
 }
 
+// sitesRenameType renames the Nautobot location type from to name.
+func sitesRenameType(t *testing.T, base, from, name string) {
+	t.Helper()
+	c := l32Client(t)
+	do := func(method, path string, body io.Reader) []byte {
+		req, err := http.NewRequest(method, base+path, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", l32Auth())
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode/100 != 2 {
+			t.Fatalf("%s %s: %d", method, path, resp.StatusCode)
+		}
+		return raw
+	}
+	var list struct {
+		Results []struct {
+			ID string `json:"id"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(do("GET", "/api/dcim/location-types/?limit=100&name="+from, nil), &list); err != nil || len(list.Results) != 1 {
+		t.Fatalf("location type %s: %v", from, err)
+	}
+	do("PATCH", "/api/dcim/location-types/"+list.Results[0].ID+"/", strings.NewReader(`{"name": "`+name+`"}`))
+}
+
 // TestSitesEndToEnd reads a stack that `run.sh <stack> sites` seeded with this branch's connector and service: the devices as they
 // are read, a dry run, one real publish, and what port49d decides from the bundle. On Nautobot the seed has two sites named dc1; the
 // run reads that first, then renames one and publishes, then names it dc1 again and shows that the sync fails and the bundle stays.
@@ -216,5 +249,33 @@ func TestSitesEndToEnd(t *testing.T) {
 			t.Errorf("the bundle in force must stay: %+v", again)
 		}
 		say("-- the bundle in force is still %d", s.Current().Doc.Sequence)
+		sitesRename(t, url, "dc1", "apac", "dc1-apac")
+
+		// The type Site is renamed and the service restarts: a new process over the same state_dir.
+		sitesRenameType(t, url, "Site", "Campus")
+		say("\n== 4. the location type Site is renamed Campus, and port49-inventory restarts")
+		fresh, err := sot.New(sot.Config{Name: "lab", Product: product, URL: url, CAFile: ca, Token: sot.NewSecret(token), API: "auto", PageSize: 50,
+			Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}}, Log: &bytes.Buffer{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		restarted := &inventory.Syncer{Sources: []inventory.Source{fresh}, Bounds: map[string]int{"lab": 50}, Default: 50, MaxConnectionChanges: 50,
+			PolicyFile: pol, Key: key, State: s.State, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
+		if err := restarted.Restore(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		var printed bytes.Buffer
+		say("-- port49-inventory sync --dry-run")
+		synccmd.PrintResult(&printed, restarted.Preview(context.Background()), true)
+		say("%s", strings.TrimSpace(printed.String()))
+		printed.Reset()
+		say("-- a real sync")
+		res := restarted.Sync(context.Background(), "restart")
+		synccmd.PrintResult(&printed, res, false)
+		say("%s", strings.TrimSpace(printed.String()))
+		if res.Outcome != inventory.OutcomeFailed || !strings.Contains(res.Reason, "that it saw before") {
+			t.Errorf("a renamed type after a restart: %+v", res)
+		}
+		sitesRenameType(t, url, "Campus", "Site")
 	}
 }

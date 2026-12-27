@@ -20,8 +20,12 @@ const placeTypesName = "place_types.json"
 
 const maxPlaceTypes = 1 << 20
 
+// placeTypesFile is the record. Sequence is the bundle it was written for: a record for another bundle, as after a crash between the two
+// writes, is not trusted. A source read in that bundle has an entry, empty when it read from no type, so a source without one is new,
+// renamed or never read, and nothing is known of it.
 type placeTypesFile struct {
-	Sources map[string]map[string]string `json:"sources"`
+	Sequence int64                        `json:"sequence"`
+	Sources  map[string]map[string]string `json:"sources"`
 }
 
 func (s State) readPlaceTypes() (placeTypesFile, error) {
@@ -42,8 +46,8 @@ func (s *Syncer) loadPlaceTypes(prev *Published) {
 	s.placeLoaded = true
 	f, err := s.State.readPlaceTypes()
 	switch {
-	case err == nil:
-		s.placeTypes, s.placeKnown = f.Sources, true
+	case err == nil && (prev == nil || f.Sequence == prev.Doc.Sequence):
+		s.placeTypes, s.placeKnown, s.placeSeq = f.Sources, true, f.Sequence
 	case errors.Is(err, fs.ErrNotExist) && prev == nil && s.current.Load() == nil:
 		s.placeKnown = true
 	default:
@@ -57,7 +61,11 @@ func (s *Syncer) loadPlaceTypes(prev *Published) {
 // placeTypesOf is what the record holds for the source name, and whether the record can be trusted. Called under mu.
 func (s *Syncer) placeTypesOf(name string, prev *Published) (map[string]string, bool) {
 	s.loadPlaceTypes(prev)
-	return maps.Clone(s.placeTypes[name]), s.placeKnown
+	m, ok := s.placeTypes[name]
+	if !ok && s.current.Load() != nil {
+		return nil, false // a source this record doesn't name, beside a published list: new, renamed, or never read
+	}
+	return maps.Clone(m), s.placeKnown
 }
 
 // keepPlaceTypes writes the record when what the sources read from differs from it, or when it was not known: a sync that reached a
@@ -75,26 +83,26 @@ func (s *Syncer) keepPlaceTypes() {
 			if !s.placeKnown {
 				return
 			}
-			if m := s.placeTypes[src.Name()]; len(m) > 0 {
+			if m, ok := s.placeTypes[src.Name()]; ok {
 				now[src.Name()] = m
 			}
 			continue
 		}
-		if seen := k.TypesSeen(); len(seen) > 0 {
-			now[src.Name()] = seen
-		}
+		now[src.Name()] = k.TypesSeen()
 	}
-	same := s.placeKnown && len(now) == len(s.placeTypes)
+	var seq int64
+	if cur := s.current.Load(); cur != nil {
+		seq = cur.Doc.Sequence
+	}
+	same := s.placeKnown && s.placeSeq == seq && len(now) == len(s.placeTypes)
 	for name, m := range now {
-		same = same && maps.Equal(m, s.placeTypes[name])
-	}
-	for name, m := range s.placeTypes {
-		same = same && (len(m) == 0 || maps.Equal(m, now[name]))
+		old, ok := s.placeTypes[name]
+		same = same && ok && maps.Equal(m, old)
 	}
 	if same {
 		return
 	}
-	raw, err := json.Marshal(placeTypesFile{Sources: now})
+	raw, err := json.Marshal(placeTypesFile{Sequence: seq, Sources: now})
 	if err == nil {
 		err = os.MkdirAll(s.State.Dir, 0o700)
 	}
@@ -109,5 +117,5 @@ func (s *Syncer) keepPlaceTypes() {
 		}
 		return
 	}
-	s.placeTypes, s.placeKnown, s.placeSaid = now, true, false
+	s.placeTypes, s.placeKnown, s.placeSeq, s.placeSaid = now, true, seq, false
 }

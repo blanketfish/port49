@@ -239,6 +239,7 @@ type Syncer struct {
 	// write it was said.
 	placeTypes                         map[string]map[string]string
 	placeLoaded, placeKnown, placeSaid bool
+	placeSeq                           int64
 }
 
 // maxPolicy bounds the service's read of its policy copy, as port49d bounds

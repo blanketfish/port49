@@ -6200,9 +6200,12 @@ service keeps in `state_dir/place_types.json`, per source and attribute, the typ
 published list (also when a sync changes nothing, and never in a dry run) and given to each source before it reads. So a restart
 doesn't forget: a Nautobot whose type `Site` was renamed stops, and doesn't read rooms as sites. The record is cleared by writing the
 attribute in `map` (`site: location.name`, or another type): the next sync that works reads from no type and drops it, and the message
-says so. A record that is missing beside a published list, or can't be read, is not guessed: a source that finds no type `Site` then
-stops and says that, and what to do (write `site` in `map` if the Nautobot really never had it, or restore the file); one that finds
-the type learns the record again. A first install, with no list, has nothing to lose and falls back as before.
+says so. The record names the bundle it was written for, and has an entry, empty or not, for every source read in it. A record that is
+missing beside a published list, can't be read, is for another bundle (a crash between the two writes), or has no entry for a source
+(a source added or renamed in the config, or the first start after an upgrade) is not guessed: a source that finds no type `Site`
+then stops and says that, and what to do (write `site` in `map` if the Nautobot really never had it, or restore the file); one that
+finds the type learns the record again. A source removed from the config is dropped at the next write. `sync --dry-run` is given the
+record in the same way, so it says what the service would. A first install, with no list, has nothing to lose and falls back as before.
 
 **The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
 the device's Location, `location.slug` (optional, below its site; a virtual machine has none). A device that sits at its site has

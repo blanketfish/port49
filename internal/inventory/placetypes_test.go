@@ -6,6 +6,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -29,6 +31,12 @@ func (t *typedSource) Fetch(ctx context.Context) (admission.Inventory, error) {
 
 func placeFile(rig *syncRig) string { return filepath.Join(rig.dir, "state", placeTypesName) }
 
+// placeBody is the record, with the bundle it is for as N: the tests restart a service that publishes again.
+func placeBody(rig *syncRig) string {
+	raw, _ := os.ReadFile(placeFile(rig))
+	return regexp.MustCompile(`"sequence":\d+`).ReplaceAllString(string(raw), `"sequence":N`)
+}
+
 // The service keeps, with the published list, the type each source read its site from, and gives it back after a restart. A lost or
 // unreadable record is not known, and a first install, with no list, has nothing to lose.
 func TestTheTypeASiteWasReadFromSurvivesARestart(t *testing.T) {
@@ -41,9 +49,8 @@ func TestTheTypeASiteWasReadFromSurvivesARestart(t *testing.T) {
 	if src.known == nil || !*src.known || len(src.given) != 0 {
 		t.Errorf("a first install has nothing to lose: %v %v", src.known, src.given)
 	}
-	raw, err := os.ReadFile(placeFile(rig))
-	if err != nil || string(raw) != `{"sources":{"a":{"site":"Site"}}}` {
-		t.Fatalf("%q, %v", raw, err)
+	if got := placeBody(rig); got != `{"sequence":N,"sources":{"a":{"site":"Site"}}}` {
+		t.Fatalf("%q", got)
 	}
 
 	// A restart: what was kept is given before the read.
@@ -74,9 +81,8 @@ func TestTheTypeASiteWasReadFromSurvivesARestart(t *testing.T) {
 			t.Errorf("%s: the record was taken for known: %v", name, src.known)
 		}
 		// A sync that reads without guessing learns it again.
-		raw, err := os.ReadFile(placeFile(rig))
-		if err != nil || string(raw) != `{"sources":{"a":{"site":"Site"}}}` {
-			t.Errorf("%s: not written again: %q, %v", name, raw, err)
+		if got := placeBody(rig); got != `{"sequence":N,"sources":{"a":{"site":"Site"}}}` {
+			t.Errorf("%s: not written again: %q", name, got)
 		}
 	}
 }
@@ -89,13 +95,62 @@ func TestTheRecordOfTypesFollowsTheSource(t *testing.T) {
 	rig.sync(t)
 	src.seen = map[string]string{}
 	rig.s.Preview(context.Background())
-	if raw, _ := os.ReadFile(placeFile(rig)); string(raw) != `{"sources":{"a":{"site":"Site"}}}` {
-		t.Errorf("a dry run wrote %q", raw)
+	if got := placeBody(rig); got != `{"sequence":N,"sources":{"a":{"site":"Site"}}}` {
+		t.Errorf("a dry run wrote %q", got)
 	}
 	if res := rig.sync(t); res.Outcome != OutcomeUnchanged {
 		t.Fatalf("%+v", res)
 	}
-	if raw, _ := os.ReadFile(placeFile(rig)); string(raw) != `{"sources":{}}` {
-		t.Errorf("not forgotten: %q", raw)
+	if got := placeBody(rig); got != `{"sequence":N,"sources":{"a":{}}}` {
+		t.Errorf("not forgotten: %q", got)
+	}
+}
+
+// A source renamed in the config has no entry beside a published list, and a removed one is dropped from the record. Two sources keep
+// their own entries. A record written for another bundle, as after a crash between the two writes, is not trusted either, and a dry run
+// is given the same answer as the service.
+func TestTheRecordOfTypesIsPerSourceAndPerBundle(t *testing.T) {
+	rig := newSyncRig(t, syncPolicy, devices(3))
+	a := &typedSource{memSource: rig.src, seen: map[string]string{"site": "Site"}}
+	b := &typedSource{memSource: &memSource{name: "b", inv: admission.Inventory{}}, seen: map[string]string{}}
+	rig.s.Sources = []Source{a, b}
+	rig.s.Bounds["b"] = 10
+	if res := rig.sync(t); res.Outcome != OutcomePublished {
+		t.Fatalf("%+v", res)
+	}
+	if got := placeBody(rig); got != `{"sequence":N,"sources":{"a":{"site":"Site"},"b":{}}}` {
+		t.Fatalf("two sources: %q", got)
+	}
+
+	restart := func(srcs ...Source) *Syncer {
+		_, key, _ := ed25519.GenerateKey(nil)
+		s := rig.syncer(key)
+		s.Sources, s.State = srcs, rig.s.State
+		s.Bounds["b"] = 10
+		s.current.Store(rig.s.current.Load())
+		return s
+	}
+	// The source b is named c now: nothing is known of c, and a is still known.
+	c := &typedSource{memSource: &memSource{name: "c", inv: admission.Inventory{}}, seen: map[string]string{}}
+	a.given, a.known, c.known = nil, nil, nil
+	s := restart(a, c)
+	s.Bounds["c"] = 10
+	// A dry run is given what the service is given.
+	s.Preview(context.Background())
+	if c.known == nil || *c.known || a.known == nil || !*a.known || a.given["site"] != "Site" {
+		t.Errorf("renamed: c %v, a %v %v", c.known, a.known, a.given)
+	}
+	s.Sync(context.Background(), "restart")
+	if got := placeBody(rig); got != `{"sequence":N,"sources":{"a":{"site":"Site"},"c":{}}}` {
+		t.Errorf("b removed, c learned: %q", got)
+	}
+
+	// The record is for bundle 1, and bundle 2 is in force: not trusted.
+	raw, _ := os.ReadFile(placeFile(rig))
+	os.WriteFile(placeFile(rig), []byte(strings.Replace(string(raw), `"sequence":1`, `"sequence":7`, 1)), 0o600)
+	a.given, a.known = nil, nil
+	restart(a).Preview(context.Background())
+	if a.known == nil || *a.known {
+		t.Errorf("a record for another bundle was taken for known: %v", a.known)
 	}
 }
