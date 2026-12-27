@@ -39,19 +39,19 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
     === "Junos"
 
         ```text title="On the Junos device"
-        request system logout user alice
+        start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: alice .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"
         ```
 
-        If alice has two or more sessions open, Junos refuses with `need to qualify alice with terminal or use 'all' flag`. Then end them all with `request system logout user alice all`, or one at a time with `request system logout terminal pts/2` (the terminal is in `show system users`). The admin's login class must allow it.
+        This ends all of alice's sessions and their SSH connections. Replace `alice` with the name. Your login class needs the `shell` permission. `request system logout user alice all` leaves the connections, and a new session can start on one.
 
     === "SR Linux"
 
         ```text title="On the SR Linux device"
         show system aaa authentication session
-        tools system aaa authentication session 17 disconnect
+        tools system aaa authentication session 17 stop
         ```
 
-        The first command lists the sessions. Each login has two rows: use the id on alice's `srlinux-cli` row, here 17. The session ends within 13 seconds. Repeat for each of alice's `srlinux-cli` rows.
+        Use the id on alice's `sshd` row, here 17. The session and its connection end within a few seconds. Repeat for each `sshd` row of alice's. `disconnect` leaves the connection.
 
 3. Take the person out of your directory or identity provider too, and revoke their certificate at your CA if they had one.
 

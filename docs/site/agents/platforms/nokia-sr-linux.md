@@ -78,12 +78,9 @@ Tested on SR Linux 26.7.2-519 ([L106](../lab-register.md#l106)), from an admin's
 
 - A revoked person's open session still ran `show version`; `port49 revoke` listed it as not reached.
 - `show system aaa authentication session` lists each login twice: an `sshd` row and a `srlinux-cli` row. The device's own help, `tools system ?`, shows `aaa` and `disconnect`; `tools system aaa authentication session <id> ?` shows `disconnect` and `stop`.
-- `tools system aaa authentication session <id> disconnect` on the `srlinux-cli` row ends the session. In the lab the channel ended 2.7 to 12.7 s after Enter. The admin's session and another user's stayed open. On the `sshd` row it answers `Cannot disconnect aaa session`.
-- One command ends one session. With two of the user's sessions open, the one named ended and the other stayed.
-- The SSH connection was still answering keepalives 10 s after the channel closed; an `ssh` client exits when its session ends.
-
-!!! warning "Unmeasured: the default is full admin"
-    That `priv-lvl-authorization false` grants full admin comes from the image's own YANG, not from a run: the lab measured only reads as that user ([the SR Linux privilege note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L76-nokia_srlinux.md), section i). Treat it as true and set the option.
+- `tools system aaa authentication session <sshd id> stop` ends the session and the SSH connection: the channel ended in 1.1 s in cell b and the client's connection was gone. The admin's session and another user's stayed open. New channels on the connection were refused (pty shell, exec, and OpenSSH `ControlMaster`), and the connection was still gone 60 s later.
+- `disconnect` on the `srlinux-cli` row ends the CLI session (2.7 to 12.7 s) but not the connection. A revoked person who held it opened a new pty shell and an exec channel and ran `show version`, with no login and no request to port49d. Use `stop` on the `sshd` row.
+- One command ends one login. With two logins open, the one named ended and the other stayed.
 
 ## Lab evidence
 

@@ -114,11 +114,12 @@ This page holds the measurements behind the [Juniper Junos setup page](../../ins
 
 Tested on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 ([L106](../lab-register.md#l106)), with the person's login name, from an admin's port49 session and from break-glass with port49d stopped:
 
-- `request system logout user <name>` ends the session, as seen by the client, within 0.1 s on vJunos-router and within 1.1 s on vSRX. The admin's own session and another user's session stay open.
+- `request system logout user <name>` ends the session, as seen by the client, within 0.1 s on vJunos-router and 1.1 s on vSRX. The admin's own session and another user's session stay open.
 - With two sessions of that user open, the same command is refused: `need to qualify <name> with terminal or use 'all' flag`. `request system logout user <name> all` ends every session of that user; `request system logout terminal <pts/N>` ends one.
 - The command takes the login name. Two users that share the template user `remote` are told apart by their login names, and closing one left the other open.
 - The admin's login class has to allow it. The lab's `remote` template is `p49-readonly`, so the run gave it `super-user`.
-- The SSH connection was still answering keepalives 10 s after the session channel closed, as sshd leaves it; an `ssh` client exits when its session ends.
+- **The SSH connection stays up.** After `request system logout`, a revoked person who holds the connection open (a script, or OpenSSH `ControlMaster`) opened a new pty shell and an exec channel on it and ran `show version`, with no login and no request to port49d, and still could 60 s later.
+- What ended the connection is killing the user's sshd children. `ps` shows two processes per login: `sshd: <name> [priv]` as root and `sshd: remote@<tty>` under it, as the template user. A super-user's shell can kill the second. `start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"` ended the session and the connection (new channels refused, OpenSSH's master gone) and left other users alone. `start shell command` fails here: the CLI's `csh` rejects the `$(...)`, and `pkill` is not installed.
 
 ## Lab evidence
 
