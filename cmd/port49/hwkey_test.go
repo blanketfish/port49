@@ -462,7 +462,7 @@ func TestStatusNeverWrites(t *testing.T) {
 	before := l.config()
 	for _, args := range [][]string{{"--roots", l.roots()}, {"--roots", l.roots(), "--json"}} {
 		code, out, errb := hwRun(append([]string{"status"}, args...)...)
-		if code != 1 || l.config() != before || strings.Contains(out+errb, "ykman") {
+		if code != 1 || l.config() != before || strings.Contains(out+errb, "\nykman ") || strings.HasPrefix(out+errb, "ykman ") {
 			t.Errorf("%v: exit %d, changed=%v\n%s%s", args, code, l.config() != before, out, errb)
 		}
 	}

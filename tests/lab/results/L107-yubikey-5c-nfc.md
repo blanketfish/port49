@@ -6,6 +6,7 @@ chain from firmware 5.7.4, the certificate and `setup`.
 
 - **Date measured:** 2026-12-27
 - **Platform:** client in WSL2 Ubuntu on Windows, the key attached with usbipd-win
+- **Image version:** YubiKey 5C NFC, firmware 5.8.0, libykcs11 2.2.0, ykman 5.8.0 and 5.2.1
 - **Token:** YubiKey 5C NFC, firmware 5.8.0. One key plugged in. The serial is not recorded
 - **Module:** Ubuntu's `ykcs11` 2.2.0-1.1build2 (`libykcs11`)
 - **ykman:** 5.8.0, and Ubuntu's 5.2.1
