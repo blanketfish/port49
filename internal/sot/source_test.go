@@ -234,9 +234,6 @@ func fetches(t *testing.T, src *Source, s *sottest.Server, shift func()) (int, e
 func lists(s *sottest.Server, from int) int {
 	n := 0
 	for _, r := range s.Requests()[from:] {
-		if strings.Contains(r.Path, "/dcim/location") { // the places, read once whatever the number of devices
-			continue
-		}
 		if (r.Method == http.MethodPost && strings.Contains(r.Query, "offset: 0")) ||
 			(r.Method == http.MethodGet && r.RawQuery == "limit=50") || r.RawQuery == "depth=1&limit=50" {
 			n++

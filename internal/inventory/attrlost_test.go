@@ -83,13 +83,15 @@ func TestASourceThatLosesAnAttributeAScopeNamesIsRefused(t *testing.T) {
 
 // The same for a mistyped custom field and for `role: none`: any attribute a scope names.
 func TestAnyAttributeALostScopeNamesIsRefused(t *testing.T) {
-	pol := strings.Replace(guardedPolicy(""), "match: {site: room}", "match: {pci: yes}", 1)
-	rig := newSyncRig(t, pol, withAttr(at("room", 40), "pci", "yes"))
-	if res := rig.sync(t); res.Outcome != OutcomePublished {
-		t.Fatalf("%+v", res)
+	for _, attr := range []string{"pci", "role"} { // a field renamed or mistyped in map; role: none
+		pol := strings.Replace(guardedPolicy(""), "match: {site: room}", "match: {"+attr+": yes}", 1)
+		rig := newSyncRig(t, pol, withAttr(at("room", 40), attr, "yes"))
+		if res := rig.sync(t); res.Outcome != OutcomePublished {
+			t.Fatalf("%s: %+v", attr, res)
+		}
+		rig.src.inv = withAttr(rig.src.inv, attr, "")
+		refusedFor(t, rig.sync(t), "no device of source a has "+attr+" any more", "scope guarded")
 	}
-	rig.src.inv = withAttr(rig.src.inv, "pci", "") // the field was renamed, or mistyped in map
-	refusedFor(t, rig.sync(t), "no device of source a has pci any more", "scope guarded")
 }
 
 // A key group that names the attribute counts too, and says so.

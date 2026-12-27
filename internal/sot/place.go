@@ -71,9 +71,6 @@ type placeRead struct {
 	raw bool
 	// ids is the ids of the location types of that name.
 	ids map[string]bool
-	// helper is a read of the type Site that gives no attribute: it only tells which devices sit at their site, so that location is
-	// unset for them when site is read another way or left out. It stops nothing: a Nautobot without that type has no such device.
-	helper bool
 }
 
 // stillWorks is what every stop says last: what keeps working, and what waits until the cause is gone.
@@ -139,10 +136,6 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 	if len(reads) == 0 {
 		return nil, nil
 	}
-	if p.locations && slices.ContainsFunc(reads, func(r placeRead) bool { return r.attr == "location" && r.raw }) &&
-		!slices.ContainsFunc(reads, func(r placeRead) bool { return r.attr == "site" && !r.raw }) {
-		reads = append(reads, placeRead{attr: "site", path: "location_type.Site", helper: true})
-	}
 	slices.SortStableFunc(reads, func(a, b placeRead) int { // the site first: the location is judged against it
 		first := func(r placeRead) string {
 			if r.attr == "site" {
@@ -158,13 +151,8 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 	})
 	if i := slices.IndexFunc(reads, func(r placeRead) bool { return !r.raw }); i >= 0 {
 		types, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/location-types/", one: "location type", many: "location types"}, s.cfg.PageSize)
-		if err != nil && slices.ContainsFunc(reads, func(r placeRead) bool { return !r.raw && !r.helper }) {
-			return nil, err
-		}
 		if err != nil {
-			// Only the helper wanted the types: without them a device at its site keeps the site's name as its location, and nothing stops.
-			reads = slices.DeleteFunc(reads, func(r placeRead) bool { return r.helper })
-			types = nil
+			return nil, err
 		}
 		typeNames := map[string]bool{}
 		for _, t := range types {
@@ -182,9 +170,6 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					r.ids[keyOf(t, "id")] = true
 				}
 			}
-			if len(r.ids) == 0 && r.helper {
-				continue
-			}
 			if len(r.ids) == 0 {
 				_, written := s.cfg.Mapping.Map[r.attr]
 				return nil, noType(p, r.attr, name, sortedKeys(typeNames), written)
@@ -194,13 +179,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 	if needList {
 		var err error
 		if locations, err = s.allLocations(ctx); err != nil {
-			if slices.ContainsFunc(reads, func(r placeRead) bool {
-				return !r.helper && p.locations && (!r.raw || watched(r) || p.fields[r.path].over(api) == nil)
-			}) {
-				return nil, err
-			}
-			reads = slices.DeleteFunc(reads, func(r placeRead) bool { return r.helper }) // as above: only the helper wanted the list
-			locations = nil
+			return nil, err
 		}
 	}
 
@@ -236,7 +215,6 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					own := p.ownLocation(raw)
 					loc, lacks := nearest(locations, own, r.ids)
 					switch {
-					case lacks != "" && r.helper:
 					case lacks != "":
 						missing[lacks] = append(missing[lacks], raw)
 					case loc == "" || locations[loc].name == "":
@@ -246,9 +224,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					}
 				}
 				if len(missing) == 0 {
-					if !r.helper {
-						s.sayWithout(p, r.attr, r.path, none)
-					}
+					s.sayWithout(p, r.attr, r.path, none)
 					break
 				}
 				if err := s.askLocations(ctx, p, r.attr, missing, locations); err != nil {
@@ -276,9 +252,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				siteOf[e.own] = e.loc
 			}
 		}
-		if !r.helper {
-			out.names[r.attr] = found
-		}
+		out.names[r.attr] = found
 	}
 	return out, nil
 }
@@ -287,7 +261,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 // location type Site.
 func watched(r placeRead) bool {
 	name, _ := typeOf(r.path)
-	return !r.helper && (r.attr == "site" || name == "Site")
+	return r.attr == "site" || name == "Site"
 }
 
 // nameAt is a name a device got, and the id of the location it came from.
