@@ -175,7 +175,7 @@ example. Nobody can log in to a device that no key group covers.
 
 - **On a new install:** `the sources name no device`. That's right.
 - **With tagged devices:** `bundle 1 is current`. `--show-left-out` lists
-  [devices port49 can't serve](../../fix/devices-left-out.md).
+  [devices port49 can't serve](../../troubleshoot/devices-left-out.md).
 
 **On a new install, stop here.** Next: [Write your first policy](../first-policy.md)
 
@@ -231,7 +231,7 @@ example. Nobody can log in to a device that no key group covers.
     done
     ```
 
-After a minute each number is above 0. If one isn't, read its [log](../../fix/index.md#read-the-log). Then add the service to
+After a minute each number is above 0. If one isn't, read its [log](../../troubleshoot/index.md#read-the-log). Then add the service to
 [Prometheus](../monitoring.md#1-let-prometheus-scrape-port49), or no alert tells you when a sync fails.
 
 When you need it: [other fields and virtual machines](what-the-sync-reads.md), [changes at

@@ -29,7 +29,7 @@ const (
 )
 
 // etcdPage is the operator's page on a store that is down, full or damaged.
-const etcdPage = "https://blanketfish.github.io/port49/latest/fix/etcd/"
+const etcdPage = "https://blanketfish.github.io/port49/latest/troubleshoot/etcd/"
 
 // writeCause is why etcd does not take port49d's writes while it answers reads.
 type writeCause string

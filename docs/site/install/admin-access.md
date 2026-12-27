@@ -54,7 +54,7 @@ port49 revoke --lift --principal user:nobody@example.com
 ```
 
 You should see `no such revocation is in force`. If you see anything else, go to
-[An admin command is refused](../fix/admin-command-refused.md).
+[An admin command is refused](../troubleshoot/admin-command-refused.md).
 
 ## Another maker's keys
 

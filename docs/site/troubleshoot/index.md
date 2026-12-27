@@ -1,5 +1,5 @@
 ---
-title: Fix a problem
+title: Troubleshoot
 description: Find what you see, and go to the page that says what is wrong and what to do.
 ---
 

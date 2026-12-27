@@ -239,7 +239,7 @@ until the roles are in and etcd's login check is on.
     port49d store-roles --config stores.yaml > roles.sh
     ```
 
-    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands).
+    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/#store-roles-refuses-and-prints-no-commands).
 2. Run them as etcd's root, in a Job. It also turns on etcd's login check. The Job downloads `etcdctl` from Alpine's package mirror, so
    it needs internet access:
 
@@ -277,7 +277,7 @@ until the roles are in and etcd's login check is on.
    certificate. We haven't tested the broker's `LoadBalancer`. An ingress works only if it
    passes TLS through.
 
-If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/).
+If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/).
 
 ## 7. Make the issuing CA
 
@@ -394,7 +394,7 @@ Break-glass revoke with no broker reachable: [Someone left the company or lost a
 This page upgrades a Helm install of port49. At the end every pod runs the new version. Devices that list a second port49d use it while the first restarts.
 
 !!! warning "With only one port49d pod, nobody can log in while it restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
@@ -424,7 +424,7 @@ Do this before the upgrade: a new port49d can refuse to start for a grant the ol
 1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in point 1 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
-2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can do this too, but a Job runs once: replace the ConfigMap `port49-etcd-roles` with the new `roles.sh`, delete the Job
+2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can do this too, but a Job runs once: replace the ConfigMap `port49-etcd-roles` with the new `roles.sh`, delete the Job
    `etcd-init`, and apply
    `examples/etcd/etcd-init-job.yaml` again. It applies the roles as etcd's root. The pod below does it by hand, and `already exists` errors are normal.
 
@@ -482,7 +482,7 @@ If you run two separate releases, for example a lab and production, upgrade one,
 
 <!-- --8<-- [start:troubleshoot] -->
 Use this page when a `port49d` or `port49-broker` pod won't start or doesn't become `Ready`. While port49d is down, devices use
-[break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every command here where you run `kubectl`.
+[break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every command here where you run `kubectl`.
 
 ## Find the cause
 
@@ -541,7 +541,7 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Kubernetes starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Kubernetes starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/).
 
 ## The broker refuses its issuing CA
 
@@ -633,7 +633,7 @@ kubectl -n port49 logs <pod> -c data-dir-owner
 
 ## A pod is running but not Ready
 
-[Ask port49d why](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/#check-port49d). The answer says what it waits for.
+[Ask port49d why](https://blanketfish.github.io/port49/latest/troubleshoot/nobody-can-log-in/#check-port49d). The answer says what it waits for.
 <!-- --8<-- [end:troubleshoot] -->
 
 ## More

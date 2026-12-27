@@ -7,7 +7,7 @@ description: Every case of the sync from NetBox and Nautobot, held changes, the 
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu:
 [From NetBox or Nautobot](../install/devices/netbox-nautobot.md), [Add, change or remove a device](../operate/devices/change.md) or
-[A sync fails](../fix/sync-fails.md).
+[A sync fails](../troubleshoot/sync-fails.md).
 
 `port49-inventory` (the service) reads NetBox, Nautobot or files, checks the result against the policy, and publishes a signed list, called a
 bundle, with a sequence number. port49d and port49-broker poll it, verify the signature and apply a newer bundle. NetBox 4.x and Nautobot 2.x and
@@ -332,7 +332,7 @@ port49 compares with the last list it published. In these cases it can't tell th
 
 ## The service's keys {#keys}
 
-The steps are on [A lost or leaked inventory key](../fix/inventory-key.md).
+The steps are on [A lost or leaked inventory key](../troubleshoot/inventory-key.md).
 
 - **An attacker needs both keys and the service's address.** port49d and the broker take a list only from a server with the service's certificate, and only if it is
   signed. With both, somebody can take devices away, or change their addresses, sites and roles. They can't read or set shared keys.

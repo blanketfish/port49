@@ -31,7 +31,7 @@ the port of [`metrics_listen`](config/port49d.md#metrics_listen): 9049 for port4
 
 - `starting`, or `draining` when it stops.
 - `waiting for the store`: etcd doesn't answer. port49d takes no connections until it does, and devices use their local login.
-- One of four reasons [why etcd takes no writes](../fix/etcd.md#etcd-takes-no-writes), with what to do.
+- One of four reasons [why etcd takes no writes](../troubleshoot/etcd.md#etcd-takes-no-writes), with what to do.
 
 ## How long a check should wait
 

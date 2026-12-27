@@ -310,7 +310,7 @@ file, add that maker's certificates to the copy and name the copy. A package upg
     `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
 
 A running broker that re-reads a file it can't use keeps the old roots and logs one line. One that starts without usable roots refuses every admin
-call: [An admin command is refused](../fix/admin-command-refused.md).
+call: [An admin command is refused](../troubleshoot/admin-command-refused.md).
 
 ## A security key to get a certificate {#issue-touch}
 

@@ -5,7 +5,7 @@ description: How to log in to a device with its local account when port49 refuse
 
 # Get in with break-glass
 
-[Break-glass](../reference/words-we-use.md) is the device's own local account. A device refuses it as long as a port49d
+[Break-glass](../reference/glossary.md) is the device's own local account. A device refuses it as long as a port49d
 answers, so that everyone logs in under their own name. To use it, make port49d stop answering for that device.
 
 You need the device's break-glass password, and access to your inventory or to the port49d servers.

@@ -19,7 +19,7 @@ You need:
 
 !!! warning "While port49 answers, the device refuses break-glass"
     It does so [on purpose](index.md#break-glass). To use break-glass, stop every port49d the device uses:
-    [Get in with break-glass](../../fix/break-glass.md).
+    [Get in with break-glass](../../troubleshoot/break-glass.md).
 
 ### A Junos reply over 255 bytes {#junos-reply-size}
 
@@ -181,7 +181,7 @@ We tested loading the TCP file and running with it, not these steps as one proce
 
 **No.** Use break-glass:
 
-1. Stop every port49d the device uses ([the commands](../../fix/break-glass.md#no-token-way-in)). port49 then works for none of their
+1. Stop every port49d the device uses ([the commands](../../troubleshoot/break-glass.md#no-token-way-in)). port49 then works for none of their
    devices, so do it in a maintenance window. We haven't tested on Junos whether taking the device out of the inventory is enough.
 2. Log in over SSH with break-glass, load the file again, read it as in step 5, and commit.
 3. Start port49d again.

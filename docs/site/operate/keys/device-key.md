@@ -15,7 +15,7 @@ refuses the old key. Nothing restarts. A device on [TLS](../../install/tls.md) h
 
 - **Nobody seems to be using it:** follow the steps, with today as the last day. Change the devices at once, then do step 6.
 - **Someone is using it now:** leave out the `accept:` lines in step 2. port49d refuses the old key as soon as the policy is in place. Until a
-  device has the new key, only [break-glass](../../fix/break-glass.md) gets in. Try that on one device first.
+  device has the new key, only [break-glass](../../troubleshoot/break-glass.md) gets in. Try that on one device first.
 
 At the end, no line in `keys:` may name the leaked file. If one stays, a later edit of `key_groups:` can give that key to devices again.
 
@@ -71,7 +71,7 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
 !!! warning "File first, policy line second"
     Put the key file in place first, then add the policy line that names it. To remove a key, take the policy line out first, then the file.
     A port49d that restarts while the policy names a missing file doesn't start (`lstat ...: no such file`)
-    ([systemd](../../fix/wont-start-systemd.md#a-key-file-is-missing-after-a-restart), [containers](../../fix/wont-start-containers.md#a-key-file-is-missing-after-a-restart), [Helm](../../fix/wont-start-helm.md#a-key-file-is-missing-after-a-restart)).
+    ([systemd](../../troubleshoot/wont-start-systemd.md#a-key-file-is-missing-after-a-restart), [containers](../../troubleshoot/wont-start-containers.md#a-key-file-is-missing-after-a-restart), [Helm](../../troubleshoot/wont-start-helm.md#a-key-file-is-missing-after-a-restart)).
 
 The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`:
 

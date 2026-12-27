@@ -17,7 +17,7 @@ it](#check-that-port49-took-it). A device whose name or address port49 doesn't k
     - **File:** [add an entry](../../install/devices/file.md#set-it-up).
 3. [Check it](#check-that-port49-took-it), and log in with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh).
 
-If it doesn't appear, see [Devices port49 leaves out](../../fix/devices-left-out.md).
+If it doesn't appear, see [Devices port49 leaves out](../../troubleshoot/devices-left-out.md).
 
 ## Give a device a new address
 
@@ -73,7 +73,7 @@ Someone who is logged in when the device goes keeps the session, and the device 
    says `held` or `refused`, go to [A sync is held or refused](held-changes.md).
 
     **File:** [put it in place](../policy/put-in-place.md) on every port49d and broker server.
-2. Within 30 seconds, or a few seconds with a file, port49d's and the broker's [log](../../fix/index.md#read-the-log) says
+2. Within 30 seconds, or a few seconds with a file, port49d's and the broker's [log](../../troubleshoot/index.md#read-the-log) says
    `inventory reloaded`. With Helm and a file, it can take two minutes.
 
 To see what a file would change before you use it:

@@ -67,7 +67,7 @@ Run each check after its step. Report any failure.
   ([Health checks](../reference/health-checks.md)).
 - **Agent identity.** [`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity)
   `--broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json` prints the agent's
-  [principal](../reference/words-we-use.md) and subject, and no token. If the principal is a person's (`user:`),
+  [principal](../reference/glossary.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
 - **Step 5.** [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
   (with systemd also `--config <a copy of port49d.yaml>`)
@@ -97,7 +97,7 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 - **Hardware keys.** Setting one up, entering its PIN, touching it, or choosing which person's key covers a
   device ([Hardware keys](../use/hardware-keys.md)). The agent has no key and no touch.
 - **Any device's AAA configuration.** Adding, changing or removing the TACACS+ lines on a device, including
-  the source interface and the [break-glass](../reference/words-we-use.md) login. A wrong line can lock
+  the source interface and the [break-glass](../reference/glossary.md) login. A wrong line can lock
   everyone out of the device.
 - **Merging a policy that grants access.** Opening the change is the agent's. Reviewing and merging a policy that grants access is a human's, after reading `port49 policy diff` and every `report:` line of
   `port49 policy test`. That holds for any grant to any subject, the agent's own included, whether a new

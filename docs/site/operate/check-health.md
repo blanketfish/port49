@@ -10,7 +10,7 @@ and what port49 would do for one person.
 
 ## 1. Ask each program
 
-`serving` means that it is up. [Nobody can log in](../fix/nobody-can-log-in.md#what-the-check-tells-you) explains every other answer.
+`serving` means that it is up. [Nobody can log in](../troubleshoot/nobody-can-log-in.md#what-the-check-tells-you) explains every other answer.
 
 === "systemd"
 
@@ -92,8 +92,8 @@ port49 explain --device <device>
 
 | You see | Go to |
 |---|---|
-| no answer from `/readyz` | [Nobody can log in](../fix/nobody-can-log-in.md) |
-| `waiting for the store`, or `store-status` exits 3 | [etcd is down, full or damaged](../fix/etcd.md) |
-| `explain` names no grant | [One person or one device cannot log in](../fix/one-login-fails.md) |
+| no answer from `/readyz` | [Nobody can log in](../troubleshoot/nobody-can-log-in.md) |
+| `waiting for the store`, or `store-status` exits 3 | [etcd is down, full or damaged](../troubleshoot/etcd.md) |
+| `explain` names no grant | [One person or one device cannot log in](../troubleshoot/one-login-fails.md) |
 
 If a monitoring tool should restart a dead program, let it ask `/healthz`, not `/readyz` ([Health checks](../reference/health-checks.md)).

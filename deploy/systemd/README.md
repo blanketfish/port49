@@ -217,7 +217,7 @@ until the roles are in and etcd's login check is on.
     scp roles.sh <etcd-server>:
     ```
 
-    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
+    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
 2. There, as root with step 2's variables, run them and turn on etcd's login check:
 
     ```sh title="On an etcd server"
@@ -257,7 +257,7 @@ etcdctl auth status
 
     **You should see:** `ready`. With OIDC or a directory password the broker's log says its issuing CA is missing. Step 7 makes it.
 
-If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/).
+If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-systemd/).
 
 ## 7. Make the issuing CA
 
@@ -304,7 +304,7 @@ This page upgrades port49 on systemd, one server at a time. At the end every ser
 first restarts.
 
 !!! warning "With only one port49d server, nobody can log in while it restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
@@ -387,7 +387,7 @@ If you run two separate groups, for example a lab and production, upgrade one gr
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the server that fails.
 
 ## Find the cause
@@ -462,7 +462,7 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and systemd starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and systemd starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/).
 
 ## The broker refuses its issuing CA
 

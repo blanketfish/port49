@@ -39,7 +39,7 @@ When every port49d is stopped or can't be reached, the device takes break-glass 
 - Change it after an emergency, and when someone who knew it leaves.
 
 **Test break-glass on each platform before you need it,** and again after each password change. While port49 answers nobody notices a typing
-mistake. [The steps are here](../../fix/break-glass.md#no-token-way-in).
+mistake. [The steps are here](../../troubleshoot/break-glass.md#no-token-way-in).
 
 - **IOS XE, NX-OS, EOS and IOS XR:** take that one device out of the inventory, log in with break-glass, and put it back.
 - **Junos and SR Linux:** stop every port49d the device uses. Nobody can log in through port49 on any of their devices until you start them

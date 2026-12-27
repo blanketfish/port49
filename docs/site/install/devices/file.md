@@ -60,7 +60,7 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
         helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file inventory=inventory.yaml
         ```
 
-4. Look for `inventory reloaded` in the [log](../../fix/index.md#read-the-log) of port49d and of the broker. With Helm it can take
+4. Look for `inventory reloaded` in the [log](../../troubleshoot/index.md#read-the-log) of port49d and of the broker. With Helm it can take
    two minutes, otherwise seconds.
 
 If the log says `refused`, port49d goes on with the old list. The line says why. The usual reasons are a typing mistake, a name or

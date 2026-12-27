@@ -34,7 +34,7 @@ func init() {
 		"We don't know whether Junos, NX-OS and XRd check",
 	)
 	mustSay["install/devices/index.md"] = append(mustSay["install/devices/index.md"], "inventory.service")
-	mustSay["fix/devices-left-out.md"] = append(mustSay["fix/devices-left-out.md"], "device_quarantined")
+	mustSay["troubleshoot/devices-left-out.md"] = append(mustSay["troubleshoot/devices-left-out.md"], "device_quarantined")
 	mustSay["start/background/identities.md"] = append(mustSay["start/background/identities.md"], "quarantine")
 	mustSay["operate/devices/remove-many.md"] = append(mustSay["operate/devices/remove-many.md"], "max_removed_percent")
 	mustSay["operate/devices/start-a-sync.md"] = append(mustSay["operate/devices/start-a-sync.md"], "`interval`")

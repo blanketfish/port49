@@ -67,7 +67,7 @@ The log says `no device has a value in custom_fields.tacacs_transport`. That is 
         Add [`transport: tls`](../../reference/config/inventory.md#devices-transport) to the device's entry, and put the file in place.
 
 4. When port49d's log says `inventory reloaded`, log in with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). The login's
-   [record](../../fix/index.md#read-the-log) has `"transport":"tls"`.
+   [record](../../troubleshoot/index.md#read-the-log) has `"transport":"tls"`.
 5. Remove the old server from the device, and log in once more before you close the console.
 
 An alert, [`port49_inventory_transport_changed`](../../reference/alerts.md#port49_inventory_transport_changed), opens a ticket for each move.

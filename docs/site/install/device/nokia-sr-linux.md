@@ -25,7 +25,7 @@ You need:
 
 !!! warning "While port49 answers, the device refuses break-glass"
     It does so [on purpose](index.md#break-glass). To use break-glass, stop every port49d the device uses:
-    [Get in with break-glass](../../fix/break-glass.md). We haven't tested the console.
+    [Get in with break-glass](../../troubleshoot/break-glass.md). We haven't tested the console.
 
 ## Load the configuration
 
@@ -138,7 +138,7 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 
 **No.** Use break-glass:
 
-1. Stop every port49d the device uses ([the commands](../../fix/break-glass.md#no-token-way-in)). port49 then works for none of their
+1. Stop every port49d the device uses ([the commands](../../troubleshoot/break-glass.md#no-token-way-in)). port49 then works for none of their
    devices, so do it in a maintenance window. We haven't tested on SR Linux whether taking the device out of the inventory is enough.
 2. Log in over SSH with break-glass, type `enter candidate`, paste the file again, and `commit now`.
 3. Start port49d again.

@@ -9,9 +9,9 @@ This page is for AI agents and for anyone who needs every case. For a task, use 
 
 This page says what a device does when each part of port49 is down, what you see, and what to do. Start with
 "When logins fail", the table of the failures that cost a login. If you begin from a report, an alert or a log line
-instead, use [Fix a problem](../fix/index.md).
+instead, use [Troubleshoot](../troubleshoot/index.md).
 
-The timings and rare cases behind the Fix pages are on [Problems: every case](problems.md).
+The timings and rare cases behind the Troubleshoot pages are on [Problems: every case](problems.md).
 
 Each row says what the device does, what you see, what to do, and the test or lab note that shows it.
 

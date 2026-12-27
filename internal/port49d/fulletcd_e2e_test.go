@@ -238,7 +238,7 @@ func TestTwoDaemonsOnOneFullEtcdBothClose(t *testing.T) {
 // block, one per line, without the comments after them.
 func makeRoomBlock(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile("../../docs/site/fix/etcd.md")
+	raw, err := os.ReadFile("../../docs/site/troubleshoot/etcd.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,10 +421,10 @@ func TestCompactingDoesNotHelpWhenLiveDataFillsTheQuota(t *testing.T) {
 // block, so that the steps live in one place.
 func TestEveryAdviceForAFullEtcdLinksTheMakeRoomBlock(t *testing.T) {
 	for _, p := range []struct{ file, want string }{
-		{"../../docs/site/fix/etcd.md", "(#etcd-make-room)"},
-		{"../../docs/site/fix/nobody-can-log-in.md", "etcd.md#etcd-make-room"},
-		{"../../docs/site/reference/alerts.md", "fix/etcd.md#etcd-make-room"},
-		{"../../deploy/alerts/port49.rules.yaml", "fix/etcd/#etcd-make-room"},
+		{"../../docs/site/troubleshoot/etcd.md", "(#etcd-make-room)"},
+		{"../../docs/site/troubleshoot/nobody-can-log-in.md", "etcd.md#etcd-make-room"},
+		{"../../docs/site/reference/alerts.md", "troubleshoot/etcd.md#etcd-make-room"},
+		{"../../deploy/alerts/port49.rules.yaml", "troubleshoot/etcd/#etcd-make-room"},
 		{"writable.go", `etcdPage + "#etcd-make-room."`}, // what port49d says on stderr
 		{"store.go", `etcdPage)`},                        // what the broker's start says
 	} {

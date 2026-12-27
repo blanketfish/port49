@@ -14,7 +14,7 @@ device too. One edit can do that to many devices, so port49 stops when it is mor
 | `more than inventory.max_connection_changes`, about an inventory | [port49d refuses the list](#changed-keys) |
 | the same, about a policy | [port49d refuses a policy](#policy-key-changes) |
 | `removes N of M devices` | [Remove many devices](remove-many.md) |
-| anything else with `refused` or `failed` | [A sync fails](../../fix/sync-fails.md) |
+| anything else with `refused` or `failed` | [A sync fails](../../troubleshoot/sync-fails.md) |
 
 ## What held means
 
@@ -114,7 +114,7 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
     Otherwise devices you removed since the backup, also a stolen one, can come back.
 
 port49d may refuse the service's first list because devices are missing. **Don't raise the limit here:** the missing devices would lose their
-logins. Get the service to read everything ([A sync fails](../../fix/sync-fails.md#token-cant-see)), and the next list has them again.
+logins. Get the service to read everything ([A sync fails](../../troubleshoot/sync-fails.md#token-cant-see)), and the next list has them again.
 
 ## port49d refuses a policy {#policy-key-changes}
 

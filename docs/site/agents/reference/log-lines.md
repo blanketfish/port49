@@ -9,7 +9,7 @@ description: What the lines port49 writes to its log mean, and what to do about 
 
 The complete entries of [Log lines](../../reference/log-lines.md), under the same anchors.
 
-Find the line port49 wrote, read what it means, and do what the entry says. [Where to read the log](../../fix/index.md#read-the-log). Each **You see** is the line as
+Find the line port49 wrote, read what it means, and do what the entry says. [Where to read the log](../../troubleshoot/index.md#read-the-log). Each **You see** is the line as
 port49 writes it, with `<…>` for the part that varies.
 
 | Line | Go to |

@@ -13,7 +13,7 @@ All fields, with every value they can have, are in the [complete entries](../age
 
 ## Find a record
 
-This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, and for the broker's records, see [Read port49's log](../fix/index.md#read-the-log).
+This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, and for the broker's records, see [Read port49's log](../troubleshoot/index.md#read-the-log).
 
 ```sh title="On the port49d server"
 sudo journalctl -u port49d -b -o cat | jq -Rr 'fromjson? | select(.device.name == "leaf1" and .verdict == "deny")
@@ -90,7 +90,7 @@ These decide nothing, so they have no verdict.
 
 ## Why a TLS connection was refused {#tls_outcome}
 
-The value is in `unvalidated.tls_outcome` and in the `outcome` label of `port49_tls_handshakes_total`. What to do about each is in [TLS problems](../fix/tls.md).
+The value is in `unvalidated.tls_outcome` and in the `outcome` label of `port49_tls_handshakes_total`. What to do about each is in [TLS problems](../troubleshoot/tls.md).
 
 | Value | What it means |
 |---|---|

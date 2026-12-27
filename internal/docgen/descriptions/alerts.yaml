@@ -97,7 +97,7 @@ port49_per_login_mfa_refused:
 port49_store_directory_unreachable:
   family: stores
   short: "This process can't reach the store with the revocations. Someone revoked in another region may still have access here. With a single etcd, all logins fail too."
-  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../fix/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy."
+  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../troubleshoot/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy."
   dont: "Restart port49: it may then not serve at all."
 port49_store_directory_stale:
   family: stores
@@ -178,12 +178,12 @@ port49_ledger_behind:
 port49_store_health_failures_close:
   family: stores
   short: "port49d has closed its listeners, because its session store stopped answering. Devices try their next TACACS+ server, then their local accounts."
-  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves."
+  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves."
   dont: "Restart port49d: it doesn't help."
 port49_store_refuses_writes:
   family: stores
   short: "etcd takes no writes, so no token login works. port49d closes its listeners, and devices try their next TACACS+ server, then their local accounts."
-  do: "port49d's log says which of four causes it is. [The steps for each](../fix/etcd.md#etcd-takes-no-writes)."
+  do: "port49d's log says which of four causes it is. [The steps for each](../troubleshoot/etcd.md#etcd-takes-no-writes)."
   dont: "Restart port49d: it opens its listeners again by itself."
 port49_store_grants_missing:
   family: stores
@@ -201,7 +201,7 @@ port49_context_cache_stale:
 port49_tls_handshake_failures:
   family: tls-rfc-9887
   short: "port49d refuses TLS connections from some devices, so logins on them fail."
-  do: "Look up the `outcome` label in [TLS problems](../fix/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate."
+  do: "Look up the `outcome` label in [TLS problems](../troubleshoot/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate."
   dont: "Move devices to plain TCP as a way around it: port49d refuses them there."
 port49_tls_device_certificate_renewal_late:
   family: tls-rfc-9887
@@ -313,11 +313,11 @@ port49_accounting_foreign:
 port49_inventory_sync_failing:
   family: inventory
   short: "The inventory service can't finish a sync. Logins go on, but new, changed or removed devices are not picked up."
-  do: "Its log names what failed: a source, the policy file or its state folder. [A sync fails](../fix/sync-fails.md)."
+  do: "Its log names what failed: a source, the policy file or its state folder. [A sync fails](../troubleshoot/sync-fails.md)."
 port49_inventory_sync_refused:
   family: inventory
   short: "The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list."
-  do: "Its log gives the reason. Correct the data in your source of truth. [A sync fails](../fix/sync-fails.md)."
+  do: "Its log gives the reason. Correct the data in your source of truth. [A sync fails](../troubleshoot/sync-fails.md)."
 port49_inventory_changes_held:
   family: inventory
   short: "Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working."
@@ -423,7 +423,7 @@ etcd_no_leader:
 etcd_db_nearly_full:
   family: etcd
   short: "etcd's database uses more than 80% of its size limit. At the limit logins, tokens and revocations fail."
-  do: "[Make room in etcd](../fix/etcd.md#etcd-make-room)."
+  do: "[Make room in etcd](../troubleshoot/etcd.md#etcd-make-room)."
 etcd_disk_slow:
   family: etcd
   short: "etcd's disk is too slow. Logins can be slow or fail."

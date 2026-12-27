@@ -222,7 +222,7 @@ etcd's roles limit what each program may do. A stolen port49d certificate, for e
 you: in step 6 it runs [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and turns on etcd's login check.
 
 If `setup` stops with an error about roles, see
-[`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/#store-roles-refuses-and-prints-no-commands).
+[`store-roles` refuses](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/#store-roles-refuses-and-prints-no-commands).
 
 ## 6. Start port49
 
@@ -247,7 +247,7 @@ If `setup` stops with an error about roles, see
     **You should see:** `port49d` and `port49-broker` `healthy`. With OIDC or a directory password the broker's log says its issuing CA is
     missing. Step 7 makes it.
 
-If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/).
+If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/).
 
 A device on another Docker network of this same host can't log in: port49d sees Docker's address instead of the device's.
 
@@ -313,7 +313,7 @@ With `port49-inventory` there are three more: `inventory-etc` (its config, certi
 This page upgrades a Docker Compose install of port49. At the end the containers run the new version.
 
 !!! warning "Nobody can log in on this host while port49d restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
@@ -407,7 +407,7 @@ If you run two separate stacks, for example a lab and production, upgrade one, c
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
+Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the Docker host, in the Compose folder.
 
 ## Find the cause
@@ -490,7 +490,7 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Docker starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Docker starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/).
 
 ## The broker refuses its issuing CA
 

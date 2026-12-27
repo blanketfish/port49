@@ -257,9 +257,9 @@ func TestTheKeyRotationPageStatesTheKeyOrder(t *testing.T) {
 		"take the policy line out first, then the file",
 		"`lstat ...: no such file`",
 		"doesn't start",
-		"fix/wont-start-systemd.md#a-key-file-is-missing-after-a-restart",
-		"fix/wont-start-containers.md#a-key-file-is-missing-after-a-restart",
-		"fix/wont-start-helm.md#a-key-file-is-missing-after-a-restart",
+		"troubleshoot/wont-start-systemd.md#a-key-file-is-missing-after-a-restart",
+		"troubleshoot/wont-start-containers.md#a-key-file-is-missing-after-a-restart",
+		"troubleshoot/wont-start-helm.md#a-key-file-is-missing-after-a-restart",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("%s does not say %q", rel, want)

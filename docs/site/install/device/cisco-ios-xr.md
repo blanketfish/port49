@@ -23,7 +23,7 @@ You need:
 
 !!! warning "While port49 answers, the router refuses break-glass"
     It does so [on purpose](index.md#break-glass), over SSH and on the console. To use it, take the router out of the inventory or stop
-    port49d: [Get in with break-glass](../../fix/break-glass.md).
+    port49d: [Get in with break-glass](../../troubleshoot/break-glass.md).
 
 ## Load the configuration
 

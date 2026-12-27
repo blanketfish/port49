@@ -56,7 +56,7 @@ port49 is pre-release: the first beta will be `v0.1.0` ([Versions](reference/ver
 
 ## Already running port49?
 
-[Log in to a device](use/log-in.md), [check its health](operate/check-health.md) or [fix a problem](fix/index.md).
+[Log in to a device](use/log-in.md), [check its health](operate/check-health.md) or [troubleshoot a problem](troubleshoot/index.md).
 AI agents start at [For AI agents](agents/index.md).
 
 port49 is open source under Apache-2.0: [the code](https://github.com/blanketfish/port49) and

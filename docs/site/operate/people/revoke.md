@@ -5,7 +5,7 @@ description: Take someone's access away at once, close the device sessions port4
 
 # Someone left the company or lost a laptop
 
-This page takes someone's access away everywhere. port49 calls that [revoking](../../reference/words-we-use.md). At the end they can't get into any device,
+This page takes someone's access away everywhere. port49 calls that [revoking](../../reference/glossary.md). At the end they can't get into any device,
 and you know which open sessions to close by hand.
 
 You need the `revoke_others` right and your security key ([admin access](../../install/admin-access.md)), after
@@ -32,7 +32,7 @@ You need the `revoke_others` right and your security key ([admin access](../../i
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
     ```
 
-    Close each one on the device, with the login name the answer shows (`alice`), not a template user such as `remote`. Use an admin account whose class allows these commands (on Junos we tested `super-user`) or [break-glass](../../reference/words-we-use.md), which works while port49d is stopped.
+    Close each one on the device, with the login name the answer shows (`alice`), not a template user such as `remote`. Use an admin account whose class allows these commands (on Junos we tested `super-user`) or [break-glass](../../reference/glossary.md), which works while port49d is stopped.
 
     `request system logout` on Junos and `disconnect` on SR Linux leave the SSH connection open, so the person can start a new session.
 
@@ -76,7 +76,7 @@ A revocation never ends by itself.
 - **They sign in with a certificate:** revoke the old one at your CA, or [here](#one-certificate).
 - **They sign in with OIDC or a directory password:** end their sessions at the provider and change the password. port49 has also put a certificate of its own on
   the laptop, good for 12 hours ([`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime)). Wait until
-  it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../fix/index.md#read-the-log).
+  it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../troubleshoot/index.md#read-the-log).
 
 Then give access back. It needs the `lift_revocations` right:
 

@@ -185,23 +185,23 @@ nav:
           - "Upgrade with Helm": operate/servers/upgrade/helm.md
           - "Restore from a backup": operate/servers/restore.md
           - "Look after etcd": operate/servers/etcd.md
-  - "Fix":
-      - "What do you see?": fix/index.md
+  - "Troubleshoot":
+      - "What do you see?": troubleshoot/index.md
       - "Logins":
-          - "Nobody can log in": fix/nobody-can-log-in.md
-          - "One person or one device cannot log in": fix/one-login-fails.md
-          - "Get in with break-glass": fix/break-glass.md
-          - "TLS problems": fix/tls.md
+          - "Nobody can log in": troubleshoot/nobody-can-log-in.md
+          - "One person or one device cannot log in": troubleshoot/one-login-fails.md
+          - "Get in with break-glass": troubleshoot/break-glass.md
+          - "TLS problems": troubleshoot/tls.md
       - "Servers":
-          - "port49 won't start (systemd)": fix/wont-start-systemd.md
-          - "port49 won't start (containers)": fix/wont-start-containers.md
-          - "port49 won't start (Helm)": fix/wont-start-helm.md
-          - "etcd is down, full or damaged": fix/etcd.md
-          - "An admin command is refused": fix/admin-command-refused.md
+          - "port49 won't start (systemd)": troubleshoot/wont-start-systemd.md
+          - "port49 won't start (containers)": troubleshoot/wont-start-containers.md
+          - "port49 won't start (Helm)": troubleshoot/wont-start-helm.md
+          - "etcd is down, full or damaged": troubleshoot/etcd.md
+          - "An admin command is refused": troubleshoot/admin-command-refused.md
       - "Inventory":
-          - "A sync fails": fix/sync-fails.md
-          - "Devices port49 leaves out": fix/devices-left-out.md
-          - "A lost or leaked inventory key": fix/inventory-key.md
+          - "A sync fails": troubleshoot/sync-fails.md
+          - "Devices port49 leaves out": troubleshoot/devices-left-out.md
+          - "A lost or leaked inventory key": troubleshoot/inventory-key.md
   - "Reference":
       - "Commands":
           - "Client commands": reference/commands/port49.md
@@ -225,4 +225,4 @@ nav:
           - "Health checks": reference/health-checks.md
       - "Requirements": reference/requirements.md
       - "Versions": reference/versions.md
-      - "Words we use": reference/words-we-use.md
+      - "Glossary": reference/glossary.md

@@ -20,7 +20,7 @@ into your context. On any refusal, stop, report the device and the code, and ask
    read-only role first, and widen it only when a human decides to ([Scripts and services](../install/scripts-and-services.md),
    [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
 
-3. **The tooling [mints](../reference/words-we-use.md) and presents the token. The token never enters the
+3. **The tooling [mints](../reference/glossary.md) and presents the token. The token never enters the
    agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
    else:
 
@@ -40,7 +40,7 @@ into your context. On any refusal, stop, report the device and the code, and ask
 
 4. **A refusal arrives as a reason code.** The agent reads the code from its tooling and stops. It never
    retries a deny, and never tries another device, another identity or a person's login to get round it.
-5. **Every command is recorded under the agent's [principal](../reference/words-we-use.md)**
+5. **Every command is recorded under the agent's [principal](../reference/glossary.md)**
    ([what is recorded](../use/ai-agents.md#3-what-is-recorded)).
 6. **A device that asks for a person's second factor stays human: the agent's subject has no grant on it**
    ([per_login_mfa_required devices](#per_login_mfa_required-devices-stay-human)).

@@ -135,10 +135,10 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
 - **port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir)** (`/var/lib/port49-inventory`, the volume
   `inventory-state`, or the claim `data-<release>-inventory-0`): optional. It has the last inventory and the record of changes that the next sync is
   compared with. Without it, the service reads all devices again:
-  [If port49-inventory doesn't start](../fix/inventory-key.md#service-does-not-start). After a restore, start the service only when it can read
+  [If port49-inventory doesn't start](../troubleshoot/inventory-key.md#service-does-not-start). After a restore, start the service only when it can read
   NetBox or Nautobot: [A sync is held or refused](../operate/devices/held-changes.md#held-changes) says why.
 - **port49-inventory's signing key:** port49d and the broker take only lists signed with it. Without a copy, a lost key means
-  [a new one](../fix/inventory-key.md#new-signing-key). Keep it in another place than the key of the service's certificate, because whoever has
+  [a new one](../troubleshoot/inventory-key.md#new-signing-key). Keep it in another place than the key of the service's certificate, because whoever has
   both can give port49d other devices. The certificate's key needs no backup: you can issue a new certificate.
 - **An enrollments export:** the second factors, sealed. The store it reads is made once by
   [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments). The export seals only its

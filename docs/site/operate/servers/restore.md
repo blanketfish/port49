@@ -12,7 +12,7 @@ works.
     A snapshot is older than your last revocations. Until step 4 is done, someone you locked out since then could get back in. Steps 1 to 4 keep port49 away
     from the restored etcd.
 
-Until step 5 nobody can log in through port49. Devices use their local login, so have the [break-glass](../../fix/break-glass.md) passwords at hand.
+Until step 5 nobody can log in through port49. Devices use their local login, so have the [break-glass](../../troubleshoot/break-glass.md) passwords at hand.
 
 ## What you need
 
@@ -141,7 +141,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
         If `mkdir` fails, an earlier try already moved the data. Stop, and find out which folder has the original before you delete anything.
 
-    3. Open the [etcdctl shell](../../fix/etcd.md#make-room-containers-helm), and check:
+    3. Open the [etcdctl shell](../../troubleshoot/etcd.md#make-room-containers-helm), and check:
 
         ```sh title="On the port49d server, in the Compose folder"
         etcdctl endpoint health
@@ -263,7 +263,7 @@ those that were made while every broker was down. If you lost every broker's `st
         kubectl -n port49 scale statefulset/port49-broker --replicas=1
         ```
 
-3. **Check** its [log](../../fix/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If it doesn't, stop the broker and do
+3. **Check** its [log](../../troubleshoot/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If it doesn't, stop the broker and do
    [step 3](#3-delete-the-old-tokens) again. If it says
    `had no marks.json at this start`, its list was empty: stop it, and revoke everything on your list from step 4.
 4. Start the other brokers, then every port49d, in the same way. With Helm, scale both to the numbers you wrote down.

@@ -145,7 +145,7 @@ Go on only when all three are true:
    [`session.max_session_age_default`](../../reference/config/port49d.md#session-max_session_age_default) or
    [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) to 24 hours or more, wait that long and 10 minutes
    ([every record's time](../../agents/operate.md#rotation-waits)).
-2. **The broker's [log](../../fix/index.md#read-the-log)** has no `the re-seal could not open ... second factors` and no
+2. **The broker's [log](../../troubleshoot/index.md#read-the-log)** has no `the re-seal could not open ... second factors` and no
    `the re-seal of second factors stopped` since step 2.
 3. **With a `stores.session` block in your config,** no directory entry is under the old key. Ask the brokers of one region (with Helm, through
    [`kubectl get --raw`](../check-health.md)):

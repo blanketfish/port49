@@ -33,7 +33,7 @@ It answers with one of these, and port49d and the broker follow within 30 second
 | `published bundle 42` | The change is in the new list, number 42. |
 | `unchanged` | port49 had it already. |
 | Devices `keep their old` address or key | [Someone has to allow the change](held-changes.md). |
-| `refused` or `failed` | Nothing changed. [The reason says why](../../fix/sync-fails.md). |
+| `refused` or `failed` | Nothing changed. [The reason says why](../../troubleshoot/sync-fails.md). |
 
 Add `--dry-run` to see what a sync would change, without changing anything. Add `--show-left-out` to list the devices port49 can't serve.
 Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).

@@ -144,8 +144,8 @@ hold certificates from the old CA until then.
 ## Check it
 
 Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint on each. A broker that says it `is behind a promotion` missed the copy
-in the switch step. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../fix/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
-[containers](../../fix/wont-start-containers.md#the-broker-refuses-its-issuing-ca) or [Helm](../../fix/wont-start-helm.md#the-broker-refuses-its-issuing-ca).
+in the switch step. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../troubleshoot/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
+[containers](../../troubleshoot/wont-start-containers.md#the-broker-refuses-its-issuing-ca) or [Helm](../../troubleshoot/wont-start-helm.md#the-broker-refuses-its-issuing-ca).
 
 ## If the CA's key leaked {#leaked}
 

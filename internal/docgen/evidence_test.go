@@ -291,7 +291,7 @@ func TestLLMsTxtFollowsTheNav(t *testing.T) {
 			sections = append(sections, l)
 		}
 	}
-	wantSecs := []string{"## For AI agents", "## Home", "## Start", "## Install", "## Use", "## Operate", "## Fix", "## Reference"}
+	wantSecs := []string{"## For AI agents", "## Home", "## Start", "## Install", "## Use", "## Operate", "## Troubleshoot", "## Reference"}
 	if strings.Join(sections, "|") != strings.Join(wantSecs, "|") {
 		t.Errorf("sections %q, want %q", sections, wantSecs)
 	}

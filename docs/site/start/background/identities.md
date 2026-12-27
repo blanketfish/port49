@@ -78,4 +78,4 @@ itself, and doesn't answer an address it doesn't know.
 
 Sometimes the policy doesn't fit one device, for example because its platform has no such privilege level. port49 then
 puts that device in quarantine: it stops answering it, and the device uses its local account. All others go on as before.
-[What to do](../../fix/devices-left-out.md#quarantine).
+[What to do](../../troubleshoot/devices-left-out.md#quarantine).

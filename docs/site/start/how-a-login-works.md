@@ -47,10 +47,10 @@ Priya Nair is a network engineer. She may read `edge-rtr-1`, a router in Denver.
 ## When something is down
 
 - **port49d is down, or has lost its database.** Devices use their own local account, called
-  [break-glass](../reference/words-we-use.md).
+  [break-glass](../reference/glossary.md).
 - **Only the broker is down.** Nobody gets a new token. People who are logged in keep working, for up to 4 hours
   ([`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling)). Devices still refuse break-glass, because
-  port49d still answers them. [Nobody can log in](../fix/nobody-can-log-in.md#nobody-can-get-a-token) says how to get in.
+  port49d still answers them. [Nobody can log in](../troubleshoot/nobody-can-log-in.md#nobody-can-get-a-token) says how to get in.
 
 Every refusal is in the log with a [reason code](../reference/reason-codes.md) that says which check said no.
 

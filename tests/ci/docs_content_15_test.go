@@ -8,8 +8,8 @@ func init() {
 	mustSay["operate/check-health.md"] = append(mustSay["operate/check-health.md"],
 		"port49d store-status", "port49-broker store-status", "logouts pending",
 	)
-	// The outage sections are on fix/etcd.md.
-	mustSay["fix/etcd.md"] = append(mustSay["fix/etcd.md"],
+	// The outage sections are on troubleshoot/etcd.md.
+	mustSay["troubleshoot/etcd.md"] = append(mustSay["troubleshoot/etcd.md"],
 		"port49_store_directory_reachable", "/readyz", "staleness_ceiling",
 	)
 	mustSay["install/tls.md"] = append(mustSay["install/tls.md"],

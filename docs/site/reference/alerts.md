@@ -285,7 +285,7 @@ increase(port49_per_login_mfa_total{outcome="refused"}[10m]) > 2
 
 **page**, after 1m. This process can't reach the store with the revocations. Someone revoked in another region may still have access here. With a single etcd, all logins fail too.
 
-**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../fix/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy.
+**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../troubleshoot/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy.
 
 **Don't:** restart port49: it may then not serve at all.
 
@@ -485,7 +485,7 @@ port49_ledger_behind == 1
 
 **page**, at once. port49d has closed its listeners, because its session store stopped answering. Devices try their next TACACS+ server, then their local accounts.
 
-**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves.
+**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves.
 
 **Don't:** restart port49d: it doesn't help.
 
@@ -497,7 +497,7 @@ port49_store_health_failures >= 5
 
 **page**, after 30s. etcd takes no writes, so no token login works. port49d closes its listeners, and devices try their next TACACS+ server, then their local accounts.
 
-**Do:** port49d's log says which of four causes it is. [The steps for each](../fix/etcd.md#etcd-takes-no-writes).
+**Do:** port49d's log says which of four causes it is. [The steps for each](../troubleshoot/etcd.md#etcd-takes-no-writes).
 
 **Don't:** restart port49d: it opens its listeners again by itself.
 
@@ -565,7 +565,7 @@ port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400
 
 **ticket**, after 5m. port49d refuses TLS connections from some devices, so logins on them fail.
 
-**Do:** Look up the `outcome` label in [TLS problems](../fix/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate.
+**Do:** Look up the `outcome` label in [TLS problems](../troubleshoot/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate.
 
 **Don't:** move devices to plain TCP as a way around it: port49d refuses them there.
 
@@ -890,7 +890,7 @@ increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 
 **ticket**, after 10m. The inventory service can't finish a sync. Logins go on, but new, changed or removed devices are not picked up.
 
-**Do:** Its log names what failed: a source, the policy file or its state folder. [A sync fails](../fix/sync-fails.md).
+**Do:** Its log names what failed: a source, the policy file or its state folder. [A sync fails](../troubleshoot/sync-fails.md).
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_sync_failing == 1
@@ -900,7 +900,7 @@ port49_inventory_sync_failing == 1
 
 **ticket**, after 10m. The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list.
 
-**Do:** Its log gives the reason. Correct the data in your source of truth. [A sync fails](../fix/sync-fails.md).
+**Do:** Its log gives the reason. Correct the data in your source of truth. [A sync fails](../troubleshoot/sync-fails.md).
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_sync_refused == 1
@@ -1114,7 +1114,7 @@ etcd_server_has_leader == 0
 
 **ticket**, after 10m. etcd's database uses more than 80% of its size limit. At the limit logins, tokens and revocations fail.
 
-**Do:** [Make room in etcd](../fix/etcd.md#etcd-make-room).
+**Do:** [Make room in etcd](../troubleshoot/etcd.md#etcd-make-room).
 
 ```promql title="expr in port49.rules.yaml"
 etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8

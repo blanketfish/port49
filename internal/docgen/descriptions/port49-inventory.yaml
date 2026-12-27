@@ -76,7 +76,7 @@ mirror_dir:
   full: "Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`."
 interval:
   short: "How often each source is read, `1m` to `24h`."
-  full: "How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. After a failure or a refused sync, sources are [read again](../../fix/sync-fails.md#when-a-sync-fails) after 5 minutes, if `interval` is longer."
+  full: "How often each source is synced unless it sets its own. Default `10m`; `1m` to `24h`. After a failure or a refused sync, sources are [read again](../../troubleshoot/sync-fails.md#when-a-sync-fails) after 5 minutes, if `interval` is longer."
 safety.max_removed_percent:
   short: "The largest share of one source's devices, in percent, that a sync may take out of service. The service refuses more, so with fewer than ten devices raise it to remove even one. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md)."
   full: "The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. There is no exception for one device, so with fewer than ten devices a source can remove none until you raise the limit; a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own."

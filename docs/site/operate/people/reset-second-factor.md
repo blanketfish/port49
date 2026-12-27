@@ -27,7 +27,7 @@ This is for people who sign in with a directory password.
 
 The reset for one person also ends any wait they are in after wrong tries. `--all` leaves those waits alone.
 
-To see who set it up, look for the `enroll` record in the broker's [log](../../fix/index.md#read-the-log).
+To see who set it up, look for the `enroll` record in the broker's [log](../../troubleshoot/index.md#read-the-log).
 
 ## They tried too often
 

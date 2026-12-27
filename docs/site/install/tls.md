@@ -124,4 +124,4 @@ On Junos you must also name the certificate on the device (`tls mutual-authentic
 
 Add [`listen: none`](../reference/config/port49d.md#listen) at the top level of `port49d.yaml`, and restart port49d. Helm always keeps port 49 open.
 
-When you need it: [TLS problems](../fix/tls.md) and [every case](../agents/sign-in.md#tls).
+When you need it: [TLS problems](../troubleshoot/tls.md) and [every case](../agents/sign-in.md#tls).

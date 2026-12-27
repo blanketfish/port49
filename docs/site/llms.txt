@@ -22,7 +22,7 @@
 - [How Juniper Junos behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/juniper-junos/): Every measured fact about Juniper Junos and port49, with the release it was measured on and a link to the lab note.
 - [How Nokia SR Linux behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/nokia-sr-linux/): Every measured fact about Nokia SR Linux and port49, with the release it was measured on and a link to the lab note.
 - [Policy: every case](https://blanketfish.github.io/port49/latest/agents/policy/): Every rule of the policy engine and of policy diff that the short policy pages leave out, for an AI agent or a deep investigation.
-- [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
+- [Problems: every case](https://blanketfish.github.io/port49/latest/agents/problems/): The timings, rare cases and tests behind the Troubleshoot pages, for break-glass, etcd, store_unavailable and TLS.
 - [Alerts: every case](https://blanketfish.github.io/port49/latest/agents/reference/alerts/): Every shipped alert rule: its severity, its expression and why its threshold is what it is.
 - [port49-broker commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-broker/): Every command of port49-broker, with its flags and exit codes.
 - [port49-inventory commands: every case](https://blanketfish.github.io/port49/latest/agents/reference/commands/port49-inventory/): Every command of port49-inventory, with its flags and exit codes.
@@ -135,21 +135,21 @@
 - [Restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/): The steps to restore etcd from a snapshot without letting a revoked person back in.
 - [Look after etcd](https://blanketfish.github.io/port49/latest/operate/servers/etcd/): Keep port49's etcd from filling up, and know what else it needs from you.
 
-## Fix
+## Troubleshoot
 
-- [What do you see?](https://blanketfish.github.io/port49/latest/fix/): Find what you see, and go to the page that says what is wrong and what to do.
-- [Nobody can log in](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/): Find which part of port49 is down when every login fails or devices ask for a local password.
-- [One person or one device cannot log in](https://blanketfish.github.io/port49/latest/fix/one-login-fails/): Read the decision log to find why one person or one device is refused, and what to do.
-- [Get in with break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/): How to log in to a device with its local account when port49 refuses it, cheapest way first.
-- [TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/): What port49d says when a device's TLS connection fails, what it means, and what to do.
-- [port49 won't start (systemd)](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/): Find why port49d or the broker will not start under systemd, and fix it.
-- [port49 won't start (containers)](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/): Find why port49d or the broker will not start in a Docker Compose deployment, and fix it.
-- [port49 won't start (Helm)](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/): Find why a port49 pod will not start or become ready, and fix it.
-- [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/fix/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
-- [An admin command is refused](https://blanketfish.github.io/port49/latest/fix/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
-- [A sync fails](https://blanketfish.github.io/port49/latest/fix/sync-fails/): What to do when port49 can't read NetBox or Nautobot, refuses what it read, or the inventory service isn't healthy.
-- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/fix/devices-left-out/): What to do when a device from NetBox or Nautobot isn't in port49, shares a name or address, or is quarantined.
-- [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/fix/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
+- [What do you see?](https://blanketfish.github.io/port49/latest/troubleshoot/): Find what you see, and go to the page that says what is wrong and what to do.
+- [Nobody can log in](https://blanketfish.github.io/port49/latest/troubleshoot/nobody-can-log-in/): Find which part of port49 is down when every login fails or devices ask for a local password.
+- [One person or one device cannot log in](https://blanketfish.github.io/port49/latest/troubleshoot/one-login-fails/): Read the decision log to find why one person or one device is refused, and what to do.
+- [Get in with break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/): How to log in to a device with its local account when port49 refuses it, cheapest way first.
+- [TLS problems](https://blanketfish.github.io/port49/latest/troubleshoot/tls/): What port49d says when a device's TLS connection fails, what it means, and what to do.
+- [port49 won't start (systemd)](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-systemd/): Find why port49d or the broker will not start under systemd, and fix it.
+- [port49 won't start (containers)](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/): Find why port49d or the broker will not start in a Docker Compose deployment, and fix it.
+- [port49 won't start (Helm)](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/): Find why a port49 pod will not start or become ready, and fix it.
+- [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
+- [An admin command is refused](https://blanketfish.github.io/port49/latest/troubleshoot/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
+- [A sync fails](https://blanketfish.github.io/port49/latest/troubleshoot/sync-fails/): What to do when port49 can't read NetBox or Nautobot, refuses what it read, or the inventory service isn't healthy.
+- [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/troubleshoot/devices-left-out/): What to do when a device from NetBox or Nautobot isn't in port49, shares a name or address, or is quarantined.
+- [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/troubleshoot/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
 
 ## Reference
 
@@ -171,4 +171,4 @@
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
 - [Versions](https://blanketfish.github.io/port49/latest/reference/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
-- [Words we use](https://blanketfish.github.io/port49/latest/reference/words-we-use/): The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest.
+- [Glossary](https://blanketfish.github.io/port49/latest/reference/glossary/): The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest.

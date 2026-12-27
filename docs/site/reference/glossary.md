@@ -1,15 +1,11 @@
 ---
-title: Words we use
+title: Glossary
 description: "The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest."
 ---
 
-# Words we use
+# Glossary
 
 Look up a word here. To see them in use, read [How a login works](../start/how-a-login-works.md).
-
-<span id="terms"></span>
-
-## Glossary {#glossary}
 
 | Word | What it means |
 |---|---|
@@ -32,7 +28,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | platform set | A numbered version of what port49 knows about each platform. The policy names one, in [`platform_set`](config/policy.md#platform_set). |
 | port49d | The TACACS+ server that the devices talk to. |
 | principal | The name port49 gives a person or a script after checking them, such as `user:alice@example.com` or `app:backup-job`. |
-| quarantine | port49 doesn't answer a device that the policy doesn't fit. The device uses its local account. [What to do](../fix/devices-left-out.md#quarantine). |
+| quarantine | port49 doesn't answer a device that the policy doesn't fit. The device uses its local account. [What to do](../troubleshoot/devices-left-out.md#quarantine). |
 | reason code | The word in the log that says why port49 said yes or no. [All of them](reason-codes.md). |
 | receipt | port49d's note that a token was used. For a while, the same token gets in again on the same device, because devices send a login twice. [How long](../start/background/tokens-and-sessions.md#why-a-used-token-still-works-for-a-while). |
 | revoke, lift | To end access someone already has. To lift is to undo that. |
