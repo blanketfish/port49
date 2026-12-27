@@ -16,14 +16,14 @@
         "Content-Length": "311",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/users/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "84283cc7-ace7-4ef4-9571-15ad4aca57fc"
+        "X-Request-Id": "c3f873a9-7975-48ce-b6a6-fd8c4ba45a56"
       },
       "body": {
         "id": 2,
@@ -35,7 +35,7 @@
         "last_name": "",
         "email": "",
         "is_active": true,
-        "date_joined": "2026-12-27T18:12:53.283542Z",
+        "date_joined": "2026-12-27T18:39:22.102423Z",
         "last_login": null,
         "groups": [],
         "permissions": []
@@ -59,15 +59,15 @@
         "Content-Length": "525",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
-        "Etag": "W/\"2026-12-27T18:12:53.474148+00:00\"",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Etag": "W/\"2026-12-27T18:39:22.278987+00:00\"",
         "Location": "http://127.0.0.1:18080/api/users/tokens/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "1510b0c8-7e8b-45d2-bd88-97a07e7ff4d6"
+        "X-Request-Id": "03c784f5-86e2-4e05-9b3b-9532c9794df5"
       },
       "body": {
         "id": 2,
@@ -83,7 +83,7 @@
           "username": "port49-view"
         },
         "description": "view only",
-        "created": "2026-12-27T18:12:53.474148Z",
+        "created": "2026-12-27T18:39:22.278987Z",
         "expires": null,
         "last_used": null,
         "enabled": true,
@@ -118,14 +118,14 @@
         "Content-Length": "464",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/1/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "1b36a5c7-7aec-48df-8f60-0bfbf6de06cf"
+        "X-Request-Id": "e2bacbba-71b5-4bcc-b6f4-743b5b25d30b"
       },
       "body": {
         "id": 1,
@@ -179,14 +179,14 @@
         "Content-Length": "470",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "6e6bffca-93af-4ec3-a7c9-0ab821358e6c"
+        "X-Request-Id": "ef3bd574-8edc-4714-8e40-a27c7a4ee09d"
       },
       "body": {
         "id": 2,
@@ -240,14 +240,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/3/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "fd8f9598-9fa3-4ae3-a065-144066ccba8c"
+        "X-Request-Id": "02a1ff47-a4d8-4d8b-887d-29a31443c81b"
       },
       "body": {
         "id": 3,
@@ -301,14 +301,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/4/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "3b4c931b-b7dc-484d-bb94-57905f75f079"
+        "X-Request-Id": "8d19630c-8d45-49ee-9003-3dbeda784f1c"
       },
       "body": {
         "id": 4,
@@ -362,14 +362,14 @@
         "Content-Length": "461",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/5/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "72aa3dff-5243-4d85-9dd6-4aaf9c68e4e3"
+        "X-Request-Id": "359b692e-0c9e-4cf4-ba52-2dd183fcccf7"
       },
       "body": {
         "id": 5,
@@ -423,14 +423,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/6/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "1bc7e8e4-d8b2-4cff-b42a-bd4b4c689900"
+        "X-Request-Id": "aa822843-e930-44e6-a496-e7150f131ecf"
       },
       "body": {
         "id": 6,
@@ -484,14 +484,14 @@
         "Content-Length": "518",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/7/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "1ec2e56f-3fae-4c01-9f73-a3bb6dee9e35"
+        "X-Request-Id": "d72733cb-cdab-4042-aecd-3426654e97aa"
       },
       "body": {
         "id": 7,
@@ -545,14 +545,14 @@
         "Content-Length": "509",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/8/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "6d3ed48d-3c7c-4834-8dce-d3304587c97e"
+        "X-Request-Id": "81de1ab8-1ef1-4e17-838e-f94a9618c870"
       },
       "body": {
         "id": 8,
@@ -606,14 +606,14 @@
         "Content-Length": "497",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/9/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "78eeb2d1-570b-47ee-9ca7-e7dc8d85a2c2"
+        "X-Request-Id": "8a27fa54-86a2-4db8-a107-72cfbce87549"
       },
       "body": {
         "id": 9,
@@ -667,14 +667,14 @@
         "Content-Length": "479",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/10/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "98112587-0e3b-431a-b782-1cb685ae3a92"
+        "X-Request-Id": "45a03cb7-4110-4e46-a006-919e0437fb53"
       },
       "body": {
         "id": 10,
@@ -728,14 +728,14 @@
         "Content-Length": "461",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/11/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "c6763b7b-4efb-4f8d-865e-26fbd46732d4"
+        "X-Request-Id": "b3e0c66a-8280-4a5d-b309-5556059c1c5f"
       },
       "body": {
         "id": 11,
@@ -789,14 +789,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/12/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "b619878e-20e0-47da-a4ad-9809dada8ff3"
+        "X-Request-Id": "13e48ad5-f110-4907-8d93-886dd4e3488c"
       },
       "body": {
         "id": 12,
@@ -850,14 +850,14 @@
         "Content-Length": "491",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/13/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "9fc051fb-b305-4788-bd7d-13abc1e0be64"
+        "X-Request-Id": "ba89151e-0b98-4286-bab8-3565d4b989a0"
       },
       "body": {
         "id": 13,
@@ -1119,7 +1119,9 @@
                   },
                   "vc_position": 3,
                   "vc_priority": 50,
-                  "primary_ip4": null
+                  "primary_ip4": {
+                    "address": "10.9.0.3/32"
+                  }
                 }
               ]
             }
@@ -1362,8 +1364,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -1376,8 +1378,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -1405,8 +1407,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:52.523772Z",
-                "last_updated": "2026-12-27T18:12:52.810717Z",
+                "created": "2026-12-27T18:39:21.558097Z",
+                "last_updated": "2026-12-27T18:39:21.759351Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1490,8 +1492,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 8,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
+                  "id": 9,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/9/",
                   "display": "10.9.1.2/32",
                   "family": {
                     "value": 4,
@@ -1504,8 +1506,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 8,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
+                  "id": 9,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/9/",
                   "display": "10.9.1.2/32",
                   "family": {
                     "value": 4,
@@ -1533,8 +1535,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:52.894169Z",
-                "last_updated": "2026-12-27T18:12:53.200822Z",
+                "created": "2026-12-27T18:39:21.810467Z",
+                "last_updated": "2026-12-27T18:39:22.015732Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1678,8 +1680,8 @@
                 "custom_fields": {
                   "os_version": "4.31.2F"
                 },
-                "created": "2026-12-27T18:12:48.855218Z",
-                "last_updated": "2026-12-27T18:12:49.507512Z",
+                "created": "2026-12-27T18:39:18.186063Z",
+                "last_updated": "2026-12-27T18:39:18.810043Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1780,8 +1782,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:49.584806Z",
-                "last_updated": "2026-12-27T18:12:49.584817Z",
+                "created": "2026-12-27T18:39:18.887177Z",
+                "last_updated": "2026-12-27T18:39:18.887186Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1908,8 +1910,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:52.149581Z",
-                "last_updated": "2026-12-27T18:12:52.448782Z",
+                "created": "2026-12-27T18:39:21.138329Z",
+                "last_updated": "2026-12-27T18:39:21.349897Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2000,8 +2002,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:49.663752Z",
-                "last_updated": "2026-12-27T18:12:49.663763Z",
+                "created": "2026-12-27T18:39:18.964698Z",
+                "last_updated": "2026-12-27T18:39:18.964707Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2102,8 +2104,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.758891Z",
-                "last_updated": "2026-12-27T18:12:50.758902Z",
+                "created": "2026-12-27T18:39:19.995543Z",
+                "last_updated": "2026-12-27T18:39:19.995552Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2213,8 +2215,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.519037Z",
-                "last_updated": "2026-12-27T18:12:50.519048Z",
+                "created": "2026-12-27T18:39:19.762696Z",
+                "last_updated": "2026-12-27T18:39:19.762706Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2324,8 +2326,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.596462Z",
-                "last_updated": "2026-12-27T18:12:50.596472Z",
+                "created": "2026-12-27T18:39:19.842694Z",
+                "last_updated": "2026-12-27T18:39:19.842704Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2435,8 +2437,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.683336Z",
-                "last_updated": "2026-12-27T18:12:50.683353Z",
+                "created": "2026-12-27T18:39:19.922590Z",
+                "last_updated": "2026-12-27T18:39:19.922600Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2577,8 +2579,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.832426Z",
-                "last_updated": "2026-12-27T18:12:51.748575Z",
+                "created": "2026-12-27T18:39:20.071338Z",
+                "last_updated": "2026-12-27T18:39:20.907804Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2693,8 +2695,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.951549Z",
-                "last_updated": "2026-12-27T18:12:52.060410Z",
+                "created": "2026-12-27T18:39:20.186651Z",
+                "last_updated": "2026-12-27T18:39:21.084138Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2777,8 +2779,34 @@
                 },
                 "airflow": null,
                 "cooling_method": null,
-                "primary_ip": null,
-                "primary_ip4": null,
+                "primary_ip": {
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "display": "10.9.0.3/32",
+                  "family": {
+                    "value": 4,
+                    "label": "IPv4"
+                  },
+                  "address": "10.9.0.3/32",
+                  "nat_inside": null,
+                  "nat_outside": [],
+                  "dns_name": "",
+                  "description": ""
+                },
+                "primary_ip4": {
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "display": "10.9.0.3/32",
+                  "family": {
+                    "value": 4,
+                    "label": "IPv4"
+                  },
+                  "address": "10.9.0.3/32",
+                  "nat_inside": null,
+                  "nat_outside": [],
+                  "dns_name": "",
+                  "description": ""
+                },
                 "primary_ip6": null,
                 "oob_ip": null,
                 "cluster": null,
@@ -2809,8 +2837,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:51.069718Z",
-                "last_updated": "2026-12-27T18:12:51.518001Z",
+                "created": "2026-12-27T18:39:20.304830Z",
+                "last_updated": "2026-12-27T18:39:21.498249Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2951,8 +2979,8 @@
                 "custom_fields": {
                   "os_version": "10.2"
                 },
-                "created": "2026-12-27T18:12:49.845521Z",
-                "last_updated": "2026-12-27T18:12:50.238864Z",
+                "created": "2026-12-27T18:39:19.121900Z",
+                "last_updated": "2026-12-27T18:39:19.484371Z",
                 "interface_count": 2,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3000,8 +3028,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:49.906302Z",
-                "last_updated": "2026-12-27T18:12:49.906313Z",
+                "created": "2026-12-27T18:39:19.179993Z",
+                "last_updated": "2026-12-27T18:39:19.180003Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3050,8 +3078,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.009017Z",
-                "last_updated": "2026-12-27T18:12:50.009028Z",
+                "created": "2026-12-27T18:39:19.272358Z",
+                "last_updated": "2026-12-27T18:39:19.272368Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3116,8 +3144,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:49.957824Z",
-                "last_updated": "2026-12-27T18:12:49.957835Z",
+                "created": "2026-12-27T18:39:19.226067Z",
+                "last_updated": "2026-12-27T18:39:19.226077Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3161,8 +3189,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:50.367067Z",
-                "last_updated": "2026-12-27T18:12:50.367075Z",
+                "created": "2026-12-27T18:39:19.618520Z",
+                "last_updated": "2026-12-27T18:39:19.618528Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3203,8 +3231,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:50.421526Z",
-                "last_updated": "2026-12-27T18:12:50.421534Z",
+                "created": "2026-12-27T18:39:19.674474Z",
+                "last_updated": "2026-12-27T18:39:19.674482Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3237,8 +3265,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:50.394374Z",
-                "last_updated": "2026-12-27T18:12:50.394388Z",
+                "created": "2026-12-27T18:39:19.646264Z",
+                "last_updated": "2026-12-27T18:39:19.646272Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3279,8 +3307,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:50.450607Z",
-                "last_updated": "2026-12-27T18:12:50.450617Z",
+                "created": "2026-12-27T18:39:19.703389Z",
+                "last_updated": "2026-12-27T18:39:19.703398Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3313,8 +3341,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:50.480268Z",
-                "last_updated": "2026-12-27T18:12:50.480277Z",
+                "created": "2026-12-27T18:39:19.730640Z",
+                "last_updated": "2026-12-27T18:39:19.730649Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3355,8 +3383,8 @@
                 "comments": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:51.216892Z",
-                "last_updated": "2026-12-27T18:12:51.610374Z",
+                "created": "2026-12-27T18:39:20.446660Z",
+                "last_updated": "2026-12-27T18:39:20.812738Z",
                 "member_count": 3,
                 "members": [
                   {
@@ -3466,8 +3494,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3480,8 +3508,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3509,8 +3537,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:52.523772Z",
-                "last_updated": "2026-12-27T18:12:52.810717Z",
+                "created": "2026-12-27T18:39:21.558097Z",
+                "last_updated": "2026-12-27T18:39:21.759351Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3634,8 +3662,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.519037Z",
-                "last_updated": "2026-12-27T18:12:50.519048Z",
+                "created": "2026-12-27T18:39:19.762696Z",
+                "last_updated": "2026-12-27T18:39:19.762706Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3733,8 +3761,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3747,8 +3775,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3776,8 +3804,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:52.523772Z",
-                "last_updated": "2026-12-27T18:12:52.810717Z",
+                "created": "2026-12-27T18:39:21.558097Z",
+                "last_updated": "2026-12-27T18:39:21.759351Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3901,8 +3929,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:50.519037Z",
-                "last_updated": "2026-12-27T18:12:50.519048Z",
+                "created": "2026-12-27T18:39:19.762696Z",
+                "last_updated": "2026-12-27T18:39:19.762706Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -4000,8 +4028,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -4014,8 +4042,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -4043,8 +4071,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:12:52.523772Z",
-                "last_updated": "2026-12-27T18:12:52.810717Z",
+                "created": "2026-12-27T18:39:21.558097Z",
+                "last_updated": "2026-12-27T18:39:21.759351Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -4185,8 +4213,8 @@
                 "custom_fields": {
                   "os_version": "10.2"
                 },
-                "created": "2026-12-27T18:12:49.845521Z",
-                "last_updated": "2026-12-27T18:12:50.238864Z",
+                "created": "2026-12-27T18:39:19.121900Z",
+                "last_updated": "2026-12-27T18:39:19.484371Z",
                 "interface_count": 2,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -4194,7 +4222,46 @@
             ]
           }
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 13,
+          "location": {
+            "fw-pair-a": "",
+            "fw-pair-b": "",
+            "leaf-01": "",
+            "leaf-02": "",
+            "leaf-dc2": "",
+            "pdu-01": "",
+            "region-dc1": "",
+            "room-a": "room-1",
+            "room-b": "room-1",
+            "room-dc2": "room-1",
+            "vc-1": "",
+            "vc-2": "",
+            "vc-3": ""
+          },
+          "said": [
+            "port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: \"room-1\" in dc1 (in Building A; in Building B). If a policy needs to tell them apart, map an attribute to a custom field that does",
+            "port49-inventory: source lab: NetBox 4.7.1, profile netbox_4, over GraphQL"
+          ],
+          "site": {
+            "fw-pair-a": "dc1",
+            "fw-pair-b": "dc1",
+            "leaf-01": "dc1",
+            "leaf-02": "dc1",
+            "leaf-dc2": "dc2",
+            "pdu-01": "dc1",
+            "region-dc1": "in-region",
+            "room-a": "dc1",
+            "room-b": "dc1",
+            "room-dc2": "dc2",
+            "vc-1": "dc1",
+            "vc-2": "dc1",
+            "vc-3": "dc1"
+          }
+        }
+      }
     },
     {
       "case": "without dcim.location",
@@ -4415,7 +4482,9 @@
                   },
                   "vc_position": 3,
                   "vc_priority": 50,
-                  "primary_ip4": null
+                  "primary_ip4": {
+                    "address": "10.9.0.3/32"
+                  }
                 }
               ]
             }
@@ -4542,7 +4611,18 @@
           "count": 4,
           "same_as_every_permission": true
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 0,
+          "error": "the token can't see the location of 3 devices (room-a, room-b, room-dc2). If port49 went on, people could lose access through policy scopes that match on location, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed. In NetBox, give the token's user view permission on dcim.location. If you can't do that now, keep these devices out with this source's filter, for example by status",
+          "location": {},
+          "said": [
+            ""
+          ],
+          "site": {}
+        }
+      }
     },
     {
       "case": "dcim.location limited to Building A",
@@ -4763,7 +4843,9 @@
                   },
                   "vc_position": 3,
                   "vc_priority": 50,
-                  "primary_ip4": null
+                  "primary_ip4": {
+                    "address": "10.9.0.3/32"
+                  }
                 }
               ]
             }
@@ -4869,8 +4951,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:12:50.367067Z",
-                "last_updated": "2026-12-27T18:12:50.367075Z",
+                "created": "2026-12-27T18:39:19.618520Z",
+                "last_updated": "2026-12-27T18:39:19.618528Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -4930,7 +5012,18 @@
           "count": 4,
           "same_as_every_permission": true
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 0,
+          "error": "the token can't see the location of 3 devices (room-a, room-b, room-dc2). If port49 went on, people could lose access through policy scopes that match on location, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed. In NetBox, give the token's user view permission on dcim.location. If you can't do that now, keep these devices out with this source's filter, for example by status",
+          "location": {},
+          "said": [
+            ""
+          ],
+          "site": {}
+        }
+      }
     },
     {
       "case": "dcim.location limited to nothing",
@@ -5151,7 +5244,9 @@
                   },
                   "vc_position": 3,
                   "vc_priority": 50,
-                  "primary_ip4": null
+                  "primary_ip4": {
+                    "address": "10.9.0.3/32"
+                  }
                 }
               ]
             }
@@ -5272,7 +5367,18 @@
           "count": 4,
           "same_as_every_permission": true
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 0,
+          "error": "the token can't see the location of 3 devices (room-a, room-b, room-dc2). If port49 went on, people could lose access through policy scopes that match on location, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed. In NetBox, give the token's user view permission on dcim.location. If you can't do that now, keep these devices out with this source's filter, for example by status",
+          "location": {},
+          "said": [
+            ""
+          ],
+          "site": {}
+        }
+      }
     },
     {
       "case": "dcim.device alone",
@@ -5538,7 +5644,18 @@
             "detail": "You do not have permission to perform this action."
           }
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 0,
+          "error": "the token can't see the role of fw-pair-a and maybe others; the site of fw-pair-a and maybe others; the platform of 12 devices (fw-pair-a, fw-pair-b, leaf-01 and 9 more); the location of 3 devices (room-a, room-b, room-dc2); the primary IPv4 address of 6 devices (fw-pair-a, fw-pair-b, leaf-01 and 3 more). If port49 went on, it could not serve these devices, and logins from these addresses would be refused, and people could lose access through policy scopes that match on role or site or location, so this sync changed nothing. A device removed from NetBox also stays in port49 until this is fixed. In NetBox, give the token's user view permission on dcim.devicerole, dcim.site, dcim.platform, dcim.location, ipam.ipaddress",
+          "location": {},
+          "said": [
+            ""
+          ],
+          "site": {}
+        }
+      }
     },
     {
       "case": "every permission, again",
@@ -5641,7 +5758,46 @@
           "count": 4,
           "same_as_every_permission": true
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 13,
+          "location": {
+            "fw-pair-a": "",
+            "fw-pair-b": "",
+            "leaf-01": "",
+            "leaf-02": "",
+            "leaf-dc2": "",
+            "pdu-01": "",
+            "region-dc1": "",
+            "room-a": "room-1",
+            "room-b": "room-1",
+            "room-dc2": "room-1",
+            "vc-1": "",
+            "vc-2": "",
+            "vc-3": ""
+          },
+          "said": [
+            "port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: \"room-1\" in dc1 (in Building A; in Building B). If a policy needs to tell them apart, map an attribute to a custom field that does",
+            "port49-inventory: source lab: NetBox 4.7.1, profile netbox_4, over GraphQL"
+          ],
+          "site": {
+            "fw-pair-a": "dc1",
+            "fw-pair-b": "dc1",
+            "leaf-01": "dc1",
+            "leaf-02": "dc1",
+            "leaf-dc2": "dc2",
+            "pdu-01": "dc1",
+            "region-dc1": "in-region",
+            "room-a": "dc1",
+            "room-b": "dc1",
+            "room-dc2": "dc2",
+            "vc-1": "dc1",
+            "vc-2": "dc1",
+            "vc-3": "dc1"
+          }
+        }
+      }
     },
     {
       "case": "no permission",
@@ -5794,7 +5950,18 @@
             "detail": "You do not have permission to perform this action."
           }
         }
-      ]
+      ],
+      "connector": {
+        "as_seeded": {
+          "devices": 0,
+          "error": "GET /api/dcim/devices/ answered HTTP 403: the token works, but its user lacks view permission on dcim.device",
+          "location": {},
+          "said": [
+            ""
+          ],
+          "site": {}
+        }
+      }
     }
   ]
 }

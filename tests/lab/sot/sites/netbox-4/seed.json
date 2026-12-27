@@ -15,15 +15,15 @@
       "Content-Length": "621",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.565129+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:17 GMT",
+      "Etag": "W/\"2026-12-27T18:39:17.887604+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/sites/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "e61f2bb5-b194-4931-b4ab-6eee3026d54a"
+      "X-Request-Id": "0f774b77-e88b-4e14-aa87-47112659b90d"
     },
     "body": {
       "id": 1,
@@ -51,8 +51,8 @@
       "asns": [],
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:48.565115Z",
-      "last_updated": "2026-12-27T18:12:48.565129Z",
+      "created": "2026-12-27T18:39:17.887593Z",
+      "last_updated": "2026-12-27T18:39:17.887604Z",
       "circuit_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -77,15 +77,15 @@
       "Content-Length": "420",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.656888+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:17.998629+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "536ce0fc-63c1-47c4-9755-bb6ec29204f8"
+      "X-Request-Id": "28cc890a-295f-4d45-8bd8-297c5a082965"
     },
     "body": {
       "id": 1,
@@ -99,8 +99,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:48.656878Z",
-      "last_updated": "2026-12-27T18:12:48.656888Z",
+      "created": "2026-12-27T18:39:17.998615Z",
+      "last_updated": "2026-12-27T18:39:17.998629Z",
       "devicetype_count": 0,
       "moduletype_count": 0,
       "inventoryitem_count": 0,
@@ -124,15 +124,15 @@
       "Content-Length": "1136",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.690539+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.028579+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/device-types/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "f28e05fb-a6d6-4636-a169-671e6767e12a"
+      "X-Request-Id": "bfe2bbde-36d2-49c1-892b-b154b24b3d31"
     },
     "body": {
       "id": 1,
@@ -167,8 +167,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:48.690525Z",
-      "last_updated": "2026-12-27T18:12:48.690539Z",
+      "created": "2026-12-27T18:39:18.028571Z",
+      "last_updated": "2026-12-27T18:39:18.028579Z",
       "device_count": 0,
       "console_port_template_count": 0,
       "console_server_port_template_count": 0,
@@ -201,15 +201,15 @@
       "Content-Length": "449",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.725314+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.058691+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "8ee9c50a-4201-487e-8c96-210787f86980"
+      "X-Request-Id": "e065f24e-1670-4bfa-80a1-f59e9119c552"
     },
     "body": {
       "id": 1,
@@ -225,8 +225,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:48.725304Z",
-      "last_updated": "2026-12-27T18:12:48.725314Z",
+      "created": "2026-12-27T18:39:18.058681Z",
+      "last_updated": "2026-12-27T18:39:18.058691Z",
       "device_count": 0,
       "virtualmachine_count": 0,
       "owner": null,
@@ -250,15 +250,15 @@
       "Content-Length": "428",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.752620+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.084400+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/platforms/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "f3405e39-df46-4f13-9033-d3cafe807e73"
+      "X-Request-Id": "8190fef2-df84-43b9-be85-fc30858dfc00"
     },
     "body": {
       "id": 1,
@@ -275,8 +275,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:48.752610Z",
-      "last_updated": "2026-12-27T18:12:48.752620Z",
+      "created": "2026-12-27T18:39:18.084392Z",
+      "last_updated": "2026-12-27T18:39:18.084400Z",
       "device_count": 0,
       "virtualmachine_count": 0,
       "_depth": 0
@@ -298,15 +298,15 @@
       "Content-Length": "331",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.775704+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.107718+00:00\"",
       "Location": "http://127.0.0.1:18080/api/extras/tags/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "b2bf2602-55c4-4d55-8792-81e7ccb9dc66"
+      "X-Request-Id": "1f4ad3b0-6817-4a70-be1a-f1bb566e48bd"
     },
     "body": {
       "id": 1,
@@ -320,8 +320,8 @@
       "weight": 1000,
       "object_types": [],
       "tagged_items": 0,
-      "created": "2026-12-27T18:12:48.775696Z",
-      "last_updated": "2026-12-27T18:12:48.775704Z"
+      "created": "2026-12-27T18:39:18.107710Z",
+      "last_updated": "2026-12-27T18:39:18.107718Z"
     }
   },
   {
@@ -344,15 +344,15 @@
       "Content-Length": "933",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.808116+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.140106+00:00\"",
       "Location": "http://127.0.0.1:18080/api/extras/custom-fields/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "174a448a-bf61-4074-bcc0-e2c388ffd240"
+      "X-Request-Id": "0e5c4367-ebd4-4b16-b946-d4692631aaf1"
     },
     "body": {
       "id": 1,
@@ -404,8 +404,8 @@
       },
       "owner": null,
       "comments": "",
-      "created": "2026-12-27T18:12:48.808107Z",
-      "last_updated": "2026-12-27T18:12:48.808116Z"
+      "created": "2026-12-27T18:39:18.140097Z",
+      "last_updated": "2026-12-27T18:39:18.140106Z"
     }
   },
   {
@@ -428,13 +428,13 @@
       "Content-Length": "99",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "86f62413-4415-4b2d-9c39-50568b69de09"
+      "X-Request-Id": "beac948f-e885-438a-9387-71a9ee3c920f"
     },
     "body": {
       "object_types": [
@@ -473,15 +473,15 @@
       "Content-Length": "2041",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
-      "Etag": "W/\"2026-12-27T18:12:48.855229+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.186073+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "29752fe0-0097-4108-b445-622e37c1fc25"
+      "X-Request-Id": "6569bf24-cb2b-4846-b125-74a1f2240d48"
     },
     "body": {
       "id": 1,
@@ -580,8 +580,8 @@
       "custom_fields": {
         "os_version": "4.31.2F"
       },
-      "created": "2026-12-27T18:12:48.855218Z",
-      "last_updated": "2026-12-27T18:12:48.855229Z",
+      "created": "2026-12-27T18:39:18.186063Z",
+      "last_updated": "2026-12-27T18:39:18.186073Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -624,13 +624,13 @@
       "Content-Length": "36",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "38ffb55d-68f7-475d-ac58-0852ad1940c4"
+      "X-Request-Id": "a5b3c80c-906a-44bc-9c51-ef6c8b372047"
     },
     "body": {
       "role": [
@@ -655,15 +655,15 @@
       "Content-Length": "1315",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.012580+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.337233+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "6c930a90-6999-4c26-96f2-f9247013d45a"
+      "X-Request-Id": "f5204c67-04b2-476b-99d7-b2777c0878e4"
     },
     "body": {
       "id": 1,
@@ -728,8 +728,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.012569Z",
-      "last_updated": "2026-12-27T18:12:49.012580Z",
+      "created": "2026-12-27T18:39:18.337223Z",
+      "last_updated": "2026-12-27T18:39:18.337233Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -752,15 +752,15 @@
       "Content-Length": "1311",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.161956+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.473324+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "3606c956-6e36-4dec-a86b-9f1934b52cfe"
+      "X-Request-Id": "bb9c2c79-5b35-4fbd-a330-80b0cd1110ad"
     },
     "body": {
       "id": 2,
@@ -825,8 +825,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.161946Z",
-      "last_updated": "2026-12-27T18:12:49.161956Z",
+      "created": "2026-12-27T18:39:18.473311Z",
+      "last_updated": "2026-12-27T18:39:18.473324Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -849,15 +849,15 @@
       "Content-Length": "857",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.209368+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.519180+00:00\"",
       "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "551af0d4-ee4a-4ecb-b470-bf0d53e8c9bb"
+      "X-Request-Id": "ace53b31-057f-4a0e-b10e-c5a8c52057b8"
     },
     "body": {
       "id": 1,
@@ -902,8 +902,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.209358Z",
-      "last_updated": "2026-12-27T18:12:49.209368Z"
+      "created": "2026-12-27T18:39:18.519171Z",
+      "last_updated": "2026-12-27T18:39:18.519180Z"
     }
   },
   {
@@ -923,15 +923,15 @@
       "Content-Length": "853",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.254035+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.565239+00:00\"",
       "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "fc9659b6-9882-4e2f-921c-528af5f452fe"
+      "X-Request-Id": "4ab7138b-960d-42c2-9582-7cbf001d7c05"
     },
     "body": {
       "id": 2,
@@ -976,8 +976,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.254025Z",
-      "last_updated": "2026-12-27T18:12:49.254035Z"
+      "created": "2026-12-27T18:39:18.565230Z",
+      "last_updated": "2026-12-27T18:39:18.565239Z"
     }
   },
   {
@@ -995,14 +995,14 @@
       "Content-Length": "2461",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.349527+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.654129+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "d0d54039-3cf2-47f9-a0ae-a3be31597875"
+      "X-Request-Id": "a22116ce-79e7-45dc-a3b8-78c83dc6f819"
     },
     "body": {
       "id": 1,
@@ -1127,8 +1127,8 @@
       "custom_fields": {
         "os_version": "4.31.2F"
       },
-      "created": "2026-12-27T18:12:48.855218Z",
-      "last_updated": "2026-12-27T18:12:49.349527Z",
+      "created": "2026-12-27T18:39:18.186063Z",
+      "last_updated": "2026-12-27T18:39:18.654129Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -1159,15 +1159,15 @@
       "Content-Length": "510",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.412489+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.715428+00:00\"",
       "Location": "http://127.0.0.1:18080/api/tenancy/tenants/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "e6a7ca5c-111c-47d3-8c8f-bf143e5a903f"
+      "X-Request-Id": "9546e5f7-e12b-43fd-b876-100ccb1044aa"
     },
     "body": {
       "id": 1,
@@ -1182,8 +1182,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.412479Z",
-      "last_updated": "2026-12-27T18:12:49.412489Z",
+      "created": "2026-12-27T18:39:18.715420Z",
+      "last_updated": "2026-12-27T18:39:18.715428Z",
       "circuit_count": 0,
       "device_count": 0,
       "ipaddress_count": 0,
@@ -1211,14 +1211,14 @@
       "Content-Length": "2581",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.507512+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.810043+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "c06e8aa7-ecd7-438c-9fbb-bc6e60fc986c"
+      "X-Request-Id": "10c12b59-550d-4696-a31f-54754ce4ca3e"
     },
     "body": {
       "id": 1,
@@ -1350,8 +1350,8 @@
       "custom_fields": {
         "os_version": "4.31.2F"
       },
-      "created": "2026-12-27T18:12:48.855218Z",
-      "last_updated": "2026-12-27T18:12:49.507512Z",
+      "created": "2026-12-27T18:39:18.186063Z",
+      "last_updated": "2026-12-27T18:39:18.810043Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -1386,15 +1386,15 @@
       "Content-Length": "1856",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.584817+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:18 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.887186+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "88cfd1a7-4d6a-4d53-b6c2-8de0399e80bd"
+      "X-Request-Id": "94cc41a1-d6ec-4a21-a05e-70a2326aabb3"
     },
     "body": {
       "id": 2,
@@ -1483,8 +1483,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:49.584806Z",
-      "last_updated": "2026-12-27T18:12:49.584817Z",
+      "created": "2026-12-27T18:39:18.887177Z",
+      "last_updated": "2026-12-27T18:39:18.887186Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -1518,15 +1518,15 @@
       "Content-Length": "1685",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.663763+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:18.964707+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/3/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "1133b84f-b6a1-4255-9229-d8c9a5c576ad"
+      "X-Request-Id": "a59f016b-89ef-4605-80ac-d24f191b88b3"
     },
     "body": {
       "id": 3,
@@ -1605,8 +1605,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:49.663752Z",
-      "last_updated": "2026-12-27T18:12:49.663763Z",
+      "created": "2026-12-27T18:39:18.964698Z",
+      "last_updated": "2026-12-27T18:39:18.964707Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -1637,15 +1637,15 @@
       "Content-Length": "364",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.740156+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.027236+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/cluster-types/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "7fbf3e58-6fff-4467-a102-63148565f5ad"
+      "X-Request-Id": "65bb1859-5936-46af-86ee-8109dfeceb0d"
     },
     "body": {
       "id": 1,
@@ -1659,8 +1659,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.740146Z",
-      "last_updated": "2026-12-27T18:12:49.740156Z",
+      "created": "2026-12-27T18:39:19.027226Z",
+      "last_updated": "2026-12-27T18:39:19.027236Z",
       "cluster_count": 0
     }
   },
@@ -1683,15 +1683,15 @@
       "Content-Length": "827",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.772534+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.056448+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/clusters/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "d44c6aa1-ad5f-4cb6-8a1d-78eff9998aa9"
+      "X-Request-Id": "415f8b97-0630-4e76-89a4-77ffd1b7afe4"
     },
     "body": {
       "id": 1,
@@ -1728,8 +1728,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.772525Z",
-      "last_updated": "2026-12-27T18:12:49.772534Z",
+      "created": "2026-12-27T18:39:19.056440Z",
+      "last_updated": "2026-12-27T18:39:19.056448Z",
       "device_count": 0,
       "virtualmachine_count": 0,
       "allocated_vcpus": null,
@@ -1753,15 +1753,15 @@
       "Content-Length": "719",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.806607+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.085598+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/clusters/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "9c559992-0eda-44a5-846a-2a06c4394aa9"
+      "X-Request-Id": "f25e5db7-aff4-4967-b291-c8958d2382d7"
     },
     "body": {
       "id": 2,
@@ -1791,8 +1791,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:49.806597Z",
-      "last_updated": "2026-12-27T18:12:49.806607Z",
+      "created": "2026-12-27T18:39:19.085588Z",
+      "last_updated": "2026-12-27T18:39:19.085598Z",
       "device_count": 0,
       "virtualmachine_count": 0,
       "allocated_vcpus": null,
@@ -1828,15 +1828,15 @@
       "Content-Length": "1667",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.845532+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.121909+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "85a95909-6628-4f44-8449-9a7cea82e257"
+      "X-Request-Id": "8173aee6-10c4-4305-a1d4-050df8666eee"
     },
     "body": {
       "id": 1,
@@ -1925,8 +1925,8 @@
       "custom_fields": {
         "os_version": "10.2"
       },
-      "created": "2026-12-27T18:12:49.845521Z",
-      "last_updated": "2026-12-27T18:12:49.845532Z",
+      "created": "2026-12-27T18:39:19.121900Z",
+      "last_updated": "2026-12-27T18:39:19.121909Z",
       "interface_count": 0,
       "virtual_disk_count": 0,
       "config_context": {}
@@ -1949,15 +1949,15 @@
       "Content-Length": "917",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.906313+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.180003+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "03e87758-866a-47d1-857d-ca2b135bc40c"
+      "X-Request-Id": "61f7693a-3cef-4973-b982-e1241850f244"
     },
     "body": {
       "id": 2,
@@ -2002,8 +2002,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:49.906302Z",
-      "last_updated": "2026-12-27T18:12:49.906313Z",
+      "created": "2026-12-27T18:39:19.179993Z",
+      "last_updated": "2026-12-27T18:39:19.180003Z",
       "interface_count": 0,
       "virtual_disk_count": 0,
       "config_context": {}
@@ -2027,15 +2027,15 @@
       "Content-Length": "1194",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:49 GMT",
-      "Etag": "W/\"2026-12-27T18:12:49.957835+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.226077+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/3/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "c50f4917-7e94-41eb-9fac-47031249c2b6"
+      "X-Request-Id": "c8f81f28-8884-4b4f-9173-d9c6cf2a45dc"
     },
     "body": {
       "id": 3,
@@ -2097,8 +2097,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:49.957824Z",
-      "last_updated": "2026-12-27T18:12:49.957835Z",
+      "created": "2026-12-27T18:39:19.226067Z",
+      "last_updated": "2026-12-27T18:39:19.226077Z",
       "interface_count": 0,
       "virtual_disk_count": 0,
       "config_context": {}
@@ -2121,15 +2121,15 @@
       "Content-Length": "893",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.009028+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.272368+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/virtual-machines/4/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "27128f0a-3b93-482d-be50-950b5601e558"
+      "X-Request-Id": "022f8b0f-e9dd-42b0-bbbb-6ce32ddb1222"
     },
     "body": {
       "id": 4,
@@ -2175,8 +2175,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.009017Z",
-      "last_updated": "2026-12-27T18:12:50.009028Z",
+      "created": "2026-12-27T18:39:19.272358Z",
+      "last_updated": "2026-12-27T18:39:19.272368Z",
       "interface_count": 0,
       "virtual_disk_count": 0,
       "config_context": {}
@@ -2198,15 +2198,15 @@
       "Content-Length": "761",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.053531+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.311660+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/interfaces/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "c85b8741-5e8e-414c-9705-f108e1175a6c"
+      "X-Request-Id": "c688460f-308a-42d8-8b22-37b426557c4b"
     },
     "body": {
       "id": 1,
@@ -2239,8 +2239,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.053517Z",
-      "last_updated": "2026-12-27T18:12:50.053531Z",
+      "created": "2026-12-27T18:39:19.311649Z",
+      "last_updated": "2026-12-27T18:39:19.311660Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0
     }
@@ -2262,15 +2262,15 @@
       "Content-Length": "858",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.096126+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.351815+00:00\"",
       "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/3/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "80a7cd5a-6214-45ef-9bb7-24d8deb97668"
+      "X-Request-Id": "5b4663a2-e1cd-4f2f-bde3-b816eb1e191c"
     },
     "body": {
       "id": 3,
@@ -2313,8 +2313,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.096113Z",
-      "last_updated": "2026-12-27T18:12:50.096126Z"
+      "created": "2026-12-27T18:39:19.351806Z",
+      "last_updated": "2026-12-27T18:39:19.351815Z"
     }
   },
   {
@@ -2333,15 +2333,15 @@
       "Content-Length": "769",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.125957+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.378442+00:00\"",
       "Location": "http://127.0.0.1:18080/api/virtualization/interfaces/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "191933fe-16d2-4c58-983b-ba406f2e8d30"
+      "X-Request-Id": "45c4e5a4-d793-40a4-b481-93c0dab84bc6"
     },
     "body": {
       "id": 2,
@@ -2374,8 +2374,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.125947Z",
-      "last_updated": "2026-12-27T18:12:50.125957Z",
+      "created": "2026-12-27T18:39:19.378433Z",
+      "last_updated": "2026-12-27T18:39:19.378442Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0
     }
@@ -2397,15 +2397,15 @@
       "Content-Length": "866",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.162224+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.411718+00:00\"",
       "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/4/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "9b3e2e91-1139-4ea2-a6a4-630190136f57"
+      "X-Request-Id": "7713a97a-210a-45c5-8879-6693dae6c5e4"
     },
     "body": {
       "id": 4,
@@ -2448,8 +2448,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.162215Z",
-      "last_updated": "2026-12-27T18:12:50.162224Z"
+      "created": "2026-12-27T18:39:19.411709Z",
+      "last_updated": "2026-12-27T18:39:19.411718Z"
     }
   },
   {
@@ -2467,14 +2467,14 @@
       "Content-Length": "2087",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.238864+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.484371+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "c1a3cec7-283b-4039-b109-e752fa64bbd2"
+      "X-Request-Id": "301995c1-e50c-4098-92d6-ef2831e7ae33"
     },
     "body": {
       "id": 1,
@@ -2589,8 +2589,8 @@
       "custom_fields": {
         "os_version": "10.2"
       },
-      "created": "2026-12-27T18:12:49.845521Z",
-      "last_updated": "2026-12-27T18:12:50.238864Z",
+      "created": "2026-12-27T18:39:19.121900Z",
+      "last_updated": "2026-12-27T18:39:19.484371Z",
       "interface_count": 2,
       "virtual_disk_count": 0,
       "config_context": {}
@@ -2612,15 +2612,15 @@
       "Content-Length": "621",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.283177+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.526303+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/sites/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "3857a512-4d52-4aa6-955b-2c74adf83f2f"
+      "X-Request-Id": "d3935529-a286-4b44-8636-17ff544fcb18"
     },
     "body": {
       "id": 2,
@@ -2648,8 +2648,8 @@
       "asns": [],
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.283169Z",
-      "last_updated": "2026-12-27T18:12:50.283177Z",
+      "created": "2026-12-27T18:39:19.526294Z",
+      "last_updated": "2026-12-27T18:39:19.526303Z",
       "circuit_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -2674,13 +2674,13 @@
       "Content-Length": "48",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "2c3017a2-6469-4997-af88-ca37aa07e146"
+      "X-Request-Id": "26d56e79-0d86-4660-9bd1-8d5f53d72660"
     },
     "body": {
       "name": [
@@ -2704,15 +2704,15 @@
       "Content-Length": "378",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.315431+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.563408+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/regions/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "46a6296f-73bb-4a20-aca7-146c0d88ec1f"
+      "X-Request-Id": "e0af9e43-4449-449a-9272-63f50375b5d9"
     },
     "body": {
       "id": 1,
@@ -2725,8 +2725,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.315423Z",
-      "last_updated": "2026-12-27T18:12:50.315431Z",
+      "created": "2026-12-27T18:39:19.563399Z",
+      "last_updated": "2026-12-27T18:39:19.563408Z",
       "site_count": 0,
       "prefix_count": 0,
       "owner": null,
@@ -2751,15 +2751,15 @@
       "Content-Length": "786",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.340642+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.589089+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/sites/3/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "00baa8e5-6b38-4b6b-aacc-41b8ea79180b"
+      "X-Request-Id": "014ef21b-2651-420e-bb08-75e16ad83621"
     },
     "body": {
       "id": 3,
@@ -2796,8 +2796,8 @@
       "asns": [],
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.340634Z",
-      "last_updated": "2026-12-27T18:12:50.340642Z",
+      "created": "2026-12-27T18:39:19.589080Z",
+      "last_updated": "2026-12-27T18:39:19.589089Z",
       "circuit_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -2824,15 +2824,15 @@
       "Content-Length": "610",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.367075+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.618528+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/locations/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "d07b23a5-8b90-4df4-9dce-8a838cae7cd8"
+      "X-Request-Id": "5511fe30-20da-4caf-9153-cc904994700c"
     },
     "body": {
       "id": 1,
@@ -2859,8 +2859,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.367067Z",
-      "last_updated": "2026-12-27T18:12:50.367075Z",
+      "created": "2026-12-27T18:39:19.618520Z",
+      "last_updated": "2026-12-27T18:39:19.618528Z",
       "rack_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -2887,15 +2887,15 @@
       "Content-Length": "610",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.394388+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.646272+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/locations/2/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "417aadae-1d3d-47c1-80ef-7f50de0f931a"
+      "X-Request-Id": "ba5d85bc-749b-4dd8-a65e-028b198bc3a4"
     },
     "body": {
       "id": 2,
@@ -2922,8 +2922,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.394374Z",
-      "last_updated": "2026-12-27T18:12:50.394388Z",
+      "created": "2026-12-27T18:39:19.646264Z",
+      "last_updated": "2026-12-27T18:39:19.646272Z",
       "rack_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -2951,15 +2951,15 @@
       "Content-Length": "786",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.421534+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.674482+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/locations/3/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "589ce384-1fac-4ce7-a20c-4fe64f1b17b2"
+      "X-Request-Id": "9cd562d5-e7ae-4dea-a8d7-340dcbb442a9"
     },
     "body": {
       "id": 3,
@@ -2994,8 +2994,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.421526Z",
-      "last_updated": "2026-12-27T18:12:50.421534Z",
+      "created": "2026-12-27T18:39:19.674474Z",
+      "last_updated": "2026-12-27T18:39:19.674482Z",
       "rack_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -3023,15 +3023,15 @@
       "Content-Length": "786",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.450617+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.703398+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/locations/4/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "1bdb4069-33fd-4d2b-af61-4c1412a88e07"
+      "X-Request-Id": "9bc92de7-b346-4afa-bc32-7bed74d27b7c"
     },
     "body": {
       "id": 4,
@@ -3066,8 +3066,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.450607Z",
-      "last_updated": "2026-12-27T18:12:50.450617Z",
+      "created": "2026-12-27T18:39:19.703389Z",
+      "last_updated": "2026-12-27T18:39:19.703398Z",
       "rack_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -3094,15 +3094,15 @@
       "Content-Length": "598",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.480277+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.730649+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/locations/5/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "bf04114b-6bc4-41d5-a8f8-5ef9cdad6b10"
+      "X-Request-Id": "c27288cd-4b5b-499d-84e5-ec5a93057391"
     },
     "body": {
       "id": 5,
@@ -3129,8 +3129,8 @@
       "description": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.480268Z",
-      "last_updated": "2026-12-27T18:12:50.480277Z",
+      "created": "2026-12-27T18:39:19.730640Z",
+      "last_updated": "2026-12-27T18:39:19.730649Z",
       "rack_count": 0,
       "device_count": 0,
       "prefix_count": 0,
@@ -3160,15 +3160,15 @@
       "Content-Length": "2005",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.519048+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.762706+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/4/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "d29df4f3-ec72-41cc-bf24-0cf83ba093f1"
+      "X-Request-Id": "6be5a105-ceda-49e8-ae09-f65d165aa815"
     },
     "body": {
       "id": 4,
@@ -3266,8 +3266,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.519037Z",
-      "last_updated": "2026-12-27T18:12:50.519048Z",
+      "created": "2026-12-27T18:39:19.762696Z",
+      "last_updated": "2026-12-27T18:39:19.762706Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -3303,15 +3303,15 @@
       "Content-Length": "2005",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.596472+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.842704+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/5/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "650c8d43-cc00-4134-b0f8-3dd54ae11893"
+      "X-Request-Id": "58878ed9-c3e0-47f9-aa1d-14cbacb65a66"
     },
     "body": {
       "id": 5,
@@ -3409,8 +3409,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.596462Z",
-      "last_updated": "2026-12-27T18:12:50.596472Z",
+      "created": "2026-12-27T18:39:19.842694Z",
+      "last_updated": "2026-12-27T18:39:19.842704Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -3446,15 +3446,15 @@
       "Content-Length": "2009",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.683353+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:19 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.922600+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/6/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "adc50f6a-72d2-41a9-9db7-d04d64844e1c"
+      "X-Request-Id": "2614c5c2-f293-4ba4-9eed-0f524fb40a67"
     },
     "body": {
       "id": 6,
@@ -3552,8 +3552,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.683336Z",
-      "last_updated": "2026-12-27T18:12:50.683353Z",
+      "created": "2026-12-27T18:39:19.922590Z",
+      "last_updated": "2026-12-27T18:39:19.922600Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -3588,15 +3588,15 @@
       "Content-Length": "1880",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.758902+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:19.995552+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/7/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "9cdb7e3e-435e-49b0-adaf-51b627110e4e"
+      "X-Request-Id": "f1836b65-5b7b-45b5-8900-d2f0cf562506"
     },
     "body": {
       "id": 7,
@@ -3685,8 +3685,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.758891Z",
-      "last_updated": "2026-12-27T18:12:50.758902Z",
+      "created": "2026-12-27T18:39:19.995543Z",
+      "last_updated": "2026-12-27T18:39:19.995552Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -3721,15 +3721,15 @@
       "Content-Length": "1850",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.832436+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.071353+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/8/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "e26be987-ca01-4a39-9472-ba5b180eac2d"
+      "X-Request-Id": "b218218c-d00e-41c5-97a2-a41e05030e37"
     },
     "body": {
       "id": 8,
@@ -3818,8 +3818,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.832426Z",
-      "last_updated": "2026-12-27T18:12:50.832436Z",
+      "created": "2026-12-27T18:39:20.071338Z",
+      "last_updated": "2026-12-27T18:39:20.071353Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -3851,15 +3851,15 @@
       "Content-Length": "1295",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:50 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.903159+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.139546+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/3/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "40d2796e-756d-4f7a-bce3-5d4343e5a873"
+      "X-Request-Id": "fe8f402e-a338-409d-8a9a-d858c9ae84d5"
     },
     "body": {
       "id": 3,
@@ -3924,8 +3924,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:50.903149Z",
-      "last_updated": "2026-12-27T18:12:50.903159Z",
+      "created": "2026-12-27T18:39:20.139536Z",
+      "last_updated": "2026-12-27T18:39:20.139546Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -3951,15 +3951,15 @@
       "Content-Length": "1850",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:50.951560+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.186661+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/9/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "cefc6337-e16b-40cf-ab02-e32e5944e10f"
+      "X-Request-Id": "06dab3fc-a7e2-4d31-a48d-2a720d66be80"
     },
     "body": {
       "id": 9,
@@ -4048,8 +4048,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.951549Z",
-      "last_updated": "2026-12-27T18:12:50.951560Z",
+      "created": "2026-12-27T18:39:20.186651Z",
+      "last_updated": "2026-12-27T18:39:20.186661Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -4081,15 +4081,15 @@
       "Content-Length": "1295",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.020217+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.256296+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/4/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "d7248cb6-dce9-49b4-9b7f-c536d009f1a1"
+      "X-Request-Id": "b4ac0086-8c50-4102-9b77-1230fd335f49"
     },
     "body": {
       "id": 4,
@@ -4154,8 +4154,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:51.020207Z",
-      "last_updated": "2026-12-27T18:12:51.020217Z",
+      "created": "2026-12-27T18:39:20.256287Z",
+      "last_updated": "2026-12-27T18:39:20.256296Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -4181,15 +4181,15 @@
       "Content-Length": "1854",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.069728+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.304840+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/10/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "b8999a07-65fb-4092-8a47-b3346d919486"
+      "X-Request-Id": "554706b9-600b-4b07-a9fd-9028359bdd1e"
     },
     "body": {
       "id": 10,
@@ -4278,8 +4278,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:51.069718Z",
-      "last_updated": "2026-12-27T18:12:51.069728Z",
+      "created": "2026-12-27T18:39:20.304830Z",
+      "last_updated": "2026-12-27T18:39:20.304840Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -4311,15 +4311,15 @@
       "Content-Length": "1297",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.138781+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.371241+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/5/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "1e59361a-f35c-4379-868b-fc60209665eb"
+      "X-Request-Id": "6f3fcdf9-aeed-40ae-bc2c-abc8f43d5437"
     },
     "body": {
       "id": 5,
@@ -4384,8 +4384,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:51.138770Z",
-      "last_updated": "2026-12-27T18:12:51.138781Z",
+      "created": "2026-12-27T18:39:20.371231Z",
+      "last_updated": "2026-12-27T18:39:20.371241Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -4408,15 +4408,15 @@
       "Content-Length": "837",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.188667+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.416680+00:00\"",
       "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/5/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "aa2b1cfe-0ad2-4f06-b482-f8ed9d888d1b"
+      "X-Request-Id": "bb65645b-5e10-4378-ace8-f8b0ea5fcdf0"
     },
     "body": {
       "id": 5,
@@ -4461,8 +4461,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:51.188658Z",
-      "last_updated": "2026-12-27T18:12:51.188667Z"
+      "created": "2026-12-27T18:39:20.416671Z",
+      "last_updated": "2026-12-27T18:39:20.416680Z"
     }
   },
   {
@@ -4480,15 +4480,15 @@
       "Content-Length": "381",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.216901+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.446668+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/virtual-chassis/1/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "4389df2a-7129-4975-a28a-986a78488dbd"
+      "X-Request-Id": "a3be5bf7-d9a1-4830-bf80-e7b51bf1b201"
     },
     "body": {
       "id": 1,
@@ -4503,8 +4503,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:51.216892Z",
-      "last_updated": "2026-12-27T18:12:51.216901Z",
+      "created": "2026-12-27T18:39:20.446660Z",
+      "last_updated": "2026-12-27T18:39:20.446668Z",
       "member_count": 0,
       "members": []
     }
@@ -4526,14 +4526,14 @@
       "Content-Length": "1995",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.303257+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.529516+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "2936c72a-0761-43d5-b171-a573e32d0545"
+      "X-Request-Id": "1f281ff6-0242-4c56-84db-3ad284a1e5bd"
     },
     "body": {
       "id": 8,
@@ -4630,8 +4630,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.832426Z",
-      "last_updated": "2026-12-27T18:12:51.303257Z",
+      "created": "2026-12-27T18:39:20.071338Z",
+      "last_updated": "2026-12-27T18:39:20.529516Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -4663,14 +4663,14 @@
       "Content-Length": "1995",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.413426+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.653936+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "3846a0bd-8b74-4728-b0be-8b8aaa5c4718"
+      "X-Request-Id": "625d2fa3-9094-4452-9757-1b077d4e9400"
     },
     "body": {
       "id": 9,
@@ -4767,8 +4767,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.951549Z",
-      "last_updated": "2026-12-27T18:12:51.413426Z",
+      "created": "2026-12-27T18:39:20.186651Z",
+      "last_updated": "2026-12-27T18:39:20.653936Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -4800,14 +4800,14 @@
       "Content-Length": "1997",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.518001+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.755121+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "157f8abd-5c26-4f0d-bd31-7220865cc1ca"
+      "X-Request-Id": "3f6f1aec-6f0d-4197-9995-5a9a28a83b55"
     },
     "body": {
       "id": 10,
@@ -4904,8 +4904,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:51.069718Z",
-      "last_updated": "2026-12-27T18:12:51.518001Z",
+      "created": "2026-12-27T18:39:20.304830Z",
+      "last_updated": "2026-12-27T18:39:20.755121Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -4935,14 +4935,14 @@
       "Content-Length": "962",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.610374+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.812738+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "6ea7f802-d098-406b-8da0-cb98a4273be6"
+      "X-Request-Id": "7ef34d45-5220-426b-a00f-7967697ca926"
     },
     "body": {
       "id": 1,
@@ -4963,8 +4963,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:51.216892Z",
-      "last_updated": "2026-12-27T18:12:51.610374Z",
+      "created": "2026-12-27T18:39:20.446660Z",
+      "last_updated": "2026-12-27T18:39:20.812738Z",
       "member_count": 3,
       "members": [
         {
@@ -5006,14 +5006,14 @@
       "Content-Length": "2556",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
-      "Etag": "W/\"2026-12-27T18:12:51.748575+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:20 GMT",
+      "Etag": "W/\"2026-12-27T18:39:20.907804+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "2eda5463-7e62-4587-85e1-9e6aa922505a"
+      "X-Request-Id": "d1c8b80c-0324-465d-a871-5ff8b419afcb"
     },
     "body": {
       "id": 8,
@@ -5142,8 +5142,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.832426Z",
-      "last_updated": "2026-12-27T18:12:51.748575Z",
+      "created": "2026-12-27T18:39:20.071338Z",
+      "last_updated": "2026-12-27T18:39:20.907804Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -5172,13 +5172,13 @@
       "Content-Length": "244",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "2d34cc2d-c09a-4acc-aaff-5565143bf2f8"
+      "X-Request-Id": "ad427814-52cf-4dcc-bf94-8c7179a18cea"
     },
     "body": {
       "error": "duplicate key value violates unique constraint \"dcim_device_primary_ip4_id_key\"\nDETAIL:  Key (primary_ip4_id)=(5) already exists.",
@@ -5204,13 +5204,13 @@
       "Content-Length": "71",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:51 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "b7f2e080-b419-48cb-af5c-820e2bb8e145"
+      "X-Request-Id": "11624d5e-30d6-4743-8e24-3289c5964996"
     },
     "body": {
       "address": [
@@ -5233,14 +5233,14 @@
       "Content-Length": "2136",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.060410+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.084138+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "5963f675-e892-4068-96b7-dd2eaa65abb6"
+      "X-Request-Id": "0939aa28-8126-4bbd-bc6f-d5d0d1372bfe"
     },
     "body": {
       "id": 9,
@@ -5343,8 +5343,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:50.951549Z",
-      "last_updated": "2026-12-27T18:12:52.060410Z",
+      "created": "2026-12-27T18:39:20.186651Z",
+      "last_updated": "2026-12-27T18:39:21.084138Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -5379,15 +5379,15 @@
       "Content-Length": "1862",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.149601+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.138338+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/11/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "8808f34e-32c6-4ebd-b74d-416b4fd4238d"
+      "X-Request-Id": "86088439-2f0e-49fb-ae1a-a11ca531b8b2"
     },
     "body": {
       "id": 11,
@@ -5476,8 +5476,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:52.149581Z",
-      "last_updated": "2026-12-27T18:12:52.149601Z",
+      "created": "2026-12-27T18:39:21.138329Z",
+      "last_updated": "2026-12-27T18:39:21.138338Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -5509,15 +5509,15 @@
       "Content-Length": "1305",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.268072+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.215165+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/6/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "3170fd77-b1a1-4126-83ef-ba68a8e255f5"
+      "X-Request-Id": "12d85f1a-fd4b-48ed-82da-ea3e5ed01c8d"
     },
     "body": {
       "id": 6,
@@ -5582,8 +5582,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:52.268057Z",
-      "last_updated": "2026-12-27T18:12:52.268072Z",
+      "created": "2026-12-27T18:39:21.215155Z",
+      "last_updated": "2026-12-27T18:39:21.215165Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -5606,15 +5606,15 @@
       "Content-Length": "847",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.336018+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.264513+00:00\"",
       "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "f9630862-d291-4f9d-9d2f-7be3b195577f"
+      "X-Request-Id": "5f8b6d6b-638f-40f1-bc54-8943e646e9aa"
     },
     "body": {
       "id": 6,
@@ -5659,8 +5659,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:52.336006Z",
-      "last_updated": "2026-12-27T18:12:52.336018Z"
+      "created": "2026-12-27T18:39:21.264504Z",
+      "last_updated": "2026-12-27T18:39:21.264513Z"
     }
   },
   {
@@ -5678,14 +5678,14 @@
       "Content-Length": "2282",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.448782+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.349897+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "3273eb04-9f61-4136-8b54-8094985760e8"
+      "X-Request-Id": "4f660bb9-8a22-40b8-9aa8-541089a0a348"
     },
     "body": {
       "id": 11,
@@ -5800,8 +5800,249 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:52.149581Z",
-      "last_updated": "2026-12-27T18:12:52.448782Z",
+      "created": "2026-12-27T18:39:21.138329Z",
+      "last_updated": "2026-12-27T18:39:21.349897Z",
+      "console_port_count": 0,
+      "console_server_port_count": 0,
+      "power_port_count": 0,
+      "power_outlet_count": 0,
+      "cooling_intake_count": 0,
+      "cooling_outflow_count": 0,
+      "interface_count": 1,
+      "front_port_count": 0,
+      "rear_port_count": 0,
+      "device_bay_count": 0,
+      "module_bay_count": 0,
+      "inventory_item_count": 0
+    }
+  },
+  {
+    "step": "vc_3_ip",
+    "method": "POST",
+    "path": "/api/ipam/ip-addresses/",
+    "request": {
+      "address": "10.9.0.3/32",
+      "assigned_object_id": 5,
+      "assigned_object_type": "dcim.interface"
+    },
+    "status": 201,
+    "headers": {
+      "Allow": "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "839",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.404551+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "5f91f1e7-d47a-40af-a880-1284f7691b79"
+    },
+    "body": {
+      "id": 7,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/7/",
+      "display": "10.9.0.3/32",
+      "family": {
+        "value": 4,
+        "label": "IPv4"
+      },
+      "address": "10.9.0.3/32",
+      "vrf": null,
+      "tenant": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "role": null,
+      "assigned_object_type": "dcim.interface",
+      "assigned_object_id": 5,
+      "assigned_object": {
+        "id": 5,
+        "url": "http://127.0.0.1:18080/api/dcim/interfaces/5/",
+        "display": "mgmt",
+        "device": {
+          "id": 10,
+          "url": "http://127.0.0.1:18080/api/dcim/devices/10/",
+          "display": "vc-3",
+          "name": "vc-3",
+          "description": ""
+        },
+        "name": "mgmt",
+        "description": "",
+        "cable": null,
+        "_occupied": false
+      },
+      "nat_inside": null,
+      "nat_outside": [],
+      "dns_name": "",
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "tags": [],
+      "custom_fields": {},
+      "created": "2026-12-27T18:39:21.404543Z",
+      "last_updated": "2026-12-27T18:39:21.404551Z"
+    }
+  },
+  {
+    "step": "vc_3_primary",
+    "method": "PATCH",
+    "path": "/api/dcim/devices/10/",
+    "request": {
+      "primary_ip4": 7
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "GET, PUT, PATCH, DELETE, HEAD, OPTIONS",
+      "Api-Version": "4.7",
+      "Content-Language": "en",
+      "Content-Length": "2558",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.498249+00:00\"",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "64218a30-b653-4248-a30a-840e9bcbce7b"
+    },
+    "body": {
+      "id": 10,
+      "url": "http://127.0.0.1:18080/api/dcim/devices/10/",
+      "display_url": "http://127.0.0.1:18080/dcim/devices/10/",
+      "display": "vc-3",
+      "name": "vc-3",
+      "device_type": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+        "display": "vEOS",
+        "manufacturer": {
+          "id": 1,
+          "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+          "display": "Arista",
+          "name": "Arista",
+          "slug": "arista",
+          "description": ""
+        },
+        "model": "vEOS",
+        "slug": "veos",
+        "description": "",
+        "device_count": 11
+      },
+      "role": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+        "display": "leaf",
+        "name": "leaf",
+        "slug": "leaf",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "tenant": null,
+      "platform": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+        "display": "eos",
+        "name": "eos",
+        "slug": "eos",
+        "description": "",
+        "device_count": 0,
+        "virtualmachine_count": 0,
+        "_depth": 0
+      },
+      "serial": "",
+      "asset_tag": null,
+      "site": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/sites/1/",
+        "display": "dc1",
+        "name": "dc1",
+        "slug": "dc1",
+        "description": ""
+      },
+      "location": null,
+      "rack": null,
+      "position": null,
+      "face": null,
+      "latitude": null,
+      "longitude": null,
+      "parent_device": null,
+      "status": {
+        "value": "active",
+        "label": "Active"
+      },
+      "airflow": null,
+      "cooling_method": null,
+      "primary_ip": {
+        "id": 7,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+        "display": "10.9.0.3/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.9.0.3/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip4": {
+        "id": 7,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+        "display": "10.9.0.3/32",
+        "family": {
+          "value": 4,
+          "label": "IPv4"
+        },
+        "address": "10.9.0.3/32",
+        "nat_inside": null,
+        "nat_outside": [],
+        "dns_name": "",
+        "description": ""
+      },
+      "primary_ip6": null,
+      "oob_ip": null,
+      "cluster": null,
+      "virtual_chassis": {
+        "id": 1,
+        "url": "http://127.0.0.1:18080/api/dcim/virtual-chassis/1/",
+        "display": "stack-1",
+        "name": "stack-1",
+        "master": {
+          "id": 8,
+          "url": "http://127.0.0.1:18080/api/dcim/devices/8/",
+          "display_url": "http://127.0.0.1:18080/dcim/devices/8/",
+          "display": "vc-1",
+          "name": "vc-1"
+        },
+        "description": "",
+        "member_count": 3
+      },
+      "vc_position": 3,
+      "vc_priority": 50,
+      "description": "",
+      "owner": null,
+      "comments": "",
+      "config_template": null,
+      "config_context": {},
+      "local_context_data": null,
+      "tags": [],
+      "custom_fields": {
+        "os_version": null
+      },
+      "created": "2026-12-27T18:39:20.304830Z",
+      "last_updated": "2026-12-27T18:39:21.498249Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -5836,15 +6077,15 @@
       "Content-Length": "1864",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.523785+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.558106+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/12/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "8ce93e4b-76b2-439a-b968-3b573c13ba6a"
+      "X-Request-Id": "a82f4810-683d-4271-bb77-98bdc589c135"
     },
     "body": {
       "id": 12,
@@ -5933,8 +6174,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:52.523772Z",
-      "last_updated": "2026-12-27T18:12:52.523785Z",
+      "created": "2026-12-27T18:39:21.558097Z",
+      "last_updated": "2026-12-27T18:39:21.558106Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -5966,15 +6207,15 @@
       "Content-Length": "1307",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.628752+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.625312+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/7/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "9749179b-c624-40b8-abeb-3f34ecc97b96"
+      "X-Request-Id": "3e3a19e0-4f8c-4ec4-a489-455bd1de6b52"
     },
     "body": {
       "id": 7,
@@ -6039,8 +6280,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:52.628739Z",
-      "last_updated": "2026-12-27T18:12:52.628752Z",
+      "created": "2026-12-27T18:39:21.625303Z",
+      "last_updated": "2026-12-27T18:39:21.625312Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -6063,20 +6304,20 @@
       "Content-Length": "849",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.698615+00:00\"",
-      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.668142+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "004a394e-2c86-4067-b251-d5eb9d59c598"
+      "X-Request-Id": "c8e93ae6-9af4-4097-a5b2-2e2f699241a8"
     },
     "body": {
-      "id": 7,
-      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
-      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/7/",
+      "id": 8,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/8/",
       "display": "10.9.1.1/32",
       "family": {
         "value": 4,
@@ -6116,8 +6357,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:52.698601Z",
-      "last_updated": "2026-12-27T18:12:52.698615Z"
+      "created": "2026-12-27T18:39:21.668133Z",
+      "last_updated": "2026-12-27T18:39:21.668142Z"
     }
   },
   {
@@ -6125,7 +6366,7 @@
     "method": "PATCH",
     "path": "/api/dcim/devices/12/",
     "request": {
-      "primary_ip4": 7
+      "primary_ip4": 8
     },
     "status": 200,
     "headers": {
@@ -6135,14 +6376,14 @@
       "Content-Length": "2284",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.810717+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.759351+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "517806b9-51c4-4d80-a200-12008371b3cf"
+      "X-Request-Id": "da34891a-04a3-4fc9-8c0c-1ebf081e1781"
     },
     "body": {
       "id": 12,
@@ -6214,8 +6455,8 @@
       "airflow": null,
       "cooling_method": null,
       "primary_ip": {
-        "id": 7,
-        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+        "id": 8,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
         "display": "10.9.1.1/32",
         "family": {
           "value": 4,
@@ -6228,8 +6469,8 @@
         "description": ""
       },
       "primary_ip4": {
-        "id": 7,
-        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+        "id": 8,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
         "display": "10.9.1.1/32",
         "family": {
           "value": 4,
@@ -6257,8 +6498,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:52.523772Z",
-      "last_updated": "2026-12-27T18:12:52.810717Z",
+      "created": "2026-12-27T18:39:21.558097Z",
+      "last_updated": "2026-12-27T18:39:21.759351Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -6293,15 +6534,15 @@
       "Content-Length": "1864",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:52 GMT",
-      "Etag": "W/\"2026-12-27T18:12:52.894185+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.810477+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/devices/13/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "062c4aca-d4d0-463f-8743-ad3af0e426cf"
+      "X-Request-Id": "b8f6689a-0cf0-439f-b9ca-529cd6e96667"
     },
     "body": {
       "id": 13,
@@ -6390,8 +6631,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:52.894169Z",
-      "last_updated": "2026-12-27T18:12:52.894185Z",
+      "created": "2026-12-27T18:39:21.810467Z",
+      "last_updated": "2026-12-27T18:39:21.810477Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,
@@ -6423,15 +6664,15 @@
       "Content-Length": "1307",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
-      "Etag": "W/\"2026-12-27T18:12:53.004149+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.882929+00:00\"",
       "Location": "http://127.0.0.1:18080/api/dcim/interfaces/8/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "02af62d7-913d-428e-8afa-b622d13d0f8a"
+      "X-Request-Id": "808b11bd-520c-452c-8de9-310967795de3"
     },
     "body": {
       "id": 8,
@@ -6496,8 +6737,8 @@
       "owner": null,
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:53.004134Z",
-      "last_updated": "2026-12-27T18:12:53.004149Z",
+      "created": "2026-12-27T18:39:21.882920Z",
+      "last_updated": "2026-12-27T18:39:21.882929Z",
       "count_ipaddresses": 0,
       "count_fhrp_groups": 0,
       "_occupied": false
@@ -6520,20 +6761,20 @@
       "Content-Length": "849",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
-      "Etag": "W/\"2026-12-27T18:12:53.086503+00:00\"",
-      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
+      "Date": "Sun, 27 Dec 2026 18:39:21 GMT",
+      "Etag": "W/\"2026-12-27T18:39:21.928832+00:00\"",
+      "Location": "http://127.0.0.1:18080/api/ipam/ip-addresses/9/",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "c5d2c0f4-2ad9-4fb1-9685-06e48231a996"
+      "X-Request-Id": "5ecad6b8-bd7e-48f7-a2bf-bb8d20bd022d"
     },
     "body": {
-      "id": 8,
-      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
-      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/8/",
+      "id": 9,
+      "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/9/",
+      "display_url": "http://127.0.0.1:18080/ipam/ip-addresses/9/",
       "display": "10.9.1.2/32",
       "family": {
         "value": 4,
@@ -6573,8 +6814,8 @@
       "comments": "",
       "tags": [],
       "custom_fields": {},
-      "created": "2026-12-27T18:12:53.086489Z",
-      "last_updated": "2026-12-27T18:12:53.086503Z"
+      "created": "2026-12-27T18:39:21.928817Z",
+      "last_updated": "2026-12-27T18:39:21.928832Z"
     }
   },
   {
@@ -6582,7 +6823,7 @@
     "method": "PATCH",
     "path": "/api/dcim/devices/13/",
     "request": {
-      "primary_ip4": 8
+      "primary_ip4": 9
     },
     "status": 200,
     "headers": {
@@ -6592,14 +6833,14 @@
       "Content-Length": "2284",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
-      "Etag": "W/\"2026-12-27T18:12:53.200822+00:00\"",
+      "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+      "Etag": "W/\"2026-12-27T18:39:22.015732+00:00\"",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "f30fabce-2ef2-44a8-9d4d-e81db8bb0f86"
+      "X-Request-Id": "18bf8be2-f312-46f7-a9e1-91b1919a35b0"
     },
     "body": {
       "id": 13,
@@ -6671,8 +6912,8 @@
       "airflow": null,
       "cooling_method": null,
       "primary_ip": {
-        "id": 8,
-        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
+        "id": 9,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/9/",
         "display": "10.9.1.2/32",
         "family": {
           "value": 4,
@@ -6685,8 +6926,8 @@
         "description": ""
       },
       "primary_ip4": {
-        "id": 8,
-        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
+        "id": 9,
+        "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/9/",
         "display": "10.9.1.2/32",
         "family": {
           "value": 4,
@@ -6714,8 +6955,8 @@
       "custom_fields": {
         "os_version": null
       },
-      "created": "2026-12-27T18:12:52.894169Z",
-      "last_updated": "2026-12-27T18:12:53.200822Z",
+      "created": "2026-12-27T18:39:21.810467Z",
+      "last_updated": "2026-12-27T18:39:22.015732Z",
       "console_port_count": 0,
       "console_server_port_count": 0,
       "power_port_count": 0,

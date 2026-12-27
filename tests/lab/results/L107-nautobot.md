@@ -39,7 +39,8 @@ The same as `L107-netbox.md`, for a tree of locations with types.
 | one management address | the address is bound to a member's interface and is that member's primary |
 | the same address as another member's primary | refused, 400 `The specified IP address (10.9.0.1/32) is not assigned to this device.` (`vc_primary_member_2`) |
 | the same address again, bound to another member's interface | refused when made (400 `IP address with this Parent and Host already exists.` on 2.4.43; on 3.2.6 `IP address 10.9.0.1/32 already exists in 10.0.0.0/8`), so there is no second binding to try (`vc_ip_dup_bind` 400) |
-| what port49 does | `vc-1`, which carries the address, is served; `vc-2` and `vc-3` are listed as `no address` |
+| a member with an address of its own | allowed: `vc-3` has `10.9.0.3/32` bound to its own interface and as its primary |
+| what port49 does | each member is a device: `vc-1` and `vc-3`, which carry an address, are served; `vc-2` has none and is listed as `no address` |
 
 Nautobot has no other way to make a stack than the virtual chassis.
 
@@ -62,9 +63,21 @@ Two devices with an address each; both served.
 3. The site under `apac` is named `dc1` again. The dry run and the real sync fail with the same line, and the bundle in force is still
    bundle 1.
 
+### This branch's connector with tokens that lack permissions (`sites.json`, `connector` in each case)
+
+With every permission the connector reads 15 devices once the second `dc1` is renamed, and as seeded it stops on the two `dc1`. With a
+token that lacks `dcim.location`, is limited to `dc1` or to nothing, or has only `dcim.device`, it stops the sync in both states and
+names what it can't see (`the token can't see the location of 15 devices ... so this sync changed nothing`). Without
+`dcim.locationtype` it stops at `GET /api/dcim/location-types/ answered HTTP 403: the token works, but its user lacks view permission on
+dcim.locationtype`. With no permission, HTTP 403 on devices. No limited token reads a device.
+
+### Notes on the run
+
+- On 3.2.6 `look-at.json` holds two lines: `rest_locations` and `rest_devices_depth1` differ between the first and the last run with every
+  permission, in one `display` value only. The connector's probe renamed the `apac` Site and back; the `display` of that location then differs.
+  Not investigated further; 2.4.43 shows no difference.
+
 ### Not measured
 
-- A token without `dcim.location` or `dcim.locationtype` through the connector on the live stack (`e2e.txt` is a full token;
-  the recordings hold the answers).
-- Which member of a stack may hold the primary address when the master has none: only the master and a non-master with
-  no address were made.
+- Which member of a stack may hold the primary address when the master has none: the master and two non-masters, one with an address
+  and one without, were made, not a stack whose master has none.

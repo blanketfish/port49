@@ -41,7 +41,8 @@ virtual chassis and a firewall pair look like to the connector.
 | one management address | an address sits on one member's interface and is that member's `primary_ip4` |
 | the same address as another member's primary | refused: HTTP 500 `duplicate key value violates unique constraint "dcim_device_primary_ip4_id_key"` (`vc_primary_member_2`) |
 | the same address on another member's interface | refused, 400 `Duplicate IP address found in global table` (`vc_ip_dup`) |
-| what port49 does | `vc-1`, which carries the address, is served; `vc-2` and `vc-3` have no address and are listed as `no address` (`e2e.txt`) |
+| a member with an address of its own | allowed: `vc-3` has `10.9.0.3/32` on its own interface and as its primary |
+| what port49 does | each member is a device: `vc-1` and `vc-3`, which carry an address, are served; `vc-2` has none and is listed as `no address` (`e2e.txt`) |
 
 ### A firewall pair
 
@@ -54,9 +55,14 @@ that sit in a Location and unset for the rest. The dry run and the real sync pub
 `1 location name is used by more than one place inside one site ... "room-1" in dc1 (in Building A; in Building B)`. A device whose
 site is `in-region` (a site in a region named `dc1`) read as `in-region`, not as the region.
 
+### This branch's connector with a token that lacks permissions (`sites.json`, `connector` in each case)
+
+With every permission the connector reads 13 devices. With a token without `dcim.location`, limited to one Location or to none, it
+stops the sync and says `the token can't see the location of 3 devices (room-a, room-b, room-dc2) ... so this sync changed nothing`.
+With only `dcim.device` it lists every field it can't see; with no permission, `GET /api/dcim/devices/ answered HTTP 403: the token
+works, but its user lacks view permission on dcim.device`.
+
 ### Not measured
 
-- A token without `dcim.location` run through the connector on the live stack: the recordings hold the answers, and the
-  replay tests (`limits`) cover how the connector reads them; `e2e.txt` is a full token.
 - The stop for a shared site name on NetBox: site names are unique there, so it can't happen with the built-in `site`. A `site`
   mapped to `location.slug` is judged by the devices' own locations, and only a unit test shows that.

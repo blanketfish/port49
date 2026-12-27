@@ -9,16 +9,16 @@
     "status": 200,
     "headers": {
       "Content-Language": "en",
-      "Content-Length": "2519",
+      "Content-Length": "2540",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "8f9aa603-3304-4d29-a640-0bd8b1dcad4a"
+      "X-Request-Id": "50a2e695-c078-4c87-b425-cb26699fc20a"
     },
     "body": {
       "data": {
@@ -242,7 +242,9 @@
             },
             "vc_position": 3,
             "vc_priority": 50,
-            "primary_ip4": null
+            "primary_ip4": {
+              "address": "10.9.0.3/32"
+            }
           }
         ]
       }
@@ -261,13 +263,13 @@
       "Content-Length": "536",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "723f8ae1-5ce2-4862-8b1b-e55fd78a6ffd"
+      "X-Request-Id": "04829285-fb81-4f23-9b8d-f606f1665b1f"
     },
     "body": {
       "data": {
@@ -345,13 +347,13 @@
       "Content-Length": "185",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "a8dbc4bd-5004-4e8e-89c1-f0ad510d7fed"
+      "X-Request-Id": "df28dbb7-535d-4776-a705-b79723c38a88"
     },
     "body": {
       "data": {
@@ -395,13 +397,13 @@
       "Content-Length": "135",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "2e226467-75c4-40e5-8fc7-ef4f0f286ca7"
+      "X-Request-Id": "734d0ba7-52a0-41b7-bb59-78aeb8b0c750"
     },
     "body": {
       "data": null,
@@ -431,13 +433,13 @@
       "Content-Length": "364",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 18:12:53 GMT",
+      "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "acbaf2b8-363a-4d69-bd77-1a7fa9411cc8"
+      "X-Request-Id": "4f46c115-41b3-4dff-b29c-aca120ef4f41"
     },
     "body": {
       "data": {

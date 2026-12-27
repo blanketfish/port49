@@ -23,7 +23,7 @@ room-b         site="dc2"      location="Room 1"   addresses=[] platform=arista_
 room-c         site="dc1"      location="Room 1"   addresses=[] platform=arista_eos
 vc-1           site="dc1"      location=""         addresses=[10.9.0.1] platform=arista_eos
 vc-2           site="dc1"      location=""         addresses=[] platform=arista_eos
-vc-3           site="dc1"      location=""         addresses=[] platform=arista_eos
+vc-3           site="dc1"      location=""         addresses=[10.9.0.3] platform=arista_eos
 -- what the connector said
 port49-inventory: source lab: 2 devices (region-a, region-dc1) have no location of the type "Site" above it, so site is not set there, and a policy scope's on_missing decides about them
 port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: "Room 1" in dc1 (in Building A; in Building C). If a policy needs to tell them apart, add building: location_type.Building to map, with the type of the level that differs
@@ -31,7 +31,7 @@ port49-inventory: source lab: Nautobot 2.4.43, profile nautobot_2, over GraphQL
 
 == port49-inventory sync --dry-run
 dry run, nothing was published. A sync would publish: first bundle: +14 device(s); 0 quarantined
-  source lab: 9 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 6 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
   source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
   left out: source lab: device pdu-01 has no platform
   no address: source lab: device dup-dc1
@@ -42,16 +42,15 @@ dry run, nothing was published. A sync would publish: first bundle: +14 device(s
   no address: source lab: device room-b
   no address: source lab: device room-c
   no address: source lab: device vc-2
-  no address: source lab: device vc-3
 
 == one real sync
-published bundle 1 (sha256:6cf0bdda07d2e09c93cdb6b69c38000fbb0fb423122f1e506cd06d019aad6644): first bundle: +14 device(s); 0 quarantined
-  source lab: 9 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 6 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+published bundle 1 (sha256:6af803f1de80ed93f0fd02e1fac9ec5d6a3cb1f959f1397261892683ff50f9e7): first bundle: +14 device(s); 0 quarantined
+  source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
   source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
 -- the service's log
 port49-inventory: source lab can be read again
-port49-inventory: sync (lab): published bundle 1 (sha256:6cf0bdda07d2e09c93cdb6b69c38000fbb0fb423122f1e506cd06d019aad6644): first bundle: +14 device(s); 0 quarantined
-port49-inventory: bundle 1: source lab: 9 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 6 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: sync (lab): published bundle 1 (sha256:6af803f1de80ed93f0fd02e1fac9ec5d6a3cb1f959f1397261892683ff50f9e7): first bundle: +14 device(s); 0 quarantined
+port49-inventory: bundle 1: source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
 
 == what port49d decides from bundle 1
