@@ -5,12 +5,11 @@ description: Let people sign in with their Active Directory or LDAP password and
 
 # Directory password
 
-People sign in with their Active Directory or LDAP password and a six-digit code from an authenticator app. port49 then gives each of
+Let people sign in with their Active Directory or LDAP password and a six-digit code from an authenticator app. port49 then gives each of
 them a certificate that lasts 12 hours. Choose this if you have no web sign-in page and no CA for people.
 
 !!! tip "Highly recommended: require a YubiKey touch"
-    With [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) on, a stolen password or
-    laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. [Turn it on](which-one-is-yours.md#security-key).
+    A stolen password or laptop alone then can't sign in. [Turn it on](security-key.md) once everyone has a YubiKey.
 
 You need:
 

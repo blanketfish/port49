@@ -7,7 +7,7 @@ description: Every rule, limit, log line and measurement behind the pages on how
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu. The setup steps are under
 [Which one is yours?](../install/sign-in/which-one-is-yours.md), [TACACS+ over TLS](../install/tls.md) and
-[Scripts and services](../install/scripts-and-services.md).
+[Script and machine identities](../install/script-identities.md).
 
 ## OIDC {#oidc}
 
@@ -287,8 +287,9 @@ An issuer with a multi-valued relative distinguished name has no one string, so 
 
 An admin's key proves that it was made inside a genuine device, with a certificate that must chain to
 [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file). The shipped file has Yubico's
-certificates for firmware before 5.7.4 and for 5.7.4 and later. Only keys on the earlier firmware have been tried. To trust another maker too, copy the
-file, add that maker's certificates to the copy and name the copy. A package upgrade replaces the shipped file.
+certificates for firmware before 5.7.4 and for 5.7.4 and later. Keys with firmware 5.4.3 and 5.8.0 have been tried. When Yubico publishes a newer certificate, copy the
+file, add it to the copy and name the copy. Other vendors' keys don't work this way: port49 reads the touch policy from an extension that only Yubico's
+attestation has. A package upgrade replaces the shipped file.
 
 === "systemd"
 
@@ -358,7 +359,7 @@ Each login holds one of its address's `broker.max_pending_conns_per_source` conn
 who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.
 
 Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
-[a second server](../install/second-server.md), trust each other's certificates).
+[a second server](../install/scaling.md), trust each other's certificates).
 
 **What it does not do.** The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
 keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach

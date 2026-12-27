@@ -5,11 +5,12 @@ description: Let people sign in with a certificate from your company's CA, and m
 
 # Client certificate
 
-People sign in with a certificate that your company's CA already gave them. At the end, the broker trusts that CA and refuses a
+Let people sign in with a certificate that your company's CA already gave them. The broker trusts that CA, and refuses a
 certificate the CA has revoked.
 
 You need the CA's certificate, and certificates that hold **exactly one email address** as a subject alternative name.
 `alice@example.com` there becomes `user:alice@example.com` in your policy. port49 doesn't read the common name.
+The CA must publish which certificates it has revoked.
 
 ## 1. Name the CA
 
@@ -29,7 +30,7 @@ ships, so with systemd and containers you only need the file in place. With Helm
 A CA tells the world in one of two ways: a server that answers for one certificate (OCSP), or a list it publishes (a CRL).
 Look in one person's certificate:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 ```
 
@@ -62,6 +63,9 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 !!! warning "Replace `disabled: true`"
     The Compose example has `certificate_status: {disabled: true}`, for a trial. With it, a stolen certificate keeps working after your CA
     has revoked it.
+
+If you connect a [directory](groups.md), a person's certificate must match exactly one entry there. If none or several match, port49 refuses it and never picks
+one.
 
 ## 3. Restart the broker
 

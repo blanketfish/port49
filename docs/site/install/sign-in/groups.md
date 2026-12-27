@@ -5,8 +5,8 @@ description: Connect port49 to Active Directory or LDAP, so that your policy can
 
 # Groups from your directory
 
-At the end, the broker can look people up in Active Directory or LDAP, so your policy can give access to a group. You need this
-to name groups in the policy, or if people sign in with a [directory password](directory-password.md). port49 can't read groups from Entra ID or Okta.
+Connect the broker to Active Directory or LDAP, so your policy can give access to a group. You need this
+to name groups in the policy, however people sign in, and always with a [directory password](directory-password.md).
 
 You need:
 

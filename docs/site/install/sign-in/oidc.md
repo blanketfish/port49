@@ -5,7 +5,7 @@ description: Let people sign in to port49 on your company's sign-in page, with t
 
 # OIDC
 
-OIDC is the standard behind your company's sign-in page. At the end, people sign in to port49 on that page, and port49 gives each
+Let people sign in to port49 on your company's sign-in page. port49 gives each
 of them a certificate that lasts 12 hours. You need the broker with its issuing CA (step 7 of your install guide), and someone who may register an
 application at your provider.
 
@@ -14,8 +14,7 @@ application at your provider.
     account before people depend on it.
 
 !!! tip "Highly recommended: require a YubiKey touch"
-    With [`require_hardware_key_touch`](../../reference/config/port49d.md#broker-identity-issuance-require_hardware_key_touch) on, a stolen password or
-    laptop alone can't create a certificate: port49 also asks for a touch on a real YubiKey. [Turn it on](which-one-is-yours.md#security-key).
+    A stolen password or laptop alone then can't sign in. [Turn it on](security-key.md) once everyone has a YubiKey.
 
 ## 1. Register port49 at your provider {#set-it-up}
 
@@ -96,7 +95,7 @@ Put your provider's values in the `oidc` entry you made in step 4 of your instal
     ```
 
 - [`principal_claim`](../../reference/config/port49d.md#broker-identity-humans-principal_claim) is where port49 finds the person's name. It
-  must look like `alice@example.com`, and your policy then calls her `user:alice@example.com`. In Keycloak, `preferred_username` is a bare `alice`, which port49 refuses.
+  must look like `alice@example.com`, and your policy then calls that person `user:alice@example.com`. In Keycloak, `preferred_username` is a bare `alice`, which port49 refuses.
 - [`scopes`](../../reference/config/port49d.md#broker-identity-humans-scopes) asks the provider to send that name.
 - [`principal_domains`](../../reference/config/port49d.md#broker-identity-humans-principal_domains) lists the domains whose people may sign in.
 - [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime), under `issuance`, changes the 12 hours (1 to 24).
