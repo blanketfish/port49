@@ -94,7 +94,7 @@ func groupOf(p string) string {
 }
 
 var (
-	defaultValue = regexp.MustCompile("[Dd]efault:? (`[^`]+`)(?:[.,;]| \\(|$)|(`[^`]+`) \\(default\\)")
+	defaultValue = regexp.MustCompile("[Dd]efault:? (`[^`]+`)(?:[.,;:]| \\(|$)|(`[^`]+`) \\(default\\)")
 	requiredWord = regexp.MustCompile(`(?:^|[.:] )Required[.:]`)
 )
 

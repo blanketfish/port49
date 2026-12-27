@@ -249,7 +249,7 @@ The stolen certificate works until it expires, but only for the names in it. So 
 === "Containers"
 
     You need no new name, because the service answers only inside the stack. Put a new certificate with a new private key in `local/etcd/`, and run
-    `docker compose up -d`. If you opened the service's port 8443 to other hosts, follow the systemd steps for the port49d and broker there.
+    `docker compose up -d`. If you opened the service's port 8445 to other hosts, follow the systemd steps for the port49d and broker there.
 
     If someone got into the Docker host or a container, set the host up again.
 

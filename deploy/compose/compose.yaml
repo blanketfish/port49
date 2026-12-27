@@ -158,7 +158,7 @@ services:
       - port49d-etc:/etc/port49:ro
       # the TACACS+ keys, one file per version (root:65532, 0440); a new
       # version is a new file here and a line in the policy, with no restart
-      - port49d-keys:/run/port49/keys:ro
+      - port49d-keys:/etc/port49/keys:ro
       # the accounting spool: on an ephemeral layer a record acknowledged to
       # a device is lost at a recreate
       - port49d-spool:/var/spool/port49d

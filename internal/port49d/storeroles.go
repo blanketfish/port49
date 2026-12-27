@@ -33,7 +33,7 @@ func storeRolesCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	brokerGiven := false
 	fs.Visit(func(f *flag.Flag) { brokerGiven = brokerGiven || f.Name == "broker-config" })
-	dsc, err := storesBlocksOf(*cfgPath)
+	dsc, err := storesBlocksOf(*cfgPath, config.RoleDaemon)
 	if err != nil {
 		fmt.Fprintln(stderr, "port49d store-roles:", err)
 		return 1
@@ -44,7 +44,7 @@ func storeRolesCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	bsc, brokerFile := dsc, *cfgPath
 	if brokerGiven || dsc.Directory.Etcd.Broker == nil {
-		if bsc, err = storesBlocksOf(*brokerPath); err != nil {
+		if bsc, err = storesBlocksOf(*brokerPath, config.RoleBroker); err != nil {
 			fmt.Fprintf(stderr, "port49d store-roles: the broker's identity is read from port49-broker.yaml, "+
 				"named by --broker-config: %v\n", err)
 			return 1
@@ -198,12 +198,12 @@ func (s rolesSection) print(w io.Writer) {
 
 // storesBlocksOf reads the stores: block of the file at path, checked for
 // its shape alone (config.StoresBlocks).
-func storesBlocksOf(path string) (config.StoresConfig, error) {
+func storesBlocksOf(path string, role config.Role) (config.StoresConfig, error) {
 	raw, err := config.ReadRegular(path, config.MaxConfigSize)
 	if err != nil {
 		return config.StoresConfig{}, err
 	}
-	return config.StoresBlocks(raw)
+	return config.StoresBlocksFor(raw, role)
 }
 
 // shellSafe reports whether s is non-empty and every byte of it is one of

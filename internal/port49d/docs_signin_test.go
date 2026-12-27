@@ -208,6 +208,29 @@ func checkBrokerConfigWith(t *testing.T, g signInGuide, cfg map[string]any, drop
 		os.MkdirAll(filepath.Dir(dst), 0o755)
 		os.WriteFile(dst, []byte("a-generated-test-key-not-a-secret\n"), 0o440)
 	}
+	// What a shipped config leaves out is looked for where the package puts it, here under root; put each
+	// such file there unless the config wrote it out or the test says it is missing.
+	t.Cleanup(config.UseLayout(config.FileLayout{Etc: filepath.Join(root, "etc/port49"),
+		BrokerState: filepath.Join(root, "var/lib/port49-broker"), InventoryEtc: filepath.Join(root, "etc/port49-inventory"),
+		InventoryState: filepath.Join(root, "var/lib/port49-inventory"), Spool: filepath.Join(root, "var/spool/port49d"),
+		Share: filepath.Join(root, "usr/share/port49")}))
+	if err := os.MkdirAll(filepath.Join(root, "var/lib/port49-broker"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{"etc/port49/etcd/ca.pem": testpki.LabCA, "etc/port49/etcd/port49-broker.pem": testpki.LabServerCert,
+		"etc/port49/etcd/port49-broker-key.pem": testpki.LabServerKey, "etc/port49/broker/broker.pem": testpki.LabServerCert,
+		"etc/port49/broker/broker-key.pem": testpki.LabServerKey, "usr/share/port49/yubico-piv-attestation-roots.pem": testpki.LabCA} {
+		dst := filepath.Join(root, name)
+		if _, err := os.Stat(dst); err == nil {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dst, read(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	path := filepath.Join(root, "port49-broker.yaml")
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)

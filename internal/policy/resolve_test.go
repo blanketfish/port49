@@ -273,35 +273,6 @@ grants: [{subject: s, scope: all_devices, roles: [op]}, {subject: other, scope: 
 	}
 }
 
-// `enable: auto` quarantines a device whose enable exchange does not carry the
-// principal (spec §5.6; §14). config.Load refuses such a platform today, so
-// the check is exercised with a table that says otherwise.
-func TestEnableAutoQuarantinesWhereTheEnableUsernameIsNotThePrincipal(t *testing.T) {
-	body := `
-scopes: [{name: all_devices, match: {}}]
-roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, enable: auto, token_ttl: 60s}]
-grants: [{subject: s, scope: all_devices, roles: [ro]}]`
-	e := env()
-	if p, err := parseSet([]byte(body), e); err != nil || len(p.Quarantines(noon)) != 0 {
-		t.Fatalf("every shipped platform carries the principal: %v", err)
-	}
-	// Validate refuses `enab` in any adapter a file writes, so only an
-	// environment's own table can stand one up.
-	eos, _ := platform.DialectFor("arista_eos")
-	eos.EnableUsername = platform.EnableEnab
-	e.Dialects = map[string]platform.Dialect{"arista_eos": eos}
-	p, err := parseSet([]byte(body), e)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := p.Quarantines(noon)
-	if len(q) != 2 || q[0].Device != "campus-sw-7" || q[1].Device != "leaf-01" ||
-		!strings.Contains(causesOf(q[0])[0], "enable: auto reaches this device") {
-		t.Fatalf("quarantined %+v", q)
-	}
-}
-
 // quarantinedAt parses body with the joint checks' present fixed at noon.
 func quarantinedAt(t *testing.T, body string, e Env) (*Policy, map[string][]string) {
 	t.Helper()

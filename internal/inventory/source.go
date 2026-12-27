@@ -120,7 +120,7 @@ func NewSources(cfgs []SourceConfig, log io.Writer) ([]Source, error) {
 		case "netbox", "nautobot":
 			s, err := sot.New(sot.Config{Name: c.Name, Product: c.Type, URL: c.URL, CAFile: c.CAFile, Token: c.Token,
 				Profile: c.Profile, API: c.API, PageSize: c.PageSize, Mapping: c.Mapping,
-				VirtualMachines: c.VirtualMachines, Log: log})
+				VirtualMachines: c.VirtualMachines, TagIsDefault: c.TagIsDefault, VMTagIsDefault: c.VMTagIsDefault, Log: log})
 			if err != nil {
 				return nil, fmt.Errorf("port49-inventory: %w", err)
 			}

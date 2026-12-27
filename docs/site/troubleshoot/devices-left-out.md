@@ -57,7 +57,7 @@ policy asks for something this device can't have, such as a privilege level its 
 3. Check it. The last line must say `0 quarantined`:
 
     ```sh title="On your computer, in your policy folder"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml
     ```
 
 4. [Put the policy in place](../operate/policy/put-in-place.md).

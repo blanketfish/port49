@@ -32,7 +32,7 @@ port49d admits a device by the source address of its connection. What changes it
 
 - `etcd.endpoints`: every member, at least three. The schema refuses fewer, a repeated member, one that is not https, and an empty Secret name. A
   client given one URL has no failover.
-- `keys.existingSecret`: mounted whole at `/run/port49/keys`, in port49d's pod only.
+- `keys.existingSecret`: mounted whole at `/etc/port49/keys`, in port49d's pod only.
 - `encryption.existingSecret` and `encryption.id`: mounted in both pods.
 - `policy` and `inventory`: the text of the two files.
 

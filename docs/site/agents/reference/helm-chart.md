@@ -127,7 +127,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The name of the Secret that holds your TACACS+ keys: one entry for each version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/run/port49/keys`. A version you add to the Secret reaches port49d without a restart. |
+| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The name of the Secret that holds your TACACS+ keys: one entry for each version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/etc/port49/keys`. A version you add to the Secret reaches port49d without a restart. |
 
 ### `encryption`
 

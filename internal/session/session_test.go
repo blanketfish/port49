@@ -37,7 +37,7 @@ func TestRefreshMovesAuthTimeKeepsWindowReindexesSid(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	s := memory.New(func() time.Time { return now })
 	seed(t, s, now)
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	n, err := m.Refresh(context.Background(), "user:alice@example.com", now, now.Add(-10*time.Minute), "sha256:new", "s1", "s2")
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
@@ -69,7 +69,7 @@ func TestRefreshWithoutCeilingLeavesNoCeiling(t *testing.T) {
 	if err := s.IndexContext(ctx, "user:bob@example.com", "", "", bob, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	if _, err := m.Refresh(ctx, "user:bob@example.com", now, now.Add(-10*time.Minute), "", "", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestRevokeBySidMarksNotDeletes(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	s := memory.New(func() time.Time { return now })
 	seed(t, s, now)
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	refs, err := m.RevokeBySid(context.Background(), "s1")
 	if err != nil || len(refs) != 1 || refs[0] != ref {
 		t.Fatalf("%v %v", refs, err)
@@ -97,7 +97,7 @@ func TestRevokeBySidMarksNotDeletes(t *testing.T) {
 func TestRevokeByPrincipalAndByCert(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	s := memory.New(func() time.Time { return now })
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	seed(t, s, now)
 	if refs, _ := m.RevokeByPrincipal(context.Background(), "user:alice@example.com"); len(refs) != 1 {
 		t.Fatalf("principal: %v", refs)
@@ -121,7 +121,7 @@ func TestRefreshDoesNotClearRevocation(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	s := memory.New(func() time.Time { return now })
 	seed(t, s, now)
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	if _, err := m.RevokeByPrincipal(context.Background(), "user:alice@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestRevocationDeletesTheReceiptsToo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	if _, err := m.RevokeByPrincipal(ctx, "user:alice@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestRevokeByCertDeletesTheReceiptsItFindsThroughTheContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	if _, err := m.RevokeByCert(ctx, "ca", "01"); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestRevokeByPrincipalDeletesReceiptsWithNoLiveContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	refs, err := m.RevokeByPrincipal(ctx, "user:alice@example.com")
 	if err != nil || len(refs) != 0 {
 		t.Fatalf("refs=%v err=%v", refs, err)
@@ -239,7 +239,7 @@ func TestRevocationDoesNotExtendTheContext(t *testing.T) {
 	s := memory.New(func() time.Time { return now })
 	ctx := context.Background()
 	seed(t, s, now)
-	m := New(s, func() time.Time { return now }, 24*time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, 24*time.Hour)
 	if _, err := m.RevokeBySid(ctx, "s1"); err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestRevokeFindsAContextKeptAliveByActivity(t *testing.T) {
 		}
 	}
 
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	refs, err := m.RevokeByPrincipal(ctx, "user:alice@example.com")
 	if err != nil || len(refs) != 1 {
 		t.Fatalf("revocation by principal missed a live context: refs=%v err=%v", refs, err)
@@ -324,7 +324,7 @@ func TestRevocationKeepsAWriteThatRacesIt(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	m := New(h, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(h, func() time.Time { return now }, time.Hour)
 	if _, err := m.RevokeBySid(ctx, "s1"); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func TestRefreshAndRevokeByPrincipalTakeNoCopyToLose(t *testing.T) {
 	ctx := context.Background()
 	seed(t, s, now)
 	h := &hookStore{Store: s}
-	m := New(h, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(h, func() time.Time { return now }, time.Hour)
 
 	if _, err := m.Refresh(ctx, "user:alice@example.com", now, now.Add(-10*time.Minute), "sha256:new", "s1", "s2"); err != nil {
 		t.Fatal(err)
@@ -412,7 +412,7 @@ func TestARevocationByABlankSidOrCertificateMarksNothing(t *testing.T) {
 					Principal: "user:alice@example.com", IndexTTL: time.Hour}); err != nil {
 				t.Fatal(err)
 			}
-			m := New(indexesEverything{Store: s, refs: []store.ContextRef{ref}}, func() time.Time { return now }, time.Hour, time.Hour)
+			m := New(indexesEverything{Store: s, refs: []store.ContextRef{ref}}, func() time.Time { return now }, time.Hour)
 			refs, err := tt.revoke(m)
 			if !errors.Is(err, ErrBlankRevocation) || len(refs) != 0 {
 				t.Fatalf("a blank revocation must be refused: %v %v", refs, err)
@@ -442,7 +442,7 @@ func TestRefreshNeverResumesAContextPastItsGraceWindow(t *testing.T) {
 	if err := s.IndexContext(ctx, "user:alice@example.com", "", "", ref, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	m := New(s, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(s, func() time.Time { return now }, time.Hour)
 	if n, err := m.Refresh(ctx, "user:alice@example.com", now, time.Time{}, "", "", ""); !errors.Is(err, ErrNoGraceCutoff) || n != 0 {
 		t.Fatalf("no cutoff: n=%d err=%v", n, err)
 	}
@@ -494,7 +494,7 @@ func TestAMarkReturnsAnOutageOverAnUnreadableContext(t *testing.T) {
 	if err := s.IndexContext(ctx, "user:alice@example.com", "", store.CertKey("ca", "01"), other, time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	m := New(outageAfterUnreadable{Store: s, down: key(other)}, func() time.Time { return now }, time.Hour, time.Hour)
+	m := New(outageAfterUnreadable{Store: s, down: key(other)}, func() time.Time { return now }, time.Hour)
 	refs, err := m.RevokeByCert(ctx, "ca", "01")
 	if !errors.Is(err, store.ErrUnavailable) || len(refs) != 1 {
 		t.Fatalf("RevokeByCert = %v, %v; want the one context marked and the outage", refs, err)
@@ -503,7 +503,7 @@ func TestAMarkReturnsAnOutageOverAnUnreadableContext(t *testing.T) {
 
 func TestAddSidIndexesBesideTheOld(t *testing.T) {
 	st := memory.New(time.Now)
-	m := New(st, time.Now, time.Hour, time.Hour)
+	m := New(st, time.Now, time.Hour)
 	ctx := context.Background()
 	ref := store.ContextRef{NAS: "leaf1", Username: "alice"}
 	if err := st.IndexContext(ctx, "user:alice@example.com", "old", "", ref, time.Hour); err != nil {
@@ -519,5 +519,38 @@ func TestAddSidIndexesBesideTheOld(t *testing.T) {
 	}
 	if err := m.AddSid(ctx, "user:alice@example.com", "", ref); !errors.Is(err, ErrBlankRevocation) {
 		t.Fatalf("an empty sid: %v", err)
+	}
+}
+
+// Every index entry the manager writes lives as long as the idle TTL it was given, so that a context kept alive by activity is
+// still found by a revocation: an entry that aged out first would let "0 touched" read as "already gone".
+func TestEveryIndexEntryTheManagerWritesLivesAsLongAsTheIdleTTL(t *testing.T) {
+	ctx := context.Background()
+	for name, write := range map[string]func(m *Manager, now time.Time) (sid string, err error){
+		"AddSid": func(m *Manager, now time.Time) (string, error) {
+			return "s9", m.AddSid(ctx, "user:alice@example.com", "s9", ref)
+		},
+		"Reindex": func(m *Manager, now time.Time) (string, error) {
+			c, err := m.store.GetContext(ctx, key(ref))
+			c.Credential.Sid = "s8"
+			return "s8", errors.Join(err, m.Reindex(ctx, ref, c))
+		},
+		"Refresh with a new sid": func(m *Manager, now time.Time) (string, error) {
+			_, err := m.Refresh(ctx, "user:alice@example.com", now, now.Add(-10*time.Minute), "sha256:new", "s1", "s2")
+			return "s2", err
+		},
+	} {
+		now := time.Unix(1_000_000, 0)
+		s := memory.New(func() time.Time { return now })
+		seed(t, s, now)
+		m := New(s, func() time.Time { return now }, time.Hour)
+		sid, err := write(m, now)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		now = now.Add(30 * time.Minute) // the context, put for an hour, is alive; so must its entry be
+		if refs, err := m.RevokeBySid(ctx, sid); err != nil || len(refs) != 1 {
+			t.Errorf("%s: half an hour later the entry for %s finds %d context(s), %v: want 1", name, sid, len(refs), err)
+		}
 	}
 }

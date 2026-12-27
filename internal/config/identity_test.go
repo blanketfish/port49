@@ -838,20 +838,80 @@ func TestRequireHardwareKeyTouchLoads(t *testing.T) {
 	}
 }
 
-func TestRequireHardwareKeyTouchIsRefusedWithoutRoots(t *testing.T) {
+// With no roots file written, the shipped Yubico roots are the default; a touch that is required then needs that
+// file, and a start without it is refused naming the default and the setting.
+func TestRequireHardwareKeyTouchTakesTheDefaultRootsAndNeedsTheFile(t *testing.T) {
 	const on = "    issuance: {require_hardware_key_touch: true}\n"
 	for name, block := range map[string]string{
 		"no per_login_mfa": on,
 		"idp_mfa alone":    on + "    per_login_mfa:\n      idp_mfa: {}\n",
 	} {
-		_, err := loadWith(t, brokerWithIdentityRaw(twoLists+block))
-		if err == nil || !strings.Contains(err.Error(), "broker.identity.issuance.require_hardware_key_touch") ||
-			!strings.Contains(err.Error(), "attestation_roots_file") {
-			t.Errorf("%s: got %v", name, err)
+		l := layoutIn(t)
+		restore := UseLayout(l)
+		c, err := loadWith(t, brokerWithIdentityRaw(twoLists+block))
+		restore()
+		if err != nil || c.Broker.Identity.PerLoginMFA == nil || c.Broker.Identity.PerLoginMFA.AttestationRootsFile != l.AttestationRoots() {
+			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if words := plainwords.Find(err.Error()); len(words) > 0 {
-			t.Errorf("%s: %v says %q", name, err, words)
+		if errs := MissingDefaults(c.Paths); len(errs) != 0 {
+			t.Errorf("%s: the file is there: %v", name, errs)
 		}
+		l = layoutIn(t)
+		if err := os.Remove(l.AttestationRoots()); err != nil {
+			t.Fatal(err)
+		}
+		restore = UseLayout(l)
+		c, err = loadWith(t, brokerWithIdentityRaw(twoLists+block))
+		restore()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		errs := MissingDefaults(c.Paths)
+		if len(errs) != 1 {
+			t.Errorf("%s: a required touch with no roots file must be refused: %v", name, errs)
+			continue
+		}
+		for _, w := range []string{l.AttestationRoots(), "the default", "hardware_key_touch.attestation_roots_file"} {
+			if !strings.Contains(errs[0].Error(), w) {
+				t.Errorf("%s: %q lacks %q", name, errs[0], w)
+			}
+		}
+		if words := plainwords.Find(errs[0].Error()); len(words) > 0 {
+			t.Errorf("%s: %v says %q", name, errs[0], words)
+		}
+	}
+}
+
+// Without the setting every broker takes the shipped roots, so admin calls need no config. A missing file is
+// not a refusal while nothing needs it, and a written path is never marked as the default.
+func TestTheDefaultRootsAreOnlyAFaultWhereSomethingNeedsThem(t *testing.T) {
+	l := layoutIn(t)
+	if err := os.Remove(l.AttestationRoots()); err != nil {
+		t.Fatal(err)
+	}
+	defer UseLayout(l)()
+	c, err := loadWith(t, brokerWithIdentity(twoLists))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := c.Broker.Identity.PerLoginMFA
+	if m == nil || m.AttestationRootsFile != l.AttestationRoots() || !m.RootsDefault {
+		t.Fatalf("%+v", m)
+	}
+	if errs := MissingDefaults(c.Paths); len(errs) != 0 {
+		t.Fatalf("nothing needs the file: %v", errs)
+	}
+	c, err = loadWith(t, brokerWithIdentity(twoLists+"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: /r.pem}\n"))
+	if err != nil || c.Broker.Identity.PerLoginMFA.RootsDefault || c.Broker.Identity.PerLoginMFA.AttestationRootsFile != "/r.pem" {
+		t.Fatalf("a written path: %v", err)
+	}
+	// hardware_key_touch: {} asks for it, so the file has to be there.
+	c, err = loadWith(t, brokerWithIdentity(twoLists+"    per_login_mfa:\n      hardware_key_touch: {}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := MissingDefaults(c.Paths); len(errs) != 1 {
+		t.Fatalf("hardware_key_touch: {} needs the file: %v", errs)
 	}
 }

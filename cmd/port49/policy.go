@@ -164,7 +164,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	var files policyFiles
 	files.register(fs)
 	cfgPath := fs.String("config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
-		"key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply "+
+		"key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply "+
 		"longer. Nothing else in it is checked: use `port49d check-config` for that.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
@@ -409,8 +409,8 @@ func keyReports(p *policy.Policy, allow secretref.Allowance, now time.Time) []st
 		for _, v := range sets[ref].All() {
 			if r, err := secretref.Parse(v.SecretRef); err == nil && !allow.Allows(r) {
 				out = append(out, fmt.Sprintf("keys: key %s version %d secret_ref %s is outside key_secret_refs "+
-					"(%s), so port49d refuses the policy. Move the key file to an allowed folder, or pass --config "+
-					"with your port49d.yaml if that allows this one", ref, v.Version, r.ForRefusal(), allow))
+					"(%s), so port49d refuses the policy. %s, or pass --config with your port49d.yaml if that "+
+					"allows this one", ref, v.Version, r.ForRefusal(), allow, capitalFirst(allow.Advice(r))))
 			}
 		}
 	}
@@ -1445,4 +1445,12 @@ func (r *redacting) command(c policy.Change) string {
 	}
 	flush()
 	return strings.Join(parts, " ")
+}
+
+// capitalFirst is s with its first letter in capitals, to start a sentence.
+func capitalFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

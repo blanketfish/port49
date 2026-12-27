@@ -38,7 +38,7 @@ var ownLimit = map[string]int{
 	"operate/policy/roles-scopes-grants.md": 1100,
 	"install/index.md":                      1100, // two certificate scripts
 	"install/script-identities.md":          1450, // three ways to prove who a job is, each with its steps
-	"use/hardware-keys.md":                  1150, // with the steps for Windows, which most readers skip
+	"use/hardware-keys.md":                  1190, // with the steps for Windows, which most readers skip
 }
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its

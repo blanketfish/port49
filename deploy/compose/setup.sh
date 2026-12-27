@@ -9,7 +9,7 @@
 #     world-writable);
 #   - a secret is a file, never an environment variable (spec decision 54
 #     ruling 2): the TACACS+ keys in the port49d-keys volume, root:65532 0750
-#     with each file 0440, mounted read-only at /run/port49/keys; each
+#     with each file 0440, mounted read-only at /etc/port49/keys; each
 #     component's encryption key in its own -etc volume under secrets/, 65532 0400;
 #   - etcd's root key 0600 root, in a volume only etcd-init mounts.
 # It also runs port49d store-roles on a staged copy of both components'
@@ -226,7 +226,9 @@ if [ $# -gt 0 ]; then
   exit 0
 fi
 
-dir /vol/port49d-etc/etcd /vol/port49d-etc/secrets
+# keys is the empty folder the port49d-keys volume is mounted on: the volume is read-only, so the
+# folder has to exist in it already.
+dir /vol/port49d-etc/etcd /vol/port49d-etc/secrets /vol/port49d-etc/keys
 conf "$C/port49d.yaml" /vol/port49d-etc/port49d.yaml
 pub "$C/policy.yaml" /vol/port49d-etc/policy.yaml
 devices /vol/port49d-etc/inventory.yaml

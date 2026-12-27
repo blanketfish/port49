@@ -8,7 +8,8 @@ description: Keep your port49 sign-in key on a YubiKey, check it with port49 hwk
 Keep your port49 key on a YubiKey, so a stolen laptop isn't enough to log in as you. You also need one for devices whose
 policy asks for a touch, and for admin commands.
 
-Tested with the YubiKey 5C Nano FIPS (firmware 5.4.3) and the 5C NFC (5.8.0), on Linux and in WSL. We haven't tested a YubiKey on a Mac.
+We've tested a YubiKey 5C Nano FIPS (firmware 5.4.3) and a YubiKey 5C NFC (firmware 5.8.0), on Linux, the second one in WSL. We haven't
+tested a YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
 
 !!! warning "Some devices may accept only a touch"
     If a device's policy accepts only `hardware_key_touch`, you can't log in to it with a key kept in a file or in your computer's TPM.
@@ -20,17 +21,17 @@ Run the commands on **your computer**.
 
 - the `port49` package or archive ([Install the client](install-client.md)). The one in `port49-server` can't read a YubiKey.
 - a working `~/.port49/config.yaml` ([Log in to a device](log-in.md)) that signs you in with your company login or directory password
-- `ykman`, Yubico's own tool
-- Yubico's PKCS#11 module, `libykcs11`:
+- `ykman`, Yubico's own tool, version 5.2.1 or later
+- firmware 5.3 or later, which `ykman info` shows ([older firmware](old-firmware.md))
+- Yubico's PKCS#11 module, `libykcs11` (port49 finds it, except on macOS):
 
-| System | Install | Then |
-|---|---|---|
-| Debian, Ubuntu | `ykcs11` | port49 finds it |
-| Fedora, RHEL | `yubico-piv-tool` | port49 finds it |
-| macOS | `yubico-piv-tool` from Homebrew | add `--module <path-to>/libykcs11.dylib` to the `port49 hwkey` commands |
+| System | Install |
+|---|---|
+| Debian, Ubuntu | `ykcs11` |
+| Fedora, RHEL | `yubico-piv-tool` |
+| macOS | `yubico-piv-tool` from Homebrew, then add `--module <path-to>/libykcs11.dylib` to the `port49 hwkey` commands |
 
-If you sign in with a certificate of your own that is already on the YubiKey, skip the steps: set
-[`key`](../reference/config/client.md#key) to its `pkcs11:` address.
+A certificate of your own that is already on the YubiKey needs no steps: set [`key`](../reference/config/client.md#key) to its `pkcs11:` address.
 
 ## 1. Look at the YubiKey first
 
@@ -42,8 +43,9 @@ ykman piv info
 ```
 
 - **`PIV` is `Disabled` for USB:** port49 can't find the YubiKey. Turn it on with `ykman config usb --enable PIV`. If someone else manages your
-  YubiKey, ask them first. The other parts, such as OTP and FIDO2, can stay as they are.
-- **Slot `9a` or `9c` already holds a key:** something else may use it. Read the warning in step 2 before you run anything.
+  YubiKey, ask them first.
+- **Slot `9a` or `9c` already holds a key:** something else may use it. Leave it alone. Step 2 finds another slot for the touch key. For the sign-in key, add
+  `--session-slot 9e` to `port49 hwkey setup`.
 
 !!! warning "Change the factory PIN, PUK and management key first"
     A new YubiKey has the PIN `123456` and the PUK `12345678`, and its management key is known too. Anyone who holds the YubiKey can use them:
@@ -59,7 +61,7 @@ ykman piv info
 ## 2. Set the keys up
 
 port49 uses two keys on the YubiKey. The **sign-in key**, in slot `9a`, says who you are, and port49 uses it all day. The **touch key**, in slot
-`9c`, says that you are there now, and it needs a touch each time.
+`9c`, says that you are there now, and it needs a touch each time. If `9c` holds another key, port49 uses a spare slot, `82` to `95`.
 
 Plug the YubiKey in and run [`port49 hwkey setup`](../reference/commands/port49.md#port49-hwkey-setup). It changes nothing on the
 YubiKey:
@@ -70,12 +72,11 @@ port49 hwkey setup
 
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
-- **If a key is missing,** it prints the `ykman` commands that make it, for `9a` and then `9c`: first `keys generate`, then
-  `certificates generate`. The last one needs a touch. Run them, then run `port49 hwkey setup` again.
+- **If a key is missing,** it prints the `ykman` commands that make it. The last one needs a touch. Run them once, then run
+  `port49 hwkey setup` again. Plug in one YubiKey only.
 
-!!! warning "`ykman piv keys generate` replaces the key in the slot"
-    The old key is gone for good, with everything that used it. If `ykman piv info` shows that a slot already holds a key, skip its
-    `keys generate` line and run only its `certificates generate` line.
+!!! warning "port49 never replaces a key"
+    `ykman piv keys generate` replaces the key in the slot for good, so the line port49 prints does nothing if the slot holds one.
 
 ## 3. Check it
 
@@ -85,7 +86,7 @@ This is [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-sta
 port49 hwkey status
 ```
 
-**You should see** a check mark on each line, and `Ready.` at the end. Under a red cross it says what to do.
+**You should see** a green check mark on each line, and `Ready.` at the end. Under a red cross it says what to do.
 
 To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers `--roots FILE`. Take that file only from whoever runs port49.
@@ -96,9 +97,9 @@ Run `port49 login`. port49 asks for the PIN last: after your name, password and 
 touch. When you connect to a device that asks for a touch, port49 says `touch your key now` and the key blinks. You have about 15
 seconds. If you miss it, run the command again.
 
-!!! warning "Three wrong PINs in a row lock the YubiKey"
-    Wrong PINs in other programs count too. After a wrong PIN, port49 asks once more, but not when the next one would lock the YubiKey. To unlock it you
-    need the PUK: `ykman piv access unblock-pin`. Never let a script try PINs.
+!!! warning "Too many wrong PINs lock the YubiKey"
+    Three wrong PINs in a row do, in any programs together. After a wrong PIN at a terminal, port49 asks once more, but not when the next one would
+    lock the YubiKey. To unlock it you need the PUK: `ykman piv access unblock-pin`. Never let a script try PINs.
 
 ## If your broker needs a touch to log in {#login-needs-touch}
 
@@ -109,8 +110,8 @@ browser or asks for a password. If they aren't set up, it stops and tells you to
 2. the PIN
 3. `touch your key now`: touch the YubiKey once
 
-The first time you sign in with a directory password, you touch twice. A wrong PIN costs no password attempt and no code. If you miss the touch, port49 says
-`No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to three times. If you pull the YubiKey, run `port49 login` again.
+The first time you sign in with a directory password, you touch twice. A wrong PIN costs no password attempt and no code. If you miss the touch at a terminal, port49 says
+`No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to three times. If you pull the YubiKey, or aren't at a terminal, run `port49 login` again.
 
 ## On Windows, in WSL {#windows}
 

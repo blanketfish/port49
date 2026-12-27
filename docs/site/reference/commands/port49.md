@@ -386,7 +386,7 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
+| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
 
@@ -840,7 +840,7 @@ Check your security key, and save its two keys in your config file.
 Run it on: your computer.
 
 ```text title="Usage"
-port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
+port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
 ```
 
 It changes nothing on the security key. If something is missing there, it prints the ykman commands that add it. It writes issued_key and touch_key to your config file only when every check passes, and asks before it replaces a key already there.
@@ -849,9 +849,10 @@ It changes nothing on the security key. If something is missing there, it prints
 |---|---|---|
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
-| `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
-| `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with. The key you touch is always in slot 9c. Default: 9a. |
+| `--roots` | `FILE` | A PEM file with the security key maker's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
+| `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
 | `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
+| `--touch-slot` | `SLOT` | The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot. |
 
 Example:
 
@@ -874,7 +875,7 @@ Check that your security key is ready for port49. It changes nothing.
 Run it on: your computer.
 
 ```text title="Usage"
-port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
+port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
 ```
 
 | Flag | Takes | Meaning |
@@ -882,9 +883,10 @@ port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots 
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--json` | nothing | Print the result as JSON. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
-| `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
-| `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with. The key you touch is always in slot 9c. Default: 9a. |
+| `--roots` | `FILE` | A PEM file with the security key maker's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
+| `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
 | `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
+| `--touch-slot` | `SLOT` | The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot. |
 
 Example:
 

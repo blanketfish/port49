@@ -41,6 +41,10 @@ type SourceConfig struct {
 	PageSize                  int
 	Token, WebhookSecret      sot.Secret
 	Mapping                   sot.Mapping
+	// TagIsDefault is whether Mapping.Filter.Tags is the default tag, because the config wrote no filter.tags.
+	TagIsDefault bool
+	// VMTagIsDefault is the same for the virtual machines' filter.
+	VMTagIsDefault bool
 	// VirtualMachines is the filter the source's virtual machines are read with, nil for none read.
 	VirtualMachines *sot.Filter
 }
@@ -52,6 +56,8 @@ type Config struct {
 	// /metrics, /healthz and /readyz in plain HTTP, and no fleet data.
 	Listen, MetricsListen                 string
 	TLSCertFile, TLSKeyFile, ClientCAFile string
+	// Paths are the files and folders the config uses, the ones it left to a default marked.
+	Paths []config.PathUse
 	// SyncerCAFile is the CA whose certificates may sync, as people and automation; empty is none (decision 69).
 	SyncerCAFile string
 	// WebhookListen is where NetBox's and Nautobot's deliveries arrive (plan
@@ -173,8 +179,14 @@ type fileConfig struct {
 	Sync               []sourceYAML  `yaml:"sync"`
 }
 
+// MissingDefaults is a refusal for each default file or folder that is not there.
+func (c Config) MissingDefaults() []error { return config.MissingDefaults(c.Paths) }
+
+// DefaultListen is listen where the file has none: 8443 is the broker's port and 8444 the webhook's.
+const DefaultListen = ":8445"
+
 // DefaultMetricsListen is metrics_listen where the file has none: 9049 is port49d's, and 9050 the broker's.
-const DefaultMetricsListen = ":9051"
+const DefaultMetricsListen = "127.0.0.1:9051"
 
 // DefaultReaders is port49d and port49-broker, by the common names of the certificates they have for etcd.
 var DefaultReaders = []string{"cn:port49d", "cn:port49-broker"}
@@ -268,16 +280,23 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 	if c.MetricsListen == "" {
 		c.MetricsListen = DefaultMetricsListen
 	}
+	if c.Listen == "" {
+		c.Listen = DefaultListen
+	}
 	if c.Interval == 0 {
 		c.Interval = 10 * time.Minute
 	}
-	for _, req := range []struct{ key, v string }{{"listen", c.Listen}, {"tls_cert_file", c.TLSCertFile},
-		{"tls_key_file", c.TLSKeyFile}, {"client_ca_file", c.ClientCAFile}, {"signing_key_file", c.SigningKeyFile},
-		{"policy_file", c.PolicyFile}, {"state_dir", c.StateDir}} {
-		if req.v == "" {
-			return Config{}, fmt.Errorf("port49-inventory: %s is required", req.key)
-		}
-	}
+	// The files the package lays out. Each is looked at when the service starts, and a default with nothing at it
+	// stops the start (MissingDefaults).
+	l := config.Layout
+	var uses config.PathUses
+	uses.Fill("tls_cert_file", &c.TLSCertFile, l.InventoryCert(), config.PathFile)
+	uses.Fill("tls_key_file", &c.TLSKeyFile, l.InventoryKey(), config.PathFile)
+	uses.Fill("client_ca_file", &c.ClientCAFile, l.EtcdCA(), config.PathFile)
+	uses.Fill("signing_key_file", &c.SigningKeyFile, l.InventorySigningKey(), config.PathFile)
+	uses.Fill("policy_file", &c.PolicyFile, l.PolicyFile(), config.PathFile)
+	uses.Fill("state_dir", &c.StateDir, l.InventoryState, config.PathDir)
+	c.Paths = uses.List()
 	// Every path is absolute: a relative one resolves against the working
 	// directory, which under systemd is /. The key is named, never the value.
 	paths := []struct{ key, v string }{{"tls_cert_file", c.TLSCertFile}, {"tls_key_file", c.TLSKeyFile},
@@ -522,9 +541,15 @@ func newlineHint(ref secretref.Ref) string {
 	return ""
 }
 
-// filterOf is f, the filter under key, with the statuses kept by default.
+// DefaultTag is the tag a device must carry when filter.tags is not written. Written as an empty list, nothing is required.
+const DefaultTag = "port49"
+
+// filterOf is f, the filter under key, with the statuses kept and the tag required by default.
 func filterOf(f filterYAML, key string) (sot.Filter, error) {
 	out := sot.Filter{Status: []string{"active"}, Tags: f.Tags, HasPrimaryIP: f.HasPrimaryIP}
+	if f.Tags == nil {
+		out.Tags = []string{DefaultTag}
+	}
 	if f.Status != nil {
 		// Empty would keep every status, decommissioned and planned
 		// included: whoever wants that lists them.
@@ -597,18 +622,22 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 	if c.PageSize < 1 || c.PageSize > 1000 {
 		return fail("page_size must be between 1 and 1000")
 	}
-	m := sot.Mapping{Filter: sot.Filter{Status: []string{"active"}}, Addresses: sot.Addresses{Primary: true}}
+	m := sot.Mapping{Addresses: sot.Addresses{Primary: true}}
+	c.TagIsDefault = s.Filter == nil || s.Filter.Tags == nil
+	filter := filterYAML{}
 	if s.Filter != nil {
-		if m.Filter, err = filterOf(*s.Filter, "filter"); err != nil {
-			return fail("%s", err)
-		}
+		filter = *s.Filter
+	}
+	if m.Filter, err = filterOf(filter, "filter"); err != nil {
+		return fail("%s", err)
 	}
 	if v := s.VirtualMachines; v != nil {
-		// Every device there is has its place in port49, and most virtual machines don't, so the tags are written down.
-		if v.Filter == nil || v.Filter.Tags == nil {
-			return fail("virtual_machines needs filter.tags: the tags a virtual machine must have, or [] to read every one")
+		vf := filterYAML{}
+		if v.Filter != nil {
+			vf = *v.Filter
 		}
-		f, err := filterOf(*v.Filter, "virtual_machines.filter")
+		c.VMTagIsDefault = v.Filter == nil || v.Filter.Tags == nil
+		f, err := filterOf(vf, "virtual_machines.filter")
 		if err != nil {
 			return fail("%s", err)
 		}
@@ -739,8 +768,38 @@ func StateDirOf(path string) (string, error) {
 	if err := yaml.Unmarshal(raw, &f); err != nil {
 		return "", fmt.Errorf("%s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
 	}
+	if f.StateDir == "" {
+		return config.Layout.InventoryState, nil
+	}
 	if !filepath.IsAbs(f.StateDir) {
-		return "", fmt.Errorf("%s: state_dir must be set to an absolute path", path)
+		return "", fmt.Errorf("%s: state_dir must be an absolute path", path)
 	}
 	return f.StateDir, nil
+}
+
+// TagLines is what a netbox or nautobot source reads by tag, one line for its devices and one for its virtual machines if
+// it reads them, and none for a file source: `check-config` and a dry run say it so that nobody has to work out which tag is
+// in force.
+func (c SourceConfig) TagLines() []string {
+	if c.Type != "netbox" && c.Type != "nautobot" {
+		return nil
+	}
+	line := func(what string, f sot.Filter, isDefault bool) string {
+		switch {
+		case len(f.Tags) == 0:
+			return fmt.Sprintf("source %s reads every %s (filter.tags is [])", c.Name, what)
+		case isDefault:
+			return fmt.Sprintf("source %s reads the %ss that have the tag %q (the default; filter.tags changes it)", c.Name, what, f.Tags[0])
+		}
+		quoted := make([]string, len(f.Tags))
+		for i, t := range f.Tags {
+			quoted[i] = fmt.Sprintf("%q", t)
+		}
+		return fmt.Sprintf("source %s reads the %ss that have the tags %s", c.Name, what, strings.Join(quoted, " and "))
+	}
+	out := []string{line("device", c.Mapping.Filter, c.TagIsDefault)}
+	if c.VirtualMachines != nil {
+		out = append(out, line("virtual machine", *c.VirtualMachines, c.VMTagIsDefault))
+	}
+	return out
 }

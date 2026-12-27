@@ -796,8 +796,8 @@ func retiredKey(m matrix) {
 	if err := c.WriteKey("tacacs_v2", []byte(v2)); err != nil {
 		t.Fatal(err)
 	}
-	k["current"] = map[string]any{"version": 2, "secret_ref": "file:/run/port49/keys/tacacs_v2"}
-	k["retired"] = []any{map[string]any{"version": 1, "secret_ref": "file:/run/port49/keys/tacacs_v1"}}
+	k["current"] = map[string]any{"version": 2, "secret_ref": "file:/etc/port49/keys/tacacs_v2"}
+	k["retired"] = []any{map[string]any{"version": 1, "secret_ref": "file:/etc/port49/keys/tacacs_v1"}}
 	next, err := yaml.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)

@@ -47,12 +47,12 @@ func TestFloorLine(t *testing.T) {
 }
 
 func TestWithAcceptV2(t *testing.T) {
-	base := []byte("keys:\n  k:\n    current: {version: 1, secret_ref: file:/run/port49/keys/tacacs_v1}\nscopes: []\n")
-	out, err := WithAcceptV2(base, "/run/port49/keys")
+	base := []byte("keys:\n  k:\n    current: {version: 1, secret_ref: file:/etc/port49/keys/tacacs_v1}\nscopes: []\n")
+	out, err := WithAcceptV2(base, "/etc/port49/keys")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"accept:", "version: 2", "secret_ref: file:/run/port49/keys/tacacs_v2", "version: 1", "tacacs_v1", "scopes"} {
+	for _, want := range []string{"accept:", "version: 2", "secret_ref: file:/etc/port49/keys/tacacs_v2", "version: 1", "tacacs_v1", "scopes"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("the policy with version 2 lacks %q:\n%s", want, out)
 		}
@@ -63,15 +63,17 @@ func TestWithAcceptV2(t *testing.T) {
 }
 
 func TestAdminRender(t *testing.T) {
-	broker := "broker:\n  listen: \":8443\"\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}\n" +
-		"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}\n  policy_file: /p\n"
+	broker := "broker:\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}\n  policy_file: /p\n"
 	out := AdminBroker(t, broker, "/etc/port49/broker/attestation-roots.pem")
 	if strings.Contains(out, "/usr/share/port49") || !strings.Contains(out, "trust_anchor_file: /etc/port49/broker/broker-ca.pem") ||
 		!strings.Contains(out, "attestation_roots_file: /etc/port49/broker/attestation-roots.pem") {
 		t.Fatalf("the broker config is not rendered for the admin touch:\n%s", out)
 	}
 	if !refuses(func(t *testing.T) { AdminBroker(t, "broker: {}\n", "/r") }) {
-		t.Error("a config that names no shipped roots file was rendered")
+		t.Error("a config with no identity: block was rendered")
+	}
+	if !refuses(func(t *testing.T) { AdminBroker(t, out, "/r") }) {
+		t.Error("a config that already names roots was rendered")
 	}
 	pol := AdminPolicy(t, "subjects:\n  - {name: a}\ngrants:\n  - {}\n", "  - {name: operator}")
 	if pol != "subjects:\n  - {name: operator}\n  - {name: a}\ngrants:\n  - {}\n" {

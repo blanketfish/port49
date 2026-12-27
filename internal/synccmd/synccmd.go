@@ -180,6 +180,9 @@ func printHeld(w io.Writer, res inventory.Result) {
 // is the service's, so each is printed through inventory.Printable. full
 // lists every device port49 can't serve, after the lines that sum them up.
 func PrintResult(w io.Writer, res inventory.Result, full bool) int {
+	for _, l := range res.Filters {
+		fmt.Fprintf(w, "%s\n", inventory.Printable(l))
+	}
 	switch res.Outcome {
 	case "published":
 		if res.DryRun {

@@ -87,23 +87,22 @@ func NoKeys(policy string) (string, error) {
 }
 
 // Broker is the shipped broker config for a trial PKI (no OCSP responder) with its metrics on
-// every address, so the host reaches them through the published port.
+// every address, so the host reaches them through the published port. The shipped file leaves
+// metrics_listen out (it binds the loopback), so the line is added, and a file that has one is a drift.
 func Broker(body string) (string, error) {
 	out := strings.Replace(body, "certificate_status: {ocsp: {use_aia: true}}", "certificate_status: {disabled: true}", 1)
-	out = strings.Replace(out, `metrics_listen: "127.0.0.1:9050"`, `metrics_listen: ":9050"`, 1)
-	if !strings.Contains(out, "disabled: true") || !strings.Contains(out, `metrics_listen: ":9050"`) {
-		return "", errors.New("sdtest: the broker config lacks the lines the smoke rewrites")
+	if strings.Contains(out, "metrics_listen") || !strings.Contains(out, "disabled: true") {
+		return "", errors.New("sdtest: the broker config lacks the line the smoke rewrites, or already has a metrics_listen")
 	}
-	return out, nil
+	return `metrics_listen: ":9050"` + "\n" + out, nil
 }
 
 // Daemon is the shipped port49d config with its metrics on every address.
 func Daemon(body string) (string, error) {
-	out := strings.Replace(body, `metrics_listen: "127.0.0.1:9049"`, `metrics_listen: ":9049"`, 1)
-	if out == body {
-		return "", errors.New("sdtest: the port49d config has no metrics_listen to rewrite")
+	if strings.Contains(body, "metrics_listen") {
+		return "", errors.New("sdtest: the port49d config already has a metrics_listen to add to")
 	}
-	return out, nil
+	return `metrics_listen: ":9049"` + "\n" + body, nil
 }
 
 // ParseShow reads `systemctl show` output: KEY=VALUE lines.
@@ -328,18 +327,14 @@ func ReRead(journal string) [][2]int {
 const PutScript = `set -eu; d=$(dirname "$1"); install -d -m 0755 "$d"; umask 077; t=$(mktemp "$d/.put.XXXXXX")
 trap 'rm -f "$t"' EXIT; cat > "$t"; chown "$2" "$t"; chmod "$3" "$t"; mv "$t" "$1"`
 
-// shippedKeyDir is the line deploy/systemd/config/port49d.yaml ships for where a policy's device
-// keys may be read from.
-const shippedKeyDir = "key_secret_refs: {file_dir: /etc/port49/keys}\n"
-
-// KeyDir is the shipped port49d config with that one line's file_dir replaced by dir. It refuses a
-// config whose line is not exactly the shipped one, so a drift in the shipped file is caught here
-// rather than answered with a second key_secret_refs.
+// KeyDir is the shipped port49d config with key_secret_refs naming dir. The shipped file leaves it
+// out (the default is /etc/port49/keys), so the line is added; a config that has one is a drift,
+// caught here rather than answered with a second key_secret_refs.
 func KeyDir(body, dir string) (string, error) {
-	if strings.Count(body, "key_secret_refs") != 1 || strings.Count(body, shippedKeyDir) != 1 {
-		return "", errors.New("sdtest: the port49d config does not carry exactly the shipped key_secret_refs line")
+	if strings.Contains(body, "key_secret_refs") {
+		return "", errors.New("sdtest: the port49d config already names key_secret_refs, which the shipped one leaves to its default")
 	}
-	return strings.Replace(body, shippedKeyDir, "key_secret_refs: {file_dir: "+dir+"}\n", 1), nil
+	return "key_secret_refs: {file_dir: " + dir + "}\n" + body, nil
 }
 
 // Refused is one way port49d's own code refuses a secret file or its directory: the fragment of the

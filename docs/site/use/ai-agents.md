@@ -28,7 +28,7 @@ The agent may run three commands on the leaf switches of `dc1`. If your policy h
 platform_set: 1.4.0
 keys:
   core:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/core-v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/core-v1"}
 key_groups:
   - {match: {cidr: 192.0.2.0/24}, key_ref: core}
 
@@ -71,8 +71,7 @@ tests:
 
 ## 3. Test it, then put it in place
 
-[`port49 policy test`](../reference/commands/port49.md#port49-policy-test) checks the policy against your inventory file. With a systemd
-install, add `--config port49d.yaml`, a copy of the server's file:
+[`port49 policy test`](../reference/commands/port49.md#port49-policy-test) checks the policy against your inventory file:
 
 ```sh title="On your computer, in your policy folder"
 port49 policy test --policy policy.yaml --inventory inventory.yaml

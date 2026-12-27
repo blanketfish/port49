@@ -52,7 +52,7 @@ func TestAReadyKeyIsSaidInAPersonsWords(t *testing.T) {
 Roots: from broker broker.example:8443
 ✓ sign-in key (slot 9a)
 ✓ touch key (slot 9c)
-✓ key makers' roots
+✓ Yubico's certificates
 ✓ genuine YubiKey
 ✓ touch key asks for a touch every time
 ✓ both keys on one YubiKey
@@ -87,7 +87,7 @@ Roots: from broker broker.example:8443
 ✓ sign-in key (slot 9a)
 ✗ touch key (slot 9c)
     slot 9c holds no key libykcs11 lists. Run ` + "`port49 hwkey setup`" + `: it prints the commands that make it.
-✓ key makers' roots
+✓ Yubico's certificates
 ✓ config file
 ✓ not signed in yet
 ✓ no agent running

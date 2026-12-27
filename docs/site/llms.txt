@@ -104,6 +104,7 @@
 - [Log in to a device](https://blanketfish.github.io/port49/latest/use/log-in/): Install the port49 client, sign in once, and get into a switch or router with port49 ssh.
 - [Install the client](https://blanketfish.github.io/port49/latest/use/install-client/): Install the port49 command on a computer from a package or the archive, and check that the download is genuine.
 - [Hardware keys](https://blanketfish.github.io/port49/latest/use/hardware-keys/): Keep your port49 sign-in key on a YubiKey, check it with port49 hwkey, and log in to devices that ask for a touch.
+- [Firmware older than 5.3](https://blanketfish.github.io/port49/latest/use/old-firmware/): Make the port49 keys by hand on a YubiKey with firmware older than 5.3, which port49 can't check for you.
 - [Python](https://blanketfish.github.io/port49/latest/use/python/): Log in to network devices from a Python script with port49, with Netmiko or your own SSH library.
 - [Ansible](https://blanketfish.github.io/port49/latest/use/ansible/): Run Ansible against network devices with port49, with a password for each host made at the start of the play.
 - [Let an AI agent run commands](https://blanketfish.github.io/port49/latest/use/ai-agents/): Give an AI agent its own identity and a read-only role, so it can run show commands on the devices you choose.

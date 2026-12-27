@@ -11,8 +11,8 @@ func init() {
 	)
 	mustSay["use/hardware-keys.md"] = append(mustSay["use/hardware-keys.md"],
 		"port49 hwkey setup", "port49 hwkey status", "Take that file only from whoever runs port49", "install-client.md",
-		"replaces the key in the slot", "you can't log in to it with a key kept in a file", "Three wrong PINs in a row lock the YubiKey",
-		"Run `port49 login` to log in again", "Never lend them", "We haven't tested a YubiKey on a Mac",
+		"port49 never replaces a key", "you can't log in to it with a key kept in a file", "Too many wrong PINs lock the YubiKey",
+		"Run `port49 login` to log in again", "Never lend them", "We've tested a YubiKey 5C Nano FIPS (firmware 5.4.3) and a YubiKey 5C NFC (firmware 5.8.0)",
 	)
 	// How the client behaves in detail, and what is measured on a hardware key.
 	mustSay["agents/client.md"] = append(mustSay["agents/client.md"],

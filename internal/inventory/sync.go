@@ -86,6 +86,8 @@ type Result struct {
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
+	// Filters is a line for each source that reads by tag, saying which tag is in force. Only a dry run has them.
+	Filters []string `json:"filters,omitempty"`
 	// nothingRead is whether every read of this sync failed, though it went on with the devices published before.
 	nothingRead bool
 	// faults is each source that failed in this sync, though it answered since the start, or that ended it. sourced is whether
@@ -152,8 +154,10 @@ func genericIn(p *policy.Policy) []GenericPlatform {
 // that arrives during a sync waits for it and then runs its own.
 type Syncer struct {
 	Sources []Source
-	Bounds  map[string]int
-	Default int
+	// FilterLines is what each source reads by tag (SourceConfig.TagLines), for a dry run to say.
+	FilterLines []string
+	Bounds      map[string]int
+	Default     int
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string
@@ -839,6 +843,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	}
 	now := s.Now()
 	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
+		if len(next.Devices()) == 0 {
+			// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
+			err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
+		}
 		by := s.names()
 		// Every source, since the devices one lost may be in another now. None when the source left the config:
 		// reading the others doesn't mend that.
@@ -1522,4 +1530,28 @@ func b2f(b bool) float64 {
 // oneLine is err's text on one line.
 func oneLine(err error) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(err.Error(), "\n", "; ")), " ")
+}
+
+// noTaggedDevices is a source that read no device because none has the tag the config left to its default (sot.Source).
+type noTaggedDevices interface{ NoTaggedDevices() string }
+
+// noTaggedLines is what each of sources says of reading no device by the default tag.
+func noTaggedLines(sources []Source) []string {
+	var out []string
+	for _, src := range sources {
+		if n, ok := src.(noTaggedDevices); ok {
+			if l := n.NoTaggedDevices(); l != "" {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
+}
+
+// noTaggedText is the lines as the end of a refusal, or "".
+func noTaggedText(sources []Source) string {
+	if lines := noTaggedLines(sources); len(lines) > 0 {
+		return ". " + strings.Join(lines, ". ")
+	}
+	return ""
 }

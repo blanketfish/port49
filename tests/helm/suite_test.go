@@ -221,16 +221,47 @@ func checkPort49dFSGroup(t *testing.T, r renderer) {
 	for _, m := range list(at(p, "containers", 0, "volumeMounts")) {
 		if str(at(m, "name")) == "keys" {
 			found = true
-			if str(at(m, "mountPath")) != "/run/port49/keys" || at(m, "subPath") != nil {
-				t.Errorf("the keys mount is %v, want /run/port49/keys with no subPath", m)
+			if str(at(m, "mountPath")) != "/etc/port49/keys" || at(m, "subPath") != nil {
+				t.Errorf("the keys mount is %v, want /etc/port49/keys with no subPath", m)
 			}
 		}
 	}
 	if !found {
 		t.Error("port49d does not mount the keys volume")
 	}
-	if got := str(at(cfg(t, docs, "port49d"), "key_secret_refs", "file_dir")); got != "/run/port49/keys" {
-		t.Errorf("key_secret_refs.file_dir is %q, want /run/port49/keys", got)
+	// Nothing else is mounted at or under the keys folder, in any pod, and the root stays read-only: the mount point is made
+	// by the runtime in the image's /etc/port49, which is not written.
+	for _, kind := range []string{"StatefulSet", "Deployment", "Job", "CronJob"} {
+		for _, d := range of(docs, kind) {
+			pd := pod(d)
+			var cs []any
+			cs = append(cs, list(at(pd, "containers"))...)
+			cs = append(cs, list(at(pd, "initContainers"))...)
+			for _, c := range cs {
+				for _, m := range list(at(c, "volumeMounts")) {
+					path := str(at(m, "mountPath"))
+					if path != "/etc/port49/keys" && (strings.HasPrefix(path, "/etc/port49/keys/") || strings.HasPrefix("/etc/port49/keys/", path+"/")) {
+						t.Errorf("%s %s: %s is mounted at %s, which is at or around the keys folder", kind, str(at(d, "metadata", "name")), str(at(m, "name")), path)
+					}
+					if path == "/etc/port49/keys" && (str(at(d, "metadata", "name")) != "t-port49d" || at(m, "readOnly") != true) {
+						t.Errorf("%s %s mounts the keys at %s (read-only %v): only port49d does, read-only", kind, str(at(d, "metadata", "name")), path, at(m, "readOnly"))
+					}
+				}
+			}
+		}
+	}
+	for _, c := range list(at(p, "containers")) {
+		if at(c, "securityContext", "readOnlyRootFilesystem") != true {
+			t.Errorf("port49d's container %s has no readOnlyRootFilesystem: true", str(at(c, "name")))
+		}
+	}
+	// The mount is the folder port49d takes device keys from by default, so the chart writes no key_secret_refs.
+	if v := at(cfg(t, docs, "port49d"), "key_secret_refs"); v != nil {
+		t.Errorf("the chart writes key_secret_refs %v: /etc/port49/keys, where it mounts the keys, is the default", v)
+	}
+	d, _ := newTree(t).load(render(t, goRender, ""))
+	if d.KeySecretRefs.FileDir == "" || !strings.HasSuffix(d.KeySecretRefs.FileDir, "/etc/port49/keys") {
+		t.Errorf("port49d takes device keys from %q, not the folder the chart mounts them in", d.KeySecretRefs.FileDir)
 	}
 }
 
@@ -671,7 +702,7 @@ type tree struct {
 	dir string
 }
 
-var podRoots = []string{"/etc/port49", "/run/port49/keys", "/var/spool/port49d", "/var/lib/port49-broker", "/var/lib/port49-inventory", "/usr/share/port49"}
+var podRoots = []string{"/etc/port49", "/var/spool/port49d", "/var/lib/port49-broker", "/var/lib/port49-inventory", "/usr/share/port49"}
 
 // yubicoRoots is where the image carries Yubico's attestation roots, which the broker's config names
 // unless broker.attestationRootsConfigMap is set.
@@ -711,7 +742,7 @@ func newTree(t *testing.T) *tree {
 		{"/etc/port49", 0o755}, {"/etc/port49/config", 0o755}, {"/etc/port49/secrets", 0o755},
 		{"/etc/port49/etcd-ca", 0o755}, {"/etc/port49/etcd", 0o755}, {"/etc/port49/broker", 0o755},
 		{"/etc/port49/tls", 0o755}, {"/etc/port49/attestation", 0o755},
-		{"/run/port49/keys", 0o750}, {"/var/spool/port49d", 0o700}, {"/var/spool/port49d/data", 0o700},
+		{"/etc/port49/keys", 0o750}, {"/var/spool/port49d", 0o700}, {"/var/spool/port49d/data", 0o700},
 		{"/var/lib/port49-broker", 0o700}, {"/var/lib/port49-broker/state", 0o700},
 		{"/etc/port49-inventory", 0o755}, {"/etc/port49/inventory", 0o755}, {"/etc/port49/inventory-tls", 0o755}, {"/var/lib/port49-inventory/state", 0o700},
 	} {
@@ -734,7 +765,7 @@ func newTree(t *testing.T) *tree {
 	// the image's file, root-owned and 0644
 	tr.write(yubicoRoots, read(t, "packaging/yubico/yubico-piv-attestation-roots.pem"), 0o644)
 	tr.write("/etc/port49/secrets/encryption.key", "not-a-real-key-v1-not-a-real-key", 0o440)
-	tr.write("/run/port49/keys/tacacs_v1", "not-a-real-key-v1\n", 0o440)
+	tr.write("/etc/port49/keys/tacacs_v1", "not-a-real-key-v1\n", 0o440)
 	return tr
 }
 

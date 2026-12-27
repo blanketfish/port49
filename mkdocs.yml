@@ -152,6 +152,7 @@ nav:
       - "Log in to a device": use/log-in.md
       - "Install the client": use/install-client.md
       - "Hardware keys": use/hardware-keys.md
+      - "Firmware older than 5.3": use/old-firmware.md
       - "Python": use/python.md
       - "Ansible": use/ansible.md
       - "Let an AI agent run commands": use/ai-agents.md

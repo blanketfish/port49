@@ -641,6 +641,12 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
+	res.Filters = slices.Clone(s.FilterLines)
+	for _, l := range noTaggedLines(dry.Sources) {
+		if !strings.Contains(res.Reason, l) { // a refusal for an empty list says it already
+			res.Filters = append(res.Filters, l)
+		}
+	}
 	if len(res.Held) > 0 {
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)

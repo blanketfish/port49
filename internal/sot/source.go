@@ -7,6 +7,8 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -27,6 +29,9 @@ type Config struct {
 	Mapping  Mapping
 	// VirtualMachines, set, reads the source's virtual machines too, with this filter in place of Mapping's.
 	VirtualMachines *Filter
+	// TagIsDefault and VMTagIsDefault are whether the tags of Mapping's filter, and of VirtualMachines', are the default
+	// the config left them to rather than a list it wrote, which changes what a missing tag says.
+	TagIsDefault, VMTagIsDefault bool
 	// Log is where the source says what it found, once each: its release
 	// and profile, a rebuilt next, a fact it could not read.
 	Log io.Writer
@@ -43,6 +48,7 @@ type Source struct {
 	c   *client
 
 	mu         sync.Mutex
+	noTagged   string          // sayNoTaggedDevices
 	said       map[string]bool // the source's own notes said
 	saidDevice map[string]bool // notes of single devices said
 	shown      string          // the release, profile and API last said
@@ -90,7 +96,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
-		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without),
+		noTagged: s.noTagged, last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without),
 		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {
@@ -152,6 +158,51 @@ const maxConfirm = 256
 // reads as a removal. Every request is under ctx, which the syncer bounds by
 // sync_timeout. Nothing it reads can assign a key.
 func (s *Source) Fetch(ctx context.Context) (admission.Inventory, error) {
+	inv, err := s.fetch(ctx)
+	if err == nil {
+		s.sayNoTaggedDevices(len(inv.Devices) == 0)
+	}
+	return inv, err
+}
+
+// sayNoTaggedDevices holds, for a source that reads by the default tag and kept no device, the plain words that say why and what to
+// do, and says them to the log once. The read itself is an ordinary answer, as it is for the same tag written out: the other sources
+// go on, and the limits on removals protect a running list.
+func (s *Source) sayNoTaggedDevices(empty bool) {
+	text := ""
+	if empty && s.cfg.TagIsDefault && len(s.cfg.Mapping.Filter.Tags) > 0 {
+		f := s.cfg.Mapping.Filter
+		need := "a device needs the tag " + strconv.Quote(f.Tags[0]) + " (the default for filter.tags)"
+		if len(f.Status) > 0 {
+			need += ", the status " + strings.Join(f.Status, " or ")
+		}
+		if f.HasPrimaryIP {
+			need += " and a primary IP"
+		}
+		text = fmt.Sprintf("read no device: %s. That is normal until the first device has the tag: make it in %s and put it on the "+
+			"devices port49 should know, or set filter.tags in port49-inventory.yaml (filter.tags: [] reads every device with a status that "+
+			"is kept)", need, productName(s.cfg.Product))
+	}
+	s.mu.Lock()
+	s.noTagged = ""
+	if text != "" {
+		s.noTagged = "source " + s.cfg.Name + " " + text
+	}
+	s.mu.Unlock()
+	if text != "" {
+		s.note(text)
+	}
+}
+
+// NoTaggedDevices is the line sayNoTaggedDevices holds from the last read, or "" when that read kept a device, or the source
+// reads by a tag the config wrote. A dry run and the syncer's own refusal of an empty list say it.
+func (s *Source) NoTaggedDevices() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.noTagged
+}
+
+func (s *Source) fetch(ctx context.Context) (admission.Inventory, error) {
 	s.mu.Lock()
 	last := s.last
 	s.mu.Unlock()
@@ -510,4 +561,9 @@ func (s *Source) sayOnce(said map[string]bool, key, text string) {
 	}
 	said[key] = true
 	fmt.Fprintf(s.cfg.Log, "port49-inventory: source %s: %s\n", s.cfg.Name, text)
+}
+
+// TagDefaults is whether the tags of the devices' filter, and of the virtual machines', are the default the config did not write.
+func (s *Source) TagDefaults() (devices, machines bool) {
+	return s.cfg.TagIsDefault, s.cfg.VMTagIsDefault
 }

@@ -1,6 +1,7 @@
 package port49d
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -55,14 +56,27 @@ func checkConfig(cfgPath string, role config.Role, out io.Writer) int {
 	var refusals []error
 	var lines []startLine
 	var noCopy bool
+	var paths []config.PathUse
 	if err != nil {
 		refusals = append(refusals, err)
+		var gone *config.DefaultsMissing
+		if errors.As(err, &gone) {
+			refusals, paths = gone.Missing, gone.Paths
+		}
+	} else if missing := config.MissingDefaults(cfg.Paths); len(missing) > 0 {
+		refusals = missing
 	} else {
 		hideConfigValues(cfg)
 		refusals, lines, noCopy = checkStages(cfg)
 	}
 	for _, err := range refusals {
 		fmt.Fprintf(out, "%s: %s\n", bin, err)
+	}
+	if err == nil {
+		paths = cfg.Paths
+	}
+	for _, u := range paths {
+		fmt.Fprintf(out, "%s check-config: %s\n", bin, pathLine(u))
 	}
 	var not []string
 	if err == nil {
@@ -254,4 +268,21 @@ func notChecked(cfg config.Config, noCopy bool) []string {
 		binds = append(binds, "broker.listen "+cfg.Broker.Listen)
 	}
 	return append(l, "needs to open the port): "+strings.Join(binds, ", "))
+}
+
+// pathLine is one path a config uses, marked when it is the default.
+func pathLine(u config.PathUse) string {
+	l := "path " + u.Setting + ": " + u.Path
+	if u.Default {
+		l += " (default)"
+	}
+	return l
+}
+
+// firstOf is the first of errs, or nil: a start stops at one refusal, and check-config shows them all.
+func firstOf(errs []error) error {
+	if len(errs) == 0 {
+		return nil
+	}
+	return errs[0]
 }

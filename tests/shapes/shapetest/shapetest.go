@@ -374,19 +374,22 @@ func AdminSetup(t *testing.T, dir string) (rootsFile string, policySubject strin
 	return rootsFile, `  - {name: operator, identity: ["user:` + testpki.ComposeOperator + `"], username: operator, token_ttl: 15m, api: [revoke_others, lift_revocations]}`
 }
 
-// ShippedRoots is where every shipped broker config looks for Yubico's attestation roots.
+// ShippedRoots is where every broker looks for Yubico's attestation roots when its config does not say.
 const ShippedRoots = "/usr/share/port49/yubico-piv-attestation-roots.pem"
 
 // AdminBroker points a shipped broker config's attestation roots at
 // rootsInContainer, the test's own roots (a software key stands in for a
-// YubiKey, so Yubico's roots would verify nothing). The config names the
-// shipped path exactly once.
+// YubiKey, so Yubico's roots would verify nothing). The shipped config leaves
+// attestation_roots_file to its default, so the line is added under identity:;
+// a config that already names roots, or has no identity: block, is refused.
 func AdminBroker(t *testing.T, brokerYAML, rootsInContainer string) string {
 	t.Helper()
-	if n := strings.Count(brokerYAML, "attestation_roots_file: "+ShippedRoots); n != 1 {
-		t.Fatalf("the broker config names the shipped attestation roots %d times, want exactly 1", n)
+	const identity = "\n  identity:\n"
+	if strings.Contains(brokerYAML, "attestation_roots_file") || strings.Contains(brokerYAML, "per_login_mfa:") ||
+		strings.Count(brokerYAML, identity) != 1 {
+		t.Fatalf("the broker config must have one identity: block and name no attestation roots, as the shipped ones do")
 	}
-	return strings.Replace(brokerYAML, "attestation_roots_file: "+ShippedRoots, "attestation_roots_file: "+rootsInContainer, 1)
+	return strings.Replace(brokerYAML, identity, identity+"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: "+rootsInContainer+"}\n", 1)
 }
 
 // AdminPolicy adds subject (AdminSetup's) to the start of policyYAML's subjects list.

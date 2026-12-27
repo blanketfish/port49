@@ -30,7 +30,6 @@ var shipped = map[string]Dialect{
 		PrivilegeAttributes: []string{"priv-lvl", "roles"},
 		// L22-arista_eos.md, "Inert candidates".
 		InertAttributes: []string{"home-directory", "idletime", "timeout"},
-		EnableUsername:  EnablePrincipal,
 		// L16-arista_eos.md, command authorization LOCAL.
 		RoleOrder: map[string][]string{"roles": {"network-operator", "network-admin"}},
 		DeviceConfig: []string{"aaa authorization exec default group port49 local",
@@ -63,7 +62,6 @@ var shipped = map[string]Dialect{
 		PrivilegeAttributes: []string{"priv-lvl", "shell:roles", "cisco-av-pair"},
 		// L22-cisco_nxos.md, "Inert candidates".
 		InertAttributes: []string{"home-directory", "idletime", "timeout"},
-		EnableUsername:  EnablePrincipal,
 		// L16-cisco_nxos.md, command authorization LOCAL.
 		RoleOrder: map[string][]string{"shell:roles": {"network-operator", "network-admin"}},
 		DeviceConfig: []string{"aaa authentication login default group port49 local",
@@ -88,7 +86,6 @@ var shipped = map[string]Dialect{
 		// session; idletime and timeout are accepted and held bearing, since
 		// a refused session here locks out SSH (L18-cisco_iosxe.md).
 		InertAttributes:    []string{},
-		EnableUsername:     EnablePrincipal,
 		AcceptedAttributes: []string{"priv-lvl", "idletime", "timeout"},
 		DeviceConfig: []string{"aaa authorization exec default group port49 local",
 			"aaa authorization commands 1 default group port49 local",
@@ -118,7 +115,6 @@ var shipped = map[string]Dialect{
 			"allow-configuration", "deny-configuration", "allow-commands-regexps", "deny-commands-regexps",
 			"allow-configuration-regexps", "deny-configuration-regexps"},
 		InertAttributes: []string{"home-directory"},
-		EnableUsername:  EnablePrincipal,
 		LocalAccounts: []string{`^set\s+system\s+login\s+user\s+"?([^\s"]+)`,
 			`^\s*(?:(?:protect|inactive):\s+)*user\s+"?([^\s"{]+)"?\s*\{`},
 		ConfigChecks: []ConfigCheck{{Match: `authentication-order .*\bpassword\b`, Says: "a FAIL from port49 falls " +
@@ -376,19 +372,19 @@ func TestEveryReleasedSetIsFrozen(t *testing.T) {
 var releasedGeneric = map[string]Dialect{
 	"1.0.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-		EnableUsername: EnablePrincipal},
+	},
 	"1.1.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-		EnableUsername: EnablePrincipal},
+	},
 	"1.2.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-		EnableUsername: EnablePrincipal},
+	},
 	"1.3.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-		EnableUsername: EnablePrincipal},
+	},
 	"1.4.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-		EnableUsername: EnablePrincipal},
+	},
 }
 
 // Each released set's generic adapter is its own and frozen, and every set
@@ -511,7 +507,7 @@ func TestOverMergesPerTopLevelKey(t *testing.T) {
 
 // Validate refuses what a device would get wrong silently or loudly.
 func TestValidateNamesTheField(t *testing.T) {
-	ok := Dialect{PipeToken: "|", Supports: []string{"session"}, EnableUsername: EnablePrincipal}
+	ok := Dialect{PipeToken: "|", Supports: []string{"session"}}
 	for field, d := range map[string]Dialect{
 		"supports":                        {PipeToken: "|"},
 		"supports[0] is not a capability": {PipeToken: "|", Supports: []string{"telnet"}},
@@ -559,8 +555,7 @@ func TestValidateNamesTheField(t *testing.T) {
 // priv-lvl=99 (L18-cisco_iosxe.md, variant 7), and PrivLvl never numbers such
 // a level from ceiling_levels instead.
 func TestValidateRefusesARenderedPrivLvlThatIsNotALevel(t *testing.T) {
-	ok := Dialect{PipeToken: "|", Supports: []string{"session"}, CeilingLevels: map[string]uint8{"admin": 15},
-		EnableUsername: EnablePrincipal}
+	ok := Dialect{PipeToken: "|", Supports: []string{"session"}, CeilingLevels: map[string]uint8{"admin": 15}}
 	for _, a := range []string{"priv-lvl=16", "priv-lvl=99", "priv-lvl=abc", "priv-lvl=", "priv-lvl*-1"} {
 		d := with(ok, func(d *Dialect) { d.Levels = map[string][]string{"admin": {a}} })
 		if err := Validate("x", d); err == nil || !strings.Contains(err.Error(), "platforms.x.privilege.admin[0]: not a privilege level; they run 0 to 15") || strings.Contains(err.Error(), a) {
@@ -579,7 +574,7 @@ func TestValidateRefusesARenderedPrivLvlThatIsNotALevel(t *testing.T) {
 // A device_config line is one printable ASCII line, so an operator's adapter
 // cannot slip a second line, or a byte a terminal acts on, into what is pasted.
 func TestValidateRefusesADeviceConfigLineThatIsNotOneLine(t *testing.T) {
-	ok := Dialect{PipeToken: "|", Supports: []string{"session"}, EnableUsername: EnablePrincipal}
+	ok := Dialect{PipeToken: "|", Supports: []string{"session"}}
 	for _, line := range []string{"", "  ", "a\tb", "a\rb", "a\x1bb", "café", "a\x7fb"} {
 		d := with(ok, func(d *Dialect) { d.DeviceConfig = []string{"aaa new-model", line} })
 		if err := Validate("x", d); err == nil || !strings.Contains(err.Error(), "platforms.x.device_config[1]") {
@@ -770,7 +765,7 @@ func TestSpecOfRoundTrips(t *testing.T) {
 		t.Fatalf("Dialect has %d fields and Spec %d keys", n, m)
 	}
 	keys := SpecKeys()
-	if len(keys) != reflect.TypeOf(Spec{}).NumField() || keys[0] != "supports" || !slices.Contains(keys, "enable_username") {
+	if len(keys) != reflect.TypeOf(Spec{}).NumField() || keys[0] != "supports" || slices.Contains(keys, "enable_username") {
 		t.Fatalf("keys %v", keys)
 	}
 }

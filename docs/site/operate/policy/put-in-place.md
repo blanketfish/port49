@@ -19,7 +19,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 1. On **your computer**, test the file, and compare it with the one in use (here `old-policy.yaml`):
 
     ```sh title="On your computer, in your policy folder"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml
     port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
     ```
 

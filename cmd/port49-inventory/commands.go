@@ -24,7 +24,8 @@ var commandNotes = map[string]string{
 	"port49-inventory": "It runs until you stop it. Make its signing key once with `port49d key inventory`. To make it read " +
 		"its sources now, use `port49-inventory sync`.",
 	"port49-inventory check-config": "Run it after an edit and before a restart, as the user the service runs as, because it checks that this user may use each file. " +
-		"It reads no secret and doesn't ask NetBox or Nautobot, so it can't tell whether the token is right.",
+		"It reads no secret and doesn't ask NetBox or Nautobot, so it can't tell whether the token is right. It prints each file and folder the " +
+		"config uses, and says which ones the config leaves to a default.",
 	"port49-inventory sync": "Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another " +
 		"computer, use `port49 inventory sync`. It waits up to 6 minutes.\n\n" +
 		"If many devices would get another TACACS+ key or address, or move between TCP and TLS, the service holds that back and prints an " +

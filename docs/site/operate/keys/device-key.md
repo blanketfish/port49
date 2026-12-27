@@ -50,10 +50,10 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
       key device tacacs_v2 --dir /k --device-owner 0 --device-group 65532
     ```
 
-    In the policy its path is `/run/port49/keys/tacacs_v2`. Save a copy with your other secrets:
+    In the policy its path is `/etc/port49/keys/tacacs_v2`. Save a copy with your other secrets:
 
     ```sh title="On the port49d server, in the Compose folder"
-    (umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
+    (umask 077; docker compose cp port49d:/etc/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
     ```
 
 === "Helm"
@@ -70,7 +70,7 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
       --dry-run=client -o yaml | kubectl apply -f -
     ```
 
-    In the policy its path is `/run/port49/keys/core_v2`. Save `~/port49-secrets` again, and delete it here.
+    In the policy its path is `/etc/port49/keys/core_v2`. Save `~/port49-secrets` again, and delete it here.
 
 ## 2. Name it in the policy
 

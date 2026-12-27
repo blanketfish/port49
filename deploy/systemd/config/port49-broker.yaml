@@ -1,46 +1,28 @@
-# port49-broker on a systemd host (plan 12b): /etc/port49/port49-broker.yaml.
-metrics_listen: "127.0.0.1:9050"
-inventory_file: /etc/port49/inventory.yaml
-# To read the devices from NetBox or Nautobot, see the page "From NetBox or Nautobot" of the docs. Then remove
-# the line above and uncomment this block.
+# port49-broker on a systemd host: /etc/port49/port49-broker.yaml. What is left out takes the path the package
+# lays out: `port49-broker check-config` lists each one and says which are defaults.
+encryption:
+  current: {id: e1, secret_ref: file:/etc/port49/secrets/broker-encryption.key}
+# To read the devices from NetBox or Nautobot, see "From NetBox or Nautobot" in the docs. Then uncomment
+# this block (the default /etc/port49/inventory.yaml is used only without it).
 # inventory:
 #   service:
 #     url: https://port49-inventory.example.com:8445
 #     verify_key_files: [/etc/port49/inventory-signing.pub]
-encryption:
-  current: {id: e1, secret_ref: file:/etc/port49/secrets/broker-encryption.key}
 broker:
-  listen: ":8443"
-  tls_cert_file: /etc/port49/broker/broker.pem
-  tls_key_file: /etc/port49/broker/broker-key.pem
   # Who may sign in. trust_anchor_file is the CA that signs your people's client certificates.
   # For OIDC sign-in, add an oidc entry under humans (the OIDC sign-in page of the docs shows one).
-  # hardware_key_touch is what admin calls (port49 revoke and the like) check: the person's key
-  # must be a genuine YubiKey. The package ships Yubico's certificates for that at the path below.
-  # To trust another maker's keys too, copy the file, add their certificates to the copy, and
-  # point attestation_roots_file at it.
   identity:
     humans:
       - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
-    per_login_mfa:
-      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
-  policy_file: /etc/port49/policy.yaml
-  # StateDirectory=port49-broker in the unit: 0700, owned by port49-broker, and it holds
-  # the issuing CA's key.
-  state_dir: /var/lib/port49-broker
   # How a revoked client certificate is noticed: each certificate's own OCSP responder here.
   # Name your CA's CRLs instead with crls: (and leave on_unavailable at refuse); the page
   # https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/ says how.
   # Never set disabled: true outside a trial.
   certificate_status: {ocsp: {use_aia: true}}
-  #
-  # The directory (LDAP groups) is off. See deploy/compose/config/port49-broker.yaml for the
-  # full block, and https://blanketfish.github.io/port49/latest/install/sign-in/groups/ for PORT49_SITE
+  # The directory (LDAP groups) is off. See deploy/compose/config/port49-broker.yaml for the full
+  # block, and https://blanketfish.github.io/port49/latest/install/sign-in/groups/ for PORT49_SITE
   # and the keytab.
 stores:
   directory:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-1.example.com:2379, https://etcd-2.example.com:2379, https://etcd-3.example.com:2379]
-      ca_file: /etc/port49/etcd/ca.pem
-      broker: {cert_file: /etc/port49/etcd/port49-broker.pem, key_file: /etc/port49/etcd/port49-broker-key.pem}

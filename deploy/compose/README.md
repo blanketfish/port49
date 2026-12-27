@@ -146,7 +146,7 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
 
     You type this key into each device later. `cat local/keys/tacacs_v1` shows it: do that where nobody else sees your screen.
 
-Both commands also print advice for a systemd install. Ignore it: here the policy names the file `/run/port49/keys/tacacs_v1`.
+Both commands also print advice for a systemd install. Ignore it: here the policy names the file `/etc/port49/keys/tacacs_v1`.
 
 To check, list the files:
 
@@ -196,7 +196,7 @@ and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](htt
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
     certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/security-key/)).
 
-**OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep `per_login_mfa:`.
+**OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line.
 
 ```yaml title="config/port49-broker.yaml"
 broker:
@@ -217,8 +217,7 @@ broker:
   and Okta, `preferred_username` with `scopes: [profile]`. Entra ID also needs a setting of its own ([both, untested](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
-**Directory password.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep
-`per_login_mfa:`. Add the `directory:` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/). In `policy.yaml`, delete
+**Directory password.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Add the `directory:` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/). In `policy.yaml`, delete
 `username:` from every subject, because the directory supplies the names.
 
 ```yaml title="config/port49-broker.yaml"
@@ -316,7 +315,7 @@ When you need it: [more servers](https://blanketfish.github.io/port49/latest/ins
 | Volume | Holds | Mounted in |
 |---|---|---|
 | `port49d-etc` | `port49d.yaml`, policy, inventory, etcd CA, port49d's etcd certificate and key, `secrets/encryption.key` | port49d, read-only |
-| `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/run/port49/keys` |
+| `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/etc/port49/keys` |
 | `broker-etc` | `port49-broker.yaml`, policy, inventory, etcd CA, the broker's etcd and TLS files, `secrets/broker-encryption.key` | port49-broker, read-only |
 | `etcd-pki` | the CA and the three members' certificates and keys | etcd-1..3, read-only |
 | `etcd-root` | etcd's root certificate and key, and `store-roles`' output | etcd-init only |
@@ -452,7 +451,7 @@ Run the commands in **the Compose folder**.
 
 ```text title="What the log says"
 config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied
-config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...
+config: keys.k version 1 secret_ref file:/etc/port49/keys/tacacs_v1: ...
 ```
 
 `lstat` means the file is missing, and `open` means the service can't read it. A line with `keys.` names a device's key.

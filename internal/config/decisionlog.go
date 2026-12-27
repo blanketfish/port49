@@ -31,9 +31,9 @@ type DecisionLog struct {
 // checks: what port49d re-reads at SIGHUP. It resolves no secret and decodes
 // as strictly as Load.
 func DecisionLogOf(raw []byte, now time.Time) (DecisionLog, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return DecisionLog{}, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return DecisionLog{}, err
 	}
 	return decisionLog(f.DecisionLog, now)
 }

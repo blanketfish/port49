@@ -25,7 +25,6 @@ metrics_listen: ":9049"
 {{ include "port49.inventorySource" (dict "root" . "stateDir" "") }}
 policy: {file: /etc/port49/config/policy.yaml, watch_interval: 5s}
 {{ include "port49.encryption" . }}
-key_secret_refs: {file_dir: /run/port49/keys}
 accounting:
   spool_path: /var/spool/port49d/data/acct.jsonl
 {{- if .Values.tlsListener.enabled }}

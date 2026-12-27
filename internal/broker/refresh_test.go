@@ -1710,7 +1710,7 @@ func TestApplyMarksAtStartSkipsAnUnreadableContext(t *testing.T) {
 	ctx := context.Background()
 	f.liveContext(t, "leaf1", "alice", alicePrincipal, store.CertKey("CN=Corp CA", "0a"))
 	k := store.ContextKey{NAS: "leaf1", Username: "alice"}
-	f.b.Sessions = session.New(unreadableAt{Store: f.st, k: k}, f.b.Now, time.Hour, time.Hour)
+	f.b.Sessions = session.New(unreadableAt{Store: f.st, k: k}, f.b.Now, time.Hour)
 	n, err := f.b.ApplyMarksAtStart(ctx, []store.Revocation{
 		{Kind: store.RevocationCert, Key: store.CertKey("CN=Corp CA", "0a"), At: f.now},
 	})

@@ -120,7 +120,6 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
       - name: netbox
         type: netbox                # or nautobot
         url: https://netbox.example.com
-        filter: {tags: [port49]}
     ```
 
 === "Containers"
@@ -132,7 +131,6 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
       - name: netbox
         type: netbox                # or nautobot
         url: https://netbox.example.com
-        filter: {tags: [port49]}
     ```
 
 === "Helm"
@@ -152,11 +150,10 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
           url: https://netbox.example.com
           ca_file: /etc/port49/inventory/source-ca.pem
           token_secret_ref: file:/etc/port49/inventory/source-token
-          filter: {tags: [port49]}
     ```
 
-Reference: [`type`](../../reference/config/port49-inventory.md#sync-type), [`url`](../../reference/config/port49-inventory.md#sync-url),
-[`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags).
+port49 takes the devices with the tag `port49` ([another tag](../../reference/config/port49-inventory.md#sync-filter-tags)). Reference:
+[`type`](../../reference/config/port49-inventory.md#sync-type), [`url`](../../reference/config/port49-inventory.md#sync-url).
 
 Then put your devices' network in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr), in place of the
 example. Nobody can log in to a device that no key group covers.
@@ -212,7 +209,8 @@ example. Nobody can log in to a device that no key group covers.
 [`check-config`](../../reference/commands/port49-inventory.md#port49-inventory-check-config) must report 0 refusals. The dry run
 ([`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync)) says:
 
-- **On a new install:** `the sources name no device`. That's right.
+- **On a new install:** `refused; no bundle is published yet: the sources name no device`, then
+  `source netbox read no device: ... That is normal until the first device has the tag`. That's right.
 - **With tagged devices:** `bundle 1 is current`. `--show-left-out` lists
   [devices port49 can't serve](../../troubleshoot/devices-left-out.md).
 
@@ -228,7 +226,8 @@ port49 still reads `inventory.yaml`. Now tell it to get its devices from the inv
 
 === "systemd"
 
-    1. On **every port49d server** and **every broker server**, put this in `port49d.yaml` and `port49-broker.yaml`, in place of `inventory_file`.
+    1. On **every port49d server** and **every broker server**, add this to `port49d.yaml` and `port49-broker.yaml`. port49 then no longer reads
+       `/etc/port49/inventory.yaml`.
        [`verify_key_files`](../../reference/config/port49d.md#inventory-service-verify_key_files) proves that a list came from your inventory sync:
 
         ```yaml title="/etc/port49/port49d.yaml and /etc/port49/port49-broker.yaml"

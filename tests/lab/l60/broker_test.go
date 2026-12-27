@@ -150,7 +150,7 @@ func startBrokerWire(t *testing.T, clientCA *testpki.CA, pivRoots []byte, logTo 
 	br := &broker.Broker{Policy: policy.NewLive(pol),
 		Minter: token.NewMinter(st, log, rand.Reader, token.TagKey([]byte("l60")), b.now, 64),
 		Store:  st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: b.now,
-		MaxSessionAge: 8 * time.Hour, BatchMax: 4, Sessions: session.New(st, b.now, time.Hour, time.Hour),
+		MaxSessionAge: 8 * time.Hour, BatchMax: 4, Sessions: session.New(st, b.now, time.Hour),
 		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
 	if pivRoots != nil {
 		anchors, err := pivattest.ParseAnchors(pivRoots)

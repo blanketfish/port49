@@ -15,13 +15,12 @@ You need the changed `policy.yaml`, the version in use now (here `old-policy.yam
 NetBox or Nautobot, save it with [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export).
 
 ```sh title="On your computer, in your policy folder"
-port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+port49 policy test --policy policy.yaml --inventory inventory.yaml
 port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
 ```
 
 - [`policy test`](../../reference/commands/port49.md#port49-policy-test) loads the file as port49d does and runs its tests. You should see `0 failed`.
-  `port49d.yaml` is a copy of your server's file ([why](../../install/first-policy.md#3-test-it)). Read the `report:` lines too: they
-  don't fail the test, and may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
+  Read the `report:` lines too: they don't fail the test, and may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
   long](../../install/device/juniper-junos.md#junos-reply-size).
 - [`policy diff`](../../reference/commands/port49.md#port49-policy-diff) lists every change in access, for everyone on every device.
 
@@ -115,8 +114,7 @@ acknowledge:
 
 ## Run the checks on every pull request {#run-the-checks-in-ci}
 
-This is a GitHub Actions job. It needs no password or key. Keep a copy of `port49d.yaml` and an up-to-date
-`inventory.yaml` in the repository.
+This is a GitHub Actions job. It needs no password or key. Keep an up-to-date `inventory.yaml` in the repository.
 
 ```yaml title=".github/workflows/policy.yml"
 name: policy
@@ -139,7 +137,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/port49" --version
       - name: port49 policy test
-        run: port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+        run: port49 policy test --policy policy.yaml --inventory inventory.yaml
       - name: port49 policy diff
         run: |
           git fetch --depth=1 origin "$GITHUB_BASE_REF"

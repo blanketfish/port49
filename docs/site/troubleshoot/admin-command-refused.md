@@ -35,11 +35,21 @@ The broker checks that your YubiKey is a genuine one, with the file in
 port49 ships them. For a newer Yubico certificate, copy the shipped file and add the missing certificate to
 the copy.
 
+The shipped config leaves the setting out, and port49 then uses the shipped file. To use your own, add this under `broker.identity` in the
+broker's config:
+
+```yaml title="port49-broker.yaml"
+broker:
+  identity:
+    per_login_mfa:
+      hardware_key_touch: {attestation_roots_file: /etc/port49/broker/attestation-roots.pem}
+```
+
 === "systemd"
 
     The shipped file is `/usr/share/port49/yubico-piv-attestation-roots.pem`. If it is missing,
-    [put it back](../agents/sign-in.md#attestation-roots). On **the broker server**, save a copy of your own as `/etc/port49/broker/attestation-roots.pem`, name it in
-    `/etc/port49/port49-broker.yaml`, and restart the broker:
+    [put it back](../agents/sign-in.md#attestation-roots). On **the broker server**, save a copy of your own as `/etc/port49/broker/attestation-roots.pem`,
+    add the lines to `/etc/port49/port49-broker.yaml`, and restart the broker:
 
     ```sh title="On the broker server"
     sudo systemctl restart port49-broker
@@ -47,8 +57,8 @@ the copy.
 
 === "Containers"
 
-    The shipped file is in the image. In **the Compose folder**, save a copy of your own as `local/broker/attestation-roots.pem`, and set
-    `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`:
+    The shipped file is in the image. In **the Compose folder**, save a copy of your own as `local/broker/attestation-roots.pem`, and add the
+    lines to `config/port49-broker.yaml`:
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose up -d

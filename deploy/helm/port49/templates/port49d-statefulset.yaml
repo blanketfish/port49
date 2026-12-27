@@ -81,7 +81,7 @@ spec:
             # Whole-volume mounts, never subPath: the kubelet updates a whole mount in place, so a
             # key version added to a Secret reaches port49d with no restart.
             - {name: config, mountPath: /etc/port49/config, readOnly: true}
-            - {name: keys, mountPath: /run/port49/keys, readOnly: true}
+            - {name: keys, mountPath: /etc/port49/keys, readOnly: true}
             - {name: encryption, mountPath: /etc/port49/secrets, readOnly: true}
             - {name: etcd-ca, mountPath: /etc/port49/etcd-ca, readOnly: true}
             - {name: etcd-client, mountPath: /etc/port49/etcd, readOnly: true}

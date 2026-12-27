@@ -118,6 +118,8 @@ type perLoginMFAYAML struct {
 		AMR       []string `yaml:"amr"`
 		ACRValues string   `yaml:"acr_values"`
 	} `yaml:"idp_mfa"`
+	// rootsDefault is set when the roots file is the package's, because the config named none.
+	rootsDefault bool
 }
 
 const mfaKey = "broker.identity.per_login_mfa"
@@ -176,11 +178,7 @@ func checkPerLoginMFA(y perLoginMFAYAML, humanOIDC bool) (*oidc.PerLoginMFA, err
 	}
 	out := &oidc.PerLoginMFA{IdPMFA: y.IdPMFA != nil}
 	if t := y.HardwareKeyTouch; t != nil {
-		if t.AttestationRootsFile == "" {
-			return nil, errors.New("config: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file " +
-				"is required: the PEM roots a touch key's attestation chains to")
-		}
-		out.AttestationRootsFile = t.AttestationRootsFile
+		out.AttestationRootsFile, out.RootsDefault = t.AttestationRootsFile, y.rootsDefault
 	}
 	if m := y.IdPMFA; m != nil {
 		for i, v := range m.AMR {

@@ -48,6 +48,11 @@ func newTree(t *testing.T) *tree {
 		t.Fatal(err)
 	}
 	tr := &tree{t: t, dir: dir}
+	// The files a shipped config leaves out are looked for where the package puts them, here under the tree.
+	t.Cleanup(config.UseLayout(config.FileLayout{Etc: filepath.Join(dir, "/etc/port49"),
+		BrokerState: filepath.Join(dir, "/var/lib/port49-broker"), InventoryEtc: filepath.Join(dir, "/etc/port49-inventory"),
+		InventoryState: filepath.Join(dir, "/var/lib/port49-inventory"), Spool: filepath.Join(dir, "/var/spool/port49d"),
+		Share: filepath.Join(dir, "/usr/share/port49")}))
 	tr.move = func(s string) string {
 		for _, r := range roots {
 			s = strings.ReplaceAll(s, r, filepath.Join(dir, r))
@@ -133,7 +138,8 @@ func (tr *tree) load(dir string) (d, b config.Config) {
 func TestTheSystemdConfigsLoad(t *testing.T) {
 	tr := newTree(t)
 	d, b := tr.load("deploy/systemd/config")
-	if want := filepath.Join(tr.dir, "/etc/port49/keys"); d.KeySecretRefs.FileDir != want {
+	// Left out, it is the default: /etc/port49/keys, where `port49d key device` writes.
+	if want := "/etc/port49/keys"; d.KeySecretRefs.FileDir != want {
 		t.Errorf("key_secret_refs.file_dir is %q, want %s", d.KeySecretRefs.FileDir, want)
 	}
 	for _, name := range []string{"port49d.yaml", "port49-broker.yaml"} {
@@ -186,6 +192,16 @@ func TestTheInventoryServiceConfigsLoad(t *testing.T) {
 		c, err := load(filepath.Join(tr.dir, "/etc/port49", name))
 		if err != nil {
 			t.Fatalf("%s with inventory.service: %v", name, err)
+		}
+		// A SIGHUP reads the service block again, from the same bytes: with the shipped configs, which leave etcd's CA out, it must
+		// get what the start got, or a removed signing key stays trusted until a restart.
+		role := config.RoleDaemon
+		if name == "port49-broker.yaml" {
+			role = config.RoleBroker
+		}
+		again, err := config.InventoryServiceOf([]byte(tr.move(body)), role)
+		if err != nil || again == nil || !reflect.DeepEqual(again.VerifyKeyFiles, c.InventoryService.VerifyKeyFiles) || again.CAFile != c.InventoryService.CAFile {
+			t.Errorf("%s: a reload reads %+v (%v), the start read %+v", name, again, err, c.InventoryService)
 		}
 		is := c.InventoryService
 		if c.InventoryFile != "" || is == nil {
@@ -324,6 +340,8 @@ func TestTheShippedBrokerConfigsTrustTheShippedYubicoRoots(t *testing.T) {
 			if strings.Contains(raw, "\n  client_ca_file:") {
 				t.Fatalf("%s still uses the client_ca_file shorthand, so it names no attestation roots", c.dir)
 			}
+			// The smokes' own roots go in through shapetest.AdminBroker: it has to take every shipped broker config.
+			shapetest.AdminBroker(t, raw, "/etc/port49/broker/attestation-roots.pem")
 			bp := tr.install(c.dir+"/port49-broker.yaml", "/etc/port49/port49-broker.yaml")
 			b, err := config.LoadBroker(bp)
 			if err != nil {

@@ -55,6 +55,8 @@ port49-inventory check-config [--config FILE] [--as-root]
 
 Run it after an edit and before a restart, as the user the service runs as, because it checks that this user may use each file. It reads no secret and doesn't ask NetBox or Nautobot, so it can't tell whether the token is right.
 
+It prints each file and folder the config uses, and says which ones the config leaves to a default.
+
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--as-root` | nothing | Allow this to run as root. Use it only if port49-inventory itself runs as root: root can open files that another user can't. |

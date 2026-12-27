@@ -114,7 +114,7 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 		// config that fails to load for another reason does not hide this line.
 		listen, lerr := offlineMetricsListenOf(*cfgPath)
 		if lerr != nil {
-			listen = ":9050"
+			listen = config.DefaultBrokerMetricsListen
 		}
 		if err := answeringOn(ctx, listen, "port49-broker", "broker.state_dir"); err != nil {
 			fmt.Fprintf(out, "%s%v\n", offlineSay, err)
@@ -260,7 +260,7 @@ var offlineOwnerName = func(uid uint32) string {
 // config.LoadBroker makes: the owner check must not wait for a whole config to load, since a config
 // that fails for another reason (a file or a key the owner holds, as root cannot read it) would
 // otherwise hide the one line that tells root to run the command as the owner. ok is false when the
-// file does not read or names no directory; the load then says what is wrong.
+// file does not read or names a directory that is not absolute; the load then says what is wrong.
 func offlineStateDirOf(cfgPath string) (string, bool) {
 	raw, err := config.ReadRegular(cfgPath, config.MaxConfigSize)
 	if err != nil {
@@ -271,7 +271,13 @@ func offlineStateDirOf(cfgPath string) (string, bool) {
 			StateDir string `yaml:"state_dir"`
 		} `yaml:"broker"`
 	}
-	if yaml.Unmarshal(raw, &c) != nil || !filepath.IsAbs(c.Broker.StateDir) {
+	if yaml.Unmarshal(raw, &c) != nil {
+		return "", false
+	}
+	if c.Broker.StateDir == "" {
+		return config.Layout.BrokerState, true // left out: the package's folder, as the start takes it
+	}
+	if !filepath.IsAbs(c.Broker.StateDir) {
 		return "", false
 	}
 	return c.Broker.StateDir, true
@@ -281,7 +287,7 @@ func offlineStateDirOf(cfgPath string) (string, bool) {
 // names none, and an error when the file does not read or parse (healthcheck exits 1 on it; the offline
 // caller falls back to the default, since the load then says what is wrong).
 func offlineMetricsListenOf(cfgPath string) (string, error) {
-	return healthcheck.MetricsListen(cfgPath, ":9050")
+	return healthcheck.MetricsListen(cfgPath, config.DefaultBrokerMetricsListen)
 }
 
 // offlineOwnerHint is the refusal of a state path another user owns, in the
@@ -417,7 +423,7 @@ func offlineBroker(ctx context.Context, cfgPath string, log, out io.Writer) (run
 		ContextIdleTTL: cfg.ContextIdleTTL, GraceWindow: cfg.Session.GraceWindow, RevokeTimeout: revokeRunTimeout,
 		Proc: "port49-broker"}
 	brk.Redact = redactorFor(brk.Policy)
-	brk.Sessions = session.New(st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
+	brk.Sessions = session.New(st, time.Now, cfg.ContextIdleTTL)
 	brk.Say = func(format string, args ...any) { fmt.Fprintf(out, "port49-broker: "+format+"\n", args...) }
 	run.brk, run.stateDir, run.close = brk, cfg.Broker.StateDir, closeAll
 	return run, nil

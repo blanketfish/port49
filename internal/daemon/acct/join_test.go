@@ -44,7 +44,7 @@ func TestTheFirstWindowsStopAfterASecondLoginIsResolved(t *testing.T) {
 		AuthFailureWindow: time.Minute}, time.Now)
 	an := authen.New(st, decision.NewJSONLines(&bytes.Buffer{}), l, metrics.New(prometheus.NewRegistry()), time.Now,
 		func() string { ids++; return fmt.Sprintf("ctx%d", ids) },
-		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(tagKey))
+		15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(tagKey))
 	login := func(secret string) {
 		t.Helper()
 		reply, _ := an.NewSession(peer).Start(context.Background(), wire.AuthenStart{Action: wire.AuthenActionLogin,
