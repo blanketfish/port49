@@ -44,11 +44,16 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		if err != nil {
 			t.Fatalf("INVALID: the OpenSSH login: %s", l106Err(err))
 		}
-		fmt.Fprint(m.in, "exit\n") // closes the shell; ControlPersist keeps the master
+		fmt.Fprint(m.in, "quit\n") // closes the CLI and the shell; ControlPersist keeps the master
 		for end := time.Now().Add(20 * time.Second); time.Now().Before(end) && !m.ended(); time.Sleep(300 * time.Millisecond) {
 		}
 		up, said2 := m.check()
 		e.note("%s: A closed the shell (ssh exited %v); the master connection is running: %v (%s)", tag, m.ended(), up, said2)
+		rows0 := len(l106SessionIDs(e.listOf(e.shB), sliceUser))
+		e.note("%s: before the revoke, rows of A's in the session table: %d", tag, rows0)
+		if rows0 != 0 || !up {
+			t.Fatalf("INVALID: cell g set-up: A's shell is still open (%d rows) or the master is not running (%v)", rows0, up)
+		}
 		rev, code := e.bob.run("--principal", slicePrincipal)
 		e.note("%s: B revoked A (exit %d): %s", tag, code, l106Say(firstLine(rev)))
 		listed := e.listOf(e.shB)
@@ -100,17 +105,17 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 			}
 			return typed(l, b, say, "tools system disconnect user "+sliceUser)
 		}},
-		{"sudo ss and kill from bash", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
+		{"kill A's sshd from bash", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
 			defer l106Cmd(l, b, "exit", 20*time.Second)
-			typed(l, b, say, "bash", "sudo -n true && echo SUDO_OK")
-			out, _, _, _ := l106Cmd(l, b, "sudo -n ss -tnp | grep ':"+port+" '", 30*time.Second)
-			say("`sudo -n ss -tnp | grep :%s`:\n\n```\n%s\n```", port, l106Head(l106Clean(out), 1500))
-			m := regexp.MustCompile(`pid=(\d+)`).FindStringSubmatch(out)
+			cmds := typed(l, b, say, "bash", "sudo -n -l", "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" '")
+			out, _, _, _ := l106Cmd(l, b, "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" .priv'", 30*time.Second)
+			m := regexp.MustCompile(`(?m)^\s*(\d+)\s+\d+\s+root\s+sshd-session: ` + sliceUser + ` \[priv\]`).FindStringSubmatch(out)
 			if m == nil {
-				say("no pid for the client port %s", port)
-				return []string{"bash", "sudo -n ss -tnp"}
+				say("no [priv] process of A's found")
+				return cmds
 			}
-			return append([]string{"bash", "sudo -n ss -tnp"}, typed(l, b, say, "sudo -n kill "+m[1])...)
+			cmds = append(cmds, typed(l, b, say, "kill "+m[1])...)
+			return append(cmds, typed(l, b, say, "sudo -n kill "+m[1], "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" '")...)
 		}},
 		{"disable and enable the mgmt ssh server", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
 			defer exec.Command("docker", "exec", l76Container, "sr_cli", "-d", "--candidate-mode", "--commit-at-end", "--", "set / system ssh-server mgmt admin-state enable").Run()
