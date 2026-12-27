@@ -1164,6 +1164,13 @@ func Run(t *testing.T, b Backend) {
 		{"MFAProofKeepsTheLaterAndExpires", MFAProofKeepsTheLaterAndExpires},
 		{"SignInAttemptsCountInAFixedWindow", SignInAttemptsCountInAFixedWindow},
 		{"SignInAttemptsCountEveryRacer", SignInAttemptsCountEveryRacer},
+		{"SignInTriesFollowTheSchedule", SignInTriesFollowTheSchedule},
+		{"SignInHeldTriesWriteNothing", SignInHeldTriesWriteNothing},
+		{"SignInTriesEndAfter24Hours", SignInTriesEndAfter24Hours},
+		{"SignInTriesCountEveryRacer", SignInTriesCountEveryRacer},
+		{"SignInTriesGiveBack", SignInTriesGiveBack},
+		{"SignInTriesClear", SignInTriesClear},
+		{"SignInTriesRaceWithGiveBack", SignInTriesRaceWithGiveBack},
 		{"OIDCRecordsRefuseWhatCannotBeKept", OIDCRecordsRefuseWhatCannotBeKept},
 	} {
 		p := p

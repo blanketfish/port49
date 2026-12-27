@@ -16,5 +16,5 @@ func init() {
 	}
 	mustSay["start/background/revocation.md"] = []string{"port49 revoke", "credential_revoked", "an open session goes on",
 		"revoke --mine` is not enough"}
-	mustSay["start/background/identities.md"] = []string{"trust_domain_unresolved", "limit above 9", "The broker won't start if one signed the other"}
+	mustSay["start/background/identities.md"] = []string{"trust_domain_unresolved", "**Wrong passwords.**", "The broker won't start if one signed the other"}
 }

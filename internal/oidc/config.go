@@ -169,15 +169,18 @@ type PerLoginMFA struct {
 // PasswordSignIn is a type: directory_password human verifier resolved
 // (plan 9e; spec §13 decision 47 ruling 18).
 type PasswordSignIn struct {
-	PrincipalDomains     []string
-	Filter               string
-	OpenUntil            time.Time     // zero: no rollout window
-	NewEntriesFor        time.Duration // 0: off
-	ReopenFor            time.Duration
+	PrincipalDomains []string
+	Filter           string
+	OpenUntil        time.Time     // zero: no rollout window
+	NewEntriesFor    time.Duration // 0: off
+	ReopenFor        time.Duration
+	// FailuresPerPrincipal is the tries judged per person: the last of them, if wrong, starts a wait of
+	// a minute, and each wrong try after it a longer one (store.SignInWaits). The count has no window; it ends 24 h after the last counted try.
 	FailuresPerPrincipal int
 	FailuresPerSource    int // 0: off
-	Window               time.Duration
-	TOTPLabel            string // "" is "port49 (<broker host>)", filled at start
+	// Window is the fixed window of the per-source limit alone.
+	Window    time.Duration
+	TOTPLabel string // "" is "port49 (<broker host>)", filled at start
 }
 
 const (

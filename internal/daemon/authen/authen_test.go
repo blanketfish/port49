@@ -594,6 +594,14 @@ func (noStore) UndoSignInAttempt(context.Context, string) error { panic("store c
 
 func (noStore) ClearSignInAttempts(context.Context, string) (int, error) { panic("store called") }
 
+func (noStore) NoteSignInTry(context.Context, string, int) (store.SignInTry, error) {
+	panic("store called")
+}
+
+func (noStore) UndoSignInTry(context.Context, string, store.SignInTry) error { panic("store called") }
+
+func (noStore) ClearSignInTries(context.Context, string) (int, error) { panic("store called") }
+
 var _ store.Store = noStore{}
 
 func TestEmptyCanonicalUsernameFailsWithoutStoreLookup(t *testing.T) {

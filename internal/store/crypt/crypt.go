@@ -1147,6 +1147,20 @@ func (w *wrapped) ClearSignInAttempts(ctx context.Context, key string) (int, err
 	return w.inner.ClearSignInAttempts(ctx, key)
 }
 
+// The per-person tries pass through as the counts do: a key, a count and
+// the end of a wait.
+func (w *wrapped) NoteSignInTry(ctx context.Context, key string, free int) (store.SignInTry, error) {
+	return w.inner.NoteSignInTry(ctx, key, free)
+}
+
+func (w *wrapped) UndoSignInTry(ctx context.Context, key string, t store.SignInTry) error {
+	return w.inner.UndoSignInTry(ctx, key, t)
+}
+
+func (w *wrapped) ClearSignInTries(ctx context.Context, key string) (int, error) {
+	return w.inner.ClearSignInTries(ctx, key)
+}
+
 // membershipSecret is a membership's sealed part, bound to its principal.
 // MapKeys and Refused are sealed as well as kept in the clear: the clear
 // copies are the backend's index, the sealed ones the truth.

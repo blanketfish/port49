@@ -2774,7 +2774,7 @@ refused request named; any other path is recorded `mint`.
 | `issue_touch_required` | `issue`, `enroll`: the broker has `require_hardware_key_touch` on (§13 decision 77) and the request, at `POST /v1/certificate`, `/v1/sign-in` or `/v1/sign-in/confirm`, carried no touch proof, or, with an OIDC sign-in, its body never arrived (a missed touch or a cancelled login). Nothing is spent, counted or asked of the directory. The API answers 401, naming what to do. A person with no security key sees this, and the setting is the operator's |
 | `issue_touch_refused` | `issue`, `enroll`: a touch proof came with the request and did not verify (§13 decision 77): a signature not over this request's CSR and this connection's exporter value under the issue label, one made for another purpose (a per-login or admin proof), an attestation that does not chain to the configured roots, is not always-touch, is not the session slot's key's token's, or whose session slot's key is not the CSR's key. The record carries `certificate_touch: {why}`, a fixed word (§5.7's `issue` row). Nothing is spent, counted or asked of the directory. The API answers 401 with the cause. **Alertable on its own**, as `per_login_mfa_refused` is. What a run of them means depends on the route: at `POST /v1/certificate` the record names the person, whose OIDC sign-in is real, and who has no usable key. At `POST /v1/sign-in` and `/v1/sign-in/confirm` the proof is judged before the name or password, so anyone who can reach the broker can cause the record; it says nothing about the password, names nobody and carries only `sign_in.source`. A run of `touch_slot_chain` or `session_slot_chain` is most likely something other than `port49 login` sending requests, or a key that is not a YubiKey: `port49 login` checks the key against the served roots first and stops a person whose key is newer, before sending anything |
 | `sign_in_refused` | `issue`, `enroll`: a directory-password sign-in whose name maps to no entry under the verifier's filters or outside its `principal_domains`, whose code is wrong, replayed or from a clock too far off, whose password the directory refused, whose entry's state the directory refuses (expired, disabled, locked, must change), or whose second factor is another entry's (§13 decision 47). One reason to the caller on purpose, so the API never says whether the name, the password or the code was wrong; the directory's state is said past the code, or before it only when the directory gives that state to the right password alone (§13 decision 47 ruling 7; a locked account's state is never said from a password alone, L67). The record's `sign_in.failed` says which. The API answers 401. Counted against the source, and against the principal once one is known |
-| `sign_in_throttled` | `issue`, `enroll`: the sign-in's principal or source has had `failures_per_principal` or `failures_per_source` failed attempts in the window; nothing was checked (§13 decision 47 D5). The API answers 429 with `Retry-After`. Alert on a rise: someone is spraying |
+| `sign_in_throttled` | `issue`, `enroll`: the sign-in's principal is inside a wait after `failures_per_principal` wrong tries (1 minute, 5, 15, then 1 hour), or its source has had `failures_per_source` failed attempts in the window; nothing was checked (§13 decision 47 D5). The API answers 429 with `Retry-After`. Alert on a rise: someone is spraying |
 | `enrollment_closed` | `issue`: a person with no second factor, and no enrollment window open for them; the password is not checked (§13 decision 47 D2, ruling 4). It says a name exists and has no second factor, without a bind, which is accepted (ruling 7). An operator's `port49 directory reset-second-factor` opens one. The API answers 403 |
 | `enrollment_store_lost` | `issue`, `enroll`: the broker's enrollment store is lost — it has no creation mark (its file or key is missing, a new install not yet initialised by `port49-broker init-enrollments` included), or its file will not unseal (a lost or rotated seal key, tampering) (§13 decision 47 D7). Password sign-in is refused for everyone, before anything is counted or read; certificates already issued, tokens and IdP sign-in serve. The API answers 503. On a new install the operator runs `port49-broker init-enrollments`; otherwise restores the file or the etcd snapshot (`port49 directory import`), or runs `port49 directory reset-second-factor --all`. Alertable: `port49_directory_enrollment_store_ok` reads 0 |
 | `second_factor_enrolled` | `enroll`: a person's TOTP second factor was confirmed with its first code (§13 decision 47 ruling 4). A permit; alertable |
@@ -11141,29 +11141,72 @@ Decisions D1–D13 were ruled by the controller on 2026-10-14; D2, D4, D7, D8, D
   for someone without the code. The cost, accepted by Ryan: port49 never sees "password right, code
   wrong", the signal that a password is stolen; it sees "code right, password wrong" instead. The
   person sees one refusal for any of the three.
-- **D5. Limits.** Two fixed windows in the store: 5 failures per principal and 50 per source per 15
-  minutes (`rate_limits.failures_per_principal`, `failures_per_source`, `window`). Each attempt is
-  counted before it is judged, so parallel attempts cannot pass the limit; a success clears the
-  principal's count and takes its own attempt back from the source's (a 202 that starts an enrollment
-  gives back its source attempt only: the confirm clears the principal's). A broker fault (`503
+- **D5. Limits.** Two limits, in the store. **Per person: waits that grow.** The first
+  `failures_per_principal` (default 5) tries are judged. The 5th wrong one starts a wait of 1 minute,
+  the 6th 5 minutes, the 7th 15 minutes, the 8th and every later one 1 hour; after each wait one try is
+  judged. The schedule is fixed, one table in code (`store.SignInWaits`), with no config key; with
+  `failures_per_principal` F the waits start at the Fth try. The count ends on a successful sign-in, on
+  `port49 directory unlock`, or 24 hours after the last counted try. It has no window, so a busy
+  office's successful sign-ins extend no one's block. A try inside a wait is refused before anything is
+  judged: nothing is written and the wait is not extended, no code step is used, the directory is not
+  asked, and a right code and a wrong one get the same answer. Every other try is counted before it is
+  judged, in one atomic step, so parallel attempts cannot pass the limit. **Per source:** 50 failures per
+  15 minutes in a fixed window (`failures_per_source`, `window`); `window` concerns the source alone.
+  Why growing: a flat count either locks out a person who mistypes twice or lets a guesser start over
+  each window; a wait that grows costs the person who forgot a password a minute. What it costs a
+  guesser, for one name: 31 tries in the first 24 hours (5 at once, then at 1, 6 and 21 minutes, then
+  one an hour: 5 + 3 + 23), and 24 a day after that, because the count ends only 24 hours after their
+  last counted try. Why capped at 1 hour: a longer wait would only hand more of a person's day to
+  whoever guesses at their name. The cap does not stop that: someone who keeps guessing can keep a
+  person from signing in with a password for as long as they go on, because after each wait the one
+  judged try is theirs to take. An unlock helps only until their next tries. People already signed in
+  are unaffected: a held certificate keeps working. (The earlier fixed windows had the same exposure.)
+  Why not stay under the directory's lockout: the directory's own lockout is the directory's business. A wrong password at
+  `port49 login` counts there as it does anywhere else; port49 does not try to stay under it, and says so
+  (see the words below). The counts are the session store's, so per region: N regions allow N times as
+  many tries, and an unlock moves every region's count to a new key at once (R15). A success clears the
+  person's count and takes its own attempt back from the source's. A 202 that starts an enrollment
+  gives back its source attempt and the person's try, with any wait that try started: the password was
+  right, and the confirm that follows must not meet the wait (this holds at `failures_per_principal` 1
+  too). The confirm's own try is counted, so wrong codes there are limited, and a right one clears the
+  count. An `enrollment_closed` answer judged no password or code, so it gives the person's try back
+  too (the source's stays). `port49 directory reset-second-factor <principal>` starts that person's
+  count again as an unlock does; `--all` leaves counts alone. A broker fault (`503
   directory_unavailable`, `store_unavailable`, `issuance_unavailable`, or a lost enrollment store
-  found mid-request) gives back every count the attempt took, since nothing about the person was
-  judged: an outage must not leave an office throttled when it ends. The source is the TCP peer, an
+  found mid-request) gives back every count the attempt took, and the wait it started if that try
+  started one, since nothing about the person was judged: an outage must not leave anyone blocked when
+  it ends. A refused try is never given back, since it counted nothing. The source is the TCP peer, an
   IPv4 /32 or an IPv6 /64. A store error is `503 store_unavailable` and nothing is checked (fail
-  closed). Over the limit: `429 sign_in_throttled`, `Retry-After`, naming the time. `port49
-  directory unlock <principal>` clears a principal's count at 3am. 5 is under the common directory
-  lockout threshold (AD's lockout is commonly set to 10 in 10 minutes). A fixed window lets at most
-  `2 × failures_per_principal − 1` failures through in any one window length (four at the end of
-  one window, five at the start of the next: nine against AD's ten, a margin of one); keep that
-  under the directory's lockout threshold. Measured, L67 (d), on all three directories at a lockout
-  of 10: six wrong sign-ins at the defaults answered 401 five times and 429 once, and the
-  directory's failed count stayed at 5; nine across a window boundary reached 9, not locked, a
-  margin of 1, and a tenth locked the account (`tests/lab/results/L67-openldap.md`,
-  `L67-samba_ad.md`, `L67-windows_ad.md`). Accepted: the
-  per-principal 429 tells a caller that a typed name is a person's; port49 does not hide which names
-  exist (a directory's lockout does the same), and the 429 never names the principal. Behind an L4
-  load balancer or NAT that hides sources, the per-source count is everyone's: raise it or set 0
-  (off).
+  closed). Over a limit: `429 sign_in_throttled` with `Retry-After` in whole seconds, rounded up; no new
+  reason code. The words of a person's wait: "Too many wrong tries. port49 will let you try again in
+  <time left>. Your directory has its own limit, and may have locked your account too. An operator can
+  clear port49's wait with `port49 directory unlock`." The broker cannot know the client's time zone, so
+  its text gives the time left and `port49 login` adds "Try again at <local time>." from `Retry-After` to
+  every 429, rounded up to the next whole minute, with the date when it is not today; it matches none of
+  the broker's words. A locked directory account (775, `account_locked`) says "your directory account
+  is locked. port49 didn't lock it: ask your directory administrator", still only after a right code or
+  a proven password; the general refusal adds, in the same words for everyone, that the directory
+  account may be locked. `port49 directory unlock <principal>` clears a person's count and wait at
+  3am. The 429 tells a caller that a typed name is a person's; port49 does not hide which names exist
+  (a directory's lockout does the same), and the 429 never names the principal. Behind an L4 load
+  balancer or NAT that hides sources, the per-source count is everyone's: raise it or set 0 (off).
+  **What is measured.** L67 (d) measured the earlier design, two fixed windows (5 per person and 50 per
+  source in 15 minutes), on all three directories at a lockout of 10: six wrong sign-ins at the
+  defaults answered 401 five times and 429 once and the directory's failed count stayed at 5 (this
+  still holds: five judged, the sixth refused with no bind); nine across a window boundary reached 9,
+  not locked, a margin of 1, and a tenth locked the account (`tests/lab/results/L67-openldap.md`,
+  `L67-samba_ad.md`, `L67-windows_ad.md`). The straddle has no counterpart now (the waits between the
+  5th and the 9th try total 81 minutes), so the growing schedule, and the directory's failed count
+  after a run of tries over several waits, are unmeasured in the lab; so is the per-region count
+  under the new record (L75 (c) and (d) measured the old one, and their "refused at try 6" and unlock
+  expectations hold by construction: `tests/lab/signin_backoff_unit_test.go`). L67's cell d now
+  expects five judged and four refused with no bind, so a rerun judges the new behaviour. No lab entry
+  is open for them yet. **Accepted as they are:** a given-back try still moves the 24 hours (the
+  count keeps its last counted time); an undo that lands after a clear takes one try from the new
+  count (a directory fault on a try in flight during a success, one extra guess; an unlock changes the
+  key and is safe); and during a rolling upgrade old and new brokers read each other's record as
+  ended, so the limit is weak until the last old broker stops and counts at the upgrade are lost; and a clock stepped back lengthens a wait by the size of the step
+  (the 24 hour life bounds it on etcd; an unlock ends it; the earlier fixed window had the same flaw).
 - **D6. `auth.amr`.** `["pwd", "otp"]` (RFC 8176), in a new record block `auth.directory_password:
   {amr, auth_time, entry_sha256}` on the `issue` and `enroll` permits and on every record a
   directory sign-in's certificate makes, as `auth.oidc` is for 9b's. The certificate's URI carries
