@@ -36,6 +36,10 @@ type l106Run struct {
 	DCRuns           bool        // C's session still ran a show command
 	E                l106Closed  // cell e, with break-glass and port49d stopped
 	EUsed            string      // who ran the command in cell e
+	ECmd             string      // what was typed in cell e when no fix plan was needed
+	EFix             string      // the fix plan break-glass used in cell e
+	CStaysB          bool        // the unrelated user's session still ran after cell b
+	MatchForm        string      // the `match` that listed only A's login (Junos), "" when none did
 	F                l106NewChan // cell f: new channels on the connection that outlived the session
 	FFix             string      // what ended the connection itself, when the documented command did not
 	FFixed           l106NewChan // cell f again after FFix
@@ -53,6 +57,12 @@ type l106NewChan struct {
 	Records                 []string
 	// OthersKept is whether the admin's own session and an unrelated user's still ran a command after the round.
 	OthersKept bool
+	// SimilarKept is whether the session of a login whose name starts with A's still ran a command.
+	SimilarKept bool
+	// ListChecked is whether the listing was read again after the last command, and LeftAfter how
+	// many lines of A's it still held.
+	ListChecked bool
+	LeftAfter   int
 }
 
 // Ran is whether any new channel ran a command.
@@ -185,21 +195,59 @@ func l106Grade(r l106Run) []string {
 	if !r.E.Ended {
 		add("(e) break-glass with port49d stopped did not close A's session")
 	}
+	if !r.CStaysB {
+		add("(b) the unrelated user's session did not survive")
+	}
+	g := r.graded()
+	cmd := r.Cmd
+	if r.F.Ran() {
+		cmd = r.FFix
+	}
 	switch {
 	case !r.F.Tried:
 		add("(f) not measured")
 	case r.F.Ran() && r.FFix == "":
 		add("(f) a new channel on A's surviving SSH connection ran commands, and no command was found that ends the connection")
-	case r.F.Ran() && (r.FFixed.Open() || r.FFixed.Ran()):
-		add("(f) a new channel still opened on A's connection after `%s`", r.FFix)
+	case r.F.Ran() && !r.FFixed.Tried:
+		add("(f) the fix round was not run")
+	default:
+		if g.Open() {
+			add("(f) a new channel still opened on A's connection after `%s`", cmd)
+		}
+		if g.UpAfter60 || g.MuxUpAfter60 {
+			add("(f) A's SSH connection was still up 60 s after `%s`", cmd)
+		}
+		if !g.OthersKept {
+			add("(f) `%s` ended the admin's own session or the unrelated user's", cmd)
+		}
+		if !g.SimilarKept {
+			add("(f) `%s` ended the session of a login whose name starts with A's", cmd)
+		}
+		if !g.ListChecked || g.LeftAfter != 0 {
+			add("(f) the listing still held lines of A's after `%s` (or was not read again)", cmd)
+		}
 	}
-	if r.F.Ran() && r.FFix != "" && !r.FFixed.OthersKept {
-		add("(f) `%s` ended the admin's own session or the unrelated user's", r.FFix)
+	if !r.E.Ended || !r.E.TransportDown {
+		if r.E.Ended {
+			add("(e) break-glass ended A's session but not the SSH connection")
+		}
 	}
-	if r.F.Ran() && r.FFix != "" && r.E.Ended && !r.E.TransportDown {
-		add("(e) break-glass ended A's session but not the SSH connection")
+	switch {
+	case r.FFix != "" && r.EFix != r.FFix:
+		add("(e) break-glass used another command than `%s`", r.FFix)
+	case r.FFix == "" && l106Shape(r.ECmd) != l106Shape(r.Cmd):
+		add("(e) break-glass used another command than `%s`", r.Cmd)
 	}
 	return f
+}
+
+// graded is the round whose result decides cell f: the one after the fix when the documented command
+// left the connection usable, else the first.
+func (r l106Run) graded() l106NewChan {
+	if r.F.Ran() {
+		return r.FFixed
+	}
+	return r.F
 }
 
 // l106Answer is the one-line finding the note leads with.
@@ -296,7 +344,7 @@ func l106Shape(cmd string) string {
 func l106PrivPids(out, user string) []string {
 	var pids []string
 	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
-		if strings.Contains(ln, "sshd: "+user+" ") {
+		if strings.Contains(ln, "sshd: "+user+" [priv]") {
 			if f := strings.Fields(ln); len(f) > 0 && strings.Trim(f[0], "0123456789") == "" {
 				pids = append(pids, f[0])
 			}
@@ -312,7 +360,7 @@ func l106ChildPids(out string, ttys []string) []string {
 	for _, tty := range ttys {
 		n := strings.TrimPrefix(tty, "pts/")
 		for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
-			if strings.Contains(ln, "@"+n+" ") {
+			if strings.Contains(ln, "sshd: remote@"+n+" ") {
 				if f := strings.Fields(ln); len(f) > 0 && strings.Trim(f[0], "0123456789") == "" && strings.Contains(ln, "sshd: ") {
 					pids = append(pids, f[0])
 				}
@@ -320,4 +368,10 @@ func l106ChildPids(out string, ttys []string) []string {
 		}
 	}
 	return pids
+}
+
+// l106ListsOnly is whether out lists user's [priv] process and not other's: a `match` that is safe to
+// act on without reading each line.
+func l106ListsOnly(out, user, other string) bool {
+	return len(l106PrivPids(out, user)) > 0 && len(l106PrivPids(out, other)) == 0
 }

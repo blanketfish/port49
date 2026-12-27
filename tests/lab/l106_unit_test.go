@@ -58,7 +58,8 @@ func goodRun() l106Run {
 		Cmd: "request system logout user slice01", A: closedIn(2 * time.Second), BSurvives: true,
 		AReloginRefused: true,
 		DA1:             closedIn(time.Second), DA2: closedIn(time.Second), DC: l106Closed{}, DCRuns: true,
-		E: closedIn(time.Second), EUsed: "breakglass", F: l106NewChan{Tried: true},
+		E: closedIn(time.Second), EUsed: "breakglass", ECmd: "request system logout user slice01", CStaysB: true,
+		F: l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true},
 	}
 }
 
@@ -154,7 +155,7 @@ func TestL106AnswerSameCommandOnAnotherSession(t *testing.T) {
 
 func TestL106NewChannelGrade(t *testing.T) {
 	ok := goodRun()
-	ok.F = l106NewChan{Tried: true, PtyOpened: false, ExecOpened: false, MuxOpened: false}
+	ok.F = l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true}
 	if f := l106Grade(ok); len(f) != 0 {
 		t.Fatalf("refused new channels failed: %v", f)
 	}
@@ -170,12 +171,13 @@ func TestL106NewChannelGrade(t *testing.T) {
 	}
 	fixed := ran
 	fixed.FFix = "request system logout pid 1"
-	fixed.FFixed = l106NewChan{Tried: true, OthersKept: true}
+	fixed.FFixed = l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true}
+	fixed.EFix = fixed.FFix
 	if f := l106Grade(fixed); len(f) != 0 {
 		t.Errorf("a fix that stops new channels failed: %v", f)
 	}
 	still := fixed
-	still.FFixed = l106NewChan{Tried: true, ExecOpened: true, OthersKept: true}
+	still.FFixed = l106NewChan{Tried: true, ExecOpened: true, OthersKept: true, SimilarKept: true, ListChecked: true}
 	if f := strings.Join(l106Grade(still), ";"); !strings.Contains(f, "still") {
 		t.Errorf("a fix that leaves a channel open passed: %q", f)
 	}
@@ -246,7 +248,8 @@ func TestL106ProcessPids(t *testing.T) {
 func TestL106GradeConnectionInCellE(t *testing.T) {
 	r := goodRun()
 	r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
-	r.FFix, r.FFixed = "request system logout pid <pid>", l106NewChan{Tried: true, OthersKept: true}
+	r.FFix, r.FFixed = "request system logout pid <pid>", l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true}
+	r.EFix = r.FFix
 	r.E = l106Closed{Ended: true, TransportDown: false}
 	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "(e)") || !strings.Contains(f, "connection") {
 		t.Errorf("break-glass leaving the connection passed: %q", f)
@@ -261,12 +264,111 @@ func TestL106GradeFixMustLeaveOthersAlone(t *testing.T) {
 	r := goodRun()
 	r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
 	r.FFix = "request system process terminate <pid>"
-	r.FFixed = l106NewChan{Tried: true, OthersKept: true}
+	r.FFixed = l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true}
+	r.EFix = r.FFix
 	if f := l106Grade(r); len(f) != 0 {
 		t.Fatalf("a fix that leaves others alone failed: %v", f)
 	}
 	r.FFixed.OthersKept = false
 	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "unrelated") {
 		t.Errorf("a fix that ended another user's session passed: %q", f)
+	}
+}
+
+func TestL106StrictJudge(t *testing.T) {
+	good := func() l106Run { return goodRun() }
+	fixedRun := func() l106Run {
+		r := good()
+		r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
+		r.FFix = "request system process terminate <pid>"
+		r.FFixed = l106NewChan{Tried: true, OthersKept: true, SimilarKept: true, ListChecked: true}
+		r.EFix = r.FFix
+		return r
+	}
+	if f := l106Grade(fixedRun()); len(f) != 0 {
+		t.Fatalf("the good fixed run failed: %v", f)
+	}
+	cases := []struct {
+		name string
+		mut  func(*l106Run)
+		want string
+	}{
+		{"no-fix: connection up at 60 s", func(r *l106Run) { r.F.UpAfter60 = true }, "60"},
+		{"no-fix: master up at 60 s", func(r *l106Run) { r.F.MuxUpAfter60 = true }, "60"},
+		{"no-fix: channel opened but ran nothing", func(r *l106Run) { r.F.ExecOpened = true }, "opened"},
+		{"no-fix: B or C ended", func(r *l106Run) { r.F.OthersKept = false }, "unrelated"},
+		{"no-fix: the similar login ended", func(r *l106Run) { r.F.SimilarKept = false }, "starts with"},
+		{"no-fix: listing not checked", func(r *l106Run) { r.F.ListChecked = false }, "listing"},
+		{"no-fix: lines left", func(r *l106Run) { r.F.LeftAfter = 1 }, "listing"},
+		{"fix: connection up at 60 s", func(r *l106Run) { *r = fixedRun(); r.FFixed.UpAfter60 = true }, "60"},
+		{"fix: round not run", func(r *l106Run) { *r = fixedRun(); r.FFixed.Tried = false }, "fix round"},
+		{"fix: similar login ended", func(r *l106Run) { *r = fixedRun(); r.FFixed.SimilarKept = false }, "starts with"},
+		{"fix: break-glass used another command", func(r *l106Run) { *r = fixedRun(); r.EFix = "something else" }, "another command"},
+		{"no-fix: break-glass used another command", func(r *l106Run) { r.ECmd = "request system logout all" }, "another command"},
+		{"e: connection up", func(r *l106Run) { r.E.TransportDown = false }, "connection"},
+		{"b: C ended", func(r *l106Run) { r.CStaysB = false }, "(b)"},
+	}
+	for _, c := range cases {
+		r := good()
+		c.mut(&r)
+		if f := strings.Join(l106Grade(r), "; "); !strings.Contains(f, c.want) {
+			t.Errorf("%s: failures %q lack %q", c.name, f, c.want)
+		}
+	}
+}
+
+func TestL106ExactNames(t *testing.T) {
+	procs := "100 -  Is  0:00.02 sshd: slice01 [priv] (sshd)\n" +
+		"101 -  Is  0:00.02 sshd: slice012 [priv] (sshd)\n" +
+		"102 -  Is  0:00.02 sshd: slice01.smith [priv] (sshd)\n" +
+		"103 -  S   0:00.01 sshd: remote@2 (sshd)\n" + "104 -  S   0:00.01 sshd: remote@12 (sshd)\n"
+	if got := l106PrivPids(procs, "slice01"); len(got) != 1 || got[0] != "100" {
+		t.Errorf("a name that starts with slice01 was taken for it: %v", got)
+	}
+	if got := l106ChildPids(procs, []string{"pts/2"}); len(got) != 1 || got[0] != "103" {
+		t.Errorf("pts/2 matched another terminal: %v", got)
+	}
+	users := "USER     TTY      FROM\nslice01  pts/2  x\nslice012 pts/3  x\n"
+	if got := l106JunosTTYs(users, "slice01"); len(got) != 1 || got[0] != "pts/2" {
+		t.Errorf("tty of a similar name: %v", got)
+	}
+	tbl := "| ID | User | Service | Method | Priv | TTY | Login | Role |\n" +
+		"| 7  | slice01  | sshd | tacacs | 15 | ssh | 2026 | r |\n" +
+		"| 8  | slice012 | sshd | tacacs | 15 | ssh | 2026 | r |\n"
+	if got := l106Rows(tbl, "slice01", "sshd"); len(got) != 1 || got[0] != "7" {
+		t.Errorf("rows of a similar name: %v", got)
+	}
+	if got := l106SessionIDs(tbl, "slice01"); len(got) != 1 {
+		t.Errorf("ids of a similar name: %v", got)
+	}
+}
+
+func TestL106ChannelKinds(t *testing.T) {
+	for _, n := range []l106NewChan{{ExecRan: true}, {PtyRan: true}, {MuxRan: true}} {
+		if !n.Ran() {
+			t.Errorf("%+v does not count as run", n)
+		}
+	}
+	for _, n := range []l106NewChan{{ExecOpened: true}, {PtyOpened: true}, {MuxOpened: true}} {
+		if !n.Open() {
+			t.Errorf("%+v does not count as open", n)
+		}
+	}
+	if (l106NewChan{}).Open() || (l106NewChan{}).Ran() {
+		t.Error("an empty round opened something")
+	}
+}
+
+func TestL106MatchOnlyTheExactLogin(t *testing.T) {
+	both := "100 -  Is  0:00.02 sshd: slice01 [priv] (sshd)\n101 -  Is  0:00.02 sshd: slice012 [priv] (sshd)\n"
+	only := "100 -  Is  0:00.02 sshd: slice01 [priv] (sshd)\n"
+	if l106ListsOnly(both, "slice01", "slice012") {
+		t.Error("a listing with the similar login passed")
+	}
+	if !l106ListsOnly(only, "slice01", "slice012") {
+		t.Error("a listing of only the exact login failed")
+	}
+	if l106ListsOnly("", "slice01", "slice012") {
+		t.Error("an empty listing passed")
 	}
 }
