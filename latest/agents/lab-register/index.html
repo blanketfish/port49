@@ -6224,6 +6224,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#l106" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L106: Ending a revoked person's open session on Junos, SR Linux
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6585,6 +6596,9 @@ rows below are shortened from it. Follow the spec link for a row's full wording.
 <h3 id="l105"><a href="#l105">L105</a>: A real login at a broker that needs a security key touch<a class="headerlink" href="#l105" title="Permanent link">&para;</a></h3>
 <p><strong>Open.</strong> A real <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> at a broker with <code>require_hardware_key_touch</code> on, with a real YubiKey (a person must be at the machine): (a) a good <code>--directory</code> login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch.</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md">L105-ser8.md</a></p>
+<h3 id="l106"><a href="#l106">L106</a>: Ending a revoked person's open session on Junos, SR Linux<a class="headerlink" href="#l106" title="Permanent link">&para;</a></h3>
+<p><strong>Closed</strong>, measured 2026-12-27. How an admin closes a revoked person's open SSH session on Junos and SR Linux, which <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> lists as not reached because they ask port49 only at login.</p>
+<p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md">L106-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md">L106-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md">L106-nokia_srlinux.md</a></p>
 
 
 

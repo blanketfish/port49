@@ -5210,7 +5210,7 @@ the stolen laptop would just connect again.</p>
 <div class="admonition warning">
 <p class="admonition-title">Junos and SR Linux: an open session goes on</p>
 <p>TACACS+ gives a server no way to close a session. port49 can only say no when the device asks, and these two don't ask about
-each command. Close the session on the device. Junos asks once more if you set <code>authorization-time-interval</code>, but in our
+each command. Close the session on the device (<a href="../../../operate/people/revoke/">how</a>). Junos asks once more if you set <code>authorization-time-interval</code>, but in our
 tests its session stayed open after the no.</p>
 </div>
 <p>On Arista EOS and Cisco devices the session also stays open, but each command in it is refused. A change that is being committed is not stopped.</p>
