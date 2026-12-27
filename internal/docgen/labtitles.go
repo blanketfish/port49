@@ -114,5 +114,5 @@ var labTitles = map[string]string{
 	"L104": "IOS XE while the session etcd is full",
 	"L105": "A real login at a broker that needs a security key touch",
 	"L106": "Ending a revoked person's open session on Junos, SR Linux",
-	"L107": "Where a device is: sites, rooms and stacks on NetBox and Nautobot",
+	"L107": "Sites, rooms and stacks on NetBox and Nautobot",
 }
