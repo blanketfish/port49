@@ -138,7 +138,7 @@ sync.[].virtual_machines.filter.has_primary_ip:
   short: "`true` reads only virtual machines with a primary IP."
   full: "Set `true` to keep only virtual machines that have a primary IP."
 sync.[].map:
-  short: "Which field of NetBox or Nautobot fills each device attribute, for example `tenant: tenant.slug`. It adds to the built-in `platform`, `site` and `role`; `role: none` leaves one out. [What the sync reads](../../install/devices/what-the-sync-reads.md)."
+  short: "Which field of NetBox or Nautobot fills each device attribute, for example `site: site.slug`. It adds to the built-in `platform`, `site` and `role`; `role: none` leaves one out. [What the sync reads](../../install/devices/what-the-sync-reads.md)."
   full: "Where to read each device attribute in the product's record, for example `site: site.slug`, or `site: location_type.Site` for the nearest location of that type on Nautobot. On NetBox, `region: site.region.top` is the outermost region above the site and `region: site.region.path` the whole path, such as `emea/netherlands/amsterdam`; `site.group.top` and `site.group.path` do the same for site groups. The map adds to the built-in one (`platform`, `site` and `role`): write only what you add. A line for `site` or `role` replaces the built-in line, and `role: none` leaves that attribute out. `platform` can be replaced but not left out. An attribute name is lowercase letters, digits and `_`, starting with a letter, and not `name` or `transport` (see `transport_field`). An attribute a device does not give is left unset, never invented, and a scope's `on_missing:` decides what that means."
 sync.[].addresses.primary:
   short: "Whether the primary IP is an address of the device."
