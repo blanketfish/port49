@@ -103,7 +103,7 @@ If an agent is already running for the same broker and certificate, this refresh
 | `--no-browser` | nothing | With --oidc: print the address to sign in at, and open no browser. |
 | `--oidc` | nothing | Sign in at your identity provider, in a browser. |
 | `--oidc-ca` | `FILE` | With --oidc: a PEM file with the CA that issued the identity provider's certificate. Needed only when this computer doesn't already trust it. |
-| `--redirect-port` | `PORT` | With --oidc: the port on this computer that the browser returns to. Set it if your identity provider accepts only one. Default: any free port. |
+| `--redirect-port` | `PORT` | With --oidc: the port on this computer that the browser returns to. Default: 18749, the port the guides register. 0 picks any free port, for an identity provider that accepts any. |
 | `--sign-in` | nothing | With --oidc or --directory: sign in again even if your certificate is still good. Run `port49 logout` first, which stops the running agent. |
 | `--touch-key` | `REF` | The key to touch when a device asks for a second factor at each login: a pkcs11: reference on the same security key as --key. `port49 hwkey setup` finds it for you. |
 

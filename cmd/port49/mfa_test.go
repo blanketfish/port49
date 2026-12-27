@@ -324,6 +324,7 @@ func TestTokenFallsBackToTheSignInWhenNoTouchKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(userconfig.EnvConfig, cfg)
+	recordSignInPorts(t)
 
 	withTerminal(t, false)
 	code, out, errb := m.token(t, "leaf1")
