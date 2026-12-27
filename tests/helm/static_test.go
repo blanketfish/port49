@@ -776,12 +776,15 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 				if str(at(d, "spec", "secretStoreRef", "kind")) != "SecretStore" || str(at(d, "spec", "secretStoreRef", "name")) != "port49-vault" {
 					t.Errorf("%s/%s: store %v, want the SecretStore port49-vault of external-secret.yaml", f, name, at(d, "spec", "secretStoreRef"))
 				}
-				wantCreation := "Owner" // deleting the ExternalSecret deletes the Secret
-				if str(at(d, "spec", "target", "name")) == "port49-encryption" {
-					wantCreation = "CreateOrMerge" // no owner: deleting the ExternalSecret, or a helm upgrade without it, must not delete the key
+				// No owner: deleting the ExternalSecret, `helm uninstall` or a helm upgrade without it must not delete the Secret, the encryption key's above all.
+				if str(at(d, "spec", "target", "deletionPolicy")) != "Retain" || str(at(d, "spec", "target", "creationPolicy")) != "CreateOrMerge" {
+					t.Errorf("%s/%s: target %v, want creationPolicy CreateOrMerge and deletionPolicy Retain", f, name, at(d, "spec", "target"))
 				}
-				if str(at(d, "spec", "target", "deletionPolicy")) != "Retain" || str(at(d, "spec", "target", "creationPolicy")) != wantCreation {
-					t.Errorf("%s/%s: target %v, want creationPolicy %s and deletionPolicy Retain", f, name, at(d, "spec", "target"), wantCreation)
+				// A template with metadata alone: ESO then copies no labels from the ExternalSecret (Argo CD's tracking label would make the Secret
+				// look like its own and prune it) and still writes the data as it is (no template data, templateFrom, type or merge policy).
+				tpl, _ := at(d, "spec", "target", "template").(map[string]any)
+				if str(at(tpl, "metadata", "annotations", "argocd.argoproj.io/sync-options")) != "Prune=false" || len(tpl) != 1 || len(at(tpl, "metadata").(map[string]any)) != 1 {
+					t.Errorf("%s/%s: target.template is %v, want only metadata.annotations with argocd.argoproj.io/sync-options: Prune=false", f, name, tpl)
 				}
 				if at(d, "metadata", "namespace") != nil {
 					t.Errorf("%s/%s names a namespace: the example is applied with kubectl -n", f, name)
@@ -860,5 +863,22 @@ func TestTheClusterStoreExampleReadsTheSameDeviceKeys(t *testing.T) {
 	if !reflect.DeepEqual(at(a, "spec", "data"), at(b, "spec", "data")) || !reflect.DeepEqual(at(a, "spec", "target"), at(b, "spec", "target")) {
 		t.Errorf("the cluster-store example reads %v into %v, but external-secret.yaml reads %v into %v",
 			at(b, "spec", "data"), at(b, "spec", "target"), at(a, "spec", "data"), at(a, "spec", "target"))
+	}
+}
+
+// The commented second key of the rotation is what people uncomment, so it carries the same decoding as the first.
+func TestTheCommentedRotationEntryDecodesBase64Too(t *testing.T) {
+	lines := strings.Split(read(t, "deploy/helm/port49/examples/external-secret-install.yaml"), "\n")
+	found := false
+	for i, l := range lines {
+		if strings.Contains(l, "# - secretKey: encryption-e2") {
+			found = true
+			if i+1 >= len(lines) || !strings.Contains(lines[i+1], "remoteRef:") || !strings.Contains(lines[i+1], "decodingStrategy: Base64") {
+				t.Errorf("the commented encryption-e2 entry has no decodingStrategy: Base64 on its remoteRef line: %q", lines[i+1])
+			}
+		}
+	}
+	if !found {
+		t.Error("external-secret-install.yaml has no commented encryption-e2 entry")
 	}
 }
