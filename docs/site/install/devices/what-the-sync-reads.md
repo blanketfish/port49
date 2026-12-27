@@ -31,15 +31,12 @@ If a device connects from another address, such as a loopback, name that interfa
 [every case](../../agents/inventory.md#nat).
 
 !!! note "Nautobot: a type named `Site`, and one name per site"
-    `site` is the name of the nearest location of the location type `Site`. If your Nautobot has no such type, or the token can't see
-    it, the sync fails before the first list, and `port49-inventory sync --dry-run` lists the types it does see. Write
-    `site: location_type.<type>` in `map` with the type of your sites, then restart. Don't write `site: none` while a scope or key group
-    in your policy names `site`: port49 refuses a sync in which many devices of a source lose an attribute that the policy names, since a deny or a
-    second factor on that scope would stop applying. The list in force stays: everyone on it keeps their access, new devices don't arrive,
-    and a device removed from Nautobot stays until this is fixed. On a first install no device is served until then.
-    With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
-    If two sites have one name, port49 can't tell them apart in a policy, so the sync fails the same way. Rename one in Nautobot.
-    [Details](#site-region-and-room).
+    `site` is the name of the nearest location of the type `Site`. Without that type, or if the token can't see it, the sync fails and
+    `port49-inventory sync --dry-run` lists the types it sees. Write `site: location_type.<type>` in `map`, then restart. Don't write
+    `site: none` while a scope or key group names `site`: a sync in which many devices lose an attribute the policy names is refused.
+    The list in force stays, new devices don't arrive, and a device removed from Nautobot stays until this is fixed. On a first install
+    no device is served until then. A device that sits directly at its site has the site's name as its `location` with `site` left out.
+    Two sites with one name stop the sync the same way: rename one. [Details](#site-region-and-room).
 
 ## Choose the devices {#filter-devices}
 

@@ -19,10 +19,10 @@ Only one host runs it. With containers, work in `deploy/compose/`, and with Helm
 ## 1. Prepare NetBox or Nautobot
 
 1. Make a user that can only **view** [these objects](what-the-sync-reads.md#token-permissions), and a token for it.
-2. Make a tag `port49` for devices. port49 will read only devices with it. On a new install, tag no device yet
-   ([why](index.md#set-up-later)). On a running one, tag every device port49 serves now.
-3. In Nautobot, check that the location type `Site` exists and each site has its own name; [otherwise the sync stops](what-the-sync-reads.md#custom-fields).
-4. Give each device its own name without spaces, its own primary IP (the address it connects to port49d from), and a
+2. Make a tag `port49` for devices. Only tagged devices are read. On a new install, tag no device yet
+   ([why](index.md#set-up-later)). On a running one, tag every served device.
+3. In Nautobot, [have a type `Site`](what-the-sync-reads.md#custom-fields).
+4. Give each device its own name without spaces, its own primary IP (the address it connects from), and a
    [platform port49 knows](what-the-sync-reads.md#platform-aliases).
 
 ## 2. Put the files in place
