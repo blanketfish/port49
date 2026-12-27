@@ -363,13 +363,35 @@ func TestTheDevicesWithoutASiteAreSaidOnChange(t *testing.T) {
 	}
 }
 
-// Without location_type in map, nobody needs the permission on types and no request more is sent.
-func TestLocationsAreReadOnlyWhenMapped(t *testing.T) {
+// With site left out, the types are read only to tell a device at its site (so that location is unset for it), and a token that
+// can't read them still gets every device.
+func TestASiteLeftOutStillReadsWhenTheTypesAreRefused(t *testing.T) {
 	f := readFields(t, "nautobot-2")
 	f.refused = []string{"/api/dcim/location-types/"}
 	src, _ := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"site": NoAttribute}, Addresses: Addresses{Primary: true}})
-	if n, err := fetch(src); n != 6 || err != nil || slices.ContainsFunc(f.asked, func(p string) bool { return strings.Contains(p, "location-types") }) {
+	if n, err := fetch(src); n != 6 || err != nil {
 		t.Errorf("%d, %v, %v", n, err, f.asked)
+	}
+}
+
+// With site left out, or read from a custom field, a device that sits at its site has no location: the site's name is not a place inside it.
+func TestWithSiteLeftOutADeviceAtItsSiteHasNoLocation(t *testing.T) {
+	for _, api := range []string{"graphql", "rest"} {
+		f := readFields(t, "nautobot-2")
+		m := builtIn("nautobot-2")
+		m.Map["site"] = NoAttribute
+		src, _ := f.source(t, api, 50, m)
+		inv, err := src.Fetch(t.Context())
+		if err != nil {
+			t.Fatalf("%s: %v", api, err)
+		}
+		got := attribute(inv, "location")
+		if strings.Contains(got, "leaf-01=dc1") || !strings.Contains(got, "room-a=Room 1") {
+			t.Errorf("%s: %s", api, got)
+		}
+		if strings.Contains(attribute(inv, "site"), "dc1") {
+			t.Errorf("%s: site is left out, and has %s", api, attribute(inv, "site"))
+		}
 	}
 }
 

@@ -71,39 +71,45 @@ type placeRead struct {
 	raw bool
 	// ids is the ids of the location types of that name.
 	ids map[string]bool
+	// helper is a read of the type Site that gives no attribute: it only tells which devices sit at their site, so that location is
+	// unset for them when site is read another way or left out. It stops nothing: a Nautobot without that type has no such device.
+	helper bool
 }
 
-// stillWorks is what every stop says last: who is served, and what waits until the cause is gone.
+// stillWorks is what every stop says last: what keeps working, and what waits until the cause is gone.
 func stillWorks(p Profile) string {
-	return fmt.Sprintf(" Everyone keeps the access they have. New devices don't arrive, and a device removed from %s, such as a stolen one, "+
-		"stays in port49 until this is fixed", productName(p.Product))
+	return fmt.Sprintf(" The list in force stays, so everyone on it keeps the access they have. New devices don't arrive, and a device removed from %s, "+
+		"such as a stolen one, stays in port49 until this is fixed. On a first install there is no list yet, and no device is served until this is fixed",
+		productName(p.Product))
 }
 
-// noType is the stop for a location type that the map names, or the built-in site reads, that the token doesn't see. It gives the line
-// to write with real type names. It never suggests location.name: a room can have a site's name.
+// noType is the stop for a location type that the map names, or the built-in site reads, that the token doesn't see. It prints the
+// pattern of the line to write and lists the types the token sees, and never picks one: a wrong pick gives every device another place's
+// name. It never suggests location.name, whose value may be a room named like a site.
 func noType(p Profile, attr, name string, seen []string, written bool) error {
 	product := productName(p.Product)
+	lead := fmt.Sprintf("%s has no location type %s that the token sees, so this sync changed nothing.", product, strconv.Quote(name))
+	if !written {
+		lead = fmt.Sprintf("%s has no location type %s that the token sees, so port49 can't tell which location is a site, and this sync changed nothing.",
+			product, strconv.Quote(name))
+	}
 	var how string
 	switch {
+	case !BuiltIn(attr):
+		how = fmt.Sprintf("Remove the line %s: %s from map in port49-inventory.yaml, or write the type that exists in it", attr, "location_type."+name)
+		if len(seen) > 0 {
+			how += fmt.Sprintf(" (the token sees %s)", someOf(seen))
+		}
+		how += ", and restart port49-inventory. If the type is there and the token can't see it, give the token's user view permission " +
+			"on dcim.locationtype, for all types."
 	case len(seen) == 0:
 		how = fmt.Sprintf("The token sees no location type at all. In %s, give the token's user view permission on dcim.locationtype, for all types. "+
-			"If no policy names %s, write `%s: none` in map in port49-inventory.yaml, and restart port49-inventory.", product, attr, attr)
+			"Only if no scope and no key group in the policy names %[2]s, `%[2]s: none` in map in port49-inventory.yaml leaves it out; a scope that names it then "+
+			"selects no device, and port49 refuses the sync that makes a source lose it until safety.max_removed_percent is 100.", product, attr)
 	default:
-		example := seen[0]
-		for _, n := range seen {
-			if n != "Room" && n != "Building" {
-				example = n
-				break
-			}
-		}
-		how = fmt.Sprintf("The token sees these location types: %[1]s. Write the one that is your %[2]s in map in port49-inventory.yaml, such as "+
-			"`%[2]s: location_type.%[3]s`, or `%[2]s: none` if no policy names %[2]s, and restart port49-inventory. If a type named %[4]s is there and "+
-			"the token can't see it, give the token's user view permission on dcim.locationtype, for all types.",
-			someOf(seen), attr, example, strconv.Quote(name))
-	}
-	lead := fmt.Sprintf("%s has no location type %s, so port49 can't tell which location is a site, and this sync changed nothing.", product, strconv.Quote(name))
-	if written {
-		lead = fmt.Sprintf("%s has no location type %s, so this sync changed nothing.", product, strconv.Quote(name))
+		how = fmt.Sprintf("If the type was renamed in %s, write its new name. If it is there and the token can't see it, give the token's user view "+
+			"permission on dcim.locationtype, for all types. Then write `%s: location_type.<type>` in map in port49-inventory.yaml, where <type> is "+
+			"the location type of your %[2]s, one of the types the token sees (%s), and restart port49-inventory.", product, attr, someOf(seen))
 	}
 	return fmt.Errorf("map.%s: %s %s%s", attr, lead, how, stillWorks(p))
 }
@@ -133,6 +139,10 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 	if len(reads) == 0 {
 		return nil, nil
 	}
+	if p.locations && slices.ContainsFunc(reads, func(r placeRead) bool { return r.attr == "location" && r.raw }) &&
+		!slices.ContainsFunc(reads, func(r placeRead) bool { return r.attr == "site" && !r.raw }) {
+		reads = append(reads, placeRead{attr: "site", path: "location_type.Site", helper: true})
+	}
 	slices.SortStableFunc(reads, func(a, b placeRead) int { // the site first: the location is judged against it
 		first := func(r placeRead) string {
 			if r.attr == "site" {
@@ -148,8 +158,13 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 	})
 	if i := slices.IndexFunc(reads, func(r placeRead) bool { return !r.raw }); i >= 0 {
 		types, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/location-types/", one: "location type", many: "location types"}, s.cfg.PageSize)
-		if err != nil {
+		if err != nil && slices.ContainsFunc(reads, func(r placeRead) bool { return !r.raw && !r.helper }) {
 			return nil, err
+		}
+		if err != nil {
+			// Only the helper wanted the types: without them a device at its site keeps the site's name as its location, and nothing stops.
+			reads = slices.DeleteFunc(reads, func(r placeRead) bool { return r.helper })
+			types = nil
 		}
 		typeNames := map[string]bool{}
 		for _, t := range types {
@@ -167,6 +182,9 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					r.ids[keyOf(t, "id")] = true
 				}
 			}
+			if len(r.ids) == 0 && r.helper {
+				continue
+			}
 			if len(r.ids) == 0 {
 				_, written := s.cfg.Mapping.Map[r.attr]
 				return nil, noType(p, r.attr, name, sortedKeys(typeNames), written)
@@ -176,7 +194,13 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 	if needList {
 		var err error
 		if locations, err = s.allLocations(ctx); err != nil {
-			return nil, err
+			if slices.ContainsFunc(reads, func(r placeRead) bool {
+				return !r.helper && p.locations && (!r.raw || watched(r) || p.fields[r.path].over(api) == nil)
+			}) {
+				return nil, err
+			}
+			reads = slices.DeleteFunc(reads, func(r placeRead) bool { return r.helper }) // as above: only the helper wanted the list
+			locations = nil
 		}
 	}
 
@@ -212,6 +236,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					own := p.ownLocation(raw)
 					loc, lacks := nearest(locations, own, r.ids)
 					switch {
+					case lacks != "" && r.helper:
 					case lacks != "":
 						missing[lacks] = append(missing[lacks], raw)
 					case loc == "" || locations[loc].name == "":
@@ -221,7 +246,9 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					}
 				}
 				if len(missing) == 0 {
-					s.sayWithout(p, r.attr, r.path, none)
+					if !r.helper {
+						s.sayWithout(p, r.attr, r.path, none)
+					}
 					break
 				}
 				if err := s.askLocations(ctx, p, r.attr, missing, locations); err != nil {
@@ -249,7 +276,9 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				siteOf[e.own] = e.loc
 			}
 		}
-		out.names[r.attr] = found
+		if !r.helper {
+			out.names[r.attr] = found
+		}
 	}
 	return out, nil
 }
@@ -258,7 +287,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 // location type Site.
 func watched(r placeRead) bool {
 	name, _ := typeOf(r.path)
-	return r.attr == "site" || name == "Site"
+	return !r.helper && (r.attr == "site" || name == "Site")
 }
 
 // nameAt is a name a device got, and the id of the location it came from.
@@ -335,9 +364,19 @@ func (s *Source) refuseShared(p Profile, r placeRead, got []nameAt, locations ma
 	if more := len(shared) - 3; more > 0 {
 		list += fmt.Sprintf("; and %d more names", more)
 	}
+	var fix string
+	switch {
+	case p.Product == "netbox" && r.raw:
+		fix = fmt.Sprintf("In NetBox, rename the locations so that no two have one slug, or write `%s: site.slug` in map in port49-inventory.yaml to read the site instead of the location", r.attr)
+	case p.Product == "netbox":
+		fix = "In NetBox, rename all but one of them"
+	case r.raw:
+		fix = fmt.Sprintf("In Nautobot, rename all but one of them, or write `%s: location_type.<type>` in map in port49-inventory.yaml, where <type> is the location type of your sites", r.attr)
+	default:
+		fix = "In Nautobot, rename all but one of them. If another location type is your site, write `" + r.attr + ": location_type.<type>` in map in port49-inventory.yaml"
+	}
 	return fmt.Errorf("map.%s: the %s of more than one place in %s is the same, %s, so port49 can't tell which one a device is in, "+
-		"and this sync changed nothing. In %[3]s, rename all but one of them, or write another location type for %[1]s in map in "+
-		"port49-inventory.yaml.%[5]s", r.attr, nameWord(r.path), productName(p.Product), list, stillWorks(p))
+		"and this sync changed nothing. %s.%s", r.attr, nameWord(r.path), productName(p.Product), list, fix, stillWorks(p))
 }
 
 // nameWord is what a path's value is called in a line.

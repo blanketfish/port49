@@ -172,6 +172,11 @@ func recordedServer(t *testing.T, stack string, every, c recordedCase, hidden []
 			return
 		}
 		a, ok := by[filterKey(r.URL.RequestURI())]
+		if !ok && r.URL.Path == "/api/dcim/location-types/" {
+			// Read only to tell a device at its site when site is left out; the recordings were made without it, and the read may fail.
+			answer(http.StatusNotFound, nil)
+			return
+		}
 		if !ok {
 			t.Errorf("%s, %s: no run recorded GET %s", stack, c.Case, r.URL.RequestURI())
 			answer(http.StatusInternalServerError, nil)

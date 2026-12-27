@@ -96,8 +96,8 @@ func TestTwoSitesOfOneNameStopTheSync(t *testing.T) {
 			t.Fatalf("%s: %d devices, %v", api, len(inv.Devices), err)
 		}
 		want(t, api, err, `map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in emea, id `,
-			"this sync changed nothing", "rename all but one of them, or write another location type for site in map",
-			"Everyone keeps the access they have", "a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed")
+			"this sync changed nothing", "In Nautobot, rename all but one of them. If another location type is your site, write `site: location_type.<type>` in map",
+			"so everyone on it keeps the access they have", "On a first install there is no list yet", "a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed")
 		said = append(said, err.Error())
 	}
 	if said[0] != said[1] {
@@ -184,10 +184,14 @@ func TestWithoutATypeNamedSiteTheSyncStopsAndSaysWhatToWrite(t *testing.T) {
 		withoutSiteType(t, f)
 		src, _ := f.source(t, api, 50, builtIn("nautobot-2"))
 		inv, err := src.Fetch(t.Context())
-		want(t, api, err, `map.site: Nautobot has no location type "Site", so port49 can't tell which location is a site, and this sync changed nothing`,
-			"The token sees these location types: Building, Region, Room", "`site: location_type.Region`", "`site: none` if no policy names site",
-			"If a type named \"Site\" is there and the token can't see it, give the token's user view permission on dcim.locationtype",
-			"Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed")
+		want(t, api, err, `map.site: Nautobot has no location type "Site" that the token sees, so port49 can't tell which location is a site, and this sync changed nothing`,
+			"If the type was renamed in Nautobot, write its new name. If it is there and the token can't see it, give the token's user view permission on dcim.locationtype",
+			"write `site: location_type.<type>` in map", "one of the types the token sees (Building, Region, Room)",
+			"The list in force stays, so everyone on it keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed",
+			"On a first install there is no list yet, and no device is served until this is fixed")
+		if strings.Contains(err.Error(), "site: none") || strings.Contains(err.Error(), "location_type.Region") {
+			t.Errorf("%s: the message offers none, or picks a type: %v", api, err)
+		}
 		if len(inv.Devices) != 0 || strings.Contains(err.Error(), "location.name") {
 			t.Errorf("%d devices; the message advises location.name: %v", len(inv.Devices), err)
 		}
@@ -214,8 +218,19 @@ func TestWithoutATypeNamedSiteTheSyncStopsAndSaysWhatToWrite(t *testing.T) {
 	m.Map["site"] = "location_type.Site"
 	src, _ := f.source(t, "graphql", 50, m)
 	_, err := fetch(src)
-	want(t, "written", err, `map.site: Nautobot has no location type "Site", so this sync changed nothing`, "Building, Region, Room",
-		"Everyone keeps the access they have")
+	want(t, "written", err, `map.site: Nautobot has no location type "Site" that the token sees, so this sync changed nothing`, "Building, Region, Room",
+		"so everyone on it keeps the access they have", "On a first install there is no list yet")
+
+	// An attribute of your own gets "remove the line": none is refused for it, and the service would not start.
+	f = readFields(t, "nautobot-2")
+	m = builtIn("nautobot-2")
+	m.Map["building"] = "location_type.Building2"
+	src, _ = f.source(t, "graphql", 50, m)
+	_, err = fetch(src)
+	want(t, "own", err, "map.building:", "Remove the line building: location_type.Building2 from map")
+	if err != nil && strings.Contains(err.Error(), "building: none") {
+		t.Errorf("the message offers none for an attribute of your own: %v", err)
+	}
 }
 
 // A token that sees no location type at all stops the sync, whatever map says, and says which permission. The same for a token that
@@ -237,7 +252,7 @@ func TestATokenThatSeesNoLocationTypeStopsTheSync(t *testing.T) {
 		}
 		if name == "none given" {
 			want(t, name, err, "The token sees no location type at all. In Nautobot, give the token's user view permission on dcim.locationtype",
-				"`site: none` in map", "Everyone keeps the access they have")
+				"`site: none` in map", "so everyone on it keeps the access they have", "On a first install there is no list yet")
 		}
 	}
 	for _, api := range []string{"graphql", "rest"} {
@@ -245,7 +260,7 @@ func TestATokenThatSeesNoLocationTypeStopsTheSync(t *testing.T) {
 		f.types = drop(f.types, "Site") // the sites' type is one the token can't see
 		src, _ := f.source(t, api, 50, builtIn("nautobot-2"))
 		inv, err := src.Fetch(t.Context())
-		want(t, api, err, "If a type named \"Site\" is there and the token can't see it", "dcim.locationtype")
+		want(t, api, err, "If it is there and the token can't see it", "dcim.locationtype")
 		if len(inv.Devices) != 0 {
 			t.Errorf("%s: %d devices", api, len(inv.Devices))
 		}
