@@ -74,7 +74,7 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 		t.Errorf("the attestation roots were changed: %q", r)
 	}
 	// Everything else is the original's, byte for byte.
-	if !strings.Contains(out, "stores:\n  directory:\n    backend: etcd") || !strings.Contains(out, "certificate_status: {disabled: true}") {
+	if !strings.Contains(out, "stores:\n  directory:\n    etcd:") || !strings.Contains(out, "certificate_status: {disabled: true}") {
 		t.Error("the rewrite lost the original's stores or certificate_status")
 	}
 }
