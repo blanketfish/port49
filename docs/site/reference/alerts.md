@@ -1064,16 +1064,6 @@ increase(port49_inventory_changes_total{kind="address_moved"}[15m]) > 0 or (port
 port49_inventory_devices_hidden > 0
 ```
 
-### port49_inventory_site_shared {#port49_inventory_site_shared}
-
-**ticket**, after 10m. Devices have no site, because two places in NetBox or Nautobot have the same name for it. Scopes on site skip them, and a key group on site gives them no key.
-
-**Do:** Its log names the shared name, the places and the devices. Give the places different names in the source of truth, or map `site` to another location type. `port49-inventory sync --dry-run` shows the line before a sync.
-
-```promql title="expr in port49.rules.yaml"
-port49_inventory_devices_site_shared > 0
-```
-
 ### port49_inventory_served_device_lost {#port49_inventory_served_device_lost}
 
 **ticket**, at once. A device that worked before lost its address or was left out. Logins on it fail.

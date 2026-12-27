@@ -223,8 +223,6 @@ Replacing a device or giving it a new address raises the alert too. For your mos
 
 For `port49_inventory_devices_hidden`, the line in the inventory service's log names the devices and the permission that the token's user needs. If it says that port49 couldn't check, find out why NetBox or Nautobot doesn't answer ([The token's permissions](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/#token-permissions)).
 
-For `port49_inventory_site_shared`, the line in the inventory service's log names the shared name, the places that have it (each by its parent) and the devices. Give the places different names in NetBox or Nautobot, or map `site` to another location type. `port49-inventory sync --dry-run` shows the line before a sync.
-
 For `port49_inventory_served_device_lost`, look in the inventory service's log for `no longer serves it`. The line names the device, its source and the reason. If the device was retired, there is nothing to fix. If not, give it back its address or its platform in the source of truth. The next sync brings it back.
 
 The alert doesn't see a device that was deleted, or that a filter dropped: with `filter.has_primary_ip: true`, that includes one that lost its primary IP.
@@ -1635,22 +1633,6 @@ The inventory service's log names the devices and what to do. `port49-inventory 
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_devices_hidden > 0
-```
-
-### port49_inventory_site_shared {#port49_inventory_site_shared}
-
-**Severity:** ticket. **For:** 10m. **Family:** [Inventory](#inventory).
-
-A source has devices whose site is not set, because two places in NetBox or Nautobot have the same name for it. A scope that matches site does not select them, so people lose access there, and a key group that names the site gets no key for them, so their logins fail.
-
-The inventory service's log names the shared name, the places, and the devices. Give the places different names in the source of truth, or map the site to another location type. `port49-inventory sync --dry-run` shows the line before a sync.
-
-**Do:** Its log names the shared name, the places and the devices. Give the places different names in the source of truth, or map `site` to another location type. `port49-inventory sync --dry-run` shows the line before a sync.
-
-**Why this threshold:** Scopes that match site don't select these devices and key groups that name it give them no key, so logins there fail. Ten minutes let a rename in the source of truth finish.
-
-```promql title="expr in port49.rules.yaml"
-port49_inventory_devices_site_shared > 0
 ```
 
 ### port49_inventory_served_device_lost {#port49_inventory_served_device_lost}

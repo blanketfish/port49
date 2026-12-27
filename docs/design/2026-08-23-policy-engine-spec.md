@@ -6179,37 +6179,35 @@ site's, and the device would then have that site's people. A location on the way
 since it may have been made after the list was read; if REST doesn't give it, the token can't see it and the sync fails. A
 location above the one that is found doesn't matter. A virtual machine is read from its cluster's location, the same way.
 
-**Names that two places share.** *Owner's ruling of 2026-12-27.* A policy can name a site only by its name, so a name that
-belongs to two or more different locations (by id) among the devices and virtual machines of a source is given to none: `site`
-is left unset on every device and machine whose site has it, whether it read `location_type.Site`, the built-in map's own
-location, or `location.name`. NetBox's `site.slug` is unique and never shared. Only the attribute named `site` is held to this.
-The device carries the mark (`ambiguous: [site]`, sorted, absent when empty) in the bundle, the saved list and `port49 inventory`
-exports, so that port49d, which chooses keys itself, sees it. Unset by itself is the same as any attribute a device doesn't give:
-a scope's `on_missing` decides, and for a scope that grants access the device is not selected, since no match key can be
-negated and an `on_missing: include` scope with a match key can carry no grant, permit, privilege or attribute (a load error,
-`load.go`). A key group is the one place where an unset attribute reaches something wider: `Assign` would fall from the attribute
-tier to the address tier and give the device the key of its network. So a device with the mark is refused (`key_group_tie`: port49
-doesn't choose a key) when any attribute key group names a marked attribute and may match the device on its other attributes;
-a pin on the record or by name still wins, a group that misses on another attribute doesn't count, and a TLS device takes no key.
-The text says what is shared, that port49 won't choose, and what to do (map the attribute to another location type, rename one of
-the places, or name the device in a key group). A device that was admitted and is refused now is no held key change, so the
-guard is the one for every refusal, `max_removed_percent`: a source whose refusals pass it is refused whole, and the last bundle stays.
-The log names the shared name, the attribute, the locations (each by its parent, by its id where parents don't tell them apart),
-how many devices and virtual machines lose it and which, and what to do. It says so when the places or the devices change, not
-on a sync that changes nothing, and says when a name is no longer shared; `sync --dry-run` carries the lines a sync would say
-(`source_notes`). `port49_inventory_devices_site_shared{source}` counts the devices and the alert
-`port49_inventory_site_shared` opens a ticket. A second source's names are not compared with the first's: two Nautobots that each
-have a site `Site A` give one `site` value to a policy.
+**Names that two places share.** *Owner's ruling of 2026-12-27, replacing an earlier one that left `site` unset.* A policy can name
+a site only by its name, so two different locations (by id) with one name stop that source's sync. This holds for the attribute
+`site`, whether it reads `location_type.Site`, the built-in map's own location, or `location.name`, and for any attribute mapped
+to `location_type.Site` (on NetBox, a `site` mapped to `location.slug` is judged by the devices' own locations, since its
+locations are not listed). It is judged over every location of the type that the token sees, whether or not a device is in it:
+a second site with no device would otherwise take the first one's people and key when the first one's devices are filtered
+out or moved. Virtual machines are read the same way. The sync fails as a source that can't be read does: the list in force
+stays, nobody gains or loses access, the sync-failing metric and its alert fire, and `sync --dry-run` prints the error, which is
+the only place to see it on a first install. The error names the attribute, the shared name, each place with its parent (by id
+where parents don't tell them apart), at most three names and three places, and what to do: rename all but one, or map `site`
+to another location type. Leaving it unset was refused: an unset `site` stops a scope with `on_missing: exclude`
+from selecting the device, and that is a deny or a second factor lifted from a whole site. A second source's names are not compared
+with the first's: two Nautobots that each have a site `Site A` give one `site` value to a policy (say it in the docs).
+
+A token that sees some location types but not the type of some locations stops the sync too, and names `dcim.locationtype`: the
+built-in `site` would otherwise fall to a place of another kind, whose name may be a site's. The fall back to the device's own
+location is only for a Nautobot that has no type `Site` at all, and not for one where a type seen before is gone, which a
+source remembers while it runs; after a restart a missing type can't be told from a Nautobot that never had one, since the
+published list holds the value and not where it came from.
 
 **The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
 the device's Location, `location.slug` (optional, below its site; a virtual machine has none). A device that sits at its site has
 none, so both products mean the same. `location: none` leaves it out. It may repeat: "Room 1" in two sites is normal, and a
-policy says `match: {site: denver, location: room-1}`. Nothing is unset or refused for it, or for a `location_type.<type>` the user
-maps to another attribute. Where two different places (by id) have one location name inside the same site, one line says so, with
-a count and the first three, when it changes: the site, the name, how the places differ, and that a map line such as `building:
-location_type.Building` (Nautobot) or a custom field tells them apart. NetBox's answers for `location` (the REST and GraphQL shape,
-the null filter `location_id=null`, a token without `dcim.location`) are not measured: they follow how tenant is read and are to
-be measured before this ships.
+policy says `match: {site: denver, location: room-1}`. Nothing is unset or refused for it. Where two different places have one
+location name inside the same site (by the site's id and the id of the place that gave the value), one line says so when it
+changes, with a count and the first three names, and for each at most three places: the site, the name, how the places differ,
+and that a map line such as `building: location_type.Building` (Nautobot) or a custom field tells them apart. A device with no
+site above it is in no site and is not counted. NetBox's answers for `location` were measured in L107 (proposed): a Location
+may repeat its slug under two parents of one site, and the REST list names a device's location even without `dcim.location`.
 
 **Regions and site groups (NetBox).** A device or virtual machine is in a region and a site group through its site, and both
 are trees. `site.region.top` is the slug of the outermost region above the site, and `site.region.path` the slugs from there

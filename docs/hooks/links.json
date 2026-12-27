@@ -192,7 +192,6 @@
     "defaults.per_login_mfa.applies_to_machines": "reference/config/policy.md#defaults-per_login_mfa-applies_to_machines",
     "defaults.per_login_mfa.reuse_for": "reference/config/policy.md#defaults-per_login_mfa-reuse_for",
     "devices.[].addresses": "reference/config/inventory.md#devices-addresses",
-    "devices.[].ambiguous": "reference/config/inventory.md#devices-ambiguous",
     "devices.[].attributes": "reference/config/inventory.md#devices-attributes",
     "devices.[].key_ref": "reference/config/inventory.md#devices-key_ref",
     "devices.[].name": "reference/config/inventory.md#devices-name",

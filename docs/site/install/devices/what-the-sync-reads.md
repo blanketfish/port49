@@ -30,9 +30,9 @@ If a device connects from another address, such as a loopback, name that interfa
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). For a device behind NAT, see
 [every case](../../agents/inventory.md#nat).
 
-!!! note "Nautobot: two places with one name get no `site`"
-    If two places have one name, such as a "Room 1" in two sites, port49 sets no `site` on the devices in them, and the log says which. Rename one in
-    Nautobot. [Details](#site-region-and-room).
+!!! note "Nautobot: two sites with one name stop the sync"
+    If two sites have one name, port49 can't tell them apart in a policy. The sync fails, nobody gains or loses access, and the log and
+    `port49-inventory sync --dry-run` say which. Rename one in Nautobot. [Details](#site-region-and-room).
 
 ## Choose the devices {#filter-devices}
 
