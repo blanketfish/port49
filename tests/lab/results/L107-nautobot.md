@@ -74,9 +74,13 @@ The same six steps on 2.4.43 and 3.2.6.
 5. `site: location_type.Campus` is written, as the line says. The dry run and the real sync read, and bundle 1 is current: the same sites
    have the same names.
 6. `site: none` is written instead. The dry run and the real sync publish bundle 2: the attribute `site` is gone from every device,
+   and `location` is now the site's name on the devices at a site (`location: dc1`, `location: dc1-apac`; the change lines show it; a later change to the connector leaves `location` unset for a device at its site, covered by unit tests and not re-run here).
    `leaf-02`, `room-a`, `room-c` and `vc-2` are refused (no key group matches), `key_ref_changed` lines marked `!` list `leaf-01`,
-   `fw-pair-a`, `fw-pair-b`, `vc-1` and `vc-3` going from key `dc1` to `net`, and `scope dc1_room: room-a left` and `room-c left`. So a
-   policy that names `site` does not match silently: the change shows in the diff and in the log. `policy test` was not run here.
+   `fw-pair-a`, `fw-pair-b`, `vc-1` and `vc-3` going from key `dc1` to `net`, and `scope dc1_room: room-a left` and `room-c left`.
+   This run used limits of 50 percent and 50 connection changes (`sites_e2e_test.go`). With the default limits, 10 percent and 3, the sync
+   would be refused, by reading: 4 of 14 devices become refused, and five key changes are held. That is not measured. The recorded
+   policy has a key group and a scope on `site`, and no deny and no second factor, so this run shows what a change of `site` does to
+   that policy only; it does not show a deny or a second factor falling away.
    The type is then renamed back.
 
 ### This branch's connector with tokens that lack permissions (`sites.json`, `connector` in each case)
@@ -97,7 +101,6 @@ dcim.locationtype`. With no permission, HTTP 403 on devices. No limited token re
 
 ### Not measured
 
-- A token limited to some location types (not locations): no recording has it. The connector's stop for a location whose type
-  the token can't see is tested in unit tests only.
+- A token limited to some location types (not locations): no recording has it. A hidden type `Site` is covered by unit tests only.
 - Which member of a stack may hold the primary address when the master has none: the master and two non-masters, one with an address
   and one without, were made, not a stack whose master has none.

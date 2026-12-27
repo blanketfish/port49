@@ -124,10 +124,13 @@ alert for lost devices doesn't fire, and port49 can't see that a name is there t
 
 If two different locations have the name that `site` would get, even one with no device in it, the sync fails and the log
 and `port49-inventory sync --dry-run` say which. Rename one in Nautobot, or write another type for `site` in `map`. Two sources that each have a site of one name give the policy one `site`.
-If Nautobot has no location type called `Site`, or the token can't see it, the sync fails on every start, with the types it does see, and the line to
-write: `site: location_type.<your type>`, or `site: none` if no policy names `site`. Give the token view permission on `dcim.locationtype` if the type is there. A scope that
-names `site` selects no device while `site: none` is set. Every one of these stops leaves the list in force: everyone keeps the access they have, new devices don't
-arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until it is fixed. `location_type.Region` is the nearest region above the device, the innermost one.
+If Nautobot has no location type called `Site`, or the token can't see it, the sync fails on every start, lists the types it does see, and gives the pattern
+`site: location_type.<type>` to write with the type of your sites; it picks none for you. If the token sees no location type, give it view permission on
+`dcim.locationtype`. `site: none` leaves `site` out, for a policy that names no site; the sync refuses a change in which a source loses an attribute that a scope or
+key group names (`site: none`, `role: none`, a mistyped custom field), and says which, since a deny or a second factor on that scope would stop applying. Its way out is
+`safety.max_removed_percent: 100` for the source, and back after the sync. With `site` left out or read from a custom field, a device at its site has no `location`.
+Each of these stops leaves the list in force: everyone on it keeps their access, new devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49
+until it is fixed. On a first install there is no list yet, and no device is served until then. `location_type.Region` is the nearest region above the device, the innermost one.
 
 | A NetBox site is in | `site.region.top` | `site.region.path` |
 |---|---|---|

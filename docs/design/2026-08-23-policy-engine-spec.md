@@ -6173,11 +6173,25 @@ the devices, once each whatever the number of devices, and only if the map names
 isn't there fails the sync, and the error lists those there are. So does a token that sees no location type at all, which the
 line says apart from one that sees types and none of that name. *Owner's ruling of 2026-12-27:* there is no fallback. A Nautobot with no type `Site`, or one whose
 type the token can't see, stops that source's sync, on a first install, on a running service and after a restart alike, so nothing
-is remembered between syncs. The error lists a few of the types there are and gives the line to write with one of them,
-`site: location_type.<type>`, or `site: none` for someone who doesn't use `site`; it never suggests `location.name`, whose value may
-be a room named like a site. If the type may be there and hidden, it says so, with the permission (`dcim.locationtype`). Every stop
-of this section says what still works and what waits: everyone keeps the access they have; new devices don't arrive, and a device
-removed from the product, such as a stolen one, stays in port49 until this is fixed. A device with no such location above it leaves the attribute
+is remembered between syncs. The error lists the types the token sees and prints the pattern `site: location_type.<type>`; it never picks one, since a
+wrong pick gives every device another place's name, and it never suggests `location.name`, whose value may be a room named like a
+site. A type that was renamed is the likelier cause, and the message says to write its new name; it also says the type may be there
+and hidden, with the permission (`dcim.locationtype`). Only when the token sees no type at all does it mention `site: none`, with its
+consequence. For an attribute of the operator's own, it says to remove the line, since `none` is refused for it. Every stop of this
+section says what still works and what waits: the list in force stays, so everyone on it keeps the access they have; new devices
+don't arrive, and a device removed from the product, such as a stolen one, stays in port49 until this is fixed; and, apart, that on
+a first install there is no list yet and no device is served.
+
+**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The service refuses a sync in which an
+attribute named by a scope's `match` or a key group was set on some devices of a source in the list in force and is set on none of
+that source's devices now (`site: none`, `role: none`, a mistyped custom field). Those scopes and key groups would select no device
+of the source: grants stop, and a deny or a second factor on them stops applying, which no other limit sees. The reason names the
+attribute, the source, and the scopes and key groups, and what would happen. The way out is the limit that the other checks have,
+`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. A
+first sync has no list in force and passes; an attribute that the policy doesn't name passes. With `site` left out or read from a
+custom field, a device at its site has no `location`: it is found by the type `Site` where the types can be read.
+
+A device with no such location above it leaves the attribute
 unset, one line counts these devices when they change, and it never takes its own location's name instead: that name may be a
 site's, and the device would then have that site's people. A location on the way that the list lacks is asked for by its id,
 since it may have been made after the list was read; if REST doesn't give it, the token can't see it and the sync fails. A
@@ -6195,9 +6209,6 @@ the only place to see it on a first install. The error names the attribute, the 
 where parents don't tell them apart), at most three names and three places, and what to do: rename all but one, or write another location type for `site`, and what still works and what waits (above). Leaving it unset was refused: an unset `site` stops a scope with `on_missing: exclude`
 from selecting the device, and that is a deny or a second factor lifted from a whole site. A second source's names are not compared
 with the first's: two Nautobots that each have a site `Site A` give one `site` value to a policy (say it in the docs).
-
-A token that sees some location types but not the type of some locations stops the sync too, and names `dcim.locationtype`: the
-built-in `site` would otherwise fall to a place of another kind, whose name may be a site's.
 
 A site changed to another type and back while a second site takes its name is the same as two renames: the name is held by one
 site at each sync, so no stop comes, and a policy that names the site gives the second one the first one's people and key. Whoever

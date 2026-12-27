@@ -32,9 +32,11 @@ If a device connects from another address, such as a loopback, name that interfa
 
 !!! note "Nautobot: a type named `Site`, and one name per site"
     `site` is the name of the nearest location of the location type `Site`. If your Nautobot has no such type, or the token can't see
-    it, the sync fails before the first list, and `port49-inventory sync --dry-run` prints the types it does see. Write the line it
-    gives in `map` (`site: location_type.<your type>`; `site: none` if no policy names a site), then restart. Everyone keeps the
-    access they have; new devices don't arrive, and a device removed from Nautobot stays until this is fixed.
+    it, the sync fails before the first list, and `port49-inventory sync --dry-run` lists the types it does see. Write
+    `site: location_type.<type>` in `map` with the type of your sites, then restart. Don't write `site: none` while a scope or key group
+    in your policy names `site`: port49 refuses a sync in which a source loses an attribute that the policy names, since a deny or a
+    second factor on that scope would stop applying. The list in force stays: everyone on it keeps their access, new devices don't arrive,
+    and a device removed from Nautobot stays until this is fixed. On a first install no device is served until then.
     If two sites have one name, port49 can't tell them apart in a policy, so the sync fails the same way. Rename one in Nautobot.
     [Details](#site-region-and-room).
 
