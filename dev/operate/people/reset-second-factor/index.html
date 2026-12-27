@@ -5235,9 +5235,10 @@ admin right and your security key (<a href="../../../install/admin-access/">admi
    <a href="../../../reference/config/port49d/#broker-identity-humans-enrollment-reopen_for">24 hours</a>.</p>
 </li>
 </ol>
+<p>The reset for one person also ends any wait they are in after wrong tries. <code>--all</code> leaves those waits alone.</p>
 <p>To see who set it up, look for the <code>enroll</code> record in the broker's <a href="../../../fix/#read-the-log">log</a>.</p>
 <h2 id="they-tried-too-often">They tried too often<a class="headerlink" href="#they-tried-too-often" title="Permanent link">&para;</a></h2>
-<p>The answer is <code>429 sign_in_throttled</code>. Clear the count with
+<p>The answer is <code>429 sign_in_throttled</code>: port49 makes a person wait after 5 wrong tries, 1 minute at first and up to 1 hour, and the wait ends by itself. Their directory may have locked the account too, and an unlock here does not clear that. To clear port49's wait now, run
 <a href="../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>:</p>
 <div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49<span class="w"> </span>directory<span class="w"> </span>unlock<span class="w"> </span>user:alice@example.com
 </code></pre></div>

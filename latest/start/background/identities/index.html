@@ -5300,11 +5300,7 @@ small CA of its own. No device ever sees it.</p>
   a TPM or a <a href="../../../use/hardware-keys/">hardware key</a> can't be copied.
   <a href="../../../reference/config/client/#issued_key_store"><code>issued_key_store</code></a> says where it is kept.</li>
 </ul>
-<div class="admonition warning">
-<p class="admonition-title">Directory passwords: check your directory's lockout limit</p>
-<p>port49 stops a person after 5 failed sign-ins in 15 minutes, but up to 9 can fall around the end of one such period. Keep the
-directory's own lockout limit above 9, or someone who guesses passwords can lock people's accounts.</p>
-</div>
+<p><strong>Wrong passwords.</strong> Your directory's own lockout rules apply: a wrong password at <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> counts there, as it does anywhere else. port49 also makes you wait after 5 wrong tries, for 1 minute at first and up to 1 hour. An admin can clear that with <a href="../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>. Logging in to a device never uses your directory password.</p>
 <h2 id="trust-domains">People and scripts stay apart<a class="headerlink" href="#trust-domains" title="Permanent link">&para;</a></h2>
 <p>A leaked script credential must never open a person's access. So port49 doesn't decide by a name or a group who is a person. It
 decides by the list in the broker's config that accepted the credential:</p>

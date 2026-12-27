@@ -6565,7 +6565,7 @@
 <td><a id="broker-identity-humans-rate_limits-failures_per_principal"></a><code>broker.identity.humans.[].rate_limits.failures_per_principal</code></td>
 <td>integer</td>
 <td><code>5</code></td>
-<td><code>directory_password</code>: failed sign-ins allowed for one person within <code>window</code>, <code>1</code> to <code>100</code>.</td>
+<td><code>directory_password</code>: the wrong try that makes a person wait: the 5th by default, <code>1</code> to <code>100</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-rate_limits-failures_per_source"></a><code>broker.identity.humans.[].rate_limits.failures_per_source</code></td>
@@ -6577,7 +6577,7 @@
 <td><a id="broker-identity-humans-rate_limits-window"></a><code>broker.identity.humans.[].rate_limits.window</code></td>
 <td>duration</td>
 <td><code>15m</code></td>
-<td><code>directory_password</code>: the time these limits count over, <code>1m</code> to <code>24h</code>.</td>
+<td><code>directory_password</code>: the time <code>failures_per_source</code> counts over, <code>1m</code> to <code>24h</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-totp_label"></a><code>broker.identity.humans.[].totp_label</code></td>

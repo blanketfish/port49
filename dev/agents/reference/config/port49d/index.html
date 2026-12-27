@@ -6135,7 +6135,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-humans-rate_limits-failures_per_principal"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-rate_limits-failures_per_principal"><code>broker.identity.humans.[].rate_limits.failures_per_principal</code></a></td>
 <td>integer</td>
-<td><code>directory_password</code> only: failed sign-ins allowed per person within <code>window</code>. Default <code>5</code>; <code>1</code> to <code>100</code>.</td>
+<td><code>directory_password</code> only: the number of the wrong try that makes a person wait. With the default <code>5</code>, the 5th wrong try starts a wait of 1 minute, the 6th 5 minutes, the 7th 15 minutes, and the 8th and every later one 1 hour.<br><br>The count ends on a right sign-in, on <a href="../../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a>, or 24 hours after the last counted try; it does not use <code>window</code>. Default <code>5</code>; <code>1</code> to <code>100</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-rate_limits-failures_per_source"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-rate_limits-failures_per_source"><code>broker.identity.humans.[].rate_limits.failures_per_source</code></a></td>
@@ -6145,7 +6145,7 @@ port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each ref
 <tr>
 <td><a id="broker-identity-humans-rate_limits-window"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-rate_limits-window"><code>broker.identity.humans.[].rate_limits.window</code></a></td>
 <td>duration</td>
-<td><code>directory_password</code> only: the window the failure limits count over. Default <code>15m</code>; <code>1m</code> to <code>24h</code>.</td>
+<td><code>directory_password</code> only: the window <code>failures_per_source</code> counts over. It does not apply to <code>failures_per_principal</code>, which counts without a window. Default <code>15m</code>; <code>1m</code> to <code>24h</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-humans-totp_label"></a><a href="../../../../reference/config/port49d/#broker-identity-humans-totp_label"><code>broker.identity.humans.[].totp_label</code></a></td>

@@ -5341,7 +5341,7 @@
 </tr>
 <tr>
 <td><a id="sign_in_throttled"></a><code>sign_in_throttled</code></td>
-<td>Too many failed password sign-ins for this person or from this address. Nothing was checked. The API answers 429 and says when to try again. Alert on a rise: someone may be guessing passwords.</td>
+<td>Either this person made too many wrong tries and port49 makes them wait (1 minute at first, up to 1 hour), or too many failed sign-ins came from this address. Nothing was checked: the code was not used and the directory was not asked. The API answers 429 with <code>Retry-After</code>. <code>sign_in.failed</code> says <code>principal_limit</code> or <code>source_limit</code>.<br><br>Alert on a rise: someone may be guessing passwords.</td>
 <td>Wait, or run <a href="../../../reference/commands/port49/#port49-directory-unlock"><code>port49 directory unlock</code></a> for the person. Alert on a rise: someone may be guessing.</td>
 </tr>
 <tr>
