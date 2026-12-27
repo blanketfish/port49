@@ -259,11 +259,13 @@ func TestAnEvictedContextIsNotServedThroughAnOutage(t *testing.T) {
 	root := f.srv.Client(t, "root")
 	addr := daemonMetrics(t, &out)
 	// The cache holds the entry before the delete: a series that is missing
-	// reads 0, and the wait below would be a silent no-op.
+	// reads 0, and the wait below would be a silent no-op. A read that races
+	// an eviction isn't cached (crypt's cache), so each try asks again.
 	for deadline := time.Now().Add(10 * time.Second); metricAt(t, addr, "port49_context_cache_entries") < 1; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the context cache never held the entry the delete is to drop")
 		}
+		dev.permits("alice", "show", "version")
 	}
 	if _, err := root.Delete(context.Background(), "/port49/v1/c/", clientv3.WithPrefix()); err != nil {
 		t.Fatal(err)
