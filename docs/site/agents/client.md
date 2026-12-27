@@ -104,14 +104,18 @@ anything, because the broker applies its own roots.
 - A wrong PIN typed in another process logs the client's agent off the key. The next refresh says
   `your key needs its PIN: run port49 login`.
 
-What was measured, on one YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
+What was measured, on a YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
 [the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md)): the touch timeout, the low-tries
 warnings and the wrong-PIN behavior. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.
 
+On a YubiKey 5C NFC (firmware 5.8.0, libykcs11 2.2.0, WSL2 on Ubuntu 24.04;
+[the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)): `port49 hwkey setup` and `status` with the touch key in slot 95, a key made by the line port49 prints, the
+attestation chain that Yubico gives from firmware 5.7.4 accepted by the shipped roots, and `Ready.` Also, libykcs11 2.2.0 to 2.3.0 give an
+imported key with no certificate a curve that port49 can't read (2.3.1 fixes it), so port49 counts that slot as in use.
+
 !!! warning "Unmeasured"
-    - We haven't run `port49 hwkey status` and `setup` on a real YubiKey, and we don't know whether `libykcs11` lists a slot's key when the
-      slot holds no certificate ([L91](lab-register.md#l91), open).
-    - We haven't tested other tokens, firmware or libykcs11 versions ([L60](lab-register.md#l60), open).
+    - We haven't run `port49 hwkey status` after `setup` with a port49 agent logged in ([L91](lab-register.md#l91), open).
+    - We haven't tested other YubiKey models ([L60](lab-register.md#l60), open).
     - We haven't tested, after a wrong PIN typed in another process, whether `port49 login` puts the running agent back on the key, or
       whether `port49 token` still mints on the held connection.
     - We haven't tested whether parallel forks that share one agent are asked for one touch or several.

@@ -8,8 +8,8 @@ description: Keep your port49 sign-in key on a YubiKey, check it with port49 hwk
 This page puts your port49 key on a YubiKey, so a stolen laptop isn't enough to log in as you. It also lets you log in to devices whose
 policy asks for a touch. At the end [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) prints `Ready.`
 
-We've tested one model, a YubiKey 5C Nano FIPS, on Linux. We haven't run `port49 hwkey` itself on a real key, and we haven't tested a
-YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
+We've tested a YubiKey 5C Nano FIPS (firmware 5.4.3) and a YubiKey 5C NFC (firmware 5.8.0), on Linux, the second one in WSL2. We haven't
+tested a YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
 
 !!! warning "Some devices may accept only a touch"
     If a device's policy accepts only `hardware_key_touch`, you can't log in to it with a key kept in a file or in your computer's TPM.
