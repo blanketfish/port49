@@ -44,9 +44,9 @@ import (
 )
 
 type AccountingConfig struct {
-	// SpoolCapacity is reserved by the spool (it validates `< 1`); the spool is
-	// an append-only durable file, so it does not bound a drain pass today.
-	SpoolCapacity int    `yaml:"spool_capacity"`
+	// SpoolCapacity is the spool's reserved size. It is not a setting: the spool is an append-only durable file,
+	// so it does not bound a drain pass today.
+	SpoolCapacity int    `yaml:"-"`
 	SpoolPath     string `yaml:"spool_path"`
 }
 
@@ -126,11 +126,6 @@ type SessionConfig struct {
 	// Each is a platform name's shape, unchecked against the set: an
 	// operator may name a variant.
 	CeilingWarningPlatforms []string `yaml:"ceiling_warning_platforms"`
-
-	// IndexTTL is how long the context indexes (principal, sid, cert) outlive
-	// a write. They exist so revocation can reach a live context, so they are
-	// given a TTL of their own rather than the context's.
-	IndexTTL time.Duration `yaml:"index_ttl"`
 
 	// MaxSessionAgeDefault is the `max_session_age` a mint uses when policy
 	// names none; `session_expires = auth_time + max_session_age`.
@@ -472,11 +467,6 @@ type PlatformConfig struct {
 	// is a default and not a constant. Setting it replaces the built-in — a
 	// fleet part-way through a rename lists both names.
 	SessionServices []string `yaml:"session_services"`
-
-	// EnableUsername moved to the policy file's `platforms:` block in plan 5,
-	// where the offline tools see it as port49d does (plan 4 pre-flight N5).
-	// It is declared only so config.Load can say where it went.
-	EnableUsername string `yaml:"enable_username"`
 }
 
 // limitsYAML mirrors the limits block. The two reset windows are pointers so
@@ -591,6 +581,9 @@ type Config struct {
 	// Policy is the policy file in force: broker.policy_file with a broker
 	// block, policy: with none, and nil with neither.
 	Policy *PolicyConfig
+	// Paths are the files and folders the config used, with the ones it left to a default marked: what
+	// `check-config` prints, and what a start refuses when a default is not there (MissingDefaults).
+	Paths []PathUse
 
 	Listen string
 	// TLSListener is tls_listener:, nil without it (spec §13 decision 50).
@@ -702,12 +695,9 @@ const DefaultStalenessCeiling = 4 * time.Hour
 // the daemon does not run with. It resolves no key and reads no secret or
 // inventory, so a CI job holding no key can run it.
 func MaxSessionAge(raw []byte) (time.Duration, error) {
-	if err := staleSeedKeys(raw); err != nil {
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
 		return 0, err
-	}
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return 0, fmt.Errorf("config: %w", err)
 	}
 	d := orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge)
 	if d <= 0 {
@@ -719,9 +709,9 @@ func MaxSessionAge(raw []byte) (time.Duration, error) {
 // InventoryLimitsOf reads the inventory limits from a port49d.yaml's bytes, with Load's defaults and ranges: what port49d
 // re-reads at SIGHUP. It resolves no secret and decodes as strictly as Load, so a typo is an error, never the default.
 func InventoryLimitsOf(raw []byte) (InventoryLimits, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return InventoryLimits{}, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return InventoryLimits{}, err
 	}
 	return inventoryLimits(f.InventoryOpts)
 }
@@ -763,9 +753,9 @@ func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
 // same bytes, so init never drops a file where the spool or
 // the policy will be (pre-flight M10).
 func RevocationsFile(raw []byte) (string, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return "", fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return "", err
 	}
 	if f.Broker == nil || f.Broker.RevocationsFile == "" {
 		return "", errors.New("config: no broker.revocations_file: init-revocations is for a port49d with a broker")
@@ -773,7 +763,7 @@ func RevocationsFile(raw []byte) (string, error) {
 	c := Config{InventoryFile: f.InventoryFile, InventoryService: f.InventoryOpts.Service, Accounting: f.Accounting,
 		Lab: f.Lab}
 	if c.Accounting.SpoolPath == "" {
-		c.Accounting.SpoolPath = defaultSpoolPath
+		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
 	if err := ownRevocationsFile(c, *f.Broker); err != nil {
 		return "", err
@@ -781,8 +771,12 @@ func RevocationsFile(raw []byte) (string, error) {
 	return f.Broker.RevocationsFile, nil
 }
 
-// defaultSpoolPath is accounting.spool_path when port49d.yaml names none.
-const defaultSpoolPath = "/var/lib/port49/acct.jsonl"
+// The metrics defaults bind the loopback: a scraper on the host reaches them, nothing else does. A
+// container writes metrics_listen itself, because a published port needs the container's own address.
+const (
+	DefaultDaemonMetricsListen = "127.0.0.1:9049"
+	DefaultBrokerMetricsListen = "127.0.0.1:9050"
+)
 
 // MaxConfigSize bounds a read of port49d.yaml, a file of a few kilobytes.
 const MaxConfigSize = 1 << 20
@@ -860,9 +854,15 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		return Config{}, err
 	}
 
+	var uses PathUses
+	applyDefaults(&f, role, &uses)
+	if err := etcdDefaultFault(&uses); err != nil {
+		return Config{}, err
+	}
 	c := Config{
 		Role:           role,
-		MetricsListen:  or(f.MetricsListen, ":9049"),
+		Paths:          uses.List(),
+		MetricsListen:  or(f.MetricsListen, DefaultDaemonMetricsListen),
 		InventoryFile:  f.InventoryFile,
 		Keys:           f.Keys,
 		ContextIdleTTL: orD(f.ContextIdleTTL, 12*time.Hour),
@@ -870,7 +870,6 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		Session: SessionConfig{
 			StalenessCeiling:        DefaultStalenessCeiling,
 			GraceWindow:             orD(f.Session.GraceWindow, 10*time.Minute),
-			IndexTTL:                orD(f.Session.IndexTTL, 12*time.Hour),
 			MaxSessionAgeDefault:    orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge),
 			CeilingWarning:          defaultCeilingWarning,
 			CeilingWarningPlatforms: f.Session.CeilingWarningPlatforms,
@@ -886,7 +885,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	case RoleBroker:
 		// The broker speaks no TACACS+: no listener, receipt or limit, and
 		// metrics beside port49d's on one host.
-		c.MetricsListen = or(f.MetricsListen, ":9050")
+		c.MetricsListen = or(f.MetricsListen, DefaultBrokerMetricsListen)
 	default:
 		if err := daemonDefaults(&c, f); err != nil {
 			return Config{}, err
@@ -946,9 +945,6 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 	if role == RoleDaemon {
 		if err := resolveSessionServices(&c, f.Platforms); err != nil {
-			return Config{}, err
-		}
-		if err := moveEnableUsernames(&c, f.Platforms); err != nil {
 			return Config{}, err
 		}
 	}
@@ -1274,11 +1270,9 @@ func daemonDefaults(c *Config, f fileConfig) error {
 		AuthFailureDelayMax: orD(f.Limits.AuthFailureDelayMax, 2*time.Second),
 		AuthFailureWindow:   authFailureWindow,
 	}
-	if c.Accounting.SpoolCapacity == 0 {
-		c.Accounting.SpoolCapacity = 10000
-	}
+	c.Accounting.SpoolCapacity = 10000
 	if c.Accounting.SpoolPath == "" {
-		c.Accounting.SpoolPath = defaultSpoolPath
+		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
 	return nil
 }
@@ -1599,9 +1593,9 @@ func (c Config) Keyring() map[string]keyring.Set {
 // bound: what `port49 policy test --config` holds a policy's key references
 // to. A typo is an error, never the default.
 func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return secretref.Allowance{}, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return secretref.Allowance{}, err
 	}
 	allow := secretref.Allowance{}
 	if f.KeySecretRefs != nil {
@@ -1619,9 +1613,9 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 // default and checks and no secret read: what `port49 policy test --config`
 // adds to the size of a login reply.
 func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return 0, nil, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return 0, nil, err
 	}
 	within = defaultCeilingWarning
 	if f.Session.CeilingWarning != nil {
@@ -1744,7 +1738,7 @@ func serviceDefaults(s *InventoryServiceConfig, f fileConfig, role Role) []servi
 	}
 	state := serviceDefault{key: "state_dir", v: &s.StateDir, from: "the directory of accounting.spool_path"}
 	if role != RoleBroker {
-		state.path = filepath.Join(filepath.Dir(or(f.Accounting.SpoolPath, defaultSpoolPath)), "inventory")
+		state.path = filepath.Join(filepath.Dir(or(f.Accounting.SpoolPath, Layout.SpoolFile())), "inventory")
 	} else if state.from = "broker.state_dir"; f.Broker != nil && f.Broker.StateDir != "" {
 		// Beside it and not in it: what the broker keeps there is its own.
 		state.path = filepath.Clean(f.Broker.StateDir) + "-inventory"
@@ -1995,14 +1989,32 @@ func VerifyKeys(files []string) ([]ed25519.PublicKey, error) {
 // file has none: what SIGHUP re-reads verify_key_files from. It resolves no
 // secret.
 func InventoryServiceOf(raw []byte, role Role) (*InventoryServiceConfig, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return nil, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, role)
+	if err != nil {
+		return nil, err
 	}
 	if f.InventoryOpts.Service == nil {
 		return nil, nil
 	}
 	return checkService(*f.InventoryOpts.Service, f, role)
+}
+
+// decodeDefaulted is decodeFile and the defaults of the files a config may leave out, for the role that reads it, with
+// what was filled in. Every reader of the raw file that needs a path goes through it, as load does, so a reload or a
+// command reads a path as the start did and the two cannot drift.
+func decodeDefaulted(raw []byte, role Role) (fileConfig, PathUses, error) {
+	var uses PathUses
+	var f fileConfig
+	// The strict decode and the stale keys, not the refusals that belong to a role alone: a reader takes the values the start takes,
+	// and a file the start refuses is the start's to refuse.
+	if err := staleSeedKeys(raw); err != nil {
+		return f, uses, err
+	}
+	if err := decodeFile(raw, &f); err != nil {
+		return f, uses, fmt.Errorf("config: %w", err)
+	}
+	applyDefaults(&f, role, &uses)
+	return f, uses, nil
 }
 
 // decodeFile decodes raw, a port49d.yaml, into f as strictly as Load does:
@@ -2024,6 +2036,10 @@ func decodeFile(raw []byte, f *fileConfig) error {
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return fmt.Errorf("%w; port49d.yaml is one document: remove the `---` and everything after it", err)
 	}
+	if err := emptyBlockOf(raw); err != nil {
+		return err
+	}
+	f.Stores.inferBackends()
 	return nil
 }
 
@@ -2491,40 +2507,6 @@ func resolveSessionServices(c *Config, overrides map[string]PlatformConfig) erro
 	return nil
 }
 
-// moveEnableUsernames handles platforms.<name>.enable_username, which is an
-// adapter fact: since plan 5 adapters live in the policy file's `platforms:`
-// block, where `port49 policy test` reads it as port49d does, and a key here
-// would be one CI never sees (plan 4 pre-flight N5). `principal`, the default
-// and the only value config.Load ever accepted, still loads with a notice, so
-// the upgrade is not an outage; any other value is refused by name.
-func moveEnableUsernames(c *Config, overrides map[string]PlatformConfig) error {
-	names := make([]string, 0, len(overrides))
-	for name := range overrides {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		v := overrides[name].EnableUsername
-		if v == "" {
-			continue
-		}
-		moved := fmt.Sprintf("platforms.%s.enable_username moved to the policy file: write it under "+
-			"`platforms: {%s: {enable_username: ...}}` there, where `port49 policy test` reads it as port49d does",
-			name, name)
-		if v == platform.EnableEnab {
-			// Told only to move it, the operator would learn on the second
-			// try that the policy file refuses it too (task 8 review minor 1).
-			return fmt.Errorf("config: %s; enab is refused there too, because port49 has seen no device send it, so "+
-				"delete the line", moved)
-		}
-		if v != platform.EnablePrincipal {
-			return fmt.Errorf("config: %s", moved)
-		}
-		c.Notices = append(c.Notices, moved+"; principal is the default, so delete the line")
-	}
-	return nil
-}
-
 // window applies the 10m default for an absent key and refuses an explicit zero
 // or negative one: the limiter reads a zero window as "never reset", so a
 // source's strike count would only ever grow.
@@ -2551,7 +2533,6 @@ func checkPositive(c Config) error {
 	}{
 		{"context_idle_ttl", c.ContextIdleTTL},
 		{"session.grace_window", c.Session.GraceWindow},
-		{"session.index_ttl", c.Session.IndexTTL},
 		{"session.max_session_age_default", c.Session.MaxSessionAgeDefault},
 	} {
 		if f.d <= 0 {
@@ -2600,9 +2581,6 @@ func checkPositive(c Config) error {
 	}
 	if c.Limits.PerNASConnections < 1 {
 		return fmt.Errorf("config: limits.per_nas_connections must be at least 1; got %d", c.Limits.PerNASConnections)
-	}
-	if c.Accounting.SpoolCapacity < 1 {
-		return fmt.Errorf("config: accounting.spool_capacity must be at least 1; got %d", c.Accounting.SpoolCapacity)
 	}
 	return nil
 }

@@ -18,6 +18,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/plainwords"
+	"github.com/blanketfish/port49/internal/sot"
 )
 
 // holdPolicy's keys come from site, from an address range, or from a name; its scope is on site.
@@ -511,6 +512,20 @@ func TestAPolicyEditReachesAHeldDevice(t *testing.T) {
 	}
 	if res := rig.sync(t); len(res.Held) != 0 || strings.Contains(rig.sites(), "room") {
 		t.Errorf("both records give one key, so nothing is held: %+v", res.Held)
+	}
+}
+
+// A dry run says which tag each source reads by, from the lines the service was started with.
+func TestADryRunSaysWhichTagIsInForce(t *testing.T) {
+	rig := newHoldRig(t, 3)
+	rig.s.FilterLines = SourceConfig{Name: "nb", Type: "netbox", TagIsDefault: true,
+		Mapping: sot.Mapping{Filter: sot.Filter{Tags: []string{DefaultTag}}}}.TagLines()
+	rig.src.inv = at("core", 3)
+	if got := rig.s.Preview(context.Background()).Filters; len(got) != 1 || !strings.Contains(got[0], `the tag "port49" (the default`) {
+		t.Errorf("%q", got)
+	}
+	if got := rig.sync(t).Filters; len(got) != 0 {
+		t.Errorf("a sync, which is not a dry run, says it: %q", got)
 	}
 }
 

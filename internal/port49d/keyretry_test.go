@@ -117,7 +117,7 @@ func TestAKeyWaitIsDroppedWhenTheRefusalMovesOnAndSIGHUPSaysItAtOnce(t *testing.
 	rig := newReloadRig(t, minimalPolicy)
 	r := rig.r
 	r.now = rig.clock
-	unread := &keyUnreadError{errors.New("keys.k version 2 secret_ref file:/run/port49/keys/v2: not there")}
+	unread := &keyUnreadError{errors.New("keys.k version 2 secret_ref file:/etc/port49/keys/v2: not there")}
 	if say, note := r.waitForKeys("v1", "", unread); !say || !strings.Contains(note, "tried again every 30s") {
 		t.Fatalf("the first refusal: say %v note %q", say, note)
 	}

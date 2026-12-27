@@ -36,7 +36,6 @@ type Spec struct {
 	AcceptedAttributes   *[]string            `yaml:"accepted_attributes,omitempty"`
 	RoleOrder            *map[string][]string `yaml:"role_order,omitempty"`
 	DeviceConfig         *[]string            `yaml:"device_config,omitempty"`
-	EnableUsername       *string              `yaml:"enable_username,omitempty"`
 	Redact               *[]Redaction         `yaml:"redact,omitempty"`
 	Verified             *string              `yaml:"verified,omitempty"`
 	Unreachable          *map[string][]string `yaml:"unreachable,omitempty"`
@@ -160,9 +159,6 @@ func (s Spec) Over(base Dialect) Dialect {
 	}
 	if s.DeviceConfig != nil {
 		d.DeviceConfig = slices.Clone(*s.DeviceConfig)
-	}
-	if s.EnableUsername != nil {
-		d.EnableUsername = *s.EnableUsername
 	}
 	if s.RoleOrder != nil {
 		d.RoleOrder = mergeLists(d.RoleOrder, *s.RoleOrder)
@@ -507,20 +503,6 @@ func Validate(name string, d Dialect) error {
 	if !slices.Contains(verifications, d.Verified) {
 		return fmt.Errorf("%s is not containerlab, community, or unset", field("verified"))
 	}
-	switch d.EnableUsername {
-	case EnablePrincipal:
-	case EnableEnab:
-		// The $enab{level}$ enable path is unbuilt on purpose: it would need a
-		// (nas, rem_addr) index that must refuse rather than guess, and no
-		// device in the lab has sent that username form (spec §7, L3).
-		return fmt.Errorf("%s: %q is refused: no platform in the lab has been measured sending that username "+
-			"form, and port49 does not ship an unexercised enable path for it. Every platform with an enable "+
-			"exchange sends the operator's own username (tests/lab/results/L3-arista_eos.md, tests/lab/results/L3-cisco_iosxe.md). "+
-			"To enable it, add a tests/lab/results/ note showing a device sending it and lift this refusal with "+
-			"the code that reads it", field("enable_username"), EnableEnab)
-	default:
-		return fmt.Errorf("%s must be %q", field("enable_username"), EnablePrincipal)
-	}
 	for i, line := range d.DeviceConfig {
 		if strings.Contains(line, Redacted) {
 			return pastedBack(fmt.Sprintf("%s[%d]", field("device_config"), i))
@@ -680,7 +662,7 @@ func privLvlText(n uint8, ok bool) string {
 func SpecOf(d Dialect) Spec {
 	s := Spec{ExpandsAbbreviations: ptr(d.ExpandsAbbreviations), SplitsInterfaceNames: ptr(d.SplitsInterfaceNames),
 		PipeToken: ptr(d.PipeToken), PipeAuthorized: ptr(d.PipeAuthorized), StripCR: ptr(d.StripCR),
-		ShowsServerMsg: ptr(d.ShowsServerMsg), EnableUsername: ptr(d.EnableUsername)}
+		ShowsServerMsg: ptr(d.ShowsServerMsg)}
 	d = d.clone()
 	if d.Supports != nil {
 		s.Supports = &d.Supports

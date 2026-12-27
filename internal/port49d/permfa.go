@@ -1,7 +1,9 @@
 package port49d
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -47,7 +49,9 @@ func loadPerLoginMFAUnder(proc string, cfg *oidc.PerLoginMFA, touchRequired bool
 			return v
 		}
 	}
-	say("broker: %s", attestationRootsFault(proc, cfg.AttestationRootsFile, err, touchRequired))
+	if !(cfg.RootsDefault && !touchRequired && errors.Is(err, fs.ErrNotExist)) {
+		say("broker: %s", attestationRootsFault(proc, cfg.AttestationRootsFile, err, touchRequired))
+	}
 	return v
 }
 
@@ -87,8 +91,11 @@ func attestationRootsWarning(cfg config.Config) string {
 	if err == nil {
 		return ""
 	}
-	return attestationRootsFault(procOf(cfg), path, err, cfg.Broker.Identity.Issuance != nil &&
-		cfg.Broker.Identity.Issuance.RequireHardwareKeyTouch)
+	touch := cfg.Broker.Identity.Issuance != nil && cfg.Broker.Identity.Issuance.RequireHardwareKeyTouch
+	if cfg.Broker.Identity.PerLoginMFA.RootsDefault && !touch && errors.Is(err, fs.ErrNotExist) {
+		return "" // the shipped file, and nothing asked for it
+	}
+	return attestationRootsFault(procOf(cfg), path, err, touch)
 }
 
 // addAttestationRootsReload makes a SIGHUP re-read the roots file. id is the identity block the process
@@ -115,6 +122,9 @@ func reloadAttestationRoots(proc string, cfg *oidc.PerLoginMFA, b *broker.Broker
 	}
 	if err != nil {
 		if b.AttestationRoots() == nil {
+			if cfg.RootsDefault && !b.RequireHardwareKeyTouch && errors.Is(err, fs.ErrNotExist) {
+				return
+			}
 			say("broker: SIGHUP: no attestation roots are loaded, so admin operations stay refused. %s",
 				attestationRootsFault(proc, cfg.AttestationRootsFile, err, b.RequireHardwareKeyTouch))
 			return

@@ -129,7 +129,7 @@ func newFixtureWith(t testing.TB, candidateCap int, policyText string, extra ...
 	f.b = &Broker{Policy: policy.NewLive(pol),
 		Minter: token.NewMinter(f.st, log, rand.Reader, token.TagKey([]byte("k")), clock, candidateCap),
 		Store:  f.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: clock,
-		MaxSessionAge: 12 * time.Hour, BatchMax: 4, Sessions: session.New(f.st, clock, time.Hour, time.Hour),
+		MaxSessionAge: 12 * time.Hour, BatchMax: 4, Sessions: session.New(f.st, clock, time.Hour),
 		ContextIdleTTL: time.Hour}
 	return f
 }

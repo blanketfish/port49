@@ -31,7 +31,7 @@ func TestTheFirstPolicyPagePassesPolicyTestForEachInstallMethod(t *testing.T) {
 	if !strings.Contains(policy, systemdKey) {
 		t.Fatalf("the page's policy no longer uses %s", systemdKey)
 	}
-	for _, k := range []string{"/run/port49/keys/tacacs_v1", "/run/port49/keys/core_v1"} {
+	for _, k := range []string{"/etc/port49/keys/tacacs_v1", "/etc/port49/keys/core_v1"} {
 		if !strings.Contains(string(page), k) {
 			t.Errorf("the page does not name the key path %s for its install method", k)
 		}
@@ -54,27 +54,21 @@ func TestTheFirstPolicyPagePassesPolicyTestForEachInstallMethod(t *testing.T) {
 	cases := []struct {
 		method string
 		policy string
-		config string
-		args   []string
 	}{
-		{"systemd", policy, "../../deploy/systemd/config/port49d.yaml", nil},
-		{"containers", strings.ReplaceAll(policy, systemdKey, "/run/port49/keys/tacacs_v1"), "", nil},
-		{"helm", strings.ReplaceAll(policy, systemdKey, "/run/port49/keys/core_v1"), "", nil},
+		{"systemd", policy},
+		{"containers", strings.ReplaceAll(policy, systemdKey, "/etc/port49/keys/tacacs_v1")},
+		{"helm", strings.ReplaceAll(policy, systemdKey, "/etc/port49/keys/core_v1")},
 	}
 	for _, c := range cases {
-		args := c.args
-		if c.config != "" {
-			args = append(args, "--config", c.config)
-		}
-		code, out := run(c.policy, args...)
+		code, out := run(c.policy)
 		if code != 0 || strings.Count(out, "PASS ") != 3 || !strings.Contains(out, "3 tests, 0 failed") ||
 			strings.Contains(out, "key fault(s)") && !strings.Contains(out, "0 key fault(s)") ||
 			strings.Contains(out, "refuses the policy") {
 			t.Errorf("%s: exit %d, output:\n%s", c.method, code, out)
 		}
 	}
-	// The reason the page tells a systemd reader to pass --config: without it the key path is refused.
-	if code, out := run(policy); code == 0 || !strings.Contains(out, "refuses the policy") {
-		t.Errorf("systemd without --config should report a key fault; exit %d, output:\n%s", code, out)
+	// A key outside the folder is refused, and the page's advice is what to do about it.
+	if code, out := run(strings.ReplaceAll(policy, systemdKey, "/srv/keys/example-v1")); code == 0 || !strings.Contains(out, "refuses the policy") {
+		t.Errorf("a key outside /etc/port49/keys should report a key fault; exit %d, output:\n%s", code, out)
 	}
 }

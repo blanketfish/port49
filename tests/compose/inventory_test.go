@@ -131,7 +131,7 @@ func TestComposeInventory(t *testing.T) {
 
 	// The comparison of the file with NetBox's two devices, which port49d would refuse.
 	list := filepath.Join(t.TempDir(), "netbox.yaml")
-	export, err := s.compose("exec", "-T", "port49d", "port49", "inventory", "export", "--service", "https://port49-inventory:8443",
+	export, err := s.compose("exec", "-T", "port49d", "port49", "inventory", "export", "--service", "https://port49-inventory:8445",
 		"--ca", "/etc/port49/etcd/ca.pem", "--cert", "/etc/port49/etcd/port49d.pem", "--key", "/etc/port49/etcd/port49d-key.pem",
 		"--verify-key", "/etc/port49/inventory-signing.pub").Output()
 	if err != nil {

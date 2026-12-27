@@ -112,11 +112,11 @@ func (h *Handler) WithNames(n *names.Names) *Handler {
 // minter's key must be among them, or every token presented is a
 // device_mismatch.
 func New(s store.Store, e decision.Emitter, l *limits.Limiter, m *metrics.Metrics, now func() time.Time,
-	newCtxID func() string, receiptIdleTTL, receiptMaxAge, contextTTL, indexTTL time.Duration,
+	newCtxID func() string, receiptIdleTTL, receiptMaxAge, contextTTL time.Duration,
 	tags token.TagWindow) *Handler {
 	return &Handler{store: s, log: e, limits: l, metrics: m, now: now, newCtxID: newCtxID,
 		receiptIdleTTL: receiptIdleTTL, receiptMaxAge: receiptMaxAge, contextTTL: contextTTL,
-		indexTTL: indexTTL, tags: tags}
+		indexTTL: contextTTL, tags: tags}
 }
 
 // WithMarks sets the standing revocation marks the enable gate and a
@@ -425,8 +425,8 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 			return s.fail(ctx, rec, decision.SessionExpired)
 		}
 		// `auto` PASSes on the context alone, any password accepted (spec §7).
-		// That is only safe because `enable_username: enab` cannot load
-		// (platform.Validate), so this context is always the operator's own and
+		// That is only safe because every platform's enable START carries the
+		// operator's own username (L3), so this context is always theirs and
 		// never a shared `$enab15$` pseudo-user's.
 		if c.Enable == "auto" {
 			return s.escalate(ctx, rec, ck, decision.EscalationGranted)

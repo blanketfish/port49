@@ -125,7 +125,7 @@ subjects:
     api: [revoke_others, explain_others]
   - name: ci_policy_bot
     identity: ["app:port49-ci"]
-    api: [sync, replay]
+    api: [explain_others]
 ```
 
 | Right | Unlocks | Admin-level |
@@ -147,8 +147,7 @@ subjects:
 
 A certificate revocation stays under `revoke_others` rather than a right of its own: it reaches a subset of what a revocation of the certificate's principal reaches, so a separate right would grant nothing `revoke_others` does not. A lift is its own right because it is the one call that weakens.
 
-A reserved right may be declared, and CI reports it and the gate fails on a gain as for any
-other, but it grants nothing until an endpoint it guards exists (§13, decision 34). No right
+`sync`, `keys_show` and `replay` were reserved rights that granted nothing; they were removed (§13, decision 78), and a policy that names one is refused as not a right. No right
 reaches `/v1/tokens` or `/v1/refresh`: a mint is for the connection's principal, and a refresh is
 a fresh authentication of the caller's own key (decision 17), so it extends the caller's
 sessions alone. `/v1/identity` answers the caller alone. Rights are read from the policy in force
@@ -5551,9 +5550,9 @@ A `key_ref` resolves to a set of versions, all of which the daemon accepts until
 ```yaml
 keys:
   prod_key:
-    current: {version: 3, secret_ref: file:/run/port49/keys/prod_v3}
+    current: {version: 3, secret_ref: file:/etc/port49/keys/prod_v3}
     accept:
-      - {version: 2, secret_ref: file:/run/port49/keys/prod_v2, retire_after: 2026-10-01}
+      - {version: 2, secret_ref: file:/etc/port49/keys/prod_v2, retire_after: 2026-10-01}
 ```
 
 A secret store such as Vault reaches port49 as a file its agent renders (Vault Agent, External
@@ -6155,7 +6154,7 @@ list — is left unset, never invented, and §5.5's `on_missing` decides what th
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
 **Virtual machines.** A `netbox` or `nautobot` source reads its virtual machines only with `virtual_machines:`, whose
-`filter.tags` must be written (`[]` is every one); `status` defaults to `[active]`. `map`, `addresses`, `platform_aliases`
+`filter.tags` defaults to `[port49]` as the source's own does (`[]` is every one; `virtual_machines: {}` is valid); `status` defaults to `[active]`. `map`, `addresses`, `platform_aliases`
 and the transport keys are the source's. A virtual machine is published as a device. Its `site` is NetBox's own field, and the
 cluster's location on Nautobot (L99). The two lists are one read: if either
 fails the source fails, and a name that the filters keep in both fails the sync. A published name that is gone is
@@ -6300,7 +6299,7 @@ sync:
     # page_size: 500
     interval: 10m
     safety: {max_removed_percent: 10}
-    filter: {status: [active], tags: [port49], has_primary_ip: true}
+    filter: {has_primary_ip: true}   # status [active] and tags [port49] are the defaults
     map: {platform: platform.slug, site: site.slug, role: role.slug, os_version: custom_fields.os_version}
     addresses: {primary: true, interfaces: [Loopback0]}
     platform_aliases: {eos-lab: arista_eos}
@@ -12244,7 +12243,9 @@ checks (plan 12a; Ryan and the team lead, 2026-10-24 and 2026-10-25).**
   which of the host's secrets becomes a TACACS+ key: put in force for a device the writer
   controls, the encryption key, the bind password, the TLS key or the keytab would answer
   "validated or not" to guesses. `key_secret_refs` declares the allowance, with defaults
-  `env_prefix: PORT49_KEY_` and `file_dir: /run/port49/keys`. A policy reference outside it is
+  `env_prefix: PORT49_KEY_` and `file_dir: /etc/port49/keys` (the owner's ruling of 2026-12-27: it was `/run/port49/keys`,
+  which no package or image used except Compose and the chart; the default is now the folder `port49d key device` writes to,
+  and Compose moves to it; the chart writes its own `file_dir`). A policy reference outside it is
   refused at start and at reload, naming the reference and the allowance, before anything is read,
   and is not retried. A port49d.yaml secret, key file or keytab inside the allowance, or a broker
   state directory overlapping `file_dir`, is refused at load, compared with links resolved.
@@ -12259,17 +12260,20 @@ shapes; Kubernetes is native and never required.
   Container: `Dockerfile` and `deploy/compose/`, smokes `make compose-smoke` and `make
   image-check`. Kubernetes: `deploy/helm/port49/`, smoke `make kind-smoke`. A shape whose smoke
   does not pass in CI is not shipped.
-- **2. Where each shape keeps its secrets** (L82 and L83 closed 2026-10-31; L84 closed 2026-11-04: `LoadCredential=` reads under the fence but a credential is added only by a restart, so it is named for the encryption key only (ruling 2's rule)).
+- **2. Where each shape keeps its secrets** (the owner's ruling of 2026-12-27 overrules the Compose path below: Compose mounts
+  `port49d-keys` read-only at `/etc/port49/keys`, the systemd path, so `key_secret_refs.file_dir` needs no line there; Kubernetes
+  keeps `/run/port49/keys` and writes `file_dir` itself; the owner's later ruling of 2026-12-27 moves the chart to
+  `/etc/port49/keys` as well, so no shape writes `file_dir`) (L82 and L83 closed 2026-10-31; L84 closed 2026-11-04: `LoadCredential=` reads under the fence but a credential is added only by a restart, so it is named for the encryption key only (ruling 2's rule)).
   systemd: `key_secret_refs.file_dir: /etc/port49/keys` (`/run` is cleared at reboot and
   `RuntimeDirectory=` at every stop), the directory `root:port49d 0750` and each key file
   `root:port49d 0440`; the encryption key is `/etc/port49/secrets/encryption.key`,
   `port49d:port49d 0400`, and the broker's `/etc/port49/secrets/broker-encryption.key`, owned by
   port49-broker, both outside `file_dir` (decision 53, re-review N1). Compose: the env files are
   removed; `setup.sh` writes the device keys into a `port49d-keys` volume mounted read-only at
-  `/run/port49/keys` (directory `root:65532 0750`, files `root:65532 0440`) and each encryption
+  `/etc/port49/keys` (directory `root:65532 0750`, files `root:65532 0440`) and each encryption
   key into the component's configuration volume, port49d's at `/etc/port49/secrets/encryption.key`
   and the broker's at `/etc/port49/secrets/broker-encryption.key` (the names `port49d key sealing`
-  writes), `65532 0400`; nothing secret is left in `docker inspect`. Kubernetes (the key volume is measured: L82, run 41155086403): a Secret volume mounted whole at `/run/port49/keys`, never by `subPath`, `defaultMode:
+  writes), `65532 0400`; nothing secret is left in `docker inspect`. Kubernetes (the key volume is measured: L82, run 41155086403): a Secret volume mounted whole at `/etc/port49/keys` (`/run/port49/keys` when it was measured; the path does not change what a Secret volume does), never by `subPath`, `defaultMode:
   0440`, in port49d's pod alone, which sets `fsGroup: 65532` with `fsGroupChangePolicy:
   OnRootMismatch`; the broker's pod loads no device key and sets no `fsGroup`; the encryption key
   comes from a second Secret at `/etc/port49/secrets`; each etcd client identity is its own Secret
@@ -13391,6 +13395,40 @@ stay in memory at most that long plus a touch. Only a missed touch is retried: a
 An OIDC retry needs an ID token the broker still takes (`api.IssueTokenFresh`, 5 minutes, less a margin), else the login says to run `port49 login` again. A directory retry keeps the password and asks a fresh code, and nothing else, when
 the typed one might be too old when the request opens: the broker takes a step either side, so a code is good for at least 30 s, the broker reads its clock when a request's headers arrive, before the touch and before the body that carries the code (`newSignInAttempt`, `signIn`, `signInConfirm`), so the touch ages nothing, and a code counts from when it appeared on the authenticator's screen, not from Enter (read in the last second of its step and entered 8 s later, it is taken until 22 s after Enter), so with room for the connection and a clock a little off, a code older than 20 s from Enter as the request opens is replaced, with or without a touch (the PIN comes between the code and the request either way), on the first try after the PIN as on a retry, before the touch prompt and with the broker's window in the words ("about 30 seconds"). The retry prompt ends itself when the 2 minutes are over, and the window is checked again after Enter. Without a terminal there is no retry. No broker rule changes. Ruling 11 (a mistyped PIN does not make the person start over; Ryan, 2026-12-25; it replaces ruling 7's "one try a run"): at a terminal, after a wrong PIN, the login says `Wrong PIN. Try again:` and asks once more, never a third time. The second ask is offered only for a token that reports its tries (a YubiKey, by the token info port49 already reads; any other token gets one ask), and only when the token's own refusal of this run's wrong PIN does not carry the final-try or the locked flag, that is, when that refusal says at least two tries are left. The count that refusal carries is the one believed: libykcs11 answers the flags from a copy it stored when the process connected, which no other program's tries change, so the warning before the first ask (few tries left, only one left) may be missing, and the first ask is made either way. Two runs, or a run and another program, can still lock the key: that needs three wrong PINs typed by the person across two terminals at once, and port49 takes no lock and starts no helper process for it. The promise is therefore not that port49 never uses the last try. It is that a run asks at most twice, does not ask a second time when the next wrong PIN would lock the key, and that three wrong PINs in a row, in any programs, lock a YubiKey, whose PUK unlocks it (`ykman piv access unblock-pin`). When the flags say few tries are left, that is said before the person types, also before the first ask. Without a terminal, or when the PIN comes from a descriptor or a `pin-source`, it is one try as before. The PIN is cleared after each try. The wrong PIN still sends nothing to the broker, so no attempt or code is spent.
 
+**78. A setting that every install writes the same way has a default, and one that does nothing is gone** (the owner, 2026-12-27: defaults cover about
+99% of installs, and configuration is for what is custom; before the beta a replaced setting is removed outright, with no alias, shim or notice). Ruling 1
+(overrules decision 53 ruling 12's `/run/port49/keys` and decision 54 ruling 2's Compose path): `metrics_listen` is `127.0.0.1:9049`, `127.0.0.1:9050` and
+`127.0.0.1:9051`; `accounting.spool_path` is `/var/spool/port49d/acct.jsonl`; `key_secret_refs.file_dir` is `/etc/port49/keys`, where `port49d key device`
+already writes. Compose mounts its key volume there; Compose and the chart write `metrics_listen` themselves (a published port needs the container's own
+address), and the chart writes its own `file_dir`. The allowance is still one folder, and a file outside it is still refused. Ruling 2: port49-inventory's
+`listen` is `:8445` in every shape (8443 is the broker's, 8444 the webhook's). Ruling 3: the files the package lays out are defaults, as the package lays
+them out: `inventory_file` (only without `inventory.service`), the policy (`policy.file`, `broker.policy_file`, `policy_file`; for a port49d only when it has
+no `keys:` of its own, which is the lab's mode), the etcd CA and each program's own etcd certificate and key, `broker.listen`, the broker's certificate,
+key, state folder, and the inventory service's certificate, key, signing key, `client_ca_file` (etcd's CA), policy and state folder. Each fails closed: a
+default with nothing at it stops the start and `check-config`, and the refusal names the path, says it is the default and names the setting that changes
+it. `check-config` prints every path in use and says which are defaults. The inventory service's `client_ca_file` defaults to etcd's CA, which is a statement of who may connect, and it is a default only
+because it is not hidden: every install guide wrote that same line, `check-config` prints it as a default, and with no CA file at that
+path the service does not start (the refusal names the path and the setting). The owner ruled to keep it (2026-12-27). What stays a written choice: the encryption key and id, the etcd addresses,
+`platform_set`, `certificate_status`, who gets in, and whom to trust for the device list (`inventory.service.url` and `verify_key_files`). Ruling 4:
+`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` is `/usr/share/port49/yubico-piv-attestation-roots.pem` when absent. Without the
+file admin calls and touches are refused as before, and the broker starts, unless `require_hardware_key_touch` is on or `hardware_key_touch` is written
+without a path; the start line that names the file stays. Ruling 5, removed: `accounting.spool_capacity` (no effect), `session.index_ttl` (the index is
+given `context_idle_ttl`, so a session idle for just under it is still found by a revocation; nothing checked that the two were equal),
+`platforms.<name>.enable_username` in port49d.yaml and in the policy file (one accepted value), `broker.directory.site_env` (`site` and `PORT49_SITE`
+cover both uses), and the rights `sync`, `keys_show` and `replay` (they granted nothing; a right comes back with an endpoint it guards, which overrules
+decision 34's reservation). `key_groups` stays in the inventory file: a port49d with `keys:` and no policy, which is the lab's mode, takes its devices'
+keys from it. A removed key is refused as an unknown key, with the decoder's own error. Ruling 6 (the owner, 2026-12-27):
+`sync[].filter.tags` defaults to `[port49]` for a NetBox or Nautobot source, and so does `virtual_machines.filter.tags`
+(which overrules decision 31's rule that a virtual machine's tags are written). Absent, or `filter` without `tags`, is
+`[port49]`; a list replaces it; an explicit `tags: []` reads every active device, and an absent list and an empty one are
+told apart. NetBox matches the tag's slug and Nautobot its name; each answers a filter by a tag it doesn't have with 400
+(L99), so a tag that is not there and a tag that no device carries both end the sync with a plain line and nothing
+published: no device has the tag `port49`, make the tag and put it on the devices, or set `filter.tags`. A running install
+keeps the list it has, as for any source that fails. `check-config` and a dry run say which tag is in force.
+Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
+an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
+The shipped configs and examples leave the line out.
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -13462,7 +13500,7 @@ Beyond those already listed in the design document's §14:
   attribute no adapter lists (`note*{device}`) each fail at load; `home-directory*/home/{username}`
   loads under each platform that holds it inert and fails under `cisco_iosxe` and `all`
   (L22-cisco_iosxe.md).
-- **The gate sees broker rights**: `api: [explain_others, revoke_others, replay]` added to a
+- **The gate sees broker rights**: `api: [explain_others, revoke_others, lift_revocations]` added to a
   subject fails `port49 policy diff` until a test asserts the whole list with `api:`; a
   principal moved to a subject with more rights needs that assertion in its own test; a right
   lost passes.

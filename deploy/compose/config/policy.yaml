@@ -20,4 +20,4 @@ key_groups: [{match: {cidr: 172.30.49.0/24}, key_ref: k}]
 # (decision 53 ruling 3). The secret is a file in the port49d-keys volume.
 keys:
   k:
-    current: {version: 1, secret_ref: file:/run/port49/keys/tacacs_v1}
+    current: {version: 1, secret_ref: file:/etc/port49/keys/tacacs_v1}

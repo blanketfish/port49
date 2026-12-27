@@ -91,9 +91,6 @@ defaults.per_login_mfa.applies_to_machines:
 "platforms.<name>.device_config":
   short: "The configuration the device needs. `port49 platform show` prints it."
   full: "The configuration a device needs for this adapter to work, one printable ASCII line per item. `port49 platform show` prints it."
-"platforms.<name>.enable_username":
-  short: "The username the device sends with `enable`. Only `principal`, the person's own username."
-  full: "The username the device sends in an enable exchange. The only accepted value is `principal`, the operator's own username. `$enab{level}$` is refused at load."
 "platforms.<name>.redact.[].match":
   short: "Which commands hold a secret to hide in the log, as words: `*` for one word, `**` for any number."
   full: "Words that select the command this pattern applies to, `*` for one word and `**` for any number, at most two `**`. No regex or class."
@@ -250,7 +247,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "How long a device token lives, `30s` to `900s`. Required on a subject a grant names."
 "subjects.[].api":
   short: "What the subject may ask the broker to do for others. The rights are in the next rows."
-  full: "The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync`, `keys_show` and `replay`."
+  full: "The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`."
 "subjects.[].api.revoke_others":
   short: "End other people's access with `port49 revoke`. Everyone can end their own without it."
   full: "Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `lift_revocations`."
@@ -272,15 +269,6 @@ defaults.per_login_mfa.applies_to_machines:
 "subjects.[].api.import_enrollments":
   short: "Run `port49 directory import`, which replaces everyone's second factors."
   full: "Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key."
-"subjects.[].api.sync":
-  short: "Does nothing yet. Who may start a sync is in the inventory service's `syncers`."
-  full: "Reserved. port49 accepts the word and it grants nothing yet. It does not control `port49 inventory sync`: the inventory service's `syncers` setting does."
-"subjects.[].api.keys_show":
-  short: "Does nothing yet."
-  full: "Reserved. port49 accepts the word and it grants nothing yet. `port49 keys show` reads your files and needs no right."
-"subjects.[].api.replay":
-  short: "Does nothing yet."
-  full: "Reserved. port49 accepts the word and it grants nothing yet. `port49 policy replay` reads a log file and needs no right."
 
 "grants.[].subject":
   short: "Who gets the roles."

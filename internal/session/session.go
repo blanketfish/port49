@@ -49,11 +49,12 @@ type Manager struct {
 }
 
 // New returns a Manager over s. contextIdleTTL is the expiry a refreshed
-// context is extended to; indexTTL stamps a re-indexed sid. Revocation uses
-// neither: a marked context ages out on the clock it was already on (spec §5.6
-// row 6).
-func New(s store.Store, now func() time.Time, contextIdleTTL, indexTTL time.Duration) *Manager {
-	return &Manager{store: s, now: now, contextIdleTTL: contextIdleTTL, indexTTL: indexTTL}
+// context is extended to, and what a re-indexed sid is stamped with: one value,
+// so that a session idle for just under it is still found by a revocation.
+// Revocation uses neither: a marked context ages out on the clock it was
+// already on (spec §5.6 row 6).
+func New(s store.Store, now func() time.Time, contextIdleTTL time.Duration) *Manager {
+	return &Manager{store: s, now: now, contextIdleTTL: contextIdleTTL, indexTTL: contextIdleTTL}
 }
 
 // Refresh carries a scheduled group re-resolution (spec §5.1.3) into every

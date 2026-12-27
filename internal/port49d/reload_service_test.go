@@ -659,3 +659,35 @@ func TestASIGHUPCountsARefusedDocumentOnce(t *testing.T) {
 		t.Fatalf("the next document was not counted: %v", n)
 	}
 }
+
+// A shipped config leaves etcd's CA and certificates out and the start reads them from the package's folders. A SIGHUP must read
+// the service block the same way: the steps for a leaked signing key take its file out of verify_key_files and send SIGHUP, and the
+// key must stop being trusted then.
+func TestASIGHUPOnAShippedConfigDropsARemovedSigningKey(t *testing.T) {
+	rig := newServiceRig(t, groupedPolicy)
+	root := safeDir(t)
+	l := config.FileLayout{Etc: filepath.Join(root, "etc"), BrokerState: filepath.Join(root, "bs"), InventoryEtc: filepath.Join(root, "ie"),
+		InventoryState: filepath.Join(root, "is"), Spool: filepath.Join(root, "sp"), Share: filepath.Join(root, "sh")}
+	defer config.UseLayout(l)()
+	for _, f := range []string{l.EtcdCA(), l.EtcdCert("port49d"), l.EtcdKey("port49d")} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(f, []byte("x"), 0o600)
+	}
+	newPub, newKey, _ := ed25519.GenerateKey(rand.Reader)
+	keep := filepath.Join(l.Etc, "new.pub")
+	_, pem, _ := edkey.EncodeEd25519(newKey)
+	os.WriteFile(keep, pem, 0o644)
+	rig.r.cfgPath = filepath.Join(root, "port49d.yaml")
+	os.WriteFile(rig.r.cfgPath, []byte("stores: {directory: {etcd: {endpoints: [https://etcd-0:2379]}}}\n"+
+		"inventory:\n  service:\n    url: https://inv.test:8445\n    verify_key_files: ["+keep+"]\n"), 0o600)
+	if before := *rig.r.verifyKeys.Load(); len(before) != 1 || !before[0].Equal(rig.pub) {
+		t.Fatalf("the rig starts with %d keys", len(before))
+	}
+	rig.with(func() { rig.r.rereadVerifyKeys() })
+	got := *rig.r.verifyKeys.Load()
+	if len(got) != 1 || !got[0].Equal(newPub) {
+		t.Fatalf("the removed key is still trusted, or the new one is not:\n%s", rig.out.String())
+	}
+}

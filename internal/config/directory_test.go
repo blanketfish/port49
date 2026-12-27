@@ -205,17 +205,12 @@ var _ = directory.MapCN
 
 // The site is logged as auth.directory.site, so it may never be read from the
 // variable that holds the bind password.
-func TestSiteEnvIsNotThePasswordEnv(t *testing.T) {
-	for _, siteEnv := range []string{"PORT49_LDAP_PASSWORD", ""} {
-		d := dirYAML(t)
-		d.SiteEnv = siteEnv
-		if siteEnv == "" {
-			d.Bind.PasswordSecretRef = "env:PORT49_SITE"
-		}
-		_, err := checkDirectory(d, env(map[string]string{"PORT49_LDAP_PASSWORD": "hunter2secret", "PORT49_SITE": "hunter2secret"}), true)
-		if err == nil || !strings.Contains(err.Error(), "is also the password's variable") || strings.Contains(err.Error(), "hunter2secret") {
-			t.Errorf("site_env %q: %v", siteEnv, err)
-		}
+func TestTheSiteVariableIsNotThePasswordVariable(t *testing.T) {
+	d := dirYAML(t)
+	d.Bind.PasswordSecretRef = "env:PORT49_SITE"
+	_, err := checkDirectory(d, env(map[string]string{"PORT49_SITE": "hunter2secret"}), true)
+	if err == nil || !strings.Contains(err.Error(), "password_secret_ref names PORT49_SITE") || strings.Contains(err.Error(), "hunter2secret") {
+		t.Errorf("%v", err)
 	}
 }
 

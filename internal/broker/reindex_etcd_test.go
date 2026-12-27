@@ -33,7 +33,7 @@ func onEtcd(t *testing.T, f *fixture) (*etcd.Store, store.Store, *clientv3.Clien
 	k := crypt.NewKey("v1", [32]byte([]byte("broker-test-context-key-32-bytes")))
 	sealed := crypt.Wrap(es, crypt.Keys{Current: k}, nil)
 	f.b.Store = sealed
-	f.b.Sessions = session.New(sealed, f.b.Now, time.Hour, time.Hour)
+	f.b.Sessions = session.New(sealed, f.b.Now, time.Hour)
 	return es, sealed, srv.Client(t, "raw"), prefix + "v1/"
 }
 

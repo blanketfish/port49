@@ -27,7 +27,7 @@ func TestPolicyTestShowsThreeJunosCommands(t *testing.T) {
 		pol := filepath.Join(dir, "policy.yaml")
 		body := "platform_set: " + platform.DefaultSet + `
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: k}]
-keys: {k: {current: {version: 1, secret_ref: "file:/run/port49/keys/k"}}}
+keys: {k: {current: {version: 1, secret_ref: "file:/etc/port49/keys/k"}}}
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [` + rules + `]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]

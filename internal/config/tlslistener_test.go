@@ -25,7 +25,11 @@ func tlsBase(t *testing.T, top, block string) string {
 		t.Fatal(err)
 	}
 	t.Setenv("T_ENC", "33333333333333333333333333333333")
-	body := top + "metrics_listen: 127.0.0.1:0\ninventory_file: " + inv + "\n" +
+	lab := "keys: {}\n" // no policy: and no keys: would mean the default policy
+	if strings.Contains(block, "policy:") || strings.Contains(top, "policy:") {
+		lab = ""
+	}
+	body := top + lab + "metrics_listen: 127.0.0.1:0\ninventory_file: " + inv + "\n" +
 		"encryption:\n  current: {id: v1, secret_ref: env:T_ENC}\naccounting: {spool_path: " + filepath.Join(dir, "acct.jsonl") + "}\n" +
 		strings.ReplaceAll(block, "DIR", dir)
 	p := filepath.Join(dir, "port49d.yaml")

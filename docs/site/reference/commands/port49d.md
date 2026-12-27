@@ -63,7 +63,7 @@ Run it on: the port49d server.
 port49d check-config [--config FILE] [--as-root]
 ```
 
-Run it after an edit and before a restart, as the user port49d runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd.
+Run it after an edit and before a restart, as the user port49d runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the config uses, and says which ones the config leaves to a default.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -283,7 +283,7 @@ Run it on: the port49d server (the machine where you run kubectl and helm, for a
 port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
 ```
 
-NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs.file_dir names in port49d.yaml, or /run/port49/keys if it names none. This command writes to --dir, by default /etc/port49/keys, which the shipped systemd config names.
+NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs.file_dir names in port49d.yaml, or /etc/port49/keys if it names none. This command writes to --dir, by default /etc/port49/keys, which the shipped systemd config names.
 
 It never replaces a file, and needs root to give the file to its owner.
 

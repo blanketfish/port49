@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"reflect"
+	"strings"
 	"sync/atomic"
 
 	"gopkg.in/yaml.v3"
@@ -40,7 +41,14 @@ func redacted(w io.Writer) io.Writer {
 func logToStderr() { log.SetOutput(stderr) }
 
 // sayExit says the error that ends proc, on stderr with the rest of its lines.
-func sayExit(proc string, err error) { fmt.Fprintf(stderr, "%s: %v\n", proc, err) }
+// An error with no text is still said, so that an exit is never silent.
+func sayExit(proc string, err error) {
+	text := err.Error()
+	if strings.TrimSpace(text) == "" {
+		text = fmt.Sprintf("stopped with an error that has no text (%T); that is a bug in %s: please report it", err, proc)
+	}
+	fmt.Fprintf(stderr, "%s: %s\n", proc, text)
+}
 
 // hideConfigValues and hideBundleValues give lineValues the text a process is
 // about to run from, before anything is said of it.

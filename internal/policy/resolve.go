@@ -932,12 +932,6 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 			}
 		}
 	}
-	if res.Enable == "auto" {
-		if p.dialect(d.Platform).EnableUsername != platform.EnablePrincipal {
-			return fmt.Sprintf("enable: auto reaches this device, whose platform %s does not put the operator's "+
-				"own username on the enable exchange; use token or none", d.Platform)
-		}
-	}
 	return ""
 }
 
