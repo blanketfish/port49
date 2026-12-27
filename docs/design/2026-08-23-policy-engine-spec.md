@@ -6143,7 +6143,8 @@ release and L27 measured only `name`'s. Its `map` names, per attribute, a path t
 `site.group.top`, `site.group.path`; on Nautobot
 `location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
 `tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
-device's platform. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
+device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`): a line for a built-in
+name wins over it, `<name>: none` leaves a built-in attribute out, and the built-in lines stay when a map names only a custom attribute. `platform: none`, and `none` for a name that is not built in, are refused. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
 taken only beside interfaces. Interface addresses are opt-in, since every address listed admits its
@@ -8338,7 +8339,7 @@ device twice, follow `next` only on the source's `url` (rebuilding it there othe
 redirect at all, filter in the service, take primary addresses, and interface addresses only where
 named, leave an attribute a device does not give unset, and pass an unrecognized platform through,
 said. A device left with no address counts against the bound in
-the service and in port49d. *Amended 2026-12-18 (#141):* a source gives its devices a transport, by
+the service and in port49d. *Amended 2026-12-27:* a source's `map` adds to the built-in map instead of replacing it, so a custom attribute is one line and a forgotten line cannot drop `site` or `role`; `none` leaves a built-in one out. *Amended 2026-12-18 (#141):* a source gives its devices a transport, by
 `transport` and `transport_field`, where every synced device was `tcp` before; a device on TLS whose
 field is emptied is refused, never moved to `tcp` (§10, "A synced device's transport"). A source of truth is `https` with a named CA, its token and
 webhook secret named by `token_secret_ref` and `webhook_secret_ref` (decision 53), and never

@@ -215,7 +215,7 @@ func (r *recordedPlaces) askedFor(part string) int {
 }
 
 func regionMap(path string) Mapping {
-	return Mapping{Map: map[string]string{"platform": "platform.slug", "region": path}, Addresses: Addresses{Primary: true}}
+	return Mapping{Map: map[string]string{"platform": "platform.slug", "region": path, "site": NoAttribute, "role": NoAttribute}, Addresses: Addresses{Primary: true}}
 }
 
 // The outermost region and the path, over pages of two so that every list takes several.

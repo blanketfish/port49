@@ -59,7 +59,7 @@ Don't set `has_primary_ip: true`. A device that loses its address would then dis
 
     Text, numbers and true/false work. Lists and links to other objects don't.
 
-2. Name it in [`map`](../../reference/config/port49-inventory.md#sync-map). Your `map` replaces the built-in one, so write all four lines:
+2. Name it in [`map`](../../reference/config/port49-inventory.md#sync-map). Your `map` adds to the built-in one, so write only this line:
 
     === "NetBox"
 
@@ -67,9 +67,6 @@ Don't set `has_primary_ip: true`. A device that loses its address would then dis
         sync:
           - name: netbox
             map:
-              platform: platform.slug
-              site: site.slug
-              role: role.slug
               pci: custom_fields.pci
         ```
 
@@ -79,9 +76,6 @@ Don't set `has_primary_ip: true`. A device that loses its address would then dis
         sync:
           - name: nautobot
             map:
-              platform: platform.network_driver
-              site: location.name
-              role: role.name
               pci: custom_fields.pci
         ```
 

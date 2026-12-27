@@ -40,7 +40,7 @@ In NetBox, give the token's user view permission on dcim.platform.
 ```
 
 1. Give the token's user the permission it names, for all objects ([the whole list](../install/devices/what-the-sync-reads.md#token-permissions)).
-2. If you don't need the field, such as `role`, take it out of [`map`](../reference/config/port49-inventory.md#sync-map) instead.
+2. If you don't need the field, such as `role`, write `role: none` in [`map`](../reference/config/port49-inventory.md#sync-map) instead.
 
 If it is three new devices or fewer, port49 leaves them out and goes on with the rest. Their logins fail, and
 [an alert](../reference/alerts.md#port49_inventory_devices_hidden) opens a ticket. Solve it in the same way.

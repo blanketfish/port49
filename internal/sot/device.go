@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -57,12 +58,45 @@ func (m Mapping) needsInterfaces() bool {
 	return m.Addresses.AllInterfaces || len(m.Addresses.Interfaces) > 0
 }
 
-// mapOf is the map in force on p.
+// NoAttribute, as a map's path, leaves a built-in attribute out.
+const NoAttribute = "none"
+
+// mapOf is the map in force on p: the profile's built-in map, with m.Map
+// added. A line for a built-in name wins, and NoAttribute leaves one out.
 func (m Mapping) mapOf(p Profile) map[string]string {
-	if len(m.Map) > 0 {
-		return m.Map
+	if len(m.Map) == 0 {
+		return p.defaultMap
 	}
-	return p.defaultMap
+	out := make(map[string]string, len(p.defaultMap)+len(m.Map))
+	maps.Copy(out, p.defaultMap)
+	for attr, path := range m.Map {
+		if path == NoAttribute {
+			delete(out, attr)
+		} else {
+			out[attr] = path
+		}
+	}
+	return out
+}
+
+// BuiltIn says whether attr is in every profile's built-in map.
+func BuiltIn(attr string) bool {
+	for _, p := range profiles {
+		if _, ok := p.defaultMap[attr]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// InForce is the map in force on the named profile, as sorted attr=path words.
+func (m Mapping) InForce(profile string) string {
+	mp := m.mapOf(profiles[profile])
+	var out []string
+	for _, k := range sortedKeys(mp) {
+		out = append(out, k+"="+mp[k])
+	}
+	return strings.Join(out, " ")
 }
 
 // check says what m asks of p that p does not give over api, before
