@@ -442,6 +442,7 @@ func renumbered(net byte, n int) admission.Inventory {
 	inv := devices(n)
 	for i := range inv.Devices {
 		inv.Devices[i].Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, net, 0, byte(i + 1)})}
+		inv.Devices[i].Attributes = map[string]string{"site": "room"} // the site stays, or the loss of an attribute that scopes name is refused
 	}
 	return inv
 }

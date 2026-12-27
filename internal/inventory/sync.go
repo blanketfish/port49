@@ -840,7 +840,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		present[name] = true
 	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
+	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, sources); err != nil {
 		by := s.names()
 		// Every source, since the devices one lost may be in another now. None when the source left the config:
 		// reading the others doesn't mend that.

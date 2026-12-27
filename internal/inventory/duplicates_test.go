@@ -154,7 +154,9 @@ func TestAServedDeviceThatIsLeftOutForItsNameIsLost(t *testing.T) {
 	rig := duplicateRig(t, record("leaf-x", "12", "dc1", "10.0.1.1"))
 	rig.sync(t)
 	rig.out.Reset()
-	rig.src.inv.Devices = append(devices(30).Devices, record("leaf-x", "12", "dc1", ""), record("leaf-x", "57", "dc2", ""))
+	rest := devices(30)
+	rest.Devices[0].Attributes = map[string]string{"site": "dc1"} // a site stays set on another device, or the loss of the attribute is refused
+	rig.src.inv.Devices = append(rest.Devices, record("leaf-x", "12", "dc1", ""), record("leaf-x", "57", "dc2", ""))
 	rig.s.Bounds["a"] = 1
 	if res := rig.sync(t); res.Outcome != OutcomeRefused || !strings.Contains(res.Reason, "removes 1 of 31 devices") {
 		t.Fatalf("%s %s", res.Outcome, res.Reason)
