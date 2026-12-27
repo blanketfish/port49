@@ -5314,7 +5314,7 @@
 </ul>
 <p>The client asks for the scope <code>openid</code> and whatever <a href="../../reference/config/port49d/#broker-identity-humans-scopes"><code>scopes</code></a> adds. It uses the
 authorization code flow with PKCE (<code>S256</code>) and <code>prompt=login</code>, and listens on <code>http://127.0.0.1:&lt;port&gt;/callback</code>. With
-<a href="../../reference/config/client/#oidc_redirect_port"><code>oidc_redirect_port</code></a> unset it takes a free port.</p>
+<a href="../../reference/config/client/#oidc_redirect_port"><code>oidc_redirect_port</code></a> unset it takes port 18749, and stops with an error if that port is in use. <code>0</code> takes a free port.</p>
 <p>The config refuses an <code>oidc</code> entry under <code>humans</code> with no <code>issuance</code>, unless an <code>x509</code> entry and <code>per_login_mfa.idp_mfa</code> are both there.</p>
 <p>A refused token is one line in the broker's log an hour at most for each kind, such as
 <code>identity: a bearer token was refused (identity_unmapped): ...</code>.</p>
