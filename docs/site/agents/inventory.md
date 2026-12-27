@@ -122,10 +122,12 @@ alert for lost devices doesn't fire, and port49 can't see that a name is there t
 | the site `dc1` itself | `dc1` | `dc1` |
 | the region `emea` | `emea` | not set |
 
-If two different locations have the name that `site` would get, even one with no device in it, the sync fails, nobody gains or loses access, and the log
-and `port49-inventory sync --dry-run` say which. Rename one in Nautobot, or map `site` to another type. Two sources that each have a site of one name give the policy one `site`.
-If Nautobot has no location type called `Site`, the built-in `site` is the name of the device's own location, and the log says so once. A `location_type.Site`
-that you write in `map` fails the sync instead, and the log lists the types. If a type that the sync saw goes missing, even before a restart (port49 keeps it in `place_types.json` in `state_dir`), or the token loses its permission on location types, the sync fails and says so. If this Nautobot really has no such type now, write `site` in `map`, such as `site: location.name`, and the next sync forgets the type. If `place_types.json` is lost and the type is gone, the sync stops the same way, and the same line, or restoring the file, fixes it. `location_type.Region` is the nearest region above the device, the innermost one.
+If two different locations have the name that `site` would get, even one with no device in it, the sync fails and the log
+and `port49-inventory sync --dry-run` say which. Rename one in Nautobot, or write another type for `site` in `map`. Two sources that each have a site of one name give the policy one `site`.
+If Nautobot has no location type called `Site`, or the token can't see it, the sync fails on every start, with the types it does see, and the line to
+write: `site: location_type.<your type>`, or `site: none` if no policy names `site`. Give the token view permission on `dcim.locationtype` if the type is there. A scope that
+names `site` selects no device while `site: none` is set. Every one of these stops leaves the list in force: everyone keeps the access they have, new devices don't
+arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until it is fixed. `location_type.Region` is the nearest region above the device, the innermost one.
 
 | A NetBox site is in | `site.region.top` | `site.region.path` |
 |---|---|---|
