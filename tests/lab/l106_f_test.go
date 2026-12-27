@@ -302,5 +302,13 @@ func l106PidCmds(prefix string, pids []string) (c []string) {
 	return c
 }
 
-// l106ProcsQuery is the CLI form that lists the sshd processes with their pids.
-const l106ProcsQuery = `show system processes | match "sshd: " | no-more`
+// l106ProcsQuery is the broad CLI form that lists every sshd login process with its pid. The two before
+// it are tried first: each is meant to list only the exact login name, and the one that does is the
+// form the docs carry.
+const l106ProcsQuery = `show system processes | match "sshd: "`
+
+var l106MatchForms = []string{
+	`show system processes | match "sshd: ` + sliceUser + ` \[priv"`,
+	`show system processes | match "sshd: ` + sliceUser + ` .priv"`,
+	l106ProcsQuery,
+}

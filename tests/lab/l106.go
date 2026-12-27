@@ -105,6 +105,12 @@ func l106RecordLines(recs []map[string]any, user string) []string {
 	return out
 }
 
+// l106Similar is the login of a fourth person whose name starts with A's: no command that names A may touch it.
+const l106Similar = "slice012"
+
+// similarEmail is that person's certificate identity.
+const similarEmail = "dave@slice.port49.test"
+
 // l106NotReached is whether the revoke answer lists a session as one it could not reach.
 func l106NotReached(text string) bool {
 	return strings.Contains(strings.ToLower(text), "not reached")

@@ -26,10 +26,14 @@ subjects:
      api: [revoke_others, lift_revocations]}
   # A peer: no right. What it asks of anyone else is refused.
   - {name: slice_peer, identity: ["user:carol@slice.port49.test"], username: slice03, token_ttl: 60s}
+  # A fourth person whose login name starts with the operator's (slice01 and slice012): a command that
+  # names the first must leave this one alone.
+  - {name: slice_similar, identity: ["user:dave@slice.port49.test"], username: slice012, token_ttl: 60s}
 grants:
   - {subject: slice_operator, scope: all_devices, roles: [network_admin, slice_denies], max_privilege: admin}
   - {subject: slice_oncall, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: slice_peer, scope: all_devices, roles: [network_admin], max_privilege: admin}
+  - {subject: slice_similar, scope: all_devices, roles: [network_admin], max_privilege: admin}
 # The device key sets live in the policy (decision 53 ruling 3); the lab
 # harness sets the secret for port49d.
 # SR Linux has no shipped adapter, so without this port49 sends it no priv-lvl and the device refuses

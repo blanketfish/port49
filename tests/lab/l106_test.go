@@ -149,7 +149,7 @@ func l106Run1(t *testing.T, l *lab) {
 	}
 
 	pki := filepath.Join(root, slicePKIDir)
-	if err := testpki.WriteLabWith(pki, sliceEmail, []string{oncallEmail, peerEmail}, time.Now()); err != nil {
+	if err := testpki.WriteLabWith(pki, sliceEmail, []string{oncallEmail, peerEmail, similarEmail}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	brokerYAML, err := os.ReadFile(filepath.Join(root, "tests", "lab", "slice", "broker.yaml"))
@@ -202,6 +202,9 @@ func l106Run1(t *testing.T, l *lab) {
 	defer stopBob()
 	carolSock, _, stopCarol := personAgent(t, carolCert, carolKey)
 	defer stopCarol()
+	daveCert, daveKey := testpki.LabClientFiles(similarEmail)
+	daveSock, _, stopDave := personAgent(t, daveCert, daveKey)
+	defer stopDave()
 	aliceSock, alicePID, stopAlice := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
 	defer stopAlice()
 
@@ -229,6 +232,7 @@ func l106Run1(t *testing.T, l *lab) {
 
 	shB := login("slice02", bobSock)
 	shC := login("slice03", carolSock)
+	shD := login(l106Similar, daveSock)
 	shA := login(sliceUser, aliceSock)
 	before := listOf(shB)
 	note("sessions before the revocation, as B sees them:\n\n```\n%s\n```", l106Clean(before))
@@ -311,6 +315,7 @@ func l106Run1(t *testing.T, l *lab) {
 	bAlive, bSaid = l106Alive(l, shB)
 	cAlive, cSaid = l106Alive(l, shC)
 	run.BSurvives = bAlive
+	run.CStaysB = cAlive
 	note("(b) after the close: B's session runs `show version`: %v (%s); C's: %v (%s)", bAlive, bSaid, cAlive, cSaid)
 
 	// (c) A's agent is ended by the revocation; a mint is refused.
@@ -380,9 +385,23 @@ func l106Run1(t *testing.T, l *lab) {
 			t.Fatalf("INVALID: the OpenSSH login: %s", l106Err(err))
 		}
 		listed := listOf(shB)
-		procs := ""
+		procs, form := "", ""
 		if junos {
-			procs, _, _, _ = l106Cmd(l, shB, l106ProcsQuery, 60*time.Second)
+			// The first `match` that lists only A's login (slice01) and not the similar login (slice012).
+			for _, q := range l106MatchForms {
+				out, _, _, _ := l106Cmd(l, shB, q, 60*time.Second)
+				note("%s: `%s` lists:\n\n```\n%s\n```", tag, q, l106Clean(out))
+				if procs == "" || (form == "" && l106ListsOnly(out, sliceUser, l106Similar)) {
+					procs = out
+				}
+				if form == "" && l106ListsOnly(out, sliceUser, l106Similar) {
+					form = q
+				}
+			}
+			if form != "" && run.MatchForm == "" {
+				run.MatchForm = form
+			}
+			note("%s: the form that lists only %s's login and not %s's: %q", tag, sliceUser, l106Similar, form)
 		}
 		note("%s: sessions with A's two new logins (this client and OpenSSH):\n\n```\n%s\n```", tag, l106Clean(listed))
 		if junos {
@@ -390,7 +409,7 @@ func l106Run1(t *testing.T, l *lab) {
 				note("%s: Junos help, B typed `%s ?`:\n\n```\n%s\n```", tag, h, l106Help(shB, h))
 			}
 			note("%s: Junos help, B typed `start shell ?`:\n\n```\n%s\n```", tag, l106Help(shB, "start shell"))
-			for _, q := range []string{l106ProcsQuery, `start shell command "ps -axo pid,ppid,user,command | grep -i sshd | grep -v grep"`, "show system connections | match 172.100.100.1"} {
+			for _, q := range []string{`start shell command "ps -axo pid,ppid,user,command | grep -i sshd | grep -v grep"`, "show system connections | match 172.100.100.1"} {
 				ps, _, _, _ := l106Cmd(l, shB, q, 60*time.Second)
 				note("%s: `%s`:\n\n```\n%s\n```", tag, q, l106Clean(ps))
 			}
@@ -421,6 +440,21 @@ func l106Run1(t *testing.T, l *lab) {
 				break
 			}
 		}
+		// The same listing again: nothing of A's may be left in it.
+		if junos {
+			q := form
+			if q == "" {
+				q = l106ProcsQuery
+			}
+			after, _, _, _ := l106Cmd(l, shB, q, 60*time.Second)
+			n.LeftAfter = len(l106PrivPids(after, sliceUser))
+			note("%s: the listing again (`%s`) holds %d lines of %s's:\n\n```\n%s\n```", tag, q, n.LeftAfter, sliceUser, l106Clean(after))
+		} else {
+			after := listOf(shB)
+			n.LeftAfter = len(l106SessionIDs(after, sliceUser))
+			note("%s: the session table again holds %d rows of %s's", tag, n.LeftAfter, sliceUser)
+		}
+		n.ListChecked = true
 		masterUp, masterSaid := mux.check()
 		note("%s: this client's session ended %v after %s; OpenSSH's session ended %v; this client's connection still answers a keepalive: %v; OpenSSH master: running %v (%s)",
 			tag, c.Ended, c.After.Round(100*time.Millisecond), muxEnded, !c.TransportDown, masterUp, masterSaid)
@@ -440,12 +474,14 @@ func l106Run1(t *testing.T, l *lab) {
 		bOK, _ := l106Alive(l, shB)
 		cOK, _ := l106Alive(l, shC)
 		n.OthersKept = bOK && cOK
+		dOK, dSaid := l106Alive(l, shD)
+		n.SimilarKept = dOK
+		note("%s: the session of %s (a name that starts with A's) runs `show version`: %v (%s)", tag, l106Similar, dOK, firstLine(dSaid))
 		note("%s: afterwards B's own session runs `show version`: %v; the unrelated user's: %v", tag, bOK, cOK)
 		note("%s: %s", tag, n.Summary())
 		return n
 	}
 	var winner *l106FixPlan
-	var winnerPlans []l106FixPlan
 	run.F = fRound("(f)", nil)
 	if !junos {
 		// The weaker command, for the note: it ends the CLI session and leaves the connection.
@@ -463,7 +499,6 @@ func l106Run1(t *testing.T, l *lab) {
 			if !n.Open() && !n.Ran() {
 				fpw := fp
 				winner = &fpw
-				winnerPlans = l106FixPlans(l.p.name)
 				break
 			}
 			run.FFix = ""
@@ -485,29 +520,24 @@ func l106Run1(t *testing.T, l *lab) {
 	} else {
 		run.EUsed = "break-glass"
 		if junos && winner != nil {
-			// The winner first, then the plans after it in the list, until A's session and connection are gone.
-			start := 0
-			for i, pl := range winnerPlans {
-				if pl.desc == winner.desc {
-					start = i
-				}
+			// Only the winner: break-glass must do it with the same command.
+			q := run.MatchForm
+			if q == "" {
+				q = l106ProcsQuery
 			}
-			for _, pl := range winnerPlans[start:] {
-				procs, _, _, _ := l106Cmd(l, bg, l106ProcsQuery, 60*time.Second)
-				t0 := time.Now()
-				for _, cmd := range pl.cmds(eList, procs) {
-					out, took, _, err := l106Cmd(l, bg, cmd, 60*time.Second)
-					note("(e): break-glass typed `%s`: back after %s (err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
-				}
-				run.E = l106Watch(shE, t0, 15*time.Second)
-				note("(e) after (%s): A's session ended %v, the connection gone %v", pl.desc, run.E.Ended, run.E.TransportDown)
-				if run.E.Ended && run.E.TransportDown {
-					run.EUsed = "break-glass: " + pl.desc
-					break
-				}
+			procs, _, _, _ := l106Cmd(l, bg, q, 60*time.Second)
+			t0 := time.Now()
+			for _, cmd := range winner.cmds(eList, procs) {
+				out, took, _, err := l106Cmd(l, bg, cmd, 60*time.Second)
+				note("(e): break-glass typed `%s`: back after %s (err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
 			}
+			run.E = l106Watch(shE, t0, 30*time.Second)
+			run.EFix = winner.desc
+			note("(e) after (%s): A's session ended %v, the connection gone %v", winner.desc, run.E.Ended, run.E.TransportDown)
 		} else {
-			_, run.E = closeA(bg, shE, eList, -1, "(e)")
+			var eCmds []string
+			eCmds, run.E = closeA(bg, shE, eList, -1, "(e)")
+			run.ECmd = strings.Join(eCmds, "; ")
 		}
 		bgAlive, bgSaid := l106Alive(l, bg)
 		note("(e) A's session: %+v; the break-glass session still runs `show version`: %v (%s)", run.E, bgAlive, bgSaid)
