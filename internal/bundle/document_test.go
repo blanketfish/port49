@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -295,5 +296,121 @@ func TestUnreadSourcesAreReadBackAndCheckedForShape(t *testing.T) {
 		if (err == nil) != ok || ok && len(got.UnreadSources) != 1 || err != nil && strings.Contains(err.Error(), "INJECTED") {
 			t.Errorf("%q: %v, %v", name, got.UnreadSources, err)
 		}
+	}
+}
+
+// removalsDoc is a document at 2026-10-01 02:00 with the approvals and holds given, over docInventory (leaf-01, leaf-02).
+func removalsDoc(approved []ApprovedRemoval, held []string) Document {
+	d := NewDocument(7, time.Date(2026, 10, 1, 2, 0, 0, 0, time.UTC), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	d.ApprovedRemovals, d.HeldRemovals = approved, held
+	return d
+}
+
+var before = time.Date(2026, 9, 30, 2, 0, 0, 0, time.UTC)
+
+func TestApprovedAndHeldRemovalsRoundTrip(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	d := removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: Removed, At: before}, {Device: "leaf-01", How: NoLogin, At: before}},
+		[]string{"leaf-02"})
+	raw, err := Seal(d, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := Open(raw, []ed25519.PublicKey{pub})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.ApprovedRemovals) != 2 || got.ApprovedRemovals[1] != d.ApprovedRemovals[1] || got.ApprovedRemovals[0].Device != "gone-1" ||
+		len(got.HeldRemovals) != 1 || got.HeldRemovals[0] != "leaf-02" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// An older port49d refuses a field it doesn't know, so a list with nothing to say must not carry it.
+func TestADocumentWithoutRemovalsHasTheBytesItHadBefore(t *testing.T) {
+	d := NewDocument(1, time.Date(2026, 10, 1, 2, 0, 0, 0, time.UTC), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	body, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "removals") {
+		t.Fatalf("a field is written with nothing in it: %s", body)
+	}
+	d.ApprovedRemovals, d.HeldRemovals = []ApprovedRemoval{}, []string{}
+	if again, _ := json.Marshal(d); string(again) != string(body) {
+		t.Fatalf("empty slices change the bytes: %s", again)
+	}
+}
+
+func TestARemovalFieldThatIsNotTheServicesIsRefused(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	many := make([]ApprovedRemoval, MaxRemovals+1)
+	for i := range many {
+		many[i] = ApprovedRemoval{Device: fmt.Sprint("gone-", i), How: Removed, At: before}
+	}
+	manyHeld := make([]string, MaxRemovals+1)
+	for i := range manyHeld {
+		manyHeld[i] = fmt.Sprint("h-", i)
+	}
+	ok := ApprovedRemoval{Device: "gone-1", How: Removed, At: before}
+	cases := map[string]Document{
+		"a name with a space":                       removalsDoc([]ApprovedRemoval{{Device: "gone 1", How: Removed, At: before}}, nil),
+		"a name that is empty":                      removalsDoc([]ApprovedRemoval{{Device: "", How: Removed, At: before}}, nil),
+		"a name that is too long":                   removalsDoc([]ApprovedRemoval{{Device: strings.Repeat("a", 254), How: Removed, At: before}}, nil),
+		"an unknown how":                            removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: "vanished", At: before}}, nil),
+		"an empty how":                              removalsDoc([]ApprovedRemoval{{Device: "gone-1", At: before}}, nil),
+		"a zero at":                                 removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: Removed}}, nil),
+		"an at after published_at":                  removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: Removed, At: time.Date(2026, 10, 1, 2, 0, 1, 0, time.UTC)}}, nil),
+		"a device named twice":                      removalsDoc([]ApprovedRemoval{ok, {Device: "gone-1", How: NoLogin, At: before}}, nil),
+		"too many approvals":                        removalsDoc(many, nil),
+		"too many holds":                            removalsDoc(nil, manyHeld),
+		"a removed device that is in the inventory": removalsDoc([]ApprovedRemoval{{Device: "leaf-01", How: Removed, At: before}}, nil),
+		"a held name that is not in it":             removalsDoc(nil, []string{"gone-1"}),
+		"a held name with a space":                  removalsDoc(nil, []string{"leaf 01"}),
+		"a held name twice":                         removalsDoc(nil, []string{"leaf-01", "leaf-01"}),
+		"a device both approved and held":           removalsDoc([]ApprovedRemoval{{Device: "leaf-01", How: NoLogin, At: before}}, []string{"leaf-01"}),
+	}
+	for name, d := range cases {
+		raw, err := Seal(d, key)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		_, _, err = Open(raw, []ed25519.PublicKey{pub})
+		if err == nil {
+			t.Errorf("%s: opened", name)
+			continue
+		}
+		for _, leak := range []string{"gone 1", "leaf 01", "vanished"} {
+			if strings.Contains(err.Error(), leak) {
+				t.Errorf("%s: the error quotes the document: %v", name, err)
+			}
+		}
+	}
+	// The same rules, each one satisfied, open.
+	good := removalsDoc([]ApprovedRemoval{ok, {Device: "leaf-01", How: Refused, At: before},
+		{Device: "leaf-02", How: NoAddress, At: d0()}}, nil)
+	raw, _ := Seal(good, key)
+	if _, _, err := Open(raw, []ed25519.PublicKey{pub}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// d0 is published_at itself: an approval may be dated by the list that carries it.
+func d0() time.Time { return time.Date(2026, 10, 1, 2, 0, 0, 0, time.UTC) }
+
+func TestApprovedSinceTakesOnlyEntriesAfterTheTime(t *testing.T) {
+	d := removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: Removed, At: before},
+		{Device: "leaf-01", How: NoLogin, At: before.Add(time.Hour)}}, nil)
+	if got := d.ApprovedSince(before); len(got) != 1 || got["leaf-01"] != NoLogin {
+		t.Fatalf("an equal time is not later: %v", got)
+	}
+	if got := d.ApprovedSince(before.Add(-time.Second)); len(got) != 2 || got["gone-1"] != Removed {
+		t.Fatalf("a later one: %v", got)
+	}
+	if got := d.ApprovedSince(before.Add(time.Hour)); len(got) != 0 {
+		t.Fatalf("both old: %v", got)
+	}
+	if got := d.ApprovedSince(time.Time{}); got != nil {
+		t.Fatalf("a zero time excuses nothing: %v", got)
 	}
 }
