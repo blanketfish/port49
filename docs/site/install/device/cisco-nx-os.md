@@ -52,7 +52,7 @@ stays without accounting.
 ### If you use TLS, do this first
 
 1. Set `port` in the configuration to port49d's TLS port. Without it the switch dials 49.
-2. In configuration mode, make the key and the two trustpoints. Set `revocation-check` in both to match what your CA publishes.
+2. In configuration mode, make the switch's private key and the two trustpoints. Set `revocation-check` in both to match what your CA publishes.
 
     ```text title="On the device"
     crypto key generate rsa label <CERT_ID> exportable modulus 2048

@@ -51,7 +51,7 @@ every command when port49d reports an error.
 ### If you use TLS, do this first
 
 1. Set `tls port` in the configuration to port49d's TLS port. Without it the router dials 6049.
-2. Set `revocation-check` in the two `crypto pki trustpoint` blocks to match what your CA publishes. In configuration mode, make the key,
+2. Set `revocation-check` in the two `crypto pki trustpoint` blocks to match what your CA publishes. In configuration mode, make the router's private key,
    then paste only those two blocks.
 
     ```text title="On the device"

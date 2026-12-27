@@ -107,14 +107,14 @@ Break-glass then logs in on the console, types `enable` and the password, and ge
 
 This was measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)). cEOS has no serial console.
 
-## Still on the earlier enable list? {#still-on-the-earlier-enable-list}
+## Why the enable list has no `local` {#enable-without-local}
 
-The earlier reference file had `aaa authentication enable default group port49 local`. With no enable password set, that switch is open. Set an enable password now, then change the list to the reference's. After that change, break-glass can't reach full control on the console until you [turn on the console lines](#turn-on-the-console-lines).
+`aaa authentication enable default group port49 local` on a switch with no enable password is open ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md), vEOS-lab 4.31.2F over plain TCP):
 
 - With port49d stopped, anyone who can log in on the console can type `enable` and get full control without being asked for a password. If port49d can't reach its store, the console asks for a password and accepts an empty one.
 - If port49d loses its store while a port49 user is at the `enable` password prompt over SSH, an empty answer gives them full control.
 
-[`port49 devices check-config`](../../reference/commands/port49.md#port49-devices-check-config) reports the `local` on that list. It does not tell you that the password is missing. This was measured on vEOS-lab 4.31.2F, over plain TCP ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md)).
+If a switch has that line, set an enable password now, then use the reference's list. [`port49 devices check-config`](../../reference/commands/port49.md#port49-devices-check-config) reports the `local` on it. It doesn't tell you that the password is missing. Without `local`, break-glass can't reach full control on the console until you [turn on the console lines](#turn-on-the-console-lines).
 
 ## Traps
 

@@ -287,8 +287,9 @@ port49 still reads `inventory.yaml`. Now tell it to get its devices from the inv
     3. Check that each pod has the list:
 
         ```sh title="Where you run kubectl and helm"
-        for pod in port49-port49d-0:9049 port49-port49d-1:9049 port49-broker-0:9050 port49-broker-1:9050; do     # and any others you run
-          kubectl get --raw "/api/v1/namespaces/port49/pods/$pod/proxy/metrics" | grep '^port49_inventory_bundle_sequence'
+        for pod in $(kubectl -n port49 get pods -o name | grep -E 'port49d|broker' | cut -d/ -f2); do
+          case $pod in *port49d*) port=9049 ;; *) port=9050 ;; esac
+          kubectl get --raw "/api/v1/namespaces/port49/pods/$pod:$port/proxy/metrics" | grep '^port49_inventory_bundle_sequence'
         done
         ```
 

@@ -22,11 +22,11 @@ You need:
 
 === "systemd"
 
-    Put the server certificate, its key and the devices' CA in `/etc/port49/tls/`. The key has mode 0400 and belongs to `port49d`.
+    Put the server certificate, its private key and the devices' CA in `/etc/port49/tls/`. The private key has mode 0400 and belongs to `port49d`.
 
 === "Containers"
 
-    The stack opens port 49 only, so you mount the files yourself, in **the Compose folder**. The certificates belong to root, and the key to uid 65532, which
+    The stack opens port 49 only, so you mount the files yourself, in **the Compose folder**. The certificates belong to root, and the private key to uid 65532, which
     port49d runs as:
 
     ```sh title="On the port49d server, in the Compose folder"

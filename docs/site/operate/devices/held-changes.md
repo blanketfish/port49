@@ -90,7 +90,7 @@ together. Reference: [`port49-inventory sync`](../../reference/commands/port49-i
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). port49 doesn't ask about a device that keeps one of its addresses.
 
 **Leave the old [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) in the policy** until the change is through. Without
-them port49 can't keep the old key, and logins fail.
+them port49 can't keep the old TACACS+ key, and logins fail.
 
 ## port49d refuses the list {#changed-keys}
 

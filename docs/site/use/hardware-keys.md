@@ -107,7 +107,7 @@ browser or asks for a password. If they aren't set up, it stops and tells you to
 
 1. your name, password and code, or the browser
 2. the PIN
-3. `touch your key now`: touch the key once
+3. `touch your key now`: touch the YubiKey once
 
 The first time you sign in with a directory password, you touch twice. A wrong PIN costs no password attempt and no code. If you miss the touch, port49 says
 `No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to three times. If you pull the YubiKey, run `port49 login` again.
@@ -147,9 +147,9 @@ While WSL has the YubiKey, Windows programs don't see it. `usbipd detach --busid
 
 - **A wrong PIN in one program can lock out another.** After a wrong PIN anywhere on the computer, port49 may say `your key needs its
   PIN`. Run `port49 login` to log in again.
-- **Your key and its PIN are your login.** Never lend them. If the key is lost, tell whoever runs port49 right away. They
+- **Your key and its PIN are your login.** Never lend them. If the YubiKey is lost, tell whoever runs port49 right away. They
   [revoke it](../operate/people/revoke.md).
 - **To sign out,** run [`port49 logout`](../reference/commands/port49.md#port49-logout). It stops your agent and deletes the certificate port49
   issued you, never the key on the YubiKey. It doesn't end device sessions that are open.
-- **Before an Ansible play or a script** that reaches such devices, run `port49 ssh <device>` once and touch the key. Whether that
+- **Before an Ansible play or a script** that reaches such devices, run `port49 ssh <device>` once and touch the YubiKey. Whether that
   touch also covers the play depends on the policy ([`reuse_for`](../reference/config/policy.md#roles-per_login_mfa-reuse_for)).

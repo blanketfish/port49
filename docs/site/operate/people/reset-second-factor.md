@@ -42,7 +42,7 @@ port49 directory unlock user:alice@example.com
 
 ## They lost a hardware key
 
-[Take their access away](revoke.md) first, also when the key was only lent. Give it back when they have a new key and the old certificate is revoked.
+[Take their access away](revoke.md) first, also when the YubiKey was only lent. Give it back when they have a new YubiKey and the old certificate is revoked.
 
 ## Everybody has to set up a new one
 

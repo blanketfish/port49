@@ -49,7 +49,7 @@ Keep the order. From its last line on, port49 refuses break-glass's commands, so
 
 ### If you use TLS, do this first
 
-1. Make the key and a signing request.
+1. Make the switch's private key and a signing request.
 
     ```text title="On the device"
     security pki key generate rsa 2048 <CERT_ID>.key

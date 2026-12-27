@@ -102,7 +102,7 @@ acknowledge:
 
 ### Many devices get another TACACS+ key {#many-devices-get-another-shared-key}
 
-If you edit `key_groups:`, devices may get another key, and nobody can log in to them until you change the key on the device too. For more than 3
+If you edit `key_groups:`, devices may get another TACACS+ key, and nobody can log in to them until you change it on the device too. For more than 3
 devices the diff fails. Usually it is better to [let both keys work for a while](../keys/device-key.md). If you
 planned the move, add the entry it prints, in the same change:
 

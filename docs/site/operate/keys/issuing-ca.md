@@ -148,7 +148,7 @@ in the switch step. For `issuance: this broker's issuing CA (...)`, see the page
 
 ## If the CA's key leaked {#leaked}
 
-Whoever has the key can make a certificate in anyone's name. Do the steps without the day's wait: once every broker has restarted with the new CA,
+Whoever has the CA's private key can make a certificate in anyone's name. Do the steps without the day's wait: once every broker has restarted with the new CA,
 remove `issuing-ca-previous.pem` on each and restart it. Don't remove it sooner, or a broker won't start. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.
 
 ## If the CA has already expired

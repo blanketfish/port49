@@ -34,7 +34,7 @@ The new key goes in as `previous`, so that everything can read it before anythin
     ssh -t host 'sudo port49d key sealing --id e2 --import encryption-e2.key && shred -u encryption-e2.key'
     ```
 
-    Make the key on one server only, and copy it to every other port49d and broker server.
+    Make the encryption key on one server only, and copy it to every other port49d and broker server.
 
 === "Containers"
 

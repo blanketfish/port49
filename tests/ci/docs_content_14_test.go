@@ -6,7 +6,7 @@ package ci
 func init() {
 	mustSay["use/log-in.md"] = append(mustSay["use/log-in.md"],
 		"port49 login", "port49 ssh core-sw01", "no agent at", "`port49 ssh: core-sw01:`",
-		"Check the new key before you remove the old one", "ssh-keygen -R", "They can end your access everywhere",
+		"Check the new SSH host key before you remove the old one", "ssh-keygen -R", "They can end your access everywhere",
 		"install -m 600",
 	)
 	mustSay["use/hardware-keys.md"] = append(mustSay["use/hardware-keys.md"],

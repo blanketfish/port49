@@ -146,7 +146,7 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
 
     You type this key into each device later. `cat local/keys/tacacs_v1` shows it: do that where nobody else sees your screen.
 
-Both commands also print advice for a systemd install. Ignore it: here the policy names the key `/run/port49/keys/tacacs_v1`.
+Both commands also print advice for a systemd install. Ignore it: here the policy names the file `/run/port49/keys/tacacs_v1`.
 
 To check, list the files:
 
@@ -476,7 +476,7 @@ Put the file back under `local/keys/` and run `docker compose up -d`, or take th
 ...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 ```
 
-Someone else could swap the key. Fix the directory the line names, inside its volume:
+Someone else could swap the TACACS+ key. Fix the directory the line names, inside its volume:
 
 ```sh title="On the port49d server, in the Compose folder"
 docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
@@ -578,7 +578,7 @@ While etcd's login check is off, any certificate can read and write everything, 
 keys are never replaced in place
 ```
 
-`docker compose logs setup` names the file. The one in `local/` differs from the one port49 uses. Put the original back. For a new key, [add a new version](https://blanketfish.github.io/port49/latest/operate/keys/device-key/) in a new file.
+`docker compose logs setup` names the file. The one in `local/` differs from the one port49 uses. Put the original back. For a new TACACS+ key, [add a new version](https://blanketfish.github.io/port49/latest/operate/keys/device-key/) in a new file.
 
 ## The revocations or the issuing CA are gone after an upgrade
 

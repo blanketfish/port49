@@ -81,7 +81,7 @@ What it does:
     domain name <YOUR_DOMAIN>
     ```
 
-3. Type `end`. Make the key, load your root and your intermediate, ask for the certificate, and load what your CA signed.
+3. Type `end`. Make the router's private key, load your root and your intermediate, ask for the certificate, and load what your CA signed.
 
     ```text title="On the device"
     crypto key generate rsa <CERT_ID>

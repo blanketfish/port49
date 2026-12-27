@@ -90,7 +90,7 @@ owner` means: run `chmod go-w /etc/port49`, and restart port49d.
 
 ### Adding a key file {#when-a-key-file-is-not-there-yet}
 
-Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps the old key, and the alert
+Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps what it read at its start, and the alert
 [`port49_key_secret_files_changed`](../reference/alerts.md#port49_key_secret_files_changed) fires.
 
 **Next:** [Rotate a TACACS+ key](../operate/keys/device-key.md).

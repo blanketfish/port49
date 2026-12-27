@@ -440,7 +440,7 @@ Restore the file under `/etc/port49/keys`, or take the policy line that names it
 ...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 ```
 
-Someone else could swap the key. Run `sudo chmod go-w` on the directory the line names.
+Someone else could swap the TACACS+ key. Run `sudo chmod go-w` on the directory the line names.
 
 ## A key file is readable by a group the service isn't in
 

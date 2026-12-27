@@ -8,10 +8,10 @@ description: "Add a new key for your devices, move the devices to it, and take t
 Replace the TACACS+ key, the secret that port49d and your devices share. Nothing restarts. A device on
 [TLS](../../install/tls.md) has no TACACS+ key.
 
-## If the key leaked {#leaked}
+## If it leaked {#leaked}
 
 !!! danger "In the steps below, a leaked key goes on working until its last day"
-    That keeps devices alive while you change them, and lets in whoever has the key.
+    That keeps devices alive while you change them, and lets in whoever has the old one.
 
 - **Nobody seems to be using it:** follow the steps, with today as the last day. Change the devices at once, then do step 6.
 - **Someone is using it now:** leave out the `accept:` lines in step 2. port49d refuses the old key as soon as the policy is in place. Until a
@@ -100,7 +100,7 @@ and tries again every 30 seconds.
 
 ## 4. Change the devices
 
-Read the key from its file, and set it on each device ([device pages](../../install/device/index.md)).
+Set the new TACACS+ key, from the file you made in step 1, on each device ([device pages](../../install/device/index.md)).
 [Ansible](../../use/ansible.md) does many at once. [`port49 keys show`](../../reference/commands/port49.md#port49-keys-show) says which key a device needs.
 
 ## 5. See who still has the old key {#phase-out-the-old-version}

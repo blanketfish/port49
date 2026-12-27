@@ -89,11 +89,11 @@ port49 says so, or sign in again in the browser.
 The first time you connect, ssh saves the device's host key. If the device later shows another key, ssh stops before port49 sends
 anything.
 
-!!! warning "Check the new key before you remove the old one"
+!!! warning "Check the new SSH host key before you remove the old one"
     Another machine may be answering at the device's address. Ask whoever runs the device whether its key changed, and compare the new
     key with the one on its console.
 
-Then remove the old key and connect again. The error message has the exact command:
+Then remove the old host key and connect again. The error message has the exact command:
 
 ```sh title="On your computer"
 ssh-keygen -R core-sw01

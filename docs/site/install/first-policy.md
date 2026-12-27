@@ -81,7 +81,7 @@ tests:
   [`username`](../reference/config/policy.md#subjects-username) is the name the device logs. If your broker has a directory, delete every
   `username:`. The directory gives the names, and the broker refuses the file otherwise.
 - [`permit`](../reference/config/policy.md#roles-permit) lists the commands a role allows. port49 denies the rest.
-- [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) must cover the addresses of your devices. The key file is in
+- [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) must cover the addresses of your devices. The TACACS+ key's file is in
   `/etc/port49/keys/` with systemd, `/run/port49/keys/tacacs_v1` with containers and `/run/port49/keys/core_v1` with Helm.
 - [`tests`](../reference/config/policy.md#tests-subject) say what the policy must decide. They run every time you check it.
 
@@ -126,7 +126,7 @@ information. If something is wrong, the command exits with code 1:
 |---|---|
 | `FAIL ... want ...` | The policy decided something else than the test wants. Correct one of them. |
 | `device "leaf1" is not in the inventory` | Use the same name in `inventory.yaml` and in the policy. |
-| `keys: ... refuses the policy` | The key file is in a folder port49d doesn't allow. Correct the path, or add `--config` with systemd. |
+| `keys: ... refuses the policy` | The TACACS+ key's file is in a folder port49d doesn't allow. Correct the path, or add `--config` with systemd. |
 
 Every option is in the reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test).
 

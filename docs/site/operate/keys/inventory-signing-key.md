@@ -8,7 +8,7 @@ description: Give port49-inventory a new signing key, while port49d and the brok
 Replace the key that port49-inventory signs each device list with. You have one only if your devices come from NetBox or Nautobot. port49d
 and the broker take only lists signed with a key they know. Logins go on.
 
-!!! warning "If the key leaked"
+!!! warning "If the signing key leaked"
     Whoever has it can give port49 a false device list. Don't use the steps below: they accept the old key for a while. Follow
     [Make a new signing key](../../troubleshoot/inventory-key.md#new-signing-key), the way for a key that leaked.
 

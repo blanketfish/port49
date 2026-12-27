@@ -14,7 +14,7 @@ You need the device's console, or a session you keep open, and its local account
 
 ## Give the device its own TACACS+ key {#give-the-device-its-own-key}
 
-1. On **every port49d server**, [make a new key file](../keys/device-key.md#add-a-version-with-a-new-file) for this device alone, such as `leaf1-v2`.
+1. On **every port49d server**, [make a new TACACS+ key](../keys/device-key.md#add-a-version-with-a-new-file) for this device alone, such as `leaf1-v2`.
 2. Add a key set and a key group with the device's name to your policy. A group with a name wins over every group with a network:
 
     ```yaml title="policy.yaml"
@@ -38,7 +38,7 @@ You need the device's console, or a session you keep open, and its local account
     port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1
     ```
 
-    You should see the key set `leaf1`, `provision version 2 (current)` and `also accepted: version 1`.
+    You should see `leaf1`, `provision version 2 (current)` and `also accepted: version 1`.
 
     !!! warning "Policy first, device second"
         If you change the device before port49d has the policy, port49d doesn't answer it, and only its local accounts work.
@@ -57,5 +57,5 @@ Reference: [`port49 keys show`](../../reference/commands/port49.md#port49-keys-s
 The group matches the name. After a rename in NetBox, the device falls back to the TACACS+ key and port49d stops answering it. Add the new
 name to the policy before the rename.
 
-!!! warning "Set the key in the policy, not on the device's inventory entry"
+!!! warning "Set the TACACS+ key in the policy, not on the device's inventory entry"
     `key_ref` in an inventory file would do it too, but whoever can edit that file could then change it.

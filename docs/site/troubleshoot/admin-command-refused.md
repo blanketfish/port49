@@ -16,8 +16,8 @@ If you must lock someone out now and can't fix it at once, ask another admin to 
 | `refused:` ... `add the right under your subject's api:` | The policy gives you no admin right. Until someone has one, port49 refuses every admin command. | [Add the right](../install/admin-access.md). |
 | `no agent is running for you` | You aren't logged in. | Run [`port49 login`](../reference/commands/port49.md#port49-login), then try again. |
 | `admin operations need a press of your security key` | Your sign-in key isn't on a YubiKey. | Log in with [the key on your YubiKey](../use/hardware-keys.md). |
-| `no touch within 15s` | You didn't touch the key in time. | Run it again, and touch the key when it blinks. |
-| `the broker refused the touch: the touch slot's attestation does not verify` | The key isn't a YubiKey, or Yubico's certificate for it is newer than the broker's file. | Use a YubiKey, or [add the newer certificate](#attestation-roots). |
+| `no touch within 15s` | You didn't touch your YubiKey in time. | Run it again, and touch it when it blinks. |
+| `the broker refused the touch: the touch slot's attestation does not verify` | The security key isn't a YubiKey, or Yubico's certificate for it is newer than the broker's file. | Use a YubiKey, or [add the newer certificate](#attestation-roots). |
 | `no attestation roots are loaded` | The broker's file with Yubico's certificates is missing or can't be read. | [Put the file back](#attestation-roots). |
 | `store_unavailable`, or `the store did not answer` | etcd is down, so nothing was saved. | [Bring etcd back](etcd.md), then run it again. |
 | `the broker could not confirm it` | etcd stopped answering. The command may have worked. | [Bring etcd back](etcd.md), and look at `port49 revoke --list` before you run it again. |
