@@ -326,3 +326,9 @@ func TestTheMemoryStoreKeepsNoLiftRecord(t *testing.T) {
 	now := time.Unix(1_000_000, 0).UTC()
 	storetest.MemoryKeepsNoLiftRecord(t, New(func() time.Time { return now }), now)
 }
+
+func TestKeyUses(t *testing.T) {
+	storetest.RunKeyUses(t, func(t *testing.T) store.KeyUses {
+		return New(func() time.Time { return time.Now() })
+	})
+}

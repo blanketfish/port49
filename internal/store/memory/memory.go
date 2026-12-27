@@ -70,6 +70,12 @@ type Store struct {
 	// sweep never touches them: only DeleteRevocation lifts one.
 	revocations map[[2]string]store.Revocation
 
+	// keyUses and keyReporters are which key version each device used and
+	// which port49d servers report it (store.KeyUses). The sweep never
+	// touches them: only PruneKeyUses does.
+	keyUses      map[keyUseKey]store.KeyUse
+	keyReporters map[string]store.KeyReporter
+
 	// superseded is, by key, when its unspent tokens were last superseded,
 	// and supersededAll the same for every key (plan 7e, Ruling 9). Each is
 	// kept SupersededFor from its last write, and the sweep drops it then.
@@ -188,6 +194,8 @@ func New(now func() time.Time) *Store {
 		tokensByPrincipal:   make(map[string]map[store.TokenKey]time.Time),
 		tokensByCert:        make(map[string]map[store.TokenKey]time.Time),
 		revocations:         make(map[[2]string]store.Revocation),
+		keyUses:             make(map[keyUseKey]store.KeyUse),
+		keyReporters:        make(map[string]store.KeyReporter),
 	}
 }
 
