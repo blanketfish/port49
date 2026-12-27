@@ -6,20 +6,16 @@ import (
 	"strings"
 )
 
-// Visibility is how much of a token's keys port49 and ykman can show, which decides what a slot with nothing
-// listed means.
+// Visibility is whether ykman can show a key that has no certificate, which decides whether a slot with nothing
+// listed may be offered for a new key.
 type Visibility int
 
 const (
-	// CannotShow is the zero value and the safe one: a key with no certificate may be in a slot and neither
-	// port49 nor ykman shows it (firmware older than 5.3, or a version that could not be read). Only the person can
-	// know the slot is empty.
+	// CannotShow is the zero value and the safe one: firmware older than 5.3, or a version that could not be read.
+	// A key with no certificate may be in a slot and neither port49 nor ykman shows it.
 	CannotShow Visibility = iota
-	// YkmanShows: the YubiKey's firmware is 5.3 or later, so `ykman piv keys info SLOT` shows any key, but port49's
-	// own listing may not (a libykcs11 older than 2.6.1 hides some). The person asks the YubiKey.
-	YkmanShows
-	// PortShows: port49's own listing is complete (ListsEveryKey): a slot it found nothing in is empty.
-	PortShows
+	// Shows: the firmware is 5.3 or later, so `ykman piv keys info SLOT` shows any key.
+	Shows
 	// NotYubiKey: the token is not a YubiKey, and ykman would act on another device.
 	NotYubiKey
 )
@@ -36,15 +32,12 @@ type Slots struct {
 	// Nothing is the slots whose listing was clean and showed nothing (pkcs11.ErrNoKey). Only these may be
 	// generated into.
 	Nothing map[string]bool
-	// Said is the slots the person said are empty (--slot-is-empty). It counts only for a slot in Nothing.
-	Said map[string]bool
-	// Show is what port49 and ykman can show of this token.
+	// Show is what ykman can show of this token.
 	Show Visibility
 	// Several is more than one YubiKey plugged in: ykman would need --device with a serial, which port49 never
 	// prints, so no ykman line is printed.
 	Several bool
-	// Given is the flags the person gave (name without dashes, value), repeated in the next command, but for
-	// --slot-is-empty, which is never repeated.
+	// Given is the flags the person gave (name without dashes, value), repeated in the next command.
 	Given [][2]string
 }
 
@@ -72,7 +65,7 @@ func (s Slots) portLine(with ...[2]string) string {
 		replaced[w[0]] = true
 	}
 	for _, g := range s.Given {
-		if !replaced[g[0]] && g[0] != "slot-is-empty" {
+		if !replaced[g[0]] {
 			words = append(words, "--"+g[0], quote(g[1]))
 		}
 	}
@@ -86,11 +79,10 @@ func (s Slots) portLine(with ...[2]string) string {
 // PIV management key, so no line names one; none names a serial, PIN or PUK.
 //
 // A `ykman piv keys generate` line replaces any key already in its slot, so one is printed only for a slot that
-// the token listed cleanly with nothing in it (Nothing) AND that is known empty: port49's own listing is complete
-// on this token (PortShows), or the person said so (Said), which is their own word and costs them the key if
-// they are wrong. A slot with anything listed in it, or any doubt (an error, a listing that may be cut short),
-// is in use: it is left alone and the next slot is named. Where nothing can be shown (CannotShow) the advice
-// says so in plain words and does not claim the slot is empty.
+// the token listed cleanly with nothing in it (Nothing), on a YubiKey whose firmware lets ykman show every key,
+// and the line itself asks ykman first and makes nothing unless ykman says no key is stored there. A slot with
+// anything listed in it, or any doubt, is in use: it is left alone and the next slot is named. On older firmware
+// no make line is printed at all.
 //
 // Every explanation is a "# " line of SafeProse, so pasting a block into any shell runs only its command lines.
 // The steps run in the order that works on a new key: the key (`keys generate`, which writes the public key
@@ -115,22 +107,18 @@ func Advice(r Report, s Slots) []string {
 	ykmanOK := !s.Several && s.Show != NotYubiKey
 
 	var out, steps []string
-	var asked []string // slots the person is asked to look at or vouch for
-	var gated bool     // a slot needed a ykman command and none may be printed
+	var gated, tooOld bool // a slot needed a ykman command and none may be printed; none may be made on this firmware
 	slot := func(sl, why, touch string) {
 		switch {
 		case s.Holds[sl] || !s.Nothing[sl]:
 			// in use, in doubt or not read: handled below
 		case !ykmanOK:
 			gated = true
-		case s.Show == PortShows:
+		case s.Show == CannotShow:
+			tooOld = true
+		default:
 			steps = append(steps, fmt.Sprintf("# port49 found slot %s empty. %s", sl, why))
 			steps = append(steps, askTheKey(sl, touch)...)
-		case s.Said[sl]:
-			steps = append(steps, fmt.Sprintf("# You said slot %s is empty. If it is not, the key in it is destroyed for good. %s", sl, why))
-			steps = append(steps, askTheKey(sl, touch)...)
-		default:
-			asked = append(asked, sl)
 		}
 	}
 	if sessionMissing {
@@ -163,15 +151,18 @@ func Advice(r Report, s Slots) []string {
 		}
 	}
 
-	if len(asked) > 0 {
-		out = append(out, askFirst(s, asked)...)
+	if tooOld {
+		out = append(out, "# This YubiKey is too old for port49 to see every key on it. A key without a certificate does not show, "+
+			"and making a key over one destroys it for good.",
+			"# So port49 prints no command that makes a key on it. Use a YubiKey with firmware 5.3 or later.",
+			"# Or, if this YubiKey has never held a smart card key, see Firmware older than 5.3 in the hardware keys page of the port49 docs.")
 	}
 	if len(steps) > 0 {
-		out = append(out, "# ykman piv keys info needs ykman 5.2.1 or later. With an older ykman, run ykman piv info and go on only if the slot is not listed.")
+		out = append(out, "# ykman piv keys info needs ykman 5.2.1 or later. If ykman --version shows an older one, stop and upgrade ykman first.")
 	}
 	out = append(out, steps...)
 	if len(steps) > 0 {
-		out = append(out, "# Run these lines once. Running them again replaces the key they made.",
+		out = append(out, "# Run these lines once. Running them again does nothing once the key is made.",
 			"# Then run port49 hwkey setup again.", s.portLine(s.slotFlags()...))
 	}
 
@@ -231,46 +222,20 @@ func (s Slots) slotFlags() [][2]string {
 
 // askTheKey is the steps that make a key in sl: first the YubiKey itself is asked whether a key is stored there (its
 // own step, which the person sees), then one line that makes the key and its certificate only if the YubiKey says
-// no key is stored there, so that pasting the whole block cannot replace a key. `ykman piv keys info` is in
-// ykman 5.2.1 and later and needs YubiKey firmware 5.3 or later; with an older ykman, use `ykman piv info` and go on
-// only if the slot is not listed.
+// no key is stored there, so that pasting the whole block cannot replace a key. ykman prints the slot in capitals
+// ("No key stored in slot 9A (AUTHENTICATION)."), so the match ignores case. The line runs in its own sh -c so it
+// works the same in sh, bash, zsh and fish, and a shell with pipefail or errexit does not stop it (a failed check
+// is how an empty slot looks). When the check stops the line it says so.
 func askTheKey(sl, touch string) []string {
 	return []string{
 		"ykman piv keys info " + sl,
-		"# Go on only if it says No key stored in that slot. If it shows a key, stop: the slot is in use.",
-		fmt.Sprintf(`ykman piv keys info %s 2>&1 | grep -q "No key stored in slot %s" && `+
+		"# Go on only if it says No key stored in slot " + sl + ". If it shows a key, stop: the slot is in use.",
+		fmt.Sprintf(`sh -c 'if ykman piv keys info %s 2>&1 | grep -qi "No key stored in slot %s"; then `+
 			"ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy %s %s port49-%s.pub.pem && "+
-			`ykman piv certificates generate --subject "CN=port49 %s" %s port49-%s.pub.pem`, sl, sl, touch, sl, sl, sl, sl, sl),
+			`ykman piv certificates generate --subject "CN=port49 %s" %s port49-%s.pub.pem; `+
+			`else echo "Nothing was made: slot %s holds a key, or ykman could not say. Read the step above."; fi'`,
+			sl, sl, touch, sl, sl, sl, sl, sl, sl),
 	}
-}
-
-// askFirst is what to say for slots that list nothing but are not known empty: the person looks, or vouches.
-func askFirst(s Slots, slots []string) []string {
-	var out []string
-	words, isAre := "slot "+strings.Join(slots, " and "), "is"
-	if len(slots) > 1 {
-		words, isAre = "slots "+strings.Join(slots, " and "), "are"
-	}
-	if s.Show == YkmanShows {
-		out = append(out, "# port49 cannot be sure "+words+" "+isAre+" empty: its listing may miss a key. Ask the YubiKey itself, one slot at a time.")
-		for _, sl := range slots {
-			out = append(out, "ykman piv keys info "+sl)
-		}
-		out = append(out, "# Go on only if it says No key stored in that slot. If it shows a key, the slot is in use: do not make a key there.",
-			"# Then run port49 hwkey setup again with --slot-is-empty and the slot name added.")
-	} else {
-		out = append(out, "# This YubiKey cannot show every key: a key with no certificate does not show in port49 or in ykman, "+
-			"so only you can know what is in "+words+".",
-			"# The safe way is a YubiKey that never held smart card keys, or a newer one, with firmware 5.3 or later.",
-			"# If you know the slot is empty, run port49 hwkey setup again with --slot-is-empty and the slot name added. "+
-				"If you are wrong, the key in it is destroyed for good.")
-	}
-	if len(slots) == 1 && slots[0] == s.Touch {
-		if next := nextFree(s.Touch, s.Holds); next != "" {
-			out = append(out, fmt.Sprintf("# If slot %s is in use, run port49 hwkey setup with --touch-slot %s instead.", s.Touch, next))
-		}
-	}
-	return out
 }
 
 // nextFree is the first slot in the touch-slot order, other than cur, that was probed and has nothing in it or

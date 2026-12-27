@@ -11,7 +11,6 @@ import "fmt"
 const (
 	fnInitialize        = 0
 	fnFinalize          = 1
-	fnGetInfo           = 2
 	fnGetSlotList       = 4
 	fnGetTokenInfo      = 6
 	fnOpenSession       = 12

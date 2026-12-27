@@ -198,7 +198,7 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	if r.Ready || !r.Failed(CheckTouchSlot) {
 		t.Fatalf("%+v", r.Checks)
 	}
-	lines := Advice(r, Slots{Show: PortShows, Holds: map[string]bool{"9a": true, "9c": false}, Nothing: map[string]bool{"9c": true}})
+	lines := Advice(r, Slots{Show: Shows, Holds: map[string]bool{"9a": true, "9c": false}, Nothing: map[string]bool{"9c": true}})
 	g := gens(lines)
 	if len(g) != 1 || !strings.Contains(g[0], "--touch-policy ALWAYS 9c port49-9c.pub.pem && ykman piv certificates generate") {
 		t.Fatalf("the key line and then its certificate line, in one line that starts with the check:\n%s", strings.Join(lines, "\n"))
@@ -207,7 +207,7 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	k = tok.keys()
 	k.Session = nil
 	k.SessionSlot = "9e"
-	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), Slots{Session: "9e", Show: PortShows, Holds: map[string]bool{"9e": false}, Nothing: map[string]bool{"9e": true, "9c": true}}) {
+	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), Slots{Session: "9e", Show: Shows, Holds: map[string]bool{"9e": false}, Nothing: map[string]bool{"9e": true, "9c": true}}) {
 		if strings.Contains(l, "ykman piv keys generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") {
 			t.Errorf("a 9e site is told %q", l)
 		}
@@ -219,11 +219,11 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 // to run setup again.
 func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
 	r, _ := missingBoth(t)
-	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Show: PortShows, Holds: map[string]bool{"9a": false, "9c": false},
+	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Show: Shows, Holds: map[string]bool{"9a": false, "9c": false},
 		Nothing: map[string]bool{"9a": true, "9c": true}})
 	var cmds []string
 	for _, l := range lines {
-		if strings.HasPrefix(l, "ykman") {
+		if strings.HasPrefix(l, "ykman") || strings.HasPrefix(l, "sh -c ") {
 			cmds = append(cmds, l)
 		}
 	}
@@ -261,7 +261,7 @@ func TestNoAdviceNamesASecretOrSerial(t *testing.T) {
 		Inspect(missing, nil, now),
 	} {
 		all = append(all, Advice(r, Slots{})...)
-		all = append(all, Advice(r, Slots{Session: "9e", Show: PortShows, Nothing: map[string]bool{"9e": true, "9c": true}, Holds: map[string]bool{}})...)
+		all = append(all, Advice(r, Slots{Session: "9e", Show: Shows, Nothing: map[string]bool{"9e": true, "9c": true}, Holds: map[string]bool{}})...)
 		for _, c := range r.Checks {
 			all = append(all, c.Why)
 		}

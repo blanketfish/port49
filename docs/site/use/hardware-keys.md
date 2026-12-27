@@ -20,16 +20,15 @@ YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
 - the `port49` package or archive ([Install the client](install-client.md)). The one in `port49-server` can't read a YubiKey.
 - a working `~/.port49/config.yaml` ([Log in to a device](log-in.md)) that signs you in with your company login or directory password
 - `ykman`, Yubico's own tool, and the key's PIN and management key
-- Yubico's PKCS#11 module, `libykcs11`, which lets programs use the key:
+- Yubico's PKCS#11 module, `libykcs11` (port49 finds it, except on macOS):
 
-| System | Install | Then |
-|---|---|---|
-| Debian, Ubuntu | `ykcs11` | port49 finds it |
-| Fedora, RHEL | `yubico-piv-tool` | port49 finds it |
-| macOS | `yubico-piv-tool` from Homebrew | add `--module <path-to>/libykcs11.dylib` to the `port49 hwkey` commands |
+| System | Install |
+|---|---|
+| Debian, Ubuntu | `ykcs11` |
+| Fedora, RHEL | `yubico-piv-tool` |
+| macOS | `yubico-piv-tool` from Homebrew, then add `--module <path-to>/libykcs11.dylib` to the `port49 hwkey` commands |
 
-If you sign in with a certificate of your own that is already on the key, skip the steps: set
-[`key`](../reference/config/client.md#key) to its `pkcs11:` address.
+A certificate of your own that is already on the key needs no steps: set [`key`](../reference/config/client.md#key) to its `pkcs11:` address.
 
 ## 1. Set the key up
 
@@ -55,13 +54,24 @@ port49 hwkey setup
 
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
-- **If a key is missing,** it prints the `ykman` commands that make it: `keys generate`, then `certificates generate`. The last one
-  needs a touch. Run them, then run `port49 hwkey setup` again.
-  Plug in one YubiKey only. Below firmware 5.3, port49 can't see a key with no certificate, so you add `--slot-is-empty`.
+- **If a key is missing,** it prints the `ykman` commands that make it. The last one needs a touch. Run them once, then run
+  `port49 hwkey setup` again. Plug in one YubiKey, with `ykman` 5.2.1 or later and firmware 5.3 or later.
 
-!!! warning "`ykman piv keys generate` replaces the key in the slot"
-    The old key is gone for good. port49 prints that line only for a slot it found empty, or you said is empty. If a slot holds a key
-    you did not make for port49, leave it alone: port49 uses another slot.
+!!! warning "port49 never replaces a key"
+    `ykman piv keys generate` replaces the key in the slot for good, so the line port49 prints does nothing if the slot holds one. Leave a
+    key you did not make for port49 alone: port49 uses another slot.
+
+### Firmware older than 5.3 {#old-firmware}
+
+Below firmware 5.3 port49 prints no make line: neither it nor `ykman` shows a key without a certificate. Use a newer YubiKey, or,
+if this one has never held a smart card key, run these yourself. If you are wrong, the key in the slot is destroyed for good.
+
+```sh title="On your workstation"
+ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a port49-9a.pub.pem
+ykman piv certificates generate --subject "CN=port49 9a" 9a port49-9a.pub.pem
+```
+
+Run both again with `9c` and `ALWAYS`, then run `port49 hwkey setup`.
 
 ## 2. Check it
 
@@ -69,19 +79,18 @@ port49 hwkey setup
 port49 hwkey status
 ```
 
-**You should see** a head, one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end.
+**You should see** one line for each check with a green check mark or a red cross, what to do under a cross, and `Ready.` at the end.
 
 To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers `--roots FILE`. Take that file only from whoever runs port49.
 
 ## 3. Log in {#log-in}
 
-Run `port49 login`. If your key is on the YubiKey, port49 asks for the PIN last: after your name, password and code, and right before the
-touch. When you connect to a device that asks for a touch, port49 says `touch your key now` and the key blinks. You have about 15
+Run `port49 login`. If your key is on the YubiKey, port49 asks for the PIN last, right before the touch. When you connect to a device that asks for a touch, port49 says `touch your key now` and the key blinks. You have about 15
 seconds. If you miss it, run the command again.
 
 !!! warning "Too many wrong PINs lock the key"
-    At a terminal, a wrong PIN says `Wrong PIN. Try again:` and asks once more, but not when the next wrong PIN would lock the key. Three wrong PINs in a row, in any programs, lock a YubiKey. Elsewhere port49 asks once. A wrong PIN sends nothing to the broker. To unlock the key you need its PUK:
+    At a terminal, a wrong PIN says `Wrong PIN. Try again:` and asks once more, but not when the next wrong PIN would lock the key. Three wrong PINs in a row, in any programs, lock a YubiKey. Elsewhere port49 asks once. To unlock the key you need its PUK:
     `ykman piv access unblock-pin`. Never let a script try PINs.
 
 ## If your broker needs a touch to log in {#login-needs-touch}
@@ -93,17 +102,17 @@ browser or asks for a password. If they aren't set up, it stops and tells you to
 2. the PIN
 3. `touch your key now`: touch the key once
 
-A first-time enrollment asks the PIN once, before its first touch, and touches again at the end of its second step. A wrong PIN costs no
-password attempt and no code. If you miss the touch, at a terminal port49 says `No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to
-three times, with the same sign-in. If you pull the key, or you are not at a terminal, run `port49 login` again.
+A wrong PIN costs no password attempt and no code. If you miss the touch, at a terminal port49 says `No touch in time. Press Enter to try
+again, or Ctrl-C to stop.` You can try three times with the same sign-in. If you pull the key or are not at a terminal, run
+`port49 login` again.
 
 ## Good to know
 
 - **A wrong PIN in one program can lock out another.** After a wrong PIN anywhere on the computer, port49 may say `your key needs its
   PIN`. Run `port49 login` to log in again.
-- **Your key and its PIN are your login.** Never lend them. If the key is lost, tell whoever runs port49 right away. They
+- **Your key and its PIN are your login.** Never lend them. If the key is lost, tell whoever runs port49: they
   [revoke it](../operate/people/revoke.md).
 - **To sign out,** run [`port49 logout`](../reference/commands/port49.md#port49-logout). It stops your agent and deletes the certificate port49
-  issued you, never the key on the YubiKey. It doesn't end device sessions that are open.
+  issued you, never the key on the YubiKey.
 - **Before an Ansible play or a script** that reaches such devices, run `port49 ssh <device>` once and touch the key. Whether that
-  touch also covers the play depends on the policy ([`reuse_for`](../reference/config/policy.md#roles-per_login_mfa-reuse_for)).
+  covers the play depends on [`reuse_for`](../reference/config/policy.md#roles-per_login_mfa-reuse_for).

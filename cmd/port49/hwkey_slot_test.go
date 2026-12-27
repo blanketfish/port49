@@ -62,26 +62,20 @@ func statusSlot(t *testing.T, args ...string) (string, hwkeysetup.Report) {
 	return r.TouchKeySlot, r
 }
 
-// A YubiKey whose versions cannot be read, or are old, cannot show every key: port49 never calls a slot empty and
-// prints a generate line only on the person's word.
-func TestSetup9cEmptyOnAKeyThatCannotShowEverythingNeedsTheWord(t *testing.T) {
+// A YubiKey whose firmware cannot be read, or is older than 5.3, cannot show every key: port49 prints no make line.
+func TestSetup9cEmptyOnAKeyThatCannotShowEverythingGetsNoMakeLine(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.empty("9c")
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	if strings.Contains(out, "sign-in key") {
 		t.Errorf("the sign-in key is fine and is blamed:\n%s", out)
 	}
-	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "cannot show every key") || strings.Contains(out, "ykman piv info") {
+	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "too old for port49 to see every key") || strings.Contains(out, "ykman piv") ||
+		strings.Contains(out, "slot-is-empty") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	code, out, _ = hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "9c")
-	g := generated(out)
-	if code != 1 || len(g) != 1 || !strings.Contains(g[0], "--touch-policy ALWAYS 9c ") || !strings.Contains(out, "You said slot 9c is empty") ||
-		!strings.Contains(out, "port49 hwkey setup --roots ") {
-		t.Fatalf("exit %d\n%s", code, out)
-	}
-	if code, _, errb := hwRun("status", "--roots", l.roots(), "--slot-is-empty", "9c"); code != 2 || !strings.Contains(errb, "--slot-is-empty is for port49 hwkey setup") {
-		t.Errorf("status takes --slot-is-empty: %d %s", code, errb)
+	if code, _, errb := hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "9c"); code == 0 || !strings.Contains(errb, "slot-is-empty") {
+		t.Errorf("the flag is gone, but exit %d: %s", code, errb)
 	}
 }
 
@@ -95,24 +89,19 @@ func TestSetup9cUsableIsUsed(t *testing.T) {
 
 func TestSetupLeavesAnotherKeyIn9cAndUses82(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached) // 9c holds someone's key
+	l.versions([2]int{5, 43})
 	slot, r := statusSlot(t, "--roots", l.roots())
 	if slot != "82" || r.Ready {
 		t.Fatalf("slot %q ready %v", slot, r.Ready)
 	}
-	code, out, _ := hwRun("setup", "--roots", l.roots())
-	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "cannot show every key") ||
-		!strings.Contains(out, "run port49 hwkey setup with --touch-slot 83 instead") {
-		t.Fatalf("exit %d\n%s", code, out)
-	}
-	// Said empty: the touch key is made in 82, never in 9c.
-	_, out, _ = hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "82")
+	_, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
 	if len(g) != 1 || !strings.Contains(g[0], " 82 port49-82.pub.pem") || strings.Contains(out, " 9c port49") {
 		t.Fatalf("\n%s", out)
 	}
 	// Once the key is in 82, setup is ready and writes touch_key naming 82 (id 05).
 	l.put("82", pivattest.TouchAlways)
-	code, out, _ = hwRun("setup", "--roots", l.roots())
+	code, out, _ := hwRun("setup", "--roots", l.roots())
 	if code != 0 || !strings.Contains(l.config(), "id=%05") {
 		t.Fatalf("exit %d\n%s\n%s", code, out, l.config())
 	}
@@ -125,7 +114,8 @@ func TestSetupMovesPast82WhenItIsUsedToo(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
 	l.put("82", pivattest.TouchNever)
 	slot, _ := statusSlot(t, "--roots", l.roots())
-	_, out, _ := hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "83")
+	l.versions([2]int{5, 43})
+	_, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
 	if slot != "83" || len(g) != 1 || !strings.Contains(g[0], " 83 port49-83.pub.pem") {
 		t.Fatalf("slot %s\n%s", slot, out)
@@ -134,18 +124,13 @@ func TestSetupMovesPast82WhenItIsUsedToo(t *testing.T) {
 
 func TestSetupWithEverySlotUsedSaysSoAndGeneratesNothing(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
-	l.versions([2]int{5, 43}, [2]int{2, 72})
+	l.versions([2]int{5, 43})
 	for _, s := range hwkeysetup.RetiredSlots {
 		l.put(s, pivattest.TouchCached)
 	}
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "Every slot") {
 		t.Fatalf("exit %d\n%s", code, out)
-	}
-	// Even if the person says they are empty: a key is listed in each.
-	_, out, _ = hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "9c,82,83")
-	if len(generated(out)) != 0 {
-		t.Fatalf("\n%s", out)
 	}
 }
 
@@ -192,7 +177,7 @@ func TestASessionKeyThatNeedsATouchIsNeverReplaced(t *testing.T) {
 	l.put("9a", pivattest.TouchAlways)
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "needs a touch each time") ||
-		!strings.Contains(out, "port49 hwkey setup --roots ") || !strings.Contains(out, "--session-slot 9e") || strings.Contains(out, "--slot-is-empty") {
+		!strings.Contains(out, "port49 hwkey setup --roots ") || !strings.Contains(out, "--session-slot 9e") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	l.put("9e", pivattest.TouchNever)
@@ -202,10 +187,10 @@ func TestASessionKeyThatNeedsATouchIsNeverReplaced(t *testing.T) {
 	}
 }
 
-// versions says what firmware and libykcs11 the fake token reports.
-func (l *hwLab) versions(firmware, library [2]int) {
+// versions says what firmware the fake token reports.
+func (l *hwLab) versions(firmware [2]int) {
 	for i := range l.tokens {
-		l.tokens[i].Firmware, l.tokens[i].Library = firmware, library
+		l.tokens[i].Firmware = firmware
 	}
 }
 
@@ -213,7 +198,7 @@ func (l *hwLab) versions(firmware, library [2]int) {
 func TestAnEmptySlotOnANewKeyGetsItsStepsAtOnce(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.empty("9c")
-	l.versions([2]int{5, 43}, [2]int{2, 72}) // 5.4.3 and 2.7.2 as libykcs11 packs them
+	l.versions([2]int{5, 43}) // 5.4.3 and 2.7.2 as libykcs11 packs them
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
 	if code != 1 || len(g) != 1 || !strings.Contains(g[0], " 9c port49-9c.pub.pem") || !strings.Contains(out, "\nykman piv keys info 9c\n") ||
@@ -225,50 +210,43 @@ func TestAnEmptySlotOnANewKeyGetsItsStepsAtOnce(t *testing.T) {
 // Versions as libykcs11 packs them (minor and patch in one number): what each means for a slot with nothing listed.
 func TestWhatAVersionMeansForAnEmptyLookingSlot(t *testing.T) {
 	for _, c := range []struct {
-		name    string
-		fw, lib [2]int
-		steps   bool   // generate line at once
-		words   string // else this is said
+		name  string
+		fw    [2]int
+		steps bool // a generate line at once
 	}{
-		{"firmware 5.2.7", [2]int{5, 27}, [2]int{2, 72}, false, "cannot show every key"},
-		{"firmware 5.3.0, library 2.6.1", [2]int{5, 30}, [2]int{2, 61}, true, ""},
-		{"firmware 5.4.3, library 2.7.2", [2]int{5, 43}, [2]int{2, 72}, true, ""},
-		{"firmware 5.7.4, library 2.7.2", [2]int{5, 74}, [2]int{2, 72}, true, ""},
-		{"firmware 4.3.0", [2]int{4, 30}, [2]int{2, 72}, false, "cannot show every key"},
-		{"library 2.5.2 hides some keys", [2]int{5, 43}, [2]int{2, 52}, false, "ykman piv keys info 9c"},
-		{"library 1.9", [2]int{5, 43}, [2]int{1, 90}, false, "ykman piv keys info 9c"},
-		{"firmware unread", [2]int{}, [2]int{2, 72}, false, "cannot show every key"},
-		{"library unread", [2]int{5, 43}, [2]int{}, false, "ykman piv keys info 9c"},
-		{"both unread", [2]int{}, [2]int{}, false, "cannot show every key"},
+		{"firmware 5.2.7", [2]int{5, 27}, false},
+		{"firmware 5.3.0", [2]int{5, 30}, true},
+		{"firmware 5.4.3", [2]int{5, 43}, true},
+		{"firmware 5.7.4", [2]int{5, 74}, true},
+		{"firmware 4.3.0", [2]int{4, 30}, false},
+		{"firmware unread", [2]int{}, false},
 	} {
 		l := newHWLab(t, pivattest.TouchAlways)
 		l.empty("9c")
-		l.versions(c.fw, c.lib)
+		l.versions(c.fw)
 		code, out, _ := hwRun("setup", "--roots", l.roots())
-		if got := len(generated(out)) == 1; code != 1 || got != c.steps || (!c.steps && !strings.Contains(out, c.words)) {
+		if got := len(generated(out)) == 1; code != 1 || got != c.steps || (!c.steps && !strings.Contains(out, "too old for port49 to see every key")) {
 			t.Errorf("%s: exit %d\n%s", c.name, code, out)
 		}
 	}
 }
 
-// A listing that failed is not an empty slot, however new the key, and the person's word does not make it one.
+// A listing that failed is not an empty slot, however new the key.
 func TestAFailedListingIsInUse(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.empty("9c")
-	l.versions([2]int{5, 74}, [2]int{2, 72})
+	l.versions([2]int{5, 74})
 	l.failListing = true
-	for _, args := range [][]string{nil, {"--slot-is-empty", "9c"}} {
-		code, out, _ := hwRun(append([]string{"setup", "--roots", l.roots()}, args...)...)
-		if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "could not read slot") {
-			t.Fatalf("%v: exit %d\n%s", args, code, out)
-		}
+	code, out, _ := hwRun("setup", "--roots", l.roots())
+	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "could not read slot") {
+		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
 
 // A slot that lists a key is never empty, on any version, and other keys in 9c are left alone.
 func TestANewKeyStillNeverGeneratesOverAListedKey(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
-	l.versions([2]int{5, 74}, [2]int{2, 72})
+	l.versions([2]int{5, 74})
 	_, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
 	if len(g) != 1 || !strings.Contains(g[0], " 82 port49-82.pub.pem") || strings.Contains(out, " 9c port49") {
@@ -280,16 +258,16 @@ func TestANewKeyStillNeverGeneratesOverAListedKey(t *testing.T) {
 func TestNoYkmanLineWhenItCouldActOnAnotherKey(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.empty("9c")
-	l.versions([2]int{5, 74}, [2]int{2, 72})
+	l.versions([2]int{5, 74})
 	l.tokens = append(l.tokens, l.token("YubiKey 5C", "87654321"))
-	l.versions([2]int{5, 74}, [2]int{2, 72})
-	_, out, errb := hwRun("setup", "--roots", l.roots(), "--token", "1", "--slot-is-empty", "9c")
+	l.versions([2]int{5, 74})
+	_, out, errb := hwRun("setup", "--roots", l.roots(), "--token", "1")
 	if strings.Contains(out, "\nykman") || !strings.Contains(out, "Unplug all but one") || strings.Contains(out+errb, "87654321") {
 		t.Errorf("\n%s%s", out, errb)
 	}
 	l.tokens = l.tokens[:1]
 	l.tokens[0].Manufacturer = "OpenSC project"
-	_, out, _ = hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "9c")
+	_, out, _ = hwRun("setup", "--roots", l.roots())
 	if strings.Contains(out, "\nykman") || !strings.Contains(out, "not a YubiKey") {
 		t.Errorf("\n%s", out)
 	}
@@ -299,10 +277,10 @@ func TestNoYkmanLineWhenItCouldActOnAnotherKey(t *testing.T) {
 func TestASlotThatCouldNotBeReadSendsTheKeyToTheNextSlot(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.empty("9c")
-	l.versions([2]int{5, 74}, [2]int{2, 72})
+	l.versions([2]int{5, 74})
 	l.failSlots = map[byte]bool{hwkeysetup.SlotIDs["9c"]: true}
 	slot, _ := statusSlot(t, "--roots", l.roots())
-	_, out, _ := hwRun("setup", "--roots", l.roots(), "--slot-is-empty", "9c")
+	_, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
 	if slot != "82" || len(g) != 1 || !strings.Contains(g[0], " 82 port49-82.pub.pem") {
 		t.Fatalf("slot %s\n%s", slot, out)

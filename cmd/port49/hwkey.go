@@ -25,7 +25,6 @@ import (
 	"github.com/blanketfish/port49/internal/hwkey/pkcs11"
 	"github.com/blanketfish/port49/internal/hwkey/serialmask"
 	"github.com/blanketfish/port49/internal/hwkeysetup"
-	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -73,10 +72,6 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	touchSlot := fs.String("touch-slot", "", "The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your "+
 		"config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. "+
 		"port49 never replaces a key that is already in a slot.")
-	slotEmpty := fs.String("slot-is-empty", "", "Slots you know are empty, such as 9a,82 (setup only). On a YubiKey with firmware "+
-		"older than 5.3, or a libykcs11 older than 2.6.1, port49 cannot be sure a slot is empty, so it prints the commands "+
-		"that make a key in a slot only when you say it is. If you are wrong, the key that is in the slot is destroyed for "+
-		"good, with everything that used it. It has no effect on a slot where anything is listed.")
 	rootsFile := fs.String("roots", "", "A PEM file with the security key maker's CA certificates, used to check that the "+
 		"keys were made on the device. Default: the broker's copy.")
 	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
@@ -97,21 +92,8 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	if *touchSlot != "" && !slices.Contains(hwkeysetup.TouchSlots, *touchSlot) {
 		return cmdhelp.Wrong(fs, "--touch-slot must be 9c, or one of 82 to 95")
 	}
-	said := map[string]bool{}
-	for _, sl := range strings.Split(*slotEmpty, ",") {
-		if sl = strings.TrimSpace(sl); sl == "" {
-			continue
-		}
-		if _, ok := hwkeysetup.SlotIDs[sl]; !ok {
-			return cmdhelp.Wrong(fs, "--slot-is-empty names %s, which is not a slot port49 uses: 9a, 9e, 9c or 82 to 95", printsafe.Line(sl, 20))
-		}
-		said[sl] = true
-	}
-	if !setup && len(said) > 0 {
-		return cmdhelp.Wrong(fs, "--slot-is-empty is for port49 hwkey setup")
-	}
 	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot, style: style,
-		human: style.Terminal && !*asJSON, holds: map[string]bool{}, doubt: map[string]bool{}, nothing: map[string]bool{}, said: said}
+		human: style.Terminal && !*asJSON, holds: map[string]bool{}, doubt: map[string]bool{}, nothing: map[string]bool{}}
 
 	userPath := userconfig.Path()
 	cfg, _, err := userconfig.LoadAll(userPath, false)
@@ -211,10 +193,8 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case !strings.HasPrefix(tok.Manufacturer, "Yubico"):
 		h.show = hwkeysetup.NotYubiKey
-	case hwkeysetup.ListsEveryKey(tok.Firmware, tok.Library):
-		h.show = hwkeysetup.PortShows
 	case hwkeysetup.FirmwareShowsKeys(tok.Firmware):
-		h.show = hwkeysetup.YkmanShows
+		h.show = hwkeysetup.Shows
 	default:
 		h.show = hwkeysetup.CannotShow
 	}
@@ -288,7 +268,7 @@ type hwkeyRun struct {
 	info           io.Writer // the roots and module lines: stdout, or stderr under --json
 	setup, json    bool
 	slot           string
-	holds, said    map[string]bool // slots libykcs11 lists a key in; slots the person said are empty
+	holds          map[string]bool // slots libykcs11 lists a key in
 	doubt, nothing map[string]bool // slots that could not be read; slots listed cleanly with nothing in them
 	show           hwkeysetup.Visibility
 	several        bool
@@ -332,10 +312,10 @@ func (h *hwkeyRun) loadRoots(rootsFile, broker string) (hwkeysetup.Roots, int) {
 	return r, 0
 }
 
-// advice is setup's commands for r, told which slots hold a key and which the person said are empty.
+// advice is setup's commands for r, told which slots hold a key.
 func (h *hwkeyRun) advice(r hwkeysetup.Report) []string {
 	return hwkeysetup.Advice(r, hwkeysetup.Slots{Session: h.slot, Touch: h.keys.TouchSlot, Holds: h.holds, Doubt: h.doubt,
-		Nothing: h.nothing, Said: h.said, Show: h.show, Several: h.several, Given: h.given})
+		Nothing: h.nothing, Show: h.show, Several: h.several, Given: h.given})
 }
 
 // configTouchSlot is the slot the config's touch_key names, "" when it names none port49 knows.

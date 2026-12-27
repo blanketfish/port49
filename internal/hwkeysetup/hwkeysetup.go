@@ -496,22 +496,10 @@ func FindModule(root, goos, goarch string, check func(string) error, say func(st
 	return "", ErrNoModule
 }
 
-// ListsEveryKey is whether a module and token this old and new list a key in every slot that holds one, so that a
-// slot with nothing listed is empty. libykcs11 packs a version's minor and patch into one number
-// (ykcs11/token.c get_token_version: minor = 10 * minor + patch; https://github.com/Yubico/yubico-piv-tool/blob/master/ykcs11/token.c),
-// so firmware 5.2.7 is {5, 27}, 5.3.0 is {5, 30}, 5.4.3 is {5, 43}, 5.7.4 is {5, 74}, and library 2.6.1 is {2, 61}.
-//
-// An imported key with no certificate is listed only from the slot's metadata, which firmware 5.3.0 and later
-// have ({5, 30}); a key made on the YubiKey is listed from its attestation (4.3 and later) and needs no more. A
-// libykcs11 older than 2.6.1 cannot parse an Ed25519 or X25519 public key from metadata and drops it (2.6.1:
-// "Fix handling ED25519 and X25519 keys"), so that key is hidden: library {2, 61} and later. A version that was
-// not read is {0, 0}, which is not enough. Read from Yubico's source and release notes; unmeasured on a token.
-func ListsEveryKey(firmware, library [2]int) bool {
-	atLeast := func(v [2]int, major, minor int) bool { return v[0] > major || v[0] == major && v[1] >= minor }
-	return atLeast(firmware, 5, 30) && atLeast(library, 2, 61)
-}
-
-// FirmwareShowsKeys is whether the YubiKey's own firmware (5.3.0 and later) lets ykman show any key in a slot.
+// FirmwareShowsKeys is whether the YubiKey's own firmware (5.3.0 and later) lets ykman show any key in a slot,
+// with or without a certificate. libykcs11 packs a version's minor and patch into one number
+// (ykcs11/token.c get_token_version: minor = 10 * minor + patch), so firmware 5.3.0 is {5, 30}. A version that was
+// not read is {0, 0}, which is not enough.
 func FirmwareShowsKeys(firmware [2]int) bool {
 	return firmware[0] > 5 || firmware[0] == 5 && firmware[1] >= 30
 }

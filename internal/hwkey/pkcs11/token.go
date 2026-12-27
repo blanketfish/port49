@@ -20,8 +20,8 @@ type Token struct {
 	// Manufacturer is CK_TOKEN_INFO.manufacturerID ("Yubico (www.yubico.com)" for a YubiKey).
 	Manufacturer string
 	MaskedSerial string
-	// Firmware is CK_TOKEN_INFO.firmwareVersion and Library is CK_INFO.libraryVersion, {major, minor} as libykcs11
-	// packs them: minor and patch in one number (ykcs11/token.c get_token_version: minor = 10 * minor + patch), so
-	// firmware 5.4.3 is {5, 43} and library 2.7.2 is {2, 72}. {0, 0} when not read. Neither is secret.
-	Firmware, Library [2]int
+	// Firmware is CK_TOKEN_INFO.firmwareVersion, {major, minor} as libykcs11 packs it: minor and patch in one
+	// number (ykcs11/token.c get_token_version: minor = 10 * minor + patch), so firmware 5.4.3 is {5, 43}. {0, 0}
+	// when not read. It is not secret.
+	Firmware [2]int
 }

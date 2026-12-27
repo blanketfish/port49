@@ -98,7 +98,7 @@ func missingBoth(t *testing.T) (Report, *token) {
 
 // nothing is the facts of a token whose listing was clean and showed nothing in the slots named.
 func nothing(show Visibility, slots ...string) Slots {
-	s := Slots{Session: "9a", Touch: "9c", Show: show, Holds: map[string]bool{}, Nothing: map[string]bool{}, Said: map[string]bool{},
+	s := Slots{Session: "9a", Touch: "9c", Show: show, Holds: map[string]bool{}, Nothing: map[string]bool{},
 		Doubt: map[string]bool{}}
 	for _, sl := range slots {
 		s.Nothing[sl], s.Holds[sl] = true, false
@@ -108,81 +108,41 @@ func nothing(show Visibility, slots ...string) Slots {
 
 func text(lines []string) string { return strings.Join(lines, "\n") }
 
-func TestAYubiKeyThatCannotShowEveryKeyIsNeverCalledEmpty(t *testing.T) {
+func TestAYubiKeyThatCannotShowEveryKeyGetsNoMakeLine(t *testing.T) {
 	r, _ := missingBoth(t)
 	lines := Advice(r, nothing(CannotShow, "9a", "9c"))
 	tx := text(lines)
-	if len(gens(lines)) != 0 {
-		t.Fatalf("a generate line over slots that may hold keys:\n%s", tx)
+	if len(gens(lines)) != 0 || strings.Contains(tx, "ykman piv") || strings.Contains(tx, "slot-is-empty") {
+		t.Fatalf("a make line, or a ykman line, on a YubiKey that cannot show every key:\n%s", tx)
 	}
-	for _, want := range []string{"cannot show every key", "only you can know", "never held smart card keys", "--slot-is-empty", "destroyed for good"} {
+	for _, want := range []string{"too old for port49 to see every key", "destroys it for good", "firmware 5.3 or later", "never held a smart card key", "Firmware older than 5.3"} {
 		if !strings.Contains(tx, want) {
 			t.Errorf("never says %q:\n%s", want, tx)
 		}
 	}
-	for _, bad := range []string{"port49 found", "not listed", "ykman piv info"} {
+	for _, bad := range []string{"port49 found", "not listed"} {
 		if strings.Contains(tx, bad) {
 			t.Errorf("says %q on a key that cannot show every key:\n%s", bad, tx)
 		}
 	}
 }
 
-func TestThePersonsOwnWordIsTakenOnlyForASlotNothingIsListedIn(t *testing.T) {
+func TestASlotPort49SawEmptyGetsItsStepsAtOnce(t *testing.T) {
 	r, _ := missingBoth(t)
-	s := nothing(CannotShow, "9a", "82")
-	s.Touch = "82"
-	s.Said = map[string]bool{"9a": true, "82": true, "9c": true}
-	lines := Advice(r, s)
-	g := gens(lines)
-	if len(g) != 2 || slotOfGen(g[0]) != "9a" || slotOfGen(g[1]) != "82" || !strings.Contains(g[1], "--touch-policy ALWAYS") {
-		t.Fatalf("%q", g)
-	}
-	tx := text(lines)
-	if !strings.Contains(tx, `ykman piv certificates generate --subject "CN=port49 82" 82 port49-82.pub.pem`) ||
-		!strings.Contains(tx, "port49 hwkey setup --touch-slot 82") || !strings.Contains(tx, "You said slot 82 is empty") {
-		t.Errorf("\n%s", tx)
-	}
-	// A slot nothing is known about, one that holds a key, one that could not be read: the word counts for none.
-	for _, mut := range []func(*Slots){
-		func(s *Slots) { delete(s.Nothing, "82") },
-		func(s *Slots) { s.Holds["82"] = true },
-		func(s *Slots) { s.Holds["82"], s.Doubt["82"], s.Nothing["82"] = true, true, false },
-	} {
-		s := nothing(CannotShow, "9a", "82")
-		s.Touch, s.Said = "82", map[string]bool{"9a": true, "82": true}
-		mut(&s)
-		for _, g := range gens(Advice(r, s)) {
-			if slotOfGen(g) == "82" {
-				t.Errorf("%q", g)
-			}
-		}
-	}
-}
-
-func TestOnFirmware53YkmanIsAskedFirst(t *testing.T) {
-	r, _ := missingBoth(t)
-	lines := Advice(r, nothing(YkmanShows, "9a", "9c"))
-	tx := text(lines)
-	if len(gens(lines)) != 0 || !strings.Contains(tx, "ykman piv keys info 9a") || !strings.Contains(tx, "ykman piv keys info 9c") ||
-		!strings.Contains(tx, "No key stored in that slot") || !strings.Contains(tx, "--slot-is-empty") {
-		t.Fatalf("\n%s", tx)
-	}
-}
-
-func TestASlotPort49SawEmptyOnAFullListingGetsItsStepsAtOnce(t *testing.T) {
-	r, _ := missingBoth(t)
-	lines := Advice(r, nothing(PortShows, "9a", "9c"))
-	// Even where port49 found the slot empty, the YubiKey is asked in its own step first, and the line that makes the
-	// key makes it only if the YubiKey says no key is stored.
+	lines := Advice(r, nothing(Shows, "9a", "9c"))
+	// The YubiKey is asked in its own step first, and the line that makes the key makes it only if the YubiKey says no
+	// key is stored, whatever case ykman prints the slot in.
 	tx := text(lines)
 	if g := gens(lines); len(g) != 2 || !strings.Contains(tx, "\nykman piv keys info 9a\n") || !strings.Contains(tx, "Go on only if it says No key stored") ||
-		!strings.Contains(g[0], `grep -q "No key stored in slot 9a" && ykman piv keys generate`) || !strings.Contains(tx, "Run these lines once") {
+		!strings.Contains(g[0], `grep -qi "No key stored in slot 9a"; then ykman piv keys generate`) || !strings.HasPrefix(g[0], "sh -c '") ||
+		!strings.Contains(tx, "If ykman --version shows an older one, stop and upgrade ykman") || !strings.Contains(tx, "does nothing once the key is made") ||
+		!strings.Contains(g[0], "Nothing was made: slot 9a holds a key") {
 		t.Fatalf("\n%s", tx)
 	}
 	if strings.Contains(tx, "no-update-chuid") {
 		t.Errorf("an option only ykman 5.8.0 has:\n%s", tx)
 	}
-	s := nothing(PortShows, "9a", "9c")
+	s := nothing(Shows, "9a", "9c")
 	s.Holds["9c"] = true
 	for _, g := range gens(Advice(r, s)) {
 		if slotOfGen(g) == "9c" {
@@ -193,11 +153,11 @@ func TestASlotPort49SawEmptyOnAFullListingGetsItsStepsAtOnce(t *testing.T) {
 
 func TestAKeyThatIsListedIsNeverGeneratedOver(t *testing.T) {
 	now := time.Now()
-	// 9c holds a key made with touch cached; the person even said it is empty.
+	// 9c holds a key made with touch cached.
 	tok := newToken(t, now, pivattest.TouchCached, fakeSerial)
 	r := Inspect(tok.keys(), anchorsOf(t, tok.piv), now)
-	s := Slots{Session: "9a", Touch: "9c", Show: PortShows, Holds: map[string]bool{"9a": true, "9c": true, "82": false},
-		Nothing: map[string]bool{"82": true}, Said: map[string]bool{"9c": true}}
+	s := Slots{Session: "9a", Touch: "9c", Show: Shows, Holds: map[string]bool{"9a": true, "9c": true, "82": false},
+		Nothing: map[string]bool{"82": true}}
 	lines := Advice(r, s)
 	tx := text(lines)
 	if len(gens(lines)) != 0 || !strings.Contains(tx, "never replaces") || !strings.Contains(tx, "port49 hwkey setup --touch-slot 82") {
@@ -223,7 +183,7 @@ func TestEverySlotInUseIsSaidPlainly(t *testing.T) {
 	for _, s := range TouchSlots {
 		holds[s] = true
 	}
-	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Holds: holds, Show: PortShows})
+	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Holds: holds, Show: Shows})
 	if len(gens(lines)) != 0 || !strings.Contains(text(lines), "Every slot") {
 		t.Errorf("\n%s", text(lines))
 	}
@@ -233,7 +193,7 @@ func TestASessionKeyThatNeedsATouchOffersTheOtherSlotOnlyIfRead(t *testing.T) {
 	now := time.Now()
 	tok := newTokenPolicies(t, now, pivattest.TouchAlways, pivattest.TouchAlways)
 	r := Inspect(tok.keys(), anchorsOf(t, tok.piv), now)
-	base := Slots{Session: "9a", Touch: "9c", Show: PortShows, Holds: map[string]bool{"9a": true, "9c": true, "9e": false}}
+	base := Slots{Session: "9a", Touch: "9c", Show: Shows, Holds: map[string]bool{"9a": true, "9c": true, "9e": false}}
 	lines := Advice(r, base)
 	tx := text(lines)
 	if len(gens(lines)) != 0 || !strings.Contains(tx, "needs a touch each time") || !strings.Contains(tx, "port49 hwkey setup --session-slot 9e") ||
@@ -255,8 +215,7 @@ func TestSeveralYubiKeysOrAnotherTokenGetsNoYkmanLine(t *testing.T) {
 		"several": func(s *Slots) { s.Several = true },
 		"other":   func(s *Slots) { s.Show = NotYubiKey },
 	} {
-		s := nothing(PortShows, "9a", "9c")
-		s.Said = map[string]bool{"9a": true, "9c": true}
+		s := nothing(Shows, "9a", "9c")
 		mut(&s)
 		lines := Advice(r, s)
 		for _, l := range lines {
@@ -268,7 +227,7 @@ func TestSeveralYubiKeysOrAnotherTokenGetsNoYkmanLine(t *testing.T) {
 			t.Errorf("%s: says nothing", name)
 		}
 	}
-	s := nothing(PortShows, "9a", "9c")
+	s := nothing(Shows, "9a", "9c")
 	s.Several = true
 	if tx := text(Advice(r, s)); !strings.Contains(tx, "Unplug all but one") {
 		t.Errorf("\n%s", tx)
@@ -277,9 +236,9 @@ func TestSeveralYubiKeysOrAnotherTokenGetsNoYkmanLine(t *testing.T) {
 
 func TestTheNextCommandKeepsTheFlagsGiven(t *testing.T) {
 	r, _ := missingBoth(t)
-	s := nothing(PortShows, "9a", "82")
+	s := nothing(Shows, "9a", "82")
 	s.Touch = "82"
-	s.Given = [][2]string{{"module", "/opt/my libykcs11.so"}, {"token", "2"}, {"roots", "r.pem"}, {"slot-is-empty", "9a"}}
+	s.Given = [][2]string{{"module", "/opt/my libykcs11.so"}, {"token", "2"}, {"roots", "r.pem"}}
 	tx := text(Advice(r, s))
 	want := "port49 hwkey setup --module '/opt/my libykcs11.so' --token 2 --roots r.pem --touch-slot 82"
 	if !strings.Contains(tx, want) || strings.Contains(tx, "slot-is-empty") {
@@ -294,7 +253,7 @@ func TestAMissingKeyDoesNotBlameTheOthers(t *testing.T) {
 	k := tok.keys()
 	k.Touch = nil
 	r := Inspect(k, anchorsOf(t, tok.piv), now)
-	s := nothing(PortShows, "9c")
+	s := nothing(Shows, "9c")
 	s.Holds["9a"] = true
 	tx := text(Advice(r, s))
 	if strings.Contains(tx, "sign-in key") || strings.Contains(tx, "never replaces") {
@@ -309,45 +268,49 @@ func TestOnlyCommandLinesRunWhenABlockIsPasted(t *testing.T) {
 	tokC := newToken(t, now, pivattest.TouchCached, fakeSerial)
 	rBad := Inspect(tokC.keys(), anchorsOf(t, tokC.piv), now)
 	var blocks [][]string
-	for _, show := range []Visibility{CannotShow, YkmanShows, PortShows, NotYubiKey} {
-		for _, said := range []bool{false, true} {
-			s := nothing(show, "9a", "9c")
-			if said {
-				s.Said = map[string]bool{"9a": true, "9c": true}
-			}
-			s.Given = [][2]string{{"roots", "a b.pem"}}
-			blocks = append(blocks, Advice(r, s))
-		}
+	for _, show := range []Visibility{CannotShow, Shows, NotYubiKey} {
+		s := nothing(show, "9a", "9c")
+		s.Given = [][2]string{{"roots", "a b.pem"}}
+		blocks = append(blocks, Advice(r, s))
 	}
-	bad := nothing(PortShows)
+	retired := nothing(Shows, "9a", "95")
+	retired.Touch = "95"
+	blocks = append(blocks, Advice(r, retired))
+	bad := nothing(Shows)
 	bad.Holds = map[string]bool{"9a": true, "9c": true, "82": false, "9e": false}
 	blocks = append(blocks, Advice(rBad, bad))
-	shells := [][]string{{"sh"}, {"zsh", "-f", "-i"}}
 	for _, block := range blocks {
 		var want []string
 		for _, l := range block {
-			if strings.HasPrefix(l, "#") {
+			switch {
+			case strings.HasPrefix(l, "#"):
 				if !SafeProse(l) {
 					t.Errorf("a # line a shell may act on: %q", l)
 				}
-				continue
-			}
-			// A line may chain commands with && and |: each runs, but grep.
-			for _, seg := range regexp.MustCompile(`&&|\|`).Split(l, -1) {
-				if w := strings.Fields(seg)[0]; w != "grep" {
-					want = append(want, w)
-				}
+			case strings.HasPrefix(l, "sh -c '"):
+				want = append(want, "ykman", "ykman", "ykman") // the check, the key, the certificate
+			default:
+				want = append(want, strings.Fields(l)[0])
 			}
 		}
-		for _, sh := range shells {
-			if _, err := exec.LookPath(sh[0]); err != nil {
-				continue
-			}
+		for _, sh := range pasteShells(t) {
 			if got := runBlock(t, sh, block); !slices.Equal(got, want) {
 				t.Errorf("%v ran %v, want %v:\n%s", sh, got, want, text(block))
 			}
 		}
 	}
+}
+
+// pasteShells is the shells a block is pasted into that do not stop at a failed command, with and without
+// pipefail. A shell with errexit would stop at the check line itself (ykman fails for an empty slot), which is safe.
+func pasteShells(t *testing.T) [][]string {
+	var out [][]string
+	for _, sh := range [][]string{{"sh"}, {"bash"}, {"bash", "-o", "pipefail"}, {"zsh", "-f", "-i"}, {"zsh", "-f", "-i", "-o", "pipefail"}} {
+		if _, err := exec.LookPath(sh[0]); err == nil {
+			out = append(out, sh)
+		}
+	}
+	return out
 }
 
 // runBlock pastes block into the shell with stub ykman, port49 and every other tool, and says which stubs ran.
@@ -365,6 +328,21 @@ func firstWords(cmds []string) []string {
 	return out
 }
 
+// ykmanSays is what ykman 5.8.0 prints for "piv keys info SLOT": for an empty slot an error with the slot in capitals
+// and its name (ykman/_cli/piv.py raises CliFail(f"No key stored in slot {slot}."), yubikit SLOT.__str__ is
+// f"{int(self):02X} ({self.name})"), and for a stored key its metadata.
+func ykmanSays(slot string, keyStored bool) (text string, status int) {
+	names := map[string]string{"9a": "AUTHENTICATION", "9c": "SIGNATURE", "9d": "KEY_MANAGEMENT", "9e": "CARD_AUTH"}
+	for i, id := range RetiredSlots {
+		names[id] = fmt.Sprintf("RETIRED%d", i+1)
+	}
+	label := fmt.Sprintf("%s (%s)", strings.ToUpper(slot), names[slot])
+	if keyStored {
+		return "Key slot:              " + label + "\nAlgorithm:             ECCP256\nOrigin:                GENERATED\n", 0
+	}
+	return "Error: No key stored in slot " + label + ".\n", 1
+}
+
 // runBlockWith pastes block with a ykman stub that says a key is stored in every slot when keyStored, else none; it
 // returns every stub command run, with its arguments.
 func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool) []string {
@@ -372,13 +350,16 @@ func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool) []s
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	for _, name := range []string{"ykman", "port49", "openssl", "cp", "rm", "cat", "echo2"} {
-		// ykman says no key is stored, as it does for an empty slot, so a guarded line goes on.
-		reply := `echo "No key stored in slot $4"`
-		if keyStored {
-			reply = `echo "Algorithm: ECCP256"`
+		body := "#!/bin/sh\necho " + name + ` "$@" >> ` + log + "\n"
+		if name == "ykman" {
+			body += "case \"$*\" in\n"
+			for _, slot := range append([]string{"9a", "9c", "9d", "9e"}, RetiredSlots...) {
+				text, status := ykmanSays(slot, keyStored)
+				body += fmt.Sprintf("\"piv keys info %s\") printf '%%b' '%s' >&2; exit %d;;\n", slot, strings.ReplaceAll(text, "'", ""), status)
+			}
+			body += "esac\n"
 		}
-		stub := "#!/bin/sh\necho " + name + ` "$@" >> ` + log + "\ncase \"$*\" in *\"keys info\"*) " + reply + ";; esac\n"
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(stub), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -392,7 +373,7 @@ func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool) []s
 }
 
 // Over randomised listings, versions and errors, no generate line names a slot where anything is listed, a
-// read failed, nothing was listed cleanly, or (when port49 cannot see every key) the person did not say so.
+// read failed, nothing was listed cleanly, or the firmware cannot show every key.
 func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 	now := time.Now()
 	rng := rand.New(rand.NewPCG(1, 2))
@@ -417,21 +398,18 @@ func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 	reports = append(reports, Report{}, Inspect(Keys{}, nil, now))
 	all := append([]string{"9c"}, TouchSlots[1:]...)
 	versions := [][2]int{{0, 0}, {5, 27}, {5, 30}, {5, 43}, {5, 74}, {4, 3}, {6, 0}}
-	libs := [][2]int{{0, 0}, {1, 9}, {2, 0}, {2, 52}, {2, 61}, {2, 72}, {3, 0}}
 	makers := []string{"Yubico (www.yubico.com)", "", "OpenSC project"}
 	n := 0
 	for i := 0; i < 6000; i++ {
 		r := reports[rng.IntN(len(reports))]
-		s := Slots{Session: []string{"9a", "9e"}[rng.IntN(2)], Touch: all[rng.IntN(len(all))], Holds: map[string]bool{}, Said: map[string]bool{},
+		s := Slots{Session: []string{"9a", "9e"}[rng.IntN(2)], Touch: all[rng.IntN(len(all))], Holds: map[string]bool{},
 			Nothing: map[string]bool{}, Doubt: map[string]bool{}, Several: rng.IntN(5) == 0}
-		fw, lib, maker := versions[rng.IntN(len(versions))], libs[rng.IntN(len(libs))], makers[rng.IntN(len(makers))]
+		fw, maker := versions[rng.IntN(len(versions))], makers[rng.IntN(len(makers))]
 		switch {
 		case !strings.HasPrefix(maker, "Yubico"):
 			s.Show = NotYubiKey
-		case ListsEveryKey(fw, lib):
-			s.Show = PortShows
 		case FirmwareShowsKeys(fw):
-			s.Show = YkmanShows
+			s.Show = Shows
 		}
 		// Each slot: listed, nothing listed cleanly, a read that failed, or not read at all.
 		for _, sl := range append(all, "9a", "9e") {
@@ -443,7 +421,6 @@ func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 			case 2:
 				s.Holds[sl], s.Doubt[sl] = true, true
 			}
-			s.Said[sl] = rng.IntN(2) == 0
 		}
 		for _, l := range Advice(r, s) {
 			if strings.HasPrefix(l, "#") && !SafeProse(l) {
@@ -454,10 +431,9 @@ func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 			}
 			n++
 			sl := slotOfGen(l)
-			known := s.Show == PortShows || s.Said[sl]
-			if s.Holds[sl] || s.Doubt[sl] || !s.Nothing[sl] || !known || s.Several || s.Show == NotYubiKey {
-				t.Fatalf("%q: holds %v doubt %v nothing %v said %v, show %v, several %v, firmware %v library %v maker %q",
-					l, s.Holds[sl], s.Doubt[sl], s.Nothing[sl], s.Said[sl], s.Show, s.Several, fw, lib, maker)
+			if s.Holds[sl] || s.Doubt[sl] || !s.Nothing[sl] || s.Show != Shows || s.Several {
+				t.Fatalf("%q: holds %v doubt %v nothing %v, show %v, several %v, firmware %v maker %q",
+					l, s.Holds[sl], s.Doubt[sl], s.Nothing[sl], s.Show, s.Several, fw, maker)
 			}
 		}
 	}
@@ -534,26 +510,9 @@ func TestChooseTouch(t *testing.T) {
 	_ = fmt.Sprint
 }
 
-func TestListsEveryKey(t *testing.T) {
+func TestFirmwareShowsKeys(t *testing.T) {
 	// Versions as libykcs11 packs them: minor*10 + patch.
-	for _, c := range []struct {
-		name    string
-		fw, lib [2]int
-		want    bool
-	}{
-		{"5.3.0 / 2.6.1", [2]int{5, 30}, [2]int{2, 61}, true}, {"5.4.3 / 2.7.2", [2]int{5, 43}, [2]int{2, 72}, true},
-		{"5.7.4 / 2.7.2", [2]int{5, 74}, [2]int{2, 72}, true}, {"6.0.0 / 3.0.0", [2]int{6, 0}, [2]int{3, 0}, true},
-		{"5.2.7 / 2.7.2", [2]int{5, 27}, [2]int{2, 72}, false}, {"5.2.0", [2]int{5, 20}, [2]int{2, 72}, false},
-		{"4.9.9", [2]int{4, 99}, [2]int{2, 72}, false}, {"lib 2.5.2", [2]int{5, 43}, [2]int{2, 52}, false},
-		{"lib 2.6.0", [2]int{5, 43}, [2]int{2, 60}, false}, {"lib 1.9", [2]int{5, 43}, [2]int{1, 90}, false},
-		{"firmware unread", [2]int{}, [2]int{2, 72}, false}, {"library unread", [2]int{5, 43}, [2]int{}, false},
-		{"both unread", [2]int{}, [2]int{}, false},
-	} {
-		if got := ListsEveryKey(c.fw, c.lib); got != c.want {
-			t.Errorf("%s: %v", c.name, got)
-		}
-	}
-	for fw, want := range map[[2]int]bool{{5, 27}: false, {5, 30}: true, {5, 43}: true, {5, 74}: true, {4, 99}: false, {}: false} {
+	for fw, want := range map[[2]int]bool{{5, 27}: false, {5, 30}: true, {5, 43}: true, {5, 74}: true, {4, 99}: false, {6, 0}: true, {}: false} {
 		if FirmwareShowsKeys(fw) != want {
 			t.Errorf("firmware %v", fw)
 		}
@@ -572,23 +531,48 @@ func TestSafeProseRefusesWhatAShellActsOn(t *testing.T) {
 	}
 }
 
-// The line that makes a key runs only if the YubiKey says no key is stored in the slot: pasting the whole block over a
-// slot that holds a key makes nothing.
+// The line that makes a key runs only if the YubiKey says no key is stored in the slot, in the capitals and with the
+// slot name ykman prints: pasting the whole block over a slot that holds a key makes nothing, and says so. This holds
+// in every slot port49 offers, and in shells with pipefail and errexit.
 func TestAPastedBlockMakesNothingOverAKey(t *testing.T) {
 	r, _ := missingBoth(t)
-	block := Advice(r, nothing(PortShows, "9a", "9c"))
-	for _, sh := range [][]string{{"sh"}, {"zsh", "-f", "-i"}} {
-		if _, err := exec.LookPath(sh[0]); err != nil {
-			continue
-		}
-		ran := runBlockWith(t, sh, block, true)
-		for _, c := range ran {
-			if strings.Contains(c, "generate") {
-				t.Errorf("%v made something over a stored key: %q", sh, ran)
+	for _, slot := range []string{"9c", "82", "90", "95"} {
+		s := nothing(Shows, "9a", slot)
+		s.Touch = slot
+		block := Advice(r, s)
+		shells := append(pasteShells(t), []string{"sh", "-e"}, []string{"bash", "-e", "-o", "pipefail"})
+		for _, sh := range shells {
+			if _, err := exec.LookPath(sh[0]); err != nil {
+				continue
+			}
+			ran := runBlockWith(t, sh, block, true)
+			for _, c := range ran {
+				if strings.Contains(c, "generate") {
+					t.Errorf("%v, slot %s: made something over a stored key: %q", sh, slot, ran)
+				}
+			}
+			if slices.Contains(sh, "-e") {
+				continue // stops at the check line, which fails for an empty slot: safe, and nothing more to see
+			}
+			ran = runBlockWith(t, sh, block, false)
+			if !strings.Contains(strings.Join(ran, "\n"), "keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALWAYS "+slot) {
+				t.Errorf("%v, slot %s: made nothing over an empty slot: %q", sh, slot, ran)
 			}
 		}
-		if ran = runBlockWith(t, sh, block, false); !strings.Contains(strings.Join(ran, "\n"), "keys generate") {
-			t.Errorf("%v made nothing over an empty slot: %q", sh, ran)
-		}
+	}
+}
+
+// The make line says so when its check stops it.
+func TestTheMakeLineSaysWhenItStops(t *testing.T) {
+	line := askTheKey("9a", "NEVER")[2]
+	dir := t.TempDir()
+	text, _ := ykmanSays("9a", true)
+	stub := "#!/bin/sh\nprintf '%s' '" + text + "'\nexit 0\n"
+	os.WriteFile(filepath.Join(dir, "ykman"), []byte(stub), 0o755)
+	cmd := exec.Command("sh", "-c", line)
+	cmd.Env = []string{"PATH=" + dir + ":/usr/bin:/bin"}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Nothing was made: slot 9a holds a key, or ykman could not say") {
+		t.Errorf("%v: %s", err, out)
 	}
 }
