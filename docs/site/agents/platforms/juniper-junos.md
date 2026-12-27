@@ -108,19 +108,19 @@ This page holds the measurements behind the [Juniper Junos setup page](../../ins
     The lab ran vSRX3 21.4R3.15 and vJunos-router 23.4R2-S2.1 and 26.2R1.7, all virtual. What other releases and hardware do is unknown, beyond the boxes above.
 
 !!! warning "Only one re-authorization"
-    Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../lab-register.md#l40), closed). A revocation made after that first check did not reach the session. Close it on the device with `request system logout user <name>`; see the next section.
+    Junos re-authorizes an open session once, one interval after login, and no second request came within 20 minutes on either image ([L40](../lab-register.md#l40), closed). A revocation made after that first check did not reach the session. Close it on the device with `request system process terminate <pid>`; see [Closing an open session](#closing-an-open-session). `request system logout user <name>` ends the session but leaves the SSH connection usable.
 
 ## Closing an open session
 
-Tested on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 ([L106](../lab-register.md#l106)), with the person's login name, from an admin's port49 session and from break-glass with port49d stopped:
+Tested on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 ([L106](../lab-register.md#l106)), with the person's login name, from an admin's port49 session and from break-glass with port49d stopped. The admin's login class has to allow the commands. The lab's `remote` template is `p49-readonly`, so the run gave it `super-user`, and break-glass is `super-user`.
 
-- `request system logout user <name>` ends the session, as seen by the client, within 0.1 s on vJunos-router and 1.1 s on vSRX. The admin's own session and another user's session stay open.
+- `request system logout user <name>` ends the session, as seen by the client, within 0.1 s on both images. The admin's own session and another user's session stay open.
 - With two sessions of that user open, the same command is refused: `need to qualify <name> with terminal or use 'all' flag`. `request system logout user <name> all` ends every session of that user; `request system logout terminal <pts/N>` ends one.
 - The command takes the login name. Two users that share the template user `remote` are told apart by their login names, and closing one left the other open.
-- The admin's login class has to allow it. The lab's `remote` template is `p49-readonly`, so the run gave it `super-user`.
-- **The SSH connection stays up.** After `request system logout`, a revoked person who holds the connection open (a script, or OpenSSH `ControlMaster`) opened a new pty shell and an exec channel on it and ran `show version`, with no login and no request to port49d, and still could 60 s later.
-- What ended the connection is `request system process terminate <pid>` with the pid of the user's `sshd: <name> [priv]` process, listed by `show system processes | match "sshd: <name>"`. Run it once per pid. It ended the session and the connection (new channels refused, OpenSSH's master gone, still gone at 60 s), left the admin's session and another user's alone, and also worked from break-glass with port49d stopped.
-- What did not end the connection, each answer in the note: `request system logout pid <pid>` of the `[priv]` process or of its child answers `error: pid must be of mgd`, before and after `request system logout user <name> all`. `request system logout ?` and `request system process ?` offer nothing else. In a development run `request system process terminate` of the child answered `Operation not permitted` to break-glass, which is why the documented form names the root `[priv]` process.
+- **The SSH connection stays up.** After `request system logout`, a revoked person who holds the connection open (a script, or OpenSSH `ControlMaster`) opened a new pty shell and an exec channel on it and ran `show version`, with no login and no request to port49d, and could 60 s later.
+- What ends the connection is `request system process terminate <pid>` for each pid of the user's `sshd: <name> [priv]` process. `show system processes | match "sshd: <name> \[priv"` lists them and only them: with a second user logged in whose name starts with the first's (`slice012` beside `slice01`), that user was not listed and stayed in. The session ended in 3.8 s on both images, new channels were refused, OpenSSH's master was gone, the connection was still gone 60 s later, the admin's session and another user's stayed, and listing again showed no line of the user's. The same form worked from break-glass with port49d stopped.
+- `request system process terminate` prints nothing, so list again after it.
+- What did not end the connection, each answer in the note: `request system logout pid <pid>` of the `[priv]` process or of its child answers `error: pid must be of mgd`, before and after `request system logout user <name> all`. `request system logout ?` and `request system process ?` offer nothing else.
 - `ps` shows two processes per login: `sshd: <name> [priv]` as root, and `sshd: remote@<tty>` under it as the template user.
 
 ## Lab evidence
