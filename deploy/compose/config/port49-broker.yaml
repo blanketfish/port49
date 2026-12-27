@@ -59,6 +59,5 @@ broker:
   #   grace: 4h                   # how long a stored membership answers when no server does
 stores:
   directory:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-1:2379, https://etcd-2:2379, https://etcd-3:2379]

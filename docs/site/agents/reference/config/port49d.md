@@ -523,19 +523,14 @@ With one region, this is the only store you need ([what the stores do](../../sto
 ```yaml title="port49d.yaml"
 stores:
   directory:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-1.example.com:2379, https://etcd-2.example.com:2379, https://etcd-3.example.com:2379]
-      ca_file: /etc/port49/etcd/ca.pem
-      daemon:
-        cert_file: /etc/port49/etcd/port49d.pem
-        key_file: /etc/port49/etcd/port49d-key.pem
 ```
 
 | Key | Type | Description |
 |---|---|---|
 | <a id="stores-directory"></a>`stores.directory` | block | The store for what every region has to agree on: revocations, second factors, the enrollment mark, unlocks, each person's link to their directory entry, and back-channel logouts. Without the block it is `memory`: one process, lost when it stops. With one region, leave out `stores.session`, and this store holds the session records too. [What the stores do](../../stores.md). |
-| <a id="stores-directory-backend"></a>`stores.directory.backend` | string | Where records live: `memory` (default) or `etcd`. A store block on `etcd` also needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
+| <a id="stores-directory-backend"></a>`stores.directory.backend` | string | Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
 | <a id="stores-directory-packet_deadline"></a>`stores.directory.packet_deadline` | duration | The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default `2s`; `100ms` to `2s`; for the session store at least `etcd.call_timeout`. Needs a restart. |
 | <a id="stores-directory-etcd-endpoints"></a>`stores.directory.etcd.endpoints` | list of string | etcd endpoints, each `https://host:port` with no user information, path, query or fragment. At least one. port49 authenticates to etcd by client certificate. |
 | <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | Absolute path of the PEM CA that verifies etcd's certificate. Default `/etc/port49/etcd/ca.pem`; without that file the process does not start and says so. |
@@ -569,7 +564,7 @@ Only with [several regions](../../../install/several-regions.md). It has the set
 | Key | Type | Description |
 |---|---|---|
 | <a id="stores-session"></a>`stores.session` | block | The store for everything else: tokens, receipts, contexts, and each process's encrypted copy of what it knows from the directory. With several regions, each has its own. Without the block, `stores.directory` holds these too, in one store. When this store stops answering, port49d closes its listeners, so devices use their local login. [What the stores do](../../stores.md). |
-| <a id="stores-session-backend"></a>`stores.session.backend` | string | Where records live: `memory` (default) or `etcd`. A store block on `etcd` also needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
+| <a id="stores-session-backend"></a>`stores.session.backend` | string | Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
 | <a id="stores-session-packet_deadline"></a>`stores.session.packet_deadline` | duration | The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default `2s`; `100ms` to `2s`; for the session store at least `etcd.call_timeout`. Needs a restart. |
 | <a id="stores-session-etcd-endpoints"></a>`stores.session.etcd.endpoints` | list of string | etcd endpoints, each `https://host:port` with no user information, path, query or fragment. At least one. port49 authenticates to etcd by client certificate. |
 | <a id="stores-session-etcd-ca_file"></a>`stores.session.etcd.ca_file` | string | Absolute path of the PEM CA that verifies etcd's certificate. Default `/etc/port49/etcd/ca.pem`; without that file the process does not start and says so. |

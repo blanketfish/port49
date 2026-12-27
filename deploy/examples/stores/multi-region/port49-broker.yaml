@@ -30,13 +30,11 @@ stores:
   # One member per region, so a region cut away leaves two of three: devices keep logging in,
   # and directory writes and password sign-in are refused in the cut region (L74).
   directory:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-us.example.com:2379, https://etcd-eu.example.com:2379, https://etcd-ap.example.com:2379]
       call_timeout: 500ms   # at least four times the round trip between regions
   # This region's own etcd: the hot path (tokens, login contexts, receipts, attempt counts).
   # Each region names its own endpoints here and nothing else differs between regions.
   session:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-session-us-1.example.com:2379, https://etcd-session-us-2.example.com:2379, https://etcd-session-us-3.example.com:2379]

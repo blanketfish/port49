@@ -6,6 +6,5 @@ encryption:
   current: {id: c1, secret_ref: file:/etc/port49/secrets/encryption.key}
 stores:
   directory:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-1:2379, https://etcd-2:2379, https://etcd-3:2379]

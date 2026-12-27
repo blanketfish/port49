@@ -2021,6 +2021,7 @@ func decodeFile(raw []byte, f *fileConfig) error {
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return fmt.Errorf("%w; port49d.yaml is one document: remove the `---` and everything after it", err)
 	}
+	f.Stores.inferBackends()
 	return nil
 }
 

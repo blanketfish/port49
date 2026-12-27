@@ -13401,7 +13401,9 @@ them out: `inventory_file` (only without `inventory.service`), the policy (`poli
 no `keys:` of its own, which is the lab's mode), the etcd CA and each program's own etcd certificate and key, `broker.listen`, the broker's certificate,
 key, state folder, and the inventory service's certificate, key, signing key, `client_ca_file` (etcd's CA), policy and state folder. Each fails closed: a
 default with nothing at it stops the start and `check-config`, and the refusal names the path, says it is the default and names the setting that changes
-it. `check-config` prints every path in use and says which are defaults. What stays a written choice: the encryption key and id, the etcd addresses,
+it. `check-config` prints every path in use and says which are defaults. The inventory service's `client_ca_file` defaults to etcd's CA, which is a statement of who may connect, and it is a default only
+because it is not hidden: every install guide wrote that same line, `check-config` prints it as a default, and with no CA file at that
+path the service does not start (the refusal names the path and the setting). The owner ruled to keep it (2026-12-27). What stays a written choice: the encryption key and id, the etcd addresses,
 `platform_set`, `certificate_status`, who gets in, and whom to trust for the device list (`inventory.service.url` and `verify_key_files`). Ruling 4:
 `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` is `/usr/share/port49/yubico-piv-attestation-roots.pem` when absent. Without the
 file admin calls and touches are refused as before, and the broker starts, unless `require_hardware_key_touch` is on or `hardware_key_touch` is written
@@ -13418,6 +13420,9 @@ told apart. NetBox matches the tag's slug and Nautobot its name; each answers a 
 (L99), so a tag that is not there and a tag that no device carries both end the sync with a plain line and nothing
 published: no device has the tag `port49`, make the tag and put it on the devices, or set `filter.tags`. A running install
 keeps the list it has, as for any source that fails. `check-config` and a dry run say which tag is in force.
+Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
+an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
+The shipped configs and examples leave the line out.
 
 ## 14. Required test assertions
 

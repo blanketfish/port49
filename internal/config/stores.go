@@ -14,6 +14,16 @@ type storesYAML struct {
 	Session   *storeYAML `yaml:"session"`
 }
 
+// inferBackends makes a store with an etcd: block and no backend an etcd store: the block says it. A backend written out
+// stays as it is, so one that contradicts the block (memory beside etcd:) is still refused.
+func (y storesYAML) inferBackends() {
+	for _, s := range []*storeYAML{y.Directory, y.Session} {
+		if s != nil && s.Backend == "" && s.Etcd != nil {
+			s.Backend = BackendEtcd
+		}
+	}
+}
+
 // StoresConfig is stores:, resolved (plan 11a; spec §13 decision 51).
 // Directory holds the revocation marks, the second factors, the enrollment
 // mark, the unlocks, the logout records and membership's pins (R11);

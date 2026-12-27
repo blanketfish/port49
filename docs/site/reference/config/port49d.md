@@ -475,19 +475,14 @@ With one region, this is the only store you need ([what the stores do](../../age
 ```yaml title="port49d.yaml"
 stores:
   directory:
-    backend: etcd
     etcd:
       endpoints: [https://etcd-1.example.com:2379, https://etcd-2.example.com:2379, https://etcd-3.example.com:2379]
-      ca_file: /etc/port49/etcd/ca.pem
-      daemon:
-        cert_file: /etc/port49/etcd/port49d.pem
-        key_file: /etc/port49/etcd/port49d-key.pem
 ```
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="stores-directory"></a>`stores.directory` | block |  | The store that all regions share: revocations, second factors and who owns which directory entry. Without this block it is `memory`, for a trial: everything is lost when port49d stops. |
-| <a id="stores-directory-backend"></a>`stores.directory.backend` | string | `memory` | `memory` for a trial, or `etcd`. |
+| <a id="stores-directory-backend"></a>`stores.directory.backend` | string | `memory` | `memory` for a trial, or `etcd`. A store with an `etcd` block is on etcd without it. |
 | <a id="stores-directory-packet_deadline"></a>`stores.directory.packet_deadline` | duration | `2s` | The longest port49d waits for the store before it answers a device, `100ms` to `2s`. |
 | <a id="stores-directory-etcd-endpoints"></a>`stores.directory.etcd.endpoints` | list of string |  | The URL of every etcd member, each `https://host:port`. |
 | <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of etcd's certificates, PEM, as an absolute path. |
