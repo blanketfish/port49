@@ -53,6 +53,8 @@ type hwLab struct {
 	opened   int
 	listed   int
 	tokens   []pkcs11.Token
+	// failListing makes a slot with no key fail to list instead of showing nothing.
+	failListing bool
 }
 
 func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
@@ -106,7 +108,10 @@ func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
 		l.opened++
 		l.pins = append(l.pins, pin)
 		if len(u.ID) != 1 || l.keys[u.ID[0]] == nil {
-			return nil, fmt.Errorf("no key with that id on %s", u.Token)
+			if l.failListing {
+				return nil, fmt.Errorf("C_FindObjects failed on %s", u.Token)
+			}
+			return nil, fmt.Errorf("no key with that id on %s: %w", u.Token, pkcs11.ErrNoKey)
 		}
 		return l.keys[u.ID[0]], nil
 	}

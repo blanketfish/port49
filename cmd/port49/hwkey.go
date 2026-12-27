@@ -74,8 +74,9 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		"config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. "+
 		"port49 never replaces a key that is already in a slot.")
 	slotEmpty := fs.String("slot-is-empty", "", "Slots you looked at with `ykman piv info` and found empty, such as 9a,82 (setup "+
-		"only). port49 cannot tell an empty slot from one that holds a key with no certificate, so it prints the commands "+
-		"that make a key in a slot only when you say that slot is empty.")
+		"only). On a YubiKey with firmware older than 5.3, or a libykcs11 older than 2.0, port49 cannot tell an empty slot "+
+		"from one that holds a key with no certificate, so it prints the commands that make a key in a slot only when you "+
+		"say that slot is empty. On newer ones it sees for itself.")
 	rootsFile := fs.String("roots", "", "A PEM file with the security key maker's CA certificates, used to check that the "+
 		"keys were made on the device. Default: the broker's copy.")
 	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
@@ -110,7 +111,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "--slot-is-empty is for port49 hwkey setup")
 	}
 	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot, style: style,
-		human: style.Terminal && !*asJSON, holds: map[string]bool{}, said: said}
+		human: style.Terminal && !*asJSON, holds: map[string]bool{}, empty: map[string]bool{}, said: said}
 
 	userPath := userconfig.Path()
 	cfg, _, err := userconfig.LoadAll(userPath, false)
@@ -216,8 +217,12 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		k, err := openToken(pu, nil)
 		if err != nil {
+			// Only a clean listing that showed nothing says a slot is empty, and only where the module and
+			// the key list every key they hold (ListsEveryKey). An error while listing is never "empty".
+			h.empty[slot] = errors.Is(err, pkcs11.ErrNoKey) && hwkeysetup.ListsEveryKey(tok.Firmware, tok.Library)
 			return nil, fmt.Sprintf("slot %s: %v", slot, err)
 		}
+		h.empty[slot] = false
 		closers = append(closers, k)
 		return k, ""
 	}
@@ -255,6 +260,7 @@ type hwkeyRun struct {
 	setup, json    bool
 	slot           string
 	holds, said    map[string]bool // slots libykcs11 lists a key in; slots the person said are empty
+	empty          map[string]bool // slots the module listed cleanly and showed nothing in, where that means empty
 	cfg, user      userconfig.File
 	userPath       string
 	agentStatus    *agent.Status
@@ -296,7 +302,7 @@ func (h *hwkeyRun) loadRoots(rootsFile, broker string) (hwkeysetup.Roots, int) {
 
 // advice is setup's commands for r, told which slots hold a key and which the person said are empty.
 func (h *hwkeyRun) advice(r hwkeysetup.Report) []string {
-	return hwkeysetup.Advice(r, hwkeysetup.Slots{Session: h.slot, Touch: h.keys.TouchSlot, Holds: h.holds, Said: h.said})
+	return hwkeysetup.Advice(r, hwkeysetup.Slots{Session: h.slot, Touch: h.keys.TouchSlot, Holds: h.holds, Said: h.said, Empty: h.empty})
 }
 
 // configTouchSlot is the slot the config's touch_key names, "" when it names none port49 knows.

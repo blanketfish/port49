@@ -63,6 +63,26 @@ func TestOpenWithNoMatchingTokenSaysWhatIsPresent(t *testing.T) {
 	}
 }
 
+// An id the present token does not hold is ErrNoKey (listed cleanly, nothing there). A token that is out, and a
+// reference no token matches, are not: only a clean "nothing there" may be read as an empty slot.
+func TestOnlyACleanListingWithNothingIsErrNoKey(t *testing.T) {
+	module, label := hwtest.SoftHSM(t)
+	u, err := pkcs11.ParseURI("pkcs11:token=" + label + ";id=%7f?module-path=" + module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pkcs11.Open(u, nil); !errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("an id the token does not hold: %v", err)
+	}
+	if _, err := pkcs11.Open(uriFor(t, module, label+"-typo"), nil); errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a token that is not there reads as an empty slot: %v", err)
+	}
+	hwtest.SoftHSMUnplug(t, label)
+	if _, err := pkcs11.Open(u, nil); errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a token that is out reads as an empty slot: %v", err)
+	}
+}
+
 type testCA struct {
 	cert *x509.Certificate
 	key  *ecdsa.PrivateKey

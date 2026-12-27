@@ -230,6 +230,7 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		}
 	}
 	present := false // a token the URI's selectors match is in a slot
+	blank := false   // one of them could not be listed because it is blank or gone
 	var others []hwkey.TokenInfo
 	for _, slot := range slots {
 		ti, err := m.tokenInfo(slot)
@@ -245,6 +246,7 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		present = true
 		c, err := m.probe(u, slot, ti)
 		if blankToken(err) {
+			blank = true
 			continue // a slot whose token is blank or gone holds no key
 		}
 		if err != nil {
@@ -263,7 +265,10 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 			// so a wrong reference can be told from a token that is out.
 			return nil, fmt.Errorf("pkcs11: no token matching %s is present: %w", u, &hwkey.NoMatchError{Present: others})
 		}
-		return nil, fmt.Errorf("pkcs11: no token holds a key matching %s", u)
+		if blank {
+			return nil, fmt.Errorf("pkcs11: no token holds a key matching %s (a token in a slot is blank or not recognized)", u)
+		}
+		return nil, fmt.Errorf("pkcs11: no token holds a key matching %s: %w", u, ErrNoKey)
 	case 1:
 	default:
 		names := make([]string, len(found))

@@ -205,6 +205,26 @@ func (p *pins) template(attrs []attr) uintptr {
 	return uintptr(unsafe.Pointer(&t[0]))
 }
 
+// ckInfo is CK_INFO.
+type ckInfo struct {
+	cryptokiVersion    [2]byte
+	manufacturerID     [32]byte
+	flags              uint
+	libraryDescription [32]byte
+	libraryVersion     [2]byte
+}
+
+// libraryVersion is CK_INFO.libraryVersion (major, minor) from C_GetInfo, {0, 0} when the call fails.
+func (m *Module) libraryVersion() [2]int {
+	var p pins
+	defer p.Unpin()
+	info := new(ckInfo)
+	if m.list.fns[fnGetInfo] == 0 || m.call(fnGetInfo, p.ptr(info, unsafe.Pointer(info))) != ckrOK {
+		return [2]int{}
+	}
+	return [2]int{int(info.libraryVersion[0]), int(info.libraryVersion[1])}
+}
+
 func (m *Module) slotList() ([]uint, error) {
 	var p pins
 	defer p.Unpin()

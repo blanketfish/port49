@@ -193,15 +193,17 @@ func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 	n := 0
 	for i := 0; i < 3000; i++ {
 		r := reports[rng.IntN(len(reports))]
-		s := Slots{Session: []string{"9a", "9e"}[rng.IntN(2)], Touch: all[rng.IntN(len(all))], Holds: map[string]bool{}, Said: map[string]bool{}}
+		s := Slots{Session: []string{"9a", "9e"}[rng.IntN(2)], Touch: all[rng.IntN(len(all))], Holds: map[string]bool{}, Said: map[string]bool{},
+			Empty: map[string]bool{}}
 		for _, sl := range append(all, "9a", "9e") {
 			s.Holds[sl] = rng.IntN(3) == 0
 			s.Said[sl] = rng.IntN(2) == 0
+			s.Empty[sl] = rng.IntN(2) == 0
 		}
 		for _, l := range gens(Advice(r, s)) {
 			n++
-			if sl := slotOfGen(l); s.Holds[sl] || !s.Said[sl] {
-				t.Fatalf("%q for slot %s (holds %v, said %v)", l, sl, s.Holds[sl], s.Said[sl])
+			if sl := slotOfGen(l); s.Holds[sl] || !(s.Said[sl] || s.Empty[sl]) {
+				t.Fatalf("%q for slot %s (holds %v, said %v, empty %v)", l, sl, s.Holds[sl], s.Said[sl], s.Empty[sl])
 			}
 		}
 	}
@@ -289,5 +291,35 @@ func TestAMissingKeyDoesNotBlameTheOthers(t *testing.T) {
 	text := strings.Join(Advice(r, Slots{Session: "9a", Touch: "9c", Holds: map[string]bool{"9a": true}}), "\n")
 	if strings.Contains(text, "sign-in key (see above)") || strings.Contains(text, "never replaces") {
 		t.Errorf("a key that is fine is blamed:\n%s", text)
+	}
+}
+
+func TestListsEveryKey(t *testing.T) {
+	for _, c := range []struct {
+		fw, lib [2]int
+		want    bool
+	}{
+		{[2]int{5, 3}, [2]int{2, 0}, true}, {[2]int{5, 7}, [2]int{2, 5}, true}, {[2]int{6, 0}, [2]int{3, 0}, true},
+		{[2]int{5, 2}, [2]int{2, 5}, false}, {[2]int{4, 9}, [2]int{2, 5}, false}, {[2]int{5, 4}, [2]int{1, 9}, false},
+		{[2]int{0, 0}, [2]int{2, 5}, false}, {[2]int{5, 4}, [2]int{0, 0}, false}, {[2]int{}, [2]int{}, false},
+	} {
+		if got := ListsEveryKey(c.fw, c.lib); got != c.want {
+			t.Errorf("firmware %v library %v: %v", c.fw, c.lib, got)
+		}
+	}
+}
+
+// A slot port49 saw empty gets its steps with no word from the person, unless a key is listed in it.
+func TestASlotPort49SawEmptyGetsItsStepsAtOnce(t *testing.T) {
+	r, _ := missingBoth(t)
+	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Empty: map[string]bool{"9a": true, "9c": true}})
+	if g := gens(lines); len(g) != 2 || strings.Contains(strings.Join(lines, "\n"), "ykman piv info") {
+		t.Fatalf("\n%s", strings.Join(lines, "\n"))
+	}
+	lines = Advice(r, Slots{Session: "9a", Touch: "9c", Empty: map[string]bool{"9a": true, "9c": true}, Holds: map[string]bool{"9c": true}})
+	for _, g := range gens(lines) {
+		if slotOfGen(g) == "9c" {
+			t.Errorf("%q", g)
+		}
 	}
 }

@@ -56,12 +56,13 @@ port49 hwkey setup
 
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
-- **If a key is missing,** it first tells you to run `ykman piv info` and look at the slot, because it can't see a key made without a
-  certificate. If the slot is empty, it prints the `ykman` commands that make the key. Run them, then run `port49 hwkey setup` again.
+- **If a key is missing,** it prints the `ykman` commands that make it: `keys generate`, then `certificates generate`. The last one
+  needs a touch. Run them, then run `port49 hwkey setup` again. On firmware older than 5.3 it first tells you to look with
+  `ykman piv info`.
 
 !!! warning "`ykman piv keys generate` replaces the key in the slot"
-    The old key is gone for good. port49 prints that line only for a slot you said is empty. If a slot holds a key, run only its
-    `certificates generate` line.
+    The old key is gone for good. port49 prints that line only for a slot it found empty, or you said is empty. If a slot holds a key,
+    run only its `certificates generate` line.
 
 ## 2. Check it
 

@@ -16,15 +16,19 @@ type Slots struct {
 	Holds map[string]bool
 	// Said is the slots the person said are empty (--slot-is-empty), after looking with `ykman piv info`.
 	Said map[string]bool
+	// Empty is the slots port49 itself found empty: the module listed their objects cleanly and showed none, on a
+	// firmware and library that list every key (ListsEveryKey). A listing that failed is never in it.
+	Empty map[string]bool
 }
 
 // Advice is the ykman commands that fix what Report found wrong, empty when it is ready. ykman, not
 // port49, asks for the PIV management key, so no line names one; none names a serial, PIN or PUK.
 //
 // A `ykman piv keys generate` line replaces any key already in its slot, so one is printed only for a
-// slot that libykcs11 lists no key in AND that the person said is empty after looking with `ykman piv
-// info`. A slot that shows nothing may still hold a key (one with no certificate is not listed), so for
-// that slot the advice says to look first and what to look for. A slot that holds a key port49 cannot use
+// slot that libykcs11 lists no key in AND that is known empty: port49 saw it so on a firmware and library
+// that list every key (Empty), or the person said so after looking with `ykman piv info` (Said). On an older
+// firmware or library a slot that shows nothing may still hold a key, so the advice says to look first and
+// what to look for. A slot that holds a key port49 cannot use
 // is never touched: the advice names another slot. The steps run in the order that works on a new key: the
 // key (`keys generate`, which writes the public key file), then its certificate (`certificates generate`,
 // which reads that file). Comments are whole lines, never trailing, since a shell that does not take
@@ -41,8 +45,9 @@ func Advice(r Report, s Slots) []string {
 	}
 	sessionMissing, touchMissing := r.Failed(CheckSessionSlot), r.Failed(CheckTouchSlot)
 	// "not checked" is a check that never ran because another failed: it says nothing about the key.
-	sessionBad := !sessionMissing && r.failedForReal(CheckSessionAttested) && s.Holds[s.Session]
-	touchBad := !touchMissing && (r.failedForReal(CheckTouchAttested) || r.failedForReal(CheckTouchPolicy)) && s.Holds[s.Touch]
+	// A slot with a key listed that port49 cannot use is left alone, whether or not it opened.
+	sessionBad := s.Holds[s.Session] && (sessionMissing || r.failedForReal(CheckSessionAttested))
+	touchBad := s.Holds[s.Touch] && (touchMissing || r.failedForReal(CheckTouchAttested) || r.failedForReal(CheckTouchPolicy))
 	if !sessionMissing && !touchMissing && !sessionBad && !touchBad {
 		return nil
 	}
@@ -63,22 +68,22 @@ func Advice(r Report, s Slots) []string {
 
 	// A slot libykcs11 lists no key in: its steps if the person said it is empty, else look first.
 	if sessionMissing && !s.Holds[s.Session] {
-		if s.Said[s.Session] {
+		if s.Said[s.Session] || s.Empty[s.Session] {
 			generate(s.Session, fmt.Sprintf("# Slot %s is who you are, used all day.", s.Session), "NEVER")
 		} else {
 			unsure = append(unsure, s.Session)
 		}
 	}
 	if touchMissing && !s.Holds[s.Touch] {
-		if s.Said[s.Touch] {
+		if s.Said[s.Touch] || s.Empty[s.Touch] {
 			generate(s.Touch, fmt.Sprintf("# Slot %s is that you are there now. Its last line needs a touch: touch the key when it blinks.", s.Touch), "ALWAYS")
 		} else {
 			unsure = append(unsure, s.Touch)
 		}
 	}
 	if len(steps) > 0 {
-		out = append(out, "# Make each key, then its certificate. You said these slots are empty: if one is not, do not run its keys generate line, "+
-			"which replaces the key.")
+		out = append(out, "# Make each key, then its certificate. These slots are empty. If one holds a key after all, do not run its "+
+			"keys generate line, which replaces the key.")
 		out = append(out, steps...)
 	}
 	if len(unsure) > 0 {
@@ -89,12 +94,12 @@ func Advice(r Report, s Slots) []string {
 			"# If a slot is listed (it shows a key or a certificate), it is in use: do not make a key there.",
 			"# If a slot is not listed, it is empty. Then run this, which prints the commands that make its key:",
 			"port49 hwkey setup "+strings.Join(append(append([]string{}, rerun...), "--slot-is-empty "+strings.Join(unsure, ",")), " "))
-		if touchMissing && !s.Said[s.Touch] {
+		if touchMissing && !s.Said[s.Touch] && !s.Empty[s.Touch] {
 			if next := nextFree(s.Touch, s.Holds); next != "" {
 				out = append(out, fmt.Sprintf("# If slot %s is in use, look at slot %s instead: run `port49 hwkey setup --touch-slot %s`.", s.Touch, next, next))
 			}
 		}
-		if sessionMissing && !s.Said[s.Session] {
+		if sessionMissing && !s.Said[s.Session] && !s.Empty[s.Session] {
 			out = append(out, fmt.Sprintf("# If slot %[1]s shows a key but no certificate, keep the key: run `ykman piv keys export %[1]s port49-%[1]s.pub.pem`, "+
 				"then only `ykman piv certificates generate --subject \"CN=port49 %[1]s\" %[1]s port49-%[1]s.pub.pem`.", s.Session))
 		}

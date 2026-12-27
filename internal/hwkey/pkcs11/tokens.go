@@ -19,6 +19,7 @@ func Tokens(modulePath string) ([]Token, error) {
 	if err != nil {
 		return nil, err
 	}
+	lib := m.libraryVersion()
 	var out []Token
 	for _, slot := range slots {
 		ti, err := m.tokenInfo(slot)
@@ -26,6 +27,8 @@ func Tokens(modulePath string) ([]Token, error) {
 			continue // a token pulled between the two calls
 		}
 		t := Token{Slot: slot, Label: trimField(ti.label[:]), Model: trimField(ti.model[:])}
+		t.Firmware = [2]int{int(ti.firmwareVersion[0]), int(ti.firmwareVersion[1])}
+		t.Library = lib
 		t.MaskedLabel = serialmask.MaskSerial(t.Label)
 		if trimField(ti.serial[:]) != "" {
 			t.MaskedSerial = "<serial>"

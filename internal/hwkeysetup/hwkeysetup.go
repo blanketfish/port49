@@ -35,12 +35,10 @@ import (
 // token lists the same IDs (a capture, not a lab measurement of hwkey). 9d is
 // the PIV standard's and unmeasured, and no default uses it.
 //
-// The retired slots 82 to 95 are 0x05 to 0x18, in that order. UNMEASURED: this is
-// the numbering of ykcs11's slot table in yubico-piv-tool (ykcs11/utils.c), which
-// puts 9a, 9c, 9d, 9e at 1 to 4, the twenty retired slots next, and f9 at 0x19
-// (the measured one, so the run of numbers fits). It is not read off a token
-// until the owner's key test (touch-slot test script) has shown which IDs
-// libykcs11 lists for a key made in 82.
+// The retired slots 82 to 95 are 0x05 to 0x18, in that order: Yubico's "Key Mapping"
+// table (https://developers.yubico.com/yubico-piv-tool/YKCS11/: 1 = 9a, 2 = 9c,
+// 3 = 9d, 4 = 9e, 5 to 24 = 82 to 95). Read from that page, not yet measured on a
+// token: the owner's key test (touch-slot test script) checks it.
 var SlotIDs = func() map[string]byte {
 	m := map[string]byte{"9a": 0x01, "9c": 0x02, "9d": 0x03, "9e": 0x04}
 	for i, s := range RetiredSlots {
@@ -496,6 +494,18 @@ func FindModule(root, goos, goarch string, check func(string) error, say func(st
 		return p, nil
 	}
 	return "", ErrNoModule
+}
+
+// ListsEveryKey is whether a module and token this old and new list a key in every slot that holds one, so that a
+// slot with nothing listed is empty. libykcs11's C_OpenSession (ykcs11.c) adds a slot's public and private key
+// objects from the slot's attestation (YubiKey firmware 4.3 and later), and, when that fails, from the slot's
+// metadata (firmware 5.3 and later, yubico-piv-tool 2.0.0 and later). An imported key has no attestation, so
+// only firmware 5.3 and later show it. Read from Yubico's source and release notes; unmeasured (the owner's key
+// test, which makes a key and checks `port49 hwkey status` sees it before its certificate exists). A version
+// that was not read is {0, 0}, which is not enough.
+func ListsEveryKey(firmware, library [2]int) bool {
+	atLeast := func(v [2]int, major, minor int) bool { return v[0] > major || v[0] == major && v[1] >= minor }
+	return atLeast(firmware, 5, 3) && atLeast(library, 2, 0)
 }
 
 // TouchUsable is whether k settles the choice of the touch slot: it is attested by the device certificate the

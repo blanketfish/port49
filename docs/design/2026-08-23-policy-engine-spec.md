@@ -12716,16 +12716,25 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     keeps it there, as L86 did) and 9c (the touch key), and the f9 device certificate. It finds them by the
     fixed slot-to-`CKA_ID` table (`hwkeysetup.SlotIDs`; 9a `0x01`, 9c `0x02`, 9e `0x04` measured in L60,
     9d `0x03` the PIV standard's and unmeasured, used by no default) and builds each `pkcs11:` URI with the
-    token's label. The retired slots 82 to 95 are `0x05` to `0x18` in that order (ykcs11's slot table in
-    yubico-piv-tool; **unmeasured** until the spare-slot key test on a real YubiKey).
+    token's label. The retired slots 82 to 95 are `0x05` to `0x18` in that order (Yubico's "Key Mapping"
+    table, https://developers.yubico.com/yubico-piv-tool/YKCS11/: 1 = 9a, 2 = 9c, 3 = 9d, 4 = 9e, 5 to 24 =
+    82 to 95; read from that page, **unmeasured** on a token until the spare-slot key test).
   - **The touch key may be in a spare slot (Ryan, 2026-12-27; beside the earlier "touch key in 9c").** port49
     never prints a command that replaces a key. `--touch-slot` on `setup` and `status` is 9c or 82 to 95.
     Without it: the slot the config's `touch_key` names; else 9c if it holds a usable touch key (attested,
     touch policy always); else a retired slot that does; else the first slot no key is listed in (9c first);
-    else 9c with every slot reported in use. Nothing readable without a PIN proves a slot empty: libykcs11
-    may not list a key made with no certificate (L91 cell c, open). So a slot that lists no key is "may be
-    empty", and the advice leads with `ykman piv info` and what to look for, and prints `keys generate` for
-    that slot only after the person says it is empty with `--slot-is-empty SLOT[,SLOT]` (setup only). A
+    else 9c with every slot reported in use. Whether a slot is empty: libykcs11's C_OpenSession (ykcs11.c) adds a slot's
+    public and private key objects from the slot's attestation (firmware 4.3 and later) and, when that fails, from its
+    metadata (firmware 5.3 and later; yubico-piv-tool 2.0.0 and later), so a key with no certificate is listed. An
+    imported key has no attestation, so only firmware 5.3 and later show it. On firmware 5.3 or later
+    (`CK_TOKEN_INFO.firmwareVersion`) with a library 2.0.0 or later (`CK_INFO.libraryVersion`), a slot where
+    `pkcs11.Open` lists its objects cleanly (public key, private key and certificate objects, no PIN) and finds none
+    (`pkcs11.ErrNoKey`) is empty, and the advice prints its `keys generate` line at once. An error while listing, a
+    token that is blank or out, an older firmware or library, or a version that could not be read is not "empty": the
+    slot is "may be empty", the advice leads with `ykman piv info` and what to look for, and prints `keys generate` for
+    that slot only after the person says it is empty with `--slot-is-empty SLOT[,SLOT]` (setup only). Unmeasured until
+    the spare-slot key test shows `port49 hwkey status --touch-slot 82` seeing a key whose certificate does not exist
+    yet (L91 cell c, open). A
     slot where a key is listed that port49 cannot use is never given a generate line, whatever is said;
     the advice names the next slot. The same holds for the session slot. A session key whose attestation
     says it needs a touch each time fails `session_attested` (the broker does not check it; it would

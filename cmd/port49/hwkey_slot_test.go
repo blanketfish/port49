@@ -178,3 +178,65 @@ func TestASessionKeyThatNeedsATouchIsNeverReplaced(t *testing.T) {
 		t.Fatalf("9e holds a key and is offered:\n%s", out)
 	}
 }
+
+// versions says what firmware and libykcs11 the fake token reports.
+func (l *hwLab) versions(firmware, library [2]int) {
+	for i := range l.tokens {
+		l.tokens[i].Firmware, l.tokens[i].Library = firmware, library
+	}
+}
+
+// On a firmware and library that list every key, a slot with nothing listed is empty: the steps come at once.
+func TestAnEmptySlotOnANewKeyGetsItsStepsAtOnce(t *testing.T) {
+	l := newHWLab(t, pivattest.TouchAlways)
+	l.empty("9c")
+	l.versions([2]int{5, 4}, [2]int{2, 5})
+	code, out, _ := hwRun("setup", "--roots", l.roots())
+	g := generated(out)
+	if code != 1 || len(g) != 1 || !strings.Contains(g[0], " 9c port49-9c.pub.pem") || strings.Contains(out, "ykman piv info") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// Old firmware, an old library, or a version that could not be read: look first, as before.
+func TestAnOldOrUnreadableVersionLooksFirst(t *testing.T) {
+	for name, v := range map[string][2][2]int{
+		"firmware 5.2":    {{5, 2}, {2, 5}},
+		"firmware 4.3":    {{4, 3}, {2, 5}},
+		"library 1.9":     {{5, 4}, {1, 9}},
+		"firmware unread": {{0, 0}, {2, 5}},
+		"library unread":  {{5, 4}, {0, 0}},
+		"both unread":     {{0, 0}, {0, 0}},
+	} {
+		l := newHWLab(t, pivattest.TouchAlways)
+		l.empty("9c")
+		l.versions(v[0], v[1])
+		code, out, _ := hwRun("setup", "--roots", l.roots())
+		if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "ykman piv info") {
+			t.Errorf("%s: exit %d\n%s", name, code, out)
+		}
+	}
+}
+
+// A listing that failed is not an empty slot, however new the key.
+func TestAFailedListingIsNeverEmpty(t *testing.T) {
+	l := newHWLab(t, pivattest.TouchAlways)
+	l.empty("9c")
+	l.versions([2]int{5, 7}, [2]int{2, 5})
+	l.failListing = true
+	code, out, _ := hwRun("setup", "--roots", l.roots())
+	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "ykman piv info") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// A slot that lists a key is never empty, on any version, and other keys in 9c are left alone.
+func TestANewKeyStillNeverGeneratesOverAListedKey(t *testing.T) {
+	l := newHWLab(t, pivattest.TouchCached)
+	l.versions([2]int{5, 7}, [2]int{2, 5})
+	_, out, _ := hwRun("setup", "--roots", l.roots())
+	g := generated(out)
+	if len(g) != 1 || !strings.Contains(g[0], " 82 port49-82.pub.pem") || strings.Contains(out, " 9c port49") {
+		t.Fatalf("\n%s", out)
+	}
+}
