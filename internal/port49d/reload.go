@@ -734,7 +734,7 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	if err == nil && d == nil {
 		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
 	} else if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.now())
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.approvedFor(d.pub), r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1045,7 +1045,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 		pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg))
 	}
 	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.now())
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.approvedFor(pub), r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {

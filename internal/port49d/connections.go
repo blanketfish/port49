@@ -78,17 +78,34 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 		". If they are old ones, that stops those logins")
 }
 
-// unreadAfterRestore refuses doc if the service's sequence went back and doc has sources that the service could not read since:
-// their devices are the ones of the backup, so one that was removed after it may be back.
-func unreadAfterRestore(doc *inventory.Published, d distrust) error {
-	if d.wentBack == 0 || len(doc.Doc.UnreadSources) == 0 {
+// staleAfterRestore refuses doc if the service's sequence went back and doc has sources that the service could not read since,
+// or removals that it holds again: their devices are the ones of the backup, so one that was removed after it may be back.
+func staleAfterRestore(doc *inventory.Published, d distrust) error {
+	if d.wentBack == 0 {
 		return nil
 	}
-	names := strings.Join(doc.Doc.UnreadSources, ", ")
-	return fmt.Errorf("port49-inventory was restored from an older copy while %s can't be read, so a device that you removed since, "+
-		"such as a stolen one, may be back in this inventory. Logins go on with the inventory port49d has, and changes from every "+
-		"source wait, removals included. Get %s working again, then port49-inventory publishes a new inventory and this ends by itself",
-		names, names)
+	if len(doc.Doc.UnreadSources) > 0 {
+		names := strings.Join(doc.Doc.UnreadSources, ", ")
+		return fmt.Errorf("port49-inventory was restored from an older copy while %s can't be read, so a device that you removed since, "+
+			"such as a stolen one, may be back in this inventory. Logins go on with the inventory port49d has, and changes from every "+
+			"source wait, removals included. Get %s working again, then port49-inventory publishes a new inventory and this ends by itself",
+			names, names)
+	}
+	if len(doc.Doc.HeldRemovals) > 0 {
+		return fmt.Errorf("port49-inventory was restored from an older copy and still has devices that were removed since, such as a "+
+			"stolen one: %s. Logins go on with the list port49d has. On its server, run `port49-inventory sync --dry-run` and approve "+
+			"the removals", bundle.NameList(doc.Doc.HeldRemovals))
+	}
+	return nil
+}
+
+// approvedFor is the removals doc names that port49d excuses from its own limit: those newer than the list in force. With an
+// inventory_file in force nothing is excused, because nobody has counted what the service takes out first.
+func (r *reloader) approvedFor(doc *inventory.Published) map[string]string {
+	if doc == nil || r.onFile {
+		return nil
+	}
+	return doc.Doc.ApprovedSince(r.inForceAt)
 }
 
 // keyChangesTaken is what a reload that passed connections changes, for tookConnections.
@@ -172,7 +189,7 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 		if d.unsplit = base == nil; !d.unsplit {
 			byInventory = nil // the service counted
 		}
-	} else if err := unreadAfterRestore(doc, d); err != nil {
+	} else if err := staleAfterRestore(doc, d); err != nil {
 		return t, err
 	}
 	t.back, t.moved = r.keysBefore.WaysBack(byPolicy, pol, now)
@@ -451,7 +468,7 @@ func mirrorConnections(cfg config.Config, persisted, mirror *inventory.Published
 	} else if mirror.Doc.PolicySHA256 == pol.Source {
 		return nil
 	}
-	err := unreadAfterRestore(mirror, d)
+	err := staleAfterRestore(mirror, d)
 	if err == nil {
 		_, err = checkConnections(cfg.InventoryLimits, bundle.ConnectionChanges(old, pol, coldNow()), d)
 	}
