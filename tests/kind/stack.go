@@ -10,6 +10,7 @@
 package kind
 
 import (
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -47,8 +48,8 @@ type smoke struct {
 	brokerDir string // testpki.WriteKind's broker/ directory: the lab CA and the people's certificates
 	// rolesSecret is a Secret store-roles' pod mounts at /etc/port49/directory (Options.StoreRolesSecret).
 	rolesSecret string
-	// esoData is the fake store's data, remote key -> value (eso.go); it holds secrets, and is never printed.
-	esoData map[string]string
+	// esoData is the fake store's data, remote key -> field -> value (eso.go); it holds secrets, and is never printed.
+	esoData map[string]map[string]string
 }
 
 // oldRoot is the red run of the fsGroup cell: KIND_OLD_ROOT=1 installs the first design's chart.
@@ -368,6 +369,14 @@ reclaimPolicy: Delete
 	case o.SecretsFromExamples:
 		// Every Secret of the chart, the device keys too, is made by the shipped External Secrets examples (eso.go).
 		chartSecrets["port49-device-keys"] = map[string]string{"core_v1": s.pkiFile("keys/tacacs_v1")}
+		// The encryption key of `port49d key sealing` is 32 raw bytes, not the stack's 32 letters: it must come through the store byte for byte.
+		raw := make([]byte, 32)
+		for raw[31] == 0 || raw[31] == '\n' {
+			if _, err := rand.Read(raw); err != nil {
+				t.Fatal(err)
+			}
+		}
+		chartSecrets["port49-encryption"] = map[string]string{"encryption.key": s.writeTemp("encryption.key", string(raw), 0o600)}
 		s.installESO()
 		s.fillFromExamples(chartSecrets, "external-secret.yaml", "external-secret-install.yaml")
 	case o.KeysFrom == nil:

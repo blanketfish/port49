@@ -10,8 +10,10 @@ package kind
 
 import (
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -77,17 +79,29 @@ func (s *smoke) fillFromExamples(have map[string]map[string]string, files ...str
 		t.Fatal(err)
 	}
 	if s.esoData == nil {
-		s.esoData = map[string]string{}
+		s.esoData = map[string]map[string]string{}
 	}
-	for r, path := range store {
-		if path == "" {
-			b := make([]byte, 32)
-			if _, err := rand.Read(b); err != nil {
-				t.Fatal(err)
+	for r, fields := range store {
+		if s.esoData[r] == nil {
+			s.esoData[r] = map[string]string{}
+		}
+		for prop, v := range fields {
+			switch {
+			case v.Path == "":
+				b := make([]byte, 32)
+				if _, err := rand.Read(b); err != nil {
+					t.Fatal(err)
+				}
+				s.esoData[r][prop] = hex.EncodeToString(b)
+			case v.Base64:
+				raw, err := os.ReadFile(v.Path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.esoData[r][prop] = base64.StdEncoding.EncodeToString(raw)
+			default:
+				s.esoData[r][prop] = readFile(t, v.Path)
 			}
-			s.esoData[r] = hex.EncodeToString(b)
-		} else {
-			s.esoData[r] = readFile(t, path)
 		}
 	}
 	s.applyStore()
@@ -104,10 +118,25 @@ func (s *smoke) fillFromExamples(have map[string]map[string]string, files ...str
 			t.Fatalf("the example made the Secret %s with the keys %v, want %v", name, got, keys)
 		}
 	}
-	// Owner, as shipped: the operator owns what it made.
+	// What the Secret holds is the stack's file, byte for byte (compared as base64, as kubectl returns it, and never printed): the encryption key is
+	// raw bytes, which went through the store as base64.
+	for name, files := range have {
+		for key, path := range files {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", "jsonpath={.data."+strings.ReplaceAll(key, ".", `\.`)+"}")
+			if got != base64.StdEncoding.EncodeToString(raw) {
+				t.Fatalf("the Secret %s holds other bytes in %s than the stack's file (%d bytes expected)", name, key, len(raw))
+			}
+		}
+	}
+	// Owner as shipped, except the encryption key's Secret, which has no owner: deleting its ExternalSecret must not delete it.
 	for name := range want {
-		if owner := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", `jsonpath={.metadata.ownerReferences[0].kind}`); owner != "ExternalSecret" {
-			t.Fatalf("the Secret %s is owned by %q, want an ExternalSecret (creationPolicy: Owner)", name, owner)
+		owner := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", `jsonpath={.metadata.ownerReferences[0].kind}`)
+		if (name == "port49-encryption") != (owner == "") || (owner != "" && owner != "ExternalSecret") {
+			t.Fatalf("the Secret %s is owned by %q: only port49-encryption (CreateOrMerge) has no owner, the rest are owned by their ExternalSecret", name, owner)
 		}
 	}
 }
@@ -124,7 +153,12 @@ func (s *smoke) applyStore() {
 	sort.Strings(remotes)
 	var data []map[string]any
 	for _, r := range remotes {
-		data = append(data, map[string]any{"key": r, "value": s.esoData[r]})
+		// each Vault secret is a JSON object of its fields: the provider looks `property` up in it
+		fields, err := json.Marshal(s.esoData[r])
+		if err != nil {
+			t.Fatal(err)
+		}
+		data = append(data, map[string]any{"key": r, "value": string(fields)})
 	}
 	fake, err := json.Marshal(map[string]any{"apiVersion": "external-secrets.io/v1", "kind": "SecretStore",
 		"metadata": map[string]any{"name": esoStore, "namespace": ns},
@@ -140,11 +174,11 @@ func (s *smoke) applyStore() {
 }
 
 // setStoreValue changes one value in the fake store, as someone changing a value in Vault would.
-func (s *smoke) setStoreValue(remote, value string) {
+func (s *smoke) setStoreValue(remote, field, value string) {
 	s.t.Helper()
-	if _, ok := s.esoData[remote]; !ok {
-		s.t.Fatalf("the fake store has no %s", remote)
+	if _, ok := s.esoData[remote][field]; !ok {
+		s.t.Fatalf("the fake store has no %s field %s", remote, field)
 	}
-	s.esoData[remote] = value
+	s.esoData[remote][field] = value
 	s.applyStore()
 }

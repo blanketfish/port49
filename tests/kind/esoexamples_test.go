@@ -41,9 +41,9 @@ func TestTheShippedExamplesParseForTheSmoke(t *testing.T) {
 
 func TestTheSmokeRefusesAnExampleItCannotRunAsShipped(t *testing.T) {
 	for name, doc := range map[string]string{
-		"another store":     "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: other, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r}}]\n",
-		"a cluster store":   "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: ClusterSecretStore}\n  data: [{secretKey: k, remoteRef: {key: r}}]\n",
-		"a namespace":       "kind: ExternalSecret\nmetadata: {name: x, namespace: other}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r}}]\n",
+		"another store":     "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: other, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
+		"a cluster store":   "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: ClusterSecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
+		"a namespace":       "kind: ExternalSecret\nmetadata: {name: x, namespace: other}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
 		"no remote key":     "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {}}]\n",
 		"no data":           "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n",
 		"no ExternalSecret": "kind: SecretStore\nmetadata: {name: port49-vault}\n",
@@ -55,21 +55,22 @@ func TestTheSmokeRefusesAnExampleItCannotRunAsShipped(t *testing.T) {
 }
 
 func TestThePlanNamesEachMismatchBetweenTheExamplesAndTheStack(t *testing.T) {
-	entries := []ESOEntry{{"s1", "a", "r/a"}, {"s1", "b", "r/b"}, {"s2", "c", "r/c"}}
-	have := map[string]map[string]string{"s1": {"a": "/f/a", "b": "/f/b"}, "s2": {"c": "/f/c"}}
+	entries := []ESOEntry{{"s1", "a", "r/a", "value", false}, {"s1", "b", "r/b", "value", true}, {"s2", "c", "r/c", "tls_crt", false}, {"s2", "d", "r/c", "tls_key", false}}
+	have := map[string]map[string]string{"s1": {"a": "/f/a", "b": "/f/b"}, "s2": {"c": "/f/c", "d": "/f/d"}}
 	store, keys, err := ESOPlan(entries, have, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(store, map[string]string{"r/a": "/f/a", "r/b": "/f/b", "r/c": "/f/c"}) || !reflect.DeepEqual(keys["s1"], []string{"a", "b"}) {
+	want := map[string]map[string]ESOValue{"r/a": {"value": {"/f/a", false}}, "r/b": {"value": {"/f/b", true}}, "r/c": {"tls_crt": {"/f/c", false}, "tls_key": {"/f/d", false}}}
+	if !reflect.DeepEqual(store, want) || !reflect.DeepEqual(keys["s1"], []string{"a", "b"}) {
 		t.Errorf("store %v keys %v", store, keys)
 	}
 	// a key the example makes and the stack has no file for, unless it is made up
-	more := append(append([]ESOEntry(nil), entries...), ESOEntry{"s2", "extra", "r/x"})
+	more := append(append([]ESOEntry(nil), entries...), ESOEntry{"s2", "extra", "r/x", "value", false})
 	if _, _, err := ESOPlan(more, have, nil); err == nil || !strings.Contains(err.Error(), "extra") {
 		t.Errorf("an unknown key: %v", err)
 	}
-	if store, _, err := ESOPlan(more, have, func(s, k string) bool { return k == "extra" }); err != nil || store["r/x"] != "" {
+	if store, _, err := ESOPlan(more, have, func(s, k string) bool { return k == "extra" }); err != nil || store["r/x"]["value"].Path != "" {
 		t.Errorf("a made-up key: %v %v", store, err)
 	}
 	// a Secret the install reads that no example makes
@@ -77,12 +78,29 @@ func TestThePlanNamesEachMismatchBetweenTheExamplesAndTheStack(t *testing.T) {
 	if _, _, err := ESOPlan(entries, have, nil); err == nil || !strings.Contains(err.Error(), "s3") {
 		t.Errorf("a Secret no example makes: %v", err)
 	}
-	// one remote key, two files
+	// one field, two files
 	delete(have, "s3")
-	clash := append(append([]ESOEntry(nil), entries...), ESOEntry{"s2", "d", "r/a"})
-	have["s2"]["d"] = "/f/d"
+	clash := append(append([]ESOEntry(nil), entries...), ESOEntry{"s2", "e", "r/a", "value", false})
+	have["s2"]["e"] = "/f/e"
 	if _, _, err := ESOPlan(clash, have, nil); err == nil || !strings.Contains(err.Error(), "r/a") {
 		t.Errorf("a clash: %v", err)
+	}
+}
+
+// The encryption key goes through the store as base64 and is decoded by its entry; the parser says so, and refuses a decoding it does not know.
+func TestTheEncryptionEntryIsReadAsBase64(t *testing.T) {
+	ex, err := ParseESOExample("external-secret-install.yaml", shipped(t, "external-secret-install.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ex.Entries {
+		if (e.Key == "encryption.key") != e.Base64 {
+			t.Errorf("%s %s: Base64 is %v", e.Secret, e.Key, e.Base64)
+		}
+	}
+	bad := "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value, decodingStrategy: Auto}}]\n"
+	if _, err := ParseESOExample("f", []byte(bad)); err == nil {
+		t.Error("an unknown decoding was accepted")
 	}
 }
 
@@ -108,5 +126,23 @@ func TestTheEsoGroupHoldsOnlyCellsForTheExampleCluster(t *testing.T) {
 	src := smokeSource(t)
 	if !strings.Contains(src, `SecretsFromExamples: os.Getenv("KIND_GROUP") == esoGroup`) {
 		t.Error("TestKindSmoke does not make the group eso's cluster from the examples")
+	}
+}
+
+// The OnChange cell is only a test of OnChange if the encryption ExternalSecret has a short interval too: without it the default hour passes for
+// any policy. The text of the cell must cut it, and wait for that edit to sync.
+func TestTheOnChangeCellCutsTheEncryptionIntervalToo(t *testing.T) {
+	b, err := os.ReadFile("eso_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	for _, want := range []string{`[]string{ca, enc} {`, `"refreshInterval":"10s"`, "syncedResourceVersion"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("eso_test.go no longer has %q: the cell would pass with refreshPolicy Periodic", want)
+		}
+	}
+	if strings.Index(src, "syncedResourceVersion") > strings.Index(src, `s.setStoreValue(encRemote, "value", random())`) {
+		t.Error("the cell changes the store before it has waited for the interval edit to sync")
 	}
 }

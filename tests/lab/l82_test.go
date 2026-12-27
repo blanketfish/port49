@@ -306,6 +306,17 @@ func l82Manifest(t *testing.T, doc any) string {
 
 const l82Store = "l82-fake"
 
+// l82Value is what the fake provider holds for one Vault secret: the field `value`, as JSON, because the shipped example reads it with
+// `property: value` and the provider looks the property up in the value (gjson), as the Vault provider does in a secret's fields.
+func l82Value(t *testing.T, v string) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]string{"value": v})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 // l82Example is the shipped External Secrets example, which cell (d) applies as an operator would.
 func l82Example(t *testing.T) []byte {
 	t.Helper()
@@ -337,8 +348,8 @@ func l82KeysFromESO(t *testing.T, v2 string, image *string) func(*kindtest.Clust
 		store := l82Manifest(t, map[string]any{"apiVersion": "external-secrets.io/v1", "kind": "SecretStore",
 			"metadata": map[string]any{"name": l82Store, "namespace": ns},
 			"spec": map[string]any{"provider": map[string]any{"fake": map[string]any{"data": []map[string]any{
-				{"key": "port49/devices/core-v1", "value": string(v1)},
-				{"key": "port49/devices/core-v2", "value": v2}}}}}})
+				{"key": "port49/devices/core-v1", "value": l82Value(t, string(v1))},
+				{"key": "port49/devices/core-v2", "value": l82Value(t, v2)}}}}}})
 		// The operator's webhook takes a moment after its pods are Ready.
 		shapetest.WaitFor(t, "the SecretStore to be accepted", 3*time.Minute, func() bool {
 			_, err := cl.KubectlTry(store, "apply", "-f", "-")

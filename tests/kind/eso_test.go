@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
@@ -55,9 +56,9 @@ func (s *smoke) cellESOInventory(t *testing.T) {
 }
 
 // Cell eso_encryption_key: what `refreshPolicy: OnChange` does to the encryption key's Secret, measured on the operator the Makefile pins.
-//  1. A value changed in the store does not reach the Secret by itself. A control makes the wait mean something: the etcd CA's ExternalSecret
-//     (the shipped one, with only its interval cut to 10 s) takes the change made at the same moment, and only then is the encryption
-//     Secret looked at, 30 s later.
+//  1. A value changed in the store does not reach the Secret by itself. Both ExternalSecrets are cut to a 10 s interval first, the encryption key's
+//     too, so that only OnChange can hold it: with refreshPolicy Periodic this cell fails. The etcd CA's ExternalSecret (otherwise as shipped) is the
+//     control: it takes the change made at the same moment, and only then is the encryption Secret looked at, 30 s later.
 //  2. An edit of the ExternalSecret that adds a second entry, as the rotation does, brings the new file into the Secret and leaves the
 //     first file's bytes as they were (the store has its first value back by then, so the edit changes nothing else).
 //
@@ -75,17 +76,30 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 		if _, err := rand.Read(b); err != nil {
 			t.Fatal(err)
 		}
-		return hex.EncodeToString(b)
+		return base64.StdEncoding.EncodeToString(b) // the store holds this key as base64, as the example's entry decodes
 	}
 	keyNames := func() string {
 		return s.c.Kubectl("-n", ns, "get", "secret", enc, "-o", `go-template={{range $k, $v := .data}}{{$k}} {{end}}`)
 	}
+	synced := func(es string) string {
+		return s.c.Kubectl("-n", ns, "get", "externalsecret", es, "-o", "jsonpath={.status.syncedResourceVersion}")
+	}
 	original, caBefore := hash(enc, "encryption.key"), hash(ca, "ca.crt")
-	firstValue, caValue := s.esoData[encRemote], s.esoData[caRemote]
+	firstValue, caValue := s.esoData[encRemote]["value"], s.esoData[caRemote]["value"]
 
-	s.c.Kubectl("-n", ns, "patch", "externalsecret", ca, "--type", "merge", "-p", `{"spec":{"refreshInterval":"10s"}}`)
-	s.setStoreValue(encRemote, random())
-	s.setStoreValue(caRemote, caValue+"\n") // a certificate file with one more newline: the control's change
+	// Make the interval 10 s on both, and wait until the encryption ExternalSecret has synced that edit (an edit is the one thing OnChange reads on).
+	before := synced(enc)
+	for _, es := range []string{ca, enc} {
+		s.c.Kubectl("-n", ns, "patch", "externalsecret", es, "--type", "merge", "-p", `{"spec":{"refreshInterval":"10s"}}`)
+	}
+	shapetest.WaitFor(t, "the encryption ExternalSecret to sync the edit of its interval", 3*time.Minute, func() bool { return synced(enc) != before })
+	if hash(enc, "encryption.key") != original {
+		t.Fatal("the edit of the interval changed the encryption key's Secret")
+	}
+	caBefore = hash(ca, "ca.crt")
+
+	s.setStoreValue(encRemote, "value", random())
+	s.setStoreValue(caRemote, "value", caValue+"\n") // a certificate file with one more newline: the control's change
 	shapetest.WaitFor(t, "the control ExternalSecret (10 s) to take the change made in the store", 3*time.Minute, func() bool {
 		return hash(ca, "ca.crt") != caBefore
 	})
@@ -95,8 +109,8 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 	}
 
 	// The rotation's edit: the same ExternalSecret with a second entry. The store has the first key's value back,.
-	s.setStoreValue(encRemote, firstValue)
-	s.esoData[e2Remote] = random()
+	s.setStoreValue(encRemote, "value", firstValue)
+	s.esoData[e2Remote] = map[string]string{"value": random()}
 	s.applyStore()
 	ex, err := ParseESOExample("external-secret-install.yaml", []byte(readFile(t, filepath.Join(s.root, "deploy", "helm", "port49", "examples", "external-secret-install.yaml"))))
 	if err != nil {
@@ -113,7 +127,7 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 		}
 		spec := d["spec"].(map[string]any)
 		spec["data"] = append(spec["data"].([]any), map[string]any{"secretKey": "encryption-e2",
-			"remoteRef": map[string]any{"key": e2Remote, "property": "value"}})
+			"remoteRef": map[string]any{"key": e2Remote, "property": "value", "decodingStrategy": "Base64"}})
 		b, err := json.Marshal(d)
 		if err != nil {
 			t.Fatal(err)

@@ -14,8 +14,19 @@ import (
 // replaces the store's provider with the fake one under this same name, so the ExternalSecrets run as shipped.
 const esoStore = "port49-vault"
 
-// ESOEntry is one file of a Secret that a shipped ExternalSecret asks the store for.
-type ESOEntry struct{ Secret, Key, Remote string }
+// ESOEntry is one file of a Secret that a shipped ExternalSecret asks the store for: the field Property of the Vault secret Remote, decoded from
+// base64 when Base64 is set (the encryption key, which is raw bytes).
+type ESOEntry struct {
+	Secret, Key, Remote, Property string
+	Base64                        bool
+}
+
+// ESOValue is what the fake store holds for one field: the stack's file, which is stored as base64 when the entry decodes it. Path is empty for
+// a value the stack makes up.
+type ESOValue struct {
+	Path   string
+	Base64 bool
+}
 
 // ESOExample is what the smoke takes from one shipped example file: what each ExternalSecret asks for, and the
 // ExternalSecrets themselves as JSON, exactly as shipped. The file's SecretStore is left out: the fake replaces it.
@@ -63,10 +74,15 @@ func ParseESOExample(file string, body []byte) (ESOExample, error) {
 			remote, _ := m["remoteRef"].(map[string]any)
 			key, _ := m["secretKey"].(string)
 			rk, _ := remote["key"].(string)
-			if key == "" || rk == "" {
-				return out, fmt.Errorf("%s: an entry of %s has no secretKey or remote key", file, name)
+			prop, _ := remote["property"].(string)
+			dec, _ := remote["decodingStrategy"].(string)
+			if key == "" || rk == "" || prop == "" {
+				return out, fmt.Errorf("%s: an entry of %s has no secretKey, remote key or property", file, name)
 			}
-			out.Entries = append(out.Entries, ESOEntry{name, key, rk})
+			if dec != "" && dec != "Base64" {
+				return out, fmt.Errorf("%s: the entry %s of %s decodes with %q, which the smoke does not know", file, key, name, dec)
+			}
+			out.Entries = append(out.Entries, ESOEntry{name, key, rk, prop, dec == "Base64"})
 		}
 		b, err := json.Marshal(d)
 		if err != nil {
@@ -81,12 +97,12 @@ func ParseESOExample(file string, body []byte) (ESOExample, error) {
 }
 
 // ESOPlan matches the entries of the examples with the files the stack has: have is Secret name -> key -> file path.
-// extra names the keys the stack has no file for and makes up (a second device-key version). It returns the fake
-// store's data, remote key -> file path ("" for a made-up one), and the keys each Secret must end with. It refuses an
-// entry that has no file and is not made up, one remote key that two files would fill, and a Secret in have that no
+// madeUp names the keys the stack has no file for and makes up (a second device-key version). It returns the fake
+// store's data, remote key -> field -> value, and the keys each Secret must end with. It refuses an
+// entry that has no file and is not made up, one field that two files would fill, and a Secret in have that no
 // entry makes, so an example that drifts from what the install needs fails before the cluster is touched.
-func ESOPlan(entries []ESOEntry, have map[string]map[string]string, madeUp func(secret, key string) bool) (store map[string]string, keys map[string][]string, err error) {
-	store, keys = map[string]string{}, map[string][]string{}
+func ESOPlan(entries []ESOEntry, have map[string]map[string]string, madeUp func(secret, key string) bool) (store map[string]map[string]ESOValue, keys map[string][]string, err error) {
+	store, keys = map[string]map[string]ESOValue{}, map[string][]string{}
 	for _, e := range entries {
 		path, ok := have[e.Secret][e.Key]
 		switch {
@@ -96,10 +112,14 @@ func ESOPlan(entries []ESOEntry, have map[string]map[string]string, madeUp func(
 		default:
 			return nil, nil, fmt.Errorf("an example makes %s with the file %s, which the stack has no file for", e.Secret, e.Key)
 		}
-		if old, dup := store[e.Remote]; dup && old != path {
-			return nil, nil, fmt.Errorf("the remote key %s fills two different files", e.Remote)
+		if store[e.Remote] == nil {
+			store[e.Remote] = map[string]ESOValue{}
 		}
-		store[e.Remote] = path
+		v := ESOValue{path, e.Base64}
+		if old, dup := store[e.Remote][e.Property]; dup && old != v {
+			return nil, nil, fmt.Errorf("the remote key %s, field %s, fills two different files", e.Remote, e.Property)
+		}
+		store[e.Remote][e.Property] = v
 		keys[e.Secret] = append(keys[e.Secret], e.Key)
 	}
 	for s := range have {
