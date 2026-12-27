@@ -3,6 +3,8 @@ package helm
 import (
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 // extraObjects: manifests that the release renders (each through tpl), so that an ExternalSecret, a SecretStore or a Certificate can live in the
@@ -67,4 +69,47 @@ func checkNoHooksAndNoJobs(t *testing.T, r renderer) {
 			}
 		}
 	}
+}
+
+// examples/values-external-secrets.yaml is the kubectl examples (external-secret*.yaml) as extraObjects: the same objects, so that either way gives the
+// same cluster.
+func TestTheExtraObjectsExampleIsTheKubectlExamples(t *testing.T) {
+	norm := func(d doc) string { b, _ := yaml.Marshal(d); return string(b) }
+	want := map[string]string{}
+	for _, f := range esoFiles {
+		for _, d := range exampleDocs(t, f) {
+			want[kindOf(d)+"/"+nameOf(d)] = norm(d)
+		}
+	}
+	var v struct {
+		ExtraObjects []doc `yaml:"extraObjects"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, "deploy/helm/port49/examples/values-external-secrets.yaml")), &v); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, d := range v.ExtraObjects {
+		got[kindOf(d)+"/"+nameOf(d)] = norm(d)
+	}
+	if len(want) != 9 {
+		t.Fatalf("the kubectl examples hold %d objects, want the store and eight ExternalSecrets", len(want))
+	}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s differs between the kubectl example and values-external-secrets.yaml:\n%s\nvs\n%s", k, w, got[k])
+		}
+	}
+	for k := range got {
+		if _, ok := want[k]; !ok {
+			t.Errorf("values-external-secrets.yaml has %s, which no kubectl example has", k)
+		}
+	}
+}
+
+func checkExtraObjectsExample(t *testing.T, r renderer) {
+	docs := render(t, r, read(t, "deploy/helm/port49/examples/values-external-secrets.yaml"))
+	if n := len(of(docs, "ExternalSecret")); n != 8 {
+		t.Errorf("%d ExternalSecrets rendered, want 8", n)
+	}
+	one(t, docs, "SecretStore", "port49-vault")
 }

@@ -978,4 +978,5 @@ var checks = []struct {
 	{"TestReplacingTheSigningKey", checkInventoryKeyChange},
 	{"TestExtraObjectsAreRenderedThroughTpl", checkExtraObjects},
 	{"TestNoHookNoJobAndNoOptionalSecret", checkNoHooksAndNoJobs},
+	{"TestTheExtraObjectsExampleRenders", checkExtraObjectsExample},
 }
