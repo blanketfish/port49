@@ -7,8 +7,10 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
-	"net/netip"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,9 +43,52 @@ key_groups:
   - {match: {cidr: 10.0.0.0/8}, key_ref: net}
 `
 
-// TestSitesEndToEnd reads a stack that `run.sh <stack> sites` seeded with this branch's connector and service: the devices as they are
-// read, a dry run, one real publish, and what port49d decides from the bundle. It writes tests/lab/logs/sites-<stack>-e2e.txt, which
-// the results note quotes.
+// sitesRename renames the Nautobot location named from that sits under the parent named under, to name.
+func sitesRename(t *testing.T, base, from, under, name string) {
+	t.Helper()
+	c := l32Client(t)
+	do := func(method, path string, body io.Reader) []byte {
+		req, err := http.NewRequest(method, base+path, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", l32Auth())
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode/100 != 2 {
+			t.Fatalf("%s %s: %d", method, path, resp.StatusCode)
+		}
+		return raw
+	}
+	var list struct {
+		Results []struct {
+			ID     string `json:"id"`
+			Parent *struct {
+				Name string `json:"name"`
+			} `json:"parent"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(do("GET", "/api/dcim/locations/?limit=100&name="+from, nil), &list); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range list.Results {
+		if l.Parent != nil && l.Parent.Name == under {
+			do("PATCH", "/api/dcim/locations/"+l.ID+"/", strings.NewReader(`{"name": "`+name+`"}`))
+			return
+		}
+	}
+	t.Fatalf("no location %s under %s", from, under)
+}
+
+// TestSitesEndToEnd reads a stack that `run.sh <stack> sites` seeded with this branch's connector and service: the devices as they
+// are read, a dry run, one real publish, and what port49d decides from the bundle. On Nautobot the seed has two sites named dc1; the
+// run reads that first, then renames one and publishes, then names it dc1 again and shows that the sync fails and the bundle stays.
+// It writes tests/lab/logs/sites-<stack>-e2e.txt, which the results note quotes.
 func TestSitesEndToEnd(t *testing.T) {
 	stack, product := os.Getenv("L32_STACK"), os.Getenv("L32_PRODUCT")
 	token, url, ca := os.Getenv("L27_TOKEN"), os.Getenv("L32_HOST_URL"), os.Getenv("L32_CA")
@@ -67,26 +112,6 @@ func TestSitesEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inv, err := src.Fetch(context.Background())
-	say("== read with the built-in map (%s), %d devices", stack, len(inv.Devices))
-	if err != nil {
-		say("error: %v", err)
-		t.Fatal(err)
-	}
-	devs := slices.Clone(inv.Devices)
-	slices.SortFunc(devs, func(a, b admission.Device) int { return strings.Compare(a.Name, b.Name) })
-	for _, d := range devs {
-		var addrs []string
-		for _, a := range d.Addresses {
-			addrs = append(addrs, a.String())
-		}
-		say("%-14s site=%-8q location=%-10q ambiguous=%v addresses=%v platform=%s", d.Name, d.Attributes["site"], d.Attributes["location"],
-			d.Ambiguous, addrs, d.Platform)
-	}
-	say("-- what the connector said")
-	say("%s", strings.TrimSpace(log.String()))
-
-	// The service, over a real source.
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
 	dir := t.TempDir()
 	if err := os.Chmod(dir, 0o755); err != nil {
@@ -104,19 +129,55 @@ func TestSitesEndToEnd(t *testing.T) {
 	if err := os.MkdirAll(s.State.MirrorDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	dry := func() {
+		var printed bytes.Buffer
+		synccmd.PrintResult(&printed, s.Preview(context.Background()), true)
+		say("%s", strings.TrimSpace(printed.String()))
+	}
+	live := func() inventory.Result {
+		out.Reset()
+		var printed bytes.Buffer
+		res := s.Sync(context.Background(), "lab")
+		synccmd.PrintResult(&printed, res, false)
+		say("%s", strings.TrimSpace(printed.String()))
+		say("-- the service's log\n%s", strings.TrimSpace(out.String()))
+		return res
+	}
+
+	if product == "nautobot" {
+		say("== 1. as seeded: two sites are named dc1 (one under emea, one under apac)")
+		say("-- port49-inventory sync --dry-run")
+		dry()
+		say("-- a real sync, with nothing published yet")
+		if res := live(); res.Outcome != inventory.OutcomeFailed {
+			t.Errorf("a shared site name: %+v", res)
+		}
+		sitesRename(t, url, "dc1", "apac", "dc1-apac")
+		say("\n== 2. the one under apac is renamed dc1-apac in Nautobot")
+	}
+
+	inv, err := src.Fetch(context.Background())
+	say("== read with the built-in map (%s), %d devices", stack, len(inv.Devices))
+	if err != nil {
+		say("error: %v", err)
+		t.Fatal(err)
+	}
+	devs := slices.Clone(inv.Devices)
+	slices.SortFunc(devs, func(a, b admission.Device) int { return strings.Compare(a.Name, b.Name) })
+	for _, d := range devs {
+		var addrs []string
+		for _, a := range d.Addresses {
+			addrs = append(addrs, a.String())
+		}
+		say("%-14s site=%-10q location=%-10q addresses=%v platform=%s", d.Name, d.Attributes["site"], d.Attributes["location"], addrs, d.Platform)
+	}
+	say("-- what the connector said\n%s", strings.TrimSpace(log.String()))
 	say("\n== port49-inventory sync --dry-run")
-	var printed bytes.Buffer
-	synccmd.PrintResult(&printed, s.Preview(context.Background()), true)
-	say("%s", strings.TrimSpace(printed.String()))
+	dry()
 	say("\n== one real sync")
-	printed.Reset()
-	res := s.Sync(context.Background(), "lab")
-	synccmd.PrintResult(&printed, res, false)
-	say("%s", strings.TrimSpace(printed.String()))
-	say("-- the service's log\n%s", strings.TrimSpace(out.String()))
-	if res.Outcome != "published" {
-		t.Logf("not published: %s", res.Reason)
-		return
+	res := live()
+	if res.Outcome != inventory.OutcomePublished {
+		t.Fatalf("%+v", res)
 	}
 
 	// What port49d decides from the document, which it reads itself.
@@ -137,7 +198,19 @@ func TestSitesEndToEnd(t *testing.T) {
 		if r.Refused != "" {
 			verdict = "REFUSED (" + r.Refusal + "): " + r.Refused
 		}
-		say("%-14s site=%-8q ambiguous=%v  %s", d.Name, d.Attributes["site"], d.Ambiguous, verdict)
+		say("%-14s site=%-10q  %s", d.Name, d.Attributes["site"], verdict)
 	}
-	_ = netip.Addr{}
+
+	if product == "nautobot" {
+		sitesRename(t, url, "dc1-apac", "apac", "dc1")
+		say("\n== 3. the site under apac is named dc1 again")
+		say("-- port49-inventory sync --dry-run")
+		dry()
+		say("-- a real sync")
+		again := live()
+		if again.Outcome != inventory.OutcomeFailed || again.Sequence != cur.Doc.Sequence || !bytes.Equal(s.Current().Raw, cur.Raw) {
+			t.Errorf("the bundle in force must stay: %+v", again)
+		}
+		say("-- the bundle in force is still %d", s.Current().Doc.Sequence)
+	}
 }
