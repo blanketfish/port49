@@ -5,11 +5,9 @@ description: Take someone's access away at once, close the device sessions port4
 
 # Someone left the company or lost a laptop
 
-This page takes someone's access away everywhere. port49 calls that [revoking](../../reference/glossary.md). At the end they can't get into any device,
-and you know which open sessions to close by hand.
+Take away someone's access to every device. This is [revoking](../../reference/glossary.md).
 
-You need the `revoke_others` right and your security key ([admin access](../../install/admin-access.md)), after
-[`port49 login`](../../reference/commands/port49.md#port49-login). For your own name port49 only ends the sessions, so ask another admin. If you are the only admin, [revoke the certificate](#one-certificate) on the laptop.
+You need [admin access](../../install/admin-access.md) and your YubiKey. Ask another admin to revoke your own name. If you are the only admin, [revoke the certificate](#one-certificate) on the laptop.
 
 ## Take the access away
 
@@ -19,14 +17,14 @@ You need the `revoke_others` right and your security key ([admin access](../../i
 
 1. Revoke the person. The command is [`port49 revoke`](../../reference/commands/port49.md#port49-revoke), and it asks before it does anything:
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 revoke --principal user:alice@example.com
     ```
 
     From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. The exit code is 0 when all of it
     worked. [What the others mean](../../reference/commands/port49.md#exit-codes-revoke).
 
-2. Close the sessions that port49 can't end. A device that asks only at login, such as Junos or SR Linux, lets an open session go on. The answer names them:
+2. <a id="close-open-sessions"></a>Close the sessions that port49 can't end. A device that asks only at login, such as Junos or SR Linux, lets an open session go on. The answer names them:
 
     ```text title="You should see"
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
@@ -44,7 +42,7 @@ You need the `revoke_others` right and your security key ([admin access](../../i
         show system processes | match "sshd: alice \[priv"
         ```
 
-        The first command lists alice's login processes, one process number per line. Run the second command for each number. Then run the first command again. No line of alice's may be left.
+        The first command lists alice's login processes, one process number per line. Run the second command for each number. Then run the first command again: no line may be left.
 
     === "SR Linux"
 
@@ -54,37 +52,39 @@ You need the `revoke_others` right and your security key ([admin access](../../i
         show system aaa authentication session
         ```
 
-        Use the id on alice's `sshd` row, here 17, and run the second command for each such row. Then run the first command again.
+        Use the id on each `sshd` row of alice, here 17. Then run the first command again: no such row may be left.
 
-        The list shows only open sessions. A person who closed their shell but kept the SSH connection has no row and can open new sessions. [We found no command that ends it](../../agents/platforms/nokia-sr-linux.md#closing-an-open-session); reloading the device should.
+        If the person closed the shell but kept the SSH connection, there's no row, and new sessions still open. [Only a reload should end it](../../agents/platforms/nokia-sr-linux.md#closing-an-open-session).
 
 3. Take the person out of your directory or identity provider too, and revoke their certificate at your CA if they had one.
 
 4. Check that the person is on the list of what is in force:
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 revoke --list
     ```
 
 A revocation never ends by itself.
 
-## They got a new laptop {#lifting}
+## Give someone their access back {#lifting}
 
-!!! warning "First make sure that the old laptop can't sign in"
-    When you give access back, a certificate that is still valid on the old laptop works again too.
+Use this after you took someone's access away, for example because their laptop was lost and they now have a new one. It undoes `port49 revoke` for that
+person: they can sign in and log in again. You need the `lift_revocations` right.
 
-- **They sign in with a certificate:** revoke the old one at your CA, or [here](#one-certificate).
-- **They sign in with OIDC or a directory password:** end their sessions at the provider and change the password. port49 has also put a certificate of its own on
-  the laptop, good for 12 hours ([`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime)). Wait until
-  it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../troubleshoot/index.md#read-the-log).
+1. Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.
 
-Then give access back. It needs the `lift_revocations` right:
+    - **They sign in with a certificate:** revoke the old one at your CA, or [here](#one-certificate).
+    - **They sign in with OIDC or a directory password:** end their sessions at the provider and change the password. The laptop also has a certificate
+      from port49 that is valid for up to 12 hours ([`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime)). Wait until
+      it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../troubleshoot/index.md#read-the-log).
 
-```sh title="On your workstation"
-port49 revoke --lift --principal user:alice@example.com
-```
+2. Give the access back:
 
-Sessions the revocation ended stay ended.
+    ```sh title="On your computer"
+    port49 revoke --lift --principal user:alice@example.com
+    ```
+
+3. Have the person run [`port49 login`](../../reference/commands/port49.md#port49-login) on the new laptop. Sessions that you ended stay ended.
 
 If the list says `crl` or `ocsp` beside a certificate, your CA revoked it. Lifting that doesn't help, because port49 asks the CA again. Give the person a
 new certificate.
@@ -132,7 +132,7 @@ You can also revoke on a broker server, straight into etcd. etcd must be up.
 
 === "Helm"
 
-    If Argo CD, Flux or an autoscaler manages the release, pause it first, or it starts the brokers again too early. Run it from a checkout of your release:
+    If Argo CD, Flux or an autoscaler manages the release, pause it first, or it starts the brokers again too early. The script stops the brokers and starts them again. In the `port49` folder, run:
 
     ```sh title="Where you run kubectl and helm"
     deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com

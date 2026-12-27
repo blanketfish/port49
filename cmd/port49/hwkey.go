@@ -69,7 +69,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		"their numbers.")
 	sessionSlot := fs.String("session-slot", "9a", "The slot on the security key that holds the key you sign in with. The "+
 		"key you touch is always in slot 9c.")
-	rootsFile := fs.String("roots", "", "A PEM file with the security key maker's CA certificates, used to check that the "+
+	rootsFile := fs.String("roots", "", "A PEM file with Yubico's CA certificates, used to check that the "+
 		"keys were made on the device. Default: the broker's copy.")
 	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
 		"broker in your config file.")

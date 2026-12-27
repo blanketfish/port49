@@ -5,8 +5,7 @@ description: Let a person sign in again after their entry in LDAP or Active Dire
 
 # A directory entry was re-created
 
-Use this page when someone's entry in LDAP or Active Directory was deleted and made again, and port49 now refuses them with `identity_unmapped`. At the end
-they can sign in.
+Let someone back in whose entry in LDAP or Active Directory was deleted and made again. Until you do, port49 refuses them with `identity_unmapped`.
 
 port49 remembers which directory entry belongs to a person, by the entry's internal id. That stops someone else from taking over a name. A renamed entry keeps
 its id, so a rename needs none of this. A new entry has a new id.
@@ -15,7 +14,7 @@ its id, so a rename needs none of this. A new entry has a new id.
 2. Make port49 forget the old entry. You need the `forget_principals` right and your security key ([admin access](../../install/admin-access.md)). The command is
    [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget):
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 directory forget user:alice@example.com
     ```
 

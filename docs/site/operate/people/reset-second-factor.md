@@ -5,8 +5,8 @@ description: Let someone set up a new authenticator, clear a sign-in lock, or en
 
 # Reset a second factor
 
-Use this page when someone lost their authenticator app or hardware key, or is locked out of sign-in. At the end they can sign in again. The commands need an
-admin right and your security key ([admin access](../../install/admin-access.md)).
+Help someone who lost their authenticator app or YubiKey, or who is locked out of sign-in. The commands need an
+admin right and your YubiKey ([admin access](../../install/admin-access.md)).
 
 ## They lost their authenticator
 
@@ -18,7 +18,7 @@ This is for people who sign in with a directory password.
 1. Make sure that it is really them who asks: call them back on a number you know.
 2. Open the window with [`port49 directory reset-second-factor`](../../reference/commands/port49.md#port49-directory-reset-second-factor):
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 directory reset-second-factor user:alice@example.com
     ```
 
@@ -34,7 +34,7 @@ To see who set it up, look for the `enroll` record in the broker's [log](../../t
 The answer is `429 sign_in_throttled`: port49 makes a person wait after 5 wrong tries, 1 minute at first and up to 1 hour, and the wait ends by itself. Their directory may have locked the account too, and an unlock here does not clear that. To clear port49's wait now, run
 [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 directory unlock user:alice@example.com
 ```
 
