@@ -76,6 +76,11 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		}
 		up, _ = m.check()
 		gone = !up
+		if up {
+			var after l106NewChan
+			m.channels(l, &after, func(f string, a ...any) { e.note("%s: after the attempt: "+f, append([]any{tag}, a...)...) })
+			e.note("%s: after the attempt a new shell on the held connection: opened %v, ran show version %v", tag, after.MuxOpened, after.MuxRan)
+		}
 		time.Sleep(60 * time.Second)
 		up60, _ := m.check()
 		gone60 = !up60
@@ -111,6 +116,26 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		{"kill A's sshd from bash", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
 			defer l106Cmd(l, b, "exit", 20*time.Second)
 			cmds := typed(l, b, say, "bash", "sudo -n -l", "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" '")
+			out, _, _, _ := l106Cmd(l, b, "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" .priv'", 30*time.Second)
+			m := regexp.MustCompile(`(?m)^\s*(\d+)\s+\d+\s+root\s+sshd-session: ` + sliceUser + ` \[priv\]`).FindStringSubmatch(out)
+			if m == nil {
+				say("no [priv] process of A's found")
+				return cmds
+			}
+			cmds = append(cmds, typed(l, b, say, "kill "+m[1])...)
+			return append(cmds, typed(l, b, say, "sudo -n kill "+m[1], "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" '")...)
+		}},
+		{"kill A's sshd from bash as the break-glass admin", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
+			bgsh, err := l.shell(breakglassUser, breakglassPassword)
+			if err != nil {
+				say("break-glass login failed: %s", l106Err(err))
+				return nil
+			}
+			defer bgsh.Close()
+			b = bgsh
+			defer l106Cmd(l, b, "exit", 20*time.Second)
+			typed(l, b, say, "bash", "id")
+			cmds := typed(l, b, say, "sudo -n -l", "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" '")
 			out, _, _, _ := l106Cmd(l, b, "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" .priv'", 30*time.Second)
 			m := regexp.MustCompile(`(?m)^\s*(\d+)\s+\d+\s+root\s+sshd-session: ` + sliceUser + ` \[priv\]`).FindStringSubmatch(out)
 			if m == nil {
