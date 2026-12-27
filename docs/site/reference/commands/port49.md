@@ -711,7 +711,7 @@ Without --write it changes nothing. Read the report first: a new set can change 
 |---|---|---|
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
-| `--to` | `VERSION` | The version of the platform set to compare with, such as 1.3.0. |
+| `--to` | `VERSION` | The platform set to move to, such as 1.4.0. |
 | `--write` | nothing | Also change platform_set in the policy file to that version. It writes even when the report lists problems, and port49d uses the new version when it next loads the policy. |
 
 Example:

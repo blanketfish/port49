@@ -93,7 +93,6 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 func TestAWrittenMoveSaysHowToUndoIt(t *testing.T) {
 	for _, c := range []struct{ pin, to, inventory, undo string }{
 		{"platform_set: 1.0.0\n", "1.3.0", "arista_eos", "put platform_set back to 1.0.0 now"},
-		{"", "1.3.0", "arista_eos", "put platform_set back to 1.0.0 now"},
 		{"platform_set: 1.3.0\n", "1.4.0", "arista_eos", ""},
 		{"platform_set: 1.0.0\n", "1.3.0", "juniper_junos", ""},
 	} {

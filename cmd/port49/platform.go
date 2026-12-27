@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -266,7 +265,7 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	to := fs.String("to", "", "The version of the platform set to compare with, such as 1.3.0.")
+	to := fs.String("to", "", "The platform set to move to, such as 1.4.0.")
 	write := fs.Bool("write", false, "Also change platform_set in the policy file to that version. It writes even when the "+
 		"report lists problems, and port49d uses the new version when it next loads the policy.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
@@ -300,21 +299,10 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	before, err := bundle.Parse(raw, inv, policy.Env{})
-	unpinned := errors.Is(err, policy.ErrNoPlatformSet)
-	if unpinned {
-		// A file with no platform_set is refused everywhere else, and this is the way out of it: the move is
-		// compared with set 1.0.0, the one such a file was read with before the line was required.
-		var pinned []byte
-		if pinned, err = policy.SetPlatformSet(raw, platform.OldestSet); err == nil {
-			before, err = bundle.Parse(pinned, inv, policy.Env{})
-		}
-	}
 	if err != nil {
-		// Nothing to compare against: a pin this binary no longer ships is
-		// moved by the binary that still ships it (spec §8).
-		fmt.Fprintf(stderr, "port49 platform upgrade: the policy as it is does not load, so there is nothing to "+
-			"compare the move against: %v; if its platform_set is one this binary no longer ships, run the upgrade "+
-			"with a binary that ships both sets\n", err)
+		// A policy that names no set, or one port49 does not have, is refused here as everywhere: the error says
+		// what to write, and a move needs a policy that loads to compare against.
+		fmt.Fprintln(stderr, "port49 platform upgrade:", err)
 		return 1
 	}
 	moved, err := policy.SetPlatformSet(raw, *to)
@@ -335,10 +323,6 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(before, after)
 	errOut.learn(before, after)
-	if unpinned {
-		fmt.Fprintf(stdout, "the policy names no platform_set; the move is compared with set %s, the oldest\n",
-			platform.OldestSet)
-	}
 	d := upgradeReport(stdout, before, after, time.Now())
 	if *write {
 		if err := replaceFile(files.policy, moved); err != nil {
