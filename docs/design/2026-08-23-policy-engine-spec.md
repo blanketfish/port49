@@ -9381,6 +9381,10 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   `stability_window` (5m); a site crossing is a logged, counted consistency event.
   `/readyz` never follows the directory: with every server down and every breaker open the broker
   stays ready and serves from grace (Task 16). Task 6.
+  *Amended by decision 79 (the owner, 2026-12-27):* a refused bind is still no breaker fault, and now
+  sets `port49_directory_server_up` to 0 for that server (it was left at 1) until a bind is accepted.
+  A changed password, keytab or certificate file adds one bind for that change, even during a hold-off,
+  and nothing else changes the bind budget above.
 - **10. Membership lives in the shared store, sealed, and grace reads it.** `mb/<principal>` is
   sealed (DN, entry id, username, group DNs, verified-unique names, mapping keys, `verified_at`,
   server, site); `mk/<hash>` indexes the principal a mapping key resolved to and binds nothing
@@ -9440,6 +9444,10 @@ every matching subject composes, and a scheduled refresh stamps refreshed_at.** 
   `port49_directory_prewarm_last_success_timestamp_seconds` and
   `port49_directory_refresh_last_complete_timestamp_seconds`; `port49_context_refreshes_total`
   gains `unverified`. Tasks 6, 9, 10, 15 and 16.
+  *Amended by decision 79:* `port49_directory_server_up` is 0 while the server's last bind was refused or its
+  breaker is open. The metrics of decision 79 are `port49_changed_file_not_in_use{file}`,
+  `port49_trusted_ca_expiry_timestamp_seconds{trusted_for}` and
+  `port49_directory_client_cert_expiry_timestamp_seconds`.
 - **20. Pre-warm.** Every `prewarm.interval` (default 1h, `0s` off), starting 30s after the runner
   takes the keyspace, it verifies the members of every group a policy group subject names,
   enumerated under the nested mode, one query at a time on the sticky server, at most
@@ -13428,6 +13436,33 @@ keeps the list it has, as for any source that fails. `check-config` and a dry ru
 Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
 an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
 The shipped configs and examples leave the line out.
+
+**79. A changed password, keytab or certificate file is used without a restart, and one that isn't used is said** (the owner, 2026-12-27: someone, or
+cert-manager, replaces a file and port49 takes it within two minutes; before this a changed directory password went unnoticed until the open connection broke,
+and then every password sign-in failed with no alert). Ruling 1, the common rule: port49 looks at each such file once a minute and at SIGHUP. An unchanged
+file does nothing and logs nothing. A good new file is used for new connections, with one log line, and open connections go on. A file that is half written,
+unreadable, missing, or whose certificate doesn't match its key keeps the old one in use, and is said once, at the second look that finds it so (a renewal
+writes one file after the other). A good file that is not acceptable (rulings 2 and 3) keeps the old one, and is said once with the reason. A file that can't
+prove itself (a password, a keytab, a token) is used only when two looks in a row read the same bytes. While a changed file is not in use,
+`port49_changed_file_not_in_use{file}` is 1 (`file` is one of `broker_https`, `store_client`, `directory_store_client`, `directory_login`, and later
+`source_token`, `webhook_secret`; no label names a path), and one alert covers them all after 10 minutes. A restart reads the files afresh and refuses what
+it refuses today. Only a `file:` reference that names the real file is live; `env:` references, systemd credentials and Compose secrets never change under a
+running process. Ruling 2, certificates: a new certificate is refused while the old one is valid when it has ended, is not yet valid, is for the broker's
+HTTPS and lacks a DNS name or IP that the old one has, or is for etcd and has another common name (the name is the etcd user, so a change could widen what
+port49 may do); the certificate of etcd's `root` is never taken. If the old one has ended too, any valid new one is taken, except that another etcd common
+name is never taken. Someone who changes names on purpose restarts. `tls_ca_bundle_file` is read at the same look, after the certificate, and judged against
+it as at the start. Ruling 3, the directory's login: the broker offers a changed credential to one server with one bind, even during a hold-off. Accepted:
+it is the credential from now on and every hold-off ends. Refused: the old one stays, one log line, and the new one is tried in place of the old when the old
+is refused, inside the existing hold-off, with no extra bind. No answer is no verdict and is tried at the next look. Both orders work, file first or directory
+first, and a wrong password in the file costs one failed bind. `port49_directory_server_up` is 0 when the server refused port49's last login or its breaker is
+open, so `port49_directory_server_down` fires after 10 minutes while an old connection still answers (this amends the directory's decision 9, which
+left it at 1). Ruling 4: the CAs that port49 trusts for people and for scripts (`trust_anchor_file`) are still read only at the start. A CA decides who
+gets in, so it changes when a person restarts; and a removed CA is really gone, because the restart ends every connection made under it. The exception is
+port49d's TLS listener, which reads the devices' CA live and logs each change. Ruling 5 is left for later. Ruling 6, what port49 can warn about: the end of the
+CAs for people, for scripts and for TLS devices (`port49_trusted_ca_expiry_timestamp_seconds{trusted_for}`, the earliest end in each file, alert at 90
+days), the directory's client certificate (`port49_directory_client_cert_expiry_timestamp_seconds`, 30 days), and etcd members' certificates, looked up again
+every hour. Nothing is said about the identity provider's, the directory's or NetBox's CA (the file is often a bundle, and one date in it says little; the
+failure has an alert) nor about a person's certificate (their CA's job).
 
 ## 14. Required test assertions
 
