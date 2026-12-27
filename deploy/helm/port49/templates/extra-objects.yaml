@@ -1,0 +1,12 @@
+{{- /*
+extraObjects: manifests that this release renders with the rest, each through tpl, so that an ExternalSecret, a SecretStore or a
+Certificate can live in the same values.yaml (Argo CD, Flux). A map is one manifest, a string is one too.
+*/ -}}
+{{- range .Values.extraObjects }}
+---
+{{- if typeIs "string" . }}
+{{ tpl . $ }}
+{{- else }}
+{{ tpl (toYaml .) $ }}
+{{- end }}
+{{- end }}

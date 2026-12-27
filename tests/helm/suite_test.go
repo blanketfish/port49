@@ -976,4 +976,6 @@ var checks = []struct {
 	{"TestTheInventoryServiceCanStartAlone", checkInventoryStartOnly},
 	{"TestOnlyTheInventoryServiceHasItsSecrets", checkInventorySecrets},
 	{"TestReplacingTheSigningKey", checkInventoryKeyChange},
+	{"TestExtraObjectsAreRenderedThroughTpl", checkExtraObjects},
+	{"TestNoHookNoJobAndNoOptionalSecret", checkNoHooksAndNoJobs},
 }
