@@ -7796,6 +7796,31 @@ keep an `--inventory` when no source is a file. The file carries no key assignme
 document can. A document that does not open, or whose sequence is not `<sequence>`, is refused and
 nothing is written.
 
+**`port49d inventory compare <url> [--config <file>] [--verify-key <file>]… [--all] [--json]`** (the
+owner's ruling of 2026-12-27: moving from a file to the service took two long commands, `inventory
+export` with five flags and then `inventory diff`) runs on a port49d server, or in its container as
+the user the container runs as, and does both from what port49d already knows. It reads
+`port49d.yaml` without reading a secret: the policy, `inventory_file`, `inventory.max_removed_percent`,
+`inventory.max_connection_changes` and `inventory.allow_changes`, and the CA and client certificate
+that `stores.directory.etcd` names (the same pair port49d shows the service, which lists it under
+`readers`). `--verify-key` defaults to `/etc/port49/inventory-signing.pub`; the signature is always
+checked, and a list that does not open is not shown. It asks the service for its list, loads it
+against the policy as port49d does, and judges it with the code `inventory diff` uses
+(`internal/invcompare`). It prints, in this order: the number of devices on each side; the devices the
+new list leaves out or the policy would no longer admit (logins would stop); the devices whose
+TACACS+ key, transport, address or platform would change, and what that does; the new devices;
+whether port49d would accept the list; and one line saying what to do next. A list is cut after 20
+devices with the count left, and `--all` prints every one. Color shows only on a terminal; a pipe,
+`NO_COLOR` and `--json` (snake_case keys) get none. It prints key names, never a key. Nothing is written
+and nothing is switched, and no file is left behind. Exit 0: nothing would stop and port49d would accept the
+list; 1: the lists could not be compared (the service is not reachable, its certificate is not from
+the CA, it does not list port49d's certificate, the signature does not match, there is no inventory
+file or key, or the user cannot read the certificate's private key file), and the line says what to do; 2:
+the flags are wrong; 3: logins would stop, or port49d would refuse the list. When `port49d.yaml`
+already names `inventory.service`, it says so and compares with the list port49d stored from that
+service (`state_dir`), which is the list port49d has now; with none stored it refuses and says to
+start port49d first.
+
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse
 (decision 53 ruling 3), on a key group naming a `key_ref` the block does not define, on a device
