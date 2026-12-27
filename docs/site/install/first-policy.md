@@ -75,8 +75,8 @@ tests:
   [`username`](../reference/config/policy.md#subjects-username) is the name the device logs. If your broker has a directory, delete every
   `username:`. The directory gives the names, and the broker refuses the file otherwise.
 - [`permit`](../reference/config/policy.md#roles-permit) lists the commands a role allows. port49 denies the rest.
-- [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) must cover the addresses of your devices. The key file is in
-  `/etc/port49/keys/` with systemd, `/etc/port49/keys/tacacs_v1` with containers and `/run/port49/keys/core_v1` with Helm.
+- [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) must cover the addresses of your devices. The key files are in
+  `/etc/port49/keys/` with all three installs, such as `/etc/port49/keys/tacacs_v1` with containers and `/etc/port49/keys/core_v1` with Helm.
 - [`tests`](../reference/config/policy.md#tests-subject) say what the policy must decide. They run every time you check it.
 
 Give yourself the admin role for now. When you set up a device, you save its configuration as a port49 user, and a smaller role can't do
@@ -84,27 +84,9 @@ that.
 
 ## 3. Test it
 
-=== "systemd"
-
-    ```sh title="In your policy repository"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml
-    ```
-
-=== "Containers"
-
-    ```sh title="In your policy repository"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml
-    ```
-
-=== "Helm"
-
-    The chart keeps the keys in `/run/port49/keys`, and `port49 policy test` looks in `/etc/port49/keys` unless a config says otherwise. Write
-    that one line to a file and name it:
-
-    ```sh title="In your policy repository"
-    echo 'key_secret_refs: {file_dir: /run/port49/keys}' > port49d.yaml
-    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
-    ```
+```sh title="In your policy repository"
+port49 policy test --policy policy.yaml --inventory inventory.yaml
+```
 
 ```text title="You should see"
 platform_set: 1.4.0
@@ -114,14 +96,14 @@ PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-With systemd and containers, a line `keys: checked against the default key_secret_refs ...` comes too. Lines that start with `report:` or `note:` are
+A line `keys: checked against the default key_secret_refs ...` comes too. Lines that start with `report:` or `note:` are
 information. If something is wrong, the command exits with code 1:
 
 | The line says | Do this |
 |---|---|
 | `FAIL ... want ...` | The policy decided something else than the test wants. Correct one of them. |
 | `device "leaf1" is not in the inventory` | Use the same name in `inventory.yaml` and in the policy. |
-| `keys: ... refuses the policy` | The key file is in a folder port49d doesn't allow. Correct the path, or add `--config` with a `key_secret_refs` that names its folder. |
+| `keys: ... refuses the policy` | The path in the policy is outside `/etc/port49/keys`. Correct the path if the file is there. If you moved the key folder, add `--config` with a [`key_secret_refs`](../reference/config/port49d.md#key_secret_refs-file_dir) that names it. |
 
 Every option is in the reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test).
 

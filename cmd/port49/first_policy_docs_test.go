@@ -31,7 +31,7 @@ func TestTheFirstPolicyPagePassesPolicyTestForEachInstallMethod(t *testing.T) {
 	if !strings.Contains(policy, systemdKey) {
 		t.Fatalf("the page's policy no longer uses %s", systemdKey)
 	}
-	for _, k := range []string{"/etc/port49/keys/tacacs_v1", "/run/port49/keys/core_v1"} {
+	for _, k := range []string{"/etc/port49/keys/tacacs_v1", "/etc/port49/keys/core_v1"} {
 		if !strings.Contains(string(page), k) {
 			t.Errorf("the page does not name the key path %s for its install method", k)
 		}
@@ -51,38 +51,24 @@ func TestTheFirstPolicyPagePassesPolicyTestForEachInstallMethod(t *testing.T) {
 		code := policyTest(append([]string{"--policy", pol, "--inventory", inv}, extra...), &out, &errOut)
 		return code, out.String() + errOut.String()
 	}
-	// The one line the Helm tab has the reader write.
-	helmCfg := filepath.Join(dir, "port49d.yaml")
-	if !strings.Contains(string(page), "echo 'key_secret_refs: {file_dir: /run/port49/keys}' > port49d.yaml") {
-		t.Fatal("the Helm tab no longer writes the key_secret_refs line this test writes")
-	}
-	if err := os.WriteFile(helmCfg, []byte("key_secret_refs: {file_dir: /run/port49/keys}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	cases := []struct {
 		method string
 		policy string
-		config string
-		args   []string
 	}{
-		{"systemd", policy, "", nil},
-		{"containers", strings.ReplaceAll(policy, systemdKey, "/etc/port49/keys/tacacs_v1"), "", nil},
-		{"helm", strings.ReplaceAll(policy, systemdKey, "/run/port49/keys/core_v1"), helmCfg, nil},
+		{"systemd", policy},
+		{"containers", strings.ReplaceAll(policy, systemdKey, "/etc/port49/keys/tacacs_v1")},
+		{"helm", strings.ReplaceAll(policy, systemdKey, "/etc/port49/keys/core_v1")},
 	}
 	for _, c := range cases {
-		args := c.args
-		if c.config != "" {
-			args = append(args, "--config", c.config)
-		}
-		code, out := run(c.policy, args...)
+		code, out := run(c.policy)
 		if code != 0 || strings.Count(out, "PASS ") != 3 || !strings.Contains(out, "3 tests, 0 failed") ||
 			strings.Contains(out, "key fault(s)") && !strings.Contains(out, "0 key fault(s)") ||
 			strings.Contains(out, "refuses the policy") {
 			t.Errorf("%s: exit %d, output:\n%s", c.method, code, out)
 		}
 	}
-	// The reason the page tells a Helm reader to pass --config: without it the chart's key path is refused.
-	if code, out := run(strings.ReplaceAll(policy, systemdKey, "/run/port49/keys/core_v1")); code == 0 || !strings.Contains(out, "refuses the policy") {
-		t.Errorf("helm without --config should report a key fault; exit %d, output:\n%s", code, out)
+	// A key outside the folder is refused, and the page's advice is what to do about it.
+	if code, out := run(strings.ReplaceAll(policy, systemdKey, "/srv/keys/example-v1")); code == 0 || !strings.Contains(out, "refuses the policy") {
+		t.Errorf("a key outside /etc/port49/keys should report a key fault; exit %d, output:\n%s", code, out)
 	}
 }

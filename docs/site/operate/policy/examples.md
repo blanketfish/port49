@@ -198,8 +198,8 @@ We tested the commands with Oxidized 0.37.0 on these four platforms.
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
-With systemd, add `--config port49d.yaml` ([why](../../install/first-policy.md#3-test-it)). You should see a `PASS` line for each test and
-`0 failed`. Lines that start with `report:` or `note:` are information. Reference:
+You should see a `PASS` line for each test and `0 failed`. If it says a key is outside the allowed folder, the path in the policy is
+wrong: the keys of all three installs are in `/etc/port49/keys`. Lines that start with `report:` or `note:` are information. Reference:
 [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
 
 Next: [Put a policy in place](put-in-place.md).
