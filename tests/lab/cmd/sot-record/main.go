@@ -33,8 +33,9 @@ type recorder struct {
 	client                            *http.Client
 	ids                               map[string]any
 	secrets                           []string
-	hosts                             []string // -url's and -proxy's host:port, the only hosts callURL dials
-	mayDrop                           bool     // the next call may get no answer, which is recorded and ends nothing
+	hosts                             []string              // -url's and -proxy's host:port, the only hosts callURL dials
+	mayDrop                           bool                  // the next call may get no answer, which is recorded and ends nothing
+	probe                             func(auth string) any // reads with this checkout's connector as the token of auth, when set
 }
 
 // exchange is one recorded call: what was asked, and everything the server

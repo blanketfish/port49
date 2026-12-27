@@ -1,8 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/blanketfish/port49/internal/sot"
 )
 
 // The sites session records what the connector needs before it reads a device's site and the place inside it (spec §10, "Names that
@@ -114,6 +121,10 @@ func sitesSeed(kind string, base []step) []step {
 	out = append(out, device("leaf_dc2", "leaf-dc2", "@site_2.id", nil), nic("leaf_dc2_nic", "leaf_dc2"))
 	out = append(out, address("leaf_dc2_ip", "10.9.2.1/32", "leaf_dc2_nic")...)
 	out = append(out, step{"leaf_dc2_primary", "PATCH", "/api/dcim/devices/@leaf_dc2.id/", map[string]any{"primary_ip4": "@leaf_dc2_ip.id"}})
+
+	// A second member of the stack with an address of its own.
+	out = append(out, address("vc_3_ip", "10.9.0.3/32", "vc_3_nic")...)
+	out = append(out, step{"vc_3_primary", "PATCH", "/api/dcim/devices/@vc_3.id/", map[string]any{"primary_ip4": "@vc_3_ip.id"}})
 
 	// A firewall pair is two devices with an address each.
 	for i, n := range []string{"a", "b"} {
@@ -232,6 +243,7 @@ func (r *recorder) sites(gqlPath string) (problems []string) {
 	if _, ok := r.lookup("device.id"); !ok {
 		return append(problems, "leaf-01 was not created, so nothing else is recorded; its refusal is in seed.json")
 	}
+	r.probe = r.connectorProbe(kind)
 	admin := r.scheme + " " + r.token
 	var tries []exchange
 	var reads []read
@@ -251,4 +263,43 @@ func (r *recorder) sites(gqlPath string) (problems []string) {
 	recorded, more := r.limited(gqlPath, append(reads, sitesPaths(kind)...), sitesPermissions(kind), sitesLimits(kind))
 	r.write("sites.json", recorded)
 	return append(problems, more...)
+}
+
+// connectorProbe reads the stack with this checkout's connector, as the token of auth, through the run's HTTPS proxy. On Nautobot it
+// reads twice: as seeded, with two sites named dc1, and with the one under apac renamed. Nothing it says holds the token.
+func (r *recorder) connectorProbe(kind string) func(string) any {
+	url := "https://127.0.0.1:" + os.Getenv("L32_HOST_PORT")
+	ca := filepath.Join(os.Getenv("L32_PKI"), "ca.pem")
+	return func(auth string) any {
+		token := auth[strings.Index(auth, " ")+1:]
+		read := func() map[string]any {
+			var log bytes.Buffer
+			src, err := sot.New(sot.Config{Name: "lab", Product: kind, URL: url, CAFile: ca, Token: sot.NewSecret(token), API: "auto",
+				PageSize: 50, Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}}, Log: &log})
+			if err != nil {
+				return map[string]any{"error": err.Error()}
+			}
+			inv, err := src.Fetch(context.Background())
+			site, location := map[string]string{}, map[string]string{}
+			for _, d := range inv.Devices {
+				site[d.Name], location[d.Name] = d.Attributes["site"], d.Attributes["location"]
+			}
+			res := map[string]any{"devices": len(inv.Devices), "site": site, "location": location,
+				"said": strings.Split(strings.TrimSpace(log.String()), "\n")}
+			if err != nil {
+				res["error"] = err.Error()
+			}
+			return res
+		}
+		out := map[string]any{"as_seeded": read()}
+		if id, ok := r.lookup("site_dup.id"); ok && kind == "nautobot" {
+			rename := func(name string) {
+				r.call("probe rename", "PATCH", fmt.Sprintf("/api/dcim/locations/%v/", id), map[string]any{"name": name})
+			}
+			rename("dc1-apac")
+			out["second_dc1_renamed"] = read()
+			rename("dc1")
+		}
+		return out
+	}
 }
