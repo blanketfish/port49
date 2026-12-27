@@ -480,3 +480,34 @@ func TestAnExpiredPreviousCAIsForTheRecordOnly(t *testing.T) {
 		t.Fatalf("not said: %v", lines)
 	}
 }
+
+// NotValidNow marks a CA that is whole and only outside its validity, which a broker given its CA still
+// starts with; every other fault leaves it false.
+func TestNotValidNowIsSetOnlyForACAOutsideItsValidity(t *testing.T) {
+	now := time.Now()
+	load := func(at time.Time, drop string) *CA {
+		cert, key, err := New(at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string][]byte{CertFile: cert, KeyFile: key}
+		delete(m, drop)
+		c, _ := Load(Mem(m), now)
+		return c
+	}
+	for _, c := range []struct {
+		name string
+		ca   *CA
+		want bool
+	}{
+		{"expired", load(now.AddDate(-6, 0, 0), ""), true},
+		{"not valid yet", load(now.AddDate(10, 0, 0), ""), true},
+		{"good", load(now, ""), false},
+		{"no key", load(now, KeyFile), false},
+		{"no certificate", load(now, CertFile), false},
+	} {
+		if c.ca.NotValidNow != c.want || (c.name != "good" && c.ca.Unavailable == nil) {
+			t.Errorf("%s: NotValidNow %v, unavailable %v", c.name, c.ca.NotValidNow, c.ca.Unavailable)
+		}
+	}
+}

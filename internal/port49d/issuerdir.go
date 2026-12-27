@@ -3,6 +3,7 @@ package port49d
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"time"
@@ -19,6 +20,32 @@ func issuerDir(cfg config.Config) (dir string, provided bool) {
 		return cfg.Broker.IssuingCADir, true
 	}
 	return brokerStateDir(cfg), false
+}
+
+// issuerSource is where a broker's issuing CA is read from, for the words of a refusal.
+type issuerSource struct {
+	dir      string
+	provided bool // broker.issuing_ca_dir: something else puts the files there
+}
+
+// sourceOf is issuerDir as an issuerSource.
+func sourceOf(cfg config.Config) issuerSource {
+	dir, provided := issuerDir(cfg)
+	return issuerSource{dir: dir, provided: provided}
+}
+
+// refuseUnusableCA is the refusal to start of a broker whose CA is given by something else and can't be
+// used: a certificate or key that is missing, unreadable, or not a pair. Otherwise a Secret that someone
+// emptied would spread through a rolling restart, each broker coming up without a CA. A CA that has
+// expired, or is not valid yet, still starts, so that it can be replaced. In broker.state_dir a broken CA
+// starts the broker and issues nothing, as it always did. nil l is a broker with no issuance.
+func refuseUnusableCA(l *loadedIssuer, where issuerSource) error {
+	if l == nil || !where.provided || l.ca.Unavailable == nil || l.ca.NotValidNow {
+		return nil
+	}
+	return fmt.Errorf("issuance: the issuing CA in broker.issuing_ca_dir (%s) can't be used: %v. Put the right files back "+
+		"where that folder comes from, or restore them from a backup. The broker then starts by itself. Brokers that still run go on with "+
+		"the CA they read, so don't restart them", where.dir, l.ca.Unavailable)
 }
 
 // afterIssuerRead is called after each read of the folder's five files, with the round: a test

@@ -213,3 +213,80 @@ func TestAProvidedIssuingCAIsReadFromItsFolderAlone(t *testing.T) {
 		t.Fatalf("the CA in use is not the folder's: %v", l.ca.Unavailable)
 	}
 }
+
+// A broker whose CA comes from a folder doesn't start without a usable one, so an emptied Secret can't spread
+// through a rolling restart. A CA that has expired or is not valid yet still starts: refusing it would block
+// the rotation that replaces it. The same faults in broker.state_dir start, as they always did.
+func TestAProvidedCAThatCantBeUsedStopsTheStart(t *testing.T) {
+	now := time.Now()
+	good := caFiles(t)
+	other := caFiles(t)
+	expired, future := map[string][]byte{}, map[string][]byte{}
+	c, k, err := issuer.New(now.AddDate(-6, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired[issuer.CertFile], expired[issuer.KeyFile] = c, k
+	if c, k, err = issuer.New(now.AddDate(10, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	future[issuer.CertFile], future[issuer.KeyFile] = c, k
+	with := func(files map[string][]byte, name string, b []byte, drop ...string) map[string][]byte {
+		m := map[string][]byte{}
+		for n, v := range files {
+			m[n] = v
+		}
+		for _, d := range drop {
+			delete(m, d)
+		}
+		if name != "" {
+			m[name] = b
+		}
+		return m
+	}
+	for _, c := range []struct {
+		name    string
+		files   map[string][]byte
+		refused bool
+	}{
+		{"a good CA", good, false},
+		{"no certificate", with(good, "", nil, issuer.CertFile), true},
+		{"no key", with(good, "", nil, issuer.KeyFile), true},
+		{"a key that is another CA's", with(good, issuer.KeyFile, other[issuer.KeyFile]), true},
+		{"a certificate that is not one", with(good, issuer.CertFile, []byte("not a certificate\n")), true},
+		{"an empty certificate", with(good, issuer.CertFile, []byte{}), true},
+		{"an empty key", with(good, issuer.KeyFile, []byte{}), true},
+		{"an expired CA", expired, false},
+		{"a CA not valid yet", future, false},
+	} {
+		dir := secretVolume(t, c.files)
+		cfg := providedConfig(dir)
+		err := refuseUnusableCA(loadIssuer(cfg, now), issuerSource{dir: dir, provided: true})
+		if c.refused {
+			if err == nil || !strings.Contains(err.Error(), "the issuing CA in broker.issuing_ca_dir ("+dir+") can't be used") ||
+				!strings.Contains(err.Error(), "so don't restart them") {
+				t.Errorf("%s: %v", c.name, err)
+			}
+			if err != nil && strings.Contains(err.Error(), "PRIVATE KEY") {
+				t.Errorf("%s: the refusal holds a key", c.name)
+			}
+		} else if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		// The same faults in state_dir start, as today.
+		state := stateDir(t)
+		for n, b := range c.files {
+			if err := os.WriteFile(filepath.Join(state, n), b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		scfg := providedConfig("")
+		scfg.Broker.StateDir = state
+		if err := refuseUnusableCA(loadIssuer(scfg, now), issuerSource{dir: state}); err != nil {
+			t.Errorf("%s in state_dir: %v", c.name, err)
+		}
+	}
+	if refuseUnusableCA(nil, issuerSource{dir: "/x", provided: true}) != nil {
+		t.Error("a broker with no issuance was refused")
+	}
+}

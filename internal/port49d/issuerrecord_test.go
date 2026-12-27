@@ -58,22 +58,22 @@ func TestTheIssuerRecordFollowsARotation(t *testing.T) {
 	ctx := context.Background()
 	rec := &memRecorder{}
 	var out bytes.Buffer
-	if err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f1"}, "port49-broker@a", &out); err != nil ||
+	if err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f1"}, "port49-broker@a", &out, issuerSource{}); err != nil ||
 		rec.rec.Current != "sha256:f1" || !strings.Contains(out.String(), "recorded the issuing CA sha256:f1") {
 		t.Fatalf("first: %v %+v\n%s", err, rec.rec, out.String())
 	}
-	if err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f1"}, "port49-broker@b", &out); err != nil {
+	if err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f1"}, "port49-broker@b", &out, issuerSource{}); err != nil {
 		t.Fatalf("same: %v", err)
 	}
-	if err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f2", previous: "sha256:f1"}, "port49-broker@a", &out); err != nil ||
+	if err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f2", previous: "sha256:f1"}, "port49-broker@a", &out, issuerSource{}); err != nil ||
 		rec.rec.Current != "sha256:f2" || rec.rec.Previous != "sha256:f1" {
 		t.Fatalf("promoted: %v %+v", err, rec.rec)
 	}
-	err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f1"}, "port49-broker@b", &out)
+	err := checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f1"}, "port49-broker@b", &out, issuerSource{})
 	if err == nil || !strings.Contains(err.Error(), "behind a promotion") || !strings.Contains(err.Error(), "issuing-ca-previous.pem") {
 		t.Fatalf("behind: %v", err)
 	}
-	err = checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f9"}, "port49-broker@c", &out)
+	err = checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f9"}, "port49-broker@c", &out, issuerSource{})
 	if err == nil || !strings.Contains(err.Error(), "sha256:f9") || !strings.Contains(err.Error(), "sha256:f2") ||
 		!strings.Contains(err.Error(), "`port49-broker forget-issuing-ca --current sha256:f2`") {
 		t.Fatalf("other: %v", err)
@@ -90,7 +90,7 @@ func TestALostRaceToRecordIsJudgedAgain(t *testing.T) {
 		rec.rec, rec.rev = etcdstore.IssuerRecord{Current: "sha256:other", WrittenBy: "port49-broker@x"}, 1
 	}
 	var out bytes.Buffer
-	err := checkIssuerRecord(context.Background(), rec, heldCA{current: "sha256:mine"}, "port49-broker@a", &out)
+	err := checkIssuerRecord(context.Background(), rec, heldCA{current: "sha256:mine"}, "port49-broker@a", &out, issuerSource{})
 	if err == nil || !strings.Contains(err.Error(), "sha256:mine") || !strings.Contains(err.Error(), "sha256:other") {
 		t.Fatalf("%v", err)
 	}
@@ -104,7 +104,7 @@ func TestALostRaceToRecordIsJudgedAgain(t *testing.T) {
 		defer rec.mu.Unlock()
 		rec.rec, rec.rev = etcdstore.IssuerRecord{Current: "sha256:same"}, 1
 	}
-	if err := checkIssuerRecord(context.Background(), rec, heldCA{current: "sha256:same"}, "b", &out); err != nil {
+	if err := checkIssuerRecord(context.Background(), rec, heldCA{current: "sha256:same"}, "b", &out, issuerSource{}); err != nil {
 		t.Fatalf("%v", err)
 	}
 }
@@ -114,11 +114,11 @@ func TestALostRaceToRecordIsJudgedAgain(t *testing.T) {
 func TestTheIssuerRecordSaysAnOutageAndAChurn(t *testing.T) {
 	outage := errors.New("store: unavailable")
 	if err := checkIssuerRecord(context.Background(), &memRecorder{err: outage}, heldCA{current: "sha256:a"}, "w",
-		&bytes.Buffer{}); !errors.Is(err, outage) {
+		&bytes.Buffer{}, issuerSource{}); !errors.Is(err, outage) {
 		t.Fatalf("%v", err)
 	}
 	churn := &churnRecorder{}
-	err := checkIssuerRecord(context.Background(), churn, heldCA{current: "sha256:a"}, "w", &bytes.Buffer{})
+	err := checkIssuerRecord(context.Background(), churn, heldCA{current: "sha256:a"}, "w", &bytes.Buffer{}, issuerSource{})
 	if err == nil || !strings.Contains(err.Error(), "kept changing") || churn.puts != 3 {
 		t.Fatalf("%v after %d tries", err, churn.puts)
 	}
@@ -143,7 +143,7 @@ func TestARollbackIsRefusedAndNotTakenForAPromotion(t *testing.T) {
 	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: "sha256:f2", Previous: "sha256:f1"}, rev: 1}
 	var out bytes.Buffer
 	err := checkIssuerRecord(context.Background(), rec, heldCA{current: "sha256:f1", previous: "sha256:f2"},
-		"port49-broker@a", &out)
+		"port49-broker@a", &out, issuerSource{})
 	if err == nil || !strings.Contains(err.Error(), "behind a promotion") {
 		t.Fatalf("a rollback: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestAnExpiredCACanBeRotated(t *testing.T) {
 		t.Fatalf("%d CAs trusted; the expired one must not be", n)
 	}
 	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: old}, rev: 1}
-	if err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{}); err != nil {
+	if err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{}, issuerSource{}); err != nil {
 		t.Fatalf("the broker refuses to start: %v", err)
 	}
 	if rec.rec.Current != held.current {
@@ -214,7 +214,7 @@ func TestARotatedExpiredCAStillMustBeTheRecordedOne(t *testing.T) {
 		t.Fatal("not usable")
 	}
 	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: "sha256:someoneelse"}, rev: 1}
-	err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{})
+	err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{}, issuerSource{})
 	if err == nil || !strings.Contains(err.Error(), "is not the one the store records") {
 		t.Fatalf("got %v", err)
 	}
@@ -255,7 +255,7 @@ func TestRotatingAnExpiredCAOnSeveralBrokers(t *testing.T) {
 		if !ok {
 			return errors.New("no usable CA")
 		}
-		return checkIssuerRecord(context.Background(), rec, held, "x", &bytes.Buffer{})
+		return checkIssuerRecord(context.Background(), rec, held, "x", &bytes.Buffer{}, issuerSource{})
 	}
 	// Staged, not promoted: the CA is expired, nobody issues, and it says so.
 	if _, err := rotateIssuer(a, now); err != nil {
@@ -278,5 +278,48 @@ func TestRotatingAnExpiredCAOnSeveralBrokers(t *testing.T) {
 	}
 	if err := check(a); err != nil {
 		t.Fatalf("promoting broker: %v", err)
+	}
+}
+
+// With the CA in a folder that something else fills (a Secret), the refusals say what to put back there, and
+// that the brokers that still run go on with their CA: not "copy files into broker.state_dir".
+func TestTheRefusalsForAProvidedCASayWhatToPutBack(t *testing.T) {
+	where := issuerSource{dir: "/etc/port49/issuing-ca", provided: true}
+	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: "sha256:f2", Previous: "sha256:f1", WrittenBy: "port49-broker@a"}, rev: 1}
+	for _, c := range []struct {
+		name string
+		held heldCA
+		want []string
+	}{
+		{"another CA", heldCA{current: "sha256:f9"}, []string{"in /etc/port49/issuing-ca (sha256:f9)", "is not the one the store records (sha256:f2",
+			"Put sha256:f2 back where /etc/port49/issuing-ca comes from, or restore it from a backup", "starts by itself", "Brokers that still run go on with it, so don't restart them",
+			"Only if no copy is left", "port49-broker forget-issuing-ca --current sha256:f2"}},
+		{"behind", heldCA{current: "sha256:f1"}, []string{"is behind a promotion", "/etc/port49/issuing-ca has an older state",
+			"issuing-ca-previous.pem", "Put the newer one back where it comes from"}},
+	} {
+		err := checkIssuerRecord(context.Background(), rec, c.held, "port49-broker@c", &bytes.Buffer{}, where)
+		if err == nil {
+			t.Fatalf("%s: no refusal", c.name)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: lacks %q:\n%v", c.name, w, err)
+			}
+		}
+		if strings.Contains(err.Error(), "broker.state_dir") || strings.Contains(err.Error(), "Copy ") {
+			t.Errorf("%s: words for state_dir:\n%v", c.name, err)
+		}
+	}
+}
+
+// A promotion seen by a broker whose CA is in a folder doesn't tell the operator to copy files.
+func TestAPromotionIsSaidWithoutCopyingForAProvidedCA(t *testing.T) {
+	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: "sha256:f1"}, rev: 1}
+	var out bytes.Buffer
+	err := checkIssuerRecord(context.Background(), rec, heldCA{current: "sha256:f2", previous: "sha256:f1"}, "port49-broker@a",
+		&out, issuerSource{dir: "/etc/port49/issuing-ca", provided: true})
+	if err != nil || rec.rec.Current != "sha256:f2" || strings.Contains(out.String(), "copy") ||
+		!strings.Contains(out.String(), "each other broker follows when it restarts") {
+		t.Fatalf("%v %+v\n%s", err, rec.rec, out.String())
 	}
 }

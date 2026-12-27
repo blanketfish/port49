@@ -415,3 +415,127 @@ func TestTheIssuerIsTheCAThatWasChecked(t *testing.T) {
 		t.Fatal("the certificate was issued by a CA the record check never saw")
 	}
 }
+
+// provideCA makes the broker at cfg read its CA from a folder of its own, filled with files, as a mounted
+// Secret fills one. The CA in its state_dir is left where it is: it must not be read.
+func provideCA(t *testing.T, cfg string, files map[string][]byte) string {
+	t.Helper()
+	raw, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "issuing-ca")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fillCA(t, dir, files)
+	body := regexp.MustCompile(`(?m)^  state_dir: .*\n`).ReplaceAllString(string(raw), "$0  issuing_ca_dir: "+dir+"\n")
+	if body == string(raw) {
+		t.Fatalf("%s has no state_dir", cfg)
+	}
+	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func fillCA(t *testing.T, dir string, files map[string][]byte) {
+	t.Helper()
+	for n, b := range files {
+		if err := os.WriteFile(filepath.Join(dir, n), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Brokers that read one folder agree on one record. A broker whose folder holds another CA is refused, naming
+// the folder and both fingerprints, and changes nothing: the record stays, and the broker that runs still issues.
+// With the right files in its folder it starts, by itself.
+func TestBrokersOnOneProvidedCAAgreeAndAnotherIsRefused(t *testing.T) {
+	iss := oidctest.NewIssuer(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	f := splitFleet(t)
+	mine, theirs := caFiles(t), caFiles(t)
+	mineFP := fingerprintOf(mine[issuer.CertFile])
+
+	withIssuance(t, f.broker, iss) // a CA of its own in state_dir, which must not be read
+	provideCA(t, f.broker, mine)
+	addrA, _ := startBroker(t, f.broker, &out, 1)
+	waitWithin(t, &out, "recorded the issuing CA "+mineFP, 30*time.Second)
+
+	cfgB := f.copyBroker(t)
+	withIssuance(t, cfgB, iss)
+	provideCA(t, cfgB, mine)
+	startBroker(t, cfgB, &out, 2)
+	if n := strings.Count(out.String(), "recorded the issuing CA"); n != 1 {
+		t.Fatalf("the record was written %d times:\n%s", n, out.String())
+	}
+
+	cfgC := f.copyBroker(t)
+	withIssuance(t, cfgC, iss)
+	dirC := provideCA(t, cfgC, theirs)
+	err := refusal(t, cfgC)
+	if err == nil {
+		t.Fatal("a broker on another CA started")
+	}
+	for _, want := range []string{"the issuing CA in " + dirC, fingerprintOf(theirs[issuer.CertFile]), mineFP,
+		"is not the one the store records", "don't restart them"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal lacks %q:\n%v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "PRIVATE KEY") {
+		t.Fatal("the refusal holds key material")
+	}
+	if status, code, _ := certificateRequest(t, addrA, iss); status != 200 {
+		t.Errorf("the broker that runs stopped issuing: %d %s", status, code)
+	}
+	if n := strings.Count(out.String(), "recorded the issuing CA"); n != 1 {
+		t.Errorf("the record changed: written %d times", n)
+	}
+	fillCA(t, dirC, mine)
+	startBroker(t, cfgC, &out, 3)
+}
+
+// Two brokers that start together on an empty store with one CA both run, and one writes the record.
+func TestTwoBrokersStartingTogetherOnOneProvidedCAWriteOneRecord(t *testing.T) {
+	iss := oidctest.NewIssuer(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	f := splitFleet(t)
+	mine := caFiles(t)
+	withIssuance(t, f.broker, iss)
+	provideCA(t, f.broker, mine)
+	cfgB := f.copyBroker(t)
+	withIssuance(t, cfgB, iss)
+	provideCA(t, cfgB, mine)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 2)
+	for _, c := range []string{f.broker, cfgB} {
+		go func() { done <- runBroker(ctx, c) }()
+	}
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		<-done
+	})
+	deadline := time.Now().Add(60 * time.Second)
+	for strings.Count(out.String(), "port49-broker: listening on ") < 2 {
+		select {
+		case err := <-done:
+			t.Fatalf("a broker ended: %v\n%s", err, out.String())
+		case <-time.After(100 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("both brokers did not start:\n%s", out.String())
+		}
+	}
+	if n := strings.Count(out.String(), "recorded the issuing CA"); n != 1 {
+		t.Fatalf("the record was written %d times:\n%s", n, out.String())
+	}
+}

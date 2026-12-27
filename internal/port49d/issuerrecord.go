@@ -72,7 +72,7 @@ type issuerRecorder interface {
 // ruling 10): it records one where there is none, follows a promotion its
 // own files show, and refuses any other difference, saying what to copy. The
 // record holds fingerprints alone; the key stays on each broker's disk.
-func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who string, out io.Writer) error {
+func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who string, out io.Writer, where issuerSource) error {
 	for range 3 {
 		r, rev, err := rec.IssuerRecord(ctx)
 		if err != nil {
@@ -96,6 +96,13 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 		// Behind before promoted: files {f1, previous f2} against a record
 		// {f2, previous f1} are the retired CA coming back, never a rotation.
 		case r.Previous != "" && held.current == r.Previous:
+			if where.provided {
+				return fmt.Errorf("issuance: the issuing CA in %s (%s) is behind a promotion: the store records %s, "+
+					"promoted from it by %s at %s. %s has an older state. Put the newer one back where it comes from, "+
+					"with %s in it, or restore it from a backup, and this broker starts by itself. Brokers that still run "+
+					"go on with it, so don't restart them", where.dir, held.current, r.Current,
+					printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, issuer.PreviousCertFile)
+			}
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is behind a promotion: the store records %s, "+
 				"promoted from it by %s at %s. Copy %s, %s and %s from that broker into broker.state_dir, then "+
 				"start", held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339),
@@ -108,11 +115,24 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 			if !ok {
 				continue
 			}
+			if where.provided {
+				fmt.Fprintf(out, "port49-broker: issuance: the store's issuing CA is now %s, promoted from %s on this "+
+					"broker; each other broker follows when it restarts, one after the other\n", held.current, held.previous)
+				return nil
+			}
 			fmt.Fprintf(out, "port49-broker: issuance: the store's issuing CA is now %s, promoted from %s on this "+
 				"broker; copy the files rotate-issuing-ca named to every other broker, then restart each "+advice.StoreFirst+"\n",
 				held.current, held.previous)
 			return nil
 		default:
+			if where.provided {
+				return fmt.Errorf("issuance: the issuing CA in %s (%s) is not the one the store records (%s, by %s at %s). "+
+					"Put %s back where %s comes from, or restore it from a backup, and this broker starts by itself. Brokers that "+
+					"still run go on with it, so don't restart them. Only if no copy is left, stop every broker and run "+
+					"`port49-broker forget-issuing-ca --current %s`: every certificate it issued then stops working, and "+
+					"people must sign in again", where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120),
+					r.WrittenAt.Format(time.RFC3339), r.Current, where.dir, r.Current)
+			}
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s "+
 				"at %s). Copy %s and %s from a broker that holds that one into broker.state_dir, then start. Only if "+
 				"every broker lost it, stop them all and run `port49-broker forget-issuing-ca --current %s`: every "+

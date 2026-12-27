@@ -115,6 +115,10 @@ type CA struct {
 	Previous *x509.Certificate
 	// Unavailable is why Issue refuses: nil when it issues.
 	Unavailable error
+	// NotValidNow is set with Unavailable when the certificate is whole and only outside its
+	// validity: expired, or not valid yet. A broker given its CA by something else still starts
+	// then, because refusing would block the rotation that replaces it.
+	NotValidNow bool
 
 	signer crypto.Signer
 }
@@ -147,10 +151,12 @@ func Load(f Files, now time.Time) (*CA, []string) {
 			"first install run init-issuing-ca once, as the broker's user; on each further broker on this store, copy "+
 			CertFile+" and "+KeyFile+" from the first into its broker.state_dir")
 	case now.Before(cert.NotBefore):
+		c.NotValidNow = true
 		c.Unavailable = fmt.Errorf("%s is not valid until %s", CertFile, rfc(cert.NotBefore))
 		lines = append(lines, fmt.Sprintf("%s is not valid until %s, so no certificate is issued and none it issued is "+
 			"trusted: check this broker's clock against the one that ran init-issuing-ca", CertFile, rfc(cert.NotBefore)))
 	case !now.Before(cert.NotAfter):
+		c.NotValidNow = true
 		c.Unavailable = fmt.Errorf("%s expired at %s", CertFile, rfc(cert.NotAfter))
 		lines = append(lines, fmt.Sprintf("%s expired at %s, so no certificate is issued and none it issued is "+
 			"trusted: to make and promote another, run rotate-issuing-ca twice, each time restarting every broker "+

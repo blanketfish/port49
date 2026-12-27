@@ -258,6 +258,9 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// issuerCheck holds this broker's issuing CA to the one the store records
 	// (decision 53 ruling 10); nothing to check where it issues nothing.
 	bs.issuer = loadIssuer(cfg, time.Now())
+	if err := refuseUnusableCA(bs.issuer, sourceOf(cfg)); err != nil {
+		return fail(err)
+	}
 	held, issues := bs.issuer.held()
 	host, _ := os.Hostname()
 	issuerCheck := func(s *etcdstore.Store, timeout time.Duration) error {
@@ -266,7 +269,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		}
 		c, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
-		return checkIssuerRecord(c, s, held, "port49-broker@"+host, out)
+		return checkIssuerRecord(c, s, held, "port49-broker@"+host, out, sourceOf(cfg))
 	}
 	// startChecks is what a directory store of its own passes before it is
 	// used (R27, R28), and the broker writes its key window there.
@@ -883,7 +886,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 						host, _ := os.Hostname()
 						c, cancel := context.WithTimeout(ctx, 4*de.CallTimeout)
 						defer cancel()
-						if err := checkIssuerRecord(c, s, held, "port49-broker@"+host, stderr); err != nil {
+						if err := checkIssuerRecord(c, s, held, "port49-broker@"+host, stderr, sourceOf(cfg)); err != nil {
 							return err
 						}
 						brk.ReleaseIssuance()

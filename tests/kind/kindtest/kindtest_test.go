@@ -323,3 +323,23 @@ func TestFilterKeepsALineThatCitesASpecSectionAndStillDropsOtherNonASCII(t *test
 		t.Errorf("a line with raw bytes was kept: %q", got)
 	}
 }
+
+// The lines a broker prints when its issuing CA can't be used must survive the filter that every failure dump
+// goes through: the words "secret", "token" and "password" drop a line whole.
+func TestFilterKeepsTheIssuingCARefusals(t *testing.T) {
+	for _, line := range []string{
+		"port49-broker: issuance: the issuing CA in broker.issuing_ca_dir (/etc/port49/issuing-ca) can't be used: issuing-ca.pem is missing. Put the right files back where that folder comes from, or restore them from a backup. The broker then starts by itself. Brokers that still run go on with the CA they read, so don't restart them",
+		"port49-broker: issuance: the issuing CA in /etc/port49/issuing-ca (sha256:f9) is not the one the store records (sha256:f2, by port49-broker@a at 2026-12-27T00:00:00Z). Put sha256:f2 back where /etc/port49/issuing-ca comes from, or restore it from a backup, and this broker starts by itself. Brokers that still run go on with it, so don't restart them.",
+		"port49-broker: issuance: the issuing CA in /etc/port49/issuing-ca (sha256:f1) is behind a promotion: the store records sha256:f2. /etc/port49/issuing-ca has an older state. Put the newer one back where it comes from, with issuing-ca-previous.pem in it, or restore it from a backup",
+	} {
+		got := Filter(line + "\n")
+		if strings.TrimSpace(got) == "" {
+			t.Errorf("the filter dropped %q", line)
+		}
+		for _, w := range []string{"can't be used", "is not the one the store records", "is behind a promotion"} {
+			if strings.Contains(line, w) && !strings.Contains(got, w) {
+				t.Errorf("the filter dropped %q from %q", w, got)
+			}
+		}
+	}
+}
