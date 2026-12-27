@@ -100,7 +100,7 @@ and tries again every 30 seconds.
 
 ## 4. Change the devices
 
-Set the new TACACS+ key (step 1) on each device ([device pages](../../install/device/index.md)).
+Read the new TACACS+ key from its file, and set it on each device ([device pages](../../install/device/index.md)).
 [Ansible](../../use/ansible.md) does many at once. [`port49 keys show`](../../reference/commands/port49.md#port49-keys-show) says which key a device needs.
 
 ## 5. See who still has the old key {#phase-out-the-old-version}

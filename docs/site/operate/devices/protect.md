@@ -5,7 +5,7 @@ description: Give a device a TACACS+ key of its own, so that an edit in NetBox o
 
 # Protect your most important devices
 
-Give each of your core routers its own TACACS+ key, one that no other device has. If devices share a TACACS+ key, port49 tells them apart only by their address. Someone who
+Give each of your core routers a TACACS+ key that no other device has. If devices share a TACACS+ key, port49 tells them apart only by their address. Someone who
 can edit addresses in NetBox could then make another box pass for that router.
 
 Moving the device to [TLS](move-to-tls.md) protects it as well, because its certificate names it.
