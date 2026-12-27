@@ -33,7 +33,7 @@ const NA = "N/A"
 const (
 	Role    = "port49d"     // the Vault Kubernetes-auth role, bound to port49d's service account
 	SPCName = "port49-keys" // the SecretProviderClass
-	KeyDir  = "/run/port49/keys"
+	KeyDir  = "/etc/port49/keys"
 	Within  = 300 * time.Second // (c): a version added at the store is in force with no restart
 )
 

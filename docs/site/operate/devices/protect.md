@@ -28,7 +28,7 @@ You need the device's console, or a session you keep open, and its local account
     ```
 
     [`accept`](../../reference/config/policy.md#keys-name-accept-version) is the key the device has today. It works until the end of
-    `retire_after`, in UTC. With containers the files are in `/etc/port49/keys/`, such as `tacacs_v1`, and with Helm in `/run/port49/keys/`, such as `core_v1`.
+    `retire_after`, in UTC. The files are in `/etc/port49/keys/` with all three installs, such as `tacacs_v1` with containers and `core_v1` with Helm.
     Reference: [`keys`](../../reference/config/policy.md#keys-name-current-version),
     [`key_groups`](../../reference/config/policy.md#key_groups-match-name).
 

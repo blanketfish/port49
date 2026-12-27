@@ -240,7 +240,7 @@ type kindRotator struct {
 	policy []byte
 }
 
-func (r kindRotator) KeyDir() string     { return "/run/port49/keys" }
+func (r kindRotator) KeyDir() string     { return "/etc/port49/keys" }
 func (r kindRotator) BasePolicy() []byte { return r.policy }
 
 func (r kindRotator) WritePolicy(p []byte) error { return r.s.patchPolicy(p) }

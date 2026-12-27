@@ -2004,9 +2004,14 @@ func InventoryServiceOf(raw []byte, role Role) (*InventoryServiceConfig, error) 
 // command reads a path as the start did and the two cannot drift.
 func decodeDefaulted(raw []byte, role Role) (fileConfig, PathUses, error) {
 	var uses PathUses
-	f, err := decodeChecked(raw, role, "")
-	if err != nil {
+	var f fileConfig
+	// The strict decode and the stale keys, not the refusals that belong to a role alone: a reader takes the values the start takes,
+	// and a file the start refuses is the start's to refuse.
+	if err := staleSeedKeys(raw); err != nil {
 		return f, uses, err
+	}
+	if err := decodeFile(raw, &f); err != nil {
+		return f, uses, fmt.Errorf("config: %w", err)
 	}
 	applyDefaults(&f, role, &uses)
 	return f, uses, nil

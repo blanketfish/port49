@@ -53,7 +53,7 @@ broker.directory.keytabSecret:
 
 keys.existingSecret:
   short: "The Secret with your device keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart."
-  full: "The name of the Secret that holds your device keys: one entry for each key version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/run/port49/keys`. A version you add to the Secret reaches port49d without a restart."
+  full: "The name of the Secret that holds your device keys: one entry for each key version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/etc/port49/keys`. A version you add to the Secret reaches port49d without a restart."
 
 encryption.id:
   short: "The name of the encryption key. Give every new key a new name."

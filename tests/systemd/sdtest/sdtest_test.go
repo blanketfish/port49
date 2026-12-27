@@ -768,11 +768,11 @@ func TestRefusalSummaryIsAClosedAlphabet(t *testing.T) {
 	j := strings.Join([]string{
 		"port49d: the directory /etc (above /etc/port49/port49d.yaml) is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it, or, if others share it, move the file",
 		"unrelated line mentioning a token eyJhbGciOiJIUzI1NiJ9abcdefghijklmnop",
-		"port49d: /run/port49/keys/core_v1 is mode -rw-rw-rw-: a secret file may be group-readable, never world-readable",
+		"port49d: /etc/port49/keys/core_v1 is mode -rw-rw-rw-: a secret file may be group-readable, never world-readable",
 		"x is mode (secret-9f8e7d6c5b4a39281706f5e4d3c2b1a0) y",
 	}, "\n")
 	got := RefusalSummary(j)
-	want := "the directory /etc (above /etc/port49/port49d.yaml) | drwxrwxr-x | chmod\n/run/port49/keys/core_v1 | -rw-rw-rw- | none"
+	want := "the directory /etc (above /etc/port49/port49d.yaml) | drwxrwxr-x | chmod\n/etc/port49/keys/core_v1 | -rw-rw-rw- | none"
 	if got != want {
 		t.Errorf("RefusalSummary =\n%q\nwant\n%q", got, want)
 	}

@@ -5550,9 +5550,9 @@ A `key_ref` resolves to a set of versions, all of which the daemon accepts until
 ```yaml
 keys:
   prod_key:
-    current: {version: 3, secret_ref: file:/run/port49/keys/prod_v3}
+    current: {version: 3, secret_ref: file:/etc/port49/keys/prod_v3}
     accept:
-      - {version: 2, secret_ref: file:/run/port49/keys/prod_v2, retire_after: 2026-10-01}
+      - {version: 2, secret_ref: file:/etc/port49/keys/prod_v2, retire_after: 2026-10-01}
 ```
 
 A secret store such as Vault reaches port49 as a file its agent renders (Vault Agent, External
@@ -12262,17 +12262,18 @@ shapes; Kubernetes is native and never required.
   does not pass in CI is not shipped.
 - **2. Where each shape keeps its secrets** (the owner's ruling of 2026-12-27 overrules the Compose path below: Compose mounts
   `port49d-keys` read-only at `/etc/port49/keys`, the systemd path, so `key_secret_refs.file_dir` needs no line there; Kubernetes
-  keeps `/run/port49/keys` and writes `file_dir` itself) (L82 and L83 closed 2026-10-31; L84 closed 2026-11-04: `LoadCredential=` reads under the fence but a credential is added only by a restart, so it is named for the encryption key only (ruling 2's rule)).
+  keeps `/run/port49/keys` and writes `file_dir` itself; the owner's later ruling of 2026-12-27 moves the chart to
+  `/etc/port49/keys` as well, so no shape writes `file_dir`) (L82 and L83 closed 2026-10-31; L84 closed 2026-11-04: `LoadCredential=` reads under the fence but a credential is added only by a restart, so it is named for the encryption key only (ruling 2's rule)).
   systemd: `key_secret_refs.file_dir: /etc/port49/keys` (`/run` is cleared at reboot and
   `RuntimeDirectory=` at every stop), the directory `root:port49d 0750` and each key file
   `root:port49d 0440`; the encryption key is `/etc/port49/secrets/encryption.key`,
   `port49d:port49d 0400`, and the broker's `/etc/port49/secrets/broker-encryption.key`, owned by
   port49-broker, both outside `file_dir` (decision 53, re-review N1). Compose: the env files are
   removed; `setup.sh` writes the device keys into a `port49d-keys` volume mounted read-only at
-  `/run/port49/keys` (directory `root:65532 0750`, files `root:65532 0440`) and each encryption
+  `/etc/port49/keys` (directory `root:65532 0750`, files `root:65532 0440`) and each encryption
   key into the component's configuration volume, port49d's at `/etc/port49/secrets/encryption.key`
   and the broker's at `/etc/port49/secrets/broker-encryption.key` (the names `port49d key sealing`
-  writes), `65532 0400`; nothing secret is left in `docker inspect`. Kubernetes (the key volume is measured: L82, run 41155086403): a Secret volume mounted whole at `/run/port49/keys`, never by `subPath`, `defaultMode:
+  writes), `65532 0400`; nothing secret is left in `docker inspect`. Kubernetes (the key volume is measured: L82, run 41155086403): a Secret volume mounted whole at `/etc/port49/keys` (`/run/port49/keys` when it was measured; the path does not change what a Secret volume does), never by `subPath`, `defaultMode:
   0440`, in port49d's pod alone, which sets `fsGroup: 65532` with `fsGroupChangePolicy:
   OnRootMismatch`; the broker's pod loads no device key and sets no `fsGroup`; the encryption key
   comes from a second Secret at `/etc/port49/secrets`; each etcd client identity is its own Secret

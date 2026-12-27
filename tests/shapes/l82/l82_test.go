@@ -162,8 +162,8 @@ func TestSaveAndLoadRoundTrip(t *testing.T) {
 }
 
 func TestStatLine(t *testing.T) {
-	got, err := StatLine("root 65532 440 regular file /run/port49/keys/tacacs_v1")
-	if err != nil || got != "root:65532 0440 regular file /run/port49/keys/tacacs_v1" {
+	got, err := StatLine("root 65532 440 regular file /etc/port49/keys/tacacs_v1")
+	if err != nil || got != "root:65532 0440 regular file /etc/port49/keys/tacacs_v1" {
 		t.Errorf("StatLine = %q, %v", got, err)
 	}
 	for _, bad := range []string{"", "root 65532", "root 65532 zzz regular file x"} {

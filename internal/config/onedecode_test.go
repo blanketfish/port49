@@ -11,10 +11,10 @@ import (
 )
 
 // A reader of a config file's bytes that decodes it itself drifts from the start: it misses the defaults, and a SIGHUP or a
-// command then says a file is missing that the start finds. decodeFile is called by decodeChecked (which load, DecodeStrict and
-// decodeDefaulted use) and by StoresBlocks, which is the shape alone; every other reader calls decodeDefaulted.
+// command then says a file is missing that the start finds. decodeFile is called by decodeChecked (which load and DecodeStrict use), by
+// decodeDefaulted (which every reader uses) and by StoresBlocks, which is the shape alone; every other reader calls decodeDefaulted.
 func TestOnlyTheOneReaderDecodesAConfigFile(t *testing.T) {
-	allowed := []string{"decodeChecked", "StoresBlocks"}
+	allowed := []string{"decodeChecked", "decodeDefaulted", "StoresBlocks"}
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
 	if err != nil {

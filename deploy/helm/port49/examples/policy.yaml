@@ -1,6 +1,6 @@
 # A starting policy for the chart: replace the subjects, and the network in key_groups.
 # The device key is the file core_v1 of the Secret named in keys.existingSecret, which the chart mounts in
-# /run/port49/keys; add a version by adding a file to the Secret and a line here
+# /etc/port49/keys; add a version by adding a file to the Secret and a line here
 # (https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 # Pass it to helm with --set-file policy=policy.yaml.
 
@@ -16,4 +16,4 @@ grants:
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: core}]
 keys:
   core:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/core_v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/core_v1"}

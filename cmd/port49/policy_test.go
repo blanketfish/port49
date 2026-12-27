@@ -2085,9 +2085,9 @@ func TestPolicyDiffRefusesARekeyedVersion(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	code = run([]string{"policy", "diff", "--old", write("of.yaml", policyWith("file:/run/port49/keys/a")),
-		"--new", write("nf.yaml", policyWith("file:/run/port49/keys/b")), "--inventory", inv}, &out, &errOut)
-	if code != 1 || !strings.Contains(out.String(), "secret_ref file:/run/port49/keys/b, and the old policy file:/run/port49/keys/a") {
+	code = run([]string{"policy", "diff", "--old", write("of.yaml", policyWith("file:/etc/port49/keys/a")),
+		"--new", write("nf.yaml", policyWith("file:/etc/port49/keys/b")), "--inventory", inv}, &out, &errOut)
+	if code != 1 || !strings.Contains(out.String(), "secret_ref file:/etc/port49/keys/b, and the old policy file:/etc/port49/keys/a") {
 		t.Fatalf("a file: re-key: exit %d:\n%s", code, out.String())
 	}
 	out.Reset()

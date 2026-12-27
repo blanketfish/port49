@@ -69,8 +69,7 @@ tests:
 
 ## 3. Test it, then put it in place
 
-[`port49 policy test`](../reference/commands/port49.md#port49-policy-test) checks the policy against your inventory file. With a systemd
-install, add `--config port49d.yaml`, a copy of the server's file:
+[`port49 policy test`](../reference/commands/port49.md#port49-policy-test) checks the policy against your inventory file:
 
 ```sh title="In your policy repository"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
