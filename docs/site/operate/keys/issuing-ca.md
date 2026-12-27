@@ -154,4 +154,4 @@ switch. Everyone has to sign in again. Sessions that are already open on devices
 
 ## If the CA has already expired
 
-Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done.
+Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done. Brokers start with the expired CA, say `expired` in their log and issue nothing, so restart them as the steps say. Skip the day's wait in the last step: no certificate from the expired CA is valid, so remove `issuing-ca-previous.pem` right away. Until you do, each broker logs that it has expired and trusts nothing from it, and the next rotation is refused.
