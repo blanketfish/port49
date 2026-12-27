@@ -8,8 +8,13 @@ import (
 )
 
 // guardedPolicy has a deny and a second factor on the devices of one site, and a key by address, so that the guards of the other
-// limits (a key change, an access lost) do not apply when the site goes.
-func guardedPolicy(mfa string) string {
+// limits (a key change, an access lost) do not apply when the site goes. With keyGroup, devices of the site core have a key of their own.
+func guardedPolicy(mfa string, keyGroup bool) string {
+	keys, groups := "", "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]\n"
+	if keyGroup {
+		keys = "keys:\n  core: {current: {version: 1, secret_ref: \"file:/k/core\"}}\n  lab_key: {current: {version: 1, secret_ref: \"file:/k/lab\"}}\n"
+		groups = "key_groups:\n  - {match: {attributes: {site: core}}, key_ref: core}\n  - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}\n"
+	}
 	return `
 platform_set: 1.0.0
 scopes:
@@ -22,15 +27,18 @@ subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, toke
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: s, scope: guarded, roles: [no_disruptive]}
-key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
-`
+` + keys + groups
 }
 
 const mfaOn = `, security_log: true, per_login_mfa: {accept: [hardware_key_touch], reuse_for: 5m}`
 
-func withAttr(inv admission.Inventory, attr, v string) admission.Inventory {
+// setAttr sets attr to v on the devices whose index is in idx (all when idx is nil), and unsets it when v is "".
+func setAttr(inv admission.Inventory, attr, v string, idx ...int) admission.Inventory {
 	out := admission.Inventory{Devices: append([]admission.Device(nil), inv.Devices...)}
 	for i := range out.Devices {
+		if len(idx) > 0 && !contains(idx, i) {
+			continue
+		}
 		attrs := map[string]string{}
 		for k, x := range inv.Devices[i].Attributes {
 			attrs[k] = x
@@ -45,9 +53,26 @@ func withAttr(inv admission.Inventory, attr, v string) admission.Inventory {
 	return out
 }
 
-func lostRig(t *testing.T, policy string) *syncRig {
+func contains(idx []int, i int) bool {
+	for _, x := range idx {
+		if x == i {
+			return true
+		}
+	}
+	return false
+}
+
+func upto(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
+	}
+	return out
+}
+
+func lostRig(t *testing.T, policy string, inv admission.Inventory) *syncRig {
 	t.Helper()
-	rig := newSyncRig(t, policy, at("room", 40))
+	rig := newSyncRig(t, policy, inv)
 	rig.s.Bounds["a"], rig.s.Default = 10, 10
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
 		t.Fatalf("%+v %s", res, rig.out)
@@ -58,7 +83,7 @@ func lostRig(t *testing.T, policy string) *syncRig {
 func refusedFor(t *testing.T, res Result, parts ...string) {
 	t.Helper()
 	if res.Outcome != OutcomeRefused {
-		t.Fatalf("%+v", res)
+		t.Fatalf("not refused: %+v", res)
 	}
 	for _, p := range parts {
 		if !strings.Contains(res.Reason, p) {
@@ -67,95 +92,168 @@ func refusedFor(t *testing.T, res Result, parts ...string) {
 	}
 }
 
-// A source whose devices all lose an attribute that a scope names is refused, with a deny and with a second factor, and the list in force stays.
-func TestASourceThatLosesAnAttributeAScopeNamesIsRefused(t *testing.T) {
-	for name, pol := range map[string]string{"a deny": guardedPolicy(""), "a second factor": guardedPolicy(mfaOn)} {
-		rig := lostRig(t, pol)
+func notRefusedForLoss(t *testing.T, name string, res Result) {
+	t.Helper()
+	if res.Outcome == OutcomeRefused && strings.Contains(res.Reason, "would lose an attribute") {
+		t.Errorf("%s: %s", name, res.Reason)
+	}
+}
+
+// Devices are counted, not sources: a loss that is over the source's limit and on more than one device is refused, with a deny and with a
+// second factor, and a loss under it, or on one device, passes.
+func TestADeviceCountDecidesIfALostAttributeIsRefused(t *testing.T) {
+	tests := []struct {
+		name    string
+		mfa     string
+		devices int
+		lose    int // how many devices lose site
+		refused bool
+	}{
+		{"every device, a deny", "", 40, 40, true},
+		{"every device, a second factor", mfaOn, 40, 40, true},
+		{"all but one (D3)", "", 40, 39, true},
+		{"one over the limit", "", 40, 5, true},
+		{"exactly at the limit", "", 40, 4, false},
+		{"one flag cleared of five (D4)", "", 5, 1, false},
+		{"one flag cleared of forty (D4)", "", 40, 1, false},
+		{"two of five", "", 5, 2, true},
+	}
+	for _, c := range tests {
+		rig := lostRig(t, guardedPolicy(c.mfa, false), at("room", c.devices))
 		before := rig.s.Current().Raw
-		rig.src.inv = withAttr(rig.src.inv, "site", "") // site: none
+		rig.src.inv = setAttr(rig.src.inv, "site", "", upto(c.lose)...)
 		res := rig.sync(t)
-		refusedFor(t, res, "no device of source a has site any more", "scope guarded", "a deny or a second factor", "safety.max_removed_percent: 100")
-		if string(rig.s.Current().Raw) != string(before) {
-			t.Errorf("%s: the list in force changed", name)
+		if c.refused {
+			refusedFor(t, res, "the list in force stays", "devices of source a would lose an attribute", "site on", "scope guarded", "site: none", "safety.max_removed_percent: 100")
+			if string(rig.s.Current().Raw) != string(before) {
+				t.Errorf("%s: the list in force changed", c.name)
+			}
+		} else {
+			notRefusedForLoss(t, c.name, res)
 		}
 	}
 }
 
-// The same for a mistyped custom field and for `role: none`: any attribute a scope names.
-func TestAnyAttributeALostScopeNamesIsRefused(t *testing.T) {
-	for _, attr := range []string{"pci", "role"} { // a field renamed or mistyped in map; role: none
-		pol := strings.Replace(guardedPolicy(""), "match: {site: room}", "match: {"+attr+": yes}", 1)
-		rig := newSyncRig(t, pol, withAttr(at("room", 40), attr, "yes"))
-		if res := rig.sync(t); res.Outcome != OutcomePublished {
-			t.Fatalf("%s: %+v", attr, res)
-		}
-		rig.src.inv = withAttr(rig.src.inv, attr, "")
-		refusedFor(t, rig.sync(t), "no device of source a has "+attr+" any more", "scope guarded")
-	}
+// A device that is removed is a removal, not a loss: the only device with the flag going doesn't refuse.
+func TestARemovedDeviceIsNotALostAttribute(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	inv := rig.src.inv
+	rig.src.inv = admission.Inventory{Devices: inv.Devices[1:]}
+	notRefusedForLoss(t, "removed", rig.sync(t))
 }
 
-// A key group that names the attribute counts too, and says so.
-func TestAKeyGroupThatNamesTheLostAttributeIsSaid(t *testing.T) {
-	pol := strings.Replace(guardedPolicy(""), "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]", "keys:\n  room: {current: {version: 1, secret_ref: \"file:/k/room\"}}\n  lab_key: {current: {version: 1, secret_ref: \"file:/k/lab\"}}\nkey_groups:\n  - {match: {attributes: {site: room}}, key_ref: lab_key}\n  - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}", 1)
-	rig := lostRig(t, pol)
-	rig.src.inv = withAttr(rig.src.inv, "site", "")
-	res := rig.sync(t)
-	if res.Outcome != OutcomeRefused || !strings.Contains(res.Reason, "key group lab_key") {
-		t.Errorf("%+v", res)
-	}
+// A value that changes to another is no loss.
+func TestAChangedValueIsNoLoss(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	rig.src.inv = setAttr(rig.src.inv, "site", "elsewhere")
+	notRefusedForLoss(t, "changed", rig.sync(t))
 }
 
-// A policy that doesn't name the attribute passes, and so does one value changing to another.
-func TestAPolicyThatDoesNotNameTheAttributePasses(t *testing.T) {
-	rig := lostRig(t, guardedPolicy(""))
-	rig.src.inv = withAttr(rig.src.inv, "rack", "r1")
-	if res := rig.sync(t); res.Outcome == OutcomeRefused {
-		t.Errorf("%+v", res)
-	}
-	rig = newSyncRig(t, syncPolicy, at("room", 40)) // no scope names site
+// Held devices don't hide it (D1): five devices keep their key by site core, which holds them, and the other 35 lose the site.
+func TestHeldDevicesDoNotHideALostAttribute(t *testing.T) {
+	inv := at("room", 40)
+	inv = setAttr(inv, "site", "core", upto(5)...)
+	rig := lostRig(t, guardedPolicy("", true), inv)
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	refusedFor(t, rig.sync(t), "40 of 40 devices of source a")
+}
+
+// Renaming the source in the same edit hides nothing (D2): the devices are followed by name, and judged by the limit of the source that had them.
+func TestRenamingTheSourceHidesNoLoss(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	rig.src.name = "b"
+	rig.s.Bounds = map[string]int{"b": 100} // the new name's limit is no way out for the old
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	refusedFor(t, rig.sync(t), "source a")
+}
+
+// Every source is judged by its own limit (D6): a at 100 doesn't hide b's loss.
+func TestASourceAt100DoesNotHideAnother(t *testing.T) {
+	rig := newSyncRig(t, guardedPolicy("", false), at("room", 20))
+	second := &memSource{name: "b", inv: at("room", 40)}
+	second.inv.Devices = second.inv.Devices[20:]
+	rig.s.Sources = append(rig.s.Sources, second)
+	rig.s.Bounds["a"], rig.s.Bounds["b"], rig.s.Default = 100, 10, 10
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
-		t.Fatal(res)
+		t.Fatalf("%+v %s", res, rig.out)
 	}
-	rig.src.inv = withAttr(rig.src.inv, "site", "")
-	if res := rig.sync(t); res.Outcome == OutcomeRefused {
-		t.Errorf("a policy that doesn't name site: %+v", res)
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	second.inv = setAttr(second.inv, "site", "")
+	res := rig.sync(t)
+	refusedFor(t, res, "of source b")
+	if strings.Contains(res.Reason, "of source a") {
+		t.Errorf("a is at 100: %s", res.Reason)
 	}
 }
 
-// Only the source that lost it is named; the other source that still has it doesn't hide the loss, and a first sync passes.
+// Only the source that lost it is named.
 func TestTwoSourcesOnlyOneLosesTheAttribute(t *testing.T) {
-	rig := newSyncRig(t, guardedPolicy(""), at("room", 20))
-	second := &memSource{name: "b", inv: at("room", 0)}
-	for i := 0; i < 20; i++ {
-		d := at("room", 40).Devices[20+i]
-		second.inv.Devices = append(second.inv.Devices, d)
-	}
+	rig := newSyncRig(t, guardedPolicy("", false), at("room", 20))
+	second := &memSource{name: "b", inv: at("room", 40)}
+	second.inv.Devices = second.inv.Devices[20:]
 	rig.s.Sources = append(rig.s.Sources, second)
 	rig.s.Bounds["b"] = 10
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
-	rig.src.inv = withAttr(rig.src.inv, "site", "")
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
 	res := rig.sync(t)
-	refusedFor(t, res, "no device of source a has site any more")
+	refusedFor(t, res, "of source a")
 	if strings.Contains(res.Reason, "source b") {
 		t.Errorf("%s", res.Reason)
 	}
 }
 
+// Any attribute a scope names counts: a field renamed or mistyped in map, and role: none. Every lost attribute is named with its count.
+func TestAnyAttributeAScopeNamesIsRefusedAndNamed(t *testing.T) {
+	for _, attr := range []string{"pci", "role"} {
+		pol := strings.Replace(guardedPolicy("", false), "match: {site: room}", "match: {"+attr+": yes}", 1)
+		rig := newSyncRig(t, pol, setAttr(at("room", 40), attr, "yes"))
+		if res := rig.sync(t); res.Outcome != OutcomePublished {
+			t.Fatalf("%s: %+v", attr, res)
+		}
+		rig.src.inv = setAttr(rig.src.inv, attr, "")
+		refusedFor(t, rig.sync(t), "40 of 40 devices of source a", attr+" on 40 devices, used in scope guarded")
+	}
+	// Two attributes at once are both said.
+	pol := strings.Replace(guardedPolicy("", false), "match: {site: room}", "match: {site: room, pci: yes}", 1)
+	rig := newSyncRig(t, pol, setAttr(at("room", 40), "pci", "yes"))
+	rig.sync(t)
+	rig.src.inv = setAttr(setAttr(rig.src.inv, "pci", ""), "site", "")
+	refusedFor(t, rig.sync(t), "pci on 40 devices", "site on 40 devices")
+}
+
+// A key group that names the attribute counts too, and says so.
+func TestAKeyGroupThatNamesTheLostAttributeIsSaid(t *testing.T) {
+	pol := strings.Replace(guardedPolicy("", true), "match: {attributes: {site: core}}, key_ref: core", "match: {attributes: {site: room}}, key_ref: lab_key", 1)
+	rig := lostRig(t, pol, at("room", 40))
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	refusedFor(t, rig.sync(t), "key group lab_key")
+}
+
+// A policy that doesn't name the attribute passes, and a first sync has nothing to lose.
+func TestAPolicyThatDoesNotNameTheAttributePasses(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	rig.src.inv = setAttr(rig.src.inv, "rack", "r1")
+	notRefusedForLoss(t, "rack", rig.sync(t))
+	rig = newSyncRig(t, syncPolicy, at("room", 40)) // no scope names site
+	if res := rig.sync(t); res.Outcome != OutcomePublished {
+		t.Fatal(res)
+	}
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	notRefusedForLoss(t, "site not named", rig.sync(t))
+}
+
 // The way out is the source's limit at 100, and a restart in between doesn't change the answer.
 func TestTheLimitAt100IsTheWayOutAndARestartKeepsTheCheck(t *testing.T) {
-	rig := lostRig(t, guardedPolicy(""))
-	rig.src.inv = withAttr(rig.src.inv, "site", "")
-	refusedFor(t, rig.sync(t), "no device of source a has site")
-	restarted := rig.syncer(rig.s.Key)
-	rig.s = restarted
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	refusedFor(t, rig.sync(t), "40 of 40 devices of source a")
+	rig.s = rig.syncer(rig.s.Key)
 	if err := rig.s.Restore(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	refusedFor(t, rig.sync(t), "no device of source a has site")
+	refusedFor(t, rig.sync(t), "40 of 40 devices of source a")
 	rig.s.Bounds["a"] = 100
-	if res := rig.sync(t); res.Outcome == OutcomeRefused && strings.Contains(res.Reason, "has site any more") {
-		t.Errorf("limit 100: %+v", res)
-	}
+	notRefusedForLoss(t, "limit 100", rig.sync(t))
 }

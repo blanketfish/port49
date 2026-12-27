@@ -793,6 +793,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				s.PolicyFile + ": " + oneLine(err)})
 		}
 	}
+	fresh := make([]deviceAttrs, len(inv.Devices)) // as the sources gave it, before devices are held
+	for i, d := range inv.Devices {
+		fresh[i] = deviceAttrs{d.Name, d.Attributes}
+	}
 	s.loadChanges(s.Now())
 	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, s.Now())
 	if err != nil {
@@ -840,7 +844,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		present[name] = true
 	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, sources); err != nil {
+	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, fresh); err != nil {
 		by := s.names()
 		// Every source, since the devices one lost may be in another now. None when the source left the config:
 		// reading the others doesn't mend that.

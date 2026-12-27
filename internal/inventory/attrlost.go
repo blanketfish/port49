@@ -5,15 +5,20 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
-// lostAttribute is why next must not replace the list in force: a source whose devices had an attribute set that a scope or a key group
-// in the policy names, and that is now set on none of its devices. Such a scope selects no device any more, so its grants stop, and a deny or a
-// second factor on it stops applying. It is one place that gives a reason, so that a change of the way out only changes the caller. "" is
-// no reason; a first sync has no list in force and passes. A source that has no device now is a removal, which the other limits judge.
-func lostAttribute(prev *Published, next *policy.Policy, sources map[string][]string) (source, reason string) {
-	if prev == nil || sources == nil {
+// lostAttribute is the reason next must not replace the list in force: too many devices of a source lost an attribute that a scope or a
+// key group in the policy names. Such a scope selects those devices no more, so their grants stop, and a deny or a second factor on it
+// stops applying, which no other limit sees. It counts the devices that are in the list in force and in the new one and had the
+// attribute set and have it unset now. fresh is the new list as the sources gave it, before devices are held, since a held device
+// keeps its old attributes and would hide the loss. A device belongs to the source that had it in the list in force, so renaming a
+// source hides nothing; a source the configuration no longer names, or an unknown one, takes the default limit. A changed value is no
+// loss. A source is refused when the count is over its limit and more than one device lost the attribute, so one cleared flag passes.
+// The first sync has no list in force and passes. One function gives the reason, so that an approval can replace the way out.
+func lostAttribute(prev *Published, next *policy.Policy, fresh []deviceAttrs, bounds map[string]int, def int) (source, reason string) {
+	if prev == nil || len(fresh) == 0 {
 		return "", ""
 	}
 	used := map[string][]string{} // attribute → the scopes and key groups that name it
@@ -24,8 +29,7 @@ func lostAttribute(prev *Published, next *policy.Policy, sources map[string][]st
 	}
 	for _, g := range next.KeyGroups() {
 		for attr := range g.Attributes {
-			who := "key group " + g.KeyRef
-			if !slices.Contains(used[attr], who) {
+			if who := "key group " + g.KeyRef; !slices.Contains(used[attr], who) {
 				used[attr] = append(used[attr], who)
 			}
 		}
@@ -33,23 +37,13 @@ func lostAttribute(prev *Published, next *policy.Policy, sources map[string][]st
 	if len(used) == 0 {
 		return "", ""
 	}
-	set := func(names []string, devs map[string]map[string]string) map[string]bool {
-		out := map[string]bool{}
-		for _, n := range names {
-			for attr, v := range devs[n] {
-				if v != "" {
-					out[attr] = true
-				}
-			}
-		}
-		return out
+	now := make(map[string]map[string]string, len(fresh))
+	for _, d := range fresh {
+		now[d.Name] = d.Attributes
 	}
-	was, now := map[string]map[string]string{}, map[string]map[string]string{}
+	was := make(map[string]map[string]string, len(prev.Inv.Devices))
 	for _, d := range prev.Inv.Devices {
 		was[d.Name] = d.Attributes
-	}
-	for _, d := range next.Devices() {
-		now[d.Name] = d.Attributes
 	}
 	names := make([]string, 0, len(prev.Doc.Sources))
 	for name := range prev.Doc.Sources {
@@ -57,28 +51,66 @@ func lostAttribute(prev *Published, next *policy.Policy, sources map[string][]st
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		if len(sources[name]) == 0 {
+		b, ok := bounds[name]
+		if !ok {
+			b = def
+		}
+		held := prev.Doc.Sources[name]
+		if b >= 100 || len(held) == 0 {
 			continue
 		}
-		before, after := set(prev.Doc.Sources[name], was), set(sources[name], now)
-		var gone []string
-		for attr := range used {
-			if before[attr] && !after[attr] {
-				gone = append(gone, attr)
+		lost := map[string]int{} // attribute → devices that lost it
+		devices := 0
+		for _, dev := range held {
+			after, there := now[dev]
+			if !there {
+				continue // removed: a removal, which the other limits count
+			}
+			any := false
+			for attr := range used {
+				if was[dev][attr] != "" && after[attr] == "" {
+					lost[attr]++
+					any = true
+				}
+			}
+			if any {
+				devices++
 			}
 		}
-		slices.Sort(gone)
-		if len(gone) == 0 {
+		if devices < 2 || !bundle.OverLimit(devices, len(held), b, false) {
 			continue
 		}
-		attr := gone[0]
-		who := used[attr]
-		slices.Sort(who)
-		return name, fmt.Sprintf("no device of source %s has %s any more, and the policy uses it in %s. Those scopes and key groups would select no "+
-			"device of this source: their grants stop, and so may a deny or a second factor that they carry. Put %s back in the source's map in "+
-			"port49-inventory.yaml (a custom field, or the built-in line), or take %s out of those scopes and key groups first. If the change is meant, "+
-			"set safety.max_removed_percent: 100 for source %s in port49-inventory.yaml and restart port49-inventory, and set it back after the sync",
-			name, attr, strings.Join(who, ", "), attr, attr, name)
+		return name, lostReason(name, devices, len(held), b, lost, used)
 	}
 	return "", ""
+}
+
+// deviceAttrs is what the check reads of a device: its name and attributes.
+type deviceAttrs struct {
+	Name       string
+	Attributes map[string]string
+}
+
+func lostReason(source string, devices, of, limit int, lost map[string]int, used map[string][]string) string {
+	attrs := make([]string, 0, len(lost))
+	for attr := range lost {
+		attrs = append(attrs, attr)
+	}
+	slices.Sort(attrs)
+	var parts []string
+	for _, attr := range attrs {
+		who := slices.Clone(used[attr])
+		slices.Sort(who)
+		list := strings.Join(who[:min(len(who), 3)], ", ")
+		if more := len(who) - 3; more > 0 {
+			list += fmt.Sprintf(" and %d more", more)
+		}
+		parts = append(parts, fmt.Sprintf("%s on %d devices, used in %s", attr, lost[attr], list))
+	}
+	return fmt.Sprintf("the list in force stays. Most likely map in port49-inventory.yaml has `site: none`, or a field that is wrong: correct that line. "+
+		"%d of %d devices of source %s would lose an attribute that the policy uses (%s), more than its safety.max_removed_percent (%d%%). "+
+		"Those scopes and key groups would select these devices no more: their grants stop, and so may a deny or a second factor that they carry. "+
+		"If the change is meant, take the attribute out of those scopes and key groups first, or set safety.max_removed_percent: 100 for source %s "+
+		"in port49-inventory.yaml, restart port49-inventory, and set it back after the sync",
+		devices, of, source, strings.Join(parts, "; "), limit, source)
 }
