@@ -30,8 +30,8 @@ func TestACurveWrittenOutIsSaidAsLibykcs11sFormAndNotAsAWrongPoint(t *testing.T)
 		t.Fatalf("params %d bytes", len(params))
 	}
 	_, err := ecPublic(ckkEC, params, point)
-	if err == nil || !strings.Contains(err.Error(), "libykcs11 gave the key's curve in a form port49 does not read") ||
-		!strings.Contains(err.Error(), "2.3.1 or newer") || !strings.Contains(err.Error(), "in use") || strings.Contains(err.Error(), "not on the key's curve") {
+	if err == nil || !strings.Contains(err.Error(), "the key's curve is given in a form port49 does not read") ||
+		!strings.Contains(err.Error(), "before 2.3.1") || !strings.Contains(err.Error(), "in use") || strings.Contains(err.Error(), "not on the key's curve") {
 		t.Fatalf("%v", err)
 	}
 	// The named curve, as 2.3.1 and a key made on the YubiKey give it, reads.

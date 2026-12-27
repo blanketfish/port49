@@ -1,6 +1,6 @@
 # L108 — yubikey-5c-nfc
 
-**One run by hand on one real key, not by the lab harness. Every cell that ran passed or found its cause. The second run's undo ran, but its output was not kept: the person reported that the key is clean and they are done.**
+**One run by hand on one real key, not by the lab harness. Every cell has a result. Cell b FAILED by its own rule (port49 does not show the imported key as usable) and its cause was found. The second run's undo ran, but its output was not kept: the person reported that the key is clean and they are done. The first run's undo is the evidence for cell e.**
 A person ran two hand-written tests on a YubiKey 5C NFC and reported what they saw: first the first five steps of a test and its undo, then a second
 test whose nine steps all passed.
 
@@ -22,14 +22,15 @@ test whose nine steps all passed.
 | imported key, port49 | an ECCP256 key imported into slot 95 with `ykman piv keys import`, no certificate; `port49 hwkey status --touch-slot 95` | `touch_slot: false`, reason `pkcs11: the token shows no public key or certificate for ...id=%18` (first build); with the second build `the token lists a public key ... but port49 could not read it (pkcs11: the EC point is not on the key's curve)` |
 | imported key, ykman | `ykman piv keys info 95` | ykman 5.8.0 and 5.2.1 both showed the key: `Key slot: 95 (RETIRED20)`, ECCP256, `Origin: IMPORTED`, PIN once, touch always |
 | imported key, listings | `pkcs11-tool -O`, and port49's own module listing (`p49list`) | The public key object with id 18 is listed and its EC_PARAMS is the whole curve written out: `ec_params=250 bytes`, `ec_point=67 bytes`, key type `0x3`. The keys in 9a and 9c show the curve's name (`ec_params=10 bytes`, OID 1.2.840.10045.3.1.7). Private key objects: 0 (no login) |
-| empty slot, ykman | `ykman piv keys info 95` | ykman 5.2.1: `ERROR: No key stored in slot 95 (RETIRED20).` (5.8.0 prints `Error: ...`) |
+| empty slot, ykman | `ykman piv keys info 95` | ykman 5.2.1: `ERROR: No key stored in slot 95 (RETIRED20).` (5.8.0 prints `Error: ...`, from ykman's source; the script matches that text, and nobody saw it on the key) |
 | throwaway key deleted | `ykman piv keys delete 95` | Slot 95 empty again, `ykman piv info` as at the start |
 | key by port49's printed line | the printed line, expected character for character, run for the recorded key only, certificate held back | Made an ECCP256 key in slot 95 |
 | chain | `port49 hwkey status --touch-slot 95` against the session key in 9a | **PASS:** `touch_attested`, `touch_policy` and `same_token` true, checked by port49 itself. The shipped roots accept the attestation chain that Yubico uses from firmware 5.7.4, for a key made on a 5.8.0 |
 | certificate | `ykman piv certificates generate` with the PIN and one touch | Made |
 | setup, status | `port49 hwkey setup --touch-slot 95` into a private empty config, then `status` | Wrote `issued_key` and `touch_key`; both ended with `Ready.`, every line checked |
 | nothing else | `ykman piv info` before and after | The only difference is slot 95 |
-| undo of the second run | the script's undo | Ran; its output was not kept. The person reported the key is clean. Not shown by a saved `ykman piv info` |
+| undo, first run | the imported key deleted | `ykman piv info` as at the start (cell e) |
+| undo, second run | the script's undo | Ran; its output was not kept. The person reported the key is clean |
 
 ## What this shows
 
@@ -39,7 +40,7 @@ test whose nine steps all passed.
   2.3.1 has it right. Ubuntu 22.04 and 24.04 ship 2.2.0. Every call returns CKR_OK, so only a reader that checks the curve notices. The fault is in
   libykcs11, not in port49's reading.
 - port49 does not read a curve written out: the keys it would help are imported ones with no attestation, which cannot be a touch or sign-in key.
-  Its error says libykcs11 gave the curve in a form it does not read, that 2.3.1 or newer fixes it, and that the slot is in use.
+  Its error says the curve is given in a form port49 does not read (libykcs11 before 2.3.1 does this for an imported key), that port49 cannot use an imported key, and that the slot is in use.
 - A key made on the YubiKey gets its public key from the attestation certificate, which names the curve: it reads, and the whole chain of firmware
   5.8.0 passes against the shipped roots.
 - The only check that protects a key is `ykman piv keys info SLOT`, and it was right with both ykman versions. port49 therefore never says a slot is

@@ -37,7 +37,7 @@ var humanEntries = []humanEntry{
 	{[]string{hwkeysetup.CheckTouchSlot}, func(_, touch string, _ map[string]hwkeysetup.Check) string {
 		return "touch key (slot " + touch + ")"
 	}},
-	{[]string{hwkeysetup.CheckAttestationRoots}, fixed("Yubico's certificates found")},
+	{[]string{hwkeysetup.CheckAttestationRoots}, fixed("Yubico's certificates")},
 	{[]string{hwkeysetup.CheckSessionAttested, hwkeysetup.CheckTouchAttested}, fixed("genuine YubiKey")},
 	{[]string{hwkeysetup.CheckTouchPolicy}, fixed("touch key asks for a touch every time")},
 	{[]string{hwkeysetup.CheckSameToken}, fixed("both keys on one YubiKey")},
