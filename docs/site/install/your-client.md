@@ -28,7 +28,6 @@ not the CA of your people's certificates.
     broker: https://broker.example.com:8443
     broker_ca: ~/.port49/broker-ca.pem
     method: oidc
-    oidc_redirect_port: 18749
     ```
 
     If your company's own CA issued the provider's certificate, add [`oidc_ca`](../reference/config/client.md#oidc_ca) with that CA's file.
