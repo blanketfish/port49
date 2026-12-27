@@ -7,6 +7,8 @@ description: "Who may do what on which devices: the parts of a policy file, how 
 
 Write down who may log in to which device, and what they may run there. To start from a finished policy, copy one of the [examples](examples.md).
 
+You edit the policy on **your computer**.
+
 ## The parts of a policy {#the-pieces}
 
 A policy answers three questions, and a grant puts the answers together:
@@ -94,7 +96,7 @@ If a role with a `deny` is used on a scope with a `match`, you must write the li
 ```yaml title="policy.yaml"
 scopes:
   - name: eos_unpatched
-    match: {platform: arista_eos, os_version: {lt: "4.31.2F"}}
+    match: {platform: arista_eos, os_version: {lt: "4.31.2F"}}   # set os_version in your inventory first
     on_missing: include
     attached_roles: {humans: [no_bash]}
 roles:
