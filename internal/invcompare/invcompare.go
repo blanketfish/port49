@@ -1,0 +1,82 @@
+// Package invcompare is what `port49 inventory diff`, `port49 inventory export` and
+// `port49d inventory compare` share: asking the inventory service for its list, and judging a
+// new list against the one in force as port49d's reload does.
+package invcompare
+
+import (
+	"context"
+	"crypto/ed25519"
+	"fmt"
+	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/policy"
+)
+
+// Check is what port49d's reload of the inventory alone refuses: too many devices taken out of
+// service (bundle.Check), and more changed keys, transports or addresses than the limit allows,
+// unless inventory.allow_changes names exactly this change. nil means port49d would take new.
+func Check(old, new *policy.Policy, l config.InventoryLimits, now time.Time) error {
+	if err := bundle.Check(old, new, l.MaxRemovedPercent, now); err != nil {
+		return err
+	}
+	changes := bundle.ConnectionChanges(old, new, now)
+	id := bundle.ChangeID(changes)
+	if len(changes) <= l.MaxConnectionChanges || id == l.AllowChanges {
+		return nil
+	}
+	return fmt.Errorf("%s; those devices can't log in until each one is changed too; if that is planned, set "+
+		"inventory.allow_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
+		bundle.TooManyConnectionChanges(changes, l.MaxConnectionChanges), id)
+}
+
+// Service is the part of the inventory client that Fetch asks.
+type Service interface {
+	Bundle(ctx context.Context, etag string) (raw []byte, newETag string, notModified bool, err error)
+	BundleAt(ctx context.Context, seq int64) ([]byte, error)
+}
+
+// FetchError is the service not answering with a bundle.
+type FetchError struct{ Err error }
+
+func (e *FetchError) Error() string { return e.Err.Error() }
+func (e *FetchError) Unwrap() error { return e.Err }
+
+// OpenError is a bundle that does not open under the verify keys.
+type OpenError struct{ Err error }
+
+func (e *OpenError) Error() string { return e.Err.Error() }
+func (e *OpenError) Unwrap() error { return e.Err }
+
+// SequenceError is a genuine bundle that is not the one asked for.
+type SequenceError struct{ Got, Want int64 }
+
+func (e *SequenceError) Error() string {
+	return fmt.Sprintf("the service answered bundle %d for bundle %d", e.Got, e.Want)
+}
+
+// Fetch is the bundle the service publishes, or bundle from from its history when from is 1 or
+// more, opened against keys as port49d opens it: nothing in it is used before the signature
+// verifies.
+func Fetch(ctx context.Context, c Service, keys []ed25519.PublicKey, from int64) (bundle.Document, admission.Inventory, error) {
+	var raw []byte
+	var err error
+	if from > 0 {
+		raw, err = c.BundleAt(ctx, from)
+	} else {
+		raw, _, _, err = c.Bundle(ctx, "")
+	}
+	if err != nil {
+		return bundle.Document{}, admission.Inventory{}, &FetchError{err}
+	}
+	doc, inv, err := bundle.Open(raw, keys)
+	if err != nil {
+		return bundle.Document{}, admission.Inventory{}, &OpenError{err}
+	}
+	if from > 0 && doc.Sequence != from {
+		return bundle.Document{}, admission.Inventory{}, &SequenceError{Got: doc.Sequence, Want: from}
+	}
+	return doc, inv, nil
+}
