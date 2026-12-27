@@ -186,7 +186,7 @@ func TestL82TargetPinsTheChartAndDeletesTheCluster(t *testing.T) {
 		t.Error("l82_test.go does not read the Secret's key names through the template that prints names only")
 	}
 	if !strings.Contains(src, "ExternalSecretFromExample(") || strings.Contains(src, `"creationPolicy"`) {
-		t.Error("l82_test.go does not build its ExternalSecret from the shipped example, or sets creationPolicy itself: (d) measures what operators copy, Owner included")
+		t.Error("l82_test.go does not build its ExternalSecret from the shipped example, or sets creationPolicy itself: (d) measures what operators copy, creationPolicy included")
 	}
 	if strings.Contains(src, "labOccupyForRun") || strings.Contains(src, "labGuardAt") {
 		t.Error("l82_test.go takes the lab lock: there is no shared lab host in CI, and the key-host guard alone refuses on a developer machine")
@@ -386,5 +386,22 @@ func TestTheEtcdExampleHasOneAccessModesLineForTheLocalClassRewrite(t *testing.T
 	}
 	if n := strings.Count(string(b), "accessModes: [ReadWriteOnce]"); n != 1 {
 		t.Fatalf("the etcd example has %d accessModes lines, want 1", n)
+	}
+}
+
+// The smoke's group eso installs the operator from the pinned chart, so the smoke target must build it and name it. make expands a
+// target's prerequisites when it reads the line, so ESO_VERSION must be defined above kind-smoke, or the prerequisite is
+// `bin/external-secrets-.tgz` and nothing downloads the chart.
+func TestKindSmokeBuildsAndNamesTheOperatorChart(t *testing.T) {
+	mk := read(t, "Makefile")
+	at, smoke := strings.Index(mk, "\nESO_VERSION ?="), strings.Index(mk, "\nkind-smoke:")
+	if at < 0 || smoke < 0 || at > smoke {
+		t.Errorf("ESO_VERSION is defined at %d and kind-smoke at %d: the variable must come first", at, smoke)
+	}
+	if !strings.Contains(mk[smoke:smoke+400], "bin/external-secrets-$(ESO_VERSION).tgz") {
+		t.Error("kind-smoke does not depend on the operator's chart")
+	}
+	if r := recipe(t, "kind-smoke"); !strings.Contains(r, "ESO_CHART=$(CURDIR)/bin/external-secrets-$(ESO_VERSION).tgz") {
+		t.Errorf("kind-smoke does not give the test ESO_CHART:\n%s", r)
 	}
 }

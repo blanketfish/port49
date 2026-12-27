@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -604,4 +605,280 @@ func yamlValues(body string) []string {
 		out = append(out, t)
 	}
 	return out
+}
+
+// ---- One example for every Secret the chart reads (External Secrets) ----
+
+var esoFiles = []string{"external-secret.yaml", "external-secret-install.yaml", "external-secret-inventory.yaml"}
+
+// exampleDocs decodes one example file.
+func exampleDocs(t *testing.T, file string) []doc {
+	t.Helper()
+	return decodeDocs(t, file, []byte(read(t, "deploy/helm/port49/examples/"+file)))
+}
+
+// readmeValues is the first values.yaml block of the README's step 4: what an operator who follows it installs with.
+func readmeValues(t *testing.T) string {
+	t.Helper()
+	m := regexp.MustCompile("(?s)```yaml title=\"values.yaml\"\n(    keys: .*?)\n    ```").FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
+	if m == nil {
+		t.Fatal("the README has no values.yaml block that starts with keys:")
+	}
+	var out []string
+	for _, l := range strings.Split(m[1], "\n") {
+		out = append(out, strings.TrimPrefix(l, "    "))
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
+// secretKeysTheChartReads is, for every Secret that a pod of the README's install mounts (with the inventory service on),
+// the files in it that the rendered configs and the starting policy name: Secret name -> file names.
+func secretKeysTheChartReads(t *testing.T) map[string]map[string]bool {
+	t.Helper()
+	dir := t.TempDir()
+	policy, err := yaml.Marshal(map[string]any{"policy": read(t, "deploy/helm/port49/examples/policy.yaml"),
+		"inventory": read(t, "deploy/helm/port49/examples/inventory.yaml")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pub := signingKey(t)
+	files := map[string]string{"1-readme.yaml": readmeValues(t), "2-policy.yaml": string(policy),
+		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub})}
+	var paths []string
+	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml"} {
+		p := filepath.Join(dir, n)
+		if err := os.WriteFile(p, []byte(files[n]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+	}
+	docs := goRender(t, paths...)
+	var text strings.Builder
+	for _, d := range of(docs, "ConfigMap") {
+		for _, v := range at(d, "data").(map[string]any) {
+			text.WriteString(str(v) + "\n")
+		}
+	}
+	out := map[string]map[string]bool{}
+	for _, sts := range of(docs, "StatefulSet") {
+		p := pod(sts)
+		secretOf := map[string]string{}
+		for _, v := range list(at(p, "volumes")) {
+			if s := str(at(v, "secret", "secretName")); s != "" {
+				secretOf[str(at(v, "name"))] = s
+			}
+		}
+		for _, c := range containers(p) {
+			for _, m := range list(at(c, "volumeMounts")) {
+				s, ok := secretOf[str(at(m, "name"))]
+				if !ok {
+					continue
+				}
+				if out[s] == nil {
+					out[s] = map[string]bool{}
+				}
+				re := regexp.MustCompile(regexp.QuoteMeta(strings.TrimSuffix(str(at(m, "mountPath")), "/")) + `/([A-Za-z0-9_.-]+)`)
+				for _, f := range re.FindAllStringSubmatch(text.String(), -1) {
+					out[s][f[1]] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// secretsExamplesMake is Secret name -> keys, from the ExternalSecrets of the given files.
+func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bool {
+	t.Helper()
+	out := map[string]map[string]bool{}
+	for _, f := range files {
+		for _, d := range exampleDocs(t, f) {
+			if kindOf(d) != "ExternalSecret" {
+				continue
+			}
+			name := str(at(d, "spec", "target", "name"))
+			if name == "" {
+				name = nameOf(d)
+			}
+			if out[name] == nil {
+				out[name] = map[string]bool{}
+			}
+			for _, e := range list(at(d, "spec", "data")) {
+				out[name][str(at(e, "secretKey"))] = true
+			}
+		}
+	}
+	return out
+}
+
+// Every Secret the README's install reads, and every file in it, comes out of the External Secrets examples, and the
+// examples make no Secret and no file that the chart doesn't read.
+func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
+	want := secretKeysTheChartReads(t)
+	for _, s := range []string{"port49-device-keys", "port49-encryption", "port49-etcd-ca", "port49-etcd-port49d", "port49-etcd-broker",
+		"port49-broker-tls", "port49-inventory", "port49-inventory-tls"} {
+		if want[s] == nil {
+			t.Errorf("the chart does not read %s with the README's values and the inventory service: the test's list is out of date", s)
+		}
+	}
+	got := secretsExamplesMake(t, esoFiles...)
+	for s, keys := range want {
+		if s == "port49-device-keys" {
+			continue // its keys are the policy's versions; checked below
+		}
+		for k := range keys {
+			if !got[s][k] {
+				t.Errorf("no ExternalSecret makes %s with the file %s that the chart reads", s, k)
+			}
+		}
+	}
+	if len(got["port49-device-keys"]) == 0 {
+		t.Error("no ExternalSecret makes port49-device-keys")
+	}
+	for s, keys := range got {
+		if want[s] == nil {
+			t.Errorf("an ExternalSecret makes %s, which the chart never reads", s)
+			continue
+		}
+		for k := range keys {
+			if s == "port49-device-keys" {
+				if !versionedKey.MatchString(k) {
+					t.Errorf("%s has the key %s, which is not <ref>_v<N>", s, k)
+				}
+				continue
+			}
+			if !want[s][k] {
+				t.Errorf("an ExternalSecret puts %s in %s, but the chart reads only %v", k, s, want[s])
+			}
+		}
+	}
+	// the policy's one starting version must be in the example's Secret
+	if !got["port49-device-keys"]["core_v1"] {
+		t.Errorf("port49-device-keys lacks core_v1, which examples/policy.yaml names: %v", got["port49-device-keys"])
+	}
+}
+
+// Each ExternalSecret: the namespaced store of external-secret.yaml, the Owner and Retain policies, and the refresh that
+// suits the value. The encryption key is the one a refresh must never change under a running port49: its entry is read
+// again only when the ExternalSecret is edited (refreshPolicy OnChange), so a changed value in the manager reaches no pod.
+func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
+	n := 0
+	seen := map[string]string{}
+	for _, f := range esoFiles {
+		for _, d := range exampleDocs(t, f) {
+			switch kindOf(d) {
+			case "ExternalSecret":
+				n++
+				name := nameOf(d)
+				if str(d["apiVersion"]) != "external-secrets.io/v1" {
+					t.Errorf("%s/%s: apiVersion %v", f, name, d["apiVersion"])
+				}
+				if str(at(d, "spec", "secretStoreRef", "kind")) != "SecretStore" || str(at(d, "spec", "secretStoreRef", "name")) != "port49-vault" {
+					t.Errorf("%s/%s: store %v, want the SecretStore port49-vault of external-secret.yaml", f, name, at(d, "spec", "secretStoreRef"))
+				}
+				// No owner: deleting the ExternalSecret, `helm uninstall` or a helm upgrade without it must not delete the Secret, the encryption key's above all.
+				if str(at(d, "spec", "target", "deletionPolicy")) != "Retain" || str(at(d, "spec", "target", "creationPolicy")) != "CreateOrMerge" {
+					t.Errorf("%s/%s: target %v, want creationPolicy CreateOrMerge and deletionPolicy Retain", f, name, at(d, "spec", "target"))
+				}
+				// A template with metadata alone: ESO then copies no labels from the ExternalSecret (Argo CD's tracking label would make the Secret
+				// look like its own and prune it) and still writes the data as it is (no template data, templateFrom, type or merge policy).
+				tpl, _ := at(d, "spec", "target", "template").(map[string]any)
+				if str(at(tpl, "metadata", "annotations", "argocd.argoproj.io/sync-options")) != "Prune=false" || len(tpl) != 1 || len(at(tpl, "metadata").(map[string]any)) != 1 {
+					t.Errorf("%s/%s: target.template is %v, want only metadata.annotations with argocd.argoproj.io/sync-options: Prune=false", f, name, tpl)
+				}
+				if at(d, "metadata", "namespace") != nil {
+					t.Errorf("%s/%s names a namespace: the example is applied with kubectl -n", f, name)
+				}
+				pairKey := map[string]string{}
+				for _, e := range list(at(d, "spec", "data")) {
+					if str(at(e, "remoteRef", "key")) == "" {
+						t.Errorf("%s/%s: entry %v has no remote key", f, name, at(e, "secretKey"))
+					}
+					key, prop, sk := str(at(e, "remoteRef", "key")), str(at(e, "remoteRef", "property")), str(at(e, "secretKey"))
+					wantProp := "value" // one field in the Vault secret
+					if sk == "tls.crt" || sk == "tls.key" {
+						// a certificate and its key are one Vault secret with two fields, written by one command, so a refresh can't mix two renewals
+						wantProp = strings.ReplaceAll(sk, ".", "_")
+					}
+					if prop != wantProp {
+						t.Errorf("%s/%s: entry %s has property %q, want %q", f, name, sk, prop, wantProp)
+					}
+					if at(e, "remoteRef", "version") != nil {
+						t.Errorf("%s/%s: entry %s names a version: a Vault KV v2 version is the store's business", f, name, sk)
+					}
+					if seen[key+"#"+prop] != "" {
+						t.Errorf("%s/%s: entry %s reads %s %s, which %s reads too", f, name, sk, key, prop, seen[key+"#"+prop])
+					}
+					seen[key+"#"+prop] = name + "/" + sk
+					pairKey[sk] = key
+					if sk == "encryption.key" || strings.HasPrefix(sk, "encryption-") {
+						if str(at(e, "remoteRef", "decodingStrategy")) != "Base64" {
+							t.Errorf("%s/%s: %s has decodingStrategy %q: the key is 32 raw bytes, which Vault can't hold as text, so it is stored as base64 and decoded here", f, name, sk, at(e, "remoteRef", "decodingStrategy"))
+						}
+					} else if at(e, "remoteRef", "decodingStrategy") != nil {
+						t.Errorf("%s/%s: %s decodes its value, but it is text", f, name, sk)
+					}
+				}
+				if c, k := pairKey["tls.crt"], pairKey["tls.key"]; c != k {
+					t.Errorf("%s/%s: tls.crt is read from %s and tls.key from %s: one Vault secret holds both", f, name, c, k)
+				}
+				enc := str(at(d, "spec", "target", "name")) == "port49-encryption"
+				policy, interval := str(at(d, "spec", "refreshPolicy")), str(at(d, "spec", "refreshInterval"))
+				if enc && (policy != "OnChange" || len(list(at(d, "spec", "data"))) == 0) {
+					t.Errorf("%s/%s: refreshPolicy %q, want OnChange: a refresh must never change the encryption key under a running port49", f, name, policy)
+				}
+				if !enc && policy != "" && policy != "Periodic" {
+					t.Errorf("%s/%s: refreshPolicy %q, want the default, so that a renewed certificate or a new key version arrives", f, name, policy)
+				}
+				if !enc && interval == "" {
+					t.Errorf("%s/%s has no refreshInterval", f, name)
+				}
+			case "SecretStore":
+				if str(at(d, "spec", "provider", "vault", "version")) != "v2" || str(at(d, "spec", "provider", "vault", "path")) != "secret" {
+					t.Errorf("%s: the store reads %v, want KV version v2 at the mount secret (the `vault kv put -mount=secret` of the commands)", f, at(d, "spec", "provider", "vault"))
+				}
+			case "ClusterSecretStore":
+				t.Errorf("%s holds a ClusterSecretStore: the cluster-wide store is external-secret-clusterstore.yaml only", f)
+			}
+		}
+	}
+	if n < 8 {
+		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 8 Secrets", n)
+	}
+	// the cluster-wide option can serve any of them: its ExternalSecret names a ClusterSecretStore with conditions (checked above)
+}
+
+// The cluster-wide example is the same device-keys ExternalSecret as external-secret.yaml, apart from where it is and which store it names.
+func TestTheClusterStoreExampleReadsTheSameDeviceKeys(t *testing.T) {
+	pick := func(file string) doc {
+		for _, d := range exampleDocs(t, file) {
+			if kindOf(d) == "ExternalSecret" {
+				return d
+			}
+		}
+		t.Fatalf("%s has no ExternalSecret", file)
+		return nil
+	}
+	a, b := pick("external-secret.yaml"), pick("external-secret-clusterstore.yaml")
+	if !reflect.DeepEqual(at(a, "spec", "data"), at(b, "spec", "data")) || !reflect.DeepEqual(at(a, "spec", "target"), at(b, "spec", "target")) {
+		t.Errorf("the cluster-store example reads %v into %v, but external-secret.yaml reads %v into %v",
+			at(b, "spec", "data"), at(b, "spec", "target"), at(a, "spec", "data"), at(a, "spec", "target"))
+	}
+}
+
+// The commented second key of the rotation is what people uncomment, so it carries the same decoding as the first.
+func TestTheCommentedRotationEntryDecodesBase64Too(t *testing.T) {
+	lines := strings.Split(read(t, "deploy/helm/port49/examples/external-secret-install.yaml"), "\n")
+	found := false
+	for i, l := range lines {
+		if strings.Contains(l, "# - secretKey: encryption-e2") {
+			found = true
+			if i+1 >= len(lines) || !strings.Contains(lines[i+1], "remoteRef:") || !strings.Contains(lines[i+1], "decodingStrategy: Base64") {
+				t.Errorf("the commented encryption-e2 entry has no decodingStrategy: Base64 on its remoteRef line: %q", lines[i+1])
+			}
+		}
+	}
+	if !found {
+		t.Error("external-secret-install.yaml has no commented encryption-e2 entry")
+	}
 }

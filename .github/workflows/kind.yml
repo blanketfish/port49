@@ -20,6 +20,7 @@ jobs:
   # One job per group of the smoke's cells (tests/kind/groups.go), each on its own cluster and at the same
   # time. tests/ci fails a list here that is not the groups, and tests/kind fails a cell in no group or two.
   # Their checks are kind-cells (<group>); the required check kind-smoke is the summary job at the end.
+  # kind-cells (eso) is the one whose Secrets all come from the shipped External Secrets examples (tests/kind/eso.go).
   smoke:
     name: kind-cells (${{ matrix.group }})
     runs-on: ubuntu-24.04
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [core, policy, inventory]
+        group: [core, policy, inventory, eso]
     env:
       PORT49_SMOKE_ON_KEY_HOST: "1"
     permissions: {contents: read}
