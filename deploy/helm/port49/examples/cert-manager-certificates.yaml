@@ -1,0 +1,67 @@
+# The three certificates of etcd's CA that the chart reads, made by cert-manager instead of by hand or from Vault.
+# Apply with `kubectl -n port49` (the release's namespace). Not here: the CA's own file (port49-etcd-ca, ca.crt only; it
+# is public, so make it as the README does or with external-secret-install.yaml) and the broker's HTTPS certificate,
+# whose Secret also holds ca.crt, the CA of your people's certificates, and cert-manager would write its issuer's CA
+# there. Use external-secret-install.yaml or the README for that one.
+#
+# etcd's CA is the key to etcd. etcd takes a user from a certificate's common name and accepts every certificate of
+# its CA, so whoever can issue from it can make a certificate named `root`. cert-manager issues for anyone who can
+# create a Certificate that names this Issuer, in this namespace: let only the people who run port49 do that
+# (Kubernetes RBAC on `certificates.cert-manager.io`), and keep the key's Secret from everyone else.
+#
+# First, once, put etcd's CA and its key in the namespace:
+#   kubectl -n port49 create secret tls port49-etcd-ca-keypair --cert=etcd-ca.pem --key=etcd-ca-key.pem
+#
+# Written against cert-manager v1 and checked only against the rules above (tests/helm). We haven't run it on a cluster.
+#
+# A renewed certificate reaches the Secret's files, but port49d and the broker read theirs only when they start:
+# restart them after a renewal (docs: renew the etcd certificates). cert-manager renews 60 days before expiry, ahead
+# of port49's 30-day warning.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: port49-etcd-ca
+spec:
+  ca: {secretName: port49-etcd-ca-keypair}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: port49-etcd-port49d
+spec:
+  secretName: port49-etcd-port49d
+  commonName: port49d
+  usages: [client auth]
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  issuerRef: {name: port49-etcd-ca, kind: Issuer, group: cert-manager.io}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: port49-etcd-broker
+spec:
+  secretName: port49-etcd-broker
+  commonName: port49-broker
+  usages: [client auth]
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  issuerRef: {name: port49-etcd-ca, kind: Issuer, group: cert-manager.io}
+---
+# Only for the inventory service (README: inventoryService.tls). It is for servers only: with `client auth` left out,
+# it can't be used to log in to etcd. port49d and the broker check it against etcd's CA and this name.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: port49-inventory-tls
+spec:
+  secretName: port49-inventory-tls
+  commonName: port49-inventory
+  dnsNames: [port49-inventory.port49.svc]
+  usages: [server auth]
+  duration: 8760h
+  renewBefore: 1440h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  issuerRef: {name: port49-etcd-ca, kind: Issuer, group: cert-manager.io}
