@@ -54,7 +54,7 @@ func TestTheKeyRotationPageSavesTheNewDeviceKeyInLocal(t *testing.T) {
 	if !strings.Contains(makeKey, "key device tacacs_v2 ") {
 		t.Errorf("the first command no longer makes tacacs_v2: %q", makeKey)
 	}
-	want := "(umask 077; docker compose cp port49d:/run/port49/keys/tacacs_v2 - > " + savedDeviceKey + ")"
+	want := "(umask 077; docker compose cp port49d:/etc/port49/keys/tacacs_v2 - > " + savedDeviceKey + ")"
 	if saveKey != want {
 		t.Errorf("the command that saves the key is\n  %s\nwant\n  %s\nThe umask makes the copy readable by "+
 			"its owner alone, and the redirect keeps the key off the terminal.", saveKey, want)

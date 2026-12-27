@@ -44,7 +44,8 @@ If a device connects from another address, such as a loopback, name that interfa
 ## Choose the devices {#filter-devices}
 
 port49 reads active devices that have every tag in
-[`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags). Write a tag's slug, or its name in Nautobot.
+[`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags), which is `[port49]` unless you write it. Write a tag's
+slug, or its name in Nautobot. `tags: []` reads every active device.
 
 !!! warning "A working device without the tag loses its logins"
     Before you add a tag to the filter of a running port49, tag every device port49 serves. Then do a dry run. It says how many devices
@@ -128,8 +129,10 @@ port49 reads virtual firewalls and routers only if you ask. Tag them in NetBox o
 ```yaml title="port49-inventory.yaml"
 sync:
   - name: netbox
-    virtual_machines: {filter: {tags: [port49]}}
+    virtual_machines: {}
 ```
+
+This reads the virtual machines that have the tag `port49`. To use other tags, write `virtual_machines: {filter: {tags: [firewall]}}`.
 
 Each needs a name, a platform and a primary IP, as a device does. Keep ordinary servers out: with many of them, the
 [limit on removed devices](../../operate/devices/remove-many.md) no longer protects your network devices. In Nautobot, the tag must allow

@@ -86,21 +86,6 @@ func Defaults() map[string][]string {
 	return out
 }
 
-// EnableUsername is what a platform's enable START carries in the `user`
-// field. Every platform measured carries the operator's own username:
-// vEOS 4.32.2F and Catalyst 8000V 17.13.01a, both with service=enable
-// (tests/lab/results/L3-arista_eos.md, L3-cisco_iosxe.md), and NX-OS 10.x has
-// no enable exchange at all (L3-nxos-cisco_nxos.md). No device in this lab has
-// been observed sending $enab{level}$.
-//
-// EnableEnab exists so the shape has a name and a refusal rather than an
-// implementation nothing has ever exercised. Validate refuses it, in a
-// built-in adapter and an operator's alike.
-const (
-	EnablePrincipal = "principal"
-	EnableEnab      = "enab"
-)
-
 // sessionDiscriminators names the AV pair whose value separates two sessions of
 // one user on one device, per platform (spec §5.8). Every entry is measured:
 //

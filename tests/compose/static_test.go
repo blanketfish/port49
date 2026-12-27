@@ -147,7 +147,7 @@ encryption:
   current: {id: c1, secret_ref: "env:FAKE_SEALING"}
 keys:
   k:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/tacacs_v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/tacacs_v1"}
 stores:
   directory:
     etcd:

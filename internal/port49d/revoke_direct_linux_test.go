@@ -66,7 +66,7 @@ func directBroker(t *testing.T, st store.Store, runTimeout time.Duration) *broke
 	if err != nil {
 		t.Fatal(err)
 	}
-	brk.Sessions = session.New(st, time.Now, time.Hour, time.Hour)
+	brk.Sessions = session.New(st, time.Now, time.Hour)
 	brk.Persist = persister(st, filepath.Join(safeDir(t), "revocations.json"), nil, nil, m)
 	brk.RevokeTimeout = runTimeout
 	return brk

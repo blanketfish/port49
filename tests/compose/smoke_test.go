@@ -158,7 +158,7 @@ type composeRotator struct {
 	policy []byte
 }
 
-func (c composeRotator) KeyDir() string     { return "/run/port49/keys" }
+func (c composeRotator) KeyDir() string     { return "/etc/port49/keys" }
 func (c composeRotator) BasePolicy() []byte { return c.policy }
 
 func (c composeRotator) sh(stdin []byte, script string, args ...string) error {

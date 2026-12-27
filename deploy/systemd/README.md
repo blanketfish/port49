@@ -167,7 +167,7 @@ revoked. Many don't, AD CS and step-ca among them. Then set `certificate_status`
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
     certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
 
-**OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep `per_login_mfa:`.
+**OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line.
 
 ```yaml title="/etc/port49/port49-broker.yaml"
 broker:
@@ -188,8 +188,7 @@ broker:
   and Okta, `preferred_username` with `scopes: [profile]`. Entra ID also needs a setting of its own ([both, untested](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
-**Directory password.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep
-`per_login_mfa:`. Add the `directory:` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/). In `policy.yaml`, delete
+**Directory password.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Add the `directory:` block from [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/). In `policy.yaml`, delete
 `username:` from every subject, because the directory supplies the names.
 
 ```yaml title="/etc/port49/port49-broker.yaml"

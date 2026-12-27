@@ -14,6 +14,16 @@ type storesYAML struct {
 	Session   *storeYAML `yaml:"session"`
 }
 
+// inferBackends makes a store with an etcd: block and no backend an etcd store: the block says it. A backend written out
+// stays as it is, so one that contradicts the block (memory beside etcd:) is still refused.
+func (y storesYAML) inferBackends() {
+	for _, s := range []*storeYAML{y.Directory, y.Session} {
+		if s != nil && s.Backend == "" && s.Etcd != nil {
+			s.Backend = BackendEtcd
+		}
+	}
+}
+
 // StoresConfig is stores:, resolved (plan 11a; spec §13 decision 51).
 // Directory holds the revocation marks, the second factors, the enrollment
 // mark, the unlocks, the logout records and membership's pins (R11);
@@ -206,8 +216,9 @@ func (y storesYAML) sessionBackend() string {
 // StoresBlocks is stores: from either file's bytes, port49d.yaml's or
 // port49-broker.yaml's, decoded as strictly as Load (the stale seed keys
 // first, as Load refuses them) and checked for its shape alone: either
-// identity may be named or absent (plan 7e, pre-flight I8). It is for
-// `port49d store-roles`, which reads nothing else.
+// identity may be named or absent (plan 7e, pre-flight I8), with no role and
+// no defaults: for a test of the shape. A command reads a file with
+// StoresBlocksFor.
 func StoresBlocks(raw []byte) (StoresConfig, error) {
 	if err := staleSeedKeys(raw); err != nil {
 		return StoresConfig{}, err
@@ -216,6 +227,21 @@ func StoresBlocks(raw []byte) (StoresConfig, error) {
 	if err := decodeFile(raw, &f); err != nil {
 		return StoresConfig{}, fmt.Errorf("config: %w", err)
 	}
+	return storesShape(f)
+}
+
+// StoresBlocksFor is StoresBlocks for the role that reads the file, with the etcd files it leaves out taken from the package's
+// layout, as the start takes them: store-roles reads each identity's certificate for its CN.
+func StoresBlocksFor(raw []byte, role Role) (StoresConfig, error) {
+	f, _, err := decodeDefaulted(raw, role)
+	if err != nil {
+		return StoresConfig{}, err
+	}
+	return storesShape(f)
+}
+
+// storesShape is the shape of f's stores: block alone: either identity may be named or absent.
+func storesShape(f fileConfig) (StoresConfig, error) {
 	s, err := checkStores(f.Stores, checkStoreShape)
 	if err != nil {
 		return StoresConfig{}, fmt.Errorf("config: %w", err)

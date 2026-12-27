@@ -180,6 +180,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
+	if missing := cfg.MissingDefaults(); len(missing) > 0 {
+		return missing[0]
+	}
 	key, err := keyfile.LoadEd25519(cfg.SigningKeyFile)
 	if err != nil {
 		return fmt.Errorf("signing_key_file %s: %w", cfg.SigningKeyFile, err)
@@ -225,7 +228,11 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	}
 	reg := prometheus.NewRegistry()
 	m := inventory.NewMetrics(reg)
-	s := &inventory.Syncer{Sources: sources, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
+	var filterLines []string
+	for _, c := range cfg.Sync {
+		filterLines = append(filterLines, c.TagLines()...)
+	}
+	s := &inventory.Syncer{Sources: sources, FilterLines: filterLines, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
 		MaxConnectionChanges: cfg.MaxConnectionChanges,
 		PolicyFile:           cfg.PolicyFile, Key: key, VerifyKeys: verify, Timeout: cfg.SyncTimeout,
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,

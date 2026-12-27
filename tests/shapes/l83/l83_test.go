@@ -20,7 +20,7 @@ const sts = `{"apiVersion":"apps/v1","kind":"StatefulSet","metadata":{"name":"t-
 "containers":[{"name":"port49d","image":"port49:dev","args":["--config","/etc/port49/config/port49d.yaml"],
 "securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true},
 "volumeMounts":[{"name":"config","mountPath":"/etc/port49/config","readOnly":true},
-{"name":"keys","mountPath":"/run/port49/keys","readOnly":true},
+{"name":"keys","mountPath":"/etc/port49/keys","readOnly":true},
 {"name":"encryption","mountPath":"/etc/port49/secrets","readOnly":true}]}],
 "volumes":[{"name":"config","configMap":{"name":"t-port49d"}},
 {"name":"keys","secret":{"secretName":"port49-device-keys","defaultMode":288}},
@@ -81,7 +81,7 @@ func TestTheInjectorTemplate(t *testing.T) {
 		"vault.hashicorp.com/role":                          "port49d",
 		"vault.hashicorp.com/agent-inject-secret-core_v1":   "secret/data/port49/devices/core-v1",
 		"vault.hashicorp.com/agent-inject-perms-core_v1":    "0440",
-		"vault.hashicorp.com/secret-volume-path-core_v1":    "/run/port49/keys",
+		"vault.hashicorp.com/secret-volume-path-core_v1":    "/etc/port49/keys",
 		"checksum/config":                                   "abc",
 		"vault.hashicorp.com/agent-inject-template-core_v1": `{{- with secret "secret/data/port49/devices/core-v1" -}}{{- .Data.data.value -}}{{- end -}}`,
 	}
@@ -121,7 +121,7 @@ func TestTheSameUserVariantAndVersion2(t *testing.T) {
 	}
 	if a["vault.hashicorp.com/agent-inject-secret-core_v2"] != "secret/data/port49/devices/core-v2" ||
 		a["vault.hashicorp.com/agent-inject-perms-core_v2"] != "0440" ||
-		a["vault.hashicorp.com/secret-volume-path-core_v2"] != "/run/port49/keys" {
+		a["vault.hashicorp.com/secret-volume-path-core_v2"] != "/etc/port49/keys" {
 		t.Errorf("version 2 is not rendered like version 1: %v", a)
 	}
 }
@@ -143,7 +143,7 @@ func TestTheCSITemplate(t *testing.T) {
 			mount = m
 		}
 	}
-	if mount == nil || mount["mountPath"] != "/run/port49/keys" || mount["readOnly"] != true {
+	if mount == nil || mount["mountPath"] != "/etc/port49/keys" || mount["readOnly"] != true {
 		t.Errorf("port49d's keys mount is %v", mount)
 	}
 	if _, ok := mount["subPath"]; ok {
@@ -162,7 +162,7 @@ func TestTheCSITemplate(t *testing.T) {
 func TestTemplateRefusesAChartItDoesNotKnow(t *testing.T) {
 	for name, doc := range map[string]string{
 		"no keys volume": strings.Replace(sts, `{"name":"keys","secret":{"secretName":"port49-device-keys","defaultMode":288}},`, "", 1),
-		"no keys mount":  strings.Replace(sts, `{"name":"keys","mountPath":"/run/port49/keys","readOnly":true},`, "", 1),
+		"no keys mount":  strings.Replace(sts, `{"name":"keys","mountPath":"/etc/port49/keys","readOnly":true},`, "", 1),
 		"no port49d":     strings.Replace(sts, `"name":"port49d"`, `"name":"other"`, 1),
 		"not json":       "not json",
 	} {
@@ -229,7 +229,7 @@ func TestTheProbeSharesTheTemplate(t *testing.T) {
 			if len(vs) != 1 || vs[0]["name"] != "keys" || vs[0]["csi"] == nil {
 				t.Errorf("%s: volumes %v", c.ID, vs)
 			}
-			if m := list(ctr[0]["volumeMounts"]); len(m) != 1 || m[0]["mountPath"] != "/run/port49/keys" {
+			if m := list(ctr[0]["volumeMounts"]); len(m) != 1 || m[0]["mountPath"] != "/etc/port49/keys" {
 				t.Errorf("%s: mounts %v", c.ID, m)
 			}
 		}

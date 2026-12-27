@@ -172,7 +172,7 @@ Commands: [`port49 policy diff`](../reference/commands/port49.md#port49-policy-d
 
 ### Virtual machines {#virtual-machines}
 
-- The tags are required. `tags: []` reads every machine. `status` and `has_primary_ip` under `virtual_machines.filter` work as in the source's `filter`,
+- The tags default to `[port49]`, as for devices. `tags: []` reads every machine. `status` and `has_primary_ip` under `virtual_machines.filter` work as in the source's `filter`,
   which is for devices only.
 - [`max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) is a share of everything the source gives. With 3,000 servers beside 100
   network devices, a sync that loses all 100 devices isn't refused.

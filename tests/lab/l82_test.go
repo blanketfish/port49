@@ -190,10 +190,10 @@ func l82Random(t *testing.T) string {
 func l82CellA(t *testing.T, stack *kindstack.Stack, cell *l82.Cell) {
 	c, ns := stack.Cluster(), stack.Namespace()
 	// Names are relative to the mount: the results never hold a long path.
-	script := `cd /run/port49/keys && for f in . ..data; do stat -c '%U %G %a %F %n' "$f"; done; ` +
+	script := `cd /etc/port49/keys && for f in . ..data; do stat -c '%U %G %a %F %n' "$f"; done; ` +
 		`for f in *; do stat -c '%U %G %a %F %n' "$f"; stat -L -c '%U %G %a %F %n' "$f"; done`
 	t.Cleanup(func() { c.KubectlTry("", "-n", ns, "delete", "pod", "l82-stat", "--ignore-not-found", "--wait=false") })
-	if _, err := c.KubectlTry(l82Pod("l82-stat", "port49-device-keys", "/run/port49/keys", script), "-n", ns, "apply", "-f", "-"); err != nil {
+	if _, err := c.KubectlTry(l82Pod("l82-stat", "port49-device-keys", "/etc/port49/keys", script), "-n", ns, "apply", "-f", "-"); err != nil {
 		t.Fatal(err)
 	}
 	shapetest.WaitFor(t, "the stat pod to finish", 3*time.Minute, func() bool {
@@ -384,7 +384,7 @@ func l82CellD(t *testing.T, stack *kindstack.Stack, v2, image string, cell *l82.
 		l82Row(cell, "the operator's image tag", image)
 	}
 	l82Row(cell, "the key Secret's creationPolicy, as the example ships it", "CreateOrMerge")
-	next, err := shapetest.WithAcceptV2(stack.Policy(), "/run/port49/keys")
+	next, err := shapetest.WithAcceptV2(stack.Policy(), "/etc/port49/keys")
 	if err != nil {
 		t.Fatal(err)
 	}

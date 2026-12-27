@@ -114,7 +114,7 @@ func brokerOn(t *testing.T, srv *etcdtest.Server, daemonCfg string) *broker.Brok
 	t.Cleanup(func() { st.Close() })
 	return &broker.Broker{Policy: policy.NewLive(pol), Store: st, Marks: store.NewMarks(),
 		Log: decision.NewJSONLines(io.Discard), Metrics: metrics.New(prometheus.NewRegistry()), Now: time.Now,
-		Sessions: session.New(st, time.Now, time.Hour, time.Hour)}
+		Sessions: session.New(st, time.Now, time.Hour)}
 }
 
 // An etcd restore that outlasts hold_ttl takes port49d dark and starts a new

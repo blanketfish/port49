@@ -293,3 +293,43 @@ func TestTheTouchSettingSaysItDoesNotReachAnX509Verifier(t *testing.T) {
 		}
 	}
 }
+
+// The shipped roots, taken as the default, are said at the start when they load, and said nothing of when they are
+// not there and nothing needs them. With a touch required, or a path the config wrote, a missing file is still said.
+func TestADefaultRootsFileThatIsNotThereIsQuietUnlessSomethingNeedsIt(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "yubico.pem")
+	var said []string
+	say := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+	cfg := &oidc.PerLoginMFA{AttestationRootsFile: missing, RootsDefault: true}
+
+	if v := loadPerLoginMFAUnder("port49-broker", cfg, false, say); v == nil || v.Anchors != nil || len(said) != 0 {
+		t.Fatalf("a default file that is not there: %+v, said %q", v, said)
+	}
+	check := config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{Identity: &oidc.Config{PerLoginMFA: cfg}}}
+	if w := attestationRootsWarning(check); w != "" {
+		t.Fatalf("check-config warned of a default nothing needs: %s", w)
+	}
+	said = nil
+	loadPerLoginMFAUnder("port49-broker", cfg, true, say)
+	if len(said) != 1 || !strings.Contains(said[0], missing) {
+		t.Fatalf("a required touch with the default missing: %q", said)
+	}
+	said = nil
+	loadPerLoginMFAUnder("port49-broker", &oidc.PerLoginMFA{AttestationRootsFile: missing}, false, say)
+	if len(said) != 1 {
+		t.Fatalf("a path the config wrote: %q", said)
+	}
+	root, err := testpki.NewCA("roots", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(missing, root.PEM(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said = nil
+	if v := loadPerLoginMFAUnder("port49-broker", cfg, false, say); v == nil || v.Anchors == nil || len(said) != 1 ||
+		!strings.Contains(said[0], "verifies attestations against "+missing) {
+		t.Fatalf("the default file is there: %+v, said %q", v, said)
+	}
+}

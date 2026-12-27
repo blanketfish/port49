@@ -56,7 +56,7 @@ func newLaneServerWith(t *testing.T, log *syncBuffer, st store.Store, authz auth
 		d.Limits = lim
 		d.Authen = authen.New(st, d.Log, lim, d.Metrics, time.Now,
 			func() string { return "ctx" + strconv.FormatInt(ids.Add(1), 10) },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	}, wrap)
 }
 
@@ -277,7 +277,7 @@ func TestOverTLSADroppedConnectionGetsNoCleartextReply(t *testing.T) {
 			AuthFailureWindow: time.Minute}, time.Now)
 		d.Limits = lim
 		d.Authen = authen.New(memory.New(time.Now), d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	})
 	cert := f.deviceCert(t, nil, testpki.Leaf{})
 	c, err := f.dialTLS(t, &cert, nil)

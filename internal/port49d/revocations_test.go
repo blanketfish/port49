@@ -680,7 +680,7 @@ func TestARevocationBehindAHungWriteIsReportedUnsaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	brk.Sessions = session.New(st, time.Now, time.Hour, time.Hour)
+	brk.Sessions = session.New(st, time.Now, time.Hour)
 	brk.Persist = persister(st, filepath.Join(safeDir(t), "revocations.json"), nil, nil, m)
 	// alice holds an unspent token on leaf1, minted as port49d mints it.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -895,7 +895,7 @@ func TestARevocationWithARevocationsFileReportsSaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	brk.Sessions = session.New(st, time.Now, time.Hour, time.Hour)
+	brk.Sessions = session.New(st, time.Now, time.Hour)
 	brk.Persist = persister(st, filepath.Join(safeDir(t), "revocations.json"), nil, nil, m)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

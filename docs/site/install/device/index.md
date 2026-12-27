@@ -63,7 +63,7 @@ The platform page sends you here at the right step. Until then the device stays 
 
 === "From NetBox or Nautobot"
 
-    1. Give the device the tag from [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags).
+    1. Give the device the tag `port49`, or the one you set in [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags).
     2. Start a read now with [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync), or wait up to 10
        minutes. For systemd (containers and Helm: [step 4](../devices/netbox-nautobot.md#4-start-it)):
 

@@ -358,12 +358,20 @@ var errLate = errors.New("it was added or changed while port49 was reading")
 // noSuchTag is a tag of filter.tags that the source refuses to filter by, because it doesn't have it. Nautobot 2 and 3 answer
 // a tag made for other objects with an empty list (limits/nautobot-2). elsewhere is what isn't recorded of the other releases:
 // the objects that the tag may not be made for, or "".
-type noSuchTag struct{ product, tag, key, elsewhere string }
+type noSuchTag struct {
+	product, tag, key, elsewhere string
+	isDefault                    bool // the config wrote no filter.tags: the tag is the default
+}
 
 func (e *noSuchTag) Error() string {
 	or, create := "", "create"
 	if e.elsewhere != "" {
 		or, create = ", or doesn't allow it for "+e.elsewhere, "create or allow"
+	}
+	if e.isDefault {
+		return fmt.Sprintf("%s has no tag %s, which port49 reads by default, so nothing could be kept%s: %s it in %[1]s and put it on the "+
+			"devices port49 should know, or set %[5]s in port49-inventory.yaml and restart port49-inventory ([] there reads every device "+
+			"with a status that is kept)", e.product, strconv.Quote(e.tag), or, create, e.key)
 	}
 	return fmt.Sprintf("%s has %s, and %s has no such tag%s, so nothing could be kept: correct the tag in "+
 		"port49-inventory.yaml and restart port49-inventory, or %s it in %[3]s", e.key, strconv.Quote(e.tag), e.product, or, create)
@@ -392,7 +400,8 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		f.n, f.devices, err = s.c.restListAt(ctx, p.kind().path, url.Values{p.tagFilter: {w.tag}, "limit": {"3"}})
 		var bad *statusErr
 		if errors.As(err, &bad) && bad.status == http.StatusBadRequest {
-			gone := &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many}
+			gone := &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many,
+				s.cfg.TagIsDefault && !p.machines || s.cfg.VMTagIsDefault && p.machines}
 			if p.Name == Nautobot2 {
 				gone.elsewhere = ""
 			}

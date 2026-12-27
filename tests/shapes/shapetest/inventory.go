@@ -21,11 +21,12 @@ var (
 )
 
 // UseInventoryService is the shipped port49d.yaml or port49-broker.yaml after the step of "First sync" that moves it to
-// port49-inventory: inventory_file is gone, and the commented inventory: block is in force.
+// port49-inventory: the commented inventory: block is in force, and no inventory_file line is left (the shipped file
+// has none: its default applies only without the service).
 func UseInventoryService(body string) (string, error) {
 	block := serviceBlock.FindString(body)
-	if len(fileLine.FindAllString(body, -1)) != 1 || block == "" {
-		return "", errors.New("shapetest: the config has no inventory_file line, or no commented inventory: block after it")
+	if block == "" || len(fileLine.FindAllString(body, -1)) > 1 {
+		return "", errors.New("shapetest: the config has no commented inventory: block, or more than one inventory_file line")
 	}
 	live := regexp.MustCompile(`(?m)^# `).ReplaceAllString(block, "")
 	return fileLine.ReplaceAllString(strings.Replace(body, block, live, 1), ""), nil

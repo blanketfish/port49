@@ -54,10 +54,10 @@ func TestTheShippedConfigsSwitch(t *testing.T) {
 		if yaml.Unmarshal(raw, &was) != nil || yaml.Unmarshal(out, &is) != nil {
 			t.Fatal("not YAML")
 		}
-		if was["inventory_file"] == nil || is["inventory_file"] != nil || is["inventory"] == nil {
+		// The shipped files leave inventory_file to its default, so the switch only adds the service.
+		if was["inventory_file"] != nil || is["inventory_file"] != nil || is["inventory"] == nil {
 			t.Fatalf("%s: %v, then %v", name, was["inventory_file"], is["inventory"])
 		}
-		delete(was, "inventory_file")
 		delete(is, "inventory")
 		if !reflect.DeepEqual(was, is) {
 			t.Errorf("%s: something else changed", name)

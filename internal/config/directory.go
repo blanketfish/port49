@@ -64,11 +64,13 @@ type prewarmYAML struct {
 	MaxPrincipals int `yaml:"max_principals"`
 }
 
+// siteVariable is the variable the site is read from when `site` is not written.
+const siteVariable = "PORT49_SITE"
+
 // directoryYAML is broker.directory (design §10; plan 7g).
 type directoryYAML struct {
 	Servers            []serverYAML   `yaml:"servers"`
 	Site               string         `yaml:"site"`
-	SiteEnv            string         `yaml:"site_env"`
 	CAFile             string         `yaml:"ca_file"`
 	Bind               bindYAML       `yaml:"bind"`
 	BaseDN             string         `yaml:"base_dn"`
@@ -151,9 +153,8 @@ func checkDirectory(y directoryYAML, getenv func(string) string, x509Human bool)
 	case y.Site != "":
 		d.Site, d.SiteFrom = y.Site, "site"
 	default:
-		name := or(y.SiteEnv, "PORT49_SITE")
-		if v := getenv(name); v != "" {
-			d.Site, d.SiteFrom = v, name
+		if v := getenv(siteVariable); v != "" {
+			d.Site, d.SiteFrom = v, siteVariable
 		}
 	}
 	if y.CAFile == "" {
@@ -177,9 +178,9 @@ func checkDirectory(y directoryYAML, getenv func(string) string, x509Human bool)
 	d.Bind = b
 	// The site is logged as auth.directory.site: a password must never be
 	// read from the variable it comes from.
-	if b.PasswordRef != "" && b.PasswordRef == "env:"+or(y.SiteEnv, "PORT49_SITE") {
-		return nil, fmt.Errorf("config: %ssite_env %s is also the password's variable: the site is logged, a "+
-			"password never is; name different variables", p, or(y.SiteEnv, "PORT49_SITE"))
+	if b.PasswordRef != "" && b.PasswordRef == "env:"+siteVariable {
+		return nil, fmt.Errorf("config: %spassword_secret_ref names %s, which is where the site comes from: the site is "+
+			"logged, a password never is; name another variable", p, siteVariable)
 	}
 	if cm := y.CertificateMapping; x509Human || cm.Kind != "" || cm.Attribute != "" || cm.AllowWeak || len(cm.Issuers) > 0 {
 		m, err := checkMapping(cm)

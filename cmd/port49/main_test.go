@@ -594,7 +594,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 	l.b = &broker.Broker{Policy: policy.NewLive(pol),
 		Minter: token.NewMinter(l.st, log, rand.Reader, token.TagKey([]byte("k")), l.now, 8),
 		Store:  l.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: l.now,
-		MaxSessionAge: maxAge, BatchMax: 4, Sessions: session.New(l.st, l.now, time.Hour, time.Hour),
+		MaxSessionAge: maxAge, BatchMax: 4, Sessions: session.New(l.st, l.now, time.Hour),
 		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
 	if o.piv != nil || o.acr != "" {
 		v := &broker.MFAVerifiers{ACRValues: o.acr}

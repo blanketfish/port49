@@ -118,7 +118,7 @@ func TestShutdownWritesAnOwedFailBeforeCloseNotify(t *testing.T) {
 			AuthFailureWindow: time.Minute}, time.Now)
 		d.Limits = lim
 		d.Authen = authen.New(memory.New(time.Now), d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	})
 	cert := f.deviceCert(t, nil, testpki.Leaf{})
 	c, err := f.dialTLS(t, &cert, nil)
@@ -199,7 +199,7 @@ func TestShutdownWritesAnOwedFailOnAnInlineTLSConnection(t *testing.T) {
 			AuthFailureWindow: time.Minute}, time.Now)
 		d.Limits = lim
 		d.Authen = authen.New(memory.New(time.Now), d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	})
 	cert := f.deviceCert(t, nil, testpki.Leaf{})
 	c, err := f.dialTLS(t, &cert, nil)

@@ -95,12 +95,6 @@ type Dialect struct {
 	// without it does not get what the level promises (IOS-XE's level 7 is
 	// level 1 until it is given commands, ceiling-cisco_iosxe.md).
 	DeviceConfig []string
-	// EnableUsername is what the platform's enable START carries in `user`:
-	// EnablePrincipal, the operator's own username, on every platform
-	// measured. It lives in the adapter, where the offline tools read it as
-	// port49d does, so the `enable: auto` joint check answers the same in CI
-	// (spec §5.6, §7).
-	EnableUsername string
 	// Redact are the redaction patterns an operator's `platforms:` block adds
 	// to the platform's built-in ones (Redactions). A block adds; it never
 	// removes a built-in pattern (spec §5.8).
@@ -324,19 +318,19 @@ var inert = []string{"home-directory"}
 // likely reads.
 var generics = map[string]Dialect{
 	"1.0.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
 	// 1.1.0 changes no generic value: the Junos projection is juniper_junos's.
 	"1.1.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
 	// 1.2.0 changes no generic value: the entry deny is juniper_junos's.
 	"1.2.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
 	// 1.3.0 changes no generic value: deny_reach_bits is juniper_junos's.
 	"1.3.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
 	// 1.4.0 changes no generic value: the wider enable check and unless_present are arista_eos's and cisco_iosxe's.
 	"1.4.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert, EnableUsername: EnablePrincipal},
+		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
 }
 
 // Generic returns set version's generic adapter, copied, and whether the

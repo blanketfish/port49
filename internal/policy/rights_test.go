@@ -10,7 +10,7 @@ func TestHasRightReadsTheSubjectsList(t *testing.T) {
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects:
-  - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [revoke_others, sync]}
+  - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [revoke_others, explain_others]}
   - {name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
   - {name: g, group: "CN=g,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}
 grants: [{subject: ops, scope: all_devices, roles: [r]}]`)
@@ -19,8 +19,8 @@ grants: [{subject: ops, scope: all_devices, roles: [r]}]`)
 		want             bool
 	}{
 		{"user:bob@example.com", RightRevokeOthers, true},
-		{"user:bob@example.com", RightSync, true},
-		{"user:bob@example.com", RightExplainOthers, false},
+		{"user:bob@example.com", RightExplainOthers, true},
+		{"user:bob@example.com", RightLiftRevocations, false},
 		{"user:alice@example.com", RightRevokeOthers, false},
 		{"user:carol@example.com", RightRevokeOthers, false},
 		{"user:BOB@example.com", RightRevokeOthers, false}, // the caller's spelling is the broker's, lower-cased

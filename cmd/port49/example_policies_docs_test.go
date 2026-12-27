@@ -61,7 +61,7 @@ func TestTheExamplePoliciesPassPolicyTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The page says to keep your own keys, so both policies have the same.
-	old := writeExample(t, dir, "old-policy.yaml", strings.Replace(string(starting), "file:/etc/port49/", "file:/run/port49/", 1))
+	old := writeExample(t, dir, "old-policy.yaml", string(starting))
 	for i, text := range whole {
 		pol := writeExample(t, dir, "policy.yaml", text)
 		var out, errOut bytes.Buffer
