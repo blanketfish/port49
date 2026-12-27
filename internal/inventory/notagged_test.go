@@ -89,3 +89,35 @@ func TestAConfigWithNoTagsGivesASourceThatSaysItsDefault(t *testing.T) {
 		}
 	}
 }
+
+// The config's word on each tag reaches the source: the devices' and the virtual machines' are told apart, and a tag that is
+// written is not the default.
+func TestEachFiltersTagDefaultReachesTheSource(t *testing.T) {
+	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
+	for _, c := range []struct {
+		extra             string
+		devices, machines bool
+	}{
+		{"", true, false},
+		{"    virtual_machines: {}\n", true, true},
+		{"    virtual_machines: {filter: {tags: [other]}}\n", true, false},
+		{"    filter: {tags: [port49]}\n    virtual_machines: {}\n", false, true},
+		{"    filter: {tags: [port49]}\n    virtual_machines: {filter: {tags: [port49]}}\n", false, false},
+	} {
+		srv := sottest.New(t, "netbox-4", 1)
+		body := minimalConfig + "  - name: nb\n    type: netbox\n    url: " + srv.URL + "\n    ca_file: " + srv.CAFile +
+			"\n    token_secret_ref: env:PORT49_TEST_NETBOX_TOKEN\n    api: graphql\n" + c.extra
+		cfg, err := loadString(t, body)
+		if err != nil {
+			t.Fatalf("%q: %v", c.extra, err)
+		}
+		srcs, err := NewSources(cfg.Sync, &bytes.Buffer{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, m := srcs[len(srcs)-1].(interface{ TagDefaults() (bool, bool) }).TagDefaults()
+		if d != c.devices || m != c.machines {
+			t.Errorf("%q: the source has devices %v, machines %v; want %v, %v", c.extra, d, m, c.devices, c.machines)
+		}
+	}
+}
