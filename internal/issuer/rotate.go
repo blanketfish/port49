@@ -1,0 +1,133 @@
+package issuer
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Set is the CA's files by name (CertFile, KeyFile, NextCertFile, NextKeyFile, PreviousCertFile), as the
+// values of a Kubernetes Secret or of a secret in a secrets manager are. The steps below change a copy: they
+// never change their argument, and a refusal returns no Set. Names that are not the CA's are kept as they are.
+//
+// A rotation is three steps, and a restart of every broker after each:
+//
+//	Stage:  adds the next pair. Every broker trusts it, and still signs with the current one.
+//	Switch: the next pair becomes the current one, the old certificate is kept as the previous, the old key is gone.
+//	Finish: the previous is dropped, once no certificate that the old CA signed is left.
+//
+// Each step is a whole change of a set, so an interrupted one is never half done, and one that is run twice
+// says it is done already instead of going on to the next step.
+type Set map[string][]byte
+
+// NewSet is a new issuing CA: the current certificate and key.
+func NewSet(now time.Time) (Set, error) {
+	cert, key, err := New(now)
+	if err != nil {
+		return nil, err
+	}
+	return Set{CertFile: cert, KeyFile: key}, nil
+}
+
+func (s Set) has(name string) bool { return len(s[name]) > 0 }
+
+func (s Set) copy() Set {
+	c := make(Set, len(s))
+	for k, v := range s {
+		c[k] = bytes.Clone(v)
+	}
+	return c
+}
+
+// pair loads the certificate and key at the two names as a CA, whose faults are returned without a file's content.
+// A certificate outside its validity is a fault only when allowExpired is false.
+func (s Set) pair(certName, keyName string, now time.Time, allowExpired bool) (*CA, error) {
+	ca, _ := Load(Mem(map[string][]byte{CertFile: s[certName], KeyFile: s[keyName]}), now)
+	if ca.Unavailable != nil && !(allowExpired && ca.NotValidNow) {
+		return nil, fmt.Errorf("the pair %s and %s is not usable: %v", certName, keyName,
+			errors.New(trimNames(ca.Unavailable.Error(), certName, keyName)))
+	}
+	return ca, nil
+}
+
+// trimNames words a load error for the pair that was read under the current names.
+func trimNames(msg, certName, keyName string) string {
+	msg = replaceName(msg, CertFile, certName)
+	return replaceName(msg, KeyFile, keyName)
+}
+
+func replaceName(msg, from, to string) string {
+	if from == to {
+		return msg
+	}
+	return string(bytes.ReplaceAll([]byte(msg), []byte(from), []byte(to)))
+}
+
+func unfinished() error {
+	return fmt.Errorf("the last rotation isn't finished: %s is still there. Restart every broker, wait until no "+
+		"certificate the old CA signed is left (certificate_lifetime after the restart), then run finish", PreviousCertFile)
+}
+
+// Stage adds the next pair. It needs a current pair that belongs together; an expired one is fine, since
+// replacing it is what a rotation is for.
+func (s Set) Stage(now time.Time) (Set, error) {
+	switch {
+	case s.has(NextCertFile) || s.has(NextKeyFile):
+		fp := "of an incomplete pair"
+		if c, err := readCA(Mem(s), NextCertFile); err == nil && c != nil {
+			fp = Fingerprint(c)
+		}
+		return nil, fmt.Errorf("already staged (%s). Restart every broker, then run switch", fp)
+	case s.has(PreviousCertFile):
+		return nil, unfinished()
+	}
+	if _, err := s.pair(CertFile, KeyFile, now, true); err != nil {
+		return nil, fmt.Errorf("can't stage: the current issuing CA %v", err)
+	}
+	cert, key, err := New(now)
+	if err != nil {
+		return nil, err
+	}
+	out := s.copy()
+	out[NextCertFile], out[NextKeyFile] = cert, key
+	return out, nil
+}
+
+// Switch makes the staged pair the current one. The old certificate stays, as the previous, so what it signed is
+// still trusted; the old key is dropped.
+func (s Set) Switch(now time.Time) (Set, error) {
+	switch {
+	case !s.has(NextCertFile) && !s.has(NextKeyFile):
+		return nil, errors.New("nothing is staged. Run stage first, or this rotation was switched already")
+	case s.has(PreviousCertFile):
+		return nil, unfinished()
+	case !s.has(CertFile):
+		return nil, fmt.Errorf("there is no %s to keep as the previous CA", CertFile)
+	}
+	if _, err := s.pair(NextCertFile, NextKeyFile, now, false); err != nil {
+		return nil, fmt.Errorf("can't switch: the staged issuing CA %v", err)
+	}
+	out := s.copy()
+	out[PreviousCertFile] = bytes.Clone(s[CertFile])
+	out[CertFile], out[KeyFile] = bytes.Clone(s[NextCertFile]), bytes.Clone(s[NextKeyFile])
+	delete(out, NextCertFile)
+	delete(out, NextKeyFile)
+	return out, nil
+}
+
+// Finish drops the previous certificate, so only the current CA is trusted.
+func (s Set) Finish(now time.Time) (Set, error) {
+	switch {
+	case !s.has(PreviousCertFile):
+		return nil, errors.New("there is no previous issuing CA: finish was done already, or switch hasn't run")
+	case s.has(NextCertFile) || s.has(NextKeyFile):
+		return nil, errors.New("a new issuing CA is staged: run switch, or take the staged files away, before finish")
+	}
+	if _, err := s.pair(CertFile, KeyFile, now, false); err != nil {
+		return nil, fmt.Errorf("can't finish: the current issuing CA %v", err)
+	}
+	out := s.copy()
+	delete(out, PreviousCertFile)
+	return out, nil
+}

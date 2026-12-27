@@ -1,0 +1,226 @@
+package issuer
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"strings"
+	"testing"
+	"time"
+)
+
+func load(t *testing.T, s Set, now time.Time) *CA {
+	t.Helper()
+	c, _ := Load(Mem(s), now)
+	return c
+}
+
+func fp(t *testing.T, s Set, name string) string {
+	t.Helper()
+	c, err := readCA(Mem(s), name)
+	if err != nil || c == nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return Fingerprint(c)
+}
+
+func clone(s Set) Set {
+	c := Set{}
+	for k, v := range s {
+		c[k] = bytes.Clone(v)
+	}
+	return c
+}
+
+func same(a, b Set) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if w, ok := b[k]; !ok || !bytes.Equal(v, w) {
+			return false
+		}
+	}
+	return true
+}
+
+// mustFor returns a function that takes a step's two results and fails the test on its error.
+func mustFor(t *testing.T) func(Set, error) Set {
+	return func(s Set, err error) Set {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+}
+
+// The whole way, loaded after each step: who signs, how many are trusted, and what the record would follow.
+func TestARotationWholeWay(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	s0 := must(NewSet(now))
+	a := fp(t, s0, CertFile)
+	if c := load(t, s0, now); c.Unavailable != nil || len(c.Trusted) != 1 || Fingerprint(c.Cert) != a || c.Previous != nil {
+		t.Fatalf("new: %+v", c)
+	}
+	oldKey := bytes.Clone(s0[KeyFile])
+
+	s1 := must(s0.Stage(now))
+	b := fp(t, s1, NextCertFile)
+	if c := load(t, s1, now); c.Unavailable != nil || Fingerprint(c.Cert) != a || len(c.Trusted) != 2 || c.Previous != nil {
+		t.Fatalf("staged: signs %s, trusts %d", Fingerprint(c.Cert), len(c.Trusted))
+	}
+	// A certificate the old CA signed before the switch.
+	old := load(t, s1, now)
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	leaf, err := old.Issue(key.Public(), SignIn{Principal: "user:alice@example.com", Issuer: "https://idp.example.com", Subject: "s", Sid: "x"}, now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain := [][]*x509.Certificate{{leaf, old.Cert}}
+
+	s2 := must(s1.Switch(now))
+	if c := load(t, s2, now); c.Unavailable != nil || Fingerprint(c.Cert) != b || len(c.Trusted) != 2 ||
+		c.Previous == nil || Fingerprint(c.Previous) != a {
+		t.Fatalf("switched: %+v", c)
+	}
+	if _, ok := s2[NextCertFile]; ok {
+		t.Error("next certificate is still there after switch")
+	}
+	if _, ok := s2[NextKeyFile]; ok {
+		t.Error("next key is still there after switch")
+	}
+	for name, v := range s2 {
+		if bytes.Equal(v, oldKey) {
+			t.Errorf("the old key is in %s after switch", name)
+		}
+	}
+	if issued, _ := load(t, s2, now).Ends(chain); !issued {
+		t.Error("a certificate signed before switch is not trusted after it")
+	}
+
+	s3 := must(s2.Finish(now))
+	if c := load(t, s3, now); c.Unavailable != nil || Fingerprint(c.Cert) != b || len(c.Trusted) != 1 || c.Previous != nil {
+		t.Fatalf("finished: %+v", c)
+	}
+	if _, ok := s3[PreviousCertFile]; ok {
+		t.Error("previous is still there after finish")
+	}
+	if issued, _ := load(t, s3, now).Ends(chain); issued {
+		t.Error("a certificate signed before switch is still trusted after finish")
+	}
+	// And the next rotation starts again from there.
+	if _, err := s3.Stage(now); err != nil {
+		t.Errorf("stage after finish: %v", err)
+	}
+}
+
+// Every step run twice: the second says why it did nothing, and every refusal leaves the argument as it was.
+func TestEachRotationStepRunTwiceRefusesAndChangesNothing(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	s0 := must(NewSet(now))
+	s1 := must(s0.Stage(now))
+	s2 := must(s1.Switch(now))
+	s3 := must(s2.Finish(now))
+	for _, c := range []struct {
+		name string
+		set  Set
+		step func(Set, time.Time) (Set, error)
+		want string
+	}{
+		{"stage after stage", s1, Set.Stage, "already staged (" + fp(t, s1, NextCertFile) + "). Restart every broker, then run switch"},
+		{"stage before the last rotation is finished", s2, Set.Stage, "the last rotation isn't finished"},
+		{"switch with nothing staged", s0, Set.Switch, "nothing is staged. Run stage first, or this rotation was switched already"},
+		{"switch after switch", s2, Set.Switch, "nothing is staged. Run stage first, or this rotation was switched already"},
+		{"switch before the last rotation is finished", must(withNext(t, s2, now)), Set.Switch, "the last rotation isn't finished"},
+		{"finish with no previous", s0, Set.Finish, "there is no previous issuing CA"},
+		{"finish after finish", s3, Set.Finish, "there is no previous issuing CA"},
+		{"finish while one is staged", must(withNext(t, s2, now)), Set.Finish, "is staged"},
+	} {
+		before := clone(c.set)
+		got, err := c.step(c.set, now)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+		if got != nil {
+			t.Errorf("%s: a result came with the refusal", c.name)
+		}
+		if !same(c.set, before) {
+			t.Errorf("%s: the argument changed", c.name)
+		}
+	}
+}
+
+// withNext is s with another CA staged, by hand: Stage itself refuses while a previous is there.
+func withNext(t *testing.T, s Set, now time.Time) (Set, error) {
+	t.Helper()
+	cert, key, err := New(now)
+	if err != nil {
+		return nil, err
+	}
+	c := clone(s)
+	c[NextCertFile], c[NextKeyFile] = cert, key
+	return c, nil
+}
+
+// A step refuses a set whose pair is damaged, and the refusal holds no file's content.
+func TestARotationStepRefusesADamagedPairWithoutPrintingIt(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	s0 := must(NewSet(now))
+	s1 := must(s0.Stage(now))
+	other := must(NewSet(now))
+	damaged := []struct {
+		name string
+		set  Set
+		step func(Set, time.Time) (Set, error)
+	}{
+		{"stage, the key is another CA's", Set{CertFile: s0[CertFile], KeyFile: other[KeyFile]}, Set.Stage},
+		{"stage, no key", Set{CertFile: s0[CertFile]}, Set.Stage},
+		{"stage, no certificate", Set{KeyFile: s0[KeyFile]}, Set.Stage},
+		{"switch, the staged key is another CA's", Set{CertFile: s1[CertFile], KeyFile: s1[KeyFile], NextCertFile: s1[NextCertFile], NextKeyFile: other[KeyFile]}, Set.Switch},
+		{"switch, a staged certificate alone", Set{CertFile: s1[CertFile], KeyFile: s1[KeyFile], NextCertFile: s1[NextCertFile]}, Set.Switch},
+		{"switch, a staged key alone", Set{CertFile: s1[CertFile], KeyFile: s1[KeyFile], NextKeyFile: s1[NextKeyFile]}, Set.Switch},
+		{"switch, a staged certificate that is not one", Set{CertFile: s1[CertFile], KeyFile: s1[KeyFile], NextCertFile: []byte("junk"), NextKeyFile: s1[NextKeyFile]}, Set.Switch},
+		{"finish, the current key is another CA's", Set{CertFile: s0[CertFile], KeyFile: other[KeyFile], PreviousCertFile: other[CertFile]}, Set.Finish},
+	}
+	for _, c := range damaged {
+		before := clone(c.set)
+		_, err := c.step(c.set, now)
+		if err == nil {
+			t.Errorf("%s: no refusal", c.name)
+			continue
+		}
+		for name, v := range before {
+			if bytes.Contains([]byte(err.Error()), v) && len(v) > 8 || strings.Contains(err.Error(), "PRIVATE KEY") ||
+				strings.Contains(err.Error(), "BEGIN") {
+				t.Errorf("%s: the refusal holds the content of %s", c.name, name)
+			}
+		}
+		if !same(c.set, before) {
+			t.Errorf("%s: the argument changed", c.name)
+		}
+	}
+}
+
+// An expired CA is rotated like any other; names that are not the CA's are kept.
+func TestAnExpiredCAIsRotatedAndOtherNamesAreKept(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	s0 := must(NewSet(now.AddDate(-6, 0, 0)))
+	s0["tls.crt"] = []byte("somebody else's")
+	s1 := must(s0.Stage(now))
+	s2 := must(s1.Switch(now))
+	c := load(t, s2, now)
+	if c.Unavailable != nil || c.Previous == nil || len(c.Trusted) != 1 {
+		t.Fatalf("after switch from an expired CA: unavailable %v, previous %v, trusted %d", c.Unavailable, c.Previous != nil, len(c.Trusted))
+	}
+	s3 := must(s2.Finish(now))
+	if string(s3["tls.crt"]) != "somebody else's" {
+		t.Error("a name that is not the CA's was changed")
+	}
+}
