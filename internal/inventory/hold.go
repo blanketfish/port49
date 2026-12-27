@@ -658,8 +658,9 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	// What the sources would say that they have not said: a name that two places share, for one, which no change of a device explains.
 	for _, buf := range notes {
 		for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
-			if line != "" && len(res.SourceNotes) < maxSourceNotes {
-				res.SourceNotes = append(res.SourceNotes, strings.TrimPrefix(line, "port49-inventory: "))
+			line = strings.TrimPrefix(line, "port49-inventory: ")
+			if line != "" && len(res.SourceNotes) < maxSourceNotes && !alreadySaid(res, line) {
+				res.SourceNotes = append(res.SourceNotes, line)
 			}
 		}
 	}
@@ -669,4 +670,14 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		}
 	}
 	return res
+}
+
+// alreadySaid is whether the reason or a filter line of res has the words of a source's note: the log says "source a: text", and
+// the others "source a text".
+func alreadySaid(res Result, line string) bool {
+	plain := strings.Replace(line, ": ", " ", 1)
+	if strings.Contains(res.Reason, plain) {
+		return true
+	}
+	return slices.ContainsFunc(res.Filters, func(f string) bool { return strings.Contains(f, plain) })
 }

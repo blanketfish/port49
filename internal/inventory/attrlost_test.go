@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -138,7 +139,7 @@ func TestADeviceCountDecidesIfALostAttributeIsRefused(t *testing.T) {
 func TestARemovedDeviceIsNotALostAttribute(t *testing.T) {
 	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
 	inv := rig.src.inv
-	rig.src.inv = admission.Inventory{Devices: inv.Devices[1:]}
+	rig.src.inv = admission.Inventory{Devices: inv.Devices[2:]} // two devices that had the site leave: 5%, under the removal limit
 	notRefusedForLoss(t, "removed", rig.sync(t))
 }
 
@@ -256,4 +257,60 @@ func TestTheLimitAt100IsTheWayOutAndARestartKeepsTheCheck(t *testing.T) {
 	refusedFor(t, rig.sync(t), "40 of 40 devices of source a")
 	rig.s.Bounds["a"] = 100
 	notRefusedForLoss(t, "limit 100", rig.sync(t))
+}
+
+// The floor of one is the one the other limits have: a limit of 0 refuses a single device, and so does a source of one device.
+func TestTheFloorOfOneHasTheEdgesOfTheOtherLimits(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 12))
+	rig.s.Bounds["a"] = 0
+	rig.src.inv = setAttr(rig.src.inv, "site", "", 0)
+	refusedFor(t, rig.sync(t), "1 of 12 devices of source a")
+
+	// Twelve sources of one device each, all losing site in one sync.
+	rig = newSyncRig(t, guardedPolicy("", false), at("room", 1))
+	srcs := []Source{rig.src}
+	mems := []*memSource{rig.src}
+	for i := 1; i < 12; i++ {
+		m := &memSource{name: fmt.Sprintf("s%d", i), inv: at("room", 12)}
+		m.inv.Devices = m.inv.Devices[i : i+1]
+		srcs, mems = append(srcs, m), append(mems, m)
+		rig.s.Bounds[m.name] = 10
+	}
+	rig.s.Sources = srcs
+	if res := rig.sync(t); res.Outcome != OutcomePublished {
+		t.Fatalf("%+v %s", res, rig.out)
+	}
+	for _, m := range mems {
+		m.inv = setAttr(m.inv, "site", "")
+	}
+	refusedFor(t, rig.sync(t), "1 of 1 devices of source")
+}
+
+// A source that lost a little, under its limit, doesn't stop the judging of the ones after it.
+func TestASourceThatMayLoseOneDoesNotHideTheNext(t *testing.T) {
+	rig := newSyncRig(t, guardedPolicy("", false), at("room", 40))
+	second := &memSource{name: "b", inv: at("room", 80)}
+	second.inv.Devices = second.inv.Devices[40:]
+	rig.s.Sources = append(rig.s.Sources, second)
+	rig.s.Bounds["a"], rig.s.Bounds["b"], rig.s.Default = 10, 10, 10
+	if res := rig.sync(t); res.Outcome != OutcomePublished {
+		t.Fatalf("%+v %s", res, rig.out)
+	}
+	rig.src.inv = setAttr(rig.src.inv, "site", "", 0) // a: one of forty, allowed
+	second.inv = setAttr(second.inv, "site", "")      // b: all
+	res := rig.sync(t)
+	refusedFor(t, res, "40 of 40 devices of source b")
+	if strings.Contains(res.Reason, "of source a") {
+		t.Errorf("%s", res.Reason)
+	}
+}
+
+// For a source that is not in the file any more, the way out is the top-level limit.
+func TestTheWayOutForARenamedSourceIsTheTopLevelLimit(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	rig.src.name = "b"
+	delete(rig.s.Bounds, "a")
+	rig.s.Bounds["b"] = 10
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	refusedFor(t, rig.sync(t), "source a is not in port49-inventory.yaml any more", "top-level safety.max_removed_percent: 100")
 }

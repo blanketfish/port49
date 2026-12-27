@@ -15,7 +15,8 @@ import (
 // attribute set and have it unset now. fresh is the new list as the sources gave it, before devices are held, since a held device
 // keeps its old attributes and would hide the loss. A device belongs to the source that had it in the list in force, so renaming a
 // source hides nothing; a source the configuration no longer names, or an unknown one, takes the default limit. A changed value is no
-// loss. A source is refused when the count is over its limit and more than one device lost the attribute, so one cleared flag passes.
+// loss. A source is refused when the count is over its limit by the rule of the other limits, which lets one device go while another stays
+// (and not with a limit of 0), so one cleared flag passes.
 // The first sync has no list in force and passes. One function gives the reason, so that an approval can replace the way out.
 func lostAttribute(prev *Published, next *policy.Policy, fresh []deviceAttrs, bounds map[string]int, def int) (source, reason string) {
 	if prev == nil || len(fresh) == 0 {
@@ -77,10 +78,10 @@ func lostAttribute(prev *Published, next *policy.Policy, fresh []deviceAttrs, bo
 				devices++
 			}
 		}
-		if devices < 2 || !bundle.OverLimit(devices, len(held), b, false) {
+		if !bundle.OverLimit(devices, len(held), b, true) {
 			continue
 		}
-		return name, lostReason(name, devices, len(held), b, lost, used)
+		return name, lostReason(name, devices, len(held), b, ok, lost, used)
 	}
 	return "", ""
 }
@@ -91,7 +92,7 @@ type deviceAttrs struct {
 	Attributes map[string]string
 }
 
-func lostReason(source string, devices, of, limit int, lost map[string]int, used map[string][]string) string {
+func lostReason(source string, devices, of, limit int, named bool, lost map[string]int, used map[string][]string) string {
 	attrs := make([]string, 0, len(lost))
 	for attr := range lost {
 		attrs = append(attrs, attr)
@@ -107,10 +108,14 @@ func lostReason(source string, devices, of, limit int, lost map[string]int, used
 		}
 		parts = append(parts, fmt.Sprintf("%s on %d devices, used in %s", attr, lost[attr], list))
 	}
+	way := fmt.Sprintf("set safety.max_removed_percent: 100 for source %s in port49-inventory.yaml", source)
+	if !named {
+		way = fmt.Sprintf("source %s is not in port49-inventory.yaml any more, so set the top-level safety.max_removed_percent: 100 (a limit for the new name "+
+			"does not count for devices the list in force had from %s)", source, source)
+	}
 	return fmt.Sprintf("the list in force stays. Most likely map in port49-inventory.yaml has `site: none`, or a field that is wrong: correct that line. "+
 		"%d of %d devices of source %s would lose an attribute that the policy uses (%s), more than its safety.max_removed_percent (%d%%). "+
 		"Those scopes and key groups would select these devices no more: their grants stop, and so may a deny or a second factor that they carry. "+
-		"If the change is meant, take the attribute out of those scopes and key groups first, or set safety.max_removed_percent: 100 for source %s "+
-		"in port49-inventory.yaml, restart port49-inventory, and set it back after the sync",
-		devices, of, source, strings.Join(parts, "; "), limit, source)
+		"If the change is meant, take the attribute out of those scopes and key groups first, or %s, restart port49-inventory, and set it back after the sync",
+		devices, of, source, strings.Join(parts, "; "), limit, way)
 }
