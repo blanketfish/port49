@@ -6142,7 +6142,10 @@ release and L27 measured only `name`'s. Its `map` names, per attribute, a path t
 (L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
 `site.group.top`, `site.group.path`; on Nautobot
 `location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
-`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
+`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. On Nautobot the built-in `site` is `location_type.Site`, the
+site above the room (owner's ruling of 2026-12-27; it was `location.name`, the device's own location, which is often a room, so two
+sites that each had a "Room 1" were one site to a policy); where this Nautobot has no location type of that name, it is the
+device's own location's name, as before, and the log says so once. `platform` names the
 device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`): a line for a built-in
 name wins over it, `<name>: none` leaves a built-in attribute out, and the built-in lines stay when a map names only a custom attribute. `platform: none`, and `none` for a name that is not built in, are refused. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
@@ -6166,11 +6169,26 @@ Nautobot answers a tag that virtual machines may not have with an empty list and
 
 **The site above a room.** `location_type.<type>` (Nautobot) is the name of the nearest location of the type
 of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
-the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there
-are. A device with no such location above it leaves the attribute unset, and one line counts these devices when they
-change. A location on the way that the list lacks is asked for by its id, since it may have been made after the list was
-read; if REST doesn't give it, the token can't see it and the sync fails. A location above the one that is found doesn't
-matter.
+the devices, once each whatever the number of devices, and only if the map names a type (the built-in `site` does). A type that
+isn't there fails the sync, and the error lists those there are. So does a token that sees no location type at all, which the
+line says apart from one that sees types and none of that name. *Owner's ruling of 2026-12-27:* on the built-in `site` only,
+a Nautobot that has location types and none named `Site` is read as the device's own location's name, with one line in the log
+that says so; a `location_type.Site` written in `map` still fails. A device with no such location above it leaves the attribute
+unset, one line counts these devices when they change, and it never takes its own location's name instead: that name may be a
+site's, and the device would then have that site's people. A location on the way that the list lacks is asked for by its id,
+since it may have been made after the list was read; if REST doesn't give it, the token can't see it and the sync fails. A
+location above the one that is found doesn't matter. A virtual machine is read from its cluster's location, the same way.
+
+**Names that two places share.** *Owner's ruling of 2026-12-27.* A policy can name a place only by its name, so a name that
+belongs to two or more different locations (by id) among the devices and virtual machines of a source is given to none: the
+attribute is left unset on every device and machine whose place has it, whatever read it: `location.name`, `location_type.<type>`,
+the built-in `site` or one written in `map`. Unset is the same as any attribute a device doesn't give: a scope's `on_missing`
+decides, which for a scope that grants access means the device is not selected, and no match key can be negated. The log names
+the shared name, the attribute, the locations (each by its parent, and by its id where parents don't tell them apart), how many
+devices and virtual machines lose it and which, and what to do (give the locations different names). It says so when the
+places or the devices change, not on a sync that changes nothing, and says when a name is no longer shared. `location.name`
+needs no list of locations until two share a name, and then reads it once for the line. A second source's names are not
+compared with the first's: two Nautobots that each have a site `Site A` give one `site` value to a policy.
 
 **Regions and site groups (NetBox).** A device or virtual machine is in a region and a site group through its site, and both
 are trees. `site.region.top` is the slug of the outermost region above the site, and `site.region.path` the slugs from there
