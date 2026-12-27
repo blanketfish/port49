@@ -12220,7 +12220,7 @@ checks (plan 12a; Ryan and the team lead, 2026-10-24 and 2026-10-25).**
   previous CA fingerprints. A port49-broker with issuance records them when none is there, follows
   a promotion its own files show, and otherwise refuses to start when its current CA is not the
   recorded one. The CA key stays on each broker's own disk or state volume: never in the store,
-  never a read-only Secret (Ryan, 2026-10-24). `port49-broker forget-issuer --current sha256:<hex>`
+  never a read-only Secret (Ryan, 2026-10-24; overruled for the chart by decision 79 ruling 1: the chart keeps it in a Secret, read in place). `port49-broker forget-issuer --current sha256:<hex>`
   removes the record, and only the one that names that CA: forgetting re-opens the store to any CA,
   so it names the CA forgotten, which prevents an accidental wipe and closes a race with a
   concurrent promotion (the delete is over the revision read). It says on stderr "forgot issuing CA
@@ -12373,7 +12373,8 @@ shapes; Kubernetes is native and never required.
   restart would take them without that (port49d compares nothing at a start), or not start at all. So
   `helm upgrade` succeeds with a policy that is refused later, and the README says how to check. The
   kind smoke edits the policy so and sees no pod restart.
-- **10. Issuing CA copies.** Kubernetes: `deploy/helm/port49/scripts/copy-issuer.sh` runs
+- **10. Issuing CA copies.** (Overruled for Kubernetes by decision 79: the chart reads the CA from a Secret and `copy-issuer.sh` is gone;
+  the text below holds for systemd and compose.) Kubernetes: `deploy/helm/port49/scripts/copy-issuer.sh` runs
   `init-issuer` once, in a one-shot pod from the port49 image that mounts broker-0's PVC and
   config (never `kubectl exec` into broker-0, which may be the one crash-looping), then copies
   `state/issuing-ca.pem` and `state/issuing-ca.key` to every other broker's PVC, creating `state/`
@@ -12475,8 +12476,8 @@ shapes; Kubernetes is native and never required.
   (the atomic writer removed the old generation) resolves once more, and a certificate and key
   that tls refuses as a mismatch across a swap are read again once. A file port49 writes itself, or
   the operator holds for itself, keeps ssh's rule (`keyfile.ReadOwn`): no link, owner-only, owned by
-  the user or root. That is the issuing CA key (ruling 14 of decision 43: a 0440 issuing CA key is
-  never accepted), a TPM key blob, and the CLI's own client key and PIN file. A workload's client key
+  the user or root. That is the issuing CA key in `broker.state_dir` (ruling 14 of decision 43: a 0440 issuing CA key is
+  never accepted there; with `broker.issuing_ca_dir` the key is a mounted Secret's file and the secret-file rule reads it, decision 79 ruling 1), a TPM key blob, and the CLI's own client key and PIN file. A workload's client key
   (`port49 workload`, `workload.LoadCertificate`) is mounted by its operator, like a broker's, so a path
   is read under the secret-file rule within its own directory (`clientkey.LoadMountedPair`); only a
   user's own key (`clientkey.LoadPair`) keeps the owner-only rule. A file that names what port49
@@ -12595,8 +12596,10 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   -o ConnectTimeout=15 -- <address> exit`, so it ignores the operator's ssh configuration.*
 - **10. Velero** is named in the chart README only if L89 passes. The example uses file-system backup
   (the node agent), because kind has no snapshot-capable CSI driver; CSI snapshots stay unmeasured
-  and unnamed. The backup holds the issuing CA's private key (`state/issuing-ca.key`), the broker's
-  state and the accounting spool, and the example and the L89 note say so. The bucket also holds the
+  and unnamed. The backup holds the broker's
+  state and the accounting spool, and the example and the L89 note say so. (Until decision 79 it held the issuing CA's private key,
+  `state/issuing-ca.key`; the key is now the Secret `port49-issuing-ca`, which the bucket holds in the clear: whoever reads the bucket can
+  sign in as anyone, decision 79 ruling 4.) The bucket also holds the
   namespaces' Secrets as Velero reads them, unencrypted by Velero (the TACACS+ keys, the store's
   encryption key, the etcd CA and client identities, the TLS key): the repository key protects only the
   volumes, and the example and the note say that too. Its repository password comes from a Secret created
@@ -13428,6 +13431,45 @@ keeps the list it has, as for any source that fails. `check-config` and a dry ru
 Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
 an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
 The shipped configs and examples leave the line out.
+
+**79. The chart keeps the issuing CA in a Secret that every broker reads in place** (the owner, 2026-12-27; ESO has to be able to deliver the CA, which is
+a condition of the ruling). The reason is the one that decided against it on 2026-10-24, turned round: a CA key on each broker's volume had to be carried to every
+new broker by hand (`copy-issuer.sh`), so a third broker, a restore and a rotation were each a script that could be run wrongly. Ruling 1 (overrules decision 53
+ruling 10's "never a read-only Secret", decision 54 ruling 10 (issuing CA copies) and decision 54 ruling 16's "a 0440 issuing CA key is never accepted", for
+`broker.issuing_ca_dir` only; each is marked in place): `broker.issuing_ca_dir` (port49-broker.yaml only; absolute, and apart from `state_dir`) names a folder that the
+broker reads the five files of the CA from and never writes to. A mounted Secret's file is a link, `root:<fsGroup>` and mode 0440, so the folder is read by the
+secret-file rule (`keyfile.ReadSecret`), all five files twice until two reads agree, because the kubelet swaps a Secret's files all at once and the broker reads
+them one by one. In `state_dir` the strict rule (`keyfile.ReadOwn`) stays, for systemd and containers. The chart mounts the Secret `port49-issuing-ca`
+(`broker.issuingCA.existingSecret`), not `optional`, at `/etc/port49/issuing-ca` in the broker's StatefulSet only, when `broker.identity.issuance` is set. Ruling 2
+(changes decision 43 ruling 14 for this case): a broker with `issuing_ca_dir` whose CA is missing, unreadable or not a pair does not start, and says which
+file and what to do; a CA that has expired, or is not valid yet, still starts, because a refusal would block the repair. Otherwise an emptied Secret would
+spread through a rolling restart, each pod serving nobody. A running broker read the CA at its start and is not touched by a change of the Secret. The store's record
+(decision 53 ruling 10) still refuses a different CA, and `forget-issuing-ca --current` is the only way to clear it. Ruling 3: the chart rotates in three named steps,
+`port49d key issuing-ca stage`, `switch` and `finish`, each a pipe `kubectl get secret -o json | port49d key issuing-ca <step> | kubectl replace -f -` (the
+`replace` keeps `resourceVersion`, so a Secret changed meanwhile is refused; a failed `get` or step gives `replace` nothing), and each followed by a restart of the
+brokers. A second `stage` says it is done and changes nothing, which `rotate-issuing-ca`, run twice, could not (a repeated command after a dropped connection
+would be the switch before any broker trusts the new CA). `port49d key issuing-ca new` makes the first CA for `kubectl create` (never `apply`, which keeps a copy of the
+key in an annotation, and `create` refuses a Secret that is there), and prints to a pipe only: it refuses a terminal. The tool refuses a Secret that External Secrets fills,
+because the operator would undo the change, and says to change the secrets manager's copy, which holds the same files as one secret read whole (`dataFrom`, `extract`),
+so a refresh never mixes two versions and the files of a rotation come and go without an edit of the ExternalSecret. **Two command families, one rule:**
+`port49-broker` and `port49d` `init-issuing-ca`, `rotate-issuing-ca` and `forget-issuing-ca` stay for a `state_dir` (systemd, containers) and refuse with
+`issuing_ca_dir` set, naming `port49d key issuing-ca`; the chart's script is `forget-issuing-ca.sh`. The commands were named `init-issuer`, `rotate-issuer` and
+`forget-issuer` before: "issuer" alone is the identity provider, so everything a person reads or types says "issuing CA" (the rename is outright, with no alias:
+before the beta a replaced name is removed). Ruling 4 (the security of it): whoever may read Secrets in port49's namespace can sign in to every device as anyone. Before, a
+person needed the right to start pods or `exec` to get the key; now `get` on Secrets is enough, with no access to etcd and no unusual line in the log, and a certificate for
+any person works until it expires, because the broker does not check that it issued the one it is shown (`issuedCaller`). A touch at sign-in does not limit it:
+`require_hardware_key_touch` is checked when the broker signs, and the holder of the key signs without the broker; the admin touch checks a genuine security key, not whose
+(decision 55 ruling 16). The docs say it plainly and name the measures: a namespace of its own, `get`, `list` and `watch` on Secrets for port49's admins only (the right to create pods
+there comes to the same), and encryption of Secrets at rest. A backup of the namespace holds the Secrets in the clear unless it is encrypted or leaves them out, so a Velero bucket
+is as good as the key (decision 55 ruling 10 is marked). If the key leaked, rotate without the day's wait. The CA needs no offline copy: when it is lost, everyone signs in once more.
+Ruling 5 (the default names of the Secrets, the owner's rule of decision 78): `port49-device-keys`, `port49-encryption`, `port49-etcd-ca`, `port49-etcd-port49d`,
+`port49-etcd-broker`, `port49-broker-tls`, `port49-issuing-ca`, and with the inventory service `port49-inventory` and `port49-inventory-tls`; `tlsListener.existingSecret`
+and the directory's keytab stay empty (naming the second would turn it on). A Secret that does not exist leaves the pod waiting, and `NOTES.txt` prints the command that finds it:
+no check at `helm install` (Helm's `lookup` finds nothing under Argo CD or `helm template`, and a first install in which External Secrets makes the Secrets would fail). An empty name is
+refused by the schema. Two releases in one namespace would share the Secrets, the CA included, and accept each other's people: the second gets names of its own, or another namespace.
+Ruling 6: the inventory service is on port 8445 in the chart too (decision 78 ruling 2), and the keys folder is `/etc/port49/keys`. Not run by anyone: the `vault kv` commands against a
+real Vault (the kind test uses the operator's stand-in store), several clusters on one store, and L89 with the CA as a Secret (the lab test checks it, and the Velero page says "measured
+with the CA in the volume, not yet with the Secret" until the lab-kind run passes).
 
 ## 14. Required test assertions
 
